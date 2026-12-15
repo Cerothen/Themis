@@ -113,6 +113,8 @@ data class ChildRules(
     @SerialName("day_exceptions") val dayExceptions: List<DayException> = emptyList(),
     /** Temporary override windows; the newest running one outranks every schedule and exception day. */
     @SerialName("temp_windows") val tempWindows: List<TempWindow> = emptyList(),
+    /** Who may call this child and whom they may call; null = no call rules. */
+    val calls: CallRules? = null,
     /** Daily time limits per app or app group, on top of the schedule. */
     @SerialName("app_limits") val appLimits: List<AppLimit> = emptyList(),
     /** Chores the child can tick off for bonus minutes once a guardian checks them. */

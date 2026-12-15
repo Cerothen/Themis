@@ -814,6 +814,66 @@ features:
       notes: Network extension DNS proxy
     verify: true
 
+  - id: calls.log
+    category: calls
+    name: Call log report and the phone's own number
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: CallLog.Calls and SubscriptionManager.getPhoneNumber (TelephonyManager.getLine1Number before Android 13), permissions granted by DevicePolicyManager.setPermissionGrantState
+          notes: Only on devices with telephony. Calls are uploaded from when the app starts reading the log. The SIM's number is shown only when the carrier stores it on the SIM.
+        - tier: notify
+          minSdk: 26
+          api: The same, after the user allows the call log and phone permissions in admin mode
+    ios:
+      support: none
+      notes: iOS gives apps no call history
+    windows:
+      support: none
+      notes: Not a phone
+    macos:
+      support: none
+      notes: Not a phone
+    verify: true
+  - id: calls.incoming_rules
+    category: calls
+    name: Reject incoming calls by number (all, unknown callers, number list)
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 29
+          api: CallScreeningService with the call-screening role (RoleManager, one tap by the user)
+          notes: Emergency numbers are never blocked, and call rules are off for 2 hours after an emergency call. Unknown means not in the device's contacts.
+    ios:
+      support: partial
+      notes: A Call Directory extension can block listed numbers only
+    windows:
+      support: none
+      notes: Not a phone
+    macos:
+      support: none
+      notes: Not a phone
+    verify: true
+  - id: calls.outgoing_rules
+    category: calls
+    name: Stop outgoing calls by number
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 29
+          api: CallRedirectionService with the call-redirection role (RoleManager, one tap by the user)
+          notes: The system never sends emergency calls through it.
+    ios:
+      support: none
+      notes: Not possible
+    windows:
+      support: none
+      notes: Not a phone
+    macos:
+      support: none
+      notes: Not a phone
+    verify: true
   - id: connectivity.dns_app
     category: connectivity
     name: Which app looked up each domain (domain report)

@@ -76,6 +76,13 @@ class AgentService : Service() {
         scope.launch { enforceLoop() }
         scope.launch { socketLoop() }
         LocationReporter.selfGrant(this, app.enforcer)
+        CallControl.selfGrant(app.enforcer)
+        // A new call (above all an emergency call) is uploaded at once, so parents hear quickly.
+        runCatching {
+            contentResolver.registerContentObserver(android.provider.CallLog.Calls.CONTENT_URI, true, object : android.database.ContentObserver(android.os.Handler(mainLooper)) {
+                override fun onChange(selfChange: Boolean) { nextCheckinAt = 0; wake.trySend(Unit) }
+            })
+        }
         location.start()
     }
 
@@ -227,8 +234,13 @@ class AgentService : Service() {
         val dns = app.dnsLog.drainInto(s.dns, (0L..2L).map { today.minusDays(it).toString() }.toSet()).also { s.dns = it }
             .sortedByDescending { it.day }.take(5000)
         val temp = s.localTemp.filter { !it.uploaded }
-        if (pending.isEmpty() && attempts.isEmpty() && usage.isEmpty() && web.isEmpty() && dns.isEmpty() && temp.isEmpty()) return
-        app.client.uploadLedger(pending, attempts, usage, web, dns, temp.map(ServerClient.UploadTempWindow::of))
+        // First run: start from the newest call so old history isn't uploaded.
+        if (s.uploadedCallId < 0) s.uploadedCallId = CallControl.newCalls(this, 0, null, Int.MAX_VALUE).maxOfOrNull { it.id } ?: 0
+        val calls = CallControl.newCalls(this, s.uploadedCallId, app.enforcer.childId())
+        calls.lastOrNull { it.emergency && it.direction == "outgoing" }?.let { s.lastEmergencyCallAt = maxOf(s.lastEmergencyCallAt, java.time.Instant.parse(it.startedAt).toEpochMilli()) }
+        if (pending.isEmpty() && attempts.isEmpty() && usage.isEmpty() && web.isEmpty() && dns.isEmpty() && temp.isEmpty() && calls.isEmpty()) return
+        app.client.uploadLedger(pending, attempts, usage, web, dns, temp.map(ServerClient.UploadTempWindow::of), calls)
+        if (calls.isNotEmpty()) s.uploadedCallId = calls.maxOf { it.id }
         if (temp.isNotEmpty()) s.markTempUploaded(temp.map { it.window.id }.toSet())
         if (web.isNotEmpty()) app.enforcer.dropWebVisits(web.map { it.deviceSeq }.toSet())
         if (pending.isNotEmpty()) s.uploadedSeq = pending.maxOf { it.deviceSeq }
@@ -264,6 +276,7 @@ class AgentService : Service() {
             appVersion = packageManager.getPackageInfo(packageName, 0).versionName,
             osVersion = Build.VERSION.RELEASE,
             sdk = Build.VERSION.SDK_INT,
+            phoneNumber = CallControl.ownNumber(this),
             capabilities = e.capabilities(),
         )
     }

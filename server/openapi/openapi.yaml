@@ -442,6 +442,41 @@ components:
       required:
         - minutes
       type: object
+    BundleCallNumber:
+      additionalProperties: false
+      properties:
+        allow:
+          type: string
+        number:
+          type: string
+      required:
+        - number
+        - allow
+      type: object
+    BundleCalls:
+      additionalProperties: false
+      properties:
+        all:
+          type: string
+        numbers:
+          items:
+            $ref: "#/components/schemas/BundleCallNumber"
+          type:
+            - array
+            - "null"
+        restrict_incoming:
+          type: boolean
+        restrict_outgoing:
+          type: boolean
+        unknown:
+          type: string
+      required:
+        - restrict_incoming
+        - restrict_outgoing
+        - all
+        - unknown
+        - numbers
+      type: object
     BundleChild:
       additionalProperties: false
       properties:
@@ -479,6 +514,9 @@ components:
           type:
             - array
             - "null"
+        calls:
+          $ref: "#/components/schemas/BundleCalls"
+          description: "Call rules: everyone's or the child's own, numbers from both lists"
         chores:
           items:
             $ref: "#/components/schemas/BundleChore"
@@ -537,6 +575,7 @@ components:
         - earning
         - custom_games
         - temp_windows
+        - calls
       type: object
     BundleChildGame:
       additionalProperties: false
@@ -814,6 +853,147 @@ components:
         - allow_earning
         - allow_bank
         - lock_status_bar
+      type: object
+    Call:
+      additionalProperties: false
+      properties:
+        childId:
+          type: string
+        deviceId:
+          type: string
+        deviceName:
+          type: string
+        direction:
+          enum:
+            - incoming
+            - outgoing
+            - missed
+            - rejected
+            - blocked
+          type: string
+        durationSeconds:
+          format: int64
+          type: integer
+        emergency:
+          type: boolean
+        id:
+          type: string
+        label:
+          description: The number's label from a call list, if any
+          type: string
+        number:
+          type: string
+        startedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - deviceId
+        - deviceName
+        - number
+        - direction
+        - startedAt
+        - durationSeconds
+        - emergency
+      type: object
+    Call-reportResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Call-reportResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/Call"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    CallNumber:
+      additionalProperties: false
+      properties:
+        allow:
+          enum:
+            - both
+            - incoming
+            - outgoing
+            - none
+          type: string
+        label:
+          maxLength: 80
+          type: string
+        number:
+          description: Phone number; spaces, dashes, dots and brackets are removed
+          maxLength: 40
+          minLength: 1
+          type: string
+      required:
+        - number
+        - allow
+      type: object
+    CallSettings:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/CallSettings.json
+          format: uri
+          readOnly: true
+          type: string
+        allCalls:
+          description: Default for every call
+          enum:
+            - both
+            - incoming
+            - outgoing
+            - none
+          type: string
+        everyoneNumbers:
+          description: "Child only: everyone's numbers, which also apply"
+          items:
+            $ref: "#/components/schemas/CallNumber"
+          readOnly: true
+          type:
+            - array
+            - "null"
+        numbers:
+          description: This level's own numbers
+          items:
+            $ref: "#/components/schemas/CallNumber"
+          maxItems: 500
+          type:
+            - array
+            - "null"
+        restrictIncoming:
+          description: "Reject incoming calls the rules don't allow (off: every call rings)"
+          type: boolean
+        restrictOutgoing:
+          description: "Stop outgoing calls the rules don't allow (off: any number can be called)"
+          type: boolean
+        unknownCalls:
+          description: For numbers not in the tablet's contacts and not on a list, and hidden numbers
+          enum:
+            - both
+            - incoming
+            - outgoing
+            - none
+          type: string
+        useEveryone:
+          description: "Child only: use everyone's settings above; this child's numbers still add to everyone's"
+          type: boolean
+      required:
+        - restrictIncoming
+        - restrictOutgoing
+        - allCalls
+        - unknownCalls
+        - numbers
       type: object
     Capability:
       additionalProperties: false
@@ -1525,6 +1705,9 @@ components:
           type: boolean
         osVersion:
           type: string
+        phoneNumber:
+          description: The device's own number, if known
+          type: string
         platform:
           type: string
         rulesRevision:
@@ -1637,6 +1820,14 @@ components:
           description: Earning questions answered or skipped
           items:
             $ref: "#/components/schemas/Attempt"
+          maxItems: 5000
+          type:
+            - array
+            - "null"
+        calls:
+          description: Call-log entries (each stored once); an emergency call alerts guardians at once
+          items:
+            $ref: "#/components/schemas/DeviceCall"
           maxItems: 5000
           type:
             - array
@@ -1788,6 +1979,42 @@ components:
           type: integer
       required:
         - stored
+      type: object
+    DeviceCall:
+      additionalProperties: false
+      properties:
+        child_id:
+          type: string
+        direction:
+          enum:
+            - incoming
+            - outgoing
+            - missed
+            - rejected
+            - blocked
+          type: string
+        duration_s:
+          format: int64
+          minimum: 0
+          type: integer
+        emergency:
+          type: boolean
+        id:
+          description: The tablet's own call-log id
+          format: int64
+          type: integer
+        number:
+          maxLength: 40
+          type: string
+        started_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - number
+        - direction
+        - started_at
+        - duration_s
       type: object
     DeviceListOutputBody:
       additionalProperties: false
@@ -3930,6 +4157,10 @@ components:
             - device_owner
           type: string
         osVersion:
+          type: string
+        phoneNumber:
+          description: The device's own number, when it has a SIM and the number is known; empty clears it
+          maxLength: 40
           type: string
         sdk:
           format: int64
@@ -6184,6 +6415,69 @@ paths:
       tags:
         - Children
       x-themis-role: admin
+  /api/v1/children/{id}/calls:
+    get:
+      description: "useEveryone: the child follows everyone's settings; their own numbers still add to everyone's. Applied from the most general to the most specific: all calls, then unknown callers, then a specific number. Emergency numbers are never blocked, and after an emergency call the tablet lifts call rules for 2 hours."
+      operationId: get-child-calls
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallSettings"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: A child's call rules
+      tags:
+        - Calls
+      x-themis-role: viewer
+    put:
+      description: "Applied from the most general to the most specific: all calls, then unknown callers, then a specific number. Emergency numbers are never blocked, and after an emergency call the tablet lifts call rules for 2 hours."
+      operationId: set-child-calls
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CallSettings"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallSettings"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Set a child's call rules
+      tags:
+        - Calls
+      x-themis-role: admin
   /api/v1/children/{id}/chores:
     get:
       operationId: get-child-chores
@@ -7679,6 +7973,57 @@ paths:
       tags:
         - Everyone
       x-themis-role: admin
+  /api/v1/everyone/calls:
+    get:
+      description: "Applied from the most general to the most specific: all calls, then unknown callers, then a specific number. Emergency numbers are never blocked, and after an emergency call the tablet lifts call rules for 2 hours."
+      operationId: get-global-calls
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallSettings"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Call rules for every child without their own
+      tags:
+        - Calls
+      x-themis-role: viewer
+    put:
+      description: "Applied from the most general to the most specific: all calls, then unknown callers, then a specific number. Emergency numbers are never blocked, and after an emergency call the tablet lifts call rules for 2 hours."
+      operationId: set-global-calls
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CallSettings"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallSettings"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Set call rules for everyone
+      tags:
+        - Calls
+      x-themis-role: admin
   /api/v1/everyone/earning:
     get:
       operationId: get-global-earning
@@ -8038,6 +8383,49 @@ paths:
       summary: Send notifications to this browser
       tags:
         - Notifications
+      x-themis-role: viewer
+  /api/v1/reports/calls:
+    get:
+      description: Newest first, at most 5000. Kept 30 days.
+      operationId: call-report
+      parameters:
+        - explode: false
+          in: query
+          name: child
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: device
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: days
+          schema:
+            default: 7
+            format: int64
+            maximum: 30
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Call-reportResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Calls made and received
+      tags:
+        - Calls
       x-themis-role: viewer
   /api/v1/reports/domains:
     get:

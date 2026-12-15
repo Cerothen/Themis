@@ -87,6 +87,14 @@ class Store(private val context: Context) {
     var bankAsked: String?
         get() = prefs.getString("bankAsked", null)
         set(v) = prefs.edit { putString("bankAsked", v) }
+    /** The newest call-log id uploaded. */
+    var uploadedCallId: Long
+        get() = prefs.getLong("uploadedCallId", -1)
+        set(v) = prefs.edit { putLong("uploadedCallId", v) }
+    /** When this device last placed an emergency call (call rules stay off 2 hours). */
+    var lastEmergencyCallAt: Long
+        get() = prefs.getLong("lastSos", 0)
+        set(v) = prefs.edit { putLong("lastSos", v) }
     var nextSeq: Long
         get() = prefs.getLong("seq", 1)
         set(v) = prefs.edit { putLong("seq", v) }

@@ -1,3 +1,4 @@
+import { CallReport, CallRulesEditor } from '../pages/Calls';
 import {
   IconApps,
   IconUsersGroup,
@@ -226,6 +227,23 @@ export const appTree: AppTree = {
           ],
         },
         {
+          id: 'calls',
+          label: 'Calls',
+          cards: [
+            {
+              id: 'calls',
+              label: 'Who can call and be called',
+              sections: [
+                {
+                  id: 'everyone',
+                  label: 'Every child without their own settings',
+                  items: [{ kind: 'custom', id: 'calls', component: () => <CallRulesEditor /> }],
+                },
+              ],
+            },
+          ],
+        },
+        {
           id: 'network',
           label: 'Network',
           cards: [
@@ -298,6 +316,18 @@ export const appTree: AppTree = {
               label: 'Domains looked up',
               description: 'From tablets with the DNS filter on. Kept for 30 days.',
               sections: [{ id: 'domains', label: 'Domains', items: [{ kind: 'custom', id: 'domain-report', component: DomainReport }] }],
+            },
+          ],
+        },
+        {
+          id: 'calls',
+          label: 'Calls',
+          cards: [
+            {
+              id: 'calls',
+              label: 'Calls made and received',
+              description: 'From phones and tablets with a SIM. Kept for 30 days.',
+              sections: [{ id: 'calls', label: 'Calls', items: [{ kind: 'custom', id: 'call-report', component: CallReport }] }],
             },
           ],
         },

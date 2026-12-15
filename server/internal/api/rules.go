@@ -100,6 +100,7 @@ func (s *Server) registerRules(a huma.API) {
 	s.registerExceptions(a)
 	s.registerChores(a)
 	s.registerTempWindows(a)
+	s.registerCalls(a)
 	s.registerAvatars(a)
 	r := s.d.Rules
 	tagC, tagS, tagG := []string{"Children"}, []string{"Schedules"}, []string{"App groups"}
@@ -801,6 +802,7 @@ func (s *Server) registerRules(a huma.API) {
 				Web      []rules.WebVisit         `json:"web,omitempty" maxItems:"5000" doc:"Pages seen open in a browser"`
 				DNS      []rules.DNSDay           `json:"dns,omitempty" maxItems:"5000" doc:"Domains looked up through the DNS filter per child and local day (absolute totals)"`
 				Temp     []rules.DeviceTempWindow `json:"temp_windows,omitempty" maxItems:"100" doc:"Temporary windows started from the tablet's admin menu (each stored once; guardians are told)"`
+				Calls    []rules.DeviceCall       `json:"calls,omitempty" maxItems:"5000" doc:"Call-log entries (each stored once); an emergency call alerts guardians at once"`
 			}
 		}) (*struct {
 			Body struct {
@@ -825,6 +827,9 @@ func (s *Server) registerRules(a huma.API) {
 				return nil, rulesErr(err)
 			}
 			if err := r.SetDNS(ctx, id, in.Body.DNS); err != nil {
+				return nil, rulesErr(err)
+			}
+			if err := s.callsFromDevice(ctx, id, in.Body.Calls); err != nil {
 				return nil, rulesErr(err)
 			}
 			if err := s.tempWindowsFromDevice(ctx, id, in.Body.Temp); err != nil {

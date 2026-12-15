@@ -2,6 +2,7 @@ import { notifications } from '@mantine/notifications';
 import { AppLimitsEditor } from './AppLimitsEditor';
 import { TempWindowPanel } from '../TempWindows';
 import { TimeBankPanel } from '../TimeBank';
+import { CallRulesEditor } from '../Calls';
 import { ChoresEditor } from './ChoresEditor';
 import { DomainRulesEditor } from '../Dns';
 import {
@@ -247,6 +248,7 @@ function ChildManage({ child, onRemove }: { child: Child; onRemove: () => void }
         <Tabs.Tab value="websites">Websites</Tabs.Tab>
         <Tabs.Tab value="earning">Earning</Tabs.Tab>
         <Tabs.Tab value="chores">Chores</Tabs.Tab>
+        <Tabs.Tab value="calls">Calls</Tabs.Tab>
         <Tabs.Tab value="temp">Temporary window</Tabs.Tab>
         <Tabs.Tab value="bank">Time bank</Tabs.Tab>
       </Tabs.List>
@@ -266,6 +268,9 @@ function ChildManage({ child, onRemove }: { child: Child; onRemove: () => void }
       </Tabs.Panel>
       <Tabs.Panel value="bank">
         <TimeBankPanel childId={child.id} />
+      </Tabs.Panel>
+      <Tabs.Panel value="calls">
+        <CallRulesEditor childId={child.id} />
       </Tabs.Panel>
       <Tabs.Panel value="temp">
         <TempWindowPanel childId={child.id} />

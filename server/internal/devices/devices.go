@@ -225,6 +225,7 @@ type Status struct {
 	AppVersion   string       `json:"appVersion,omitempty"`
 	OSVersion    string       `json:"osVersion,omitempty"`
 	SDK          int          `json:"sdk,omitempty"`
+	PhoneNumber  *string      `json:"phoneNumber,omitempty" maxLength:"40" doc:"The device's own number, when it has a SIM and the number is known; empty clears it"`
 	Capabilities []Capability `json:"capabilities,omitempty"`
 }
 
@@ -247,8 +248,8 @@ func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int,
 	defer tx.Rollback()
 	_, err = tx.ExecContext(ctx, `UPDATE device SET control_tier = coalesce(nullif(?, ''), control_tier), timezone = coalesce(nullif(?, ''), timezone),
 		battery = ?, app_version = coalesce(nullif(?, ''), app_version), os_version = coalesce(nullif(?, ''), os_version),
-		sdk = CASE WHEN ? > 0 THEN ? ELSE sdk END, last_seen_at = ? WHERE id = ?`,
-		st.ControlTier, st.Timezone, st.Battery, st.AppVersion, st.OSVersion, st.SDK, st.SDK, ts(s.now()), deviceID)
+		sdk = CASE WHEN ? > 0 THEN ? ELSE sdk END, phone_number = coalesce(?, phone_number), last_seen_at = ? WHERE id = ?`,
+		st.ControlTier, st.Timezone, st.Battery, st.AppVersion, st.OSVersion, st.SDK, st.SDK, st.PhoneNumber, ts(s.now()), deviceID)
 	if err != nil {
 		return 0, err
 	}
@@ -298,6 +299,7 @@ type Device struct {
 	ControlTier  string       `json:"controlTier"`
 	Timezone     string       `json:"timezone"`
 	Battery      *int         `json:"battery,omitempty"`
+	PhoneNumber  string       `json:"phoneNumber,omitempty" doc:"The device's own number, if known"`
 	LastSeenAt   *string      `json:"lastSeenAt,omitempty" format:"date-time"`
 	EnrolledAt   string       `json:"enrolledAt" format:"date-time"`
 	LastRulesAt  *string      `json:"lastRulesAt,omitempty" format:"date-time" doc:"Last time the device fetched its rules"`
@@ -312,7 +314,7 @@ type Device struct {
 	Now          *DeviceNow   `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
 }
 
-const deviceCols = `id, name, platform, model, manufacturer, os_version, sdk, app_version, control_tier, timezone, battery, last_seen_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
+const deviceCols = `id, name, platform, model, manufacturer, os_version, sdk, app_version, control_tier, timezone, battery, phone_number, last_seen_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
 	device_location.lat, device_location.lon, device_location.accuracy_m, device_location.provider, device_location.located_at, coalesce(device_wake.kind, '')`
 
 // deviceFrom joins each device to its latest location.
@@ -325,7 +327,7 @@ func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var rev sql.NullInt64
 	var lat, lon, acc sql.NullFloat64
 	var provider, locAt sql.NullString
-	err := r.Scan(&d.ID, &d.Name, &d.Platform, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AppVersion, &d.ControlTier, &d.Timezone, &bat, &seen, &d.EnrolledAt,
+	err := r.Scan(&d.ID, &d.Name, &d.Platform, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AppVersion, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.EnrolledAt,
 		&rulesAt, &rev, &uploadAt, &silent, &lat, &lon, &acc, &provider, &locAt, &d.Wake)
 	d.Location = scanLocation(lat, lon, acc, provider, locAt)
 	if silent.Valid {

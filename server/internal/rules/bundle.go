@@ -72,6 +72,7 @@ type bundleChild struct {
 	Earning        *bundleEarning          `json:"earning"`
 	CustomGames    []games.BundleChildGame `json:"custom_games" doc:"Custom games in this child's earning mix (weight above 0)"`
 	TempWindows    []bundleTempWindow      `json:"temp_windows" doc:"Temporary windows that ended less than a day ago or later; while one runs it beats every schedule"`
+	Calls          *bundleCalls            `json:"calls" doc:"Call rules: everyone's or the child's own, numbers from both lists"`
 }
 
 type bundleChore struct {
@@ -218,12 +219,16 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		if err != nil {
 			return nil, err
 		}
+		calls, err := s.bundleCalls(ctx, c.ID)
+		if err != nil {
+			return nil, err
+		}
 		earn, err := s.Earning(ctx, c.ID)
 		if err != nil {
 			return nil, err
 		}
 		bc := bundleChild{Chores: bch, ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, AlwaysBlocked: ab, BlockedDomains: cd.Blocked, AllowedDomains: cd.Allowed, AppLimits: bl, DayExceptions: bex, CredentialKind: c.CredentialKind, Avatar: c.Avatar,
-			CredentialHash: creds[c.ID], Earning: toBundleEarning(c.Grade, earn), TempWindows: temps}
+			CredentialHash: creds[c.ID], Earning: toBundleEarning(c.Grade, earn), TempWindows: temps, Calls: calls}
 		for _, sc := range schedules {
 			if !slices.Contains(sc.ChildIDs, c.ID) {
 				continue

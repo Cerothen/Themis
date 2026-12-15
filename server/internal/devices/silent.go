@@ -18,7 +18,7 @@ type Quiet struct {
 // lists so the caller can tell admins once per change.
 func (s *Service) SilentSweep(ctx context.Context, after time.Duration, online func(string) bool) (silent, back []Quiet, err error) {
 	now := s.now()
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, last_seen_at, battery, silent_since IS NOT NULL, coalesce(last_seen_at > silent_since, 0)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, last_seen_at, battery, silent_since IS NOT NULL, coalesce(last_seen_at >= silent_since, 0)
 		FROM device WHERE last_seen_at IS NOT NULL AND (silent_since IS NOT NULL OR last_seen_at < ?)`, ts(now.Add(-after)))
 	if err != nil {
 		return nil, nil, err

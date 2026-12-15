@@ -155,6 +155,7 @@ function StatusTab({ d, onEnd }: { d: Device; onEnd: (k: EndKind) => void }) {
         <Fact label="Model">{[d.manufacturer, d.model].filter(Boolean).join(' ') || '—'}</Fact>
         <Fact label="Android">{d.sdk ? minAndroid(d.sdk) : '—'}</Fact>
         <Fact label="Battery">{d.battery != null ? `${d.battery}%` : '—'}</Fact>
+        {d.phoneNumber && <Fact label="Phone number">{d.phoneNumber}</Fact>}
         <Fact label="App version">
           <Group gap={6}>
             <Text size="sm" ff="monospace">

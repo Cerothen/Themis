@@ -83,6 +83,8 @@ type Message struct {
 	Body  string `json:"body"`
 	URL   string `json:"url,omitempty"`
 	Tag   string `json:"tag,omitempty"`
+	// Urgent asks the browser to vibrate hard and alert again (emergency calls).
+	Urgent bool `json:"urgent,omitempty"`
 }
 
 // SendToRoles notifies every enabled guardian with one of roles. Gone subscriptions are removed.

@@ -342,6 +342,20 @@ class MainActivity : ComponentActivity() {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
             }) { Text("Keep running in the background") }
         }
+        if (CallControl.hasTelephony(this@MainActivity)) {
+            Text("Phone calls", style = MaterialTheme.typography.titleMedium)
+            if (CallControl.PERMISSIONS.any { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }) {
+                OutlinedButton(onClick = { requestPermissions(CallControl.PERMISSIONS.toTypedArray(), 7) }) { Text("Allow call log and phone number") }
+            }
+            if (Build.VERSION.SDK_INT >= 29) {
+                CallControl.roleIntent(this@MainActivity, android.app.role.RoleManager.ROLE_CALL_SCREENING)?.let { i ->
+                    OutlinedButton(onClick = { startActivityForResult(i, 8) }) { Text("Let the app screen incoming calls") }
+                }
+                CallControl.roleIntent(this@MainActivity, android.app.role.RoleManager.ROLE_CALL_REDIRECTION)?.let { i ->
+                    OutlinedButton(onClick = { startActivityForResult(i, 9) }) { Text("Let the app check outgoing calls") }
+                }
+            }
+        }
         OutlinedButton(onClick = { AgentService.checkinNow(this@MainActivity) }) { Text("Sync now") }
         if (e.isDeviceOwner) OutlinedButton(onClick = { e.releaseDeviceOwner(); message = "Full control released. The app can now be uninstalled." }) { Text("Release full control") }
         OutlinedButton(onClick = {

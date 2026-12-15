@@ -42,6 +42,8 @@ data class DeviceStatus(
     val appVersion: String? = null,
     val osVersion: String? = null,
     val sdk: Int? = null,
+    /** The SIM's number, "" when it has none; null leaves the server's value. */
+    val phoneNumber: String? = null,
     val capabilities: List<Capability> = emptyList(),
 )
 
@@ -217,6 +219,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         val web: List<io.github.cerothen.themis.domain.WebVisit> = emptyList(),
         val dns: List<io.github.cerothen.themis.domain.DnsDay> = emptyList(),
         @kotlinx.serialization.SerialName("temp_windows") val temp: List<UploadTempWindow> = emptyList(),
+        val calls: List<CallControl.Upload> = emptyList(),
     )
 
     /** A temporary window started on this tablet, as the server's events body takes it. */
@@ -246,8 +249,9 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         web: List<io.github.cerothen.themis.domain.WebVisit> = emptyList(),
         dns: List<io.github.cerothen.themis.domain.DnsDay> = emptyList(),
         temp: List<UploadTempWindow> = emptyList(),
+        calls: List<CallControl.Upload> = emptyList(),
     ) {
-        call("POST", "/events", json.encodeToString(Events.serializer(), Events(entries, attempts, usage, web, dns, temp)), auth = true)
+        call("POST", "/events", json.encodeToString(Events.serializer(), Events(entries, attempts, usage, web, dns, temp, calls)), auth = true)
     }
 
     @Serializable

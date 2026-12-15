@@ -65,6 +65,7 @@ export function DevicesTable() {
           },
           { key: 'tier', header: 'Control', render: (d) => <KtTierBadge tier={d.controlTier} label={tierName(d.controlTier)} /> },
           { key: 'battery', header: 'Battery', render: (d) => (d.battery != null ? `${d.battery}%` : '—') },
+          { key: 'phone', header: 'Phone number', render: (d) => d.phoneNumber || '—' },
           {
             key: 'seen',
             header: 'Last seen',

@@ -841,6 +841,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{id}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A child's call rules
+         * @description useEveryone: the child follows everyone's settings; their own numbers still add to everyone's. Applied from the most general to the most specific: all calls, then unknown callers, then a specific number. Emergency numbers are never blocked, and after an emergency call the tablet lifts call rules for 2 hours.
+         */
+        get: operations["get-child-calls"];
+        /**
+         * Set a child's call rules
+         * @description Applied from the most general to the most specific: all calls, then unknown callers, then a specific number. Emergency numbers are never blocked, and after an emergency call the tablet lifts call rules for 2 hours.
+         */
+        put: operations["set-child-calls"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/children/{id}/chores": {
         parameters: {
             query?: never;
@@ -1472,6 +1496,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/everyone/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Call rules for every child without their own
+         * @description Applied from the most general to the most specific: all calls, then unknown callers, then a specific number. Emergency numbers are never blocked, and after an emergency call the tablet lifts call rules for 2 hours.
+         */
+        get: operations["get-global-calls"];
+        /**
+         * Set call rules for everyone
+         * @description Applied from the most general to the most specific: all calls, then unknown callers, then a specific number. Emergency numbers are never blocked, and after an emergency call the tablet lifts call rules for 2 hours.
+         */
+        put: operations["set-global-calls"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/everyone/earning": {
         parameters: {
             query?: never;
@@ -1637,6 +1685,26 @@ export interface paths {
         post?: never;
         /** Stop notifications to a browser */
         delete: operations["remove-push-subscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calls made and received
+         * @description Newest first, at most 5000. Kept 30 days.
+         */
+        get: operations["call-report"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2210,6 +2278,17 @@ export interface components {
             minutes: number;
             package?: string;
         };
+        BundleCallNumber: {
+            allow: string;
+            number: string;
+        };
+        BundleCalls: {
+            all: string;
+            numbers: components["schemas"]["BundleCallNumber"][] | null;
+            restrict_incoming: boolean;
+            restrict_outgoing: boolean;
+            unknown: string;
+        };
         BundleChild: {
             allowed_domains: string[] | null;
             always_allowed: string[] | null;
@@ -2219,6 +2298,8 @@ export interface components {
             /** @description Profile picture hash; GET /api/device/v1/children/{id}/avatar */
             avatar?: string;
             blocked_domains: string[] | null;
+            /** @description Call rules: everyone's or the child's own, numbers from both lists */
+            calls: components["schemas"]["BundleCalls"];
             chores: components["schemas"]["BundleChore"][] | null;
             credential_hash?: string;
             credential_kind: string;
@@ -2340,6 +2421,66 @@ export interface components {
             mode: string;
             scope: string;
             start: string;
+        };
+        Call: {
+            childId?: string;
+            deviceId: string;
+            deviceName: string;
+            /** @enum {string} */
+            direction: "incoming" | "outgoing" | "missed" | "rejected" | "blocked";
+            /** Format: int64 */
+            durationSeconds: number;
+            emergency: boolean;
+            id: string;
+            /** @description The number's label from a call list, if any */
+            label?: string;
+            number: string;
+            /** Format: date-time */
+            startedAt: string;
+        };
+        "Call-reportResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Call-reportResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Call"][] | null;
+        };
+        CallNumber: {
+            /** @enum {string} */
+            allow: "both" | "incoming" | "outgoing" | "none";
+            label?: string;
+            /** @description Phone number; spaces, dashes, dots and brackets are removed */
+            number: string;
+        };
+        CallSettings: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/CallSettings.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Default for every call
+             * @enum {string}
+             */
+            allCalls: "both" | "incoming" | "outgoing" | "none";
+            /** @description Child only: everyone's numbers, which also apply */
+            readonly everyoneNumbers?: components["schemas"]["CallNumber"][] | null;
+            /** @description This level's own numbers */
+            numbers: components["schemas"]["CallNumber"][] | null;
+            /** @description Reject incoming calls the rules don't allow (off: every call rings) */
+            restrictIncoming: boolean;
+            /** @description Stop outgoing calls the rules don't allow (off: any number can be called) */
+            restrictOutgoing: boolean;
+            /**
+             * @description For numbers not in the tablet's contacts and not on a list, and hidden numbers
+             * @enum {string}
+             */
+            unknownCalls: "both" | "incoming" | "outgoing" | "none";
+            /** @description Child only: use everyone's settings above; this child's numbers still add to everyone's */
+            useEveryone?: boolean;
         };
         Capability: {
             available: boolean;
@@ -2701,6 +2842,8 @@ export interface components {
             /** @description Has an open live connection right now */
             online: boolean;
             osVersion: string;
+            /** @description The device's own number, if known */
+            phoneNumber?: string;
             platform: string;
             /**
              * Format: int64
@@ -2762,6 +2905,8 @@ export interface components {
             readonly $schema?: string;
             /** @description Earning questions answered or skipped */
             attempts?: components["schemas"]["Attempt"][] | null;
+            /** @description Call-log entries (each stored once); an emergency call alerts guardians at once */
+            calls?: components["schemas"]["DeviceCall"][] | null;
             /** @description Domains looked up through the DNS filter per child and local day (absolute totals) */
             dns?: components["schemas"]["DNSDay"][] | null;
             ledger: components["schemas"]["LedgerEntry"][] | null;
@@ -2827,6 +2972,22 @@ export interface components {
             readonly $schema?: string;
             /** Format: int64 */
             stored: number;
+        };
+        DeviceCall: {
+            child_id?: string;
+            /** @enum {string} */
+            direction: "incoming" | "outgoing" | "missed" | "rejected" | "blocked";
+            /** Format: int64 */
+            duration_s: number;
+            emergency?: boolean;
+            /**
+             * Format: int64
+             * @description The tablet's own call-log id
+             */
+            id: number;
+            number: string;
+            /** Format: date-time */
+            started_at: string;
         };
         DeviceListOutputBody: {
             /**
@@ -3854,6 +4015,8 @@ export interface components {
             /** @enum {string} */
             controlTier: "notify" | "usage_access" | "accessibility" | "device_admin" | "device_owner";
             osVersion?: string;
+            /** @description The device's own number, when it has a SIM and the number is known; empty clears it */
+            phoneNumber?: string;
             /** Format: int64 */
             sdk?: number;
             /** @description IANA zone, e.g. America/Toronto */
@@ -6047,6 +6210,72 @@ export interface operations {
             };
         };
     };
+    "get-child-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-child-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-child-chores": {
         parameters: {
             query?: never;
@@ -7658,6 +7887,68 @@ export interface operations {
             };
         };
     };
+    "get-global-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-global-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-global-earning": {
         parameters: {
             query?: never;
@@ -8082,6 +8373,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "call-report": {
+        parameters: {
+            query?: {
+                child?: string;
+                device?: string;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call-reportResponse"];
+                };
             };
             /** @description Error */
             default: {

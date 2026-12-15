@@ -13,6 +13,8 @@ self.addEventListener('push', (event) => {
       icon: '/icon.svg',
       data: { url: msg.url || '/' },
       requireInteraction: true,
+      // Urgent (emergency calls): long vibration, alert again even with the same tag.
+      ...(msg.urgent ? { vibrate: [500, 200, 500, 200, 500, 200, 1000], renotify: !!msg.tag, silent: false } : {}),
     }),
   );
 });

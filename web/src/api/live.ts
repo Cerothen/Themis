@@ -48,6 +48,16 @@ export function useLiveEvents(enabled: boolean) {
             autoClose: msg.type === 'device.silent' ? false : 8_000,
           });
         }
+        if (msg.type === 'call.emergency') {
+          const c = msg.data as { deviceName?: string; number?: string };
+          notifications.show({
+            color: 'red',
+            title: `Emergency call from ${c.deviceName ?? 'a tablet'}`,
+            message: `${c.number ?? 'An emergency number'} was called. Call rules are off on that device for 2 hours.`,
+            autoClose: false,
+          });
+          qc.invalidateQueries({ queryKey: ['call-report'] });
+        }
         if (msg.type === 'chore.done') {
           const c = msg.data as { childName?: string; choreName?: string };
           notifications.show({
