@@ -75,6 +75,10 @@ class Store(private val context: Context) {
     var pendingTimeRequest: String?
         get() = prefs.getString("pendingTimeRequest", null)
         set(v) = prefs.edit { putString("pendingTimeRequest", v) }
+    /** The window the child was last in ("child|ref"), so the tablet can bank it when it ends. */
+    var lastOccurrence: String?
+        get() = prefs.getString("lastOcc", null)
+        set(v) = prefs.edit { putString("lastOcc", v) }
     var nextSeq: Long
         get() = prefs.getLong("seq", 1)
         set(v) = prefs.edit { putLong("seq", v) }

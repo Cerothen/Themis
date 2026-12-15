@@ -5,6 +5,7 @@ import { RightNow } from './RightNow';
 import { TimeRequests } from './TimeRequests';
 import { ChoreChecks } from './ChoreChecks';
 import { TempWindowPanel } from './TempWindows';
+import { TimeBankPanel } from './TimeBank';
 
 export function DashboardPage() {
   const version = useVersion();
@@ -19,6 +20,9 @@ export function DashboardPage() {
         description="Override every schedule for a while, for example no limit for a road trip. End it or move its end at any time."
       >
         <TempWindowPanel />
+      </KtCard>
+      <KtCard title="Time banks" description="Saved time each child can spend after a window's limit runs out.">
+        <TimeBankPanel />
       </KtCard>
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
         <KtCard title="Requests for more time">

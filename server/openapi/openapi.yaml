@@ -72,6 +72,33 @@ components:
       required:
         - minutes
       type: object
+    Adjust-time-bankRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Adjust-time-bankRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        deviceId:
+          description: Tablet whose bank to change
+          type: string
+        minutes:
+          description: Positive adds, negative removes
+          format: double
+          maximum: 1440
+          minimum: -1440
+          multipleOf: 0.25
+          type: number
+        note:
+          description: Shown to the child
+          maxLength: 200
+          type: string
+      required:
+        - minutes
+      type: object
     Android:
       additionalProperties: false
       properties:
@@ -2923,6 +2950,25 @@ components:
       required:
         - items
       type: object
+    List-time-banksResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/List-time-banksResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/TimeBank"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     List-time-requestsResponse:
       additionalProperties: false
       properties:
@@ -4056,6 +4102,30 @@ components:
         - summary
         - grantedBy
         - factoryReset
+      type: object
+    TimeBank:
+      additionalProperties: false
+      properties:
+        childId:
+          type: string
+        deviceId:
+          type: string
+        deviceName:
+          type: string
+        minutes:
+          description: seconds / 60, rounded down to quarter minutes
+          format: double
+          type: number
+        seconds:
+          description: banked minus spent minus removed, over the 30 days the ledger is kept; never below 0
+          format: int64
+          type: integer
+      required:
+        - childId
+        - deviceId
+        - deviceName
+        - seconds
+        - minutes
       type: object
     TimeRequest:
       additionalProperties: false
@@ -6553,6 +6623,41 @@ paths:
       tags:
         - Temporary windows
       x-themis-role: approver
+  /api/v1/children/{id}/time-bank:
+    post:
+      description: Positive adds, negative removes (at most what is banked). Without deviceId the tablet the child is using now is chosen, else their only assigned tablet.
+      operationId: adjust-time-bank
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Adjust-time-bankRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Command"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Add minutes to a child's bank or remove them
+      tags:
+        - Time requests
+      x-themis-role: approver
   /api/v1/chore-checks:
     get:
       description: Pending ones, or everything from the last week with all=true.
@@ -8574,6 +8679,35 @@ paths:
       tags:
         - Temporary windows
       x-themis-role: approver
+  /api/v1/time-bank:
+    get:
+      description: Each tablet keeps its own bank; balances are as of the tablet's last upload.
+      operationId: list-time-banks
+      parameters:
+        - explode: false
+          in: query
+          name: child
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/List-time-banksResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Banked time per child and tablet
+      tags:
+        - Time requests
+      x-themis-role: viewer
   /api/v1/time-requests:
     get:
       description: Pending requests from the last 30 minutes, or everything from the last day with all=true.

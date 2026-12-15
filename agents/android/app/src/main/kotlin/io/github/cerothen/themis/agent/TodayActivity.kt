@@ -107,6 +107,7 @@ class TodayActivity : ComponentActivity() {
                     LinearProgressIndicator(progress = { secs.toFloat() / top }, modifier = Modifier.fillMaxWidth())
                 }
                 if (s.earnedSeconds > 0) Text("Earned with questions: ${hm(s.earnedSeconds)}")
+                if (s.bankSeconds > 0) Text("In your bank: ${hm(s.bankSeconds)}")
                 if (s.bonusSeconds != 0L) Text((if (s.bonusSeconds > 0) "Extra from a parent: " else "Taken away: ") + hm(Math.abs(s.bonusSeconds)))
             }
         }

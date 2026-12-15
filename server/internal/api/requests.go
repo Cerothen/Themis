@@ -161,4 +161,80 @@ func (s *Server) registerTimeRequests(a huma.API) {
 			}
 			return &CommandOutput{Body: devices.Redacted(*cmd)}, nil
 		})
+
+	huma.Register(a, secured(huma.Operation{OperationID: "list-time-banks", Method: http.MethodGet, Path: "/api/v1/time-bank",
+		Summary: "Banked time per child and tablet", Description: "Each tablet keeps its own bank; balances are as of the tablet's last upload.",
+		Tags: tags}, auth.RoleViewer),
+		func(ctx context.Context, in *struct {
+			Child string `query:"child"`
+		}) (*struct {
+			Body struct {
+				Items []rules.TimeBank `json:"items"`
+			}
+		}, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			kids, err := s.kids(ctx, in.Child)
+			if err != nil {
+				return nil, err
+			}
+			list, err := s.d.Rules.TimeBanks(ctx, kids)
+			if err != nil {
+				return nil, err
+			}
+			out := &struct {
+				Body struct {
+					Items []rules.TimeBank `json:"items"`
+				}
+			}{}
+			out.Body.Items = list
+			return out, nil
+		})
+
+	huma.Register(a, secured(huma.Operation{OperationID: "adjust-time-bank", Method: http.MethodPost, Path: "/api/v1/children/{id}/time-bank",
+		Summary: "Add minutes to a child's bank or remove them", Description: "Positive adds, negative removes (at most what is banked). " +
+			"Without deviceId the tablet the child is using now is chosen, else their only assigned tablet.",
+		Tags: tags, DefaultStatus: http.StatusCreated}, auth.RoleApprover),
+		func(ctx context.Context, in *struct {
+			IDPath
+			Body struct {
+				Minutes  float64 `json:"minutes" minimum:"-1440" maximum:"1440" multipleOf:"0.25" doc:"Positive adds, negative removes"`
+				DeviceID string  `json:"deviceId,omitempty" required:"false" doc:"Tablet whose bank to change"`
+				Note     string  `json:"note,omitempty" required:"false" maxLength:"200" doc:"Shown to the child"`
+			}
+		}) (*CommandOutput, error) {
+			p, err := requireRole(ctx, auth.RoleApprover)
+			if err != nil {
+				return nil, err
+			}
+			if err := s.requireChild(ctx, in.ID); err != nil {
+				return nil, err
+			}
+			if in.Body.Minutes == 0 {
+				return nil, huma.Error422UnprocessableEntity("minutes must not be zero")
+			}
+			dev := in.Body.DeviceID
+			if dev == "" {
+				if dev, err = s.d.Devices.DeviceFor(ctx, in.ID); errors.Is(err, devices.ErrNotFound) {
+					return nil, huma.Error409Conflict("this child is not on a tablet right now; pick one")
+				} else if err != nil {
+					return nil, err
+				}
+			}
+			if err := s.requireDeviceScope(ctx, dev); err != nil {
+				return nil, err
+			}
+			payload, _ := json.Marshal(map[string]any{"childId": in.ID, "seconds": int64(in.Body.Minutes * 60), "note": in.Body.Note})
+			cmd, err := s.d.Devices.Enqueue(ctx, dev, "adjust_bank", payload, p.GuardianID)
+			if err != nil {
+				return nil, deviceErr(err)
+			}
+			s.audit(ctx, "child.adjust_bank", in.ID)
+			s.d.Hub.Deliver(context.WithoutCancel(ctx), cmd)
+			if c, err := s.d.Devices.Command(ctx, cmd.ID); err == nil {
+				cmd = c
+			}
+			return &CommandOutput{Body: devices.Redacted(*cmd)}, nil
+		})
 }

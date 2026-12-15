@@ -134,7 +134,7 @@ function WindowRow({ w, onChange, onRemove }: { w: Window; onChange: (w: Window)
           )}
           {w.mode === 'flexible' && (
             <Checkbox
-              label="Unused earned time goes to the bank"
+              label="Use the time bank (save unused earned time; spend banked time when the limit runs out)"
               checked={!!w.allowBank}
               onChange={(e) => set({ allowBank: e.currentTarget.checked })}
             />

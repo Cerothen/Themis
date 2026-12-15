@@ -21,6 +21,8 @@ data class TodaySummary(
     val earnedSeconds: Long,
     /** Extra time from a parent today, after any taken away. */
     val bonusSeconds: Long,
+    /** Banked time this child has on this tablet. */
+    val bankSeconds: Long = 0,
 ) {
     companion object {
         fun of(p: Policy, entries: Iterable<LedgerEntry>, zone: ZoneId): TodaySummary? {
@@ -41,6 +43,7 @@ data class TodaySummary(
                 topApps = p.usedToday.entries.filter { it.value >= 60 }.sortedByDescending { it.value }.take(5).map { it.key to it.value },
                 earnedSeconds = sum(LedgerKind.EARNED),
                 bonusSeconds = sum(LedgerKind.GRANTED) - sum(LedgerKind.TAKEN),
+                bankSeconds = TimeAccount.bankOf(child.id, entries),
             )
         }
     }

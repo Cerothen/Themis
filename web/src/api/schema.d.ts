@@ -1001,6 +1001,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{id}/time-bank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add minutes to a child's bank or remove them
+         * @description Positive adds, negative removes (at most what is banked). Without deviceId the tablet the child is using now is chosen, else their only assigned tablet.
+         */
+        post: operations["adjust-time-bank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chore-checks": {
         parameters: {
             query?: never;
@@ -1909,6 +1929,26 @@ export interface paths {
         patch: operations["set-temp-window-end"];
         trace?: never;
     };
+    "/api/v1/time-bank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Banked time per child and tablet
+         * @description Each tablet keeps its own bank; balances are as of the tablet's last upload.
+         */
+        get: operations["list-time-banks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/time-requests": {
         parameters: {
             query?: never;
@@ -2013,6 +2053,23 @@ export interface components {
             /**
              * Format: double
              * @description Positive adds, negative takes away; quarter minutes allowed
+             */
+            minutes: number;
+            /** @description Shown to the child */
+            note?: string;
+        };
+        "Adjust-time-bankRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Adjust-time-bankRequest.json
+             */
+            readonly $schema?: string;
+            /** @description Tablet whose bank to change */
+            deviceId?: string;
+            /**
+             * Format: double
+             * @description Positive adds, negative removes
              */
             minutes: number;
             /** @description Shown to the child */
@@ -3339,6 +3396,15 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["TempWindow"][] | null;
         };
+        "List-time-banksResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/List-time-banksResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["TimeBank"][] | null;
+        };
         "List-time-requestsResponse": {
             /**
              * Format: uri
@@ -3870,6 +3936,21 @@ export interface components {
             /** Format: int64 */
             order: number;
             summary: string;
+        };
+        TimeBank: {
+            childId: string;
+            deviceId: string;
+            deviceName: string;
+            /**
+             * Format: double
+             * @description seconds / 60, rounded down to quarter minutes
+             */
+            minutes: number;
+            /**
+             * Format: int64
+             * @description banked minus spent minus removed, over the 30 days the ledger is kept; never below 0
+             */
+            seconds: number;
         };
         TimeRequest: {
             /**
@@ -6428,6 +6509,41 @@ export interface operations {
             };
         };
     };
+    "adjust-time-bank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Adjust-time-bankRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-chore-checks": {
         parameters: {
             query?: {
@@ -8609,6 +8725,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TempWindow"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-time-banks": {
+        parameters: {
+            query?: {
+                child?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["List-time-banksResponse"];
                 };
             };
             /** @description Error */

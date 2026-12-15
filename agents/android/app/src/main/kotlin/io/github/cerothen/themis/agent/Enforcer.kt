@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.telecom.TelecomManager
 import io.github.cerothen.themis.domain.LedgerEntry
 import io.github.cerothen.themis.domain.LedgerKind
+import io.github.cerothen.themis.domain.TimeAccount
 import io.github.cerothen.themis.domain.Policy
 import io.github.cerothen.themis.domain.Verdict
 import java.time.Instant
@@ -274,5 +275,39 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         val added = used.map { (ref, s) -> LedgerEntry(kind, s, ref, child, device, seq++, now.toString()) }
         store.ledger = store.ledger.filter { it.occurredAt >= cutoff } + added
         store.nextSeq = seq
+    }
+
+    /** One ledger entry; [ref] null for bank-only changes made by a guardian. */
+    @Synchronized
+    fun recordOne(kind: LedgerKind, seconds: Long, ref: String?, child: String) {
+        val device = store.deviceId ?: return
+        val seq = store.nextSeq
+        store.ledger = store.ledger + LedgerEntry(kind, seconds, ref, child, device, seq, Instant.now().toString())
+        store.nextSeq = seq + 1
+    }
+
+    /**
+     * Banks the child's window when it ends (unused earned time) and spends the bank when a
+     * window that allows the bank runs out. Returns whether the ledger changed.
+     */
+    @Synchronized
+    fun bankStep(policy: Policy?): Boolean {
+        val child = policy?.child ?: return false
+        val mine = store.ledger.filter { it.childId == child.id }
+        val cur = policy.occurrence
+        var changed = false
+        val last = store.lastOccurrence?.split('|', limit = 2)
+        if (last != null && last.size == 2 && last[0] == child.id && last[1] != cur?.ref) {
+            val today = policy.now.toLocalDate()
+            val ended = io.github.cerothen.themis.domain.ScheduleEvaluator.occurrences(child, today.minusDays(2), today).firstOrNull { it.ref == last[1] }
+            if (ended != null && !TimeAccount.bankedAlready(ended, child.id, mine)) {
+                val s = TimeAccount.toBankAtEnd(ended, child.earning, mine)
+                if (s > 0) { recordOne(LedgerKind.BANKED, s, ended.ref, child.id); changed = true }
+            }
+        }
+        store.lastOccurrence = cur?.let { "${child.id}|${it.ref}" }
+        val spend = TimeAccount.bankToSpend(cur, child.id, store.ledger.filter { it.childId == child.id })
+        if (spend > 0) { recordOne(LedgerKind.BANK_SPENT, spend, cur!!.ref, child.id); changed = true }
+        return changed
     }
 }

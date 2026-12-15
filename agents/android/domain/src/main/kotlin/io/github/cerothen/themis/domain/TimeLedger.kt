@@ -81,6 +81,23 @@ object TimeAccount {
         return a.takeIf { it.seconds > 0 }
     }
 
+    /** [childId]'s bank balance in seconds, from a ledger that may hold several children. */
+    fun bankOf(childId: String, entries: Iterable<LedgerEntry>): Long = bank(entries.filter { it.childId == childId })
+
+    /**
+     * Seconds to move from the bank into [occ] now: when a flexible window that allows the bank
+     * has run out, up to [chunk] at a time, so the bank is spent only as the child keeps playing.
+     */
+    fun bankToSpend(occ: Occurrence?, childId: String, entries: Iterable<LedgerEntry>, chunk: Long = 300): Long {
+        if (occ == null || !occ.window.allowBank || occ.window.mode != Mode.FLEXIBLE) return 0
+        if ((remaining(occ, entries) ?: return 0) > 0) return 0
+        return minOf(chunk, bankOf(childId, entries))
+    }
+
+    /** Whether [occ] has already been banked (a `banked` entry carries its ref). */
+    fun bankedAlready(occ: Occurrence, childId: String, entries: Iterable<LedgerEntry>): Boolean =
+        entries.any { it.kind == LedgerKind.BANKED && it.ref == occ.ref && it.childId == childId }
+
     /** Seconds the child can still earn in [occ] before the per-block cap. */
     fun earnable(occ: Occurrence, config: EarningConfig?, entries: Iterable<LedgerEntry>): Long {
         if (config == null || !occ.window.earns) return 0

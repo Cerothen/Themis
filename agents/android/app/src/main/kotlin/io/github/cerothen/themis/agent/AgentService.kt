@@ -17,6 +17,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import io.github.cerothen.themis.domain.LedgerKind
 import io.github.cerothen.themis.domain.Policy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -120,7 +121,8 @@ class AgentService : Service() {
         val tier = e.tier
         if (lastTier != null && tier < lastTier!!) nextCheckinAt = 0
         lastTier = tier
-        val policy = e.policy()
+        var policy = e.policy()
+        if (e.bankStep(policy)) policy = e.policy()
         val fg = if (screenOn) e.foregroundPackage() else null
         val verdict = fg?.let { policy?.verdict(it) }
         val counted = verdict is io.github.cerothen.themis.domain.Verdict.Allow && verdict.counted
@@ -330,6 +332,10 @@ class AgentService : Service() {
                 "adjust_time" -> {
                     val secs = p?.get("seconds")?.jsonPrimitive?.long ?: 0L
                     val why = adjustTime(str("childId"), secs, str("note"))
+                    if (why.second) { extra = buildJsonObject { put("message", why.first) }; true to null } else false to why.first
+                }
+                "adjust_bank" -> {
+                    val why = adjustBank(str("childId"), p?.get("seconds")?.jsonPrimitive?.long ?: 0L, str("note"))
                     if (why.second) { extra = buildJsonObject { put("message", why.first) }; true to null } else false to why.first
                 }
                 "install_app" -> {
@@ -544,6 +550,23 @@ class AgentService : Service() {
         if (seconds > 0) tellChild("You got $shown more minutes", why ?: "A parent gave you extra time.")
         else tellChild("$shown minutes taken away", why ?: "A parent took away some time.")
         return how to true
+    }
+
+    /** A guardian adds to (positive) or removes from (negative) a child's bank on this tablet. */
+    private fun adjustBank(childId: String?, seconds: Long, note: String?): Pair<String, Boolean> {
+        if (childId == null || seconds == 0L) return "No child or no minutes" to false
+        val bank = io.github.cerothen.themis.domain.TimeAccount.bankOf(childId, app.store.ledger)
+        val amount = if (seconds > 0) seconds else minOf(-seconds, bank)
+        if (amount <= 0) return "The bank is already empty" to false
+        app.enforcer.recordOne(if (seconds > 0) LedgerKind.BANKED else LedgerKind.EXPIRED, amount, null, childId)
+        fun min(s: Long) = if (s % 60 == 0L) "${s / 60}" else "%.2f".format(java.util.Locale.ROOT, s / 60.0).trimEnd('0')
+        val left = io.github.cerothen.themis.domain.TimeAccount.bankOf(childId, app.store.ledger)
+        val why = note?.takeIf { it.isNotBlank() }
+        if (seconds > 0) tellChild("${min(amount)} minutes added to your bank", why ?: "A parent added time to your bank.")
+        else tellChild("${min(amount)} minutes taken from your bank", why ?: "A parent took time from your bank.")
+        nextCheckinAt = 0 // upload the new balance soon
+        wake.trySend(Unit)
+        return (if (seconds > 0) "Added ${min(amount)} min" else "Removed ${min(amount)} min") + "; bank now ${min(left)} min" to true
     }
 
     /** A one-off notice to whoever holds the tablet, such as when their screen was captured. */
