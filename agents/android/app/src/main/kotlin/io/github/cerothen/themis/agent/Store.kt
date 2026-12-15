@@ -54,6 +54,10 @@ class Store(private val context: Context) {
     var offeredVersion: Long
         get() = prefs.getLong("offeredVersion", 0)
         set(v) = prefs.edit { putLong("offeredVersion", v) }
+    /** When the child skipped earning questions, for the skip budget. */
+    var skips: List<java.time.Instant>
+        get() = prefs.getString("skips", "").orEmpty().split(',').filter { it.isNotBlank() }.mapNotNull { runCatching { java.time.Instant.parse(it) }.getOrNull() }
+        set(v) = prefs.edit { putString("skips", v.joinToString(",")) }
     var nextSeq: Long
         get() = prefs.getLong("seq", 1)
         set(v) = prefs.edit { putLong("seq", v) }

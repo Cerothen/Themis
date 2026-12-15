@@ -150,6 +150,9 @@ class MainActivity : ComponentActivity() {
                 else -> "No time limit right now."
             },
         )
+        if (p?.occurrence?.window?.earns == true && p.child?.earning != null) {
+            Button(onClick = { startActivity(EarningActivity.intent(this@MainActivity)) }) { Text("Earn more time") }
+        }
         OutlinedButton(onClick = { message = null; screen = Screen.PIN }) { Text("Enter override PIN") }
         TextButton(onClick = { screen = Screen.LICENSES }) { Text("Open-source licenses") }
     }

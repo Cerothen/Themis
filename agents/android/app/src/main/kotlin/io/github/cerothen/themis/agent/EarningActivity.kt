@@ -1,0 +1,212 @@
+package io.github.cerothen.themis.agent
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.cerothen.themis.domain.EarningConfig
+import io.github.cerothen.themis.domain.EarningRules
+import io.github.cerothen.themis.domain.LedgerKind
+import io.github.cerothen.themis.domain.TimeAccount
+import io.github.cerothen.themis.domain.questions.Question
+import io.github.cerothen.themis.domain.questions.Questions
+import java.security.SecureRandom
+import java.time.Instant
+
+/**
+ * The earning screen: answer questions to earn minutes in a flexible window that allows it.
+ * Time here never counts against the child (the app itself is always allowed).
+ */
+class EarningActivity : ComponentActivity() {
+    private val app get() = AgentApp.from(this)
+    private val random = SecureRandom()
+
+    private var question by mutableStateOf<Question?>(null)
+    private var typed by mutableStateOf("")
+    private var feedback by mutableStateOf<Pair<Boolean, String>?>(null)
+    private var earnedHere by mutableStateOf(0L)
+    private var earnable by mutableStateOf(0L)
+    private var skipsLeft by mutableStateOf(0)
+    private var closedReason by mutableStateOf<String?>(null)
+
+    private var shownAt = Instant.now()
+    private var leftScreen = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        refresh()
+        if (closedReason == null) nextQuestion()
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(Modifier.fillMaxSize()) { Screen() }
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Leaving mid-question voids it, so answers can't be looked up elsewhere.
+        if (feedback == null) leftScreen = true
+    }
+
+    /** Reads the current window, the cap and the skip budget. */
+    private fun refresh(): EarningConfig? {
+        val p = app.enforcer.policy()
+        val occ = p?.occurrence
+        val cfg = p?.child?.earning
+        closedReason = when {
+            p == null || p.child == null -> "No one is signed in on this tablet."
+            occ == null || !occ.window.earns -> "Earning isn't open right now."
+            cfg == null -> "Earning isn't set up for you."
+            else -> null
+        }
+        if (closedReason != null || cfg == null || occ == null) return null
+        earnable = TimeAccount.earnable(occ, cfg, app.store.ledger)
+        skipsLeft = EarningRules.skipsLeft(cfg, app.store.skips, Instant.now())
+        if (earnable <= 0) closedReason = "You've earned all the time you can in this window."
+        return cfg
+    }
+
+    private fun nextQuestion() {
+        val cfg = app.enforcer.policy()?.child?.earning ?: return
+        question = Questions.next(cfg.grade, cfg.questionTypes, random.nextLong())
+        typed = ""
+        feedback = null
+        leftScreen = false
+        shownAt = Instant.now()
+    }
+
+    private fun answer(input: String) {
+        val q = question ?: return
+        if (feedback != null) return
+        val cfg = refresh() ?: return
+        val p = app.enforcer.policy() ?: return
+        val occ = p.occurrence ?: return
+        val correct = q.check(input)
+        val credit = EarningRules.credit(cfg, correct, shownAt, Instant.now(), leftScreen, earnable)
+        if (credit > 0) {
+            app.enforcer.record(mapOf(occ.ref to credit), LedgerKind.EARNED)
+            earnedHere += credit
+            AgentService.poke(this)
+        }
+        feedback = when {
+            !correct -> false to "Not quite. The answer is ${q.answer}."
+            leftScreen -> true to "Right, but you left the screen, so this one doesn't count."
+            credit == 0L -> true to "Right! Take a little more time on each question to earn minutes."
+            else -> true to "Right! +${credit / 60} min" + if (credit % 60 != 0L) " ${credit % 60} s" else ""
+        }
+        refresh()
+    }
+
+    private fun skip() {
+        val cfg = refresh() ?: return
+        if (EarningRules.skipsLeft(cfg, app.store.skips, Instant.now()) <= 0) return
+        val cutoff = Instant.now().minusSeconds(cfg.skipWindowMinutes * 60L)
+        app.store.skips = app.store.skips.filter { it.isAfter(cutoff) } + Instant.now()
+        refresh()
+        nextQuestion()
+    }
+
+    @Composable
+    private fun Screen() {
+        Column(
+            Modifier.padding(32.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Earn time", style = MaterialTheme.typography.headlineMedium)
+            if (earnedHere > 0) Text("Earned so far: ${minutes(earnedHere)}", color = Color(0xFF8BD17C))
+            val reason = closedReason
+            if (reason != null && (question == null || feedback != null)) {
+                Text(reason, textAlign = TextAlign.Center)
+                Button(onClick = { finish() }) { Text("Done") }
+                return@Column
+            }
+            Text("Up to ${minutes(earnable)} more in this window", style = MaterialTheme.typography.bodyMedium)
+            val q = question ?: return@Column
+            Text(q.prompt, fontSize = if (q.prompt.length > 40) 26.sp else 44.sp, textAlign = TextAlign.Center, lineHeight = 52.sp)
+            val fb = feedback
+            if (fb == null) {
+                if (q.choices.isNotEmpty()) Choices(q.choices) else Keypad()
+                TextButton(onClick = { skip() }, enabled = skipsLeft > 0) {
+                    Text(if (skipsLeft > 0) "Skip ($skipsLeft left)" else "No skips left for now")
+                }
+            } else {
+                Text(fb.second, color = if (fb.first) Color(0xFF8BD17C) else Color(0xFFFF8A80), fontSize = 22.sp, textAlign = TextAlign.Center)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (closedReason == null) Button(onClick = { nextQuestion() }) { Text("Next question") }
+                    OutlinedButton(onClick = { finish() }) { Text("Done") }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Choices(choices: List<String>) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            choices.forEach { c ->
+                FilledTonalButton(onClick = { answer(c) }, modifier = Modifier.size(96.dp)) { Text(c, fontSize = 32.sp) }
+            }
+        }
+    }
+
+    @Composable
+    private fun Keypad() {
+        Text(typed.ifEmpty { " " }, fontSize = 40.sp)
+        val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("−", "0", "⌫"))
+        rows.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { k ->
+                    FilledTonalButton(
+                        onClick = {
+                            typed = when (k) {
+                                "⌫" -> typed.dropLast(1)
+                                "−" -> if (typed.startsWith("-")) typed.drop(1) else "-$typed"
+                                else -> (typed + k).take(9)
+                            }
+                        },
+                        modifier = Modifier.size(width = 88.dp, height = 64.dp),
+                    ) { Text(k, fontSize = 26.sp) }
+                }
+            }
+        }
+        Button(onClick = { answer(typed) }, enabled = typed.isNotEmpty() && typed != "-", modifier = Modifier.height(56.dp)) {
+            Text("Check", fontSize = 20.sp)
+        }
+    }
+
+    private fun minutes(sec: Long) = if (sec % 60 == 0L) "${sec / 60} min" else "${sec / 60} min ${sec % 60} s"
+
+    companion object {
+        fun intent(ctx: Context) = Intent(ctx, EarningActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+}

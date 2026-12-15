@@ -272,10 +272,14 @@ class AgentService : Service() {
             policy.remainingSeconds != null -> "${(policy.remainingSeconds!! + 59) / 60} min left"
             else -> "No limit right now"
         }
+        val earn = policy?.occurrence?.window?.earns == true && policy.child?.earning != null
         return NotificationCompat.Builder(this, AgentApp.CH_STATUS)
             .setSmallIcon(R.drawable.ic_shield)
             .setContentTitle("This device is managed and its screen can be viewed")
             .setContentText(if (who != null) "$who · $detail" else detail)
+            .apply {
+                if (earn) addAction(0, "Earn time", PendingIntent.getActivity(this@AgentService, 1, EarningActivity.intent(this@AgentService), PendingIntent.FLAG_IMMUTABLE))
+            }
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)

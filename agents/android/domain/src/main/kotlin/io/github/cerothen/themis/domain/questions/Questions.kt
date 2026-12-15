@@ -57,7 +57,7 @@ object Questions {
     val TYPES = listOf(ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS)
 
     val grades: Map<String, GradeBand> by lazy {
-        val text = Questions::class.java.getResourceAsStream("grades.json")!!.bufferedReader().use { it.readText() }
+        val text = Questions::class.java.getResourceAsStream("/io/github/cerothen/themis/domain/questions/grades.json")!!.bufferedReader().use { it.readText() }
         Json { ignoreUnknownKeys = true }.decodeFromString(GradeFile.serializer(), text).grades
     }
 

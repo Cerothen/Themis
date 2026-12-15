@@ -190,14 +190,15 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     }
 
     /** Appends `used` seconds to the ledger and prunes entries older than 30 days. */
-    fun record(used: Map<String, Long>) {
+    @Synchronized
+    fun record(used: Map<String, Long>, kind: LedgerKind = LedgerKind.USED) {
         if (used.isEmpty()) return
         val child = childId() ?: return
         val device = store.deviceId ?: return
         var seq = store.nextSeq
         val now = Instant.now()
         val cutoff = now.minus(30, ChronoUnit.DAYS).toString()
-        val added = used.map { (ref, s) -> LedgerEntry(LedgerKind.USED, s, ref, child, device, seq++, now.toString()) }
+        val added = used.map { (ref, s) -> LedgerEntry(kind, s, ref, child, device, seq++, now.toString()) }
         store.ledger = store.ledger.filter { it.occurredAt >= cutoff } + added
         store.nextSeq = seq
     }
