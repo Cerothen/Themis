@@ -41,7 +41,7 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `schedule` | id, child_id, name, priority, enabled | |
 | `schedule_window` | schedule_id, days_mask, start_local, end_local, mode, limit_minutes, scope (`device`/`group`), group_id, allow_earning, allow_bank, lock_status_bar | mode: `unlimited`, `fixed`, `flexible`, `no_access` |
 | `earning_config` | child_id, grade, minutes_per_correct, max_minutes_per_block, skips_per_window, skip_window_minutes, bankable, question_types_json, strand_weights_json | |
-| `time_ledger` | id, child_id, device_id, kind, minutes, window_ref, occurred_at, device_seq | kind: `used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`. Balances are sums over the ledger |
+| `time_ledger` | id, child_id, device_id, kind, seconds, window_ref, occurred_at, device_seq | kind: `used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`. Balances are sums over the ledger. Amounts are seconds so usage needs no rounding. `window_ref` is `<schedule_id>/<window_index>/<start_date>` |
 | `time_request` | id, child_id, device_id, minutes, reason, status, decided_by, decided_at | "Ask for more time" |
 
 ## Activity

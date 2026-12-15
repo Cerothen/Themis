@@ -1,0 +1,124 @@
+package io.github.cerothen.themis.domain
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.time.DayOfWeek
+import java.time.LocalTime
+
+/** What a schedule window allows. See docs/spec/rules-and-time.md. */
+@Serializable
+enum class Mode {
+    @SerialName("unlimited") UNLIMITED,
+    @SerialName("fixed") FIXED,
+    @SerialName("flexible") FLEXIBLE,
+    @SerialName("no_access") NO_ACCESS,
+}
+
+/** Whether a time limit counts all apps or one app group. */
+@Serializable
+enum class Scope {
+    @SerialName("device") DEVICE,
+    @SerialName("group") GROUP,
+}
+
+/**
+ * One recurring window. [days] is a bit mask, bit 0 = Monday .. bit 6 = Sunday, and names the
+ * day the window starts on. [end] at or before [start] means the window runs past midnight.
+ */
+@Serializable
+data class Window(
+    val days: Int,
+    val start: String,
+    val end: String,
+    val mode: Mode,
+    @SerialName("limit_minutes") val limitMinutes: Int = 0,
+    val scope: Scope = Scope.DEVICE,
+    @SerialName("group_id") val groupId: String? = null,
+    @SerialName("allow_earning") val allowEarning: Boolean = false,
+    @SerialName("allow_bank") val allowBank: Boolean = false,
+    @SerialName("lock_status_bar") val lockStatusBar: Boolean = false,
+) {
+    val startTime: LocalTime get() = LocalTime.parse(start)
+    val endTime: LocalTime get() = LocalTime.parse(end)
+
+    fun runsOn(day: DayOfWeek): Boolean = days and dayBit(day) != 0
+
+    /** Whether earned minutes can extend this window. Only flexible windows earn. */
+    val earns: Boolean get() = mode == Mode.FLEXIBLE && allowEarning
+
+    init {
+        require(days in 0..0x7f) { "days mask out of range: $days" }
+        LocalTime.parse(start)
+        LocalTime.parse(end)
+        require(limitMinutes >= 0) { "limit_minutes must not be negative" }
+        require(scope == Scope.DEVICE || groupId != null) { "group scope needs group_id" }
+    }
+
+    companion object {
+        fun dayBit(day: DayOfWeek): Int = 1 shl (day.value - 1)
+        val WEEKDAYS = 0b0011111
+        val WEEKEND = 0b1100000
+        val EVERY_DAY = 0b1111111
+    }
+}
+
+@Serializable
+data class Schedule(
+    val id: String,
+    val name: String = "",
+    val priority: Int = 0,
+    val enabled: Boolean = true,
+    val windows: List<Window> = emptyList(),
+)
+
+@Serializable
+data class AppGroup(
+    val id: String,
+    val name: String = "",
+    val packages: Set<String> = emptySet(),
+)
+
+@Serializable
+data class EarningConfig(
+    val grade: String = "1",
+    @SerialName("minutes_per_correct") val minutesPerCorrect: Int = 1,
+    @SerialName("max_minutes_per_block") val maxMinutesPerBlock: Int = 30,
+    @SerialName("skips_per_window") val skipsPerWindow: Int = 3,
+    @SerialName("skip_window_minutes") val skipWindowMinutes: Int = 60,
+    val bankable: Boolean = false,
+)
+
+@Serializable
+data class ChildRules(
+    val id: String,
+    val name: String = "",
+    val schedules: List<Schedule> = emptyList(),
+    @SerialName("always_allowed") val alwaysAllowed: Set<String> = emptySet(),
+    val earning: EarningConfig? = null,
+)
+
+/**
+ * Everything a device needs to enforce offline. The server sends a new bundle whenever rules
+ * change; the device keeps the last one it received.
+ */
+@Serializable
+data class RulesBundle(
+    val revision: Long,
+    @SerialName("always_allowed") val alwaysAllowed: Set<String> = emptySet(),
+    @SerialName("app_groups") val appGroups: List<AppGroup> = emptyList(),
+    val children: List<ChildRules> = emptyList(),
+) {
+    fun child(id: String): ChildRules? = children.firstOrNull { it.id == id }
+    fun group(id: String): AppGroup? = appGroups.firstOrNull { it.id == id }
+
+    /** Packages never blocked and never counted for this child. */
+    fun alwaysAllowedFor(child: ChildRules?): Set<String> = alwaysAllowed + (child?.alwaysAllowed ?: emptySet())
+
+    fun toJson(): String = json.encodeToString(serializer(), this)
+
+    companion object {
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        fun fromJson(text: String): RulesBundle = json.decodeFromString(serializer(), text)
+    }
+}

@@ -11,7 +11,7 @@ A schedule is a set of windows per child. Each window has days, a local start an
 | `flexible` | `limit_minutes` plus earned minutes | Yes | Can be spent to extend the window, if `allow_bank` |
 | `no_access` | Blocked except always-allowed apps | No | Not used |
 
-When windows overlap, the one with the higher schedule priority wins. Optional per window: lock the status bar and Quick Settings (Device Owner, off by default).
+When windows overlap, the one with the higher schedule priority wins; on a tie the earlier schedule, then the earlier window. A window whose end is at or before its start runs past midnight, and its days name the day it starts. With `scope: group` the limit counts and blocks only that group's apps; other apps run uncounted inside the window. Optional per window: lock the status bar and Quick Settings (Device Owner, off by default).
 
 ## Time zone
 
@@ -23,6 +23,12 @@ Windows are evaluated in the device's current time zone, so a trip or DST change
 - Only foreground time in apps that aren't always-allowed counts. Time inside the Themis earning screen never counts.
 - Every change is a ledger entry (`used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`) with a device sequence number. Balances are the sum of the ledger.
 - Limits belong to the child, so two devices share one pool. Each device enforces from its own view and the server reconciles; a small overrun across two offline devices is accepted.
+
+## Rules bundle
+
+The device enforces from a JSON rules bundle the server sends on change: `revision`, global `always_allowed`, `app_groups`, and per child `schedules` (with `windows`), `always_allowed` and `earning`. Field names match the tables in data-model.md. The engine is `android/domain` (`ScheduleEvaluator`, `TimeAccount`, `Policy`, `UsageMeter`, `PinGuard`); the server will reuse the same rules for reconciliation.
+
+When a flexible window with `allow_bank` ends and the child's config is bankable, the smaller of earned and unused time moves to the bank (`banked`). Override PIN entry locks for 30 s after every fifth wrong try, doubling each round up to 1 h.
 
 ## Offline
 

@@ -1,0 +1,145 @@
+package io.github.cerothen.themis.domain
+
+import org.junit.jupiter.api.Test
+import java.time.LocalDateTime
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DomainTest {
+    private val essential = setOf("agent", "launcher")
+
+    // 2026-12-14 is a Monday.
+    private fun at(day: Int, hm: String) = LocalDateTime.parse("2026-12-%02dT%s".format(day, hm))
+
+    private val afterSchool = Schedule(
+        id = "s1", priority = 0,
+        windows = listOf(
+            Window(Window.WEEKDAYS, "16:00", "20:00", Mode.FIXED, limitMinutes = 60),
+            Window(Window.WEEKEND, "08:00", "20:00", Mode.FLEXIBLE, limitMinutes = 120, allowEarning = true, allowBank = true),
+        ),
+    )
+    private val bedtime = Schedule(
+        id = "s2", priority = 10,
+        windows = listOf(Window(Window.EVERY_DAY, "19:30", "07:00", Mode.NO_ACCESS, lockStatusBar = true)),
+    )
+    private val child = ChildRules(
+        id = "c1", schedules = listOf(afterSchool, bedtime), alwaysAllowed = setOf("reader"),
+        earning = EarningConfig(minutesPerCorrect = 2, maxMinutesPerBlock = 20, bankable = true),
+    )
+    private val bundle = RulesBundle(
+        revision = 1, alwaysAllowed = setOf("clock"),
+        appGroups = listOf(AppGroup("g1", "Games", setOf("game"))), children = listOf(child),
+    )
+
+    private var seq = 0L
+    private fun entry(kind: LedgerKind, seconds: Long, ref: String?) =
+        LedgerEntry(kind, seconds, ref, "c1", "d1", ++seq, "2026-12-14T00:00:00Z")
+
+    @Test
+    fun bundleRoundTripsAsJson() {
+        val text = bundle.toJson()
+        assertTrue("\"no_access\"" in text && "\"limit_minutes\"" in text)
+        assertEquals(bundle, RulesBundle.fromJson(text))
+    }
+
+    @Test
+    fun picksWindowAndPriority() {
+        assertEquals(Mode.FIXED, ScheduleEvaluator.active(child, at(14, "17:00"))?.window?.mode)
+        // Bedtime overlaps the end of the weekday window and has higher priority.
+        assertEquals(Mode.NO_ACCESS, ScheduleEvaluator.active(child, at(14, "19:45"))?.window?.mode)
+        // Overnight window started the day before.
+        val early = ScheduleEvaluator.active(child, at(15, "06:59"))!!
+        assertEquals("s2/0/2026-12-14", early.ref)
+        assertNull(ScheduleEvaluator.active(child, at(15, "07:00")))
+        assertEquals(Mode.FLEXIBLE, ScheduleEvaluator.active(child, at(19, "09:00"))?.window?.mode)
+        assertEquals(at(15, "16:00"), ScheduleEvaluator.nextChange(child, at(15, "07:00")))
+    }
+
+    @Test
+    fun fixedLimitCountsAndBlocks() {
+        val now = at(14, "17:00")
+        val ref = ScheduleEvaluator.active(child, now)!!.ref
+        val fresh = Policy(bundle, "c1", now, emptyList(), essential)
+        assertEquals(3600L, fresh.remainingSeconds)
+        assertEquals(Verdict.Allow(counted = true), fresh.verdict("game"))
+        assertEquals(Verdict.Allow(counted = false), fresh.verdict("reader"))
+
+        val used = listOf(entry(LedgerKind.USED, 3000, ref), entry(LedgerKind.GRANTED, 300, ref))
+        assertEquals(900L, Policy(bundle, "c1", now, used, essential).remainingSeconds)
+
+        val spent = used + entry(LedgerKind.USED, 900, ref)
+        val p = Policy(bundle, "c1", now, spent, essential)
+        assertEquals(BlockReason.TIME_UP, p.blockReason)
+        assertEquals(setOf("game", "video"), p.suspendSet(listOf("game", "video", "reader", "clock", "agent")))
+        assertEquals(Verdict.Allow(false), Policy(bundle, "c1", now, spent, essential, paused = true).verdict("game"))
+    }
+
+    @Test
+    fun outsideWindowsAndNoChild() {
+        val p = Policy(bundle, "c1", at(14, "12:00"), emptyList(), essential)
+        assertEquals(Verdict.Block(BlockReason.OUTSIDE_WINDOWS), p.verdict("game"))
+        assertEquals(Verdict.Allow(false), p.verdict("launcher"))
+        assertEquals(BlockReason.NO_CHILD, Policy(bundle, null, at(14, "17:00"), emptyList(), essential).blockReason)
+        assertTrue(Policy(bundle, "c1", at(14, "22:00"), emptyList(), essential).lockStatusBar)
+    }
+
+    @Test
+    fun groupScopeOnlyLimitsGroup() {
+        val g = child.copy(schedules = listOf(Schedule("s3", windows = listOf(
+            Window(Window.EVERY_DAY, "00:00", "00:00", Mode.FIXED, limitMinutes = 1, scope = Scope.GROUP, groupId = "g1"),
+        ))))
+        val b = bundle.copy(children = listOf(g))
+        val now = at(14, "12:00")
+        val ref = ScheduleEvaluator.active(g, now)!!.ref
+        val p = Policy(b, "c1", now, listOf(entry(LedgerKind.USED, 60, ref)), essential)
+        assertEquals(Verdict.Block(BlockReason.TIME_UP), p.verdict("game"))
+        assertEquals(Verdict.Allow(false), p.verdict("video"))
+    }
+
+    @Test
+    fun flexibleEarningAndBank() {
+        val occ = ScheduleEvaluator.active(child, at(19, "10:00"))!!
+        val ref = occ.ref
+        val cfg = child.earning!!
+        val entries = mutableListOf(entry(LedgerKind.EARNED, 900, ref), entry(LedgerKind.USED, 7200, ref))
+        assertEquals(900L, TimeAccount.remaining(occ, entries))
+        assertEquals(300L, TimeAccount.earnable(occ, cfg, entries))
+        assertEquals(900L, TimeAccount.toBankAtEnd(occ, cfg, entries))
+        entries += entry(LedgerKind.BANKED, 900, null)
+        entries += entry(LedgerKind.BANK_SPENT, 600, "other")
+        assertEquals(300L, TimeAccount.bank(entries))
+        assertEquals(0L, TimeAccount.toBankAtEnd(occ, cfg.copy(bankable = false), entries))
+    }
+
+    @Test
+    fun warnings() {
+        assertEquals(listOf(10, 5), Policy.warningsCrossed(700, 290))
+        assertEquals(emptyList(), Policy.warningsCrossed(null, 10))
+    }
+
+    @Test
+    fun usageMeterUsesMonotonicTime() {
+        val m = UsageMeter()
+        m.observe(0, counted = true, ref = "r")
+        m.observe(1_500, counted = false, ref = "r") // 1.5 s counted
+        m.observe(5_000, counted = true, ref = "r") // uncounted gap
+        m.observe(6_000, counted = true, ref = "r", screenOn = false) // 1 s counted, then screen off
+        m.observe(60_000, counted = true, ref = "r")
+        assertEquals(mapOf("r" to 2L), m.drain())
+        m.observe(60_500, counted = true, ref = "r")
+        assertEquals(mapOf("r" to 1L), m.drain()) // the leftover 0.5 s carried over
+    }
+
+    @Test
+    fun pinGuardLocksOut() {
+        val h = PinHash.create("2468")
+        val guard = PinGuard(PinHash.decode(h.encode()))
+        assertEquals(PinGuard.Result.Ok, guard.check("2468", 0))
+        repeat(4) { assertIs<PinGuard.Result.Wrong>(guard.check("0000", 0)) }
+        assertEquals(PinGuard.Result.LockedOut(30_000), guard.check("0000", 0))
+        assertIs<PinGuard.Result.LockedOut>(guard.check("2468", 10_000))
+        assertEquals(PinGuard.Result.Ok, guard.check("2468", 30_000))
+    }
+}

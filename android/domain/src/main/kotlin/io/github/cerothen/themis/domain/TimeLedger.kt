@@ -1,0 +1,81 @@
+package io.github.cerothen.themis.domain
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class LedgerKind {
+    /** Foreground time spent in counted apps. */
+    @SerialName("used") USED,
+    /** Earned by answering questions; extends the occurrence it was earned in. */
+    @SerialName("earned") EARNED,
+    /** Unused earned time moved to the bank when an occurrence ended. */
+    @SerialName("banked") BANKED,
+    /** Bank time spent to extend an occurrence. */
+    @SerialName("bank_spent") BANK_SPENT,
+    /** Extra time a guardian granted for one occurrence. */
+    @SerialName("granted") GRANTED,
+    /** Bank time removed (for example by a guardian or a bank cap). */
+    @SerialName("expired") EXPIRED,
+}
+
+/**
+ * One change to a child's time. Amounts are in seconds so usage needs no rounding.
+ * [ref] is the occurrence ref for occurrence-scoped kinds, null for bank-only entries.
+ * Devices number their own entries with [deviceSeq]; the server de-duplicates on
+ * (deviceId, deviceSeq).
+ */
+@Serializable
+data class LedgerEntry(
+    val kind: LedgerKind,
+    val seconds: Long,
+    val ref: String? = null,
+    @SerialName("child_id") val childId: String,
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("device_seq") val deviceSeq: Long,
+    @SerialName("occurred_at") val occurredAt: String,
+) {
+    init { require(seconds >= 0) { "ledger amounts are never negative" } }
+}
+
+/** Sums over a child's ledger. Pure functions; callers pass the entries they hold. */
+object TimeAccount {
+
+    private fun Iterable<LedgerEntry>.sum(kind: LedgerKind, ref: String? = null): Long =
+        filter { it.kind == kind && (ref == null || it.ref == ref) }.sumOf { it.seconds }
+
+    /** Seconds left in [occ], or null when the window has no limit. */
+    fun remaining(occ: Occurrence, entries: Iterable<LedgerEntry>): Long? = when (occ.window.mode) {
+        Mode.UNLIMITED -> null
+        Mode.NO_ACCESS -> 0
+        Mode.FIXED -> occ.window.limitMinutes * 60L +
+            entries.sum(LedgerKind.GRANTED, occ.ref) - entries.sum(LedgerKind.USED, occ.ref)
+        Mode.FLEXIBLE -> occ.window.limitMinutes * 60L +
+            entries.sum(LedgerKind.EARNED, occ.ref) +
+            entries.sum(LedgerKind.GRANTED, occ.ref) +
+            entries.sum(LedgerKind.BANK_SPENT, occ.ref) -
+            entries.sum(LedgerKind.USED, occ.ref)
+    }.let { r -> r?.coerceAtLeast(0) }
+
+    /** The child's bank balance in seconds. */
+    fun bank(entries: Iterable<LedgerEntry>): Long =
+        (entries.sum(LedgerKind.BANKED) - entries.sum(LedgerKind.BANK_SPENT) - entries.sum(LedgerKind.EXPIRED))
+            .coerceAtLeast(0)
+
+    /** Seconds the child can still earn in [occ] before the per-block cap. */
+    fun earnable(occ: Occurrence, config: EarningConfig?, entries: Iterable<LedgerEntry>): Long {
+        if (config == null || !occ.window.earns) return 0
+        return (config.maxMinutesPerBlock * 60L - entries.sum(LedgerKind.EARNED, occ.ref)).coerceAtLeast(0)
+    }
+
+    /**
+     * Seconds of unused earned time to move to the bank when [occ] ends: the smaller of what
+     * was earned and what was left. Zero unless the window and the child's config allow banking.
+     */
+    fun toBankAtEnd(occ: Occurrence, config: EarningConfig?, entries: Iterable<LedgerEntry>): Long {
+        if (config?.bankable != true || !occ.window.allowBank || occ.window.mode != Mode.FLEXIBLE) return 0
+        val earned = entries.sum(LedgerKind.EARNED, occ.ref)
+        val left = remaining(occ, entries) ?: 0
+        return minOf(earned, left)
+    }
+}
