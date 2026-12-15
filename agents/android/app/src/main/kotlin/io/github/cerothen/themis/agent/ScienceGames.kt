@@ -214,7 +214,8 @@ fun FoodChainGame(q: Question, onResult: (String) -> Unit) {
     val slots = remember(q) { mutableStateListOf<Int?>().apply { repeat(f.chain.size) { add(null) } } }
     var wrong by remember(q) { mutableStateOf(emptySet<Int>()) }
     var done by remember(q) { mutableStateOf(false) }
-    var hint by remember(q) { mutableStateOf("Start with the plant. Arrows show who gets eaten by whom.") }
+    var hint by remember(q) { mutableStateOf("Start with the plant: tap or drag each one into the chain. Arrows show who gets eaten by whom.") }
+    val zones = remember(q) { List(f.chain.size) { DropZone() } }
     val shake = remember(q) { Animatable(0f) }
     val burst = remember(q) { Animatable(0f) }
 
@@ -233,11 +234,11 @@ fun FoodChainGame(q: Question, onResult: (String) -> Unit) {
     }
 
     @Composable
-    fun Card(i: Int?, slot: Int?, onTap: () -> Unit) {
+    fun Card(i: Int?, slot: Int?, modifier: Modifier = Modifier, onTap: () -> Unit) {
         val o = i?.let { f.tray[it] }
         val border = when { slot != null && slot in wrong -> Bad; done && burst.value > 0f && slot != null -> Good; o == null -> Color(0xFF3A4A66); else -> Edge }
         Column(
-            Modifier.size(width = 84.dp, height = 88.dp).background(Panel, RoundedCornerShape(12.dp)).border(2.dp, border, RoundedCornerShape(12.dp))
+            modifier.size(width = 84.dp, height = 88.dp).background(Panel, RoundedCornerShape(12.dp)).border(2.dp, border, RoundedCornerShape(12.dp))
                 .clickable(enabled = !done, onClick = onTap).padding(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
@@ -253,7 +254,7 @@ fun FoodChainGame(q: Question, onResult: (String) -> Unit) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         if (f.roles) Text(f.role(s), fontSize = 10.sp, color = Muted)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Card(i, s) { if (slots[s] != null) { slots[s] = null; wrong = wrong - s } }
+                            Card(i, s, zones[s].modifier) { if (slots[s] != null) { slots[s] = null; wrong = wrong - s } }
                             if (s < slots.lastIndex) Text(" → ", fontSize = 24.sp, color = Edge)
                         }
                     }
@@ -262,7 +263,9 @@ fun FoodChainGame(q: Question, onResult: (String) -> Unit) {
             Text("Tap to add:", fontSize = 14.sp, color = Muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 f.tray.indices.filter { it !in slots }.forEach { i ->
-                    Card(i, null) { val s = slots.indexOf(null); if (s >= 0) slots[s] = i }
+                    DragChip(zones, enabled = !done, onDrop = { s -> slots[s] = i; wrong = wrong - s; true }) {
+                        Card(i, null) { val s = slots.indexOf(null); if (s >= 0) slots[s] = i }
+                    }
                 }
             }
             Hint(hint, done && burst.value > 0f)

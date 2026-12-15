@@ -110,7 +110,9 @@ fun PotionGame(q: Question, onResult: (String) -> Unit) {
     val burst = remember(q) { Animatable(0f) }
     var pouring by remember(q) { mutableStateOf(false) }
     var done by remember(q) { mutableStateOf(false) }
-    var hint by remember(q) { mutableStateOf("Tap beakers to plan your pours, then Pour") }
+    var hint by remember(q) { mutableStateOf("Tap or drag beakers into the big beaker to plan your pours, then Pour") }
+    val cup = remember(q) { DropZone() }
+    val planZone = remember(q) { DropZone() }
     var mixRed by remember(q) { mutableFloatStateOf(0f) }
     val text = rememberTextMeasurer()
     val twoLiquids = p.ratio != null
@@ -158,7 +160,7 @@ fun PotionGame(q: Question, onResult: (String) -> Unit) {
     }
 
     BoardAndControls(board = { side ->
-        Canvas(Modifier.size(side * 0.9f).offset { IntOffset(shake.value.roundToInt(), 0) }) {
+        Canvas(cup.modifier.size(side * 0.9f).offset { IntOffset(shake.value.roundToInt(), 0) }) {
             val w = size.width * 0.5f
             val left = (size.width - w) / 2
             val top = size.height * 0.08f
@@ -189,14 +191,16 @@ fun PotionGame(q: Question, onResult: (String) -> Unit) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             p.beakers.forEachIndexed { i, b ->
                 val tint = if (twoLiquids) (if (b.liquid == 0) Red else Blue) else Color(0xFF9575CD)
-                Box(
-                    Modifier.clickable(enabled = !pouring && !done && pours.size < 30) { pours += i }
-                        .background(tint.copy(alpha = 0.25f), RoundedCornerShape(12.dp)).border(2.dp, tint, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                ) { Text("🧪 " + p.label(b.parts, p.units.getOrNull(i)) + (liquidName(b.liquid).takeIf { it.isNotEmpty() }?.let { " $it" } ?: ""), fontSize = 16.sp) }
+                DragChip(listOf(cup, planZone), enabled = !pouring && !done && pours.size < 30, onDrop = { if (pours.size < 30) { pours += i; true } else false }) {
+                    Box(
+                        Modifier.clickable(enabled = !pouring && !done && pours.size < 30) { pours += i }
+                            .background(tint.copy(alpha = 0.25f), RoundedCornerShape(12.dp)).border(2.dp, tint, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) { Text("🧪 " + p.label(b.parts, p.units.getOrNull(i)) + (liquidName(b.liquid).takeIf { it.isNotEmpty() }?.let { " $it" } ?: ""), fontSize = 16.sp) }
+                }
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(planZone.modifier, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (pours.isEmpty()) Text("No pours yet", color = Color(0xFF6B7A90))
             pours.forEachIndexed { k, i ->
                 Text(p.label(p.beakers[i].parts, p.units.getOrNull(i)), Modifier.clickable(enabled = !pouring && !done) { pours.removeAt(k) }
