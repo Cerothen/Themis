@@ -1,4 +1,5 @@
 import { Group, Progress, SegmentedControl, Select, Stack, Table, Text } from '@mantine/core';
+import { AppIcon } from '../components/AppIcon';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, unwrap } from '../api/client';
@@ -80,6 +81,9 @@ export function UsageReport() {
             <Table.Tbody>
               {apps.map((a) => (
                 <Table.Tr key={a.package}>
+                  <Table.Td w={40}>
+                    <AppIcon pkg={a.package} label={a.label} />
+                  </Table.Td>
                   <Table.Td w={260}>
                     <Text size="sm">{a.label}</Text>
                     {a.label !== a.package && (

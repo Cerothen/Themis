@@ -155,9 +155,13 @@ class AgentService : Service() {
     /** Sends the installed-app list when it has changed since the last report. */
     private suspend fun reportApps() {
         val apps = app.enforcer.installedApps()
-        val hash = apps.hashCode()
+        val hash = 31 * apps.hashCode() + 2 // + 2: report once more after the update that added icons
         if (hash == app.store.appsHash) return
-        app.client.putApps(apps)
+        val missing = app.client.putApps(apps)
+        for (pkg in missing.take(200)) {
+            val png = app.enforcer.iconPng(pkg) ?: continue
+            runCatching { app.client.putIcon(pkg, png) }.onFailure { Log.w(TAG, "icon upload failed for $pkg", it) }
+        }
         app.store.appsHash = hash
     }
 

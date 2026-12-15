@@ -76,6 +76,18 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         )
     }
 
+    /** An app's launcher icon as a 96 px PNG for the server, or null if it can't be drawn or is too big. */
+    fun iconPng(pkg: String): ByteArray? = runCatching {
+        val d = ctx.packageManager.getApplicationIcon(pkg)
+        val bmp = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, 96, 96)
+        d.draw(android.graphics.Canvas(bmp))
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+        bmp.recycle()
+        out.toByteArray().takeIf { it.size <= 64 * 1024 }
+    }.getOrNull()
+
     /** Packages the agent never blocks: itself, the launcher, the dialer, system UI, settings in admin use. */
     fun essentialPackages(): Set<String> {
         val out = mutableSetOf(ctx.packageName, "com.android.systemui", "android")

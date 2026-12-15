@@ -1,4 +1,5 @@
 import { Button, Checkbox, Group, MultiSelect, Stack, TextInput } from '@mantine/core';
+import { AppIcon } from '../../components/AppIcon';
 import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 import { useAppCatalog } from '../../api/hooks';
@@ -52,6 +53,12 @@ export function PackagesEditor({
         placeholder={known.size ? 'Search apps' : 'No apps reported by tablets yet'}
         nothingFoundMessage="Not on any tablet yet. Add it by package name below."
         maxDropdownHeight={320}
+        renderOption={({ option }) => (
+          <Group gap="xs" wrap="nowrap">
+            <AppIcon pkg={option.value} label={option.label} size={22} />
+            <span>{option.label}</span>
+          </Group>
+        )}
       />
       <Group gap="xs" align="flex-end">
         <TextInput

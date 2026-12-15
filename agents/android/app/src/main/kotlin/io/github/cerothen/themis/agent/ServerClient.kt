@@ -163,8 +163,17 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     @Serializable
     private data class Apps(val apps: List<InstalledApp>)
 
-    suspend fun putApps(apps: List<InstalledApp>) {
-        call("PUT", "/apps", json.encodeToString(Apps.serializer(), Apps(apps)), auth = true)
+    @Serializable
+    private data class AppsAnswer(val missingIcons: List<String> = emptyList())
+
+    /** Sends the installed-app list; returns the apps whose icon the server still needs. */
+    suspend fun putApps(apps: List<InstalledApp>): List<String> {
+        val text = call("PUT", "/apps", json.encodeToString(Apps.serializer(), Apps(apps)), auth = true)
+        return runCatching { json.decodeFromString<AppsAnswer>(text).missingIcons }.getOrDefault(emptyList())
+    }
+
+    suspend fun putIcon(pkg: String, png: ByteArray) {
+        callRaw("PUT", "/apps/" + java.net.URLEncoder.encode(pkg, "UTF-8") + "/icon", png.toRequestBody("image/png".toMediaType()), auth = true)
     }
 
     @Serializable

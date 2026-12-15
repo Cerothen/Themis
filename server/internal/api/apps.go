@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -48,13 +49,35 @@ func (s *Server) registerApps(a huma.API) {
 			out.Body.Items = list
 			return out, err
 		})
+	huma.Register(a, secured(huma.Operation{OperationID: "get-app-icon", Method: http.MethodGet, Path: "/api/v1/apps/{package}/icon",
+		Summary: "An app's launcher icon", Description: "404 until a device has uploaded it.", Tags: []string{"App groups"},
+		Responses: map[string]*huma.Response{"200": {Description: "The icon", Content: map[string]*huma.MediaType{"image/png": {}}}}}, auth.RoleViewer),
+		func(ctx context.Context, in *struct {
+			Package string `path:"package" maxLength:"255"`
+		}) (*ImageOutput, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			b, err := s.d.Devices.Icon(ctx, in.Package)
+			if errors.Is(err, devices.ErrNotFound) {
+				return nil, huma.Error404NotFound("no icon for this app")
+			}
+			if err != nil {
+				return nil, err
+			}
+			return &ImageOutput{ContentType: "image/png", CacheControl: "private, max-age=86400", Body: b}, nil
+		})
 	huma.Register(a, deviceOp(huma.Operation{OperationID: "device-set-apps", Method: http.MethodPut, Path: "/api/device/v1/apps",
-		Summary: "Replace this device's installed-app list", DefaultStatus: http.StatusNoContent}),
+		Summary: "Replace this device's installed-app list", Description: "Answers with the launchable apps whose icon the server still needs."}),
 		func(ctx context.Context, in *struct {
 			Body struct {
 				Apps []devices.InstalledApp `json:"apps" maxItems:"3000"`
 			}
-		}) (*struct{}, error) {
+		}) (*struct {
+			Body struct {
+				MissingIcons []string `json:"missingIcons"`
+			}
+		}, error) {
 			id, err := requireDevice(ctx)
 			if err != nil {
 				return nil, err
@@ -63,6 +86,32 @@ func (s *Server) registerApps(a huma.API) {
 				return nil, err
 			}
 			s.d.Hub.Event("device.apps", map[string]any{"id": id, "count": len(in.Body.Apps)})
+			out := &struct {
+				Body struct {
+					MissingIcons []string `json:"missingIcons"`
+				}
+			}{}
+			out.Body.MissingIcons, err = s.d.Devices.MissingIcons(ctx, id)
+			return out, err
+		})
+	huma.Register(a, deviceOp(huma.Operation{OperationID: "device-set-app-icon", Method: http.MethodPut, Path: "/api/device/v1/apps/{package}/icon",
+		Summary: "Upload an installed app's launcher icon", Description: "PNG, at most 64 KiB; the app must be in this device's list.",
+		DefaultStatus: http.StatusNoContent, MaxBodyBytes: devices.MaxIconSize}),
+		func(ctx context.Context, in *struct {
+			Package string `path:"package" maxLength:"255"`
+			RawBody []byte `contentType:"image/png"`
+		}) (*struct{}, error) {
+			id, err := requireDevice(ctx)
+			if err != nil {
+				return nil, err
+			}
+			err = s.d.Devices.SetIcon(ctx, id, in.Package, in.RawBody)
+			if errors.Is(err, devices.ErrNotFound) {
+				return nil, huma.Error404NotFound("app not installed on this device")
+			}
+			if err != nil {
+				return nil, huma.Error422UnprocessableEntity(err.Error())
+			}
 			return nil, nil
 		})
 }

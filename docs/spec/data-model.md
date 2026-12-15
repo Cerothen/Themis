@@ -31,6 +31,7 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | --- | --- | --- |
 | `app` | package_name, label, is_system, updated_at (icon and category planned) | Global catalogue built from device reports |
 | `device_app` | device_id, package_name, version, launchable | Replaced on every report |
+| `app_icon` | package_name (→ app, cascade), png, updated_at | One icon per app, from the first device that has it |
 | `app_group` | id, child_id (nullable = shared), name | e.g. "Games", "Video" |
 | `app_group_member` | group_id, package_name | |
 | `always_allowed` | child_id (NULL = everyone), package_name | Never blocked, never counted. Unique on (child, package) |

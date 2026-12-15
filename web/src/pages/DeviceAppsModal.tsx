@@ -1,4 +1,5 @@
 import { Badge, Group, Modal, ScrollArea, Switch, Table, Text, TextInput } from '@mantine/core';
+import { AppIcon } from '../components/AppIcon';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, unwrap } from '../api/client';
@@ -31,6 +32,9 @@ export function DeviceAppsModal({ deviceId, onClose }: { deviceId: string | null
           <Table.Tbody>
             {items.map((a) => (
               <Table.Tr key={a.package}>
+                <Table.Td w={40}>
+                  <AppIcon pkg={a.package} label={a.label} />
+                </Table.Td>
                 <Table.Td>
                   <Text size="sm">{a.label || a.package}</Text>
                   <Text size="xs" c="dimmed" ff="monospace">

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -8,6 +9,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -157,8 +159,36 @@ func TestInstalledApps(t *testing.T) {
 		{"package": "com.android.settings", "label": "Settings", "system": true, "launchable": true},
 		{"package": "com.android.providers", "label": "", "system": true, "launchable": false},
 	}
-	if code, out := do(t, dev, "PUT", srv.URL+"/api/device/v1/apps", map[string]any{"apps": apps}, bearer); code != 204 {
+	code, out := do(t, dev, "PUT", srv.URL+"/api/device/v1/apps", map[string]any{"apps": apps}, bearer)
+	if missing := out["missingIcons"].([]any); code != 200 || len(missing) != 2 || missing[0] != "com.android.settings" {
 		t.Fatalf("set apps: %d %v", code, out)
+	}
+	putIcon := func(pkg string, body []byte) int {
+		req, _ := http.NewRequest("PUT", srv.URL+"/api/device/v1/apps/"+pkg+"/icon", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "image/png")
+		req.Header.Set("Authorization", bearer["Authorization"])
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	png := []byte("\x89PNG\r\n\x1a\nfake")
+	if putIcon("com.game", []byte("not a png")) != 422 || putIcon("com.other", png) != 404 || putIcon("com.game", png) != 204 {
+		t.Fatal("icon upload checks")
+	}
+	res, err := admin.Get(srv.URL + "/api/v1/apps/com.game/icon")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 200 || !bytes.Equal(got, png) {
+		t.Fatalf("icon: %d %q", res.StatusCode, got)
+	}
+	if _, out := do(t, dev, "PUT", srv.URL+"/api/device/v1/apps", map[string]any{"apps": apps}, bearer); len(out["missingIcons"].([]any)) != 1 {
+		t.Fatalf("missing after upload: %v", out)
 	}
 	// A second report replaces the list.
 	do(t, dev, "PUT", srv.URL+"/api/device/v1/apps", map[string]any{"apps": apps[:2]}, bearer)

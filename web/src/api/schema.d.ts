@@ -49,8 +49,31 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Replace this device's installed-app list */
+        /**
+         * Replace this device's installed-app list
+         * @description Answers with the launchable apps whose icon the server still needs.
+         */
         put: operations["device-set-apps"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/apps/{package}/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload an installed app's launcher icon
+         * @description PNG, at most 64 KiB; the app must be in this device's list.
+         */
+        put: operations["device-set-app-icon"];
         post?: never;
         delete?: never;
         options?: never;
@@ -321,6 +344,26 @@ export interface paths {
         };
         /** Every app seen on any device */
         get: operations["list-apps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{package}/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An app's launcher icon
+         * @description 404 until a device has uploaded it.
+         */
+        get: operations["get-app-icon"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1477,6 +1520,15 @@ export interface components {
             readonly $schema?: string;
             apps: components["schemas"]["InstalledApp"][] | null;
         };
+        "Device-set-appsResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-set-appsResponse.json
+             */
+            readonly $schema?: string;
+            missingIcons: string[] | null;
+        };
         DeviceListOutputBody: {
             /**
              * Format: uri
@@ -2341,6 +2393,41 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device-set-appsResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-set-app-icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": string;
+            };
+        };
+        responses: {
             /** @description No Content */
             204: {
                 headers: {
@@ -2955,6 +3042,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-app-icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The icon */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
                 };
             };
             /** @description Error */

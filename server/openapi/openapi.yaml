@@ -955,6 +955,25 @@ components:
       required:
         - apps
       type: object
+    Device-set-appsResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-set-appsResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        missingIcons:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - missingIcons
+      type: object
     DeviceListOutputBody:
       additionalProperties: false
       properties:
@@ -2650,12 +2669,50 @@ paths:
         - Device API
   /api/device/v1/apps:
     put:
+      description: Answers with the launchable apps whose icon the server still needs.
       operationId: device-set-apps
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/Device-set-appsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device-set-appsResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Replace this device's installed-app list
+      tags:
+        - Device API
+  /api/device/v1/apps/{package}/icon:
+    put:
+      description: PNG, at most 64 KiB; the app must be in this device's list.
+      operationId: device-set-app-icon
+      parameters:
+        - in: path
+          name: package
+          required: true
+          schema:
+            maxLength: 255
+            type: string
+      requestBody:
+        content:
+          image/png:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
         required: true
       responses:
         "204":
@@ -2668,7 +2725,7 @@ paths:
           description: Error
       security:
         - device: []
-      summary: Replace this device's installed-app list
+      summary: Upload an installed app's launcher icon
       tags:
         - Device API
   /api/device/v1/auth/challenge:
@@ -3174,6 +3231,41 @@ paths:
       security:
         - session: []
       summary: Every app seen on any device
+      tags:
+        - App groups
+      x-themis-role: viewer
+  /api/v1/apps/{package}/icon:
+    get:
+      description: 404 until a device has uploaded it.
+      operationId: get-app-icon
+      parameters:
+        - in: path
+          name: package
+          required: true
+          schema:
+            maxLength: 255
+            type: string
+      responses:
+        "200":
+          content:
+            image/png: {}
+          description: The icon
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: An app's launcher icon
       tags:
         - App groups
       x-themis-role: viewer
