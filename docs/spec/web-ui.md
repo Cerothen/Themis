@@ -45,7 +45,7 @@ Forms and tables are tree-driven. Interactive views (dashboard, enrollment and W
 | Children | Per child: profile, schedules, earning settings, always-allowed apps, credentials, reports |
 | Devices | List with status and tier; per device: assignment, restrictions, apps, commands, capability popup, override PIN |
 | App groups | Groups and members |
-| Reports | Usage, web history, learning, screenshots |
+| Reports | Usage, web history, screenshots; Learning: accuracy, skips, average time and minutes earned per child and question type (today, 7 or 30 days), plus each child's latest answers |
 | Device menu › Watch screen live | Starts sharing (`start_live_share`), shows about one frame a second, sends `stop_live_share` on close. Frames live only in server memory |
 | Device menu › Screenshots | Take a screenshot now (Android 11+ with the accessibility service), browse the last 30 days of that tablet's shots |
 | Add a device (special) | Download preconfigured APK, enrollment QR, guides, WebUSB wizard |

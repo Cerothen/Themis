@@ -12,6 +12,7 @@ import { DashboardPage } from '../pages/DashboardPage';
 import { CapabilityMatrix } from '../pages/CapabilityMatrix';
 import { GuardiansTable } from '../pages/GuardiansTable';
 import { AppRelease } from '../pages/AppRelease';
+import { LearningReport } from '../pages/LearningReport';
 import { ServerInfo } from '../pages/ServerInfo';
 import { AppearanceSettings } from '../pages/AppearanceSettings';
 import { comingSoon } from '../pages/ComingSoon';
@@ -126,6 +127,18 @@ export const appTree: AppTree = {
               id: 'usage',
               label: 'Screen time',
               sections: [{ id: 'usage', label: 'Usage', items: [{ kind: 'custom', id: 'usage', component: comingSoon('Usage reports appear once devices report in.') }] }],
+            },
+          ],
+        },
+        {
+          id: 'learning',
+          label: 'Learning',
+          cards: [
+            {
+              id: 'learning',
+              label: 'Earning questions',
+              description: 'How each child does on the questions they answer to earn time. Kept for 30 days.',
+              sections: [{ id: 'learning', label: 'By question type', items: [{ kind: 'custom', id: 'learning-report', component: LearningReport }] }],
             },
           ],
         },
