@@ -14,6 +14,7 @@ Themis is self-hosted parental control for Android tablets: a Go server, a React
 | [device-onboarding.md](device-onboarding.md) | Control types, Device Owner promotion, WebUSB wizard, preconfigured APKs |
 | [web-ui.md](web-ui.md) | Shell, component kit, settings tree format, theming |
 | [versioning.md](versioning.md) | Version format and branches |
+| [platforms.md](platforms.md) | Plan for iOS, Windows and macOS after Android |
 | [../../shared/capabilities/](../../shared/capabilities/) | Machine-readable capability matrix |
 
 ## Scope by build step
@@ -22,6 +23,8 @@ Themis is self-hosted parental control for Android tablets: a Go server, a React
 2. Server and admin shell.
 3. Android agent MVP on Device Owner, including onboarding.
 4. Earning time, remote actions (install, update, screenshots, live share), browser history, "Ask for more time", lower control types.
+
+After Android: Windows agent, macOS agent, then iOS (see platforms.md).
 
 ## Decisions log
 
@@ -37,4 +40,5 @@ Themis is self-hosted parental control for Android tablets: a Go server, a React
 | Screen | Screenshots on demand only, plus live share; the child is always notified |
 | Retention | Screenshots and browsing history: 30 days default |
 | Branding | Product name Themis; all branding configurable |
+| Platforms | Android first and primary. Windows, macOS and iOS planned (platforms.md), tracked in the capability matrix |
 | Packaging | Linux, Windows, macOS binaries, .deb, Docker image, curl \| bash installer, hardened systemd unit |

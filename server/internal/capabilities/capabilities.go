@@ -39,12 +39,14 @@ type Category struct {
 }
 
 type Feature struct {
-	ID       string     `yaml:"id" json:"id"`
-	Category string     `yaml:"category" json:"category"`
-	Name     string     `yaml:"name" json:"name"`
-	Verify   bool       `yaml:"verify,omitempty" json:"verify,omitempty"`
-	Android  Android    `yaml:"android" json:"android"`
-	IOS      IOSSupport `yaml:"ios" json:"ios"`
+	ID       string           `yaml:"id" json:"id"`
+	Category string           `yaml:"category" json:"category"`
+	Name     string           `yaml:"name" json:"name"`
+	Verify   bool             `yaml:"verify,omitempty" json:"verify,omitempty"`
+	Android  Android          `yaml:"android" json:"android"`
+	IOS      PlatformSupport  `yaml:"ios" json:"ios"`
+	Windows  *PlatformSupport `yaml:"windows,omitempty" json:"windows,omitempty"`
+	MacOS    *PlatformSupport `yaml:"macos,omitempty" json:"macos,omitempty"`
 }
 
 type Android struct {
@@ -59,7 +61,8 @@ type Mechanism struct {
 	Notes  string `yaml:"notes,omitempty" json:"notes,omitempty"`
 }
 
-type IOSSupport struct {
+// PlatformSupport is planned support on a non-Android platform.
+type PlatformSupport struct {
 	Support string `yaml:"support" json:"support" enum:"none,partial,full"`
 	Notes   string `yaml:"notes,omitempty" json:"notes,omitempty"`
 }

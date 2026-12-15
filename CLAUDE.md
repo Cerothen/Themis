@@ -11,5 +11,6 @@ Self-hosted parental controls: Go server (`server/`), React PWA admin UI (`web/`
 - The web UI talks only to the documented API. No private endpoints.
 - Prefer maintained third-party libraries over custom code; the chosen ones are listed in `docs/spec/architecture.md`.
 - Code and UI strings stay brand-neutral; product name and branding come from configuration.
+- Android is the primary platform. Keep designs open for Windows, macOS and iOS per `docs/spec/platforms.md`.
 - `android/domain` is plain Kotlin with no `android.*` imports.
 - License: Apache 2.0. New dependencies must have a compatible license.

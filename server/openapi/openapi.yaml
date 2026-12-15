@@ -92,11 +92,15 @@ components:
         id:
           type: string
         ios:
-          $ref: "#/components/schemas/IOSSupport"
+          $ref: "#/components/schemas/PlatformSupport"
+        macos:
+          $ref: "#/components/schemas/PlatformSupport"
         name:
           type: string
         verify:
           type: boolean
+        windows:
+          $ref: "#/components/schemas/PlatformSupport"
       required:
         - id
         - category
@@ -236,20 +240,6 @@ components:
             - none
           type: string
       type: object
-    IOSSupport:
-      additionalProperties: false
-      properties:
-        notes:
-          type: string
-        support:
-          enum:
-            - none
-            - partial
-            - full
-          type: string
-      required:
-        - support
-      type: object
     LoginInputBody:
       additionalProperties: false
       properties:
@@ -381,6 +371,20 @@ components:
           type: boolean
       required:
         - name
+      type: object
+    PlatformSupport:
+      additionalProperties: false
+      properties:
+        notes:
+          type: string
+        support:
+          enum:
+            - none
+            - partial
+            - full
+          type: string
+      required:
+        - support
       type: object
     ProvidersOutputBody:
       additionalProperties: false

@@ -1,6 +1,6 @@
 # Themis
 
-Self-hosted parental controls for Android tablets.
+Self-hosted parental controls, starting with Android tablets. Windows, macOS and iOS are planned (see `docs/spec/platforms.md`).
 
 Themis has three parts that live in this repository:
 

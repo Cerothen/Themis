@@ -32,6 +32,7 @@ themis/
   shared/
     capabilities/       capability matrix (YAML + JSON Schema)
     guides/             onboarding guide text and command templates, read by web and android
+    rules-tests/        conformance fixtures every agent's rules engine must pass (planned)
   server/               Go module
     cmd/themis/         main package
     internal/           api, auth, config, db, devices, rules, ws, apkstamp, ...
@@ -46,6 +47,8 @@ themis/
     app/                Android app (UI, services, DPC receiver)
     domain/             plain Kotlin: rules engine, time pools, questions (no android.* imports)
     data/               cache, sync, API client
+  desktop/              Windows and macOS agent in Go (planned, see platforms.md)
+  ios/                  iOS app (planned)
   deploy/
     docker/             Dockerfile, compose example
     systemd/            themis.service (hardened)

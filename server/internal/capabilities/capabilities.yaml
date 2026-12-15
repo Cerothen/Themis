@@ -13,8 +13,10 @@
 #              include everything below them.
 #   verify     true = taken from documentation, still to be confirmed on real
 #              hardware before the feature ships.
-#   ios        Planned iPadOS support. "none" means not possible on that
-#              platform with the planned approach.
+#   ios, windows, macos
+#              Planned support on iPhone/iPad, Windows and macOS: full,
+#              partial or none (not possible with the planned approach).
+#              See docs/spec/platforms.md.
 
 schemaVersion: 1
 
@@ -23,7 +25,13 @@ platforms:
     name: Android
     appMinSdk: 26
   ios:
-    name: iPadOS
+    name: iOS and iPadOS
+    planned: true
+  windows:
+    name: Windows
+    planned: true
+  macos:
+    name: macOS
     planned: true
 
 tiers:
@@ -87,6 +95,12 @@ features:
     ios:
       support: partial
       notes: DeviceActivity reports render on the device only; Apple does not allow raw totals to leave the device.
+    windows:
+      support: full
+      notes: Session lock, unlock and idle events from the agent
+    macos:
+      support: full
+      notes: Screen lock and sleep notifications from the agent
 
   - id: usage.per_app_time
     category: usage
@@ -99,6 +113,12 @@ features:
     ios:
       support: partial
       notes: On-device DeviceActivityReport only.
+    windows:
+      support: full
+      notes: Foreground window process sampled by the per-user agent
+    macos:
+      support: full
+      notes: Frontmost application from NSWorkspace
 
   - id: usage.foreground_app_live
     category: usage
@@ -115,6 +135,10 @@ features:
           notes: Instant.
     ios:
       support: none
+    windows:
+      support: full
+    macos:
+      support: full
 
   - id: usage.web_history_browser
     category: usage
@@ -127,6 +151,12 @@ features:
           notes: Chrome, Firefox, Samsung Internet, Edge. Needs per-browser view IDs that can change between browser versions.
     ios:
       support: none
+    windows:
+      support: full
+      notes: Browser extension force-installed by policy (Chrome, Edge, Firefox); private browsing disabled by policy
+    macos:
+      support: partial
+      notes: Chrome, Edge and Firefox extensions via managed preferences; Safari needs a signed Safari Web Extension
     verify: true
 
   - id: usage.web_domains_all_apps
@@ -144,6 +174,12 @@ features:
           notes: Cannot be turned off.
     ios:
       support: none
+    windows:
+      support: partial
+      notes: Local DNS proxy run by the service, or DNS pointed at a self-hosted resolver
+    macos:
+      support: partial
+      notes: Network Extension DNS proxy (needs system extension approval) or a self-hosted resolver
 
   # ------------------------------------------------------------- blocking
   - id: blocking.app_block
@@ -162,6 +198,12 @@ features:
     ios:
       support: full
       notes: ManagedSettings shields.
+    windows:
+      support: full
+      notes: Service closes blocked processes; AppLocker on Pro and Enterprise for hard blocks
+    macos:
+      support: full
+      notes: Agent closes blocked apps
 
   - id: blocking.time_limits
     category: blocking
@@ -177,6 +219,12 @@ features:
     ios:
       support: full
       notes: DeviceActivity thresholds.
+    windows:
+      support: full
+      notes: Rules engine; locks or signs out the child's session when time is up
+    macos:
+      support: full
+      notes: Rules engine; locks the screen or logs out
 
   - id: blocking.always_allowed
     category: blocking
@@ -191,6 +239,10 @@ features:
           api: Rules engine exemption list (never suspended)
     ios:
       support: full
+    windows:
+      support: full
+    macos:
+      support: full
 
   - id: blocking.lock_now
     category: blocking
@@ -202,6 +254,11 @@ features:
           api: DevicePolicyManager.lockNow
     ios:
       support: none
+    windows:
+      support: full
+      notes: LockWorkStation in the child's session
+    macos:
+      support: full
 
   - id: blocking.status_bar
     category: blocking
@@ -212,6 +269,10 @@ features:
           minSdk: 26
           api: DevicePolicyManager.setStatusBarDisabled
     ios:
+      support: none
+    windows:
+      support: none
+    macos:
       support: none
     verify: true
 
@@ -230,6 +291,11 @@ features:
     ios:
       support: partial
       notes: Guided Access set by hand, or Single App Mode with supervised MDM.
+    windows:
+      support: partial
+      notes: Assigned Access (Pro and Enterprise)
+    macos:
+      support: none
 
   # --------------------------------------------------------------- screen
   - id: screen.snapshot
@@ -243,6 +309,12 @@ features:
           notes: Rate limited by the system. The child sees a notification.
     ios:
       support: none
+    windows:
+      support: full
+      notes: Captured by the per-user agent
+    macos:
+      support: partial
+      notes: ScreenCaptureKit; Screen Recording permission approved once by an admin
     verify: true
 
   - id: screen.live_share
@@ -260,6 +332,11 @@ features:
           notes: No prompt, low frame rate.
     ios:
       support: none
+    windows:
+      support: full
+    macos:
+      support: partial
+      notes: Same permission as screenshots
 
   # ----------------------------------------------------------------- apps
   - id: apps.inventory
@@ -273,6 +350,12 @@ features:
     ios:
       support: partial
       notes: Opaque app tokens from FamilyActivityPicker only.
+    windows:
+      support: full
+      notes: Installed programs and Store packages
+    macos:
+      support: full
+      notes: Applications folders scan
 
   - id: apps.install_remote
     category: apps
@@ -290,6 +373,12 @@ features:
     ios:
       support: none
       notes: Supervised MDM only.
+    windows:
+      support: partial
+      notes: winget run by the service
+    macos:
+      support: partial
+      notes: Signed .pkg or Homebrew run by the daemon
 
   - id: apps.uninstall_remote
     category: apps
@@ -306,6 +395,12 @@ features:
           notes: Silent.
     ios:
       support: none
+    windows:
+      support: partial
+      notes: winget run by the service
+    macos:
+      support: partial
+      notes: Daemon removes the app bundle
 
   - id: apps.self_update
     category: apps
@@ -322,6 +417,12 @@ features:
           notes: Silent. Must keep the same signing key and package ID or Device Owner is lost.
     ios:
       support: none
+    windows:
+      support: full
+      notes: Service updates itself
+    macos:
+      support: full
+      notes: Daemon installs a signed .pkg
 
   # --------------------------------------------------------------- device
   - id: device.block_accounts
@@ -334,6 +435,12 @@ features:
           api: UserManager.DISALLOW_MODIFY_ACCOUNTS
     ios:
       support: none
+    windows:
+      support: partial
+      notes: Child uses a standard account, which cannot add or change accounts
+    macos:
+      support: partial
+      notes: Child uses a standard account
 
   - id: device.block_add_user
     category: device
@@ -345,6 +452,12 @@ features:
           api: UserManager.DISALLOW_ADD_USER
     ios:
       support: none
+    windows:
+      support: partial
+      notes: Standard accounts cannot add users
+    macos:
+      support: partial
+      notes: Standard accounts cannot add users
 
   - id: device.manage_users
     category: device
@@ -356,6 +469,12 @@ features:
           api: DevicePolicyManager.createAndManageUser / removeUser
     ios:
       support: none
+    windows:
+      support: partial
+      notes: Local accounts managed by the service
+    macos:
+      support: partial
+      notes: sysadminctl run by the daemon
 
   - id: device.block_safe_boot
     category: device
@@ -366,6 +485,10 @@ features:
           minSdk: 26
           api: UserManager.DISALLOW_SAFE_BOOT
     ios:
+      support: none
+    windows:
+      support: none
+    macos:
       support: none
 
   - id: device.block_factory_reset
@@ -379,6 +502,12 @@ features:
           notes: Reset from the recovery menu cannot be blocked.
     ios:
       support: none
+    windows:
+      support: partial
+      notes: Reset needs an admin account
+    macos:
+      support: partial
+      notes: Erase needs an admin account
 
   - id: device.auto_time
     category: device
@@ -393,6 +522,12 @@ features:
           api: DevicePolicyManager.setAutoTimeEnabled / setAutoTimeZoneEnabled
     ios:
       support: none
+    windows:
+      support: full
+      notes: Standard accounts cannot change the clock; service keeps automatic time on
+    macos:
+      support: full
+      notes: Standard accounts cannot change the clock
 
   # --------------------------------------------------------- connectivity
   - id: connectivity.block_airplane
@@ -405,6 +540,10 @@ features:
           api: UserManager.DISALLOW_AIRPLANE_MODE
     ios:
       support: none
+    windows:
+      support: none
+    macos:
+      support: none
 
   - id: connectivity.block_wifi_config
     category: connectivity
@@ -415,6 +554,11 @@ features:
           minSdk: 26
           api: UserManager.DISALLOW_CONFIG_WIFI
     ios:
+      support: none
+    windows:
+      support: none
+      notes: Standard accounts can still switch networks
+    macos:
       support: none
 
   - id: connectivity.battery_exemption
@@ -428,6 +572,12 @@ features:
           notes: User approves; some OEMs need extra per-brand steps.
     ios:
       support: none
+    windows:
+      support: none
+      notes: Not needed for a Windows service
+    macos:
+      support: none
+      notes: Not needed for a launchd daemon
     verify: true
 
   # ------------------------------------------------------------ integrity
@@ -446,6 +596,12 @@ features:
           notes: Cannot be dismissed.
     ios:
       support: none
+    windows:
+      support: full
+      notes: Tray icon from the per-user agent
+    macos:
+      support: full
+      notes: Menu bar item from the per-user agent
     verify: true
 
   - id: integrity.prevent_uninstall
@@ -463,6 +619,12 @@ features:
     ios:
       support: partial
       notes: Screen Time passcode.
+    windows:
+      support: full
+      notes: Service runs as SYSTEM; standard accounts cannot stop or remove it
+    macos:
+      support: full
+      notes: launchd daemon runs as root; standard accounts cannot remove it
 
   - id: integrity.tamper_alerts
     category: integrity
@@ -477,3 +639,9 @@ features:
           api: Service disconnect, clock and time zone change broadcasts
     ios:
       support: partial
+    windows:
+      support: full
+      notes: Service watchdog, clock changes, missed check-ins
+    macos:
+      support: full
+      notes: Daemon watchdog, clock changes, missed check-ins

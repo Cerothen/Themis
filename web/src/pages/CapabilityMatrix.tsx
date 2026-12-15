@@ -1,4 +1,4 @@
-import { Badge, Group, Select, Stack, Text } from '@mantine/core';
+import { Badge, Group, Select, Stack, Text, Tooltip } from '@mantine/core';
 import { useMemo, useState } from 'react';
 import { useCapabilities } from '../api/hooks';
 import { KtTable, KtTierBadge, minAndroid } from '../kit';
@@ -56,17 +56,30 @@ export function CapabilityMatrix() {
               </Stack>
             ),
           },
-          {
-            key: 'ios',
-            header: 'iPad',
-            render: (f) => (
-              <Badge size="sm" variant="light" color={f.ios.support === 'full' ? 'green' : f.ios.support === 'partial' ? 'yellow' : 'gray'}>
-                {f.ios.support}
-              </Badge>
-            ),
-          },
+          ...(['ios', 'windows', 'macos'] as const).map((k) => ({
+            key: k,
+            header: k === 'ios' ? 'iOS' : k === 'windows' ? 'Windows' : 'macOS',
+            render: (f: Feature) => <PlatformBadge support={f[k]?.support} notes={f[k]?.notes} />,
+          })),
         ]}
       />
     </Stack>
+  );
+}
+
+function PlatformBadge({ support, notes }: { support?: string; notes?: string }) {
+  if (!support) return null;
+  const color = support === 'full' ? 'green' : support === 'partial' ? 'yellow' : 'gray';
+  const badge = (
+    <Badge size="sm" variant="light" color={color}>
+      {support}
+    </Badge>
+  );
+  return notes ? (
+    <Tooltip label={notes} multiline w={260} withArrow>
+      {badge}
+    </Tooltip>
+  ) : (
+    badge
   );
 }

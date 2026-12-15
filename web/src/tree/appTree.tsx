@@ -77,7 +77,7 @@ export const appTree: AppTree = {
             {
               id: 'matrix',
               label: 'What each feature needs',
-              description: 'Lowest control tier and Android version for each mechanism, plus planned iPad support.',
+              description: 'Lowest control tier and Android version for each mechanism, plus planned iOS, Windows and macOS support.',
               sections: [{ id: 'features', label: 'Features', items: [{ kind: 'custom', id: 'matrix', component: CapabilityMatrix }] }],
             },
           ],

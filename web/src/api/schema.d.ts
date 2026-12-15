@@ -261,9 +261,11 @@ export interface components {
             android: components["schemas"]["Android"];
             category: string;
             id: string;
-            ios: components["schemas"]["IOSSupport"];
+            ios: components["schemas"]["PlatformSupport"];
+            macos?: components["schemas"]["PlatformSupport"];
             name: string;
             verify?: boolean;
+            windows?: components["schemas"]["PlatformSupport"];
         };
         Guardian: {
             /**
@@ -325,11 +327,6 @@ export interface components {
             /** @enum {string} */
             role?: "admin" | "approver" | "viewer" | "none";
         };
-        IOSSupport: {
-            notes?: string;
-            /** @enum {string} */
-            support: "none" | "partial" | "full";
-        };
         LoginInputBody: {
             /**
              * Format: uri
@@ -385,6 +382,11 @@ export interface components {
             appMinSdk?: number;
             name: string;
             planned?: boolean;
+        };
+        PlatformSupport: {
+            notes?: string;
+            /** @enum {string} */
+            support: "none" | "partial" | "full";
         };
         ProvidersOutputBody: {
             /**

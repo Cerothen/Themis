@@ -13,7 +13,7 @@ export function KtSupportBadge({ feature }: { feature: string }) {
   )[0];
   const tier = tiers.find((t) => t.id === mech?.tier);
   return (
-    <Tooltip label={`${tier?.name ?? mech?.tier} tier, ${minAndroid(mech?.minSdk ?? 0)}+. iPad: ${f.ios.support}`} withArrow>
+    <Tooltip label={`${tier?.name ?? mech?.tier} tier, ${minAndroid(mech?.minSdk ?? 0)}+. iOS: ${f.ios.support}, Windows: ${f.windows?.support ?? '-'}, macOS: ${f.macos?.support ?? '-'}`} withArrow>
       <Badge size="xs" variant="light" color="gray">
         {tier?.name} · {minAndroid(mech?.minSdk ?? 0)}+
       </Badge>
