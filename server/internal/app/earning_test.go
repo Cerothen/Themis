@@ -1,6 +1,9 @@
 package app
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestEarningSettings(t *testing.T) {
 	srv, _ := newTestApp(t, nil)
@@ -66,5 +69,34 @@ func TestLearningReport(t *testing.T) {
 	}
 	if p := rows[1].(map[string]any); p["skipped"].(float64) != 1 || p["answered"].(float64) != 0 {
 		t.Fatalf("skips: %v", p)
+	}
+}
+
+func TestUsageReport(t *testing.T) {
+	srv, _ := newTestApp(t, nil)
+	admin := client(t)
+	if code, _ := do(t, admin, "POST", srv.URL+"/api/v1/system/setup", map[string]any{"username": "p", "password": "correct horse battery"}, nil); code != 201 {
+		t.Fatal("setup")
+	}
+	_, bearer := enroll(t, srv, admin)
+	_, kid := do(t, admin, "POST", srv.URL+"/api/v1/children", map[string]any{"name": "Ada"}, nil)
+	id := kid["id"].(string)
+	today := time.Now().Format("2006-01-02")
+	send := func(game, read int) {
+		usage := []map[string]any{
+			{"day": today, "child_id": id, "package": "com.game", "seconds": game},
+			{"day": today, "child_id": id, "package": "com.read", "seconds": read},
+		}
+		if code, out := do(t, client(t), "POST", srv.URL+"/api/device/v1/events", map[string]any{"ledger": []any{}, "usage": usage}, bearer); code != 200 {
+			t.Fatalf("upload: %d %v", code, out)
+		}
+	}
+	send(600, 120)
+	send(900, 60) // totals only grow: com.read stays 120
+	_, rep := do(t, admin, "GET", srv.URL+"/api/v1/reports/usage?days=7", nil, nil)
+	days := rep["days"].([]any)
+	apps := rep["apps"].([]any)
+	if len(days) != 1 || days[0].(map[string]any)["seconds"].(float64) != 1020 || apps[0].(map[string]any)["package"] != "com.game" {
+		t.Fatalf("report: %v", rep)
 	}
 }

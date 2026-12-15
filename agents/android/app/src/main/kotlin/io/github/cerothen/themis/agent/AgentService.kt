@@ -113,11 +113,25 @@ class AgentService : Service() {
         val counted = verdict is io.github.cerothen.themis.domain.Verdict.Allow && verdict.counted
         meter.observe(SystemClock.elapsedRealtime(), counted, policy?.occurrence?.ref, screenOn)
         e.record(meter.drain())
+        recordUsage(fg)
         e.apply(policy, fg)
         val remaining = policy?.remainingSeconds
         Policy.warningsCrossed(lastRemaining, remaining).forEach(::warn)
         lastRemaining = remaining
         getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, notice(policy))
+    }
+
+    private val appUsage = io.github.cerothen.themis.domain.AppUsageMeter()
+
+    /** Per-app screen time for the usage report. Our own screens and the system UI don't count. */
+    private fun recordUsage(fg: String?) {
+        val today = LocalDate.now()
+        val pkg = fg?.takeUnless { it == packageName || it == "com.android.systemui" || it == "android" }
+        appUsage.observe(SystemClock.elapsedRealtime(), today.toString(), app.enforcer.childId(), pkg)
+        val keep = (0L..2L).map { today.minusDays(it).toString() }.toSet()
+        val before = app.store.usage
+        val after = appUsage.drainInto(before, keep)
+        if (after != before) app.store.usage = after
     }
 
     private suspend fun checkin() {
@@ -151,8 +165,9 @@ class AgentService : Service() {
         val s = app.store
         val pending = s.ledger.filter { it.deviceSeq > s.uploadedSeq }.take(1000)
         val attempts = s.attempts.take(500)
-        if (pending.isEmpty() && attempts.isEmpty()) return
-        app.client.uploadLedger(pending, attempts)
+        val usage = s.usage
+        if (pending.isEmpty() && attempts.isEmpty() && usage.isEmpty()) return
+        app.client.uploadLedger(pending, attempts, usage)
         if (pending.isNotEmpty()) s.uploadedSeq = pending.maxOf { it.deviceSeq }
         if (attempts.isNotEmpty()) app.enforcer.dropAttempts(attempts.map { it.deviceSeq }.toSet())
     }

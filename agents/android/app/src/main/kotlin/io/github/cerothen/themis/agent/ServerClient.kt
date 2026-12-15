@@ -168,11 +168,19 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     }
 
     @Serializable
-    private data class Events(val ledger: List<LedgerEntry>, val attempts: List<io.github.cerothen.themis.domain.questions.Attempt> = emptyList())
+    private data class Events(
+        val ledger: List<LedgerEntry>,
+        val attempts: List<io.github.cerothen.themis.domain.questions.Attempt> = emptyList(),
+        val usage: List<io.github.cerothen.themis.domain.AppUsageDay> = emptyList(),
+    )
 
     /** Uploads ledger entries and earning attempts; the server ignores ones it already has (same device_seq). */
-    suspend fun uploadLedger(entries: List<LedgerEntry>, attempts: List<io.github.cerothen.themis.domain.questions.Attempt> = emptyList()) {
-        call("POST", "/events", json.encodeToString(Events.serializer(), Events(entries, attempts)), auth = true)
+    suspend fun uploadLedger(
+        entries: List<LedgerEntry>,
+        attempts: List<io.github.cerothen.themis.domain.questions.Attempt> = emptyList(),
+        usage: List<io.github.cerothen.themis.domain.AppUsageDay> = emptyList(),
+    ) {
+        call("POST", "/events", json.encodeToString(Events.serializer(), Events(entries, attempts, usage)), auth = true)
     }
 
     @Serializable

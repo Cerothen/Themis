@@ -801,6 +801,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Screen time per child and day, and the most used apps */
+        get: operations["usage-report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules/{id}": {
         parameters: {
             query?: never;
@@ -1283,6 +1300,8 @@ export interface components {
             /** @description Earning questions answered or skipped */
             attempts?: components["schemas"]["Attempt"][] | null;
             ledger: components["schemas"]["LedgerEntry"][] | null;
+            /** @description Foreground time per app, child and local day (absolute totals) */
+            usage?: components["schemas"]["UsageDay"][] | null;
         };
         "Device-eventsResponse": {
             /**
@@ -1930,6 +1949,35 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             token: string;
+        };
+        UsageApp: {
+            label: string;
+            package: string;
+            /** Format: int64 */
+            seconds: number;
+        };
+        UsageDay: {
+            child_id: string;
+            day: string;
+            package: string;
+            /** Format: int64 */
+            seconds: number;
+        };
+        UsageReport: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/UsageReport.json
+             */
+            readonly $schema?: string;
+            apps: components["schemas"]["UsageApp"][] | null;
+            days: components["schemas"]["UsageTotal"][] | null;
+        };
+        UsageTotal: {
+            childId: string;
+            day: string;
+            /** Format: int64 */
+            seconds: number;
         };
         VersionOutputBody: {
             /**
@@ -3874,6 +3922,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Learning-reportResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "usage-report": {
+        parameters: {
+            query?: {
+                child?: string;
+                /** @description How many days back from today */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReport"];
                 };
             };
             /** @description Error */

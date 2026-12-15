@@ -230,6 +230,24 @@ func (s *Server) registerRules(a huma.API) {
 			return out, err
 		})
 
+	huma.Register(a, secured(huma.Operation{OperationID: "usage-report", Method: http.MethodGet, Path: "/api/v1/reports/usage",
+		Summary: "Screen time per child and day, and the most used apps", Tags: []string{"Reports"}}, auth.RoleViewer),
+		func(ctx context.Context, in *struct {
+			Child string `query:"child"`
+			Days  int    `query:"days" minimum:"1" maximum:"30" default:"7" doc:"How many days back from today"`
+		}) (*struct{ Body rules.UsageReport }, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			// Days are the tablets' local dates; a day of slack covers time zones ahead of the server.
+			from := time.Now().AddDate(0, 0, -in.Days).Format("2006-01-02")
+			rep, err := r.Usage(ctx, in.Child, from, 15)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body rules.UsageReport }{Body: *rep}, nil
+		})
+
 	// Earning
 	huma.Register(a, secured(huma.Operation{OperationID: "get-child-earning", Method: http.MethodGet, Path: "/api/v1/children/{id}/earning",
 		Summary: "How a child earns minutes", Description: "Defaults apply until settings are saved.", Tags: tagC}, auth.RoleViewer),
@@ -494,6 +512,7 @@ func (s *Server) registerRules(a huma.API) {
 			Body struct {
 				Ledger   []rules.LedgerEntry `json:"ledger" maxItems:"5000"`
 				Attempts []rules.Attempt     `json:"attempts,omitempty" maxItems:"5000" doc:"Earning questions answered or skipped"`
+				Usage    []rules.UsageDay    `json:"usage,omitempty" maxItems:"5000" doc:"Foreground time per app, child and local day (absolute totals)"`
 			}
 		}) (*struct {
 			Body struct {
@@ -509,6 +528,9 @@ func (s *Server) registerRules(a huma.API) {
 				return nil, rulesErr(err)
 			}
 			if _, err := r.AddAttempts(ctx, id, in.Body.Attempts); err != nil {
+				return nil, rulesErr(err)
+			}
+			if err := r.SetUsage(ctx, id, in.Body.Usage); err != nil {
 				return nil, rulesErr(err)
 			}
 			out := &struct {

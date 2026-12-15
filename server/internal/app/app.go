@@ -183,6 +183,9 @@ func (a *App) housekeeping(ctx context.Context) {
 		} else if n > 0 {
 			slog.Info("pruned screenshots", "count", n)
 		}
+		if _, err := a.rules.PruneUsage(ctx, devices.Retention); err != nil {
+			slog.Warn("pruning usage", "err", err)
+		}
 		if n, err := a.rules.PruneAttempts(ctx, devices.Retention); err != nil {
 			slog.Warn("pruning question attempts", "err", err)
 		} else if n > 0 {

@@ -26,7 +26,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now), `GET /devices/{id}/commands` |
 | Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (release status and version), `PUT /downloads/apk` (admin: upload a new release; same package ID required), `POST /downloads/apk/stamped`, `GET /guides/{id}` (onboarding text + filled-in commands) |
 | Time | `POST /children/{id}/grants`, `GET /time-requests`, `POST /time-requests/{id}/approve`, `POST /time-requests/{id}/deny` |
-| Reports | `GET /reports/usage?child=&device=&from=&to=&groupBy=`, `GET /reports/web`, `GET /reports/learning?child=&days=` (per child and question type: answered, correct, skipped, earned, average time), `GET /screenshots`, `GET /screenshots/{id}`, `GET /devices/{id}/live/frame` (newest live frame; fetching keeps the share alive) |
+| Reports | `GET /reports/usage?child=&days=` (screen time per child and day, top 15 apps), `GET /reports/web`, `GET /reports/learning?child=&days=` (per child and question type: answered, correct, skipped, earned, average time), `GET /screenshots`, `GET /screenshots/{id}`, `GET /devices/{id}/live/frame` (newest live frame; fetching keeps the share alive) |
 | Push | `GET /push/vapid-key`, `POST/DELETE /push/subscriptions` |
 | Audit | `GET /audit` |
 | Live | `GET /ws` (WebSocket) |
@@ -39,7 +39,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | `POST /auth/challenge`, `POST /auth/token` | Short-lived access token from a signed challenge |
 | `POST /checkin` | Status, tier, capabilities, battery, time zone; returns pending command count and rules version |
 | `GET /rules?since=` | Rules bundle for the assigned children (schedules, groups, allowed apps, earning config, PIN hash); 304 when `since` is the current revision |
-| `POST /events` | Batch upload with device sequence numbers. Now: `ledger` (time entries, resend-safe). Planned: usage, web, question and audit events |
+| `POST /events` | Batch upload with device sequence numbers. `ledger` (time entries), `attempts` (earning questions) and `usage` (per-app day totals); all resend-safe. Planned: web and audit events |
 | `POST /commands/{id}/ack` | Command result |
 | `POST /screenshots?command=` | Upload a JPEG or PNG (max 8 MiB) answering a `screenshot` command; the guardian sees a `screenshot.created` event |
 | `POST /time-requests` | "Ask for more time" |

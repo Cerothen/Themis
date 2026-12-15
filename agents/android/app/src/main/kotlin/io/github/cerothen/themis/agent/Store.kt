@@ -69,6 +69,14 @@ class Store(private val context: Context) {
     val enrolled: Boolean get() = deviceId != null && serverUrl != null
 
     private val rulesFile get() = File(context.filesDir, "rules.json")
+    private val usageFile get() = File(context.filesDir, "usage.json")
+    private val usageSer = ListSerializer(io.github.cerothen.themis.domain.AppUsageDay.serializer())
+
+    /** Foreground time per app, child and day for the last few days (absolute totals). */
+    var usage: List<io.github.cerothen.themis.domain.AppUsageDay>
+        get() = runCatching { json.decodeFromString(usageSer, usageFile.readText()) }.getOrDefault(emptyList())
+        set(v) = usageFile.writeText(json.encodeToString(usageSer, v))
+
     private val attemptsFile get() = File(context.filesDir, "attempts.json")
     private val attemptsSer = ListSerializer(io.github.cerothen.themis.domain.questions.Attempt.serializer())
 
@@ -94,5 +102,6 @@ class Store(private val context: Context) {
         rulesFile.delete()
         ledgerFile.delete()
         attemptsFile.delete()
+        usageFile.delete()
     }
 }
