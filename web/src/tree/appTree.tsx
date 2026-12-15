@@ -14,6 +14,8 @@ import { GuardiansTable } from '../pages/GuardiansTable';
 import { ServerInfo } from '../pages/ServerInfo';
 import { AppearanceSettings } from '../pages/AppearanceSettings';
 import { comingSoon } from '../pages/ComingSoon';
+import { DevicesTable } from '../pages/DevicesTable';
+import { AddDevice } from '../pages/AddDevice';
 
 /**
  * The map of every page, tab, card, section and setting in the web UI.
@@ -64,7 +66,7 @@ export const appTree: AppTree = {
                 {
                   id: 'all',
                   label: 'All devices',
-                  items: [{ kind: 'custom', id: 'devices-table', component: comingSoon('No devices yet. Enrollment arrives with the Android agent (step 3).') }],
+                  items: [{ kind: 'custom', id: 'devices-table', component: DevicesTable }],
                 },
               ],
             },
@@ -131,9 +133,14 @@ export const appTree: AppTree = {
           label: 'Get started',
           cards: [
             {
+              id: 'enroll',
+              label: 'Enroll a device',
+              sections: [{ id: 'qr', label: 'Enrollment code', items: [{ kind: 'custom', id: 'qr', component: AddDevice }] }],
+            },
+            {
               id: 'download',
               label: 'Download the app',
-              sections: [{ id: 'apk', label: 'App', items: [{ kind: 'custom', id: 'apk', component: comingSoon('Preconfigured APK downloads, enrollment QR codes and the setup wizard arrive in step 3.') }] }],
+              sections: [{ id: 'apk', label: 'App', items: [{ kind: 'custom', id: 'apk', component: comingSoon('Preconfigured APK downloads and the setup guides arrive with the Android app (step 3).') }] }],
             },
           ],
         },

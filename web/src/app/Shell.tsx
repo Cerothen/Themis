@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { api } from '../api/client';
 import { useMe, useVersion } from '../api/hooks';
+import { useLiveEvents } from '../api/live';
 import { allowed, appTree } from '../tree';
 
 /** Sidebar navigation plus a header with page context on every page. */
@@ -19,6 +20,7 @@ export function Shell() {
   const tabId = (search as { tab?: string }).tab;
   const tab = page?.tabs?.find((t) => t.id === tabId) ?? page?.tabs?.[0];
   const role = me.data?.role;
+  useLiveEvents(!!me.data);
 
   async function logout() {
     await api.POST('/api/v1/auth/logout');

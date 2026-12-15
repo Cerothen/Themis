@@ -4,6 +4,108 @@
  */
 
 export interface paths {
+    "/api/device/v1/auth/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get a nonce to sign */
+        post: operations["device-auth-challenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/auth/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exchange a signed nonce for a short-lived token */
+        post: operations["device-auth-token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/checkin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report status and capabilities */
+        post: operations["device-checkin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Queued commands, oldest first (for devices without a live connection) */
+        get: operations["device-pending-commands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/commands/{id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a command's result */
+        post: operations["device-ack-command"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register a device with an enrollment token */
+        post: operations["device-enroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -83,6 +185,83 @@ export interface paths {
         get: operations["get-auth-providers"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List devices */
+        get: operations["list-devices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One device with its capability snapshot */
+        get: operations["get-device"];
+        put?: never;
+        post?: never;
+        /**
+         * Forget a device
+         * @description Removes the device record. Device Owner must be released on the tablet separately.
+         */
+        delete: operations["delete-device"];
+        options?: never;
+        head?: never;
+        /** Rename a device */
+        patch: operations["update-device"];
+        trace?: never;
+    };
+    "/api/v1/devices/{id}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent commands for a device */
+        get: operations["list-device-commands"];
+        put?: never;
+        /**
+         * Queue a command for a device
+         * @description Delivered at once if the device is connected, otherwise at its next check-in.
+         */
+        post: operations["create-device-command"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enrollment-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a single-use enrollment token and QR payload */
+        post: operations["create-enrollment-token"];
         delete?: never;
         options?: never;
         head?: never;
@@ -203,12 +382,216 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AckInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/AckInputBody.json
+             */
+            readonly $schema?: string;
+            ok: boolean;
+            result?: unknown;
+        };
         Android: {
             mechanisms: components["schemas"]["Mechanism"][] | null;
+        };
+        Capability: {
+            available: boolean;
+            feature: string;
+            /** @description Why it isn't available, e.g. needs Device Owner or Android 11 */
+            reason?: string;
         };
         Category: {
             id: string;
             name: string;
+        };
+        ChallengeInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ChallengeInputBody.json
+             */
+            readonly $schema?: string;
+            deviceId: string;
+        };
+        ChallengeOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ChallengeOutputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Sign SHA-256 of this string with the device key (ASN.1 ECDSA) */
+            nonce: string;
+        };
+        CheckinOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/CheckinOutputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            checkinScreenOffSec: number;
+            /** Format: int64 */
+            checkinScreenOnSec: number;
+            /** Format: int64 */
+            pendingCommands: number;
+            /** Format: date-time */
+            serverTime: string;
+        };
+        Command: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Command.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            ackedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: date-time */
+            deliveredAt?: string;
+            deviceId: string;
+            id: string;
+            kind: string;
+            payload: unknown;
+            result: unknown;
+            /** @enum {string} */
+            status: "queued" | "delivered" | "done" | "failed" | "cancelled";
+        };
+        CommandCreateInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/CommandCreateInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin */
+            kind: string;
+            payload?: unknown;
+        };
+        CommandListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/CommandListOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Command"][] | null;
+        };
+        Device: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device.json
+             */
+            readonly $schema?: string;
+            appVersion: string;
+            /** Format: int64 */
+            battery?: number;
+            capabilities?: components["schemas"]["Capability"][] | null;
+            controlTier: string;
+            /** Format: date-time */
+            enrolledAt: string;
+            id: string;
+            /** Format: date-time */
+            lastSeenAt?: string;
+            manufacturer: string;
+            model: string;
+            name: string;
+            /** @description Has an open live connection right now */
+            online: boolean;
+            osVersion: string;
+            platform: string;
+            /** Format: int64 */
+            sdk: number;
+            timezone: string;
+        };
+        DeviceListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/DeviceListOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Device"][] | null;
+        };
+        DevicePatchInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/DevicePatchInputBody.json
+             */
+            readonly $schema?: string;
+            name: string;
+        };
+        EnrollInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/EnrollInputBody.json
+             */
+            readonly $schema?: string;
+            appVersion?: string;
+            manufacturer?: string;
+            model?: string;
+            name: string;
+            osVersion?: string;
+            /** @enum {string} */
+            platform: "android" | "ios" | "windows" | "macos";
+            /** @description Base64 DER SubjectPublicKeyInfo of an EC P-256 key held by the device */
+            publicKey: string;
+            /**
+             * Format: int64
+             * @description Android API level
+             */
+            sdk?: number;
+            /** @description Enrollment token from the QR code or the stamped APK */
+            token: string;
+        };
+        EnrollOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/EnrollOutputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            checkinScreenOffSec: number;
+            /** Format: int64 */
+            checkinScreenOnSec: number;
+            deviceId: string;
+            /** @description Settings chosen when the token was created */
+            preset: unknown;
+        };
+        EnrollmentCreateInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/EnrollmentCreateInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Settings handed to the device at enrollment, e.g. child assignment or control type */
+            preset?: unknown;
+        };
+        EnrollmentOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/EnrollmentOutputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            expiresAt: string;
+            id: string;
+            qr: components["schemas"]["QRPayload"];
+            /** @description The QR payload serialised as JSON, ready to render */
+            qrText: string;
+            /** @description Shown once */
+            token: string;
         };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -377,6 +760,15 @@ export interface components {
             notes?: string;
             tier: string;
         };
+        PendingCommandsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/PendingCommandsOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Command"][] | null;
+        };
         Platform: {
             /** Format: int64 */
             appMinSdk?: number;
@@ -399,6 +791,15 @@ export interface components {
             forward: boolean;
             oidc: boolean;
         };
+        QRPayload: {
+            /** @description Pin for a self-signed server certificate */
+            ca?: string;
+            token: string;
+            /** @description Server base URL */
+            url: string;
+            /** Format: int64 */
+            v: number;
+        };
         SetupInputBody: {
             /**
              * Format: uri
@@ -420,6 +821,25 @@ export interface components {
             /** @description True until the first admin account exists */
             needsSetup: boolean;
         };
+        Status: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Status.json
+             */
+            readonly $schema?: string;
+            appVersion?: string;
+            /** Format: int64 */
+            battery?: number;
+            capabilities?: components["schemas"]["Capability"][] | null;
+            /** @enum {string} */
+            controlTier: "notify" | "usage_access" | "accessibility" | "device_admin" | "device_owner";
+            osVersion?: string;
+            /** Format: int64 */
+            sdk?: number;
+            /** @description IANA zone, e.g. America/Toronto */
+            timezone?: string;
+        };
         TLSStruct: {
             /** @description SHA-256 of the self-signed CA, for devices to pin */
             caFingerprint?: string;
@@ -434,6 +854,29 @@ export interface components {
             /** Format: int64 */
             order: number;
             summary: string;
+        };
+        TokenInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TokenInputBody.json
+             */
+            readonly $schema?: string;
+            deviceId: string;
+            nonce: string;
+            /** @description Base64 ASN.1 ECDSA signature */
+            signature: string;
+        };
+        TokenOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TokenOutputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            expiresAt: string;
+            token: string;
         };
         VersionOutputBody: {
             /**
@@ -462,6 +905,202 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "device-auth-challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChallengeInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-auth-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-checkin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Status"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckinOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-pending-commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingCommandsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-ack-command": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AckInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrollOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -597,6 +1236,229 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProvidersOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevicePatchInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-device-commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-device-command": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommandCreateInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-enrollment-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollmentCreateInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrollmentOutputBody"];
                 };
             };
             /** @description Error */

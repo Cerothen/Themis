@@ -34,3 +34,13 @@ export const useCapabilities = () =>
 
 export const useGuardians = () =>
   useQuery({ queryKey: ['guardians'], queryFn: () => unwrap(api.GET('/api/v1/guardians')) });
+
+export const useDevices = () =>
+  useQuery({ queryKey: ['devices'], queryFn: () => unwrap(api.GET('/api/v1/devices')), refetchInterval: 60_000 });
+
+export const useDevice = (id: string | null) =>
+  useQuery({
+    queryKey: ['devices', id],
+    queryFn: () => unwrap(api.GET('/api/v1/devices/{id}', { params: { path: { id: id! } } })),
+    enabled: !!id,
+  });
