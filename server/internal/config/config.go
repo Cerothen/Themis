@@ -35,6 +35,13 @@ type Config struct {
 	Auth           Auth     `koanf:"auth"`
 	Log            Log      `koanf:"log"`
 	Metrics        Metrics  `koanf:"metrics"`
+	Alerts         Alerts   `koanf:"alerts"`
+}
+
+// Alerts tunes the alerts the server raises about tablets.
+type Alerts struct {
+	// SilentMinutes is how long a tablet may go without contact before admins are told; 0 turns it off.
+	SilentMinutes int `koanf:"silentMinutes"`
 }
 
 // TLS modes for Listen.TLS.
@@ -110,6 +117,7 @@ func Defaults() Config {
 		},
 		Log:     Log{Level: "info", Format: "text"},
 		Metrics: Metrics{Address: ":9090"},
+		Alerts:  Alerts{SilentMinutes: 60},
 	}
 }
 

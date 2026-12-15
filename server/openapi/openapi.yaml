@@ -1304,6 +1304,10 @@ components:
         sdk:
           format: int64
           type: integer
+        silentSince:
+          description: Set when admins were told the tablet went quiet; cleared when it is heard from
+          format: date-time
+          type: string
         timezone:
           type: string
       required:

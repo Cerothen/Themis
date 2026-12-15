@@ -37,6 +37,15 @@ export function useLiveEvents(enabled: boolean) {
             autoClose: 15_000,
           });
         }
+        if (msg.type === 'device.silent' || msg.type === 'device.back') {
+          const d = msg.data as { name?: string };
+          notifications.show({
+            color: msg.type === 'device.silent' ? 'red' : 'green',
+            title: msg.type === 'device.silent' ? `${d.name ?? 'A tablet'} has gone quiet` : `${d.name ?? 'A tablet'} is back`,
+            message: msg.type === 'device.silent' ? 'It has not checked in for a while.' : 'It checked in again.',
+            autoClose: msg.type === 'device.silent' ? false : 8_000,
+          });
+        }
         if (msg.type === 'chore.done') {
           const c = msg.data as { childName?: string; choreName?: string };
           notifications.show({

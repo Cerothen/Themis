@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -25,6 +26,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/db"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/hub"
+	"github.com/Cerothen/themis/server/internal/ids"
 	"github.com/Cerothen/themis/server/internal/push"
 	"github.com/Cerothen/themis/server/internal/rules"
 	"github.com/Cerothen/themis/server/internal/tlsutil"
@@ -40,6 +42,8 @@ type App struct {
 	tls     *tls.Config
 	rules   *rules.Service
 	push    *push.Service
+	hub     *hub.Hub
+	devices *devices.Service
 }
 
 // Open prepares the data directory, database and services.
@@ -71,6 +75,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	}
 	rulesSvc.Changed = func() { h.NotifyDevices("rules.changed") }
 	a.rules = rulesSvc
+	a.hub, a.devices = h, devSvc
 	pushSvc, err := push.New(d, cfg.DataDir, cfg.PublicURL)
 	a.push = pushSvc
 	if err != nil {
@@ -172,6 +177,7 @@ func (a *App) Serve(ctx context.Context) error {
 		return err
 	}
 	go a.housekeeping(ctx)
+	go a.watchSilent(ctx)
 	errc := make(chan error, 1)
 	go func() {
 		if a.tls != nil {
@@ -229,6 +235,67 @@ func (a *App) housekeeping(ctx context.Context) {
 		case <-t.C:
 		}
 	}
+}
+
+// watchSilent checks every minute for tablets that went quiet or came back.
+func (a *App) watchSilent(ctx context.Context) {
+	if a.Cfg.Alerts.SilentMinutes <= 0 {
+		return
+	}
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := a.SweepSilent(ctx); err != nil {
+				slog.Warn("checking for silent tablets", "err", err)
+			}
+		}
+	}
+}
+
+// SweepSilent tells admins (event, Web Push, activity log) about tablets that have not been
+// heard from for alerts.silentMinutes, and again when one comes back.
+func (a *App) SweepSilent(ctx context.Context) error {
+	after := time.Duration(a.Cfg.Alerts.SilentMinutes) * time.Minute
+	silent, back, err := a.devices.SilentSweep(ctx, after, a.hub.Online)
+	if err != nil {
+		return err
+	}
+	tell := func(q devices.Quiet, action, title, body string) {
+		_, _ = a.DB.ExecContext(ctx, `INSERT INTO audit_log (id, actor_kind, actor_id, action, target, details_json) VALUES (?, 'device', ?, ?, ?, json_object('lastSeen', ?))`,
+			ids.New(), q.ID, action, q.ID, q.LastSeen)
+		a.hub.Event(action, map[string]any{"id": q.ID, "name": q.Name, "lastSeenAt": q.LastSeen})
+		if a.push != nil {
+			go a.push.SendToRoles(context.WithoutCancel(ctx), push.Message{Title: title, Body: body, URL: "/devices", Tag: "silent-" + q.ID}, auth.RoleAdmin)
+		}
+	}
+	for _, q := range silent {
+		body := "Not heard from for " + ago(q.LastSeen) + ". It may be off, out of battery, offline, or the app was stopped."
+		if q.Battery != nil {
+			body += " Battery was " + strconv.Itoa(*q.Battery) + "%."
+		}
+		tell(q, "device.silent", q.Name+" has gone quiet", body)
+	}
+	for _, q := range back {
+		tell(q, "device.back", q.Name+" is back", "It checked in again.")
+	}
+	return nil
+}
+
+// ago says how long ago an RFC 3339 time was, in minutes or hours.
+func ago(at string) string {
+	t, err := time.Parse(time.RFC3339Nano, at)
+	if err != nil {
+		return "a while"
+	}
+	d := time.Since(t)
+	if d < 2*time.Hour {
+		return strconv.Itoa(int(d.Minutes())) + " minutes"
+	}
+	return strconv.Itoa(int(d.Hours())) + " hours"
 }
 
 // Close releases resources.

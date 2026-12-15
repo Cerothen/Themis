@@ -303,20 +303,24 @@ type Device struct {
 	LastRulesAt  *string      `json:"lastRulesAt,omitempty" format:"date-time" doc:"Last time the device fetched its rules"`
 	RulesRev     *int64       `json:"rulesRevision,omitempty" doc:"Rules revision the device holds"`
 	LastUploadAt *string      `json:"lastUploadAt,omitempty" format:"date-time" doc:"Last time the device uploaded time, usage or history"`
+	SilentSince  *string      `json:"silentSince,omitempty" format:"date-time" doc:"Set when admins were told the tablet went quiet; cleared when it is heard from"`
 	Online       bool         `json:"online" doc:"Has an open live connection right now"`
 	Capabilities []Capability `json:"capabilities,omitempty"`
 	Now          *DeviceNow   `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
 }
 
-const deviceCols = `id, name, platform, model, manufacturer, os_version, sdk, app_version, control_tier, timezone, battery, last_seen_at, enrolled_at, last_rules_at, rules_revision, last_upload_at`
+const deviceCols = `id, name, platform, model, manufacturer, os_version, sdk, app_version, control_tier, timezone, battery, last_seen_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since`
 
 func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var d Device
 	var bat sql.NullInt64
-	var seen, rulesAt, uploadAt sql.NullString
+	var seen, rulesAt, uploadAt, silent sql.NullString
 	var rev sql.NullInt64
 	err := r.Scan(&d.ID, &d.Name, &d.Platform, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AppVersion, &d.ControlTier, &d.Timezone, &bat, &seen, &d.EnrolledAt,
-		&rulesAt, &rev, &uploadAt)
+		&rulesAt, &rev, &uploadAt, &silent)
+	if silent.Valid {
+		d.SilentSince = &silent.String
+	}
 	if rulesAt.Valid {
 		d.LastRulesAt = &rulesAt.String
 	}

@@ -50,7 +50,11 @@ log:
 metrics:
   enabled: false
   address: ":9090"
+alerts:
+  silentMinutes: 60      # tell admins when a tablet is not heard from this long; 0 = off
 ```
+
+Silent tablets: every minute the server looks for tablets with no check-in or live connection for `alerts.silentMinutes`. Each one is marked (`silentSince` on the device), logged as `device.silent`, sent to the web app as an event and to admins as a Web Push, once. When it is heard from again the mark is cleared and `device.back` follows the same way. Tablets check in at least every 20 minutes, so the default leaves room for two missed check-ins.
 
 ## Flags and environment
 

@@ -55,7 +55,20 @@ export function DevicesTable() {
           },
           { key: 'tier', header: 'Control', render: (d) => <KtTierBadge tier={d.controlTier} label={tierName(d.controlTier)} /> },
           { key: 'battery', header: 'Battery', render: (d) => (d.battery != null ? `${d.battery}%` : '—') },
-          { key: 'seen', header: 'Last seen', render: (d) => <Text size="sm">{d.online ? 'now' : ago(d.lastSeenAt)}</Text> },
+          {
+            key: 'seen',
+            header: 'Last seen',
+            render: (d) =>
+              d.silentSince && !d.online ? (
+                <Tooltip label="Not heard from for a while. It may be off, out of battery, offline, or the app was stopped.">
+                  <Badge color="red" variant="light">
+                    Quiet, {ago(d.lastSeenAt)}
+                  </Badge>
+                </Tooltip>
+              ) : (
+                <Text size="sm">{d.online ? 'now' : ago(d.lastSeenAt)}</Text>
+              ),
+          },
           {
             key: 'version',
             header: 'App',

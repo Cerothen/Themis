@@ -64,6 +64,6 @@ JSON envelopes `{ "type": "...", "id": "...", "data": { ... } }`.
 
 - Server to device: `command`, `rules.changed`, `ping`.
 - Device to server: `ack`, `event.batch`, `status`, `pong`, `live.frame` (live share).
-- Server to guardian UI: `device.status`, `device.usage`, `time_request.created`, `command.updated`, `alert`, `live.frame`.
+- Server to guardian UI: `device.status`, `device.usage`, `device.silent`, `device.back`, `chore.done`, `chore.updated`, `time_request.created`, `command.updated`, `alert`, `live.frame`.
 
 Live screen frames travel over the WebSocket at first; WebRTC (pion on the server) is an option if frame rates need to rise.

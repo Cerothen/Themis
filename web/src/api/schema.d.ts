@@ -2140,6 +2140,11 @@ export interface components {
             rulesRevision?: number;
             /** Format: int64 */
             sdk: number;
+            /**
+             * Format: date-time
+             * @description Set when admins were told the tablet went quiet; cleared when it is heard from
+             */
+            silentSince?: string;
             timezone: string;
         };
         "Device-ask-timeRequest": {
