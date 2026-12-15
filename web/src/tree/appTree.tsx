@@ -1,0 +1,186 @@
+import {
+  IconApps,
+  IconChartBar,
+  IconDeviceTablet,
+  IconDeviceTabletPlus,
+  IconLayoutDashboard,
+  IconMoodKid,
+  IconSettings,
+} from '@tabler/icons-react';
+import type { AppTree } from './types';
+import { DashboardPage } from '../pages/DashboardPage';
+import { CapabilityMatrix } from '../pages/CapabilityMatrix';
+import { GuardiansTable } from '../pages/GuardiansTable';
+import { ServerInfo } from '../pages/ServerInfo';
+import { AppearanceSettings } from '../pages/AppearanceSettings';
+import { comingSoon } from '../pages/ComingSoon';
+
+/**
+ * The map of every page, tab, card, section and setting in the web UI.
+ * Every option has exactly one place here. See docs/spec/web-ui.md.
+ */
+export const appTree: AppTree = {
+  sidebar: [
+    { id: 'dashboard', label: 'Dashboard', icon: IconLayoutDashboard, special: DashboardPage },
+    {
+      id: 'children',
+      label: 'Children',
+      description: 'Profiles, schedules, earning and reports for each child.',
+      icon: IconMoodKid,
+      tabs: [
+        {
+          id: 'profiles',
+          label: 'Profiles',
+          cards: [
+            {
+              id: 'list',
+              label: 'Children',
+              sections: [
+                {
+                  id: 'all',
+                  label: 'All children',
+                  items: [{ kind: 'custom', id: 'children-table', component: comingSoon('Children arrive with the rules engine in the next part of step 2.') }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'devices',
+      label: 'Devices',
+      description: 'Enrolled tablets, their control tier and what each can do.',
+      icon: IconDeviceTablet,
+      tabs: [
+        {
+          id: 'list',
+          label: 'Devices',
+          cards: [
+            {
+              id: 'enrolled',
+              label: 'Enrolled devices',
+              sections: [
+                {
+                  id: 'all',
+                  label: 'All devices',
+                  items: [{ kind: 'custom', id: 'devices-table', component: comingSoon('No devices yet. Enrollment arrives with the Android agent (step 3).') }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          id: 'capabilities',
+          label: 'Capability matrix',
+          cards: [
+            {
+              id: 'matrix',
+              label: 'What each feature needs',
+              description: 'Lowest control tier and Android version for each mechanism, plus planned iPad support.',
+              sections: [{ id: 'features', label: 'Features', items: [{ kind: 'custom', id: 'matrix', component: CapabilityMatrix }] }],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'app-groups',
+      label: 'App groups',
+      icon: IconApps,
+      tabs: [
+        {
+          id: 'groups',
+          label: 'Groups',
+          cards: [
+            {
+              id: 'groups',
+              label: 'App groups',
+              sections: [{ id: 'all', label: 'Groups', items: [{ kind: 'custom', id: 'groups', component: comingSoon('App groups arrive with the rules engine.') }] }],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'reports',
+      label: 'Reports',
+      icon: IconChartBar,
+      tabs: [
+        {
+          id: 'usage',
+          label: 'Usage',
+          cards: [
+            {
+              id: 'usage',
+              label: 'Screen time',
+              sections: [{ id: 'usage', label: 'Usage', items: [{ kind: 'custom', id: 'usage', component: comingSoon('Usage reports appear once devices report in.') }] }],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'add-device',
+      label: 'Add a device',
+      icon: IconDeviceTabletPlus,
+      role: 'approver',
+      tabs: [
+        {
+          id: 'start',
+          label: 'Get started',
+          cards: [
+            {
+              id: 'download',
+              label: 'Download the app',
+              sections: [{ id: 'apk', label: 'App', items: [{ kind: 'custom', id: 'apk', component: comingSoon('Preconfigured APK downloads, enrollment QR codes and the setup wizard arrive in step 3.') }] }],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'settings',
+      label: 'Settings',
+      icon: IconSettings,
+      tabs: [
+        {
+          id: 'server',
+          label: 'Server',
+          cards: [
+            {
+              id: 'about',
+              label: 'About this server',
+              sections: [{ id: 'version', label: 'Version and TLS', items: [{ kind: 'custom', id: 'server-info', component: ServerInfo }] }],
+            },
+          ],
+        },
+        {
+          id: 'accounts',
+          label: 'Accounts',
+          role: 'admin',
+          cards: [
+            {
+              id: 'guardians',
+              label: 'Parents and admins',
+              description: 'Who can sign in and what they can do. People who sign in with single sign-on appear here after their first login.',
+              sections: [{ id: 'list', label: 'Accounts', items: [{ kind: 'custom', id: 'guardians', component: GuardiansTable }] }],
+            },
+          ],
+        },
+        {
+          id: 'appearance',
+          label: 'Appearance',
+          cards: [
+            {
+              id: 'theme',
+              label: 'Theme',
+              sections: [{ id: 'colors', label: 'Colours', items: [{ kind: 'custom', id: 'scheme', component: AppearanceSettings }] }],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  unstructured: [],
+};

@@ -1,0 +1,36 @@
+import { useQuery } from '@tanstack/react-query';
+import { api, ApiError, unwrap } from './client';
+
+export function useMe() {
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: async () => {
+      try {
+        return await unwrap(api.GET('/api/v1/me'));
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return null;
+        throw e;
+      }
+    },
+    retry: false,
+  });
+}
+
+export const useSetupStatus = () =>
+  useQuery({ queryKey: ['setup'], queryFn: () => unwrap(api.GET('/api/v1/system/setup')) });
+
+export const useProviders = () =>
+  useQuery({ queryKey: ['providers'], queryFn: () => unwrap(api.GET('/api/v1/auth/providers')) });
+
+export const useVersion = () =>
+  useQuery({ queryKey: ['version'], queryFn: () => unwrap(api.GET('/api/v1/system/version')), staleTime: 60_000 });
+
+export const useCapabilities = () =>
+  useQuery({
+    queryKey: ['capabilities'],
+    queryFn: () => unwrap(api.GET('/api/v1/system/capabilities')),
+    staleTime: Infinity,
+  });
+
+export const useGuardians = () =>
+  useQuery({ queryKey: ['guardians'], queryFn: () => unwrap(api.GET('/api/v1/guardians')) });

@@ -1,7 +1,7 @@
 // Package webui serves the built web UI embedded in the binary.
 //
 // dist/ is filled by the web build (web/ "npm run build" copies its output
-// here); the committed dist/index.html is only a placeholder.
+// here). Without it the server answers with a short notice instead.
 package webui
 
 import (
@@ -19,6 +19,12 @@ var embedded embed.FS
 func Handler() http.Handler {
 	sub, _ := fs.Sub(embedded, "dist")
 	files := http.FileServer(http.FS(sub))
+	if _, err := fs.Stat(sub, "index.html"); err != nil {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte(notBuilt))
+		})
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if p == "" {
@@ -38,3 +44,6 @@ func Handler() http.Handler {
 		files.ServeHTTP(w, r)
 	})
 }
+
+const notBuilt = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Web UI not built</title></head>
+<body><p>The web UI is not built into this binary. Run <code>make web</code> and rebuild the server. The API is available under <a href="/api/docs">/api/docs</a>.</p></body></html>`
