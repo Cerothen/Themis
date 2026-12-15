@@ -71,6 +71,7 @@ func New(r chi.Router, d Deps) huma.API {
 	s.registerApps(a)
 	s.registerScreenshots(a)
 	s.registerLive(a)
+	s.registerTimeRequests(a)
 	return a
 }
 

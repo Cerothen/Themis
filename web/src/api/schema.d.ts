@@ -238,6 +238,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/time-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A child asks for more time
+         * @description Asking again while a request is pending returns that request.
+         */
+        post: operations["device-ask-time"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/always-allowed": {
         parameters: {
             query?: never;
@@ -932,6 +952,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/time-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Requests for more time
+         * @description Pending requests from the last 30 minutes, or everything from the last day with all=true.
+         */
+        get: operations["list-time-requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/time-requests/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or deny a request for more time
+         * @description Approved minutes are added to the child's current window on that tablet, or unlock its apps for that long when no window is running.
+         */
+        post: operations["decide-time-request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1262,6 +1322,20 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["Command"][] | null;
         };
+        "Decide-time-requestRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Decide-time-requestRequest.json
+             */
+            readonly $schema?: string;
+            approve: boolean;
+            /**
+             * Format: int64
+             * @description Minutes to grant; defaults to what was asked
+             */
+            minutes?: number;
+        };
         Device: {
             /**
              * Format: uri
@@ -1289,6 +1363,18 @@ export interface components {
             /** Format: int64 */
             sdk: number;
             timezone: string;
+        };
+        "Device-ask-timeRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-ask-timeRequest.json
+             */
+            readonly $schema?: string;
+            child_id: string;
+            /** Format: int64 */
+            minutes: number;
+            reason?: string;
         };
         "Device-eventsRequest": {
             /**
@@ -1668,6 +1754,15 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["AttemptView"][] | null;
         };
+        "List-time-requestsResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/List-time-requestsResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["TimeRequest"][] | null;
+        };
         LoginInputBody: {
             /**
              * Format: uri
@@ -1926,6 +2021,31 @@ export interface components {
             /** Format: int64 */
             order: number;
             summary: string;
+        };
+        TimeRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TimeRequest.json
+             */
+            readonly $schema?: string;
+            childId: string;
+            childName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decidedBy?: string;
+            deviceId: string;
+            deviceName: string;
+            /** Format: int64 */
+            grantedMinutes: number;
+            id: string;
+            /** Format: int64 */
+            minutes: number;
+            reason: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied";
         };
         TokenInputBody: {
             /**
@@ -2466,6 +2586,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Screenshot"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-ask-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-ask-timeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeRequest"];
                 };
             };
             /** @description Error */
@@ -4236,6 +4389,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-time-requests": {
+        parameters: {
+            query?: {
+                all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["List-time-requestsResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "decide-time-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decide-time-requestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeRequest"];
                 };
             };
             /** @description Error */

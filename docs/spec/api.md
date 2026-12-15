@@ -26,6 +26,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now), `GET /devices/{id}/commands` |
 | Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (release status and version), `PUT /downloads/apk` (admin: upload a new release; same package ID required), `POST /downloads/apk/stamped`, `GET /guides/{id}` (onboarding text + filled-in commands) |
 | Time | `POST /children/{id}/grants`, `GET /time-requests`, `POST /time-requests/{id}/approve`, `POST /time-requests/{id}/deny` |
+| Time requests | `GET /time-requests?all=`, `POST /time-requests/{id}/decision` (`approve`, optional `minutes`); events `time_request.created` and `time_request.updated` |
 | Reports | `GET /reports/usage?child=&days=` (screen time per child and day, top 15 apps), `GET /reports/web`, `GET /reports/learning?child=&days=` (per child and question type: answered, correct, skipped, earned, average time), `GET /screenshots`, `GET /screenshots/{id}`, `GET /devices/{id}/live/frame` (newest live frame; fetching keeps the share alive) |
 | Push | `GET /push/vapid-key`, `POST/DELETE /push/subscriptions` |
 | Audit | `GET /audit` |
@@ -42,7 +43,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | `POST /events` | Batch upload with device sequence numbers. `ledger` (time entries), `attempts` (earning questions) and `usage` (per-app day totals); all resend-safe. Planned: web and audit events |
 | `POST /commands/{id}/ack` | Command result |
 | `POST /screenshots?command=` | Upload a JPEG or PNG (max 8 MiB) answering a `screenshot` command; the guardian sees a `screenshot.created` event |
-| `POST /time-requests` | "Ask for more time" |
+| `POST /time-requests` | "Ask for more time" (`child_id`, `minutes` 5 to 240, `reason`); asking again while pending returns the same request |
 | `PUT /apps` | Installed-app list (package, label, version, system, launchable); sent at check-in when it changes |
 | `POST /live/frame` | One live-share JPEG; answers `keepSharing`, false once no guardian fetched a frame for 30 s. `DELETE /live/frame` says sharing stopped |
 | `GET /app/latest` | Release APK metadata for self-update: package, versionCode, versionName, sha256, size, minSdk (404 when none) |

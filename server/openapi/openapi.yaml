@@ -752,6 +752,27 @@ components:
       required:
         - items
       type: object
+    Decide-time-requestRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Decide-time-requestRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        approve:
+          type: boolean
+        minutes:
+          description: Minutes to grant; defaults to what was asked
+          format: int64
+          maximum: 240
+          minimum: 0
+          type: integer
+      required:
+        - approve
+      type: object
     Device:
       additionalProperties: false
       properties:
@@ -814,6 +835,30 @@ components:
         - timezone
         - enrolledAt
         - online
+      type: object
+    Device-ask-timeRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-ask-timeRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        child_id:
+          type: string
+        minutes:
+          format: int64
+          maximum: 240
+          minimum: 5
+          type: integer
+        reason:
+          maxLength: 200
+          type: string
+      required:
+        - child_id
+        - minutes
       type: object
     Device-eventsRequest:
       additionalProperties: false
@@ -1561,6 +1606,25 @@ components:
       required:
         - items
       type: object
+    List-time-requestsResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/List-time-requestsResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/TimeRequest"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     LoginInputBody:
       additionalProperties: false
       properties:
@@ -2119,6 +2183,60 @@ components:
         - summary
         - grantedBy
         - factoryReset
+      type: object
+    TimeRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/TimeRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        childId:
+          type: string
+        childName:
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        decidedAt:
+          format: date-time
+          type: string
+        decidedBy:
+          type: string
+        deviceId:
+          type: string
+        deviceName:
+          type: string
+        grantedMinutes:
+          format: int64
+          type: integer
+        id:
+          type: string
+        minutes:
+          format: int64
+          type: integer
+        reason:
+          type: string
+        status:
+          enum:
+            - pending
+            - approved
+            - denied
+          type: string
+      required:
+        - id
+        - childId
+        - childName
+        - deviceId
+        - deviceName
+        - minutes
+        - reason
+        - status
+        - grantedMinutes
+        - createdAt
       type: object
     TokenInputBody:
       additionalProperties: false
@@ -2702,6 +2820,34 @@ paths:
       security:
         - device: []
       summary: Upload a screenshot taken for a command
+      tags:
+        - Device API
+  /api/device/v1/time-requests:
+    post:
+      description: Asking again while a request is pending returns that request.
+      operationId: device-ask-time
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Device-ask-timeRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeRequest"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: A child asks for more time
       tags:
         - Device API
   /api/v1/always-allowed:
@@ -4261,3 +4407,67 @@ paths:
       summary: Server version and TLS info
       tags:
         - System
+  /api/v1/time-requests:
+    get:
+      description: Pending requests from the last 30 minutes, or everything from the last day with all=true.
+      operationId: list-time-requests
+      parameters:
+        - explode: false
+          in: query
+          name: all
+          schema:
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/List-time-requestsResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Requests for more time
+      tags:
+        - Time requests
+      x-themis-role: viewer
+  /api/v1/time-requests/{id}/decision:
+    post:
+      description: Approved minutes are added to the child's current window on that tablet, or unlock its apps for that long when no window is running.
+      operationId: decide-time-request
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Decide-time-requestRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeRequest"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Approve or deny a request for more time
+      tags:
+        - Time requests
+      x-themis-role: approver
