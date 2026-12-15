@@ -76,6 +76,10 @@ jobs:
         run: |
           ./gradlew :domain:test :app:assembleDebug :app:assembleRelease --console=plain \
             -PthemisBuildTime="$(git log -1 --format=%cI)"
+      - name: Release build has no development PIN
+        run: |
+          n=$(unzip -p agents/android/app/build/outputs/apk/release/app-release.apk 'classes*.dex' | grep -c -a -P '\x06123456\x00' || true)
+          test "$n" = 0
       - uses: actions/upload-artifact@v4
         with:
           name: android-apks
