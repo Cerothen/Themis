@@ -1576,8 +1576,18 @@ export interface components {
             /** Format: date-time */
             enrolledAt: string;
             id: string;
+            /**
+             * Format: date-time
+             * @description Last time the device fetched its rules
+             */
+            lastRulesAt?: string;
             /** Format: date-time */
             lastSeenAt?: string;
+            /**
+             * Format: date-time
+             * @description Last time the device uploaded time, usage or history
+             */
+            lastUploadAt?: string;
             manufacturer: string;
             model: string;
             name: string;
@@ -1587,6 +1597,11 @@ export interface components {
             online: boolean;
             osVersion: string;
             platform: string;
+            /**
+             * Format: int64
+             * @description Rules revision the device holds
+             */
+            rulesRevision?: number;
             /** Format: int64 */
             sdk: number;
             timezone: string;

@@ -7,7 +7,7 @@ import { AppIcon } from '../components/AppIcon';
 
 type Now = components['schemas']['DeviceNow'];
 
-const STATE: Record<string, { label: string; color: string }> = {
+export const STATE: Record<string, { label: string; color: string }> = {
   screen_off: { label: 'Screen off', color: 'gray' },
   choose_child: {
     label: 'Waiting for someone to pick their name',
@@ -35,7 +35,7 @@ const left = (n: Now, now: number) => {
   return Math.max(0, Math.round(s / 60));
 };
 
-const describe = (n: Now | undefined, now: number) => {
+export const describe = (n: Now | undefined, now: number) => {
   if (!n) return 'No report yet';
   const mins = left(n, now);
   if (n.state === 'limited' && mins != null) return `${mins} min left`;

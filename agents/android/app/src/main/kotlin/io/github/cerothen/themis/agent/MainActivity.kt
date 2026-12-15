@@ -90,6 +90,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Opening the app syncs at once (check-in, rules, uploads) when it is set up. */
+    override fun onResume() {
+        super.onResume()
+        if (app.store.enrolled) runCatching { AgentService.checkinNow(this) }
+    }
+
     @Composable
     private fun Setup() {
         val scope = rememberCoroutineScope()

@@ -1,0 +1,236 @@
+import { Badge, Button, Divider, Group, Modal, SimpleGrid, Stack, Tabs, Text, Tooltip } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { useEffect, useState } from 'react';
+import { api, unwrap, type Schemas } from '../api/client';
+import { useAppRelease, useCapabilities, useDevice, useMe } from '../api/hooks';
+import { AppIcon } from '../components/AppIcon';
+import { ChildBadge } from '../components/ChildBadge';
+import { KtTierBadge, minAndroid } from '../kit';
+import { DeviceAppsPanel } from './DeviceAppsPanel';
+import { DeviceCapabilitiesPanel } from './DeviceCapabilitiesPanel';
+import type { EndKind } from './DeviceEndModal';
+import { DeviceLivePanel } from './DeviceLivePanel';
+import { DevicePinPanel } from './DevicePinPanel';
+import { DeviceScreenshotsPanel } from './DeviceScreenshotsPanel';
+import { describe, STATE } from './RightNow';
+import { DeviceAssignmentPanel } from './rules/DeviceAssignmentPanel';
+
+type Device = Schemas['Device'];
+
+/** "5 min ago" plus the full time on hover. */
+function When({ iso, empty = 'never' }: { iso?: string; empty?: string }) {
+  if (!iso) return <Text size="sm">{empty}</Text>;
+  const s = Math.round((Date.now() - Date.parse(iso)) / 1000);
+  const rel =
+    s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`;
+  return (
+    <Tooltip label={new Date(iso).toLocaleString()}>
+      <Text size="sm">{rel}</Text>
+    </Tooltip>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <Text size="xs" c="dimmed">
+        {label}
+      </Text>
+      {typeof children === 'string' ? <Text size="sm">{children}</Text> : children}
+    </div>
+  );
+}
+
+export async function sendCommand(d: { id: string }, kind: string, label: string, payload?: Record<string, unknown>) {
+  try {
+    const cmd = await unwrap(api.POST('/api/v1/devices/{id}/commands', { params: { path: { id: d.id } }, body: { kind, payload } }));
+    notifications.show({ message: `${label}: ${cmd.status === 'delivered' ? 'sent' : 'queued until the device connects'}`, color: 'green' });
+  } catch (e) {
+    notifications.show({ message: (e as Error).message, color: 'red' });
+  }
+}
+
+function StatusTab({ d, onEnd }: { d: Device; onEnd: (k: EndKind) => void }) {
+  const caps = useCapabilities();
+  const latest = useAppRelease().data?.release?.versionName;
+  const admin = useMe().data?.role === 'admin';
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const n = d.now;
+  const tier = caps.data?.tiers?.find((t) => t.id === d.controlTier)?.name;
+  return (
+    <Stack>
+      <Group gap="sm">
+        <Badge color={d.online ? 'green' : 'gray'} variant="light">
+          {d.online ? 'Connected now' : 'Not connected'}
+        </Badge>
+        <KtTierBadge tier={d.controlTier} label={tier} />
+        {n && (
+          <Badge color={STATE[n.state]?.color ?? 'gray'} variant="light">
+            {describe(n, now)}
+          </Badge>
+        )}
+      </Group>
+      {n && (n.childId || n.package) && (
+        <Group gap="xs">
+          {n.childId && <ChildBadge childId={n.childId} />}
+          {n.package && (
+            <Group gap={6}>
+              <AppIcon pkg={n.package} size={18} />
+              <Text size="sm">{n.appLabel || n.package}</Text>
+            </Group>
+          )}
+        </Group>
+      )}
+      <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="md" verticalSpacing="sm">
+        <Fact label="Model">{[d.manufacturer, d.model].filter(Boolean).join(' ') || '—'}</Fact>
+        <Fact label="Android">{d.sdk ? minAndroid(d.sdk) : '—'}</Fact>
+        <Fact label="Battery">{d.battery != null ? `${d.battery}%` : '—'}</Fact>
+        <Fact label="App version">
+          <Group gap={6}>
+            <Text size="sm" ff="monospace">
+              {d.appVersion || '—'}
+            </Text>
+            {latest && d.platform === 'android' && d.appVersion && d.appVersion !== latest && (
+              <Badge size="xs" variant="light">
+                {latest} available
+              </Badge>
+            )}
+          </Group>
+        </Fact>
+        <Fact label="Time zone">{d.timezone || '—'}</Fact>
+        <Fact label="Set up">
+          <When iso={d.enrolledAt} />
+        </Fact>
+      </SimpleGrid>
+      <Divider label="Syncs" labelPosition="left" />
+      <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="md">
+        <Fact label="Last contact">{d.online ? <Text size="sm">now</Text> : <When iso={d.lastSeenAt} />}</Fact>
+        <Fact label="Rules fetched">
+          <When iso={d.lastRulesAt} />
+        </Fact>
+        <Fact label="Rules revision">{d.rulesRevision != null ? String(d.rulesRevision) : '—'}</Fact>
+        <Fact label="Time and history uploaded">
+          <When iso={d.lastUploadAt} />
+        </Fact>
+        <Fact label="Status report">
+          <When iso={n?.reportedAt} />
+        </Fact>
+      </SimpleGrid>
+      <Divider label="Device" labelPosition="left" />
+      <Group gap="xs">
+        <Button size="xs" variant="default" onClick={() => sendCommand(d, 'sync', 'Sync')}>
+          Sync now
+        </Button>
+        <Button size="xs" variant="default" onClick={() => sendCommand(d, 'lock', 'Lock screen')}>
+          Lock screen
+        </Button>
+        <Button size="xs" variant="default" onClick={() => sendCommand(d, 'unlock_screen', 'Unlock screen')}>
+          Unlock screen
+        </Button>
+        <Button size="xs" variant="default" onClick={() => sendCommand(d, 'update_app', 'Update app')}>
+          Update app
+        </Button>
+      </Group>
+      {admin && (
+        <>
+          <Divider label="Remove" labelPosition="left" color="red" />
+          <Group gap="xs">
+            <Button size="xs" color="red" variant="light" onClick={() => onEnd('offboard')}>
+              Offboard (remove the app)…
+            </Button>
+            <Button size="xs" color="red" variant="light" onClick={() => onEnd('wipe')}>
+              Erase tablet (factory reset)…
+            </Button>
+          </Group>
+        </>
+      )}
+    </Stack>
+  );
+}
+
+function RulesTab({ d }: { d: Device }) {
+  const [showPin, setShowPin] = useState(false);
+  const paused = d.now?.state === 'paused';
+  return (
+    <Stack>
+      <Text size="sm" c="dimmed">
+        The tablet holds rules revision {d.rulesRevision ?? '—'}. {paused ? 'Its rules are paused right now.' : ''}
+      </Text>
+      <Group gap="xs">
+        <Button size="xs" variant="default" onClick={() => sendCommand(d, 'pause_restrictions', 'Unlock for 15 minutes', { minutes: 15 })}>
+          Unlock apps 15 min
+        </Button>
+        <Button size="xs" variant="default" onClick={() => sendCommand(d, 'pause_restrictions', 'Unlock for 1 hour', { minutes: 60 })}>
+          Unlock apps 1 hour
+        </Button>
+        <Button size="xs" variant={paused ? 'filled' : 'default'} onClick={() => sendCommand(d, 'resume_restrictions', 'Rules back on')}>
+          Turn rules back on
+        </Button>
+      </Group>
+      <Divider label="Who uses this tablet" labelPosition="left" />
+      <DeviceAssignmentPanel deviceId={d.id} />
+      <Divider label="Override PIN" labelPosition="left" />
+      {showPin ? (
+        <DevicePinPanel deviceId={d.id} />
+      ) : (
+        <Group>
+          <Button size="xs" variant="default" onClick={() => setShowPin(true)}>
+            Show override PIN
+          </Button>
+          <Text size="xs" c="dimmed">
+            Viewing it is recorded in the audit log.
+          </Text>
+        </Group>
+      )}
+    </Stack>
+  );
+}
+
+/**
+ * One window per device: status and sync times, rules and pauses, apps, capabilities and the
+ * screen. Tabs mount only while shown, so the PIN is fetched (and audited) and live sharing runs
+ * only while their tab is open; the PIN only on request.
+ */
+export function DevicePanel({ deviceId, onClose, onEnd }: { deviceId: string | null; onClose: () => void; onEnd: (d: Device, k: EndKind) => void }) {
+  const { data: d } = useDevice(deviceId);
+  const [tab, setTab] = useState<string | null>('status');
+  useEffect(() => setTab('status'), [deviceId]);
+  return (
+    <Modal opened={deviceId != null} onClose={onClose} size="xl" title={d?.name ?? 'Device'}>
+      {d && (
+        <Tabs value={tab} onChange={setTab} keepMounted={false}>
+          <Tabs.List mb="md">
+            <Tabs.Tab value="status">Status</Tabs.Tab>
+            <Tabs.Tab value="rules">Rules and pauses</Tabs.Tab>
+            <Tabs.Tab value="apps">Apps</Tabs.Tab>
+            <Tabs.Tab value="caps">Capabilities</Tabs.Tab>
+            <Tabs.Tab value="shots">Screenshots</Tabs.Tab>
+            <Tabs.Tab value="live">Live screen</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="status">
+            <StatusTab d={d} onEnd={(k) => onEnd(d, k)} />
+          </Tabs.Panel>
+          <Tabs.Panel value="rules">
+            <RulesTab d={d} />
+          </Tabs.Panel>
+          <Tabs.Panel value="apps">
+            <DeviceAppsPanel deviceId={d.id} />
+          </Tabs.Panel>
+          <Tabs.Panel value="caps">
+            <DeviceCapabilitiesPanel deviceId={d.id} />
+          </Tabs.Panel>
+          <Tabs.Panel value="shots">
+            <DeviceScreenshotsPanel deviceId={d.id} />
+          </Tabs.Panel>
+          <Tabs.Panel value="live">
+            <DeviceLivePanel deviceId={d.id} />
+          </Tabs.Panel>
+        </Tabs>
+      )}
+    </Modal>
+  );
+}

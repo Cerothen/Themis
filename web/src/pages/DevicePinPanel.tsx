@@ -1,10 +1,10 @@
-import { Button, Group, Modal, Stack, Text, Title } from '@mantine/core';
+import { Button, Group, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useEffect, useState } from 'react';
 import { api, unwrap } from '../api/client';
 
 /** Shows a device's override PIN (each view is audited) and can replace it. */
-export function DevicePinModal({ deviceId, onClose }: { deviceId: string | null; onClose: () => void }) {
+export function DevicePinPanel({ deviceId }: { deviceId: string | null }) {
   const [pin, setPin] = useState<{ pin: string; rotatedAt: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -29,11 +29,10 @@ export function DevicePinModal({ deviceId, onClose }: { deviceId: string | null;
   }
 
   return (
-    <Modal opened={deviceId != null} onClose={onClose} title="Override PIN">
+    <>
       <Stack>
         <Text size="sm">
-          On the tablet, open the app and tap Enter override PIN. It pauses the rules for a while or opens admin mode, which
-          can release full control.
+          On the tablet, open the app and tap Enter override PIN. It pauses the rules for a while or opens admin mode, which can release full control.
         </Text>
         <Title order={2} ff="monospace" ta="center" lts={6}>
           {pin?.pin ?? '······'}
@@ -47,9 +46,8 @@ export function DevicePinModal({ deviceId, onClose }: { deviceId: string | null;
           <Button variant="default" onClick={rotate} loading={busy}>
             Set a new PIN
           </Button>
-          <Button onClick={onClose}>Done</Button>
         </Group>
       </Stack>
-    </Modal>
+    </>
   );
 }

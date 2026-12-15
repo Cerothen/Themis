@@ -17,7 +17,7 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| `device` | id, name, model, manufacturer, android_sdk, app_version, control_tier, public_key, last_seen_at, online, battery, timezone | `control_tier` is the tier reached, from the capability matrix |
+| `device` | id, name, model, manufacturer, android_sdk, app_version, control_tier, public_key, last_seen_at, last_rules_at, rules_revision, last_upload_at, online, battery, timezone | `control_tier` is the tier reached, from the capability matrix; the three sync columns feed the device window's Status tab |
 | `device_capability` | device_id, feature_id, available, reason | Snapshot reported by the device: supported at all, and active in the current state |
 | `device_assignment` | device_id, login_mode (`default_child`/`ask`), default_child_id, require_child_credential (planned) | Shared devices |
 | `device_assignment_child` | device_id, child_id | Children who may use the device; none listed means every child |

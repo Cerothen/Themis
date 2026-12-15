@@ -1,4 +1,4 @@
-import { Button, Group, Modal, MultiSelect, Radio, Select, Stack, Text } from '@mantine/core';
+import { Button, Group, MultiSelect, Radio, Select, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useEffect, useState } from 'react';
 import { api, unwrap, type Schemas } from '../../api/client';
@@ -8,7 +8,7 @@ import { fail } from './shared';
 type Assignment = Schemas['Assignment'];
 
 /** Which children use a tablet, and who is assumed when nobody picks. */
-export function DeviceAssignmentModal({ deviceId, onClose }: { deviceId: string | null; onClose: () => void }) {
+export function DeviceAssignmentPanel({ deviceId, onDone }: { deviceId: string | null; onDone?: () => void }) {
   const children = useChildren();
   const [a, setA] = useState<Assignment | null>(null);
   useEffect(() => {
@@ -24,14 +24,14 @@ export function DeviceAssignmentModal({ deviceId, onClose }: { deviceId: string 
     try {
       await unwrap(api.PUT('/api/v1/devices/{id}/assignment', { params: { path: { id: deviceId! } }, body: a! }));
       notifications.show({ message: 'Saved. The tablet picks it up at its next sync.', color: 'green' });
-      onClose();
+      onDone?.();
     } catch (e) {
       fail(e);
     }
   }
 
   return (
-    <Modal opened={deviceId != null} onClose={onClose} title="Who uses this tablet">
+    <>
       {a && (
         <Stack>
           <MultiSelect
@@ -41,7 +41,11 @@ export function DeviceAssignmentModal({ deviceId, onClose }: { deviceId: string 
             value={a.childIds ?? []}
             onChange={(v) => setA({ ...a, childIds: v })}
           />
-          <Radio.Group label="When the tablet is unlocked" value={a.loginMode} onChange={(v) => setA({ ...a, loginMode: v as Assignment['loginMode'] })}>
+          <Radio.Group
+            label="When the tablet is unlocked"
+            value={a.loginMode}
+            onChange={(v) => setA({ ...a, loginMode: v as Assignment['loginMode'] })}
+          >
             <Stack gap={4} mt={4}>
               <Radio value="default_child" label="Use the default child" />
               <Radio value="ask" label="Ask who is using it each time it is unlocked" />
@@ -64,6 +68,6 @@ export function DeviceAssignmentModal({ deviceId, onClose }: { deviceId: string 
           </Group>
         </Stack>
       )}
-    </Modal>
+    </>
   );
 }

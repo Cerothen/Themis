@@ -606,6 +606,7 @@ func (s *Server) registerRules(a huma.API) {
 			if err != nil {
 				return nil, err
 			}
+			s.d.Devices.RulesFetched(ctx, id, b.Revision)
 			if in.Since != "" && in.Since == strconv.FormatInt(b.Revision, 10) {
 				return nil, huma.Status304NotModified()
 			}
@@ -642,6 +643,7 @@ func (s *Server) registerRules(a huma.API) {
 			if err := r.AddWebVisits(ctx, id, in.Body.Web); err != nil {
 				return nil, rulesErr(err)
 			}
+			s.d.Devices.Uploaded(ctx, id)
 			out := &struct {
 				Body struct {
 					Accepted int `json:"accepted"`

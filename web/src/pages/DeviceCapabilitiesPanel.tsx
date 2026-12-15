@@ -1,4 +1,4 @@
-import { Badge, Group, Modal, Stack, Text, Tooltip } from '@mantine/core';
+import { Badge, Group, Stack, Text, Tooltip } from '@mantine/core';
 import { useCapabilities, useDevice } from '../api/hooks';
 import { KtTable, KtTierBadge, minAndroid } from '../kit';
 import type { Schemas } from '../api/client';
@@ -9,7 +9,7 @@ type Feature = Schemas['Feature'];
  * Every feature and whether this device can do it: supported at all (by its
  * Android version), and active in its current control tier.
  */
-export function DeviceCapabilitiesModal({ deviceId, onClose }: { deviceId: string | null; onClose: () => void }) {
+export function DeviceCapabilitiesPanel({ deviceId }: { deviceId: string | null }) {
   const { data: device } = useDevice(deviceId);
   const { data: caps } = useCapabilities();
   const tiers = new Map((caps?.tiers ?? []).map((t) => [t.id, t]));
@@ -33,7 +33,7 @@ export function DeviceCapabilitiesModal({ deviceId, onClose }: { deviceId: strin
   }
 
   return (
-    <Modal opened={!!deviceId} onClose={onClose} size="xl" title={device ? `${device.name}: capabilities` : 'Capabilities'}>
+    <>
       <Stack>
         {device && (
           <Group gap="xs">
@@ -65,6 +65,6 @@ export function DeviceCapabilitiesModal({ deviceId, onClose }: { deviceId: strin
           ]}
         />
       </Stack>
-    </Modal>
+    </>
   );
 }

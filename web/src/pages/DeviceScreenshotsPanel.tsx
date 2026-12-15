@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Image, Loader, Modal, ScrollArea, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core';
+import { Alert, Button, Group, Image, Loader, ScrollArea, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api, unwrap } from '../api/client';
@@ -14,7 +14,7 @@ function errorOf(result: unknown): string | undefined {
  * Takes a screenshot of a tablet on request and shows the recent ones (kept 30 days).
  * The child sees a notification each time.
  */
-export function DeviceScreenshotsModal({ deviceId, onClose }: { deviceId: string | null; onClose: () => void }) {
+export function DeviceScreenshotsPanel({ deviceId }: { deviceId: string | null }) {
   const qc = useQueryClient();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +69,7 @@ export function DeviceScreenshotsModal({ deviceId, onClose }: { deviceId: string
   const currentShot = items.find((s) => s.id === current);
 
   return (
-    <Modal opened={deviceId != null} onClose={onClose} title="Screenshots" size="xl">
+    <>
       <Stack>
         <Group justify="space-between">
           <Text size="sm" c="dimmed">
@@ -122,6 +122,6 @@ export function DeviceScreenshotsModal({ deviceId, onClose }: { deviceId: string
           </ScrollArea>
         )}
       </Stack>
-    </Modal>
+    </>
   );
 }

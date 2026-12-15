@@ -1,4 +1,4 @@
-import { Alert, Group, Image, Loader, Modal, Stack, Text } from '@mantine/core';
+import { Alert, Group, Image, Loader, Stack, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, unwrap } from '../api/client';
@@ -7,7 +7,7 @@ import { api, unwrap } from '../api/client';
  * Watches a tablet's screen live (about one frame a second). Opening starts sharing; closing,
  * or 30 s without anyone watching, stops it. The child sees a notice the whole time.
  */
-export function DeviceLiveModal({ deviceId, onClose }: { deviceId: string | null; onClose: () => void }) {
+export function DeviceLivePanel({ deviceId }: { deviceId: string | null }) {
   const [cmdId, setCmdId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [src, setSrc] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export function DeviceLiveModal({ deviceId, onClose }: { deviceId: string | null
   const stale = at && now - at.getTime() > 10_000;
 
   return (
-    <Modal opened={deviceId != null} onClose={onClose} title="Live screen" size="xl">
+    <>
       <Stack align="center">
         {(error || refused) && (
           <Alert color="red" w="100%">
@@ -74,9 +74,11 @@ export function DeviceLiveModal({ deviceId, onClose }: { deviceId: string | null
         )}
         {src && <Image src={src} alt="Live screen" mah={600} fit="contain" radius="sm" />}
         <Text size="xs" c="dimmed">
-          {stale ? 'The tablet stopped sending. It may be asleep or offline.' : 'About one frame a second. The child sees a notice while you watch; sharing stops when you close this.'}
+          {stale
+            ? 'The tablet stopped sending. It may be asleep or offline.'
+            : 'About one frame a second. The child sees a notice while you watch; sharing stops when you close this.'}
         </Text>
       </Stack>
-    </Modal>
+    </>
   );
 }

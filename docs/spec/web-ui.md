@@ -43,13 +43,13 @@ Forms and tables are tree-driven. Interactive views (dashboard, enrollment and W
 | --- | --- |
 | Dashboard (special) | Right now: each child's time left (counted down between reports), state and tablet; each tablet's online dot, battery, who uses it and the app in front, updated live from `device.now` events. Requests for more time (approve with a chosen number of minutes, or deny; a toast pops up live when a child asks), alerts |
 | Children | Per child: profile, schedules, earning settings, always-allowed apps, credentials, reports |
-| Devices | List with status and tier; per device: assignment, restrictions, apps, commands, capability popup, override PIN |
+| Devices | List with status, tier, battery, last seen and app version. Open (or the name) shows the device window, with tabs that mount only while shown: Status (connection, tier, what is happening now, model, Android, battery, app version, time zone, sync times: last contact, rules fetched and revision held, last upload, last status report; Sync, Lock, Unlock screen, Update app; admin-only Offboard and Erase), Rules and pauses (unlock apps 15 min or 1 h, rules back on, who uses this tablet, override PIN on request), Apps, Capabilities, Screenshots, Live screen |
 | App groups | Groups and members |
 | Reports | Usage: screen time per child and day plus the top apps (today, 7 or 30 days, one child or all); Web history: most visited sites (click one to see its pages) and the latest pages with child and browser; screenshots; Learning: accuracy, skips, average time and minutes earned per child and question type (today, 7 or 30 days), plus each child's latest answers |
-| Device menu › Unlock screen now | Wakes the tablet and dismisses the lock screen (a tablet PIN, if set, still has to be entered) |
-| Device menu › Offboard / Erase tablet | Admin only, after typing the tablet's name. Offboard lifts all rules, drops Device Owner and removes the app (unattended over the tablet's own wireless debugging when the secure-settings grant succeeded and the adb pairing is still trusted, otherwise one tap on the tablet). Erase is a factory reset. The server deletes the device once it acknowledges |
-| Device menu › Watch screen live | Starts sharing (`start_live_share`), shows about one frame a second, sends `stop_live_share` on close. Frames live only in server memory |
-| Device menu › Screenshots | Take a screenshot now (Android 11+ with the accessibility service), browse the last 30 days of that tablet's shots |
+| Device window › Unlock screen | Wakes the tablet and dismisses the lock screen (a tablet PIN, if set, still has to be entered) |
+| Device window › Offboard / Erase tablet | Admin only, after typing the tablet's name. Offboard lifts all rules, drops Device Owner and removes the app (unattended over the tablet's own wireless debugging when the secure-settings grant succeeded and the adb pairing is still trusted, otherwise one tap on the tablet). Erase is a factory reset. The server deletes the device once it acknowledges |
+| Device window › Live screen | Starts sharing (`start_live_share`) when the tab opens, shows about one frame a second, sends `stop_live_share` when the tab or window closes. Frames live only in server memory |
+| Device window › Screenshots | Take a screenshot now (Android 11+ with the accessibility service), browse the last 30 days of that tablet's shots |
 | Settings › Notifications | Turn Web Push on or off for this browser (service worker `push-sw.js`); iOS needs the site added to the Home Screen first |
 | Add a device (special) | Download preconfigured APK, enrollment QR, guides, WebUSB wizard |
 | Settings | Server, authentication, branding, retention, guardians, audit log |

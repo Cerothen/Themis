@@ -275,6 +275,16 @@ func (s *Service) Touch(ctx context.Context, deviceID string) {
 	_, _ = s.DB.ExecContext(ctx, `UPDATE device SET last_seen_at = ? WHERE id = ?`, ts(s.now()), deviceID)
 }
 
+// RulesFetched records that a device fetched (or confirmed) its rules at revision rev.
+func (s *Service) RulesFetched(ctx context.Context, deviceID string, rev int64) {
+	_, _ = s.DB.ExecContext(ctx, `UPDATE device SET last_rules_at = ?, rules_revision = ? WHERE id = ?`, ts(s.now()), rev, deviceID)
+}
+
+// Uploaded records that a device uploaded events.
+func (s *Service) Uploaded(ctx context.Context, deviceID string) {
+	_, _ = s.DB.ExecContext(ctx, `UPDATE device SET last_upload_at = ? WHERE id = ?`, ts(s.now()), deviceID)
+}
+
 // Device is the guardian-facing view of a device.
 type Device struct {
 	ID           string       `json:"id"`
@@ -290,18 +300,32 @@ type Device struct {
 	Battery      *int         `json:"battery,omitempty"`
 	LastSeenAt   *string      `json:"lastSeenAt,omitempty" format:"date-time"`
 	EnrolledAt   string       `json:"enrolledAt" format:"date-time"`
+	LastRulesAt  *string      `json:"lastRulesAt,omitempty" format:"date-time" doc:"Last time the device fetched its rules"`
+	RulesRev     *int64       `json:"rulesRevision,omitempty" doc:"Rules revision the device holds"`
+	LastUploadAt *string      `json:"lastUploadAt,omitempty" format:"date-time" doc:"Last time the device uploaded time, usage or history"`
 	Online       bool         `json:"online" doc:"Has an open live connection right now"`
 	Capabilities []Capability `json:"capabilities,omitempty"`
 	Now          *DeviceNow   `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
 }
 
-const deviceCols = `id, name, platform, model, manufacturer, os_version, sdk, app_version, control_tier, timezone, battery, last_seen_at, enrolled_at`
+const deviceCols = `id, name, platform, model, manufacturer, os_version, sdk, app_version, control_tier, timezone, battery, last_seen_at, enrolled_at, last_rules_at, rules_revision, last_upload_at`
 
 func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var d Device
 	var bat sql.NullInt64
-	var seen sql.NullString
-	err := r.Scan(&d.ID, &d.Name, &d.Platform, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AppVersion, &d.ControlTier, &d.Timezone, &bat, &seen, &d.EnrolledAt)
+	var seen, rulesAt, uploadAt sql.NullString
+	var rev sql.NullInt64
+	err := r.Scan(&d.ID, &d.Name, &d.Platform, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AppVersion, &d.ControlTier, &d.Timezone, &bat, &seen, &d.EnrolledAt,
+		&rulesAt, &rev, &uploadAt)
+	if rulesAt.Valid {
+		d.LastRulesAt = &rulesAt.String
+	}
+	if rev.Valid {
+		d.RulesRev = &rev.Int64
+	}
+	if uploadAt.Valid {
+		d.LastUploadAt = &uploadAt.String
+	}
 	if bat.Valid {
 		b := int(bat.Int64)
 		d.Battery = &b
@@ -356,7 +380,15 @@ func (s *Service) Get(ctx context.Context, id string) (*Device, error) {
 		}
 		d.Capabilities = append(d.Capabilities, c)
 	}
-	return &d, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	one := []Device{d}
+	if err := s.attachNow(ctx, one); err != nil {
+		return nil, err
+	}
+	return &one[0], nil
 }
 
 // Rename changes a device's display name.

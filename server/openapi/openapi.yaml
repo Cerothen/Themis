@@ -817,7 +817,15 @@ components:
           type: string
         id:
           type: string
+        lastRulesAt:
+          description: Last time the device fetched its rules
+          format: date-time
+          type: string
         lastSeenAt:
+          format: date-time
+          type: string
+        lastUploadAt:
+          description: Last time the device uploaded time, usage or history
           format: date-time
           type: string
         manufacturer:
@@ -836,6 +844,10 @@ components:
           type: string
         platform:
           type: string
+        rulesRevision:
+          description: Rules revision the device holds
+          format: int64
+          type: integer
         sdk:
           format: int64
           type: integer
