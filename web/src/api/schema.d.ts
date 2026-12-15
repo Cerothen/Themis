@@ -490,6 +490,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{id}/questions/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A child's newest earning questions, with what they answered */
+        get: operations["list-question-attempts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/children/{id}/schedules": {
         parameters: {
             query?: never;
@@ -767,6 +784,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/learning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Earning questions per child and type */
+        get: operations["learning-report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules/{id}": {
         parameters: {
             query?: never;
@@ -940,6 +974,45 @@ export interface components {
             defaultChildId?: string;
             /** @enum {string} */
             loginMode: "default_child" | "ask";
+        };
+        Attempt: {
+            /** Format: int64 */
+            answer_ms?: number;
+            /** Format: date-time */
+            answered_at: string;
+            child_id: string;
+            /** Format: int64 */
+            credited_seconds?: number;
+            /** Format: int64 */
+            device_seq: number;
+            expected: string;
+            given?: string;
+            grade: string;
+            /** @enum {string} */
+            outcome: "correct" | "wrong" | "skipped";
+            prompt: string;
+            /** Format: int64 */
+            seed?: number;
+            type: string;
+        };
+        AttemptView: {
+            /** Format: int64 */
+            answerMs: number;
+            /** Format: date-time */
+            answeredAt: string;
+            childId: string;
+            /** Format: int64 */
+            creditedSeconds: number;
+            deviceId?: string;
+            expected: string;
+            given: string;
+            grade: string;
+            id: string;
+            outcome: string;
+            prompt: string;
+            /** Format: int64 */
+            seed?: number;
+            type: string;
         };
         Bundle: {
             /**
@@ -1207,6 +1280,8 @@ export interface components {
              * @example https://example.com/api/schemas/Device-eventsRequest.json
              */
             readonly $schema?: string;
+            /** @description Earning questions answered or skipped */
+            attempts?: components["schemas"]["Attempt"][] | null;
             ledger: components["schemas"]["LedgerEntry"][] | null;
         };
         "Device-eventsResponse": {
@@ -1524,6 +1599,32 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["InstalledApp"][] | null;
         };
+        "Learning-reportResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Learning-reportResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["LearningRow"][] | null;
+        };
+        LearningRow: {
+            /** Format: int64 */
+            answered: number;
+            /**
+             * Format: int64
+             * @description Average time to answer, skips excluded
+             */
+            avgAnswerMs: number;
+            childId: string;
+            /** Format: int64 */
+            correct: number;
+            /** Format: int64 */
+            earnedSeconds: number;
+            /** Format: int64 */
+            skipped: number;
+            type: string;
+        };
         LedgerEntry: {
             child_id: string;
             /** @description Ignored; the authenticated device is used */
@@ -1538,6 +1639,15 @@ export interface components {
             ref?: string;
             /** Format: int64 */
             seconds: number;
+        };
+        "List-question-attemptsResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/List-question-attemptsResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["AttemptView"][] | null;
         };
         LoginInputBody: {
             /**
@@ -3008,6 +3118,39 @@ export interface operations {
             };
         };
     };
+    "list-question-attempts": {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["List-question-attemptsResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-schedules": {
         parameters: {
             query?: never;
@@ -3699,6 +3842,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "learning-report": {
+        parameters: {
+            query?: {
+                child?: string;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Learning-reportResponse"];
                 };
             };
             /** @description Error */

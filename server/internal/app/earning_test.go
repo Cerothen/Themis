@@ -32,3 +32,39 @@ func TestEarningSettings(t *testing.T) {
 		t.Fatalf("bundle earning: %v", earn)
 	}
 }
+
+func TestLearningReport(t *testing.T) {
+	srv, _ := newTestApp(t, nil)
+	admin := client(t)
+	if code, _ := do(t, admin, "POST", srv.URL+"/api/v1/system/setup", map[string]any{"username": "p", "password": "correct horse battery"}, nil); code != 201 {
+		t.Fatal("setup")
+	}
+	_, bearer := enroll(t, srv, admin)
+	_, kid := do(t, admin, "POST", srv.URL+"/api/v1/children", map[string]any{"name": "Ada", "grade": "3"}, nil)
+	id := kid["id"].(string)
+	at := "2026-12-15T10:00:00Z"
+	attempts := []map[string]any{
+		{"child_id": id, "device_seq": 1, "type": "arithmetic", "grade": "3", "seed": 7, "prompt": "3 + 4 = ?", "expected": "7", "given": "7", "outcome": "correct", "credited_seconds": 60, "answer_ms": 4000, "answered_at": at},
+		{"child_id": id, "device_seq": 2, "type": "arithmetic", "grade": "3", "seed": 8, "prompt": "9 − 5 = ?", "expected": "4", "given": "5", "outcome": "wrong", "credited_seconds": 0, "answer_ms": 2000, "answered_at": at},
+		{"child_id": id, "device_seq": 3, "type": "patterns", "grade": "3", "seed": 9, "prompt": "2, 4, ?, 8", "expected": "6", "outcome": "skipped", "answered_at": at},
+		{"child_id": "gone", "device_seq": 4, "type": "patterns", "grade": "3", "seed": 9, "prompt": "x", "expected": "6", "outcome": "skipped", "answered_at": at},
+	}
+	for i := 0; i < 2; i++ { // the second upload is a resend and changes nothing
+		if code, out := do(t, client(t), "POST", srv.URL+"/api/device/v1/events", map[string]any{"ledger": []any{}, "attempts": attempts}, bearer); code != 200 {
+			t.Fatalf("upload: %d %v", code, out)
+		}
+	}
+	_, list := do(t, admin, "GET", srv.URL+"/api/v1/children/"+id+"/questions/attempts", nil, nil)
+	if n := len(list["items"].([]any)); n != 3 {
+		t.Fatalf("attempts: %d %v", n, list)
+	}
+	_, rep := do(t, admin, "GET", srv.URL+"/api/v1/reports/learning?days=30", nil, nil)
+	rows := rep["items"].([]any)
+	arith := rows[0].(map[string]any)
+	if len(rows) != 2 || arith["answered"].(float64) != 2 || arith["correct"].(float64) != 1 || arith["earnedSeconds"].(float64) != 60 || arith["avgAnswerMs"].(float64) != 3000 {
+		t.Fatalf("report: %v", rows)
+	}
+	if p := rows[1].(map[string]any); p["skipped"].(float64) != 1 || p["answered"].(float64) != 0 {
+		t.Fatalf("skips: %v", p)
+	}
+}

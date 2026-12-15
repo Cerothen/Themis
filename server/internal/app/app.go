@@ -37,6 +37,7 @@ type App struct {
 	Auth    *auth.Service
 	Handler http.Handler
 	tls     *tls.Config
+	rules   *rules.Service
 }
 
 // Open prepares the data directory, database and services.
@@ -67,6 +68,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 		return nil, err
 	}
 	rulesSvc.Changed = func() { h.NotifyDevices("rules.changed") }
+	a.rules = rulesSvc
 	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, Devices: devSvc, Hub: h, Rules: rulesSvc}
 	switch cfg.Listen.TLS {
 	case config.TLSSelfSigned:
@@ -180,6 +182,11 @@ func (a *App) housekeeping(ctx context.Context) {
 			slog.Warn("pruning screenshots", "err", err)
 		} else if n > 0 {
 			slog.Info("pruned screenshots", "count", n)
+		}
+		if n, err := a.rules.PruneAttempts(ctx, devices.Retention); err != nil {
+			slog.Warn("pruning question attempts", "err", err)
+		} else if n > 0 {
+			slog.Info("pruned question attempts", "count", n)
 		}
 		select {
 		case <-ctx.Done():

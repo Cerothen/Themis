@@ -20,13 +20,13 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | Guardians | `GET/POST /guardians`, `GET/PATCH/DELETE /guardians/{id}` |
 | Children | `GET/POST /children`, `GET/PUT/DELETE /children/{id}`, `GET /children/{id}/balance` (planned) |
 | Schedules | `GET/POST /children/{id}/schedules`, `GET/PUT/DELETE /schedules/{id}` |
-| Earning | `GET/PUT /children/{id}/earning`, `GET /children/{id}/questions/attempts`, `GET /questions/preview?type=&grade=&seed=` |
+| Earning | `GET/PUT /children/{id}/earning`, `GET /children/{id}/questions/attempts` (prompt, expected and given answer of each) |
 | App groups | `GET /apps` (every app seen on any device, for pickers), `GET/POST /app-groups`, `PUT/DELETE /app-groups/{id}`, `GET/PUT /always-allowed` (every child), `GET/PUT /children/{id}/always-allowed` |
 | Devices | `GET /devices`, `GET/PATCH/DELETE /devices/{id}`, `GET /devices/{id}/capabilities`, `GET /devices/{id}/apps`, `GET/PUT /devices/{id}/assignment`, `GET /devices/{id}/pin` (audited), `POST /devices/{id}/pin/rotate` |
 | Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now), `GET /devices/{id}/commands` |
 | Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (release status and version), `PUT /downloads/apk` (admin: upload a new release; same package ID required), `POST /downloads/apk/stamped`, `GET /guides/{id}` (onboarding text + filled-in commands) |
 | Time | `POST /children/{id}/grants`, `GET /time-requests`, `POST /time-requests/{id}/approve`, `POST /time-requests/{id}/deny` |
-| Reports | `GET /reports/usage?child=&device=&from=&to=&groupBy=`, `GET /reports/web`, `GET /reports/learning`, `GET /screenshots`, `GET /screenshots/{id}`, `GET /devices/{id}/live/frame` (newest live frame; fetching keeps the share alive) |
+| Reports | `GET /reports/usage?child=&device=&from=&to=&groupBy=`, `GET /reports/web`, `GET /reports/learning?child=&days=` (per child and question type: answered, correct, skipped, earned, average time), `GET /screenshots`, `GET /screenshots/{id}`, `GET /devices/{id}/live/frame` (newest live frame; fetching keeps the share alive) |
 | Push | `GET /push/vapid-key`, `POST/DELETE /push/subscriptions` |
 | Audit | `GET /audit` |
 | Live | `GET /ws` (WebSocket) |

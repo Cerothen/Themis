@@ -52,4 +52,5 @@ Grade bands follow the strands of the Ontario Mathematics curriculum (2020) and 
 - Skips are counted on the tablet over the last `skipWindowMinutes`.
 - Credits are `earned` ledger entries on the current window, capped by `maxMinutesPerBlock`.
 - The child opens the earning screen from "Earn time" on the managed-device notification or "Earn more time" in the app, shown only in a flexible window with earning on.
-- Parents set it per child in Children › Schedules › Earning (`GET/PUT /children/{id}/earning`). Attempts are not uploaded yet, so the console can't replay questions or report on learning.
+- Parents set it per child in Children › Schedules › Earning (`GET/PUT /children/{id}/earning`).
+- Attempts go up with ledger entries (`POST /events`, `attempts`) and feed Reports › Learning (`GET /reports/learning`, `GET /children/{id}/questions/attempts`).

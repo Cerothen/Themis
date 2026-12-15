@@ -44,6 +44,7 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `rules_revision` | revision | One counter, bumped by every rules change; the bundle carries it |
 | `earning_config` | child_id (PK, cascade), minutes_per_correct, max_minutes_per_block, skips_per_window, skip_window_minutes, min_seconds_per_question, bankable | Grade comes from `child.grade`. No row means defaults (1, 30, 3 per 60, 3 s, not bankable, every type) |
 | `earning_question_type` | child_id (→ earning_config, cascade), type, weight | PK (child_id, type). Types: `arithmetic`, `missing_number`, `patterns`, `fractions`, `word_problems` |
+| `question_attempt` | id, child_id (cascade), device_id (set null), device_seq, type, grade, seed, prompt, expected, given, outcome (`correct`/`wrong`/`skipped`), credited_seconds, answer_ms, answered_at | Unique (device_id, device_seq). Uploaded with ledger entries; pruned after 30 days |
 | `time_ledger` | id, child_id, device_id, kind, seconds, window_ref, occurred_at, device_seq | kind: `used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`. Balances are sums over the ledger. Amounts are seconds so usage needs no rounding. `window_ref` is `<schedule_id>/<window_index>/<start_date>` |
 | `time_request` | id, child_id, device_id, minutes, reason, status, decided_by, decided_at | "Ask for more time" |
 

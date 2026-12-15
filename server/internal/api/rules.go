@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -178,6 +179,55 @@ func (s *Server) registerRules(a huma.API) {
 				return nil, err
 			}
 			return nil, rulesErr(r.SetCredential(ctx, in.ID, in.Body.Kind, in.Body.Secret))
+		})
+
+	// Learning
+	huma.Register(a, secured(huma.Operation{OperationID: "list-question-attempts", Method: http.MethodGet, Path: "/api/v1/children/{id}/questions/attempts",
+		Summary: "A child's newest earning questions, with what they answered", Tags: tagC}, auth.RoleViewer),
+		func(ctx context.Context, in *struct {
+			IDPath
+			Limit int `query:"limit" minimum:"1" maximum:"500" default:"50"`
+		}) (*struct {
+			Body struct {
+				Items []rules.AttemptView `json:"items"`
+			}
+		}, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			list, err := r.Attempts(ctx, in.ID, in.Limit)
+			if err != nil {
+				return nil, rulesErr(err)
+			}
+			out := &struct {
+				Body struct {
+					Items []rules.AttemptView `json:"items"`
+				}
+			}{}
+			out.Body.Items = list
+			return out, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "learning-report", Method: http.MethodGet, Path: "/api/v1/reports/learning",
+		Summary: "Earning questions per child and type", Tags: []string{"Reports"}}, auth.RoleViewer),
+		func(ctx context.Context, in *struct {
+			Child string `query:"child"`
+			Days  int    `query:"days" minimum:"1" maximum:"30" default:"7"`
+		}) (*struct {
+			Body struct {
+				Items []rules.LearningRow `json:"items"`
+			}
+		}, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			list, err := r.Learning(ctx, in.Child, time.Now().AddDate(0, 0, -in.Days))
+			out := &struct {
+				Body struct {
+					Items []rules.LearningRow `json:"items"`
+				}
+			}{}
+			out.Body.Items = list
+			return out, err
 		})
 
 	// Earning
@@ -442,7 +492,8 @@ func (s *Server) registerRules(a huma.API) {
 		Summary: "Upload ledger entries", Description: "Entries already received (same device_seq) are ignored, so a device can resend after a failure."}),
 		func(ctx context.Context, in *struct {
 			Body struct {
-				Ledger []rules.LedgerEntry `json:"ledger" maxItems:"5000"`
+				Ledger   []rules.LedgerEntry `json:"ledger" maxItems:"5000"`
+				Attempts []rules.Attempt     `json:"attempts,omitempty" maxItems:"5000" doc:"Earning questions answered or skipped"`
 			}
 		}) (*struct {
 			Body struct {
@@ -455,6 +506,9 @@ func (s *Server) registerRules(a huma.API) {
 			}
 			n, err := r.AddLedger(ctx, id, in.Body.Ledger)
 			if err != nil {
+				return nil, rulesErr(err)
+			}
+			if _, err := r.AddAttempts(ctx, id, in.Body.Attempts); err != nil {
 				return nil, rulesErr(err)
 			}
 			out := &struct {
