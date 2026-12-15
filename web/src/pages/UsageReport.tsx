@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, unwrap } from '../api/client';
 import { useChildren } from '../api/hooks';
+import { CsvButton } from '../components/CsvButton';
 
 const hm = (s: number) => {
   const h = Math.floor(s / 3600);
@@ -28,6 +29,8 @@ export function UsageReport() {
   });
   const rows = data?.days ?? [];
   const apps = data?.apps ?? [];
+  const named = <T extends { childId?: string }>(list: T[]) =>
+    list.map((r) => ({ child: children.find((c) => c.id === r.childId)?.name ?? '', ...r }));
   const maxDay = Math.max(1, ...rows.map((r) => r.seconds));
   const maxApp = Math.max(1, ...apps.map((a) => a.seconds));
 
@@ -50,6 +53,8 @@ export function UsageReport() {
           allowDeselect={false}
           w={200}
         />
+        <CsvButton name="screen-time-days" rows={named(rows)} label="Days CSV" />
+        <CsvButton name="screen-time-apps" rows={apps} label="Apps CSV" />
       </Group>
       {rows.length === 0 ? (
         <Text size="sm" c="dimmed">

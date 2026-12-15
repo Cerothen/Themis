@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, unwrap } from '../api/client';
 import { useChildren } from '../api/hooks';
+import { CsvButton } from '../components/CsvButton';
 
 const TYPE_LABELS: Record<string, string> = {
   arithmetic: 'Arithmetic',
@@ -47,19 +48,24 @@ export function LearningReport() {
     enabled: !!childId,
   });
   const rows = report.data?.items ?? [];
+  const named = <T extends { childId?: string }>(list: T[]) =>
+    list.map((r) => ({ child: children.find((c) => c.id === r.childId)?.name ?? '', ...r }));
 
   return (
     <Stack>
-      <SegmentedControl
-        w="fit-content"
-        value={days}
-        onChange={setDays}
-        data={[
-          { value: '1', label: 'Today' },
-          { value: '7', label: '7 days' },
-          { value: '30', label: '30 days' },
-        ]}
-      />
+      <Group>
+        <SegmentedControl
+          w="fit-content"
+          value={days}
+          onChange={setDays}
+          data={[
+            { value: '1', label: 'Today' },
+            { value: '7', label: '7 days' },
+            { value: '30', label: '30 days' },
+          ]}
+        />
+        <CsvButton name="learning" rows={named(rows)} />
+      </Group>
       {rows.length === 0 ? (
         <Text size="sm" c="dimmed">
           No earning questions answered in this period. Turn earning on in a child's Schedules › Earning and in a flexible window.

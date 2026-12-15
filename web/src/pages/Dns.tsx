@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api, unwrap, type Schemas } from '../api/client';
 import { useChildren, useMe } from '../api/hooks';
 import { ChildBadge } from '../components/ChildBadge';
+import { CsvButton } from '../components/CsvButton';
 
 type DomainRules = Schemas['DomainRules'];
 const fail = (e: unknown) => notifications.show({ color: 'red', message: (e as Error).message });
@@ -191,6 +192,8 @@ export function DomainReport() {
       ),
   });
   const items = data?.items ?? [];
+  const named = <T extends { childId?: string }>(list: T[]) =>
+    list.map((r) => ({ child: children.find((c) => c.id === r.childId)?.name ?? '', ...r }));
   return (
     <Stack>
       <Group>
@@ -212,6 +215,7 @@ export function DomainReport() {
         />
         <TextInput placeholder="Search domains" value={q} onChange={(e) => setQ(e.currentTarget.value)} w={220} />
         <Switch label="Blocked only" checked={blocked} onChange={(e) => setBlocked(e.currentTarget.checked)} />
+        <CsvButton name="domains" rows={named(items)} />
       </Group>
       {items.length === 0 ? (
         <Text size="sm" c="dimmed">

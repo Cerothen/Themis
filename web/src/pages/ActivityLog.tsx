@@ -3,6 +3,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, unwrap, type Schemas } from '../api/client';
+import { CsvButton } from '../components/CsvButton';
 
 type Entry = Schemas['AuditEntry'];
 const PAGE = 100;
@@ -55,7 +56,10 @@ export function ActivityLog() {
   const items: Entry[] = (log.data?.pages.flatMap((p) => p.items ?? []) ?? []).filter((e): e is Entry => !!e);
   return (
     <Stack gap="sm">
-      <TextInput placeholder="Search by action, person or tablet" value={q} onChange={(e) => setQ(e.currentTarget.value)} maw={360} />
+      <Group>
+        <TextInput placeholder="Search by action, person or tablet" value={q} onChange={(e) => setQ(e.currentTarget.value)} w={360} />
+        <CsvButton name="activity-log" rows={items.map(({ details: _d, ...e }) => ({ ...e, what: describeAction(e.action) }))} />
+      </Group>
       {items.length === 0 && !log.isLoading ? (
         <Text size="sm" c="dimmed">
           Nothing logged{search ? ' that matches' : ' yet'}.

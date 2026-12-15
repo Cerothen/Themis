@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, unwrap } from '../api/client';
 import { useChildren } from '../api/hooks';
+import { CsvButton } from '../components/CsvButton';
 
 const BROWSERS: Record<string, string> = {
   'com.android.chrome': 'Chrome',
@@ -46,6 +47,8 @@ export function WebHistory() {
   });
   const visits = data?.visits ?? [];
   const hosts = data?.hosts ?? [];
+  const named = <T extends { childId?: string }>(list: T[]) =>
+    list.map((r) => ({ child: children.find((c) => c.id === r.childId)?.name ?? '', ...r }));
 
   return (
     <Stack>
@@ -78,6 +81,8 @@ export function WebHistory() {
             {host}
           </Badge>
         )}
+        <CsvButton name="web-history" rows={named(visits)} label="Pages CSV" />
+        <CsvButton name="web-sites" rows={hosts} label="Sites CSV" />
       </Group>
       <Text size="xs" c="dimmed">
         Read from the address bar of Chrome, Edge, Brave, Firefox and Samsung Internet on tablets with accessibility on. Some browsers show only the
