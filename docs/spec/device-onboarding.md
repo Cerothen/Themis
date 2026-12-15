@@ -1,0 +1,60 @@
+# Device onboarding
+
+## Two starting points
+
+- **Generic APK** (downloaded from GitHub releases or the server): first launch asks for the server URL (or scans an enrollment QR), then asks which control type to set up and guides it.
+- **Preconfigured APK** from the server's "Download app" page: the server URL, CA fingerprint, enrollment token, control type, child assignment and branding are already stamped in, so setup skips those questions.
+
+## Control types offered
+
+| Choice | Tier reached | Setup path |
+| --- | --- | --- |
+| Full (recommended) | Device Owner | Wireless ADB self-promotion, WebUSB wizard, or manual commands |
+| Standard | Accessibility + Usage + Device Admin | In-app permission walk-through |
+| Light | Usage + notifications | In-app permission walk-through |
+
+The device reports the tier it actually reached and its capability snapshot; the web UI's device popup shows each feature as supported, supported but not active in the current tier, or unsupported on this Android version.
+
+## Device Owner preconditions (all paths)
+
+- No accounts on the device (Google, Samsung, others). The guide lists the accounts found and how to remove them; they can be re-added afterwards.
+- Only one user and no work profile.
+- Xiaomi, Redmi and POCO: also enable "USB debugging (Security settings)".
+
+## Path A: wireless ADB self-promotion (Android 11+)
+
+1. Guide enables Developer options (tap Build number 7 times; screenshots per brand).
+2. Turn on Wireless debugging (requires Wi-Fi), open "Pair device with pairing code".
+3. Child-proof detail: the app posts a notification with a reply field so the 6-digit code can be typed while Settings stays open (split screen also supported).
+4. The app finds the random pairing and connect ports with `NsdManager` (`_adb-tls-pairing._tcp`, `_adb-tls-connect._tcp`), pairs and connects using libadb-android.
+5. In that ADB shell it runs:
+   ```
+   dpm set-device-owner <pkg>/<receiver>
+   settings put secure enabled_accessibility_services <pkg>/<a11y-service>
+   settings put secure accessibility_enabled 1
+   appops set <pkg> GET_USAGE_STATS allow
+   pm grant <pkg> android.permission.WRITE_SECURE_SETTINGS   # best effort; OEMs may refuse
+   ```
+6. Verifies each step, turns Wireless debugging off, and tells the user to re-add accounts.
+
+## Path B: WebUSB wizard (web UI, Chromium browsers including Chrome on Android)
+
+Uses Tango ADB over WebUSB. Connect, approve the USB debugging prompt on the tablet, then the wizard checks preconditions, installs the stamped APK, runs the same commands as Path A, and verifies. If a desktop `adb` server holds the device, the wizard says to run `adb kill-server`. Not available in Firefox or Safari.
+
+## Path C: manual commands
+
+The web UI's "Add a device" page and the tablet's guide show the same steps, with commands filled in for that device and a copy button on each. Works on any Android version from 8.0.
+
+## Shared guide source
+
+Guide steps, brand screenshots and command templates live in `shared/guides/` (Markdown with front matter plus template variables such as `{{package}}`, `{{receiver}}`, `{{apkUrl}}`). The server renders them for the web UI and bundles them into the APK, so the two never drift.
+
+## Preconfigured APKs
+
+Default method: the server writes a config block into the release APK's signing block (the area v2/v3 signatures don't cover, as Walle and VasDolly do for channel IDs). It must update the signing block size fields and the end-of-central-directory offset. No re-signing and no Android SDK needed. Tested by installing stamped APKs on real Android 11 to 15 devices.
+
+Optional: a build sidecar container (JDK, Android SDK, Gradle) for custom app name, icon or package ID, signed with the user's own key. Changing the package or key later means Device Owner must be removed first; the console warns about this.
+
+## Updates
+
+The console offers the latest release. Device Owner installs it silently with a PackageInstaller session, a manifest-registered result receiver and a `MY_PACKAGE_REPLACED` receiver that restarts the service. Other tiers prompt the child to tap Update.

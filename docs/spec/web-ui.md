@@ -1,0 +1,54 @@
+# Web UI
+
+Responsive React PWA built with Vite, TypeScript and Mantine. It is embedded in the server binary and uses only the public API.
+
+## Shell
+
+- Mantine `AppShell`: sidebar for primary navigation (collapses to a drawer on phones), header on every page with title, breadcrumb (sidebar > page > tab), context actions and the user menu.
+- Dark theme by default, light theme available, choice stored per guardian. Branding (product name, logo, primary colour, radius) comes from `GET /api/v1/branding`.
+- PWA: installable, offline shell, Web Push for alerts and time requests. iPhone users are told to add it to the Home Screen first, because iOS only allows push there.
+
+## Settings tree
+
+Every option has exactly one place, declared in `web/src/tree/appTree.ts`. A generic renderer turns the tree into routes and pages; the same data builds a search index ("where is this setting?") and a printable settings map.
+
+```
+SIDEBAR             primary navigation entry and page name
+  PAGE
+    SPECIAL PAGE    custom React page (dashboard, wizards, live view, reports)
+    TAB             tab name / group
+      CARD          card name and grouping
+        SECTION     bordered group with its title on the top-left border (Mantine Fieldset)
+          CONTROLS / INPUTS / INFORMATION / TABLES / CUSTOM ELEMENTS
+UNSTRUCTURED        same structure, not in the sidebar (login, device capability popup, enrollment)
+```
+
+Node fields:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Stable id; also the URL segment |
+| `label`, `description` | Display text (i18n keys later) |
+| `kind` | For items: `toggle`, `number`, `text`, `select`, `time`, `schedule`, `appPicker`, `table`, `info`, `custom` |
+| `key` | Setting or resource the item binds to in the API |
+| `feature` | Capability matrix feature id; renders support badges and greys out items the device can't do |
+| `role` | Minimum role to see or edit |
+| `component` | For `custom` items and special pages |
+
+Forms and tables are tree-driven. Interactive views (dashboard, enrollment and WebUSB wizards, live screen view, learning reports) are hand-written special pages, so the tree stays a simple data format.
+
+## Initial sidebar
+
+| Sidebar | Content |
+| --- | --- |
+| Dashboard (special) | Who is online, time left per child, pending requests, alerts |
+| Children | Per child: profile, schedules, earning settings, always-allowed apps, credentials, reports |
+| Devices | List with status and tier; per device: assignment, restrictions, apps, commands, capability popup, override PIN |
+| App groups | Groups and members |
+| Reports | Usage, web history, learning, screenshots |
+| Add a device (special) | Download preconfigured APK, enrollment QR, guides, WebUSB wizard |
+| Settings | Server, authentication, branding, retention, guardians, audit log |
+
+## Component kit
+
+`web/src/kit/` wraps Mantine once: `KtPage`, `KtTabs`, `KtCard`, `KtSection`, `KtField` (label, help, support badge, validation), `KtTable`, `KtSupportBadge`, `KtTierBadge`, `KtCommandBlock` (code with copy button), `KtConfirm`, `KtEmpty`. Pages use the kit, not raw Mantine, so the look stays consistent. A Storybook (or Ladle) catalogue documents the kit.

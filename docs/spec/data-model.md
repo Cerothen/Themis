@@ -1,0 +1,64 @@
+# Data model
+
+SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generated offline by devices too). Times are UTC instants; local wall-clock times in schedules are stored as `HH:MM` and evaluated in the device's current time zone.
+
+## People
+
+| Entity | Key fields | Notes |
+| --- | --- | --- |
+| `guardian` | id, display_name, email, role, disabled | Parents and admins |
+| `guardian_identity` | guardian_id, provider (`builtin`/`oidc`/`forward`), subject, password_hash, totp_secret | One guardian, many identities |
+| `passkey` | guardian_id, credential_id, public_key | WebAuthn |
+| `child` | id, name, avatar, grade (JK..8), birth_year | Limits belong here |
+| `child_credential` | child_id, kind (`none`/`pin`/`password`), secret_hash | Used when a device asks who is using it |
+
+## Devices
+
+| Entity | Key fields | Notes |
+| --- | --- | --- |
+| `device` | id, name, model, manufacturer, android_sdk, app_version, control_tier, public_key, last_seen_at, online, battery, timezone | `control_tier` is the tier reached, from the capability matrix |
+| `device_capability` | device_id, feature_id, available, reason | Snapshot reported by the device: supported at all, and active in the current state |
+| `device_assignment` | device_id, login_mode (`default_child`/`ask`), default_child_id, require_child_credential | Shared devices |
+| `device_session` | id, device_id, child_id, started_at, ended_at | Which child is using it now |
+| `device_override_pin` | device_id, pin_encrypted, rotated_at | |
+| `enrollment_token` | id, token_hash, expires_at, used_at, preset_json | preset = settings baked into a stamped APK |
+| `device_command` | id, device_id, kind, payload_json, created_at, delivered_at, acked_at, result_json | Queue; survives offline periods |
+
+## Apps
+
+| Entity | Key fields | Notes |
+| --- | --- | --- |
+| `app` | package_name, label, icon_blob, category, is_system | Global catalogue built from device reports |
+| `device_app` | device_id, package_name, version, installed_at, suspended | |
+| `app_group` | id, child_id (nullable = shared), name | e.g. "Games", "Video" |
+| `app_group_member` | group_id, package_name | |
+| `always_allowed` | child_id (nullable = everyone), package_name | Never blocked, never counted |
+
+## Rules and time
+
+| Entity | Key fields | Notes |
+| --- | --- | --- |
+| `schedule` | id, child_id, name, priority, enabled | |
+| `schedule_window` | schedule_id, days_mask, start_local, end_local, mode, limit_minutes, scope (`device`/`group`), group_id, allow_earning, allow_bank, lock_status_bar | mode: `unlimited`, `fixed`, `flexible`, `no_access` |
+| `earning_config` | child_id, grade, minutes_per_correct, max_minutes_per_block, skips_per_window, skip_window_minutes, bankable, question_types_json, strand_weights_json | |
+| `time_ledger` | id, child_id, device_id, kind, minutes, window_ref, occurred_at, device_seq | kind: `used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`. Balances are sums over the ledger |
+| `time_request` | id, child_id, device_id, minutes, reason, status, decided_by, decided_at | "Ask for more time" |
+
+## Activity
+
+| Entity | Key fields | Notes |
+| --- | --- | --- |
+| `usage_interval` | device_id, child_id, package_name, start, end | Screen-on and per-app time; rolled up nightly |
+| `usage_daily` | device_id, child_id, day, package_name, seconds | Rollup |
+| `web_visit` | device_id, child_id, url_or_domain, source (`browser`/`dns`), at | 30-day default retention |
+| `screenshot` | id, device_id, requested_by, taken_at, file_path | 30-day default retention |
+| `question_attempt` | id, child_id, device_id, type, grade, strand, seed, correct, skipped, duration_ms, at | Seed lets a disputed question be replayed exactly |
+| `audit_log` | id, actor (guardian/device), action, target, at, details_json | Overrides, PIN views, tier changes, tamper alerts |
+
+## Settings and branding
+
+| Entity | Key fields | Notes |
+| --- | --- | --- |
+| `setting` | key, value_json, updated_by, updated_at | Server-wide settings edited from the UI, keyed by the same keys the settings tree uses |
+| `branding` | product_name, logo_blob, primary_color, theme_default | Applied to web UI and stamped APKs |
+| `push_subscription` | guardian_id, endpoint, p256dh, auth | Web Push |

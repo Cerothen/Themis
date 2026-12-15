@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Cerothen/themis/shared/capabilities/capabilities.schema.json",
+  "title": "Themis capability matrix",
+  "type": "object",
+  "required": ["schemaVersion", "platforms", "tiers", "categories", "features"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "platforms": {
+      "type": "object",
+      "required": ["android"],
+      "properties": {
+        "android": {
+          "type": "object",
+          "required": ["name", "appMinSdk"],
+          "properties": {
+            "name": { "type": "string" },
+            "appMinSdk": { "type": "integer", "minimum": 21 }
+          },
+          "additionalProperties": false
+        },
+        "ios": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string" },
+            "planned": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "tiers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "order", "name", "summary", "grantedBy", "factoryReset"],
+        "properties": {
+          "id": { "$ref": "#/$defs/tierId" },
+          "order": { "type": "integer", "minimum": 0 },
+          "name": { "type": "string" },
+          "summary": { "type": "string" },
+          "grantedBy": { "type": "string" },
+          "factoryReset": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z_]+$" },
+          "name": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "category", "name", "android", "ios"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z_]+\\.[a-z_]+$" },
+          "category": { "type": "string" },
+          "name": { "type": "string" },
+          "verify": { "type": "boolean" },
+          "android": {
+            "type": "object",
+            "required": ["mechanisms"],
+            "properties": {
+              "mechanisms": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["tier", "minSdk", "api"],
+                  "properties": {
+                    "tier": { "$ref": "#/$defs/tierId" },
+                    "minSdk": { "type": "integer", "minimum": 21 },
+                    "maxSdk": { "type": "integer" },
+                    "api": { "type": "string" },
+                    "notes": { "type": "string" }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "ios": {
+            "type": "object",
+            "required": ["support"],
+            "properties": {
+              "support": { "enum": ["none", "partial", "full"] },
+              "notes": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "tierId": { "enum": ["notify", "usage_access", "accessibility", "device_admin", "device_owner"] }
+  }
+}

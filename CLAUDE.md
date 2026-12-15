@@ -1,0 +1,15 @@
+# Themis repository guide
+
+Self-hosted parental controls: Go server (`server/`), React PWA admin UI (`web/`), Kotlin Android agent (`android/`). Design spec in `docs/spec/`; read the relevant spec file before changing a component, and update the spec in the same commit when the design changes.
+
+## Rules
+
+- Branches: develop on `dev`; `main` receives full releases only.
+- Versions: `<letter>YY.MM.DDHHmm` in UTC, letter `d` device, `s` server, `w` web. See `docs/spec/versioning.md` for Android versionCode and .deb exceptions.
+- The capability matrix `shared/capabilities/capabilities.yaml` is the single source of truth for what each feature supports per tier and Android version. Add or change a feature there first; it must validate against `capabilities.schema.json`.
+- Onboarding guide text and command templates live in `shared/guides/` and are used by both the web UI and the app. Do not duplicate them.
+- The web UI talks only to the documented API. No private endpoints.
+- Prefer maintained third-party libraries over custom code; the chosen ones are listed in `docs/spec/architecture.md`.
+- Code and UI strings stay brand-neutral; product name and branding come from configuration.
+- `android/domain` is plain Kotlin with no `android.*` imports.
+- License: Apache 2.0. New dependencies must have a compatible license.

@@ -1,0 +1,48 @@
+# Schedules, time pools and offline behaviour
+
+## Modes
+
+A schedule is a set of windows per child. Each window has days, a local start and end time, and a mode. Outside every window the default is No access, except always-allowed apps.
+
+| Mode | Inside the window | Earning | Bank |
+| --- | --- | --- | --- |
+| `unlimited` | No limit | No | Not used |
+| `fixed` | Up to `limit_minutes` (whole device or one app group) | No | Not used |
+| `flexible` | `limit_minutes` plus earned minutes | Yes | Can be spent to extend the window, if `allow_bank` |
+| `no_access` | Blocked except always-allowed apps | No | Not used |
+
+When windows overlap, the one with the higher schedule priority wins. Optional per window: lock the status bar and Quick Settings (Device Owner, off by default).
+
+## Time zone
+
+Windows are evaluated in the device's current time zone, so a trip or DST change keeps "4 to 8 PM" meaning local 4 to 8 PM. Where Device Owner allows, the device forces automatic time and time zone so the child can't change them.
+
+## Time accounting
+
+- Usage is measured on the device with the monotonic clock (`SystemClock.elapsedRealtime`), not wall time, so changing the clock gains nothing.
+- Only foreground time in apps that aren't always-allowed counts. Time inside the Themis earning screen never counts.
+- Every change is a ledger entry (`used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`) with a device sequence number. Balances are the sum of the ledger.
+- Limits belong to the child, so two devices share one pool. Each device enforces from its own view and the server reconciles; a small overrun across two offline devices is accepted.
+
+## Offline
+
+- The device caches the full rules bundle and the next 7 days of windows, plus pool balances.
+- Events queue locally (Room) and upload in order on reconnect. The server ignores duplicates by (device_id, device_seq).
+- Check-in at least every 20 minutes with the screen off and every 5 minutes with the screen on. Missed check-ins beyond a threshold raise a tamper alert in the console.
+
+## Shared devices
+
+`device_assignment.login_mode`:
+
+- `default_child`: the device always runs as that child.
+- `ask`: at unlock the device shows the children assigned to it; the child taps their name and enters a PIN or password if their credential kind requires one (`none` is allowed).
+
+## Override PIN
+
+Entering the device's override PIN pauses all restrictions for a chosen time (15 min, 1 h, until tomorrow) or opens admin mode. Admin mode is the only way to change server settings on the tablet, change control type, or release Device Owner. Uses are logged and reported.
+
+## Notifications on the tablet
+
+- A permanent notification says the device is managed and the screen can be viewed (non-dismissible under Device Owner on Android 14+, re-posted otherwise).
+- Warnings at 10, 5 and 1 minutes remaining.
+- A clear notice whenever a screenshot is taken or live share is running.

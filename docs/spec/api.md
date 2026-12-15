@@ -1,0 +1,57 @@
+# API
+
+One API serves the web UI and anything else. It is defined in Go with Huma v2, which generates OpenAPI 3.1 at `/api/openapi.yaml` and docs at `/api/docs`. The generated spec is committed at `server/openapi/openapi.yaml`, CI fails if it is stale, and the web client is generated from it.
+
+## Conventions
+
+- Base paths: `/api/v1` (guardians), `/api/device/v1` (devices).
+- JSON, camelCase fields, RFC 3339 timestamps, ULID ids.
+- Errors: RFC 9457 problem details (Huma default).
+- Lists: `?limit=&cursor=` with `nextCursor` in the response.
+- Partial updates with `PATCH` (JSON merge patch).
+- Every endpoint declares the minimum role in its OpenAPI operation (`x-themis-role`).
+
+## Guardian API outline (`/api/v1`)
+
+| Area | Endpoints |
+| --- | --- |
+| Session | `GET /auth/providers`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/oidc/start`, `GET /auth/oidc/callback`, `GET /me` |
+| System | `GET /system/version`, `GET /system/capabilities` (the matrix), `GET/PATCH /settings`, `GET/PATCH /branding` |
+| Guardians | `GET/POST /guardians`, `GET/PATCH/DELETE /guardians/{id}` |
+| Children | `GET/POST /children`, `GET/PATCH/DELETE /children/{id}`, `GET /children/{id}/balance` |
+| Schedules | `GET/POST /children/{id}/schedules`, `GET/PATCH/DELETE /schedules/{id}` |
+| Earning | `GET/PUT /children/{id}/earning`, `GET /children/{id}/questions/attempts`, `GET /questions/preview?type=&grade=&seed=` |
+| App groups | `GET/POST /app-groups`, `PATCH/DELETE /app-groups/{id}`, `GET/PUT /children/{id}/always-allowed` |
+| Devices | `GET /devices`, `GET/PATCH/DELETE /devices/{id}`, `GET /devices/{id}/capabilities`, `GET /devices/{id}/apps`, `PUT /devices/{id}/assignment`, `GET /devices/{id}/pin`, `POST /devices/{id}/pin/rotate` |
+| Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now), `GET /devices/{id}/commands` |
+| Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (latest), `POST /downloads/apk/stamped`, `GET /guides/{id}` (onboarding text + filled-in commands) |
+| Time | `POST /children/{id}/grants`, `GET /time-requests`, `POST /time-requests/{id}/approve`, `POST /time-requests/{id}/deny` |
+| Reports | `GET /reports/usage?child=&device=&from=&to=&groupBy=`, `GET /reports/web`, `GET /reports/learning`, `GET /screenshots`, `GET /screenshots/{id}` |
+| Push | `GET /push/vapid-key`, `POST/DELETE /push/subscriptions` |
+| Audit | `GET /audit` |
+| Live | `GET /ws` (WebSocket) |
+
+## Device API outline (`/api/device/v1`)
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /enroll` | Enrollment token + public key in, device id + server info out |
+| `POST /auth/challenge`, `POST /auth/token` | Short-lived access token from a signed challenge |
+| `POST /checkin` | Status, tier, capabilities, battery, time zone; returns pending command count and rules version |
+| `GET /rules?since=` | Rules bundle for the assigned children (schedules, groups, allowed apps, earning config, PIN hash) |
+| `POST /events` | Batch upload of ledger, usage, web, question and audit events with device sequence numbers |
+| `POST /commands/{id}/ack` | Command result |
+| `POST /screenshots` | Upload |
+| `POST /time-requests` | "Ask for more time" |
+| `GET /app/latest` | Latest APK metadata for self-update |
+| `GET /ws` | WebSocket |
+
+## WebSocket messages
+
+JSON envelopes `{ "type": "...", "id": "...", "data": { ... } }`.
+
+- Server to device: `command`, `rules.changed`, `ping`.
+- Device to server: `ack`, `event.batch`, `status`, `pong`, `live.frame` (live share).
+- Server to guardian UI: `device.status`, `device.usage`, `time_request.created`, `command.updated`, `alert`, `live.frame`.
+
+Live screen frames travel over the WebSocket at first; WebRTC (pion on the server) is an option if frame rates need to rise.

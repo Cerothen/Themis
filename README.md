@@ -12,7 +12,7 @@ Themis has three parts that live in this repository:
 
 Shared, machine-readable definitions (such as the device capability matrix) live in `shared/`, and the design spec lives in `docs/spec/`.
 
-Status: planning. See `docs/spec/` once the spec lands.
+Status: spec complete (step 1); server and web shell next. See [docs/spec](docs/spec/README.md).
 
 ## License
 

@@ -1,0 +1,68 @@
+# Architecture
+
+```
+            parents (browser / installed PWA)
+                        |
+               HTTPS + WebSocket
+                        |
+   user's reverse proxy (TLS, optional forward auth)
+                        |
+   +--------------------+--------------------+
+   |              themis server (Go)         |
+   |  /api/v1/*         admin API (OpenAPI)  |
+   |  /api/v1/ws        admin live events    |
+   |  /api/device/v1/*  device API           |
+   |  /api/device/v1/ws device channel       |
+   |  /                 embedded web UI      |
+   |  data dir: SQLite, files, keys, backups |
+   +--------------------+--------------------+
+                        |
+               HTTPS + WebSocket (device key)
+                        |
+           tablets running the Themis agent
+```
+
+The server is the only component with state that matters long term. Tablets cache rules and queue events so they keep enforcing while offline. The web UI is a static bundle embedded in the server binary and talks only to the documented API.
+
+## Repo layout
+
+```
+themis/
+  docs/spec/            this spec
+  shared/
+    capabilities/       capability matrix (YAML + JSON Schema)
+    guides/             onboarding guide text and command templates, read by web and android
+  server/               Go module
+    cmd/themis/         main package
+    internal/           api, auth, config, db, devices, rules, ws, apkstamp, ...
+    migrations/         goose SQL migrations
+    openapi/            generated openapi.yaml (committed, checked in CI)
+  web/                  Vite + React + TypeScript
+    src/kit/            component kit (KtField, KtSection, ...)
+    src/tree/           settings tree definition and renderer
+    src/pages/          special pages (dashboard, wizards, live view)
+    src/api/            generated client
+  android/              Gradle project
+    app/                Android app (UI, services, DPC receiver)
+    domain/             plain Kotlin: rules engine, time pools, questions (no android.* imports)
+    data/               cache, sync, API client
+  deploy/
+    docker/             Dockerfile, compose example
+    systemd/            themis.service (hardened)
+    debian/             .deb packaging
+    install.sh          curl | bash installer and updater
+```
+
+## Libraries
+
+Server (Go): Huma v2 on chi (API + OpenAPI 3.1), cobra + koanf (CLI/YAML/env config), modernc.org/sqlite (pure Go, so cross-compiling needs no C toolchain), sqlc + goose, coder/websocket, coreos/go-oidc + x/oauth2, alexedwards/scs (sessions), argon2id, go-webauthn, pquerna/otp, go-co-op/gocron, SherClockHolmes/webpush-go, log/slog, prometheus client_golang. Releases built with GoReleaser.
+
+Web: Vite, React, TypeScript, Mantine (+ Mantine Charts), mantine-react-table, TanStack Router + Query, openapi-typescript + openapi-fetch, zod, vite-plugin-pwa, Tango ADB (`@yume-chan/adb`, `@yume-chan/adb-daemon-webusb`) for the WebUSB wizard.
+
+Android: Kotlin, Jetpack Compose, OkHttp (HTTP + WebSocket), kotlinx.serialization, Room, WorkManager, libadb-android (wireless ADB self-promotion), ZXing or ML Kit for QR scanning.
+
+## Communication
+
+- Admin UI: REST for everything, plus one WebSocket that pushes events (device online, usage tick, request for time). Events only invalidate cached queries; data always comes from REST.
+- Devices: one WebSocket while connected (commands down, events up), with REST fallbacks for check-in and bulk upload. Every command is queued server-side with an id and acknowledged by the device, so nothing is lost while a tablet is offline.
+- Check-in: at least every 20 minutes with the screen off and every 5 minutes with the screen on, whether or not a WebSocket is open. An intermittent mode drops the WebSocket between check-ins to save battery.
