@@ -18,6 +18,8 @@ const TYPE_LABELS: Record<string, string> = {
   matching: 'Matching',
   word_search: 'Word search',
   balance: 'Scale balancer',
+  coding: 'Bot Router',
+  money: 'Market & Vault',
 };
 const label = (t: string) => TYPE_LABELS[t] ?? t;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);

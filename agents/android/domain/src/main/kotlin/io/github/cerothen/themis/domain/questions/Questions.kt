@@ -43,6 +43,10 @@ data class Question(
     val hidden: List<String> = emptyList(),
     /** Scale Balancer: the equation and the weights to drag. */
     val balance: BalancePuzzle? = null,
+    /** Bot Router: the grid and the blocks to program with. */
+    val bot: BotPuzzle? = null,
+    /** Market & Vault: the amount and the money to drag. */
+    val market: MarketPuzzle? = null,
 ) {
     /** Whether [input] is right. Numbers compare by value, so "07" matches "7". */
     fun check(input: String): Boolean {
@@ -69,7 +73,9 @@ object Questions {
     const val MATCHING = "matching"
     const val WORD_SEARCH = "word_search"
     const val BALANCE = "balance"
-    val TYPES = listOf(ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES, MATCHING, WORD_SEARCH, BALANCE)
+    const val CODING = "coding"
+    const val MONEY = "money"
+    val TYPES = listOf(ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES, MATCHING, WORD_SEARCH, BALANCE, CODING, MONEY)
 
     val grades: Map<String, GradeBand> by lazy {
         val text = Questions::class.java.getResourceAsStream("/io/github/cerothen/themis/domain/questions/grades.json")!!.bufferedReader().use { it.readText() }
@@ -105,6 +111,14 @@ object Questions {
         if (type == BALANCE) {
             val b = BalanceTemplate.generate(grade, r)
             return Question(type, grade, seed, b.text, b.answer.toString(), emptyList(), balance = b)
+        }
+        if (type == CODING) {
+            val b = BotRouterTemplate.generate(grade, r)
+            return Question(type, grade, seed, "Program the robot to the battery (at most ${b.maxBlocks} blocks)", "solved", emptyList(), bot = b)
+        }
+        if (type == MONEY) {
+            val m = MarketTemplate.generate(grade, r)
+            return Question(type, grade, seed, m.text, MarketPuzzle.cents(m.target), emptyList(), market = m)
         }
         val (prompt, answer, kind) = when (type) {
             MEASUREMENT -> measurement(grade, g, r)

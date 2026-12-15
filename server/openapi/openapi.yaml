@@ -2768,6 +2768,8 @@ components:
             - matching
             - word_search
             - balance
+            - coding
+            - money
           type: string
         weight:
           format: int64

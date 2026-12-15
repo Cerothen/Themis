@@ -23,6 +23,16 @@ const TYPES: { type: QType; label: string; hint: string }[] = [
     label: 'Scale balancer',
     hint: 'Drag a number weight to balance ? + 3 = 8 (JK to 1) up to 7 × ? − 4 = 31 with negatives (7 to 8)',
   },
+  {
+    type: 'coding',
+    label: 'Bot Router (coding)',
+    hint: 'Drag Forward, Turn and Repeat blocks to drive a robot to a battery; bigger grids and a block limit in later grades',
+  },
+  {
+    type: 'money',
+    label: 'Market & Vault (money)',
+    hint: 'Drag Canadian coins and bills into a vault to make an amount or give change; fewest pieces in grades 7 and 8',
+  },
 ];
 
 /** How a child earns minutes by answering questions in flexible windows that allow earning. */

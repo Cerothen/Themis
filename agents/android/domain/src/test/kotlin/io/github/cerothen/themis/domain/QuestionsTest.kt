@@ -2,6 +2,12 @@ package io.github.cerothen.themis.domain
 
 import io.github.cerothen.themis.domain.questions.BalanceRound
 import io.github.cerothen.themis.domain.questions.BalanceTemplate
+import io.github.cerothen.themis.domain.questions.Block
+import io.github.cerothen.themis.domain.questions.BotPuzzle
+import io.github.cerothen.themis.domain.questions.BotRouterTemplate
+import io.github.cerothen.themis.domain.questions.MarketPuzzle
+import io.github.cerothen.themis.domain.questions.MarketTemplate
+import io.github.cerothen.themis.domain.questions.RunGate
 import io.github.cerothen.themis.domain.questions.CurriculumBand
 import io.github.cerothen.themis.domain.questions.Questions
 import java.time.Instant
@@ -62,6 +68,54 @@ class QuestionsTest {
         val b = BalanceTemplate.generate("5", 42L)
         assertEquals(PINNED_42, b.toString())
         assertEquals(b, BalanceTemplate.generate("5", 42L))
+    }
+
+    @Test
+    fun botRouterPuzzlesAreSolvable() {
+        for (g in grades) for (seed in 0L until 300L) {
+            val b = BotRouterTemplate.generate(g, seed)
+            assertEquals(BotPuzzle.End.REACHED, b.run(b.solution).end, "$b")
+            assertTrue(b.solution.size <= b.maxBlocks)
+            assertTrue(b.solution.all { it in b.palette || it == Block.Forward }, "solution uses only palette blocks: $b")
+            assertTrue(b.battery != b.start && b.battery !in b.walls && b.start !in b.walls)
+            assertEquals(BotPuzzle.End.STOPPED_SHORT, b.run(emptyList()).end)
+        }
+        assertEquals(BotRouterTemplate.generate("4", 42L), BotRouterTemplate.generate("4", 42L))
+        assertEquals(PINNED_BOT_42, BotRouterTemplate.text(BotRouterTemplate.generate("4", 42L).solution))
+    }
+
+    @Test
+    fun botRunnerCrashesAndRepeats() {
+        val p = BotPuzzle(3, io.github.cerothen.themis.domain.questions.Cell(0, 0), io.github.cerothen.themis.domain.questions.Dir.E,
+            io.github.cerothen.themis.domain.questions.Cell(2, 1), setOf(io.github.cerothen.themis.domain.questions.Cell(1, 1)), 10, emptyList(), emptyList())
+        assertEquals(BotPuzzle.End.REACHED, p.run(listOf(Block.Repeat(2), Block.Forward, Block.Right, Block.Forward)).end)
+        assertEquals(BotPuzzle.End.CRASHED, p.run(listOf(Block.Right, Block.Forward, Block.Left, Block.Forward)).end)
+        assertEquals(BotPuzzle.End.CRASHED, p.run(listOf(Block.Repeat(3), Block.Forward)).end)
+        assertEquals(BotPuzzle.End.TOO_LONG, p.copy(maxBlocks = 2).run(listOf(Block.Forward, Block.Forward, Block.Forward)).end)
+        assertEquals("2×F R F", BotRouterTemplate.text(listOf(Block.Repeat(2), Block.Forward, Block.Right, Block.Forward)))
+        val gate = RunGate()
+        assertEquals(false, gate.mayRun(Long.MIN_VALUE / 2 + 1000))
+        assertEquals(false, gate.record(10_000, false))
+        assertEquals(false, gate.mayRun(10_500))
+        gate.record(20_000, false)
+        assertEquals(true, gate.record(30_000, false))
+    }
+
+    @Test
+    fun marketPuzzles() {
+        for (g in grades) for (seed in 0L until 300L) {
+            val m = MarketTemplate.generate(g, seed)
+            assertTrue(m.target > 0 && m.target % 5 == 0, "$m")
+            assertTrue(MarketPuzzle.fewest(m.target, m.money) != Int.MAX_VALUE, "makeable: $m")
+            if (m.price > 0) assertEquals(m.paid - m.price, m.target)
+            if (m.maxPieces > 0) assertEquals(m.maxPieces, MarketPuzzle.fewest(m.target, m.money))
+        }
+        val m = MarketPuzzle(65, listOf(5, 10, 25))
+        assertTrue(m.check(listOf(25, 25, 10, 5)))
+        assertEquals(false, m.check(listOf(25, 25, 10)))
+        assertEquals(false, m.copy(maxPieces = 3).check(listOf(25, 25, 10, 5)))
+        assertEquals("$1.05", MarketPuzzle.cents(105))
+        assertEquals(PINNED_MONEY_42, MarketTemplate.generate("3", 42L).toString())
     }
 
     @Test
@@ -174,3 +228,5 @@ class QuestionsTest {
 }
 
 private const val PINNED_42 = "BalancePuzzle(coefficient=10, constant=16, total=26, answer=1, tray=[4, 1, 3, 5, 6])"
+private const val PINNED_BOT_42 = "2×F L F R F"
+private const val PINNED_MONEY_42 = "MarketPuzzle(target=265, money=[5, 10, 25, 100, 200], price=0, paid=0, maxPieces=0)"
