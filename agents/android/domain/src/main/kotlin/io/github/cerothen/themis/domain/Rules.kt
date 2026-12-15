@@ -111,12 +111,25 @@ data class ChildRules(
     @SerialName("day_exceptions") val dayExceptions: List<DayException> = emptyList(),
     /** Daily time limits per app or app group, on top of the schedule. */
     @SerialName("app_limits") val appLimits: List<AppLimit> = emptyList(),
+    /** Chores the child can tick off for bonus minutes once a guardian checks them. */
+    val chores: List<Chore> = emptyList(),
     val earning: EarningConfig? = null,
     /** What the child enters on a shared tablet: `none`, `pin` or `password`. */
     @SerialName("credential_kind") val credentialKind: String = "none",
     /** [PinHash.encode] of the PIN or password, when [credentialKind] isn't `none`. */
     @SerialName("credential_hash") val credentialHash: String? = null,
 )
+
+/** A chore worth [seconds] of bonus time, on [days] (1 = Monday ... 7 = Sunday; empty = every day). */
+@Serializable
+data class Chore(
+    val id: String,
+    val name: String,
+    val seconds: Long,
+    val days: List<Int> = emptyList(),
+) {
+    fun dueOn(day: java.time.DayOfWeek) = days.isEmpty() || day.value in days
+}
 
 /**
  * A holiday or other exception from [start] to [end] (local dates, inclusive): run another

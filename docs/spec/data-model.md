@@ -55,6 +55,8 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `question_attempt` | id, child_id (cascade), device_id (set null), device_seq, type, grade, seed, prompt, expected, given, outcome (`correct`/`wrong`/`skipped`), credited_seconds, answer_ms, answered_at | Unique (device_id, device_seq). Uploaded with ledger entries; pruned after 30 days |
 | `time_ledger` | id, child_id, device_id, kind, seconds, window_ref, occurred_at, device_seq | kind: `used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`, `taken` (a guardian's penalty on one window; a bonus is `granted`). Balances are sums over the ledger. Amounts are seconds so usage needs no rounding. `window_ref` is `<schedule_id>/<window_index>/<start_date>` |
 | `push_subscription` | endpoint (PK), guardian_id (cascade), p256dh, auth, created_at | Web Push; removed when the push service answers 404/410. VAPID keys in `<dataDir>/vapid.json` |
+| `chore` | id, child_id (cascade), name, seconds (15 to 14400, multiple of 15), days (weekday bitmask, bit 0 = Monday; 0 = every day), position, created_at | In the bundle per child as `chores` |
+| `chore_done` | id, chore_id (cascade), device_id (set null), day (tablet's local date), status (`pending`/`approved`/`denied`), decided_by (→ guardian, set null), decided_at, created_at; unique (chore_id, day) | Approval queues an `adjust_time` command with the bonus |
 | `time_request` | id, child_id (cascade), device_id (cascade), minutes, reason, status (`pending`/`approved`/`denied`), granted_minutes, decided_by (→ guardian, set null), decided_at, created_at | "Ask for more time". Pending requests go stale after 30 minutes. A decision queues an `answer_time_request` command to the tablet |
 
 ## Network

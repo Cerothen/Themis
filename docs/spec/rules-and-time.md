@@ -27,8 +27,12 @@ Windows are evaluated in the device's current time zone, so a trip or DST change
 - Always-blocked apps (every child, or one child) are blocked whatever the window, and win over always-allowed. Essential apps (launcher, dialer, the agent) are never blocked; a rules pause lifts it like every other rule. The Locked screen says a parent turned the app off and offers neither earning nor asking for time.
 - Daily app limits (per child, on an app or an app group whose apps count together) block the app for the rest of the local day once its foreground time reaches the limit, whatever the window; 0 minutes blocks it every day. Always-allowed apps are never limited. The tablet counts with the same per-app meter as the usage report. The Locked screen says the app's time is used up for today.
 - Only foreground time in apps that aren't always-allowed counts. Time inside the Themis earning screen never counts.
-- Every change is a ledger entry (`used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`) with a device sequence number. Balances are the sum of the ledger.
+- Every change is a ledger entry (`used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`, `taken`) with a device sequence number. Balances are the sum of the ledger.
 - Limits belong to the child, so two devices share one pool. Each device enforces from its own view and the server reconciles; a small overrun across two offline devices is accepted.
+
+## Chores and adjustments
+
+A guardian can add or take away minutes (`adjust_time`): inside a time-limited window the tablet records a `granted` or `taken` ledger entry for that window (a penalty takes at most what is left); outside one a bonus unlocks apps for that long and a penalty fails. Chores are worth bonus minutes: the child ticks one off on the tablet's Chores screen (once per chore and day), a guardian checks it on the dashboard, and approving sends `adjust_time` to the tablet it was ticked on. The bonus is recorded by that one tablet.
 
 ## Rules bundle
 

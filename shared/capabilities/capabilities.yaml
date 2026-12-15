@@ -318,6 +318,21 @@ features:
     macos:
       support: full
 
+  - id: blocking.chores
+    category: blocking
+    name: Chores for bonus minutes
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: Chores screen in the app; bonus via adjust_time once a guardian checks it
+    ios:
+      support: full
+    windows:
+      support: full
+    macos:
+      support: full
+
   - id: blocking.lock_now
     category: blocking
     name: Lock the screen now

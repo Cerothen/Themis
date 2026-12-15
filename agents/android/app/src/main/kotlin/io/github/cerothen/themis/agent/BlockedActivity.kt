@@ -57,6 +57,9 @@ class BlockedActivity : ComponentActivity() {
                             Button(onClick = { ChildPickerActivity.show(this@BlockedActivity); finish() }) { Text("Choose") }
                         }
                         if (earn) Button(onClick = { startActivity(EarningActivity.intent(this@BlockedActivity)); finish() }) { Text("Earn time") }
+                        if (!turnedOff && ChoresActivity.dueToday(app, policy?.childId).isNotEmpty()) {
+                            Button(onClick = { startActivity(ChoresActivity.intent(this@BlockedActivity)); finish() }) { Text("Do a chore") }
+                        }
                         if (policy?.child != null && reason != BlockReason.NO_CHILD.name && !turnedOff) {
                             OutlinedButton(onClick = { startActivity(AskTimeActivity.intent(this@BlockedActivity)); finish() }) { Text("Ask for more time") }
                         }

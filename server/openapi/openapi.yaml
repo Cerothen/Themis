@@ -433,6 +433,12 @@ components:
           type:
             - array
             - "null"
+        chores:
+          items:
+            $ref: "#/components/schemas/BundleChore"
+          type:
+            - array
+            - "null"
         credential_hash:
           type: string
         credential_kind:
@@ -466,8 +472,33 @@ components:
         - allowed_domains
         - app_limits
         - day_exceptions
+        - chores
         - credential_kind
         - earning
+      type: object
+    BundleChore:
+      additionalProperties: false
+      properties:
+        days:
+          description: 1 = Monday ... 7 = Sunday; empty = every day
+          items:
+            format: int64
+            type: integer
+          type:
+            - array
+            - "null"
+        id:
+          type: string
+        name:
+          type: string
+        seconds:
+          format: int64
+          type: integer
+      required:
+        - id
+        - name
+        - seconds
+        - days
       type: object
     BundleDayEx:
       additionalProperties: false
@@ -744,6 +775,25 @@ components:
         - checkinScreenOnSec
         - checkinScreenOffSec
       type: object
+    ChecksBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ChecksBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/ChoreCheck"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     Child:
       additionalProperties: false
       properties:
@@ -895,6 +945,109 @@ components:
           type: string
       required:
         - name
+      type: object
+    Chore:
+      additionalProperties: false
+      properties:
+        days:
+          description: Weekdays it is on, 1 = Monday ... 7 = Sunday; empty = every day
+          items:
+            format: int64
+            type: integer
+          maxItems: 7
+          type:
+            - array
+            - "null"
+        id:
+          description: Empty for a new chore
+          type: string
+        minutes:
+          description: Bonus once a guardian checks it
+          format: double
+          maximum: 240
+          minimum: 0.25
+          multipleOf: 0.25
+          type: number
+        name:
+          maxLength: 80
+          minLength: 1
+          type: string
+      required:
+        - name
+        - minutes
+        - days
+      type: object
+    ChoreCheck:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ChoreCheck.json
+          format: uri
+          readOnly: true
+          type: string
+        childId:
+          type: string
+        childName:
+          type: string
+        choreId:
+          type: string
+        choreName:
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        day:
+          description: The tablet's local date
+          type: string
+        decidedAt:
+          type: string
+        deviceId:
+          type: string
+        deviceName:
+          type: string
+        id:
+          type: string
+        minutes:
+          format: double
+          type: number
+        status:
+          enum:
+            - pending
+            - approved
+            - denied
+          type: string
+      required:
+        - id
+        - choreId
+        - choreName
+        - childId
+        - childName
+        - minutes
+        - day
+        - status
+        - createdAt
+      type: object
+    ChoresBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ChoresBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/Chore"
+          maxItems: 50
+          type:
+            - array
+            - "null"
+      required:
+        - items
       type: object
     Command:
       additionalProperties: false
@@ -1053,6 +1206,21 @@ components:
         - end
         - kind
       type: object
+    Decide-chore-checkRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Decide-chore-checkRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        approve:
+          type: boolean
+      required:
+        - approve
+      type: object
     Decide-time-requestRequest:
       additionalProperties: false
       properties:
@@ -1175,6 +1343,44 @@ components:
       required:
         - child_id
         - minutes
+      type: object
+    Device-chore-doneRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-chore-doneRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        child_id:
+          type: string
+        day:
+          description: The tablet's local date, YYYY-MM-DD
+          type: string
+      required:
+        - child_id
+        - day
+      type: object
+    Device-chores-doneResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-chores-doneResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/DoneItem"
+          type:
+            - array
+            - "null"
+      required:
+        - items
       type: object
     Device-eventsRequest:
       additionalProperties: false
@@ -1461,6 +1667,21 @@ components:
         - blocked
         - days
         - lastDay
+      type: object
+    DoneItem:
+      additionalProperties: false
+      properties:
+        chore_id:
+          type: string
+        status:
+          enum:
+            - pending
+            - approved
+            - denied
+          type: string
+      required:
+        - chore_id
+        - status
       type: object
     Earning:
       additionalProperties: false
@@ -3481,6 +3702,74 @@ paths:
       summary: Report status and capabilities
       tags:
         - Device API
+  /api/device/v1/chores/done:
+    get:
+      operationId: device-chores-done
+      parameters:
+        - explode: false
+          in: query
+          name: child_id
+          required: true
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: day
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device-chores-doneResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Which of a child's chores are ticked on a day
+      tags:
+        - Device API
+  /api/device/v1/chores/{id}/done:
+    post:
+      description: Once per chore and local day; again returns the same tick.
+      operationId: device-chore-done
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Device-chore-doneRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChoreCheck"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: A child says they did a chore
+      tags:
+        - Device API
   /api/device/v1/commands:
     get:
       operationId: device-pending-commands
@@ -4608,6 +4897,68 @@ paths:
       tags:
         - Children
       x-themis-role: admin
+  /api/v1/children/{id}/chores:
+    get:
+      operationId: get-child-chores
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChoresBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: A child's chores
+      tags:
+        - Chores
+      x-themis-role: viewer
+    put:
+      description: Items keep their id to keep their history; chores left out are deleted.
+      operationId: set-child-chores
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChoresBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChoresBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace a child's chores
+      tags:
+        - Chores
+      x-themis-role: admin
   /api/v1/children/{id}/credential:
     put:
       description: kind none, pin (4 to 12 digits) or password. The secret is never returned.
@@ -4860,6 +5211,70 @@ paths:
       tags:
         - Schedules
       x-themis-role: admin
+  /api/v1/chore-checks:
+    get:
+      description: Pending ones, or everything from the last week with all=true.
+      operationId: list-chore-checks
+      parameters:
+        - explode: false
+          in: query
+          name: all
+          schema:
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChecksBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Chores children said they did
+      tags:
+        - Chores
+      x-themis-role: viewer
+  /api/v1/chore-checks/{id}/decision:
+    post:
+      description: Approving sends the bonus minutes to the tablet the chore was ticked on (or the one the child is using now).
+      operationId: decide-chore-check
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Decide-chore-checkRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChoreCheck"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Approve or deny a chore
+      tags:
+        - Chores
+      x-themis-role: approver
   /api/v1/day-exceptions:
     get:
       description: Every-child ones plus those of the children the caller looks after. Past ones are left out unless `past` is set.

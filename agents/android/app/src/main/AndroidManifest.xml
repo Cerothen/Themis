@@ -70,6 +70,13 @@
             android:taskAffinity=".blocked" />
 
         <activity
+            android:name=".ChoresActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=".chores" />
+
+        <activity
             android:name=".AskTimeActivity"
             android:excludeFromRecents="true"
             android:exported="false"

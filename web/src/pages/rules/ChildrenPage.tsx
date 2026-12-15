@@ -1,4 +1,5 @@
 import { AppLimitsEditor } from './AppLimitsEditor';
+import { ChoresEditor } from './ChoresEditor';
 import { DomainRulesEditor } from '../Dns';
 import {
   ActionIcon,
@@ -184,7 +185,11 @@ function ChildRules({ child }: { child: Child }) {
         <Tabs.Tab value="limits">App limits</Tabs.Tab>
         <Tabs.Tab value="websites">Websites</Tabs.Tab>
         <Tabs.Tab value="earning">Earning</Tabs.Tab>
+        <Tabs.Tab value="chores">Chores</Tabs.Tab>
       </Tabs.List>
+      <Tabs.Panel value="chores">
+        <ChoresEditor childId={child.id} childName={child.name} />
+      </Tabs.Panel>
       <Tabs.Panel value="earning">
         <EarningEditor childId={child.id} grade={child.grade} />
       </Tabs.Panel>

@@ -149,6 +149,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/chores/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which of a child's chores are ticked on a day */
+        get: operations["device-chores-done"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/chores/{id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A child says they did a chore
+         * @description Once per chore and local day; again returns the same tick.
+         */
+        post: operations["device-chore-done"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/commands": {
         parameters: {
             query?: never;
@@ -687,6 +724,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{id}/chores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A child's chores */
+        get: operations["get-child-chores"];
+        /**
+         * Replace a child's chores
+         * @description Items keep their id to keep their history; chores left out are deleted.
+         */
+        put: operations["set-child-chores"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/children/{id}/credential": {
         parameters: {
             query?: never;
@@ -775,6 +833,46 @@ export interface paths {
         put?: never;
         /** Add a schedule for a child */
         post: operations["create-schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chore-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chores children said they did
+         * @description Pending ones, or everything from the last week with all=true.
+         */
+        get: operations["list-chore-checks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chore-checks/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or deny a chore
+         * @description Approving sends the bonus minutes to the tablet the chore was ticked on (or the one the child is using now).
+         */
+        post: operations["decide-chore-check"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1635,6 +1733,7 @@ export interface components {
             always_blocked: string[] | null;
             app_limits: components["schemas"]["BundleAppLimit"][] | null;
             blocked_domains: string[] | null;
+            chores: components["schemas"]["BundleChore"][] | null;
             credential_hash?: string;
             credential_kind: string;
             /** @description Every child's, then this child's (a later one wins) */
@@ -1643,6 +1742,14 @@ export interface components {
             id: string;
             name: string;
             schedules: components["schemas"]["BundleSchedule"][] | null;
+        };
+        BundleChore: {
+            /** @description 1 = Monday ... 7 = Sunday; empty = every day */
+            days: number[] | null;
+            id: string;
+            name: string;
+            /** Format: int64 */
+            seconds: number;
         };
         BundleDayEx: {
             end: string;
@@ -1768,6 +1875,15 @@ export interface components {
             /** Format: date-time */
             serverTime: string;
         };
+        ChecksBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ChecksBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["ChoreCheck"][] | null;
+        };
         Child: {
             /**
              * Format: uri
@@ -1829,6 +1945,51 @@ export interface components {
             /** @enum {string} */
             grade?: "" | "JK" | "SK" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
             name: string;
+        };
+        Chore: {
+            /** @description Weekdays it is on, 1 = Monday ... 7 = Sunday; empty = every day */
+            days: number[] | null;
+            /** @description Empty for a new chore */
+            id?: string;
+            /**
+             * Format: double
+             * @description Bonus once a guardian checks it
+             */
+            minutes: number;
+            name: string;
+        };
+        ChoreCheck: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ChoreCheck.json
+             */
+            readonly $schema?: string;
+            childId: string;
+            childName: string;
+            choreId: string;
+            choreName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The tablet's local date */
+            day: string;
+            decidedAt?: string;
+            deviceId?: string;
+            deviceName?: string;
+            id: string;
+            /** Format: double */
+            minutes: number;
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied";
+        };
+        ChoresBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ChoresBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Chore"][] | null;
         };
         Command: {
             /**
@@ -1913,6 +2074,15 @@ export interface components {
              */
             weekday?: number;
         };
+        "Decide-chore-checkRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Decide-chore-checkRequest.json
+             */
+            readonly $schema?: string;
+            approve: boolean;
+        };
         "Decide-time-requestRequest": {
             /**
              * Format: uri
@@ -1983,6 +2153,26 @@ export interface components {
             /** Format: int64 */
             minutes: number;
             reason?: string;
+        };
+        "Device-chore-doneRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-chore-doneRequest.json
+             */
+            readonly $schema?: string;
+            child_id: string;
+            /** @description The tablet's local date, YYYY-MM-DD */
+            day: string;
+        };
+        "Device-chores-doneResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-chores-doneResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["DoneItem"][] | null;
         };
         "Device-eventsRequest": {
             /**
@@ -2118,6 +2308,11 @@ export interface components {
             lastDay: string;
             /** Format: int64 */
             queries: number;
+        };
+        DoneItem: {
+            chore_id: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied";
         };
         Earning: {
             /**
@@ -3225,6 +3420,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckinOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-chores-done": {
+        parameters: {
+            query: {
+                child_id: string;
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device-chores-doneResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-chore-done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-chore-doneRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoreCheck"];
                 };
             };
             /** @description Error */
@@ -4538,6 +4800,72 @@ export interface operations {
             };
         };
     };
+    "get-child-chores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoresBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-child-chores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChoresBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoresBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "set-child-credential": {
         parameters: {
             query?: never;
@@ -4789,6 +5117,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-chore-checks": {
+        parameters: {
+            query?: {
+                all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecksBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "decide-chore-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decide-chore-checkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoreCheck"];
                 };
             };
             /** @description Error */

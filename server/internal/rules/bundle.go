@@ -63,9 +63,17 @@ type bundleChild struct {
 	AllowedDomains []string         `json:"allowed_domains"`
 	AppLimits      []bundleAppLimit `json:"app_limits"`
 	DayExceptions  []bundleDayEx    `json:"day_exceptions" doc:"Every child's, then this child's (a later one wins)"`
+	Chores         []bundleChore    `json:"chores"`
 	CredentialKind string           `json:"credential_kind"`
 	CredentialHash string           `json:"credential_hash,omitempty"`
 	Earning        *bundleEarning   `json:"earning"`
+}
+
+type bundleChore struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Seconds int    `json:"seconds"`
+	Days    []int  `json:"days" doc:"1 = Monday ... 7 = Sunday; empty = every day"`
 }
 
 type bundleDayEx struct {
@@ -188,11 +196,19 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		for i, l := range limits {
 			bl[i] = bundleAppLimit{Package: l.Package, GroupID: l.GroupID, Minutes: l.Minutes}
 		}
+		chores, err := s.Chores(ctx, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		bch := make([]bundleChore, len(chores))
+		for i, ch := range chores {
+			bch[i] = bundleChore{ID: ch.ID, Name: ch.Name, Seconds: int(ch.Minutes * 60), Days: ch.Days}
+		}
 		earn, err := s.Earning(ctx, c.ID)
 		if err != nil {
 			return nil, err
 		}
-		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, AlwaysBlocked: ab, BlockedDomains: cd.Blocked, AllowedDomains: cd.Allowed, AppLimits: bl, DayExceptions: bex, CredentialKind: c.CredentialKind,
+		bc := bundleChild{Chores: bch, ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, AlwaysBlocked: ab, BlockedDomains: cd.Blocked, AllowedDomains: cd.Allowed, AppLimits: bl, DayExceptions: bex, CredentialKind: c.CredentialKind,
 			CredentialHash: creds[c.ID], Earning: toBundleEarning(c.Grade, earn)}
 		for _, sc := range schedules {
 			if !slices.Contains(sc.ChildIDs, c.ID) {

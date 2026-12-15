@@ -5,6 +5,7 @@ import io.github.cerothen.themis.domain.LedgerEntry
 import io.github.cerothen.themis.domain.RulesBundle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -269,6 +270,24 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         json.decodeFromString(
             call("POST", "/time-requests", """{"child_id":${q(childId)},"minutes":$minutes,"reason":${q(reason)}}""", auth = true),
         )
+
+    @Serializable
+    data class ChoreTick(@SerialName("chore_id") val choreId: String, val status: String)
+
+    @Serializable
+    private data class ChoreTicks(val items: List<ChoreTick> = emptyList())
+
+    /** The child ticks a chore done on [day] (local date); returns its status. */
+    suspend fun choreDone(childId: String, choreId: String, day: String): String =
+        json.decodeFromString<TimeRequestReply>(
+            call("POST", "/chores/${java.net.URLEncoder.encode(choreId, "UTF-8")}/done", """{"child_id":${q(childId)},"day":${q(day)}}""", auth = true),
+        ).status
+
+    /** Status of each chore ticked on [day], by chore id. */
+    suspend fun choresDone(childId: String, day: String): Map<String, String> =
+        json.decodeFromString<ChoreTicks>(
+            call("GET", "/chores/done?child_id=${java.net.URLEncoder.encode(childId, "UTF-8")}&day=$day", null, auth = true),
+        ).items.associate { it.choreId to it.status }
 
     suspend fun openSocket(listener: WebSocketListener): WebSocket = withContext(Dispatchers.IO) {
         val url = base().replaceFirst("http", "ws") + "/ws"

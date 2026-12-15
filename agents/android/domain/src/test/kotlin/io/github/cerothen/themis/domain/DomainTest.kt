@@ -176,6 +176,17 @@ class DomainTest {
     }
 
     @Test
+    fun choreDays() {
+        val weekend = Chore("c", "Bed", 150, listOf(6, 7))
+        assertEquals(true, weekend.dueOn(java.time.DayOfWeek.SUNDAY))
+        assertEquals(false, weekend.dueOn(java.time.DayOfWeek.MONDAY))
+        assertEquals(true, Chore("d", "Dishes", 600).dueOn(java.time.DayOfWeek.MONDAY))
+        val parsed = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+            .decodeFromString(ChildRules.serializer(), """{"id":"k","chores":[{"id":"c","name":"Bed","seconds":150,"days":[6]}]}""")
+        assertEquals(150L, parsed.chores.single().seconds)
+    }
+
+    @Test
     fun guardianAdjustments() {
         val occ = ScheduleEvaluator.active(child, at(19, "10:00"))!!
         val entries = mutableListOf(entry(LedgerKind.EARNED, 900, occ.ref), entry(LedgerKind.USED, 7200, occ.ref))

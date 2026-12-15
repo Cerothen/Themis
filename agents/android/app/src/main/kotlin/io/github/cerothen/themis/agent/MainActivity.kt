@@ -178,6 +178,9 @@ class MainActivity : ComponentActivity() {
         if (p?.occurrence?.window?.earns == true && p.child?.earning != null) {
             Button(onClick = { startActivity(EarningActivity.intent(this@MainActivity)) }) { Text("Earn more time") }
         }
+        if (ChoresActivity.dueToday(app, p?.childId).isNotEmpty()) {
+            Button(onClick = { startActivity(ChoresActivity.intent(this@MainActivity)) }) { Text("Chores") }
+        }
         if (p?.child != null && (p.blockReason != null || (p.remainingSeconds ?: Long.MAX_VALUE) < 15 * 60)) {
             Button(onClick = { startActivity(AskTimeActivity.intent(this@MainActivity)) }) { Text("Ask for more time") }
         }
