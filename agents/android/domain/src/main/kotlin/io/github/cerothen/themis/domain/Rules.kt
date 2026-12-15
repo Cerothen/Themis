@@ -111,6 +111,8 @@ data class ChildRules(
     @SerialName("allowed_domains") val allowedDomains: Set<String> = emptySet(),
     /** Holidays and other exception days (every child's, then this child's; a later one wins). */
     @SerialName("day_exceptions") val dayExceptions: List<DayException> = emptyList(),
+    /** Temporary override windows; the newest running one outranks every schedule and exception day. */
+    @SerialName("temp_windows") val tempWindows: List<TempWindow> = emptyList(),
     /** Daily time limits per app or app group, on top of the schedule. */
     @SerialName("app_limits") val appLimits: List<AppLimit> = emptyList(),
     /** Chores the child can tick off for bonus minutes once a guardian checks them. */
@@ -125,6 +127,60 @@ data class ChildRules(
     /** Custom games in this child's earning mix (weight above 0). */
     @SerialName("custom_games") val customGames: List<io.github.cerothen.themis.domain.games.ChildCustomGame> = emptyList(),
 )
+
+/**
+ * A temporary override window from [startsAt] to [endsAt] (epoch ms). [mode] is a [Mode] name
+ * or [MODE_PAUSE] (all restrictions off).
+ */
+@Serializable
+data class TempWindow(
+    val id: String,
+    val mode: String,
+    @SerialName("limit_minutes") val limitMinutes: Int = 0,
+    @SerialName("allow_earning") val allowEarning: Boolean = false,
+    @SerialName("starts_at") val startsAt: Long,
+    @SerialName("ends_at") val endsAt: Long,
+) {
+    fun runningAt(ms: Long): Boolean = ms in startsAt until endsAt
+
+    val paused: Boolean get() = mode == MODE_PAUSE
+
+    /** The schedule mode it runs as; a pause runs as unlimited (and the caller pauses rules). */
+    val scheduleMode: Mode get() = when (mode) {
+        "fixed" -> Mode.FIXED
+        "flexible" -> Mode.FLEXIBLE
+        "no_access" -> Mode.NO_ACCESS
+        else -> Mode.UNLIMITED
+    }
+
+    companion object {
+        const val MODE_PAUSE = "pause"
+        val MODES = listOf("unlimited", "fixed", "flexible", "no_access", MODE_PAUSE)
+
+        /** The window that applies at [ms]: of the running ones, the one started last. */
+        fun current(list: List<TempWindow>, ms: Long): TempWindow? =
+            list.filter { it.runningAt(ms) }.maxWithOrNull(compareBy<TempWindow> { it.startsAt }.thenBy { it.id })
+    }
+}
+
+/** A temporary window started on this tablet, kept until the server has it. */
+@Serializable
+data class LocalTempWindow(
+    @SerialName("child_id") val childId: String,
+    val window: TempWindow,
+    val uploaded: Boolean = false,
+)
+
+/** This bundle with [local] windows added where the server's copy doesn't have them yet (the server's copy wins). */
+fun RulesBundle.withLocalTempWindows(local: List<LocalTempWindow>): RulesBundle {
+    if (local.isEmpty()) return this
+    return copy(
+        children = children.map { c ->
+            val extra = local.filter { l -> l.childId == c.id && c.tempWindows.none { it.id == l.window.id } }.map { it.window }
+            if (extra.isEmpty()) c else c.copy(tempWindows = c.tempWindows + extra)
+        },
+    )
+}
 
 /** A chore worth [seconds] of bonus time, on [days] (1 = Monday ... 7 = Sunday; empty = every day). */
 @Serializable

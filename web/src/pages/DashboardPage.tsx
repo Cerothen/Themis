@@ -4,6 +4,7 @@ import { KtCard } from '../kit';
 import { RightNow } from './RightNow';
 import { TimeRequests } from './TimeRequests';
 import { ChoreChecks } from './ChoreChecks';
+import { TempWindowPanel } from './TempWindows';
 
 export function DashboardPage() {
   const version = useVersion();
@@ -12,6 +13,12 @@ export function DashboardPage() {
     <Stack>
       <KtCard title="Right now" description="Who is using each tablet and the time they have left. Tablets report as it changes.">
         <RightNow />
+      </KtCard>
+      <KtCard
+        title="Temporary windows"
+        description="Override every schedule for a while, for example no limit for a road trip. End it or move its end at any time."
+      >
+        <TempWindowPanel />
       </KtCard>
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
         <KtCard title="Requests for more time">

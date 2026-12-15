@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import io.github.cerothen.themis.domain.LedgerEntry
 import io.github.cerothen.themis.domain.RulesBundle
+import io.github.cerothen.themis.domain.withLocalTempWindows
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -123,6 +124,25 @@ class Store(private val context: Context) {
     @Synchronized
     fun dropCustomSessions(ids: Set<String>) { customSessions = customSessions.filterNot { it.id in ids } }
 
+    private val localTempFile get() = File(context.filesDir, "temp_windows.json")
+    private val localTempSer = ListSerializer(io.github.cerothen.themis.domain.LocalTempWindow.serializer())
+
+    /** Temporary windows started from the admin menu; kept a day after they end. */
+    var localTemp: List<io.github.cerothen.themis.domain.LocalTempWindow>
+        @Synchronized get() = runCatching { json.decodeFromString(localTempSer, localTempFile.readText()) }.getOrDefault(emptyList())
+        @Synchronized set(v) = localTempFile.writeText(json.encodeToString(localTempSer, v))
+
+    @Synchronized
+    fun addLocalTemp(w: io.github.cerothen.themis.domain.LocalTempWindow) {
+        val cutoff = System.currentTimeMillis() - 86_400_000L
+        localTemp = localTemp.filter { it.window.endsAt > cutoff } + w
+    }
+
+    @Synchronized
+    fun markTempUploaded(ids: Set<String>) {
+        localTemp = localTemp.map { if (it.window.id in ids) it.copy(uploaded = true) else it }
+    }
+
     private val webFile get() = File(context.filesDir, "web.json")
     private val webSer = ListSerializer(io.github.cerothen.themis.domain.WebVisit.serializer())
 
@@ -134,8 +154,9 @@ class Store(private val context: Context) {
     private val ledgerFile get() = File(context.filesDir, "ledger.json")
     private val ledgerSer = ListSerializer(LedgerEntry.serializer())
 
+    /** The rules bundle, with temporary windows started here that the server doesn't list yet. */
     var rules: RulesBundle?
-        get() = runCatching { RulesBundle.fromJson(rulesFile.readText()) }.getOrNull()
+        get() = runCatching { RulesBundle.fromJson(rulesFile.readText()) }.getOrNull()?.withLocalTempWindows(localTemp)
         set(v) { if (v == null) rulesFile.delete() else rulesFile.writeText(v.toJson()) }
 
     /** Ledger entries kept for 30 days (retention); the server holds the full history. */

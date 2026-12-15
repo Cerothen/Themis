@@ -56,7 +56,8 @@ func scanTemp(r interface{ Scan(...any) error }) (TempWindow, error) {
 	return w, nil
 }
 
-func ts(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
+// ts stores times with a fixed width (milliseconds, UTC), so SQLite's text comparison orders them.
+func ts(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
 
 // TempWindows lists the windows of the given children (all when kids is unrestricted) that end
 // after since, newest first.
@@ -114,7 +115,7 @@ func (s *Service) StartTempWindow(ctx context.Context, childID, guardianID strin
 		return nil, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE temp_window SET ends_at = ? WHERE child_id = ? AND ends_at > ? AND starts_at <= ?`, ts(now), childID, ts(now), ts(now)); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE temp_window SET ends_at = ? WHERE child_id = ? AND ends_at > ? AND starts_at < ?`, ts(now), childID, ts(now), ts(now)); err != nil {
 		return nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO temp_window (id, child_id, mode, limit_minutes, allow_earning, starts_at, ends_at, guardian_id)
@@ -184,6 +185,11 @@ func (s *Service) AddDeviceTempWindows(ctx context.Context, deviceID string, lis
 			return nil, err
 		}
 		if n, _ := res.RowsAffected(); n > 0 {
+			// The newest window replaces the child's running ones, as on the tablet.
+			if _, err := s.DB.ExecContext(ctx, `UPDATE temp_window SET ends_at = ? WHERE child_id = ? AND id <> ? AND starts_at < ? AND ends_at > ?`,
+				ts(w.StartsAt), w.ChildID, w.ID, ts(w.StartsAt), ts(w.StartsAt)); err != nil {
+				return nil, err
+			}
 			added = append(added, w.ID)
 		}
 	}

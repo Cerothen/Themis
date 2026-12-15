@@ -216,7 +216,27 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         val usage: List<io.github.cerothen.themis.domain.AppUsageDay> = emptyList(),
         val web: List<io.github.cerothen.themis.domain.WebVisit> = emptyList(),
         val dns: List<io.github.cerothen.themis.domain.DnsDay> = emptyList(),
+        @kotlinx.serialization.SerialName("temp_windows") val temp: List<UploadTempWindow> = emptyList(),
     )
+
+    /** A temporary window started on this tablet, as the server's events body takes it. */
+    @Serializable
+    data class UploadTempWindow(
+        val id: String,
+        @kotlinx.serialization.SerialName("child_id") val childId: String,
+        val mode: String,
+        @kotlinx.serialization.SerialName("limit_minutes") val limitMinutes: Int,
+        @kotlinx.serialization.SerialName("allow_earning") val allowEarning: Boolean,
+        @kotlinx.serialization.SerialName("starts_at") val startsAt: String,
+        @kotlinx.serialization.SerialName("ends_at") val endsAt: String,
+    ) {
+        companion object {
+            fun of(l: io.github.cerothen.themis.domain.LocalTempWindow) = UploadTempWindow(
+                l.window.id, l.childId, l.window.mode, l.window.limitMinutes, l.window.allowEarning,
+                java.time.Instant.ofEpochMilli(l.window.startsAt).toString(), java.time.Instant.ofEpochMilli(l.window.endsAt).toString(),
+            )
+        }
+    }
 
     /** Uploads ledger entries and earning attempts; the server ignores ones it already has (same device_seq). */
     suspend fun uploadLedger(
@@ -225,8 +245,9 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         usage: List<io.github.cerothen.themis.domain.AppUsageDay> = emptyList(),
         web: List<io.github.cerothen.themis.domain.WebVisit> = emptyList(),
         dns: List<io.github.cerothen.themis.domain.DnsDay> = emptyList(),
+        temp: List<UploadTempWindow> = emptyList(),
     ) {
-        call("POST", "/events", json.encodeToString(Events.serializer(), Events(entries, attempts, usage, web, dns)), auth = true)
+        call("POST", "/events", json.encodeToString(Events.serializer(), Events(entries, attempts, usage, web, dns, temp)), auth = true)
     }
 
     @Serializable

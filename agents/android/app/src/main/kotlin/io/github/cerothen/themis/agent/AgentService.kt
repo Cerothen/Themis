@@ -144,7 +144,7 @@ class AgentService : Service() {
         val child = e.childId()
         val state = when {
             !screenOn -> "screen_off"
-            System.currentTimeMillis() < app.store.pausedUntil -> "paused"
+            System.currentTimeMillis() < app.store.pausedUntil || policy?.paused == true -> "paused"
             e.asksForChild && child == null -> "choose_child"
             policy == null -> "no_rules"
             policy.blockReason != null -> "locked"
@@ -223,8 +223,10 @@ class AgentService : Service() {
         val today = LocalDate.now()
         val dns = app.dnsLog.drainInto(s.dns, (0L..2L).map { today.minusDays(it).toString() }.toSet()).also { s.dns = it }
             .sortedByDescending { it.day }.take(5000)
-        if (pending.isEmpty() && attempts.isEmpty() && usage.isEmpty() && web.isEmpty() && dns.isEmpty()) return
-        app.client.uploadLedger(pending, attempts, usage, web, dns)
+        val temp = s.localTemp.filter { !it.uploaded }
+        if (pending.isEmpty() && attempts.isEmpty() && usage.isEmpty() && web.isEmpty() && dns.isEmpty() && temp.isEmpty()) return
+        app.client.uploadLedger(pending, attempts, usage, web, dns, temp.map(ServerClient.UploadTempWindow::of))
+        if (temp.isNotEmpty()) s.markTempUploaded(temp.map { it.window.id }.toSet())
         if (web.isNotEmpty()) app.enforcer.dropWebVisits(web.map { it.deviceSeq }.toSet())
         if (pending.isNotEmpty()) s.uploadedSeq = pending.maxOf { it.deviceSeq }
         if (attempts.isNotEmpty()) app.enforcer.dropAttempts(attempts.map { it.deviceSeq }.toSet())
@@ -395,7 +397,7 @@ class AgentService : Service() {
 
     private fun notice(policy: Policy?): Notification {
         val open = PendingIntent.getActivity(this, 0, TodayActivity.intent(this), PendingIntent.FLAG_IMMUTABLE)
-        val paused = System.currentTimeMillis() < app.store.pausedUntil
+        val paused = System.currentTimeMillis() < app.store.pausedUntil || policy?.paused == true
         val who = app.enforcer.childId()?.let { id -> app.store.rules?.child(id)?.name }
         val detail = when {
             paused -> "Restrictions paused"

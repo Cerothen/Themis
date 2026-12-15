@@ -37,11 +37,17 @@ class Policy(
     val now: LocalDateTime,
     entries: Iterable<LedgerEntry>,
     val essential: Set<String>,
-    val paused: Boolean = false,
+    paused: Boolean = false,
     /** The child's foreground seconds per package on the current local day (for daily app limits). */
     val usedToday: Map<String, Long> = emptyMap(),
 ) {
     val child: ChildRules? = childId?.let(bundle::child)
+
+    /** The running temporary window, if any. */
+    val tempWindow: TempWindow? = child?.let { TempWindow.current(it.tempWindows, now.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()) }
+
+    /** Paused by the override PIN or a command, or by a running temporary pause window. */
+    val paused: Boolean = paused || tempWindow?.paused == true
     val occurrence: Occurrence? = child?.let { ScheduleEvaluator.active(it, now) }
     private val allowed: Set<String> = essential + bundle.alwaysAllowedFor(child)
 

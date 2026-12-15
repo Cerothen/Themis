@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -44,6 +45,8 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import io.github.cerothen.themis.domain.ApkStamp
 import io.github.cerothen.themis.domain.EnrollmentTicket
+import io.github.cerothen.themis.domain.LocalTempWindow
+import io.github.cerothen.themis.domain.TempWindow
 import io.github.cerothen.themis.domain.PinGuard
 import io.github.cerothen.themis.domain.PinHash
 import kotlinx.coroutines.launch
@@ -221,16 +224,58 @@ class MainActivity : ComponentActivity() {
     }
     private var guard: PinGuard? = null
 
+    /** Starts a temporary window for [child] now, until [until]; uploaded with the next events. */
+    private fun startTemp(child: String, mode: String, until: Long, limit: Int) {
+        val now = System.currentTimeMillis()
+        val w = TempWindow(java.util.UUID.randomUUID().toString(), mode, limit, allowEarning = mode == "flexible", startsAt = now, endsAt = until)
+        app.store.addLocalTemp(LocalTempWindow(child, w))
+        runCatching { AgentService.checkinNow(this) } // upload it now when online
+    }
+
+    /** "Temporary window": any mode for a number of minutes, above every schedule. */
+    @Composable
+    private fun TempWindowForm(child: String) {
+        var mode by remember { mutableStateOf("unlimited") }
+        var minutes by remember { mutableStateOf("60") }
+        var limit by remember { mutableStateOf("30") }
+        Text("Temporary window", style = MaterialTheme.typography.titleMedium)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("unlimited" to "No limit", "fixed" to "Limit", "flexible" to "Earn", "no_access" to "No access", "pause" to "Pause").forEach { (k, label) ->
+                FilterChip(selected = mode == k, onClick = { mode = k }, label = { Text(label) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(5) }, label = { Text("For minutes") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+            if (mode == "fixed" || mode == "flexible") {
+                OutlinedTextField(limit, { limit = it.filter(Char::isDigit).take(4) }, label = { Text("Limit minutes") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+            }
+        }
+        val m = minutes.toIntOrNull()?.takeIf { it in 1..10080 }
+        Button(enabled = m != null, onClick = {
+            startTemp(child, mode, System.currentTimeMillis() + m!! * 60_000L, if (mode == "fixed" || mode == "flexible") limit.toIntOrNull()?.coerceIn(0, 1440) ?: 0 else 0)
+            AgentService.poke(this@MainActivity); screen = Screen.STATUS
+        }) { Text("Start now") }
+    }
+
     @Composable
     private fun PinPad() {
         var pin by remember { mutableStateOf("") }
         var unlocked by remember { mutableStateOf(false) }
         if (unlocked) {
             Text("Restrictions", style = MaterialTheme.typography.headlineSmall)
-            fun pause(until: Long) { app.store.pausedUntil = until; AgentService.poke(this); screen = Screen.STATUS }
+            val child = app.enforcer.childId()
+            fun pause(until: Long) {
+                // With a child, a pause is a temporary window, so it syncs and guardians are told.
+                if (child != null) startTemp(child, TempWindow.MODE_PAUSE, until, 0)
+                else app.store.pausedUntil = until
+                AgentService.poke(this); screen = Screen.STATUS
+            }
             Button(onClick = { pause(System.currentTimeMillis() + 15 * 60_000) }) { Text("Pause 15 minutes") }
             Button(onClick = { pause(System.currentTimeMillis() + 60 * 60_000) }) { Text("Pause 1 hour") }
             Button(onClick = { pause(AgentService.tomorrowMillis()) }) { Text("Pause until tomorrow") }
+            if (child != null) TempWindowForm(child)
             OutlinedButton(onClick = { screen = Screen.ADMIN }) { Text("Admin mode") }
             TextButton(onClick = { screen = Screen.STATUS }) { Text("Back") }
             return

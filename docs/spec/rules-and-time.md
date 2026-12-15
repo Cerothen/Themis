@@ -21,7 +21,7 @@ A date range, for every child or one child, can run another weekday's windows (a
 
 A guardian can start a window for one child that begins now and lasts 1 minute to 7 days, with one of the modes (`unlimited`, `fixed` with a limit, `flexible`, `no_access`) or `pause` (all restrictions off). It outranks every schedule and exception day. Starting one ends the child's running window; a guardian can end it now or move its end (`PATCH /temp-windows/{id}` with `endsAt`). The bundle carries per child `temp_windows` (those that ended in the last 24 hours or later, times in epoch ms). Time used counts against `override-<id>`.
 
-The tablet's admin menu can start one too, offline included: the tablet applies it at once and uploads it with its events (`temp_windows`); the server keeps its id and sends approvers a Web Push saying it started and how long is left.
+The tablet's admin menu (after the override PIN) can start one too, offline included, and its Pause buttons start a `pause` window when a child is known: the tablet applies it at once and uploads it with its events (`temp_windows`); the server keeps its id and sends approvers a Web Push saying it started and how long is left.
 
 ## Time zone
 
