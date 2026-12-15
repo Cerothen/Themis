@@ -23,6 +23,8 @@ import (
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/config"
 	"github.com/Cerothen/themis/server/internal/db"
+	"github.com/Cerothen/themis/server/internal/devices"
+	"github.com/Cerothen/themis/server/internal/hub"
 	"github.com/Cerothen/themis/server/internal/tlsutil"
 	"github.com/Cerothen/themis/server/internal/webui"
 )
@@ -51,7 +53,12 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	}
 	a := &App{Cfg: cfg, DB: d}
 
-	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis"}
+	devSvc := &devices.Service{DB: d}
+	h := hub.New(devSvc)
+	if p, err := url.Parse(cfg.PublicURL); err == nil && p.Host != "" {
+		h.OriginPatterns = []string{p.Host}
+	}
+	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, Devices: devSvc, Hub: h}
 	switch cfg.Listen.TLS {
 	case config.TLSSelfSigned:
 		ss, err := tlsutil.EnsureSelfSigned(filepath.Join(cfg.DataDir, "tls"), selfSignedHosts(cfg))
@@ -91,10 +98,30 @@ func Router(deps api.Deps, authSvc *auth.Service) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
+	r.Use(api.RequestMiddleware)
+	r.Use(api.DeviceMiddleware(deps.Devices))
 	if authSvc != nil {
 		r.Use(authSvc.Middleware)
 	}
 	api.New(r, deps)
+	if deps.Hub != nil {
+		r.Get("/api/device/v1/ws", func(w http.ResponseWriter, r *http.Request) {
+			id := api.DeviceFromContext(r.Context())
+			if id == "" {
+				http.Error(w, "device token required", http.StatusUnauthorized)
+				return
+			}
+			deps.Hub.ServeDevice(w, r, id)
+		})
+		r.Get("/api/v1/ws", func(w http.ResponseWriter, r *http.Request) {
+			p := auth.FromContext(r.Context())
+			if p == nil || !auth.AtLeast(p.Role, auth.RoleViewer) {
+				http.Error(w, "sign in required", http.StatusUnauthorized)
+				return
+			}
+			deps.Hub.ServeGuardian(w, r)
+		})
+	}
 	r.Handle("/*", webui.Handler())
 	return r
 }

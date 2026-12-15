@@ -1,0 +1,198 @@
+// Package hub keeps live WebSocket connections to devices and to signed-in
+// guardians. Devices receive queued commands; guardians receive events.
+package hub
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+
+	"github.com/Cerothen/themis/server/internal/devices"
+)
+
+// Message is the envelope used in both directions.
+type Message struct {
+	Type string          `json:"type"`
+	ID   string          `json:"id,omitempty"`
+	Data json.RawMessage `json:"data,omitempty"`
+}
+
+type conn struct {
+	ws *websocket.Conn
+	mu sync.Mutex
+}
+
+func (c *conn) send(ctx context.Context, m Message) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return wsjson.Write(wctx, c.ws, m)
+}
+
+// Hub is safe for concurrent use.
+type Hub struct {
+	Devices *devices.Service
+	// OriginPatterns lists extra hosts allowed to open the guardian socket.
+	OriginPatterns []string
+
+	mu      sync.Mutex
+	devConn map[string]*conn
+	admins  map[*conn]struct{}
+}
+
+// New returns an empty hub.
+func New(d *devices.Service) *Hub {
+	return &Hub{Devices: d, devConn: map[string]*conn{}, admins: map[*conn]struct{}{}}
+}
+
+// Online reports whether a device has a live connection.
+func (h *Hub) Online(deviceID string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, ok := h.devConn[deviceID]
+	return ok
+}
+
+// Event sends an event to every connected guardian.
+func (h *Hub) Event(typ string, data any) {
+	b, _ := json.Marshal(data)
+	h.mu.Lock()
+	targets := make([]*conn, 0, len(h.admins))
+	for c := range h.admins {
+		targets = append(targets, c)
+	}
+	h.mu.Unlock()
+	for _, c := range targets {
+		_ = c.send(context.Background(), Message{Type: typ, Data: b})
+	}
+}
+
+// Deliver pushes a command to its device if connected.
+func (h *Hub) Deliver(ctx context.Context, cmd *devices.Command) {
+	h.mu.Lock()
+	c := h.devConn[cmd.DeviceID]
+	h.mu.Unlock()
+	if c == nil {
+		return
+	}
+	b, _ := json.Marshal(cmd)
+	if err := c.send(ctx, Message{Type: "command", ID: cmd.ID, Data: b}); err == nil {
+		_ = h.Devices.MarkDelivered(ctx, cmd.ID)
+		if updated, err := h.Devices.Command(ctx, cmd.ID); err == nil {
+			h.Event("command.updated", updated)
+		}
+	}
+}
+
+func keepalive(ctx context.Context, ws *websocket.Conn) {
+	t := time.NewTicker(30 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			err := ws.Ping(pctx)
+			cancel()
+			if err != nil {
+				ws.CloseNow()
+				return
+			}
+		}
+	}
+}
+
+// ServeDevice runs a device connection until it closes.
+func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID string) {
+	ws, err := websocket.Accept(w, r, nil) // devices are not browsers; no Origin check needed
+	if err != nil {
+		return
+	}
+	ws.SetReadLimit(1 << 20)
+	c := &conn{ws: ws}
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+
+	h.mu.Lock()
+	if old := h.devConn[deviceID]; old != nil {
+		old.ws.Close(websocket.StatusPolicyViolation, "replaced by a newer connection")
+	}
+	h.devConn[deviceID] = c
+	h.mu.Unlock()
+	h.Devices.Touch(ctx, deviceID)
+	h.Event("device.status", map[string]any{"id": deviceID, "online": true})
+	defer func() {
+		h.mu.Lock()
+		if h.devConn[deviceID] == c {
+			delete(h.devConn, deviceID)
+		}
+		h.mu.Unlock()
+		h.Event("device.status", map[string]any{"id": deviceID, "online": false})
+	}()
+
+	go keepalive(ctx, ws)
+
+	// Flush anything queued while the device was away, oldest first.
+	if pending, err := h.Devices.Commands(ctx, deviceID, true, 200); err == nil {
+		for i := len(pending) - 1; i >= 0; i-- {
+			cmd := pending[i]
+			h.Deliver(ctx, &cmd)
+		}
+	}
+
+	for {
+		var m Message
+		if err := wsjson.Read(ctx, ws, &m); err != nil {
+			return
+		}
+		h.Devices.Touch(ctx, deviceID)
+		switch m.Type {
+		case "ack":
+			var a struct {
+				OK     bool            `json:"ok"`
+				Result json.RawMessage `json:"result"`
+			}
+			_ = json.Unmarshal(m.Data, &a)
+			if cmd, err := h.Devices.Ack(ctx, deviceID, m.ID, a.OK, a.Result); err == nil {
+				h.Event("command.updated", cmd)
+			}
+		case "status":
+			var st devices.Status
+			if json.Unmarshal(m.Data, &st) == nil {
+				if _, err := h.Devices.Checkin(ctx, deviceID, st); err == nil {
+					h.Event("device.status", map[string]any{"id": deviceID, "online": true, "controlTier": st.ControlTier, "battery": st.Battery})
+				}
+			}
+		case "pong", "ping":
+		default:
+			slog.Debug("unknown device message", "type", m.Type, "device", deviceID)
+		}
+	}
+}
+
+// ServeGuardian streams events to a signed-in guardian until the socket closes.
+func (h *Hub) ServeGuardian(w http.ResponseWriter, r *http.Request) {
+	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: h.OriginPatterns})
+	if err != nil {
+		return
+	}
+	c := &conn{ws: ws}
+	h.mu.Lock()
+	h.admins[c] = struct{}{}
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		delete(h.admins, c)
+		h.mu.Unlock()
+	}()
+	ctx := ws.CloseRead(r.Context())
+	keepalive(ctx, ws)
+}

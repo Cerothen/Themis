@@ -12,6 +12,8 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/devices"
+	"github.com/Cerothen/themis/server/internal/hub"
 	"github.com/Cerothen/themis/server/internal/version"
 )
 
@@ -23,6 +25,9 @@ type Deps struct {
 	TLSMode       string
 	CAFingerprint string
 	ProductName   string
+	PublicURL     string
+	Devices       *devices.Service
+	Hub           *hub.Hub
 }
 
 // Server holds the handlers.
@@ -41,12 +46,15 @@ func New(r chi.Router, d Deps) huma.API {
 	cfg.Info.License = &huma.License{Name: "Apache-2.0", Identifier: "Apache-2.0"}
 	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
 		"session": {Type: "apiKey", In: "cookie", Name: "session"},
+		"device":  {Type: "http", Scheme: "bearer", Description: "Short-lived device token from /api/device/v1/auth/token"},
 	}
 	a := humachi.New(r, cfg)
 	s := &Server{d: d}
 	s.registerSystem(a)
 	s.registerAuth(a)
 	s.registerGuardians(a)
+	s.registerDevices(a)
+	s.registerDeviceAPI(a)
 	return a
 }
 

@@ -1,0 +1,123 @@
+package devices
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/Cerothen/themis/server/internal/ids"
+)
+
+// Command is a queued instruction for a device.
+type Command struct {
+	ID          string          `json:"id"`
+	DeviceID    string          `json:"deviceId"`
+	Kind        string          `json:"kind"`
+	Payload     json.RawMessage `json:"payload"`
+	CreatedBy   string          `json:"createdBy"`
+	CreatedAt   string          `json:"createdAt" format:"date-time"`
+	DeliveredAt *string         `json:"deliveredAt,omitempty" format:"date-time"`
+	AckedAt     *string         `json:"ackedAt,omitempty" format:"date-time"`
+	Status      string          `json:"status" enum:"queued,delivered,done,failed,cancelled"`
+	Result      json.RawMessage `json:"result"`
+}
+
+const cmdCols = `id, device_id, kind, payload_json, created_by, created_at, delivered_at, acked_at, status, result_json`
+
+func scanCommand(r interface{ Scan(...any) error }) (Command, error) {
+	var c Command
+	var payload, result string
+	var del, ack sql.NullString
+	err := r.Scan(&c.ID, &c.DeviceID, &c.Kind, &payload, &c.CreatedBy, &c.CreatedAt, &del, &ack, &c.Status, &result)
+	c.Payload, c.Result = json.RawMessage(payload), json.RawMessage(result)
+	if del.Valid {
+		c.DeliveredAt = &del.String
+	}
+	if ack.Valid {
+		c.AckedAt = &ack.String
+	}
+	return c, err
+}
+
+// Enqueue adds a command for a device.
+func (s *Service) Enqueue(ctx context.Context, deviceID, kind string, payload json.RawMessage, createdBy string) (*Command, error) {
+	if !slices.Contains(CommandKinds, kind) {
+		return nil, fmt.Errorf("unknown command kind %q", kind)
+	}
+	if len(payload) == 0 {
+		payload = json.RawMessage(`{}`)
+	}
+	if !json.Valid(payload) {
+		return nil, errors.New("payload must be JSON")
+	}
+	if _, err := s.Get(ctx, deviceID); err != nil {
+		return nil, err
+	}
+	id := ids.New()
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO device_command (id, device_id, kind, payload_json, created_by) VALUES (?, ?, ?, ?, ?)`,
+		id, deviceID, kind, string(payload), createdBy); err != nil {
+		return nil, err
+	}
+	return s.Command(ctx, id)
+}
+
+// Command returns one command.
+func (s *Service) Command(ctx context.Context, id string) (*Command, error) {
+	c, err := scanCommand(s.DB.QueryRowContext(ctx, `SELECT `+cmdCols+` FROM device_command WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return &c, err
+}
+
+// Commands lists a device's commands, newest first.
+func (s *Service) Commands(ctx context.Context, deviceID string, pendingOnly bool, limit int) ([]Command, error) {
+	q := `SELECT ` + cmdCols + ` FROM device_command WHERE device_id = ?`
+	if pendingOnly {
+		q += ` AND status IN ('queued', 'delivered')`
+	}
+	q += ` ORDER BY id DESC LIMIT ?`
+	rows, err := s.DB.QueryContext(ctx, q, deviceID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Command{}
+	for rows.Next() {
+		c, err := scanCommand(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// MarkDelivered records that a command reached the device.
+func (s *Service) MarkDelivered(ctx context.Context, id string) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE device_command SET status = 'delivered', delivered_at = coalesce(delivered_at, ?) WHERE id = ? AND status = 'queued'`, ts(s.now()), id)
+	return err
+}
+
+// Ack records the device's result for one of its commands.
+func (s *Service) Ack(ctx context.Context, deviceID, id string, ok bool, result json.RawMessage) (*Command, error) {
+	if len(result) == 0 {
+		result = json.RawMessage(`{}`)
+	}
+	status := "done"
+	if !ok {
+		status = "failed"
+	}
+	res, err := s.DB.ExecContext(ctx, `UPDATE device_command SET status = ?, acked_at = ?, result_json = ?, delivered_at = coalesce(delivered_at, ?)
+		WHERE id = ? AND device_id = ? AND status IN ('queued', 'delivered')`, status, ts(s.now()), string(result), ts(s.now()), id, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil, ErrNotFound
+	}
+	return s.Command(ctx, id)
+}

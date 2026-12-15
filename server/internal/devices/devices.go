@@ -1,0 +1,369 @@
+// Package devices handles enrollment, device authentication, check-ins and
+// the per-device command queue.
+package devices
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/x509"
+	"database/sql"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/Cerothen/themis/server/internal/ids"
+)
+
+// Durations used by the protocol.
+const (
+	EnrollmentTTL = 30 * time.Minute
+	ChallengeTTL  = 2 * time.Minute
+	TokenTTL      = time.Hour
+	// Check-in cadence the device must keep (docs/spec/rules-and-time.md).
+	CheckinScreenOff = 20 * time.Minute
+	CheckinScreenOn  = 5 * time.Minute
+)
+
+// Command kinds a guardian can queue.
+var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "suspend_app", "unsuspend_app", "install_app", "uninstall_app", "update_app", "rotate_pin"}
+
+// Errors returned to callers.
+var (
+	ErrInvalidToken = errors.New("invalid or expired token")
+	ErrBadSignature = errors.New("signature check failed")
+	ErrNotFound     = errors.New("not found")
+)
+
+// Service is the device store.
+type Service struct {
+	DB  *sql.DB
+	Now func() time.Time
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func ts(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
+
+func randomToken() (string, []byte) {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	tok := base64.RawURLEncoding.EncodeToString(b)
+	sum := sha256.Sum256([]byte(tok))
+	return tok, sum[:]
+}
+
+func hashToken(tok string) []byte { s := sha256.Sum256([]byte(tok)); return s[:] }
+
+// Enrollment is a newly created enrollment token. Token is shown once.
+type Enrollment struct {
+	ID        string          `json:"id"`
+	Token     string          `json:"token"`
+	ExpiresAt time.Time       `json:"expiresAt"`
+	Preset    json.RawMessage `json:"preset"`
+}
+
+// CreateEnrollment issues a single-use token. preset is stored and handed to
+// the device at enrollment (e.g. child assignment, control type).
+func (s *Service) CreateEnrollment(ctx context.Context, createdBy string, preset json.RawMessage) (*Enrollment, error) {
+	if len(preset) == 0 {
+		preset = json.RawMessage(`{}`)
+	}
+	tok, hash := randomToken()
+	e := &Enrollment{ID: ids.New(), Token: tok, ExpiresAt: s.now().Add(EnrollmentTTL), Preset: preset}
+	_, err := s.DB.ExecContext(ctx,
+		`INSERT INTO enrollment_token (id, token_hash, created_by, expires_at, preset_json) VALUES (?, ?, ?, ?, ?)`,
+		e.ID, hash, createdBy, ts(e.ExpiresAt), string(preset))
+	return e, err
+}
+
+// DeviceInfo is what a device reports about itself.
+type DeviceInfo struct {
+	Name         string `json:"name" maxLength:"100"`
+	Platform     string `json:"platform" enum:"android,ios,windows,macos"`
+	Model        string `json:"model,omitempty" maxLength:"100"`
+	Manufacturer string `json:"manufacturer,omitempty" maxLength:"100"`
+	OSVersion    string `json:"osVersion,omitempty" maxLength:"50"`
+	SDK          int    `json:"sdk,omitempty" doc:"Android API level"`
+	AppVersion   string `json:"appVersion,omitempty" maxLength:"50"`
+}
+
+// Enroll consumes a token and registers a device with its P-256 public key
+// (base64 DER SubjectPublicKeyInfo, as Android Keystore exports it).
+func (s *Service) Enroll(ctx context.Context, token, publicKeyB64 string, info DeviceInfo) (string, json.RawMessage, error) {
+	der, err := base64.StdEncoding.DecodeString(publicKeyB64)
+	if err != nil {
+		return "", nil, fmt.Errorf("publicKey: %w", err)
+	}
+	if _, err := parseKey(der); err != nil {
+		return "", nil, err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return "", nil, err
+	}
+	defer tx.Rollback()
+	var tokID, expires, preset string
+	var used sql.NullString
+	err = tx.QueryRowContext(ctx, `SELECT id, expires_at, used_at, preset_json FROM enrollment_token WHERE token_hash = ?`, hashToken(token)).
+		Scan(&tokID, &expires, &used, &preset)
+	if errors.Is(err, sql.ErrNoRows) || used.Valid || expires < ts(s.now()) {
+		return "", nil, ErrInvalidToken
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	id := ids.New()
+	if info.Name == "" {
+		info.Name = info.Model
+	}
+	if info.Platform == "" {
+		info.Platform = "android"
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO device (id, name, platform, model, manufacturer, os_version, sdk, app_version, public_key, preset_json, last_seen_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, info.Name, info.Platform, info.Model, info.Manufacturer, info.OSVersion, info.SDK, info.AppVersion, der, preset, ts(s.now())); err != nil {
+		return "", nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE enrollment_token SET used_at = ?, device_id = ? WHERE id = ?`, ts(s.now()), id, tokID); err != nil {
+		return "", nil, err
+	}
+	return id, json.RawMessage(preset), tx.Commit()
+}
+
+func parseKey(der []byte) (*ecdsa.PublicKey, error) {
+	k, err := x509.ParsePKIXPublicKey(der)
+	if err != nil {
+		return nil, fmt.Errorf("publicKey: %w", err)
+	}
+	ec, ok := k.(*ecdsa.PublicKey)
+	if !ok || ec.Curve.Params().Name != "P-256" {
+		return nil, errors.New("publicKey must be an EC P-256 key")
+	}
+	return ec, nil
+}
+
+// Challenge returns a nonce the device must sign.
+func (s *Service) Challenge(ctx context.Context, deviceID string) (string, error) {
+	var n int
+	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM device WHERE id = ?`, deviceID).Scan(&n); err != nil {
+		return "", err
+	}
+	if n == 0 {
+		return "", ErrNotFound
+	}
+	nonce, _ := randomToken()
+	_, _ = s.DB.ExecContext(ctx, `DELETE FROM device_challenge WHERE expires_at < ?`, ts(s.now()))
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO device_challenge (device_id, nonce, expires_at) VALUES (?, ?, ?)`,
+		deviceID, nonce, ts(s.now().Add(ChallengeTTL)))
+	return nonce, err
+}
+
+// IssueToken verifies the signed nonce (ASN.1 ECDSA over SHA-256 of the nonce
+// string) and returns a short-lived bearer token.
+func (s *Service) IssueToken(ctx context.Context, deviceID, nonce, signatureB64 string) (string, time.Time, error) {
+	res, err := s.DB.ExecContext(ctx, `DELETE FROM device_challenge WHERE device_id = ? AND nonce = ? AND expires_at >= ?`, deviceID, nonce, ts(s.now()))
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return "", time.Time{}, ErrInvalidToken
+	}
+	var der []byte
+	if err := s.DB.QueryRowContext(ctx, `SELECT public_key FROM device WHERE id = ?`, deviceID).Scan(&der); err != nil {
+		return "", time.Time{}, ErrNotFound
+	}
+	key, err := parseKey(der)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	sig, err := base64.StdEncoding.DecodeString(signatureB64)
+	if err != nil {
+		return "", time.Time{}, ErrBadSignature
+	}
+	digest := sha256.Sum256([]byte(nonce))
+	if !ecdsa.VerifyASN1(key, digest[:], sig) {
+		return "", time.Time{}, ErrBadSignature
+	}
+	tok, hash := randomToken()
+	exp := s.now().Add(TokenTTL)
+	_, _ = s.DB.ExecContext(ctx, `DELETE FROM device_token WHERE expires_at < ?`, ts(s.now()))
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO device_token (token_hash, device_id, expires_at) VALUES (?, ?, ?)`, hash, deviceID, ts(exp))
+	return tok, exp, err
+}
+
+// Authenticate returns the device for a bearer token.
+func (s *Service) Authenticate(ctx context.Context, token string) (string, error) {
+	var id string
+	err := s.DB.QueryRowContext(ctx, `SELECT device_id FROM device_token WHERE token_hash = ? AND expires_at >= ?`, hashToken(token), ts(s.now())).Scan(&id)
+	if err != nil {
+		return "", ErrInvalidToken
+	}
+	return id, nil
+}
+
+// Capability is one feature's availability on a device.
+type Capability struct {
+	Feature   string `json:"feature"`
+	Available bool   `json:"available"`
+	Reason    string `json:"reason,omitempty" doc:"Why it isn't available, e.g. needs Device Owner or Android 11"`
+}
+
+// Status is what a device sends at check-in.
+type Status struct {
+	ControlTier  string       `json:"controlTier" enum:"notify,usage_access,accessibility,device_admin,device_owner"`
+	Timezone     string       `json:"timezone,omitempty" doc:"IANA zone, e.g. America/Toronto"`
+	Battery      *int         `json:"battery,omitempty" minimum:"0" maximum:"100"`
+	AppVersion   string       `json:"appVersion,omitempty"`
+	OSVersion    string       `json:"osVersion,omitempty"`
+	SDK          int          `json:"sdk,omitempty"`
+	Capabilities []Capability `json:"capabilities,omitempty"`
+}
+
+// Checkin records status and returns the number of queued commands.
+func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(ctx, `UPDATE device SET control_tier = coalesce(nullif(?, ''), control_tier), timezone = coalesce(nullif(?, ''), timezone),
+		battery = ?, app_version = coalesce(nullif(?, ''), app_version), os_version = coalesce(nullif(?, ''), os_version),
+		sdk = CASE WHEN ? > 0 THEN ? ELSE sdk END, last_seen_at = ? WHERE id = ?`,
+		st.ControlTier, st.Timezone, st.Battery, st.AppVersion, st.OSVersion, st.SDK, st.SDK, ts(s.now()), deviceID)
+	if err != nil {
+		return 0, err
+	}
+	if st.Capabilities != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM device_capability WHERE device_id = ?`, deviceID); err != nil {
+			return 0, err
+		}
+		for _, c := range st.Capabilities {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO device_capability (device_id, feature_id, available, reason) VALUES (?, ?, ?, ?)`,
+				deviceID, c.Feature, c.Available, c.Reason); err != nil {
+				return 0, err
+			}
+		}
+	}
+	var pending int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM device_command WHERE device_id = ? AND status IN ('queued', 'delivered')`, deviceID).Scan(&pending); err != nil {
+		return 0, err
+	}
+	return pending, tx.Commit()
+}
+
+// Touch updates last_seen_at (WebSocket traffic).
+func (s *Service) Touch(ctx context.Context, deviceID string) {
+	_, _ = s.DB.ExecContext(ctx, `UPDATE device SET last_seen_at = ? WHERE id = ?`, ts(s.now()), deviceID)
+}
+
+// Device is the guardian-facing view of a device.
+type Device struct {
+	ID           string       `json:"id"`
+	Name         string       `json:"name"`
+	Platform     string       `json:"platform"`
+	Model        string       `json:"model"`
+	Manufacturer string       `json:"manufacturer"`
+	OSVersion    string       `json:"osVersion"`
+	SDK          int          `json:"sdk"`
+	AppVersion   string       `json:"appVersion"`
+	ControlTier  string       `json:"controlTier"`
+	Timezone     string       `json:"timezone"`
+	Battery      *int         `json:"battery,omitempty"`
+	LastSeenAt   *string      `json:"lastSeenAt,omitempty" format:"date-time"`
+	EnrolledAt   string       `json:"enrolledAt" format:"date-time"`
+	Online       bool         `json:"online" doc:"Has an open live connection right now"`
+	Capabilities []Capability `json:"capabilities,omitempty"`
+}
+
+const deviceCols = `id, name, platform, model, manufacturer, os_version, sdk, app_version, control_tier, timezone, battery, last_seen_at, enrolled_at`
+
+func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
+	var d Device
+	var bat sql.NullInt64
+	var seen sql.NullString
+	err := r.Scan(&d.ID, &d.Name, &d.Platform, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AppVersion, &d.ControlTier, &d.Timezone, &bat, &seen, &d.EnrolledAt)
+	if bat.Valid {
+		b := int(bat.Int64)
+		d.Battery = &b
+	}
+	if seen.Valid {
+		d.LastSeenAt = &seen.String
+	}
+	return d, err
+}
+
+// List returns all devices.
+func (s *Service) List(ctx context.Context) ([]Device, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+deviceCols+` FROM device ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Device{}
+	for rows.Next() {
+		d, err := scanDevice(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// Get returns one device with its capability snapshot.
+func (s *Service) Get(ctx context.Context, id string) (*Device, error) {
+	d, err := scanDevice(s.DB.QueryRowContext(ctx, `SELECT `+deviceCols+` FROM device WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT feature_id, available, reason FROM device_capability WHERE device_id = ? ORDER BY feature_id`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	d.Capabilities = []Capability{}
+	for rows.Next() {
+		var c Capability
+		if err := rows.Scan(&c.Feature, &c.Available, &c.Reason); err != nil {
+			return nil, err
+		}
+		d.Capabilities = append(d.Capabilities, c)
+	}
+	return &d, rows.Err()
+}
+
+// Rename changes a device's display name.
+func (s *Service) Rename(ctx context.Context, id, name string) error {
+	res, err := s.DB.ExecContext(ctx, `UPDATE device SET name = ? WHERE id = ?`, name, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// Delete removes a device and everything tied to it.
+func (s *Service) Delete(ctx context.Context, id string) error {
+	res, err := s.DB.ExecContext(ctx, `DELETE FROM device WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
