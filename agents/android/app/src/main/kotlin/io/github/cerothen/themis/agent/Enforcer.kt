@@ -203,9 +203,9 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     fun dropAttempts(seqs: Set<Long>) { store.attempts = store.attempts.filter { it.deviceSeq !in seqs } }
 
     @Synchronized
-    fun record(used: Map<String, Long>, kind: LedgerKind = LedgerKind.USED) {
+    fun record(used: Map<String, Long>, kind: LedgerKind = LedgerKind.USED, forChild: String? = null) {
         if (used.isEmpty()) return
-        val child = childId() ?: return
+        val child = forChild ?: childId() ?: return
         val device = store.deviceId ?: return
         var seq = store.nextSeq
         val now = Instant.now()

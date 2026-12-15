@@ -250,6 +250,13 @@ class AgentService : Service() {
                 "suspend_app" -> { s.manualSuspended = s.manualSuspended + str("package")!!; true to null }
                 "unsuspend_app" -> { s.manualSuspended = s.manualSuspended - str("package")!!; true to null }
                 "rotate_pin" -> { syncRules(); true to null }
+                "answer_time_request" -> {
+                    val approved = p?.get("approved")?.jsonPrimitive?.content == "true"
+                    val minutes = p?.get("minutes")?.jsonPrimitive?.int ?: 0
+                    val note = answerTimeRequest(str("childId"), approved, minutes)
+                    extra = buildJsonObject { put("message", note) }
+                    true to null
+                }
                 "unlock_screen" -> { val note = Offboarding.unlockScreen(this@AgentService); extra = buildJsonObject { put("message", note) }; true to null }
                 "update_app" -> when (val o = Updater.check(this, force = true)) {
                     is Updater.Outcome.Refused -> false to o.message
@@ -307,6 +314,8 @@ class AgentService : Service() {
             .setContentText(if (who != null) "$who · $detail" else detail)
             .apply {
                 if (earn) addAction(0, "Earn time", PendingIntent.getActivity(this@AgentService, 1, EarningActivity.intent(this@AgentService), PendingIntent.FLAG_IMMUTABLE))
+                val short = policy?.child != null && (policy.blockReason != null || (policy.remainingSeconds ?: Long.MAX_VALUE) < 15 * 60)
+                if (short && !paused) addAction(0, "Ask for more time", PendingIntent.getActivity(this@AgentService, 2, AskTimeActivity.intent(this@AgentService), PendingIntent.FLAG_IMMUTABLE))
             }
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -377,6 +386,33 @@ class AgentService : Service() {
                 withContext(NonCancellable) { runCatching { app.client.stopLive() } }
             }
         }
+    }
+
+    /**
+     * Applies a parent's answer. Approved minutes extend the child's current limited window; when
+     * no limited window is running (no access, outside windows) apps unlock for that long instead.
+     */
+    private fun answerTimeRequest(childId: String?, approved: Boolean, minutes: Int): String {
+        app.store.pendingTimeRequest = null
+        val name = childId?.let { app.store.rules?.child(it)?.name }
+        if (!approved || minutes <= 0) {
+            tellChild("Not this time", "A parent said no to more time${name?.let { " for $it" } ?: ""}.")
+            return "Child told no"
+        }
+        val p = app.enforcer.policy()
+        val occ = p?.occurrence
+        val limited = occ != null && p.childId == childId &&
+            (occ.window.mode == io.github.cerothen.themis.domain.Mode.FIXED || occ.window.mode == io.github.cerothen.themis.domain.Mode.FLEXIBLE)
+        val how = if (limited) {
+            app.enforcer.record(mapOf(occ!!.ref to minutes * 60L), io.github.cerothen.themis.domain.LedgerKind.GRANTED, childId)
+            "Added $minutes min to the current window"
+        } else {
+            app.store.pausedUntil = maxOf(app.store.pausedUntil, System.currentTimeMillis()) + minutes * 60_000L
+            "Unlocked apps for $minutes min"
+        }
+        wake.trySend(Unit)
+        tellChild("You got $minutes more minutes", "A parent said yes${name?.let { ", $it" } ?: ""}.")
+        return how
     }
 
     /** A one-off notice to whoever holds the tablet, such as when their screen was captured. */

@@ -58,6 +58,10 @@ class Store(private val context: Context) {
     var skips: List<java.time.Instant>
         get() = prefs.getString("skips", "").orEmpty().split(',').filter { it.isNotBlank() }.mapNotNull { runCatching { java.time.Instant.parse(it) }.getOrNull() }
         set(v) = prefs.edit { putString("skips", v.joinToString(",")) }
+    /** "requestId|epochMillis" of the child's pending "Ask for more time", if any. */
+    var pendingTimeRequest: String?
+        get() = prefs.getString("pendingTimeRequest", null)
+        set(v) = prefs.edit { putString("pendingTimeRequest", v) }
     var nextSeq: Long
         get() = prefs.getLong("seq", 1)
         set(v) = prefs.edit { putLong("seq", v) }

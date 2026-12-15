@@ -153,6 +153,9 @@ class MainActivity : ComponentActivity() {
         if (p?.occurrence?.window?.earns == true && p.child?.earning != null) {
             Button(onClick = { startActivity(EarningActivity.intent(this@MainActivity)) }) { Text("Earn more time") }
         }
+        if (p?.child != null && (p.blockReason != null || (p.remainingSeconds ?: Long.MAX_VALUE) < 15 * 60)) {
+            Button(onClick = { startActivity(AskTimeActivity.intent(this@MainActivity)) }) { Text("Ask for more time") }
+        }
         OutlinedButton(onClick = { message = null; screen = Screen.PIN }) { Text("Enter override PIN") }
         TextButton(onClick = { screen = Screen.LICENSES }) { Text("Open-source licenses") }
     }

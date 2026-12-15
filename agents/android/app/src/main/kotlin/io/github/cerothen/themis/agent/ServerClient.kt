@@ -229,6 +229,15 @@ class ServerClient(private val store: Store, private val appVersion: String) {
 
     suspend fun stopLive() { call("DELETE", "/live/frame", null, auth = true) }
 
+    @Serializable
+    data class TimeRequestReply(val id: String, val status: String = "pending")
+
+    /** "Ask for more time"; returns the request (an earlier pending one if there is one). */
+    suspend fun askTime(childId: String, minutes: Int, reason: String): TimeRequestReply =
+        json.decodeFromString(
+            call("POST", "/time-requests", """{"child_id":${q(childId)},"minutes":$minutes,"reason":${q(reason)}}""", auth = true),
+        )
+
     suspend fun openSocket(listener: WebSocketListener): WebSocket = withContext(Dispatchers.IO) {
         val url = base().replaceFirst("http", "ws") + "/ws"
         http.newWebSocket(Request.Builder().url(url).header("Authorization", "Bearer ${bearer()}").build(), listener)
