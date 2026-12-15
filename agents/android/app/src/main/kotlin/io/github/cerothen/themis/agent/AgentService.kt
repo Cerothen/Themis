@@ -34,6 +34,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -307,6 +308,11 @@ class AgentService : Service() {
                     extra = buildJsonObject { put("message", note) }
                     true to null
                 }
+                "adjust_time" -> {
+                    val secs = p?.get("seconds")?.jsonPrimitive?.long ?: 0L
+                    val why = adjustTime(str("childId"), secs, str("note"))
+                    if (why.second) { extra = buildJsonObject { put("message", why.first) }; true to null } else false to why.first
+                }
                 "install_app" -> {
                     val msg = AppInstaller.install(
                         this, str("apkId")!!, str("package")!!, str("label")?.ifEmpty { null } ?: str("package")!!,
@@ -475,6 +481,35 @@ class AgentService : Service() {
         wake.trySend(Unit)
         tellChild("You got $minutes more minutes", "A parent said yes${name?.let { ", $it" } ?: ""}.")
         return how
+    }
+
+    /**
+     * A guardian's bonus or penalty. Inside a limited window it changes that window; outside one
+     * a bonus unlocks apps for that long and a penalty has nothing to take. Returns (message, ok).
+     */
+    private fun adjustTime(childId: String?, seconds: Long, note: String?): Pair<String, Boolean> {
+        if (childId == null || seconds == 0L) return "No child or no minutes" to false
+        val p = app.enforcer.policy()
+        val occ = p?.occurrence?.takeIf { p.childId == childId }
+        val a = io.github.cerothen.themis.domain.TimeAccount.adjustment(occ, seconds, app.store.ledger)
+        fun min(s: Long) = if (s % 60 == 0L) "${s / 60}" else "%.2f".format(java.util.Locale.ROOT, s / 60.0).trimEnd('0')
+        val shown = min(Math.abs(seconds))
+        val how = when {
+            a != null -> {
+                app.enforcer.record(mapOf(a.ref to a.seconds), a.kind, childId)
+                if (seconds > 0) "Added $shown min to the current window" else "Took ${min(a.seconds)} min from the current window"
+            }
+            seconds > 0 -> {
+                app.store.pausedUntil = maxOf(app.store.pausedUntil, System.currentTimeMillis()) + seconds * 1000L
+                "Unlocked apps for $shown min"
+            }
+            else -> return "No time-limited window to take time from right now" to false
+        }
+        wake.trySend(Unit)
+        val why = note?.takeIf { it.isNotBlank() }
+        if (seconds > 0) tellChild("You got $shown more minutes", why ?: "A parent gave you extra time.")
+        else tellChild("$shown minutes taken away", why ?: "A parent took away some time.")
+        return how to true
     }
 
     /** A one-off notice to whoever holds the tablet, such as when their screen was captured. */

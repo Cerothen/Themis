@@ -2,7 +2,8 @@ import { ChildBadge } from '../components/ChildBadge';
 import { Badge, Group, Indicator, Stack, Table, Text } from '@mantine/core';
 import type { components } from '../api/schema';
 import { useEffect, useState } from 'react';
-import { useChildren, useDevices } from '../api/hooks';
+import { useChildren, useDevices, useMe } from '../api/hooks';
+import { AdjustTime } from '../components/AdjustTime';
 import { AppIcon } from '../components/AppIcon';
 
 type Now = components['schemas']['DeviceNow'];
@@ -46,6 +47,8 @@ export const describe = (n: Now | undefined, now: number) => {
 export function RightNow() {
   const devices = useDevices().data?.items ?? [];
   const children = useChildren().data?.items ?? [];
+  const role = useMe().data?.role;
+  const canAdjust = role === 'admin' || role === 'approver';
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000);
@@ -77,6 +80,7 @@ export function RightNow() {
               <Table.Th>Child</Table.Th>
               <Table.Th>Right now</Table.Th>
               <Table.Th>Where</Table.Th>
+              {canAdjust && <Table.Th />}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -114,6 +118,11 @@ export function RightNow() {
                       </Text>
                     )}
                   </Table.Td>
+                  {canAdjust && (
+                    <Table.Td ta="right">
+                      <AdjustTime childId={c.id} childName={c.name} />
+                    </Table.Td>
+                  )}
                 </Table.Tr>
               );
             })}

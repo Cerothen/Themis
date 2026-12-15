@@ -51,17 +51,21 @@ func (s *Server) registerDNS(a huma.API) {
 	}
 	huma.Register(a, secured(huma.Operation{OperationID: "get-domain-rules", Method: http.MethodGet, Path: "/api/v1/domain-rules",
 		Summary: "Domains blocked or allowed for every child", Tags: tags}, auth.RoleViewer),
-		func(ctx context.Context, _ *struct{}) (*struct{ Body rules.DomainRules }, error) { return getRules(ctx, "") })
+		func(ctx context.Context, _ *struct{}) (*struct{ Body rules.DomainRules }, error) {
+			return getRules(ctx, "")
+		})
 	huma.Register(a, secured(huma.Operation{OperationID: "set-domain-rules", Method: http.MethodPut, Path: "/api/v1/domain-rules",
-		Summary: "Replace the domains blocked or allowed for every child",
+		Summary:     "Replace the domains blocked or allowed for every child",
 		Description: "Entries are cleaned (scheme, path, port and a leading `*.` removed); invalid ones are dropped. A domain covers its subdomains.",
-		Tags: tags}, auth.RoleAdmin),
+		Tags:        tags}, auth.RoleAdmin),
 		func(ctx context.Context, in *struct{ Body rules.DomainRules }) (*struct{ Body rules.DomainRules }, error) {
 			return putRules(ctx, "", in.Body)
 		})
 	huma.Register(a, secured(huma.Operation{OperationID: "get-child-domain-rules", Method: http.MethodGet, Path: "/api/v1/children/{id}/domain-rules",
 		Summary: "Domains blocked or allowed for one child", Tags: tags}, auth.RoleViewer),
-		func(ctx context.Context, in *IDPath) (*struct{ Body rules.DomainRules }, error) { return getRules(ctx, in.ID) })
+		func(ctx context.Context, in *IDPath) (*struct{ Body rules.DomainRules }, error) {
+			return getRules(ctx, in.ID)
+		})
 	huma.Register(a, secured(huma.Operation{OperationID: "set-child-domain-rules", Method: http.MethodPut, Path: "/api/v1/children/{id}/domain-rules",
 		Summary: "Replace the domains blocked or allowed for one child", Tags: tags}, auth.RoleAdmin),
 		func(ctx context.Context, in *struct {

@@ -300,6 +300,24 @@ features:
     macos:
       support: full
 
+  - id: blocking.adjust_time
+    category: blocking
+    name: Add or take away minutes
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: Rules engine (granted or taken ledger entry on the current window; outside one a bonus pauses rules)
+        - tier: device_owner
+          minSdk: 26
+          api: Rules engine
+    ios:
+      support: full
+    windows:
+      support: full
+    macos:
+      support: full
+
   - id: blocking.lock_now
     category: blocking
     name: Lock the screen now

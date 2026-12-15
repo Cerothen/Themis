@@ -60,3 +60,33 @@ func (s *Service) attachNow(ctx context.Context, list []Device) error {
 	}
 	return nil
 }
+
+// DeviceFor picks the tablet a child is on: the one that last reported them in front,
+// else their only assigned tablet. ErrNotFound when neither gives one answer.
+func (s *Service) DeviceFor(ctx context.Context, childID string) (string, error) {
+	var id string
+	err := s.DB.QueryRowContext(ctx, `SELECT device_id FROM device_now WHERE child_id = ? AND state <> 'screen_off'
+		ORDER BY reported_at DESC LIMIT 1`, childID).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT device_id FROM device_assignment_child WHERE child_id = ? LIMIT 2`, childID)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		if err := rows.Scan(&id); err != nil {
+			return "", err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	if len(ids) != 1 {
+		return "", ErrNotFound
+	}
+	return ids[0], nil
+}

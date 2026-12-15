@@ -216,7 +216,7 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 
 // LedgerEntry is one time change reported by a device (snake_case like the bundle).
 type LedgerEntry struct {
-	Kind       string  `json:"kind" enum:"used,earned,banked,bank_spent,granted,expired"`
+	Kind       string  `json:"kind" enum:"used,earned,banked,bank_spent,granted,expired,taken"`
 	Seconds    int64   `json:"seconds" minimum:"0"`
 	Ref        *string `json:"ref,omitempty" doc:"Occurrence ref <schedule_id>/<window_index>/<start_date>"`
 	ChildID    string  `json:"child_id"`

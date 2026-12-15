@@ -10,6 +10,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/push"
 	"github.com/Cerothen/themis/server/internal/rules"
 )
@@ -112,5 +113,52 @@ func (s *Server) registerTimeRequests(a huma.API) {
 			s.audit(ctx, "time_request."+req.Status, req.ID)
 			s.d.Hub.EventAbout("time_request.updated", req, req.ChildID)
 			return &TimeRequestOutput{Body: *req}, nil
+		})
+
+	huma.Register(a, secured(huma.Operation{OperationID: "adjust-child-time", Method: http.MethodPost, Path: "/api/v1/children/{id}/adjust-time",
+		Summary: "Add or take away minutes", Description: "Gives a child bonus minutes (positive) or takes minutes away (negative) on one tablet. " +
+			"Inside a time-limited window the change applies to that window; outside one, a bonus goes to the child's bank and a penalty comes out of it. " +
+			"Without deviceId the tablet the child is using now is chosen, else their only assigned tablet. Tablets keep separate ledgers, so the change applies to that tablet only.",
+		Tags: tags, DefaultStatus: http.StatusCreated}, auth.RoleApprover),
+		func(ctx context.Context, in *struct {
+			IDPath
+			Body struct {
+				Minutes  float64 `json:"minutes" minimum:"-240" maximum:"240" multipleOf:"0.25" doc:"Positive adds, negative takes away; quarter minutes allowed"`
+				DeviceID string  `json:"deviceId,omitempty" required:"false" doc:"Tablet to apply it on"`
+				Note     string  `json:"note,omitempty" required:"false" maxLength:"200" doc:"Shown to the child"`
+			}
+		}) (*CommandOutput, error) {
+			p, err := requireRole(ctx, auth.RoleApprover)
+			if err != nil {
+				return nil, err
+			}
+			if err := s.requireChild(ctx, in.ID); err != nil {
+				return nil, err
+			}
+			if in.Body.Minutes == 0 {
+				return nil, huma.Error422UnprocessableEntity("minutes must not be zero")
+			}
+			dev := in.Body.DeviceID
+			if dev == "" {
+				if dev, err = s.d.Devices.DeviceFor(ctx, in.ID); errors.Is(err, devices.ErrNotFound) {
+					return nil, huma.Error409Conflict("this child is not on a tablet right now; pick one")
+				} else if err != nil {
+					return nil, err
+				}
+			}
+			if err := s.requireDeviceScope(ctx, dev); err != nil {
+				return nil, err
+			}
+			payload, _ := json.Marshal(map[string]any{"childId": in.ID, "seconds": int64(in.Body.Minutes * 60), "note": in.Body.Note})
+			cmd, err := s.d.Devices.Enqueue(ctx, dev, "adjust_time", payload, p.GuardianID)
+			if err != nil {
+				return nil, deviceErr(err)
+			}
+			s.audit(ctx, "child.adjust_time", in.ID)
+			s.d.Hub.Deliver(context.WithoutCancel(ctx), cmd)
+			if c, err := s.d.Devices.Command(ctx, cmd.ID); err == nil {
+				cmd = c
+			}
+			return &CommandOutput{Body: devices.Redacted(*cmd)}, nil
 		})
 }

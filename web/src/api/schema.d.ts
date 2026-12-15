@@ -590,6 +590,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{id}/adjust-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add or take away minutes
+         * @description Gives a child bonus minutes (positive) or takes minutes away (negative) on one tablet. Inside a time-limited window the change applies to that window; outside one, a bonus goes to the child's bank and a penalty comes out of it. Without deviceId the tablet the child is using now is chosen, else their only assigned tablet. Tablets keep separate ledgers, so the change applies to that tablet only.
+         */
+        post: operations["adjust-child-time"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/children/{id}/always-allowed": {
         parameters: {
             query?: never;
@@ -1419,6 +1439,23 @@ export interface components {
             readonly $schema?: string;
             ok: boolean;
             result?: unknown;
+        };
+        "Adjust-child-timeRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Adjust-child-timeRequest.json
+             */
+            readonly $schema?: string;
+            /** @description Tablet to apply it on */
+            deviceId?: string;
+            /**
+             * Format: double
+             * @description Positive adds, negative takes away; quarter minutes allowed
+             */
+            minutes: number;
+            /** @description Shown to the child */
+            note?: string;
         };
         Android: {
             mechanisms: components["schemas"]["Mechanism"][] | null;
@@ -2345,7 +2382,7 @@ export interface components {
             /** Format: int64 */
             device_seq: number;
             /** @enum {string} */
-            kind: "used" | "earned" | "banked" | "bank_spent" | "granted" | "expired";
+            kind: "used" | "earned" | "banked" | "bank_spent" | "granted" | "expired" | "taken";
             /** Format: date-time */
             occurred_at: string;
             /** @description Occurrence ref <schedule_id>/<window_index>/<start_date> */
@@ -4156,6 +4193,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "adjust-child-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Adjust-child-timeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command"];
+                };
             };
             /** @description Error */
             default: {

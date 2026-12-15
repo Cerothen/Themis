@@ -45,6 +45,33 @@ components:
       required:
         - ok
       type: object
+    Adjust-child-timeRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Adjust-child-timeRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        deviceId:
+          description: Tablet to apply it on
+          type: string
+        minutes:
+          description: Positive adds, negative takes away; quarter minutes allowed
+          format: double
+          maximum: 240
+          minimum: -240
+          multipleOf: 0.25
+          type: number
+        note:
+          description: Shown to the child
+          maxLength: 200
+          type: string
+      required:
+        - minutes
+      type: object
     Android:
       additionalProperties: false
       properties:
@@ -2017,6 +2044,7 @@ components:
             - bank_spent
             - granted
             - expired
+            - taken
           type: string
         occurred_at:
           format: date-time
@@ -4258,6 +4286,41 @@ paths:
       tags:
         - Children
       x-themis-role: admin
+  /api/v1/children/{id}/adjust-time:
+    post:
+      description: Gives a child bonus minutes (positive) or takes minutes away (negative) on one tablet. Inside a time-limited window the change applies to that window; outside one, a bonus goes to the child's bank and a penalty comes out of it. Without deviceId the tablet the child is using now is chosen, else their only assigned tablet. Tablets keep separate ledgers, so the change applies to that tablet only.
+      operationId: adjust-child-time
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Adjust-child-timeRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Command"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Add or take away minutes
+      tags:
+        - Time requests
+      x-themis-role: approver
   /api/v1/children/{id}/always-allowed:
     get:
       operationId: get-child-always-allowed

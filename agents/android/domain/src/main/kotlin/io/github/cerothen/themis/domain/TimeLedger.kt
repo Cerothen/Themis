@@ -17,6 +17,8 @@ enum class LedgerKind {
     @SerialName("granted") GRANTED,
     /** Bank time removed (for example by a guardian or a bank cap). */
     @SerialName("expired") EXPIRED,
+    /** Time a guardian took away from one occurrence. */
+    @SerialName("taken") TAKEN,
 }
 
 /**
@@ -49,11 +51,13 @@ object TimeAccount {
         Mode.UNLIMITED -> null
         Mode.NO_ACCESS -> 0
         Mode.FIXED -> occ.window.limitMinutes * 60L +
-            entries.sum(LedgerKind.GRANTED, occ.ref) - entries.sum(LedgerKind.USED, occ.ref)
+            entries.sum(LedgerKind.GRANTED, occ.ref) -
+            entries.sum(LedgerKind.TAKEN, occ.ref) - entries.sum(LedgerKind.USED, occ.ref)
         Mode.FLEXIBLE -> occ.window.limitMinutes * 60L +
             entries.sum(LedgerKind.EARNED, occ.ref) +
             entries.sum(LedgerKind.GRANTED, occ.ref) +
             entries.sum(LedgerKind.BANK_SPENT, occ.ref) -
+            entries.sum(LedgerKind.TAKEN, occ.ref) -
             entries.sum(LedgerKind.USED, occ.ref)
     }.let { r -> r?.coerceAtLeast(0) }
 
@@ -61,6 +65,21 @@ object TimeAccount {
     fun bank(entries: Iterable<LedgerEntry>): Long =
         (entries.sum(LedgerKind.BANKED) - entries.sum(LedgerKind.BANK_SPENT) - entries.sum(LedgerKind.EXPIRED))
             .coerceAtLeast(0)
+
+    /** One ledger change that a guardian's bonus or penalty turns into. */
+    data class Adjustment(val kind: LedgerKind, val seconds: Long, val ref: String)
+
+    /**
+     * Turns a guardian's bonus (positive [seconds]) or penalty (negative) into a change to the
+     * current limited window; a penalty takes at most what is left. Null outside a limited
+     * window (the caller unlocks apps for a bonus instead) or when nothing would change.
+     */
+    fun adjustment(occ: Occurrence?, seconds: Long, entries: Iterable<LedgerEntry>): Adjustment? {
+        if (occ == null || (occ.window.mode != Mode.FIXED && occ.window.mode != Mode.FLEXIBLE)) return null
+        val a = if (seconds > 0) Adjustment(LedgerKind.GRANTED, seconds, occ.ref)
+        else Adjustment(LedgerKind.TAKEN, minOf(-seconds, remaining(occ, entries) ?: 0), occ.ref)
+        return a.takeIf { it.seconds > 0 }
+    }
 
     /** Seconds the child can still earn in [occ] before the per-block cap. */
     fun earnable(occ: Occurrence, config: EarningConfig?, entries: Iterable<LedgerEntry>): Long {

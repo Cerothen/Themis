@@ -49,3 +49,30 @@ func TestTimeRequests(t *testing.T) {
 		t.Fatal("answered request still pending")
 	}
 }
+
+func TestAdjustTime(t *testing.T) {
+	srv, _ := newTestApp(t, nil)
+	admin := client(t)
+	if code, _ := do(t, admin, "POST", srv.URL+"/api/v1/system/setup", map[string]any{"username": "p", "password": "correct horse battery"}, nil); code != 201 {
+		t.Fatal("setup")
+	}
+	deviceID, bearer := enroll(t, srv, admin)
+	_, kid := do(t, admin, "POST", srv.URL+"/api/v1/children", map[string]any{"name": "Ada"}, nil)
+	url := srv.URL + "/api/v1/children/" + kid["id"].(string) + "/adjust-time"
+	if code, _ := do(t, admin, "POST", url, map[string]any{"minutes": 10}, nil); code != 409 {
+		t.Fatalf("no tablet in use: %d", code)
+	}
+	if code, _ := do(t, admin, "POST", url, map[string]any{"minutes": 0.3, "deviceId": deviceID}, nil); code != 422 {
+		t.Fatalf("not a quarter minute: %d", code)
+	}
+	do(t, client(t), "PUT", srv.URL+"/api/device/v1/now", map[string]any{"childId": kid["id"], "state": "limited", "remainingSeconds": 60}, bearer)
+	code, cmd := do(t, admin, "POST", url, map[string]any{"minutes": -2.5, "note": "Chores not done"}, nil)
+	if code != 201 || cmd["kind"] != "adjust_time" || cmd["deviceId"] != deviceID || cmd["payload"].(map[string]any)["seconds"].(float64) != -150 {
+		t.Fatalf("adjust: %d %v", code, cmd)
+	}
+	// The tablet reports the penalty as a 'taken' ledger entry.
+	entry := map[string]any{"kind": "taken", "seconds": 150, "ref": "w1", "child_id": kid["id"], "device_id": deviceID, "device_seq": 1, "occurred_at": "2026-12-15T12:00:00Z"}
+	if code, out := do(t, client(t), "POST", srv.URL+"/api/device/v1/events", map[string]any{"ledger": []any{entry}}, bearer); code >= 300 {
+		t.Fatalf("taken entry: %d %v", code, out)
+	}
+}

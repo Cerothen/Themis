@@ -176,6 +176,20 @@ class DomainTest {
     }
 
     @Test
+    fun guardianAdjustments() {
+        val occ = ScheduleEvaluator.active(child, at(19, "10:00"))!!
+        val entries = mutableListOf(entry(LedgerKind.EARNED, 900, occ.ref), entry(LedgerKind.USED, 7200, occ.ref))
+        assertEquals(TimeAccount.Adjustment(LedgerKind.GRANTED, 120, occ.ref), TimeAccount.adjustment(occ, 120, entries))
+        val take = TimeAccount.adjustment(occ, -5000, entries)!!
+        assertEquals(TimeAccount.Adjustment(LedgerKind.TAKEN, 900, occ.ref), take)
+        entries += entry(LedgerKind.TAKEN, 300, occ.ref)
+        assertEquals(600L, TimeAccount.remaining(occ, entries))
+        assertEquals(null, TimeAccount.adjustment(null, 60, entries))
+        entries += entry(LedgerKind.USED, 600, occ.ref)
+        assertEquals(null, TimeAccount.adjustment(occ, -60, entries)) // nothing left to take
+    }
+
+    @Test
     fun warnings() {
         assertEquals(listOf(10, 5), Policy.warningsCrossed(700, 290))
         assertEquals(emptyList(), Policy.warningsCrossed(null, 10))
