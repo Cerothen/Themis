@@ -189,6 +189,9 @@ func (s *Server) registerDeviceAPI(a huma.API) {
 			return nil, err
 		}
 		s.d.Hub.Event("command.updated", cmd)
+		if devices.RemovesDevice(cmd.Kind) && cmd.Status == "done" {
+			s.d.Hub.Event("device.removed", map[string]string{"id": id})
+		}
 		return &CommandOutput{Body: *cmd}, nil
 	})
 }

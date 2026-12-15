@@ -60,7 +60,7 @@ type EnrollmentOutput struct {
 type CommandCreateInput struct {
 	ID   string `path:"id"`
 	Body struct {
-		Kind    string          `json:"kind" doc:"lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin"`
+		Kind    string          `json:"kind" doc:"lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same)"`
 		Payload json.RawMessage `json:"payload,omitempty"`
 	}
 }

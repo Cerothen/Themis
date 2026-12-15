@@ -154,3 +154,27 @@ func TestDeviceEnrollmentAndCommands(t *testing.T) {
 }
 
 func mustURL(s string) *url.URL { u, _ := url.Parse(s); return u }
+
+func TestOffboardForgetsDevice(t *testing.T) {
+	srv, _ := newTestApp(t, nil)
+	admin := client(t)
+	if code, _ := do(t, admin, "POST", srv.URL+"/api/v1/system/setup", map[string]any{"username": "p", "password": "correct horse battery"}, nil); code != 201 {
+		t.Fatal("setup")
+	}
+	deviceID, bearer := enroll(t, srv, admin)
+	_, cmd := do(t, admin, "POST", srv.URL+"/api/v1/devices/"+deviceID+"/commands", map[string]any{"kind": "offboard"}, nil)
+	// A failed offboard keeps the device.
+	_, c2 := do(t, admin, "POST", srv.URL+"/api/v1/devices/"+deviceID+"/commands", map[string]any{"kind": "offboard"}, nil)
+	if code, _ := do(t, client(t), "POST", srv.URL+"/api/device/v1/commands/"+c2["id"].(string)+"/ack", map[string]any{"ok": false}, bearer); code != 200 {
+		t.Fatalf("failed ack: %d", code)
+	}
+	if code, _ := do(t, admin, "GET", srv.URL+"/api/v1/devices/"+deviceID, nil, nil); code != 200 {
+		t.Fatalf("device gone after failed offboard: %d", code)
+	}
+	if code, out := do(t, client(t), "POST", srv.URL+"/api/device/v1/commands/"+cmd["id"].(string)+"/ack", map[string]any{"ok": true}, bearer); code != 200 {
+		t.Fatalf("ack: %d %v", code, out)
+	}
+	if code, _ := do(t, admin, "GET", srv.URL+"/api/v1/devices/"+deviceID, nil, nil); code != 404 {
+		t.Fatalf("device kept after offboard: %d", code)
+	}
+}

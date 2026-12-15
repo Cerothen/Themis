@@ -119,5 +119,10 @@ func (s *Service) Ack(ctx context.Context, deviceID, id string, ok bool, result 
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil, ErrNotFound
 	}
-	return s.Command(ctx, id)
+	cmd, err := s.Command(ctx, id)
+	if err == nil && ok && RemovesDevice(cmd.Kind) {
+		cmd.Status = "done"
+		err = s.Delete(ctx, deviceID)
+	}
+	return cmd, err
 }

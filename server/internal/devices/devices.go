@@ -29,7 +29,7 @@ const (
 )
 
 // Command kinds a guardian can queue.
-var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "suspend_app", "unsuspend_app", "install_app", "uninstall_app", "update_app", "rotate_pin"}
+var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "suspend_app", "unsuspend_app", "install_app", "uninstall_app", "update_app", "rotate_pin", "unlock_screen", "offboard", "wipe"}
 
 // Errors returned to callers.
 var (
@@ -355,6 +355,10 @@ func (s *Service) Rename(ctx context.Context, id, name string) error {
 	}
 	return nil
 }
+
+// RemovesDevice reports whether a finished command of this kind ends the device's enrollment:
+// once the device confirms an offboard or wipe, the server forgets it.
+func RemovesDevice(kind string) bool { return kind == "offboard" || kind == "wipe" }
 
 // Delete removes a device and everything tied to it.
 func (s *Service) Delete(ctx context.Context, id string) error {

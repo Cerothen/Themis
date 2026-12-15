@@ -1232,7 +1232,7 @@ export interface components {
              * @example https://example.com/api/schemas/CommandCreateInputBody.json
              */
             readonly $schema?: string;
-            /** @description lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin */
+            /** @description lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same) */
             kind: string;
             payload?: unknown;
         };

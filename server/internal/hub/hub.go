@@ -176,6 +176,9 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 			_ = json.Unmarshal(m.Data, &a)
 			if cmd, err := h.Devices.Ack(ctx, deviceID, m.ID, a.OK, a.Result); err == nil {
 				h.Event("command.updated", cmd)
+				if devices.RemovesDevice(cmd.Kind) && cmd.Status == "done" {
+					h.Event("device.removed", map[string]string{"id": deviceID})
+				}
 			}
 		case "status":
 			var st devices.Status
