@@ -6,7 +6,14 @@ import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -198,7 +205,12 @@ class EarningActivity : ComponentActivity() {
             if (q.speak != null) OutlinedButton(onClick = { speak() }, enabled = ttsReady) { Text(if (ttsReady) "🔊 Hear the word" else "Sound isn't available") }
             val fb = feedback
             if (fb == null) {
-                if (q.choices.isNotEmpty()) Choices(q.choices) else Keypad()
+                when {
+                    q.pairs.isNotEmpty() -> Matching(q)
+                    q.grid.isNotEmpty() -> WordSearch(q)
+                    q.choices.isNotEmpty() -> Choices(q.choices)
+                    else -> Keypad()
+                }
                 TextButton(onClick = { skip() }, enabled = skipsLeft > 0) {
                     Text(if (skipsLeft > 0) "Skip ($skipsLeft left)" else "No skips left for now")
                 }
@@ -228,6 +240,94 @@ class EarningActivity : ComponentActivity() {
                 FilledTonalButton(onClick = { answer(c) }, modifier = Modifier.size(96.dp)) { Text(c, fontSize = 32.sp) }
             }
         }
+    }
+
+    /** Tap a left item, then its partner on the right. Done (and correct) when every pair is matched. */
+    @Composable
+    private fun Matching(q: Question) {
+        val rights = remember(q) { q.pairs.map { it.second }.shuffled(java.util.Random(q.seed)) }
+        var matched by remember(q) { mutableStateOf(setOf<String>()) }
+        var picked by remember(q) { mutableStateOf<String?>(null) }
+        var wrong by remember(q) { mutableStateOf<String?>(null) }
+        Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                q.pairs.forEach { (l, _) ->
+                    val done = l in matched
+                    FilledTonalButton(
+                        onClick = { picked = l; wrong = null },
+                        enabled = !done,
+                        modifier = Modifier.size(width = 200.dp, height = 64.dp),
+                        colors = if (picked == l) ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primary) else ButtonDefaults.filledTonalButtonColors(),
+                    ) { Text(l, fontSize = 24.sp) }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                rights.forEach { rgt ->
+                    val done = q.pairs.any { it.second == rgt && it.first in matched }
+                    FilledTonalButton(
+                        onClick = {
+                            val l = picked ?: return@FilledTonalButton
+                            if (q.pairs.contains(l to rgt)) {
+                                matched = matched + l
+                                picked = null
+                                if (matched.size == q.pairs.size) answer(q.answer)
+                            } else {
+                                wrong = rgt
+                            }
+                        },
+                        enabled = !done,
+                        modifier = Modifier.size(width = 200.dp, height = 64.dp),
+                        colors = if (wrong == rgt) ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF8C2F2F)) else ButtonDefaults.filledTonalButtonColors(),
+                    ) { Text(rgt, fontSize = 24.sp) }
+                }
+            }
+        }
+        Text(if (picked == null) "Tap something on the left first." else "Now tap its match on the right.", style = MaterialTheme.typography.bodyMedium)
+    }
+
+    /** Tap the first letter of a word, then its last letter. Done when every word is found. */
+    @Composable
+    private fun WordSearch(q: Question) {
+        var start by remember(q) { mutableStateOf<Pair<Int, Int>?>(null) }
+        var found by remember(q) { mutableStateOf(mapOf<String, List<Pair<Int, Int>>>()) }
+        val foundCells = found.values.flatten().toSet()
+        val n = q.grid.size
+        val cell = if (n > 8) 44.dp else 52.dp
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            q.grid.forEachIndexed { r, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEachIndexed { c, ch ->
+                        val here = r to c
+                        val bg = when {
+                            start == here -> MaterialTheme.colorScheme.primary
+                            here in foundCells -> Color(0xFF2E6B3A)
+                            else -> MaterialTheme.colorScheme.surfaceVariant
+                        }
+                        Box(
+                            Modifier.size(cell).background(bg, RoundedCornerShape(6.dp)).clickable {
+                                val s0 = start
+                                if (s0 == null || s0 == here) { start = if (s0 == here) null else here; return@clickable }
+                                start = null
+                                val word = Questions.lineWord(q.grid, s0.first, s0.second, r, c) ?: return@clickable
+                                if (word in q.hidden && word !in found) {
+                                    val len = word.length
+                                    val dr = Integer.signum(r - s0.first); val dc = Integer.signum(c - s0.second)
+                                    found = found + (word to (0 until len).map { i -> (s0.first + dr * i) to (s0.second + dc * i) })
+                                    if (found.size == q.hidden.size) answer(q.answer)
+                                }
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) { Text(ch.toString(), fontSize = 22.sp) }
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            q.hidden.forEach { w ->
+                Text(w, fontSize = 20.sp, textDecoration = if (w in found) TextDecoration.LineThrough else null, color = if (w in found) Color(0xFF8BD17C) else Color.Unspecified)
+            }
+        }
+        Text("Tap the first letter of a word, then its last letter.", style = MaterialTheme.typography.bodyMedium)
     }
 
     @Composable

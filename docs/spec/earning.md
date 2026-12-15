@@ -26,7 +26,8 @@ Time spent answering never draws from any pool.
 | Word problems | Templates with random names, objects and numbers; answer computed, so always checkable |
 | Measurement | Length, mass, capacity, time, money, unit conversion by grade |
 | Shapes | Name, count sides and vertices, area and perimeter later grades; drawn with simple vector graphics |
-| Matching | Pairs (word to picture, fraction to decimal) |
+| Matching | Pairs (number word to digit, sum or product to result, fraction to decimal) |
+| Word search | Grade words hidden in a letter grid |
 | Spelling | Graded word lists per grade (curated content), audio prompt via Android text-to-speech |
 | Word search | Grid built from the grade's word list |
 
@@ -46,7 +47,7 @@ Grade bands follow the strands of the Ontario Mathematics curriculum (2020) and 
 
 ## Built so far (2026-12-15)
 
-- Types on the tablet: `arithmetic`, `missing_number`, `patterns`, `fractions` (compare; whole numbers before grade 2) `word_problems`, `spelling` (pick the right spelling of a word the tablet reads aloud; graded Canadian-spelling lists in `questions/words.json`), `measurement` (time facts, coins, elapsed time from grade 2, unit conversion and making change from grade 3) and `shapes` (sides, vertices from grade 2, perimeter from 3, area from 4, triangle area from 6, box volume at 8), generated in `agents/android/domain/.../questions/Questions.kt` from the ranges in `questions/grades.json`. Matching and word search come later.
+- Types on the tablet: `arithmetic`, `missing_number`, `patterns`, `fractions` (compare; whole numbers before grade 2) `word_problems`, `spelling` (pick the right spelling of a word the tablet reads aloud; graded Canadian-spelling lists in `questions/words.json`), `measurement` (time facts, coins, elapsed time from grade 2, unit conversion and making change from grade 3) and `shapes` (sides, vertices from grade 2, perimeter from 3, area from 4, triangle area from 6, box volume at 8),, `matching` (connect four pairs: number words to digits in JK, sums and products, fractions to decimals from grade 5) and `word_search` (find 3 or 4 words in a 6×6 to 10×10 grid: across and down, diagonals from grade 3, backwards from grade 6; this grade's words first, then earlier grades'), generated in `agents/android/domain/.../questions/Questions.kt` from the ranges in `questions/grades.json`. A matching board or word search counts as one correct answer when finished; wrong taps cost nothing.
 - JK to grade 1 tap one of four answers; grade 2 and up type the number on a keypad. Comparisons always tap `<`, `=` or `>`.
 - One try per question: a wrong answer shows the right one and earns nothing. Answers faster than `minSecondsPerQuestion` (default 3 s) or after leaving the screen earn nothing.
 - Skips are counted on the tablet over the last `skipWindowMinutes`.

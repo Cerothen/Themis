@@ -2305,6 +2305,8 @@ components:
             - spelling
             - measurement
             - shapes
+            - matching
+            - word_search
           type: string
         weight:
           format: int64

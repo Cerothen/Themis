@@ -36,6 +36,11 @@ data class Question(
     val choices: List<String>,
     /** Text the device reads aloud (spelling), or null. */
     val speak: String? = null,
+    /** Matching: the pairs to connect (left to right); the screen shows each side shuffled. */
+    val pairs: List<Pair<String, String>> = emptyList(),
+    /** Word search: rows of letters, and the words hidden in them. */
+    val grid: List<String> = emptyList(),
+    val hidden: List<String> = emptyList(),
 ) {
     /** Whether [input] is right. Numbers compare by value, so "07" matches "7". */
     fun check(input: String): Boolean {
@@ -59,7 +64,9 @@ object Questions {
     const val SPELLING = "spelling"
     const val MEASUREMENT = "measurement"
     const val SHAPES = "shapes"
-    val TYPES = listOf(ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES)
+    const val MATCHING = "matching"
+    const val WORD_SEARCH = "word_search"
+    val TYPES = listOf(ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES, MATCHING, WORD_SEARCH)
 
     val grades: Map<String, GradeBand> by lazy {
         val text = Questions::class.java.getResourceAsStream("/io/github/cerothen/themis/domain/questions/grades.json")!!.bufferedReader().use { it.readText() }
@@ -90,6 +97,8 @@ object Questions {
         val g = band(grade)
         val r = Random(seed)
         if (type == SPELLING) return spelling(grade, seed, r)
+        if (type == MATCHING) return matching(grade, g, seed, r)
+        if (type == WORD_SEARCH) return wordSearch(grade, seed, r)
         val (prompt, answer, kind) = when (type) {
             MEASUREMENT -> measurement(grade, g, r)
             SHAPES -> shape(grade, r)
@@ -345,6 +354,78 @@ object Questions {
             "volume" -> { val a = r.upTo(8, 2); val b = r.upTo(8, 2); val c = r.upTo(8, 2); Made("A box is $a cm by $b cm by $c cm. What is its volume in cubic cm?", (a * b * c).toString()) }
             else -> polygons.random(r).let { (s, k) -> Made("How many sides does a $s have?", k.toString()) }
         }
+    }
+
+    // --- Matching ----------------------------------------------------------------------------
+
+    private val numberWords = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+    private val fractionDecimals = listOf("1/2" to "0.5", "1/4" to "0.25", "3/4" to "0.75", "1/5" to "0.2", "2/5" to "0.4", "1/10" to "0.1", "3/10" to "0.3", "4/5" to "0.8")
+
+    /** Four pairs: number words for the youngest, then sums and products, then fractions and decimals. */
+    private fun matching(grade: String, g: GradeBand, seed: Long, r: Random): Question {
+        val n = gradeNum(grade)
+        val pairs = linkedMapOf<String, String>()
+        val usedAnswers = mutableSetOf<String>()
+        fun add(left: String, right: String) {
+            if (left !in pairs && right !in usedAnswers) { pairs[left] = right; usedAnswers += right }
+        }
+        var tries = 0
+        while (pairs.size < 4 && tries++ < 500) {
+            when {
+                n == 0 -> r.upTo(10).let { add(numberWords[it], it.toString()) }
+                n >= 5 && r.nextBoolean() -> fractionDecimals.random(r).let { (f, d) -> add(f, d) }
+                g.mulMax > 0 && r.nextBoolean() -> { val a = r.upTo(g.mulMax, 2); val b = r.upTo(g.mulMax, 2); add("$a × $b", (a * b).toString()) }
+                else -> { val a = r.upTo(g.addMax / 2, 1); val b = r.upTo(g.addMax / 2, 1); add("$a + $b", (a + b).toString()) }
+            }
+        }
+        val list = pairs.entries.map { it.key to it.value }
+        return Question(MATCHING, grade, seed, "Match each pair", list.joinToString("; ") { "${it.first} = ${it.second}" }, emptyList(), pairs = list)
+    }
+
+    // --- Word search -------------------------------------------------------------------------
+
+    /** Hides grade words in a letter grid: right and down for the youngest, diagonals and backwards later. */
+    private fun wordSearch(grade: String, seed: Long, r: Random): Question {
+        val n = gradeNum(grade)
+        val size = when { grade == "JK" || grade == "SK" -> 6; n <= 2 -> 7; n <= 5 -> 9; else -> 10 }
+        val dirs = buildList {
+            add(0 to 1); add(1 to 0)
+            if (n >= 3) add(1 to 1)
+            if (n >= 6) { add(0 to -1); add(-1 to 0); add(-1 to -1); add(1 to -1); add(-1 to 1) }
+        }
+        val count = if (n <= 2) 3 else 4
+        // This grade's words first, then earlier grades' (spelling lists hold long words).
+        val order = listOf("JK", "SK", "1", "2", "3", "4", "5", "6", "7", "8")
+        val upTo = order.indexOf(grade).coerceAtLeast(0)
+        fun fits(w: String) = w.length in 3..(size - 2) && w.all(Char::isLetter)
+        val pool = (upTo downTo 0).flatMap { i -> (words[order[i]] ?: emptyList()).filter(::fits).map { it.uppercase() }.shuffled(r) }.distinct()
+        val cells = Array(size) { CharArray(size) { ' ' } }
+        val hidden = mutableListOf<String>()
+        for (w in pool) {
+            if (hidden.size == count) break
+            for (attempt in 0 until 100) {
+                val (dr, dc) = dirs.random(r)
+                val r0 = r.upTo(size - 1); val c0 = r.upTo(size - 1)
+                val r1 = r0 + dr * (w.length - 1); val c1 = c0 + dc * (w.length - 1)
+                if (r1 !in 0 until size || c1 !in 0 until size) continue
+                if (w.indices.any { i -> cells[r0 + dr * i][c0 + dc * i].let { it != ' ' && it != w[i] } }) continue
+                w.indices.forEach { i -> cells[r0 + dr * i][c0 + dc * i] = w[i] }
+                hidden += w
+                break
+            }
+        }
+        val alphabet = "ABCDEFGHIJKLMNOPRSTUVWY"
+        val rows = cells.map { row -> String(CharArray(size) { c -> row[c].takeIf { it != ' ' } ?: alphabet[r.nextInt(alphabet.length)] }) }
+        return Question(WORD_SEARCH, grade, seed, "Find the hidden words", hidden.joinToString(", "), emptyList(), grid = rows, hidden = hidden)
+    }
+
+    /** The letters on a straight line (across, down or diagonal, either way) from one cell to another, or null. */
+    fun lineWord(grid: List<String>, r0: Int, c0: Int, r1: Int, c1: Int): String? {
+        val dr = r1 - r0; val dc = c1 - c0
+        if (!(dr == 0 || dc == 0 || abs(dr) == abs(dc))) return null
+        val len = maxOf(abs(dr), abs(dc)) + 1
+        val sr = Integer.signum(dr); val sc = Integer.signum(dc)
+        return buildString { for (i in 0 until len) append(grid.getOrNull(r0 + sr * i)?.getOrNull(c0 + sc * i) ?: return null) }
     }
 
     private fun numberChoices(answer: Long, negatives: Boolean, r: Random): List<String> {

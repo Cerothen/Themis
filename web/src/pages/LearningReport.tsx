@@ -14,6 +14,8 @@ const TYPE_LABELS: Record<string, string> = {
   spelling: 'Spelling',
   measurement: 'Measurement',
   shapes: 'Shapes',
+  matching: 'Matching',
+  word_search: 'Word search',
 };
 const label = (t: string) => TYPE_LABELS[t] ?? t;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);

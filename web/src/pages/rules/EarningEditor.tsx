@@ -16,6 +16,8 @@ const TYPES: { type: QType; label: string; hint: string }[] = [
   { type: 'spelling', label: 'Spelling', hint: 'Pick the right spelling of a word read aloud (Canadian spelling)' },
   { type: 'measurement', label: 'Measurement', hint: 'Time, money, units, then conversions and change' },
   { type: 'shapes', label: 'Shapes', hint: 'Sides and corners, then perimeter, area and volume' },
+  { type: 'matching', label: 'Matching', hint: 'Connect four pairs: number words, sums and products, fractions and decimals' },
+  { type: 'word_search', label: 'Word search', hint: 'Find grade words in a letter grid; diagonals from grade 3, backwards from 6' },
 ];
 
 /** How a child earns minutes by answering questions in flexible windows that allow earning. */
@@ -51,20 +53,20 @@ export function EarningEditor({ childId, grade }: { childId: string; grade?: str
   return (
     <Stack>
       <Text size="sm">
-        In a flexible window with earning turned on, the child can open "Earn time" on the tablet and answer questions. Questions match the
-        child's grade{grade ? ` (${grade})` : ''}, which you set in Edit.
+        In a flexible window with earning turned on, the child can open "Earn time" on the tablet and answer questions. Questions match the child's
+        grade{grade ? ` (${grade})` : ''}, which you set in Edit.
       </Text>
       <Group grow align="flex-start">
         <NumberInput
-            label="Minutes per correct answer"
-            description="In quarter minutes: 0.25 is 15 seconds"
-            min={0.25}
-            max={60}
-            step={0.25}
-            decimalScale={2}
-            value={e.minutesPerCorrect}
-            onChange={(v) => set({ minutesPerCorrect: Math.max(0.25, Math.round((Number(v) || 0.25) * 4) / 4) })}
-          />
+          label="Minutes per correct answer"
+          description="In quarter minutes: 0.25 is 15 seconds"
+          min={0.25}
+          max={60}
+          step={0.25}
+          decimalScale={2}
+          value={e.minutesPerCorrect}
+          onChange={(v) => set({ minutesPerCorrect: Math.max(0.25, Math.round((Number(v) || 0.25) * 4) / 4) })}
+        />
         <NumberInput
           label="Most minutes per window"
           min={1}
@@ -115,7 +117,15 @@ export function EarningEditor({ childId, grade }: { childId: string; grade?: str
               </Table.Td>
               <Table.Td w={180}>
                 {weight(t.type) > 0 && (
-                  <Slider min={1} max={5} step={1} value={Math.min(weight(t.type), 5)} onChange={(v) => setWeight(t.type, v)} label={(v) => `×${v}`} aria-label={`${t.label} weight`} />
+                  <Slider
+                    min={1}
+                    max={5}
+                    step={1}
+                    value={Math.min(weight(t.type), 5)}
+                    onChange={(v) => setWeight(t.type, v)}
+                    label={(v) => `×${v}`}
+                    aria-label={`${t.label} weight`}
+                  />
                 )}
               </Table.Td>
             </Table.Tr>

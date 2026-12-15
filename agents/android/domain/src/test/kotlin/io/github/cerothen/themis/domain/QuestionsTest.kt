@@ -60,6 +60,40 @@ class QuestionsTest {
     }
 
     @Test
+    fun matchingHasFourDistinctPairs() {
+        for (g in grades) for (seed in 0L until 200L) {
+            val q = Questions.generate(Questions.MATCHING, g, seed)
+            assertEquals(4, q.pairs.size, "$q")
+            assertEquals(4, q.pairs.map { it.first }.toSet().size)
+            assertEquals(4, q.pairs.map { it.second }.toSet().size, "one right side per left: $q")
+            for ((l, r) in q.pairs) {
+                Regex("^(\\d+) ([+×]) (\\d+)$").find(l)?.destructured?.let { (a, op, b) ->
+                    assertEquals(if (op == "+") a.toLong() + b.toLong() else a.toLong() * b.toLong(), r.toLong(), l)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun wordSearchHidesEveryWordOnALine() {
+        for (g in grades) for (seed in 0L until 200L) {
+            val q = Questions.generate(Questions.WORD_SEARCH, g, seed)
+            assertTrue(q.hidden.size >= 2, "$q")
+            val n = q.grid.size
+            assertTrue(q.grid.all { it.length == n })
+            for (w in q.hidden) {
+                val found = (0 until n).any { r0 -> (0 until n).any { c0 -> (0 until n).any { r1 -> (0 until n).any { c1 ->
+                    Questions.lineWord(q.grid, r0, c0, r1, c1) == w
+                } } } }
+                assertTrue(found, "$w in ${q.grid}")
+            }
+        }
+        assertEquals(null, Questions.lineWord(listOf("AB", "CD"), 0, 0, 1, 0 + 3))
+        assertEquals("AD", Questions.lineWord(listOf("AB", "CD"), 0, 0, 1, 1))
+        assertEquals("DA", Questions.lineWord(listOf("AB", "CD"), 1, 1, 0, 0))
+    }
+
+    @Test
     fun youngGradesTapAndOlderType() {
         assertTrue(Questions.generate(Questions.ARITHMETIC, "JK", 1).choices.isNotEmpty())
         assertTrue(Questions.generate(Questions.ARITHMETIC, "5", 1).choices.isEmpty())
