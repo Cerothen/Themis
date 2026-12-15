@@ -68,3 +68,68 @@ func TestAppRelease(t *testing.T) {
 		t.Fatalf("download: %d bytes, want %d", len(got), len(apk))
 	}
 }
+
+func TestApkLibraryInstall(t *testing.T) {
+	srv, _ := newTestApp(t, nil)
+	admin := client(t)
+	do(t, admin, "POST", srv.URL+"/api/v1/system/setup", map[string]any{"username": "p", "password": "correct horse battery"}, nil)
+	deviceID, bearer := enroll(t, srv, admin)
+	up := func(body []byte) (int, map[string]any) {
+		req, _ := http.NewRequest("POST", srv.URL+"/api/v1/apks", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/vnd.android.package-archive")
+		res, err := admin.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var out map[string]any
+		_ = jsonDecode(res.Body, &out)
+		return res.StatusCode, out
+	}
+	if code, _ := up([]byte("not an apk")); code != 422 {
+		t.Fatalf("garbage upload: %d", code)
+	}
+	cmds := srv.URL + "/api/v1/devices/" + deviceID + "/commands"
+	if code, _ := do(t, admin, "POST", cmds, map[string]any{"kind": "install_app", "payload": map[string]any{"apkId": "nope"}}, nil); code != 422 {
+		t.Fatalf("unknown apk: %d", code)
+	}
+	path := os.Getenv("THEMIS_TEST_APK")
+	if path == "" {
+		t.Skip("set THEMIS_TEST_APK to a real APK to test uploads")
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, x := up(b)
+	if code != 201 || x["package"] == "" || x["sha256"] == "" {
+		t.Fatalf("upload: %d %v", code, x)
+	}
+	if code, again := up(b); code != 201 || again["id"] == x["id"] {
+		t.Fatalf("re-upload replaces: %d %v", code, again)
+	}
+	_, list := do(t, admin, "GET", srv.URL+"/api/v1/apks", nil, nil)
+	items := list["items"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("list: %v", list)
+	}
+	id := items[0].(map[string]any)["id"].(string)
+	code, cmd := do(t, admin, "POST", cmds, map[string]any{"kind": "install_app", "payload": map[string]any{"apkId": id}}, nil)
+	if p := cmd["payload"].(map[string]any); code != 201 || p["sha256"] != x["sha256"] || p["package"] != x["package"] {
+		t.Fatalf("command: %d %v", code, cmd)
+	}
+	req, _ := http.NewRequest("GET", srv.URL+"/api/device/v1/apks/"+id, nil)
+	req.Header.Set("Authorization", bearer["Authorization"])
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 200 || !bytes.Equal(got, b) {
+		t.Fatalf("download: %d %d bytes", res.StatusCode, len(got))
+	}
+	if code, _ := do(t, admin, "DELETE", srv.URL+"/api/v1/apks/"+id, nil, nil); code != 204 {
+		t.Fatalf("delete: %d", code)
+	}
+}

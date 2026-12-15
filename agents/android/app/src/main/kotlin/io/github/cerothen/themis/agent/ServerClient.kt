@@ -236,8 +236,13 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     }
 
     /** Streams the release APK to [dest]. */
-    suspend fun downloadApp(dest: java.io.File) = withContext(Dispatchers.IO) {
-        fun req() = Request.Builder().url(base() + "/app/apk").header("Authorization", "Bearer ${bearer()}").build()
+    suspend fun downloadApp(dest: java.io.File) = download("/app/apk", dest)
+
+    /** Downloads an APK a guardian uploaded, for an install_app command. */
+    suspend fun downloadLibraryApk(id: String, dest: java.io.File) = download("/apks/" + java.net.URLEncoder.encode(id, "UTF-8"), dest)
+
+    private suspend fun download(path: String, dest: java.io.File) = withContext(Dispatchers.IO) {
+        fun req() = Request.Builder().url(base() + path).header("Authorization", "Bearer ${bearer()}").build()
         val client = http.newBuilder().readTimeout(120, TimeUnit.SECONDS).build()
         client.newCall(req()).execute().use { r ->
             if (!r.isSuccessful) throw HttpException(r.code, "download failed")

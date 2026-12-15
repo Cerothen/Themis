@@ -132,6 +132,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".InstallResultReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".UninstallResultReceiver"
             android:exported="false" />
 

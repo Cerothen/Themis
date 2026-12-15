@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/device/v1/apks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an uploaded APK for an install_app command */
+        get: operations["device-download-apk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/app/apk": {
         parameters: {
             query?: never;
@@ -314,6 +331,47 @@ export interface paths {
         put: operations["set-always-allowed"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** APKs uploaded to install on tablets */
+        get: operations["list-apks"];
+        put?: never;
+        /**
+         * Upload an APK to install on tablets
+         * @description Raw APK body. The same package and version uploaded again replaces the earlier file.
+         */
+        post: operations["upload-apk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an uploaded APK
+         * @description Apps already installed from it stay installed.
+         */
+        delete: operations["delete-apk"];
         options?: never;
         head?: never;
         patch?: never;
@@ -694,7 +752,7 @@ export interface paths {
         put?: never;
         /**
          * Queue a command for a device
-         * @description Delivered at once if the device is connected, otherwise at its next check-in. offboard and wipe need the admin role.
+         * @description Delivered at once if the device is connected, otherwise at its next check-in. offboard, wipe, install_app (payload apkId) and uninstall_app (payload package) need the admin role.
          */
         post: operations["create-device-command"];
         delete?: never;
@@ -1903,6 +1961,36 @@ export interface components {
             /** Format: int64 */
             seconds: number;
         };
+        LibraryAPK: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/LibraryAPK.json
+             */
+            readonly $schema?: string;
+            id: string;
+            label: string;
+            /** Format: int64 */
+            minSdk: number;
+            package: string;
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+            /** Format: date-time */
+            uploadedAt: string;
+            /** Format: int64 */
+            versionCode: number;
+            versionName: string;
+        };
+        LibraryListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/LibraryListOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["LibraryAPK"][] | null;
+        };
         "List-question-attemptsResponse": {
             /**
              * Format: uri
@@ -2378,6 +2466,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "device-download-apk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The APK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.android.package-archive": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "device-download-app": {
         parameters: {
             query?: never;
@@ -2975,6 +3094,97 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PackagesBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-apks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "upload-apk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/vnd.android.package-archive": string;
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryAPK"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-apk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

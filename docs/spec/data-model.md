@@ -32,6 +32,7 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `app` | package_name, label, is_system, updated_at (icon and category planned) | Global catalogue built from device reports |
 | `device_app` | device_id, package_name, version, launchable | Replaced on every report |
 | `device_now` | device_id (PK, → device, cascade), child_id (→ child, set null), state, remaining_seconds, package_name, reported_at | Latest live report only; no history |
+| `apk` | id, package_name, label, version_code, version_name, min_sdk, sha256, size, uploaded_by (→ guardian, set null), uploaded_at | UNIQUE (package_name, version_code). File at `media/apks/<id>.apk` |
 | `app_icon` | package_name (→ app, cascade), png, updated_at | One icon per app, from the first device that has it |
 | `app_group` | id, child_id (nullable = shared), name | e.g. "Games", "Video" |
 | `app_group_member` | group_id, package_name | |

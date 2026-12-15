@@ -165,15 +165,20 @@ func (s *Server) registerDevices(a huma.API) {
 
 	huma.Register(a, secured(huma.Operation{
 		OperationID: "create-device-command", Method: http.MethodPost, Path: "/api/v1/devices/{id}/commands",
-		Summary: "Queue a command for a device", Description: "Delivered at once if the device is connected, otherwise at its next check-in. offboard and wipe need the admin role.",
+		Summary: "Queue a command for a device", Description: "Delivered at once if the device is connected, otherwise at its next check-in. offboard, wipe, install_app (payload apkId) and uninstall_app (payload package) need the admin role.",
 		Tags: []string{"Devices"}, DefaultStatus: http.StatusCreated,
 	}, auth.RoleApprover), func(ctx context.Context, in *CommandCreateInput) (*CommandOutput, error) {
 		p, err := requireRole(ctx, auth.RoleApprover)
 		if err != nil {
 			return nil, err
 		}
-		if devices.RemovesDevice(in.Body.Kind) {
+		if devices.RemovesDevice(in.Body.Kind) || in.Body.Kind == "install_app" || in.Body.Kind == "uninstall_app" {
 			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+		}
+		if in.Body.Kind == "install_app" {
+			if in.Body.Payload, err = s.installPayload(ctx, in.Body.Payload); err != nil {
 				return nil, err
 			}
 		}

@@ -35,6 +35,7 @@ type Deps struct {
 	Rules         *rules.Service
 	Release       *release.Store // defaults to the APK in DataDir
 	Push          *push.Service  // nil turns push off
+	Library       *release.Library // APKs to install on tablets; defaults to DataDir
 }
 
 // Server holds the handlers.
@@ -62,6 +63,9 @@ func New(r chi.Router, d Deps) huma.API {
 	if d.Release == nil {
 		d.Release = &release.Store{DataDir: d.DataDir}
 	}
+	if d.Library == nil {
+		d.Library = &release.Library{DB: d.DB, DataDir: d.DataDir}
+	}
 	s := &Server{d: d}
 	s.registerSystem(a)
 	s.registerAuth(a)
@@ -75,6 +79,7 @@ func New(r chi.Router, d Deps) huma.API {
 	s.registerLive(a)
 	s.registerTimeRequests(a)
 	s.registerPush(a)
+	s.registerLibrary(a)
 	return a
 }
 

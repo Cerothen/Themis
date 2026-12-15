@@ -1659,6 +1659,68 @@ components:
         - device_seq
         - occurred_at
       type: object
+    LibraryAPK:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/LibraryAPK.json
+          format: uri
+          readOnly: true
+          type: string
+        id:
+          type: string
+        label:
+          type: string
+        minSdk:
+          format: int64
+          type: integer
+        package:
+          type: string
+        sha256:
+          type: string
+        size:
+          format: int64
+          type: integer
+        uploadedAt:
+          format: date-time
+          type: string
+        versionCode:
+          format: int64
+          type: integer
+        versionName:
+          type: string
+      required:
+        - id
+        - package
+        - label
+        - versionCode
+        - versionName
+        - minSdk
+        - sha256
+        - size
+        - uploadedAt
+      type: object
+    LibraryListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/LibraryListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/LibraryAPK"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     List-question-attemptsResponse:
       additionalProperties: false
       properties:
@@ -2691,6 +2753,31 @@ info:
   version: s0.0.0-dev
 openapi: 3.1.0
 paths:
+  /api/device/v1/apks/{id}:
+    get:
+      operationId: device-download-apk
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/vnd.android.package-archive: {}
+          description: The APK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Download an uploaded APK for an install_app command
+      tags:
+        - Device API
   /api/device/v1/app/apk:
     get:
       operationId: device-download-app
@@ -3194,6 +3281,83 @@ paths:
       summary: Replace the apps allowed for every child
       tags:
         - App groups
+      x-themis-role: admin
+  /api/v1/apks:
+    get:
+      operationId: list-apks
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryListOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: APKs uploaded to install on tablets
+      tags:
+        - Downloads
+      x-themis-role: viewer
+    post:
+      description: Raw APK body. The same package and version uploaded again replaces the earlier file.
+      operationId: upload-apk
+      requestBody:
+        content:
+          application/vnd.android.package-archive:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryAPK"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Upload an APK to install on tablets
+      tags:
+        - Downloads
+      x-themis-role: admin
+  /api/v1/apks/{id}:
+    delete:
+      description: Apps already installed from it stay installed.
+      operationId: delete-apk
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Delete an uploaded APK
+      tags:
+        - Downloads
       x-themis-role: admin
   /api/v1/app-groups:
     get:
@@ -4081,7 +4245,7 @@ paths:
         - Devices
       x-themis-role: viewer
     post:
-      description: Delivered at once if the device is connected, otherwise at its next check-in. offboard and wipe need the admin role.
+      description: Delivered at once if the device is connected, otherwise at its next check-in. offboard, wipe, install_app (payload apkId) and uninstall_app (payload package) need the admin role.
       operationId: create-device-command
       parameters:
         - in: path

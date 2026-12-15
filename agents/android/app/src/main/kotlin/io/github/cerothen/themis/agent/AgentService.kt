@@ -300,6 +300,14 @@ class AgentService : Service() {
                     extra = buildJsonObject { put("message", note) }
                     true to null
                 }
+                "install_app" -> {
+                    val msg = AppInstaller.install(
+                        this, str("apkId")!!, str("package")!!, str("label")?.ifEmpty { null } ?: str("package")!!,
+                        str("sha256")!!, p?.get("minSdk")?.jsonPrimitive?.int ?: 0,
+                    )
+                    extra = buildJsonObject { put("message", msg) }; true to null
+                }
+                "uninstall_app" -> { val msg = AppInstaller.uninstall(this, str("package")!!); extra = buildJsonObject { put("message", msg) }; true to null }
                 "unlock_screen" -> { val note = Offboarding.unlockScreen(this@AgentService); extra = buildJsonObject { put("message", note) }; true to null }
                 "update_app" -> when (val o = Updater.check(this, force = true)) {
                     is Updater.Outcome.Refused -> false to o.message
