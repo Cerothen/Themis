@@ -1,4 +1,4 @@
-import { Alert, Button, FileButton, Group, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Button, CopyButton, FileButton, Group, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -52,14 +52,35 @@ export function AppRelease() {
           <KtField label="Size">
             <Text size="sm">{mb(rel.size)}</Text>
           </KtField>
+          <KtField label="Public download">
+            <Group gap="xs">
+              <Anchor href={`${window.location.origin}/app`} size="sm" ff="monospace">
+                {window.location.origin}/app
+              </Anchor>
+              <CopyButton value={`${window.location.origin}/app`}>
+                {({ copied, copy }) => (
+                  <Button size="compact-xs" variant="default" onClick={copy}>
+                    {copied ? 'Copied' : 'Copy'}
+                  </Button>
+                )}
+              </CopyButton>
+            </Group>
+            <Text size="xs" c="dimmed">
+              No sign-in needed. Open it in a tablet's browser to install the app, then set it up in the app. It has no settings for this server built
+              in.
+            </Text>
+          </KtField>
         </>
       ) : (
         <Text size="sm" c="dimmed">
-          {data?.error ? `The file at ${data.path} isn't a readable APK: ${data.error}` : `No release yet. Upload the signed release APK, or place it at ${data?.path ?? 'apk/release.apk'}.`}
+          {data?.error
+            ? `The file at ${data.path} isn't a readable APK: ${data.error}`
+            : `No release yet. Upload the signed release APK, or place it at ${data?.path ?? 'apk/release.apk'}.`}
         </Text>
       )}
       <Alert variant="light" color="yellow">
-        Tablets set up as Device Owner install a newer release silently; other tablets ask the child to tap Install. Use a release signed with the same key and package ID, or tablets can't update and Device Owner has to be removed first.
+        Tablets set up as Device Owner install a newer release silently; other tablets ask the child to tap Install. Use a release signed with the
+        same key and package ID, or tablets can't update and Device Owner has to be removed first.
       </Alert>
       <Group>
         <FileButton onChange={upload} accept=".apk,application/vnd.android.package-archive">

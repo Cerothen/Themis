@@ -8100,3 +8100,21 @@ paths:
       tags:
         - Time requests
       x-themis-role: approver
+  /app:
+    get:
+      description: "Public, so a tablet's browser can fetch it before it has any account: the plain uploaded release, with no enrollment token or server settings in it (use the preconfigured download for that). Supports range requests. 404 when no release has been uploaded."
+      operationId: download-app
+      responses:
+        "200":
+          content:
+            application/vnd.android.package-archive: {}
+          description: The APK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Download the current tablet app release
+      tags:
+        - Downloads

@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 
 	"github.com/Cerothen/themis/server/internal/apkstamp"
 	"github.com/Cerothen/themis/server/internal/auth"
@@ -155,6 +156,39 @@ func (s *Server) registerDownloads(a huma.API) {
 		}}, nil
 	})
 
+	huma.Register(a, huma.Operation{
+		OperationID: "download-app", Method: http.MethodGet, Path: "/app",
+		Summary:     "Download the current tablet app release",
+		Description: "Public, so a tablet's browser can fetch it before it has any account: the plain uploaded release, with no enrollment token or server settings in it (use the preconfigured download for that). Supports range requests. 404 when no release has been uploaded.",
+		Tags:        []string{"Downloads"},
+		Responses:   map[string]*huma.Response{"200": {Description: "The APK", Content: map[string]*huma.MediaType{"application/vnd.android.package-archive": {}}}},
+	}, func(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) {
+		f, err := os.Open(s.d.Release.File())
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, huma.Error404NotFound("no app release has been uploaded to this server")
+		}
+		if err != nil {
+			return nil, err
+		}
+		name := "app.apk"
+		if info, err := s.d.Release.Info(); err == nil && info.VersionName != "" {
+			name = "app-" + safeFileName(info.VersionName) + ".apk"
+		}
+		return &huma.StreamResponse{Body: func(hc huma.Context) {
+			defer f.Close()
+			fi, err := f.Stat()
+			if err != nil {
+				hc.SetStatus(http.StatusInternalServerError)
+				return
+			}
+			r, w := humachi.Unwrap(hc)
+			w.Header().Set("Content-Type", "application/vnd.android.package-archive")
+			w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+			w.Header().Set("Cache-Control", "no-cache")
+			http.ServeContent(w, r, name, fi.ModTime(), f)
+		}}, nil
+	})
+
 	huma.Register(a, secured(huma.Operation{
 		OperationID: "download-stamped-apk", Method: http.MethodPost, Path: "/api/v1/downloads/apk/stamped",
 		Summary:     "Download the app preconfigured for this server",
@@ -188,4 +222,15 @@ func (s *Server) registerDownloads(a huma.API) {
 			Body:               out,
 		}, nil
 	})
+}
+
+// safeFileName keeps letters, digits, '.', '-' and '_' for a download's file name.
+func safeFileName(v string) string {
+	b := []byte{}
+	for _, c := range []byte(v) {
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '-' || c == '_' {
+			b = append(b, c)
+		}
+	}
+	return string(b)
 }

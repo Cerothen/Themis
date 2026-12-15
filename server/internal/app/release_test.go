@@ -34,6 +34,9 @@ func TestAppRelease(t *testing.T) {
 		_ = jsonDecode(res.Body, &out)
 		return res.StatusCode, out
 	}
+	if res, err := http.Get(srv.URL + "/app"); err != nil || res.StatusCode != 404 {
+		t.Fatalf("/app without a release: %v %v", res, err)
+	}
 	if code, _ := put([]byte("not an apk")); code != 422 {
 		t.Fatalf("garbage upload: %d", code)
 	}
@@ -68,6 +71,28 @@ func TestAppRelease(t *testing.T) {
 	res.Body.Close()
 	if !bytes.Equal(got, apk) {
 		t.Fatalf("download: %d bytes, want %d", len(got), len(apk))
+	}
+
+	// The public /app download needs no sign-in and supports ranges.
+	res, err = http.Get(srv.URL + "/app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 200 || !bytes.Equal(got, apk) || !strings.Contains(res.Header.Get("Content-Disposition"), fmt.Sprintf("app-%v.apk", rel["versionName"])) {
+		t.Fatalf("/app: %d %q, %d bytes", res.StatusCode, res.Header.Get("Content-Disposition"), len(got))
+	}
+	req, _ = http.NewRequest("GET", srv.URL+"/app", nil)
+	req.Header.Set("Range", "bytes=0-3")
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 206 || !bytes.Equal(got, apk[:4]) {
+		t.Fatalf("/app range: %d %d bytes", res.StatusCode, len(got))
 	}
 }
 
