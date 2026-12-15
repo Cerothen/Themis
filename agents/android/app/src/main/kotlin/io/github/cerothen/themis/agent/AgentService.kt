@@ -218,6 +218,7 @@ class AgentService : Service() {
     // --- Commands ---------------------------------------------------------------------------
 
     private suspend fun handle(cmd: Command, viaSocket: Boolean) {
+        if (cmd.kind == "offboard" || cmd.kind == "wipe") return endEnrollment(cmd)
         val s = app.store
         val p = cmd.payload as? JsonObject
         fun str(k: String) = p?.get(k)?.jsonPrimitive?.content
@@ -234,6 +235,7 @@ class AgentService : Service() {
                 "suspend_app" -> { s.manualSuspended = s.manualSuspended + str("package")!!; true to null }
                 "unsuspend_app" -> { s.manualSuspended = s.manualSuspended - str("package")!!; true to null }
                 "rotate_pin" -> { syncRules(); true to null }
+                "unlock_screen" -> { val note = Offboarding.unlockScreen(this@AgentService); extra = buildJsonObject { put("message", note) }; true to null }
                 "update_app" -> when (val o = Updater.check(this, force = true)) {
                     is Updater.Outcome.Refused -> false to o.message
                     else -> { extra = buildJsonObject { put("message", o.message) }; true to null }
@@ -296,6 +298,30 @@ class AgentService : Service() {
             .setContentIntent(open)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
+    }
+
+    /**
+     * Offboard or erase. The server forgets the device once it has the acknowledgement, so the
+     * ack goes first, over HTTP so it isn't lost when the socket closes.
+     */
+    private suspend fun endEnrollment(cmd: Command) {
+        if (cmd.kind == "wipe" && !app.enforcer.isDeviceOwner && !app.enforcer.isAdminActive) {
+            runCatching { app.client.ack(cmd.id, false, buildJsonObject { put("error", "Erasing needs Device Owner or device admin") }) }
+            return
+        }
+        val how = when {
+            cmd.kind == "wipe" -> "Erasing the tablet"
+            Offboarding.canRemoveSilently(this) -> "Removing the app unattended over wireless debugging"
+            else -> "Control released; the tablet asks for one tap to finish removing the app"
+        }
+        try {
+            app.client.ack(cmd.id, true, buildJsonObject { put("message", how) })
+        } catch (e: Exception) {
+            Log.w(TAG, "could not confirm ${cmd.kind}; will retry at next check-in", e)
+            return
+        }
+        socket?.close(1000, null)
+        if (cmd.kind == "wipe") Offboarding.wipe(this) else Offboarding.offboard(this)
     }
 
     // --- Live share --------------------------------------------------------------------------

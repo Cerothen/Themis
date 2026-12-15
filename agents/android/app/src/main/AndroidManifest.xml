@@ -16,6 +16,10 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Granted over ADB during setup when the brand allows it; lets offboarding remove the app unattended. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
@@ -45,6 +49,17 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:taskAffinity=".picker" />
+
+        <activity
+            android:name=".UnlockActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            tools:targetApi="27"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity=".unlock" />
 
         <activity
             android:name=".EarningActivity"
@@ -100,6 +115,10 @@
 
         <receiver
             android:name=".UpdateResultReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".UninstallResultReceiver"
             android:exported="false" />
 
         <receiver

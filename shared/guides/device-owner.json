@@ -17,7 +17,7 @@
     { "id": "accessibility", "label": "Turn on the accessibility service", "command": "settings put secure enabled_accessibility_services {{package}}/io.github.cerothen.themis.agent.BlockerAccessibilityService", "required": true },
     { "id": "accessibility_on", "label": "Enable accessibility", "command": "settings put secure accessibility_enabled 1", "required": true },
     { "id": "usage_access", "label": "Allow usage access", "command": "appops set {{package}} GET_USAGE_STATS allow", "required": true },
-    { "id": "secure_settings", "label": "Allow changing secure settings (some brands refuse this)", "command": "pm grant {{package}} android.permission.WRITE_SECURE_SETTINGS", "required": false }
+    { "id": "secure_settings", "label": "Allow changing secure settings, needed to remove the app remotely without a tap (some brands refuse this)", "command": "pm grant {{package}} android.permission.WRITE_SECURE_SETTINGS", "required": false }
   ],
   "launch": "am start -n {{package}}/io.github.cerothen.themis.agent.MainActivity"
 }
