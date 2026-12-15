@@ -33,6 +33,23 @@ type ChildInput struct {
 		Grade     string `json:"grade,omitempty" enum:",JK,SK,1,2,3,4,5,6,7,8"`
 		BirthYear *int   `json:"birthYear,omitempty" minimum:"1990" maximum:"2100"`
 		Color     string `json:"color,omitempty" pattern:"^(#[0-9a-fA-F]{6})?$" doc:"#rrggbb"`
+		// Accessibility preferences for games; left out keeps the saved value (off for a new child).
+		ReducedMotion  *bool `json:"reducedMotion,omitempty" required:"false"`
+		ColorblindMode *bool `json:"colorblindMode,omitempty" required:"false"`
+		HighContrast   *bool `json:"highContrast,omitempty" required:"false"`
+	}
+}
+
+// apply copies the input onto c, keeping saved accessibility values the input leaves out.
+func (in *ChildInput) apply(c *rules.Child) {
+	c.Name, c.Grade, c.BirthYear, c.Color = in.Body.Name, in.Body.Grade, in.Body.BirthYear, in.Body.Color
+	for _, f := range []struct {
+		v   *bool
+		dst *bool
+	}{{in.Body.ReducedMotion, &c.ReducedMotion}, {in.Body.ColorblindMode, &c.ColorblindMode}, {in.Body.HighContrast, &c.HighContrast}} {
+		if f.v != nil {
+			*f.dst = *f.v
+		}
 	}
 }
 
@@ -133,7 +150,8 @@ func (s *Server) registerRules(a huma.API) {
 			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
 				return nil, err
 			}
-			c := rules.Child{Name: in.Body.Name, Grade: in.Body.Grade, BirthYear: in.Body.BirthYear, Color: in.Body.Color}
+			var c rules.Child
+			in.apply(&c)
 			if err := r.SaveChild(ctx, &c); err != nil {
 				return nil, rulesErr(err)
 			}
@@ -163,7 +181,12 @@ func (s *Server) registerRules(a huma.API) {
 			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
 				return nil, err
 			}
-			c := rules.Child{ID: in.ID, Name: in.Body.Name, Grade: in.Body.Grade, BirthYear: in.Body.BirthYear, Color: in.Body.Color}
+			old, err := r.Child(ctx, in.ID)
+			if err != nil {
+				return nil, rulesErr(err)
+			}
+			c := *old
+			in.apply(&c)
 			if err := r.SaveChild(ctx, &c); err != nil {
 				return nil, rulesErr(err)
 			}

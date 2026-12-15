@@ -257,6 +257,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/custom-games/{id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A child's saved state for a game
+         * @description Spec 2.0 saveState, shared by the child's devices; 404 when there is none.
+         */
+        get: operations["device-get-custom-game-state"];
+        /**
+         * Save a child's state for a game
+         * @description Kept unless a newer save (by updatedAt) is already stored.
+         */
+        put: operations["device-put-custom-game-state"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/custom-games/{id}/versions/{version}/package": {
         parameters: {
             query?: never;
@@ -740,6 +764,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{child}/custom-games/{id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget a child's saved progress in a game */
+        delete: operations["reset-child-custom-game-state"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/children/{id}": {
         parameters: {
             query?: never;
@@ -1117,7 +1158,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a custom game package (.tar)
-         * @description Raw .tar body with manifest.json and index.html at the top or in one folder. Uploading the same id and version again with other bytes is refused (409): raise the version.
+         * @description Raw .tar body (or a .zip holding one .tar; the hash is the .tar's) with manifest.json and index.html at the top or in one folder. Spec 1.x and 2.0 manifests are read; 2.0 packages must also refer to their files with relative, exact-case paths. Uploading the same id and version again with other bytes is refused (409): raise the version.
          */
         post: operations["upload-custom-game"];
         delete?: never;
@@ -2139,6 +2180,11 @@ export interface components {
             /** Format: int64 */
             size?: number;
         };
+        Accessibility: {
+            requiresAudio: boolean;
+            supportsColorblindMode: boolean;
+            supportsReducedMotion: boolean;
+        };
         AckInputBody: {
             /**
              * Format: uri
@@ -2310,6 +2356,11 @@ export interface components {
             /** Format: int64 */
             revision: number;
         };
+        BundleAccessibility: {
+            colorblind_mode: boolean;
+            high_contrast: boolean;
+            reduced_motion: boolean;
+        };
         BundleAppLimit: {
             group_id?: string;
             /** Format: int64 */
@@ -2328,6 +2379,8 @@ export interface components {
             unknown: string;
         };
         BundleChild: {
+            /** @description Passed to games as accessibilityPrefs */
+            accessibility: components["schemas"]["BundleAccessibility"];
             allowed_domains: string[] | null;
             always_allowed: string[] | null;
             /** @description Never allowed for this child; essential apps still run */
@@ -2419,9 +2472,24 @@ export interface components {
             wireguard?: string;
         };
         BundlePackage: {
+            /** @description curriculumStrands ARCADE_REWARD: no learning goal */
+            arcade: boolean;
             game_id: string;
+            locales: string[] | null;
             name: string;
+            /** @description LANDSCAPE, PORTRAIT or ANY (1.x: ANY) */
+            orientation: string;
             package_hash: string;
+            requires_audio: boolean;
+            /** @description NONE, INITIAL_LAYOUT or FULL_DETERMINISTIC */
+            seed_mode: string;
+            /** @description The host draws Mute */
+            show_mute: boolean;
+            /** @description The host draws Pause */
+            show_pause: boolean;
+            /** @description The host draws Skip */
+            show_skip: boolean;
+            spec_version: string;
             supported_grades: string[] | null;
             tts_policy: string;
             version: string;
@@ -2608,6 +2676,8 @@ export interface components {
             birthYear?: number;
             /** @description #rrggbb, or empty for an automatic colour */
             color: string;
+            /** @description Games pair colours with shapes, icons or labels */
+            colorblindMode?: boolean;
             /** Format: date-time */
             createdAt?: string;
             /** @enum {string} */
@@ -2617,8 +2687,11 @@ export interface components {
              * @enum {string}
              */
             grade: "" | "JK" | "SK" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
+            highContrast?: boolean;
             id: string;
             name: string;
+            /** @description No screen shake, flashes or strobing in games */
+            reducedMotion?: boolean;
         };
         ChildGame: {
             gameId: string;
@@ -2657,9 +2730,12 @@ export interface components {
             birthYear?: number;
             /** @description #rrggbb */
             color?: string;
+            colorblindMode?: boolean;
             /** @enum {string} */
             grade?: "" | "JK" | "SK" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
+            highContrast?: boolean;
             name: string;
+            reducedMotion?: boolean;
         };
         ChildListOutputBody: {
             /**
@@ -2681,9 +2757,12 @@ export interface components {
             birthYear?: number;
             /** @description #rrggbb */
             color?: string;
+            colorblindMode?: boolean;
             /** @enum {string} */
             grade?: "" | "JK" | "SK" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
+            highContrast?: boolean;
             name: string;
+            reducedMotion?: boolean;
         };
         Chore: {
             /** @description Weekdays it is on, 1 = Monday ... 7 = Sunday; empty = every day */
@@ -2771,6 +2850,14 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["Command"][] | null;
+        };
+        ContentSchema: {
+            fallbackToArcade: boolean;
+            /** Format: int64 */
+            maxItems: number;
+            /** Format: int64 */
+            minItems: number;
+            supportedTypes: string[] | null;
         };
         DNSDay: {
             /** @description Package name of the app that looked it up; empty when the device could not tell (before Android 10) */
@@ -3445,6 +3532,11 @@ export interface components {
             /** @description Domains to leave out of the report. * matches anything; *.example.com also covers example.com. */
             patterns: string[] | null;
         };
+        HostChrome: {
+            showMute: boolean;
+            showPause: boolean;
+            showSkip: boolean;
+        };
         Info: {
             /**
              * Format: uri
@@ -3670,16 +3762,41 @@ export interface components {
             username: string;
         };
         Manifest: {
+            accessibility?: components["schemas"]["Accessibility"];
+            contentSchema?: components["schemas"]["ContentSchema"];
             curriculumStrands?: string[] | null;
             description?: string;
+            /**
+             * @description Default CANVAS_2D
+             * @enum {string}
+             */
+            graphicsBackend?: "CANVAS_2D" | "WEBGL2" | "DOM";
+            hostChrome?: components["schemas"]["HostChrome"];
             id: string;
+            inputProfile?: string[] | null;
+            /**
+             * Format: double
+             * @description 2.0: the default for the per-child minimum (3 to 600)
+             */
+            minSecondsPerPuzzle?: number;
             name: string;
+            /**
+             * @description Default LANDSCAPE
+             * @enum {string}
+             */
+            orientation?: "LANDSCAPE" | "PORTRAIT" | "ANY";
+            preloadAssets?: string[] | null;
             seedContract: components["schemas"]["SeedContract"];
             settingsSchema: components["schemas"]["SettingField"][] | null;
             specVersion: string;
             supportedGrades: string[] | null;
-            /** @enum {string} */
-            ttsPolicy: "ALLOWED" | "DISABLED_READING_TEST";
+            /** @description BCP 47 tags; default ["en"] */
+            supportedLocales?: string[] | null;
+            /**
+             * @description 2.0: ALLOWED, HOST_MANAGED or DISABLED (default ALLOWED); 1.x: ALLOWED or DISABLED_READING_TEST
+             * @enum {string}
+             */
+            ttsPolicy: "ALLOWED" | "DISABLED_READING_TEST" | "HOST_MANAGED" | "DISABLED";
             version: string;
             /** @enum {string} */
             viewportPolicy: "SINGLE_SCREEN_LOCKED" | "SCROLLABLE_PASSAGE_G4_PLUS";
@@ -3879,6 +3996,18 @@ export interface components {
             /** @description Signed path to index.html; load it in an iframe with sandbox="allow-scripts" only */
             url: string;
         };
+        SavedState: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/SavedState.json
+             */
+            readonly $schema?: string;
+            /** @description The JSON text the game saved */
+            state: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         Schedule: {
             /**
              * Format: uri
@@ -3951,26 +4080,48 @@ export interface components {
         };
         SeedContract: {
             deterministicInputs?: string[] | null;
-            prng: string;
+            prng?: string;
+            /** @description 1.x */
             replayDescription?: string;
+            /**
+             * @description 2.0: how far the seed fixes the round; 1.x packages are FULL_DETERMINISTIC
+             * @enum {string}
+             */
+            seedMode?: "NONE" | "INITIAL_LAYOUT" | "FULL_DETERMINISTIC";
+            /** @description 2.0 */
+            telemetryDescription?: string;
+            /** @description 2.0: keys the game reports in submitAnswer */
+            telemetryKeys?: string[] | null;
         };
         Session: {
             /** Format: int64 */
             awardedSeconds: number;
             childId: string;
             readonly deviceId?: string;
+            /** Format: int64 */
+            durationMs?: number;
             gameId: string;
             grade: string;
             /** @description Made by the tablet; uploading the same id again is ignored */
             id: string;
+            /** Format: double */
+            maxScore?: number;
             packageHash: string;
             passed: boolean;
             /** Format: date-time */
             playedAt: string;
             replayStateJson: string;
+            /** Format: double */
+            score?: number;
             /** @description Full 64-bit seed as an unsigned decimal string */
             seed: string;
             settings: {
+                [key: string]: unknown;
+            };
+            /** Format: int64 */
+            stars?: number;
+            /** @description The game's telemetryKeys values */
+            telemetry?: {
                 [key: string]: unknown;
             };
             version: string;
@@ -4858,6 +5009,74 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Device-upload-custom-game-sessionsResponse"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-get-custom-game-state": {
+        parameters: {
+            query: {
+                child: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedState"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-put-custom-game-state": {
+        parameters: {
+            query: {
+                child: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedState"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -5916,6 +6135,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Child"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "reset-child-custom-game-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

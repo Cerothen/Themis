@@ -50,6 +50,10 @@ type Child struct {
 	CredentialKind string `json:"credentialKind,omitempty" enum:"none,pin,password" readOnly:"true"`
 	// Avatar is the profile picture's hash, to tell when it changed; empty when there is none.
 	Avatar string `json:"avatar,omitempty" readOnly:"true" doc:"Profile picture hash; GET /children/{id}/avatar serves it"`
+	// Accessibility preferences, passed to games (custom game spec 2.0 accessibilityPrefs).
+	ReducedMotion  bool `json:"reducedMotion,omitempty" required:"false" doc:"No screen shake, flashes or strobing in games"`
+	ColorblindMode bool `json:"colorblindMode,omitempty" required:"false" doc:"Games pair colours with shapes, icons or labels"`
+	HighContrast   bool `json:"highContrast,omitempty" required:"false"`
 }
 
 // Window is one recurring time window of a schedule.
@@ -150,7 +154,8 @@ func affected(res sql.Result, err error) error {
 // --- Children ------------------------------------------------------------------------------
 
 func (s *Service) Children(ctx context.Context) ([]Child, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT c.id, c.name, c.grade, c.birth_year, c.color, c.created_at, coalesce(k.kind, 'none'), coalesce(a.sha256, '')
+	rows, err := s.DB.QueryContext(ctx, `SELECT c.id, c.name, c.grade, c.birth_year, c.color, c.created_at, coalesce(k.kind, 'none'), coalesce(a.sha256, ''),
+		c.reduced_motion, c.colorblind_mode, c.high_contrast
 		FROM child c LEFT JOIN child_credential k ON k.child_id = c.id LEFT JOIN child_avatar a ON a.child_id = c.id ORDER BY c.name, c.id`)
 	if err != nil {
 		return nil, err
@@ -160,7 +165,7 @@ func (s *Service) Children(ctx context.Context) ([]Child, error) {
 	for rows.Next() {
 		var c Child
 		var by sql.NullInt64
-		if err := rows.Scan(&c.ID, &c.Name, &c.Grade, &by, &c.Color, &c.CreatedAt, &c.CredentialKind, &c.Avatar); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.Grade, &by, &c.Color, &c.CreatedAt, &c.CredentialKind, &c.Avatar, &c.ReducedMotion, &c.ColorblindMode, &c.HighContrast); err != nil {
 			return nil, err
 		}
 		if by.Valid {
@@ -188,10 +193,12 @@ func (s *Service) Child(ctx context.Context, id string) (*Child, error) {
 func (s *Service) SaveChild(ctx context.Context, c *Child) error {
 	if c.ID == "" {
 		c.ID = ids.New()
-		if _, err := s.DB.ExecContext(ctx, `INSERT INTO child (id, name, grade, birth_year, color) VALUES (?, ?, ?, ?, ?)`, c.ID, c.Name, c.Grade, c.BirthYear, c.Color); err != nil {
+		if _, err := s.DB.ExecContext(ctx, `INSERT INTO child (id, name, grade, birth_year, color, reduced_motion, colorblind_mode, high_contrast) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			c.ID, c.Name, c.Grade, c.BirthYear, c.Color, c.ReducedMotion, c.ColorblindMode, c.HighContrast); err != nil {
 			return err
 		}
-	} else if err := affected(s.DB.ExecContext(ctx, `UPDATE child SET name = ?, grade = ?, birth_year = ?, color = ? WHERE id = ?`, c.Name, c.Grade, c.BirthYear, c.Color, c.ID)); err != nil {
+	} else if err := affected(s.DB.ExecContext(ctx, `UPDATE child SET name = ?, grade = ?, birth_year = ?, color = ?, reduced_motion = ?, colorblind_mode = ?, high_contrast = ? WHERE id = ?`,
+		c.Name, c.Grade, c.BirthYear, c.Color, c.ReducedMotion, c.ColorblindMode, c.HighContrast, c.ID)); err != nil {
 		return err
 	}
 	return s.bump(ctx)

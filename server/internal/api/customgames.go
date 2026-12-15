@@ -63,7 +63,8 @@ func (s *Server) registerCustomGames(a huma.API) {
 		})
 
 	huma.Register(a, secured(huma.Operation{OperationID: "upload-custom-game", Method: http.MethodPost, Path: "/api/v1/custom-games",
-		Summary: "Upload a custom game package (.tar)", Description: "Raw .tar body with manifest.json and index.html at the top or in one folder. " +
+		Summary: "Upload a custom game package (.tar)", Description: "Raw .tar body (or a .zip holding one .tar; the hash is the .tar's) with manifest.json and index.html at the top or in one folder. " +
+			"Spec 1.x and 2.0 manifests are read; 2.0 packages must also refer to their files with relative, exact-case paths. " +
 			"Uploading the same id and version again with other bytes is refused (409): raise the version.",
 		Tags: tags, DefaultStatus: http.StatusCreated, MaxBodyBytes: games.MaxPackage}, auth.RoleAdmin),
 		func(ctx context.Context, in *struct {
@@ -222,5 +223,49 @@ func (s *Server) registerCustomGames(a huma.API) {
 			}{}
 			out.Body.Stored = n
 			return out, err
+		})
+
+	type stateQuery struct {
+		ID    string `path:"id" maxLength:"64"`
+		Child string `query:"child" required:"true" maxLength:"64"`
+	}
+	huma.Register(a, deviceOp(huma.Operation{OperationID: "device-get-custom-game-state", Method: http.MethodGet, Path: "/api/device/v1/custom-games/{id}/state",
+		Summary: "A child's saved state for a game", Description: "Spec 2.0 saveState, shared by the child's devices; 404 when there is none."}),
+		func(ctx context.Context, in *stateQuery) (*struct{ Body games.SavedState }, error) {
+			if _, err := requireDevice(ctx); err != nil {
+				return nil, err
+			}
+			st, err := g.State(ctx, in.Child, in.ID)
+			if err != nil {
+				return nil, gamesErr(err)
+			}
+			return &struct{ Body games.SavedState }{*st}, nil
+		})
+	huma.Register(a, deviceOp(huma.Operation{OperationID: "device-put-custom-game-state", Method: http.MethodPut, Path: "/api/device/v1/custom-games/{id}/state",
+		Summary: "Save a child's state for a game", Description: "Kept unless a newer save (by updatedAt) is already stored.", DefaultStatus: http.StatusNoContent}),
+		func(ctx context.Context, in *struct {
+			ID    string `path:"id" maxLength:"64"`
+			Child string `query:"child" required:"true" maxLength:"64"`
+			Body  games.SavedState
+		}) (*struct{}, error) {
+			dev, err := requireDevice(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return nil, gamesErr(g.SetState(ctx, dev, in.Child, in.ID, in.Body))
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "reset-child-custom-game-state", Method: http.MethodDelete, Path: "/api/v1/children/{child}/custom-games/{id}/state",
+		Summary: "Forget a child's saved progress in a game", Tags: tags, DefaultStatus: http.StatusNoContent}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct {
+			Child string `path:"child" maxLength:"64"`
+			ID    string `path:"id" maxLength:"64"`
+		}) (*struct{}, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if err := s.requireChild(ctx, in.Child); err != nil {
+				return nil, err
+			}
+			return nil, g.ResetState(ctx, in.Child, in.ID)
 		})
 }

@@ -256,6 +256,21 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         call("POST", "/events", json.encodeToString(Events.serializer(), Events(entries, attempts, usage, web, dns, temp, calls, overuse)), auth = true)
     }
 
+    @Serializable
+    data class GameState(val state: String, val updatedAt: String)
+
+    /** A child's saved state for a custom game (spec 2.0 saveState), or null when there is none. */
+    suspend fun gameState(gameId: String, childId: String): GameState? = try {
+        json.decodeFromString(GameState.serializer(), call("GET", "/custom-games/${enc(gameId)}/state?child=${enc(childId)}", null, auth = true))
+    } catch (e: HttpException) {
+        if (e.code == 404) null else throw e
+    }
+
+    suspend fun putGameState(gameId: String, childId: String, s: GameState) {
+        call("PUT", "/custom-games/${enc(gameId)}/state?child=${enc(childId)}", json.encodeToString(GameState.serializer(), s), auth = true)
+    }
+
+
     /** The children's time from their other devices; limits and the bank are shared. */
     suspend fun sharedTime(): io.github.cerothen.themis.domain.SharedTime? = try {
         io.github.cerothen.themis.domain.SharedTime.fromJson(call("GET", "/shared-time", null, auth = true))

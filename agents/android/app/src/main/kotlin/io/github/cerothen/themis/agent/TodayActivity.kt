@@ -113,6 +113,7 @@ class TodayActivity : ComponentActivity() {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (canEarn) Button(onClick = { startActivity(EarningActivity.intent(this@TodayActivity)) }) { Text("Earn time") }
+            if (ArcadeActivity.available(this@TodayActivity)) OutlinedButton(onClick = { startActivity(ArcadeActivity.intent(this@TodayActivity)) }) { Text("Games") }
             if (ChoresActivity.dueToday(app, app.enforcer.childId()).isNotEmpty()) {
                 Button(onClick = { startActivity(ChoresActivity.intent(this@TodayActivity)) }) { Text("Chores") }
             }

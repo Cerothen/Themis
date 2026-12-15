@@ -7,4 +7,5 @@
 | [guide/everyday-use.md](guide/everyday-use.md) | Children, schedules, earning time, the time bank, temporary windows, calls, reports, remote actions |
 | [guide/alpha-notes.md](guide/alpha-notes.md) | What is not tested yet and known limits of this alpha |
 | [spec/](spec/README.md) | The design spec the code follows (for contributors) |
+| [guide/custom-games.md](guide/custom-games.md) | Writing a custom game package (spec 2.0 as Themis runs it) |
 | [examples/custom-game/](examples/custom-game/) | An example custom earning game package |

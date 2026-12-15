@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/base64"
 	"errors"
 	"mime"
@@ -27,6 +28,13 @@ const ReplayTTL = time.Hour
 
 // hostScript is the file name of the bridge injected into index.html for replays.
 const hostScript = "__themis_host.js"
+
+// replayBridge is shared/games/host.js (copied here by go generate; a test checks the copy):
+// window.MDMBridge for the game, posting to the console, and the console's commands for the game.
+//
+//go:generate cp ../../../shared/games/host.js host.js
+//go:embed host.js
+var replayBridge string
 
 func loadKey(p string) ([]byte, error) {
 	b, err := os.ReadFile(p)
@@ -137,35 +145,3 @@ func (s *Store) ServeReplay(w http.ResponseWriter, r *http.Request, origin strin
 	}
 	_, _ = w.Write(bytes.Clone(b))
 }
-
-// replayBridge gives a replayed game the MDMBridge it expects, forwarding to the console with postMessage,
-// and starts the game when the console sends its config.
-const replayBridge = `(function () {
-  'use strict';
-  function post(m) { m.source = 'themis-game'; parent.postMessage(m, '*'); }
-  window.MDMBridge = {
-    onReady: function () { post({ type: 'ready' }); },
-    speak: function (text) {
-      text = String(text);
-      try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch (e) {}
-      post({ type: 'speak', text: text });
-    },
-    submitAnswer: function (passed, replayStateJson) { post({ type: 'submit', passed: !!passed, replayStateJson: String(replayStateJson || '') }); },
-    requestSkip: function () { post({ type: 'skip' }); }
-  };
-  var started = false;
-  window.addEventListener('message', function (e) {
-    if (e.source !== parent || !e.data || e.data.type !== 'themis-init' || started) return;
-    started = true;
-    var tries = 0;
-    (function go() {
-      if (window.MDM && typeof window.MDM.init === 'function') {
-        try { window.MDM.init(e.data.config); } catch (err) { post({ type: 'error', message: String(err) }); }
-      } else if (++tries < 100) setTimeout(go, 50);
-      else post({ type: 'error', message: 'The game never defined window.MDM.init' });
-    })();
-  });
-  window.addEventListener('error', function (e) { post({ type: 'error', message: String(e.message) }); });
-  post({ type: 'loaded' });
-})();
-`

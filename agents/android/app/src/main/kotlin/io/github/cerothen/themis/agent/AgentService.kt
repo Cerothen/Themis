@@ -143,7 +143,9 @@ class AgentService : Service() {
         var policy = e.policy()
         if (e.bankStep(policy)) policy = e.policy()
         offerBank(policy)
-        val fg = if (screenOn) e.foregroundPackage() else null
+        // An arcade game runs inside this app but uses screen time: count it as its own "app".
+        val arcade = ArcadeActivity.playing?.let(ArcadeActivity::packageOf)
+        val fg = if (!screenOn) null else e.foregroundPackage().let { p -> if (arcade != null && (p == null || p == packageName)) arcade else p }
         val verdict = fg?.let { policy?.verdict(it) }
         val counted = verdict is io.github.cerothen.themis.domain.Verdict.Allow && verdict.counted
         meter.observe(SystemClock.elapsedRealtime(), counted, policy?.occurrence?.ref, screenOn)
@@ -221,6 +223,7 @@ class AgentService : Service() {
             SyncStatus.step("Upload time, usage and history") { uploadLedger(); lastQuickUpload = SystemClock.elapsedRealtime() }
             SyncStatus.step("Time from other devices") { syncShared() }
             SyncStatus.step("Upload custom game sessions") { uploadCustomSessions() }
+            SyncStatus.step("Saved game progress") { GameStates.uploadPending(this, app.client) }
             SyncStatus.step("Installed apps") { reportApps() }
             location.start()
             SyncStatus.step("Location") { location.flush() }

@@ -19,8 +19,20 @@ data class CustomPackage(
     @SerialName("supported_grades") val supportedGrades: List<String> = emptyList(),
     @SerialName("tts_policy") val ttsPolicy: String = "ALLOWED",
     @SerialName("viewport_policy") val viewportPolicy: String = "SINGLE_SCREEN_LOCKED",
+    @SerialName("spec_version") val specVersion: String = "1.0",
+    /** LANDSCAPE, PORTRAIT or ANY. */
+    val orientation: String = "ANY",
+    /** NONE, INITIAL_LAYOUT or FULL_DETERMINISTIC: how exactly a replay shows the round. */
+    @SerialName("seed_mode") val seedMode: String = "FULL_DETERMINISTIC",
+    val locales: List<String> = listOf("en"),
+    @SerialName("show_skip") val showSkip: Boolean = true,
+    @SerialName("show_mute") val showMute: Boolean = false,
+    @SerialName("show_pause") val showPause: Boolean = false,
+    @SerialName("requires_audio") val requiresAudio: Boolean = false,
+    /** A game with no learning goal: played during screen time, never earns time. */
+    val arcade: Boolean = false,
 ) {
-    val ttsAllowed get() = ttsPolicy != "DISABLED_READING_TEST"
+    val ttsAllowed get() = ttsPolicy != "DISABLED_READING_TEST" && ttsPolicy != "DISABLED"
 
     /** Whether the package supports a child's grade (the bundle uses "JK", "SK", "1".."8"; packages "JK", "SK", "G1".."G8"). */
     fun supports(grade: String): Boolean = packageGrade(grade) in supportedGrades
@@ -55,6 +67,12 @@ data class CustomSession(
     val passed: Boolean,
     val awardedSeconds: Long,
     val playedAt: String,
+    // Spec 2.0 graded result, as the game reported it; never used for the reward.
+    val score: Double? = null,
+    val maxScore: Double? = null,
+    val stars: Int? = null,
+    val durationMs: Long? = null,
+    val telemetry: JsonObject? = null,
 )
 
 /**
@@ -185,5 +203,92 @@ object TarPackage {
             n += r
         }
         return true
+    }
+}
+
+/** A game's graded result (spec 2.0 submitAnswer resultObj). Only reported; the host decides the reward. */
+data class CustomResult(
+    val score: Double? = null,
+    val maxScore: Double? = null,
+    val stars: Int? = null,
+    val durationMs: Long? = null,
+    val telemetry: JsonObject? = null,
+) {
+    companion object {
+        private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+        /** Reads what a game passed to submitAnswer: a JSON object (or text holding one); anything else gives an empty result. */
+        fun parse(text: String): CustomResult {
+            val o = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return CustomResult()
+            fun num(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { !it.isString }?.content?.toDoubleOrNull()?.takeIf { it.isFinite() }
+            return CustomResult(
+                score = num("score"),
+                maxScore = num("maxScore"),
+                stars = num("stars")?.toInt()?.takeIf { it in 0..5 },
+                durationMs = num("durationMs")?.toLong()?.takeIf { it >= 0 },
+                telemetry = (o["telemetry"] as? JsonObject)?.takeIf { it.toString().length <= 16384 },
+            )
+        }
+    }
+}
+
+/** What a child's settings pass to games (spec 2.0 accessibilityPrefs). */
+@Serializable
+data class GameAccessibility(
+    @SerialName("reduced_motion") val reducedMotion: Boolean = false,
+    @SerialName("colorblind_mode") val colorblindMode: Boolean = false,
+    @SerialName("high_contrast") val highContrast: Boolean = false,
+)
+
+/** Safe-area insets in CSS pixels. */
+data class Insets(val top: Int = 0, val bottom: Int = 0, val left: Int = 0, val right: Int = 0)
+
+/** Builds the config passed to window.MDM.init: spec 2.0 fields plus the 1.x ones, so both kinds of package read it. */
+object CustomConfig {
+    fun build(
+        seed: String,
+        grade: String,
+        settings: JsonObject,
+        locale: String,
+        widthDp: Int,
+        heightDp: Int,
+        savedState: JsonObject = JsonObject(emptyMap()),
+        accessibility: GameAccessibility = GameAccessibility(),
+        insets: Insets = Insets(),
+        replayMode: Boolean = false,
+    ): JsonObject = kotlinx.serialization.json.buildJsonObject {
+        put("seed", kotlinx.serialization.json.JsonPrimitive(seed))
+        put("grade", kotlinx.serialization.json.JsonPrimitive(grade))
+        put("locale", kotlinx.serialization.json.JsonPrimitive(locale))
+        put("levelIndex", kotlinx.serialization.json.JsonPrimitive(0))
+        put("settings", settings)
+        put("contentPayload", kotlinx.serialization.json.JsonArray(emptyList()))
+        put("savedState", savedState)
+        put("accessibilityPrefs", kotlinx.serialization.json.buildJsonObject {
+            put("reducedMotion", kotlinx.serialization.json.JsonPrimitive(accessibility.reducedMotion))
+            put("colorblindMode", kotlinx.serialization.json.JsonPrimitive(accessibility.colorblindMode))
+            put("highContrast", kotlinx.serialization.json.JsonPrimitive(accessibility.highContrast))
+        })
+        put("safeAreaInsets", kotlinx.serialization.json.buildJsonObject {
+            put("top", kotlinx.serialization.json.JsonPrimitive(insets.top))
+            put("bottom", kotlinx.serialization.json.JsonPrimitive(insets.bottom))
+            put("left", kotlinx.serialization.json.JsonPrimitive(insets.left))
+            put("right", kotlinx.serialization.json.JsonPrimitive(insets.right))
+        })
+        put("replayMode", kotlinx.serialization.json.JsonPrimitive(replayMode))
+        put("replayState", kotlinx.serialization.json.JsonNull) // 1.x
+        put("viewport", kotlinx.serialization.json.buildJsonObject { // 1.x
+            put("width", kotlinx.serialization.json.JsonPrimitive(widthDp))
+            put("height", kotlinx.serialization.json.JsonPrimitive(heightDp))
+        })
+    }
+
+    /** The first of the package's locales that matches the device language, else the package's first. */
+    fun locale(deviceTag: String, supported: List<String>): String {
+        val lang = deviceTag.substringBefore('-').lowercase()
+        return supported.firstOrNull { it.equals(deviceTag, ignoreCase = true) }
+            ?.let { deviceTag }
+            ?: supported.firstOrNull { it.substringBefore('-').lowercase() == lang }?.let { deviceTag }
+            ?: supported.firstOrNull() ?: "en"
     }
 }

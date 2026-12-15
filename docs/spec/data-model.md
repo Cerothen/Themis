@@ -10,7 +10,7 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `guardian_child` | guardian_id (cascade), child_id (cascade) | Which children a non-admin looks after; they see only those |
 | `guardian_identity` | guardian_id, provider (`builtin`/`oidc`/`forward`), subject, password_hash, totp_secret | One guardian, many identities |
 | `passkey` | guardian_id, credential_id, public_key | WebAuthn |
-| `child` | id, name, grade (JK..8), birth_year, color | Limits belong here. `color` is `#rrggbb` or empty (automatic) |
+| `child` | id, name, grade (JK..8), birth_year, color, reduced_motion, colorblind_mode, high_contrast (passed to games) | Limits belong here. `color` is `#rrggbb` or empty (automatic) |
 | `child_credential` | child_id, kind (`none`/`pin`/`password`), secret_hash | Used when a device asks who is using it |
 
 ## Devices
@@ -54,7 +54,8 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `child_avatar` | child_id (PK, cascade), png, sha256, updated_at | 256 x 256 PNG; the hash goes in the child record and the rules bundle |
 | `custom_game`, `custom_game_version` | id; (game_id, version) PK, package_hash (SHA-256 of the stored .tar), size, unpacked_size, files, manifest_json, uploaded_at, uploaded_by (guardian, set null) | Custom game packages; see custom-games.md |
 | `child_custom_game` | (child_id, game_id) PK, both cascade; weight (deprecated: the weight is now `custom:<id>` in `earning_question_type`), min_seconds 3..600, settings_json | A child's settings per custom game |
-| `custom_game_session` | id PK; child_id (cascade), device_id (set null), (game_id, version) RESTRICT, package_hash, grade, seed (64-bit decimal string), settings_json, replay_state_json, passed, awarded_seconds, played_at | The replay tuple; RESTRICT keeps referenced versions |
+| `custom_game_session` | id PK; child_id (cascade), device_id (set null), (game_id, version) RESTRICT, package_hash, grade, seed (64-bit decimal string), settings_json, replay_state_json, passed, awarded_seconds, played_at; spec 2.0 score, max_score, stars (0..5), duration_ms, telemetry_json | The replay tuple; RESTRICT keeps referenced versions |
+| `custom_game_state` | (child_id, game_id) PK, both cascade; state_json (≤64 KB), updated_at, device_id (set null) | A child's saved game progress, shared by their devices |
 | `device_wake` | device_id (PK, cascade), kind (fcm, unifiedpush), target, p256dh, auth, updated_at, last_ok_at, last_error | One wake target per tablet; deleted when the push service says it is gone |
 | `device_location` | device_id (PK, cascade), lat, lon, accuracy_m, provider, located_at, received_at | Newest fix only, no history; an older fix never replaces a newer one |
 | `game_grade` | (type, grade) PK, enabled, weight (1 to 10), level_shift (−2 to 2) | Grades page; applies to every child in that grade. No row means on, weight 1, no shift |

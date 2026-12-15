@@ -126,7 +126,10 @@ export function EarningEditor({ childId, grade }: { childId?: string; grade?: st
   const customs = useQuery({ queryKey: ['custom-games'], queryFn: () => unwrap(api.GET('/api/v1/custom-games')) }).data?.items ?? [];
   const rows = [
     ...TYPES.map((t) => ({ ...t, custom: false })),
-    ...customs.map((g) => ({ type: 'custom:' + g.id, label: g.name || g.id, hint: 'Uploaded custom game (Children › Custom games)', custom: true })),
+    // Arcade games never earn time, so they are not in the mix.
+    ...customs
+      .filter((g) => !g.versions?.[0]?.manifest.curriculumStrands?.includes('ARCADE_REWARD'))
+      .map((g) => ({ type: 'custom:' + g.id, label: g.name || g.id, hint: 'Uploaded custom game (Children › Custom games)', custom: true })),
   ];
   useEffect(() => {
     setE(null);

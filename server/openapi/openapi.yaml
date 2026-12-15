@@ -29,6 +29,20 @@ components:
         - available
         - path
       type: object
+    Accessibility:
+      additionalProperties: false
+      properties:
+        requiresAudio:
+          type: boolean
+        supportsColorblindMode:
+          type: boolean
+        supportsReducedMotion:
+          type: boolean
+      required:
+        - supportsReducedMotion
+        - supportsColorblindMode
+        - requiresAudio
+      type: object
     AckInputBody:
       additionalProperties: false
       properties:
@@ -426,6 +440,20 @@ components:
         - game_grades
         - custom_games
       type: object
+    BundleAccessibility:
+      additionalProperties: false
+      properties:
+        colorblind_mode:
+          type: boolean
+        high_contrast:
+          type: boolean
+        reduced_motion:
+          type: boolean
+      required:
+        - reduced_motion
+        - colorblind_mode
+        - high_contrast
+      type: object
     BundleAppLimit:
       additionalProperties: false
       properties:
@@ -477,6 +505,9 @@ components:
     BundleChild:
       additionalProperties: false
       properties:
+        accessibility:
+          $ref: "#/components/schemas/BundleAccessibility"
+          description: Passed to games as accessibilityPrefs
         allowed_domains:
           items:
             type: string
@@ -573,6 +604,7 @@ components:
         - custom_games
         - temp_windows
         - calls
+        - accessibility
       type: object
     BundleChildGame:
       additionalProperties: false
@@ -737,11 +769,39 @@ components:
     BundlePackage:
       additionalProperties: false
       properties:
+        arcade:
+          description: "curriculumStrands ARCADE_REWARD: no learning goal"
+          type: boolean
         game_id:
           type: string
+        locales:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         name:
           type: string
+        orientation:
+          description: "LANDSCAPE, PORTRAIT or ANY (1.x: ANY)"
+          type: string
         package_hash:
+          type: string
+        requires_audio:
+          type: boolean
+        seed_mode:
+          description: NONE, INITIAL_LAYOUT or FULL_DETERMINISTIC
+          type: string
+        show_mute:
+          description: The host draws Mute
+          type: boolean
+        show_pause:
+          description: The host draws Pause
+          type: boolean
+        show_skip:
+          description: The host draws Skip
+          type: boolean
+        spec_version:
           type: string
         supported_grades:
           items:
@@ -763,6 +823,15 @@ components:
         - supported_grades
         - tts_policy
         - viewport_policy
+        - spec_version
+        - orientation
+        - seed_mode
+        - locales
+        - show_skip
+        - show_mute
+        - show_pause
+        - requires_audio
+        - arcade
       type: object
     BundleSchedule:
       additionalProperties: false
@@ -1156,6 +1225,9 @@ components:
         color:
           description: "#rrggbb, or empty for an automatic colour"
           type: string
+        colorblindMode:
+          description: Games pair colours with shapes, icons or labels
+          type: boolean
         createdAt:
           format: date-time
           type: string
@@ -1181,12 +1253,17 @@ components:
             - "7"
             - "8"
           type: string
+        highContrast:
+          type: boolean
         id:
           type: string
         name:
           maxLength: 100
           minLength: 1
           type: string
+        reducedMotion:
+          description: No screen shake, flashes or strobing in games
+          type: boolean
       required:
         - id
         - name
@@ -1259,6 +1336,8 @@ components:
           description: "#rrggbb"
           pattern: ^(#[0-9a-fA-F]{6})?$
           type: string
+        colorblindMode:
+          type: boolean
         grade:
           enum:
             - ""
@@ -1273,10 +1352,14 @@ components:
             - "7"
             - "8"
           type: string
+        highContrast:
+          type: boolean
         name:
           maxLength: 100
           minLength: 1
           type: string
+        reducedMotion:
+          type: boolean
       required:
         - name
       type: object
@@ -1318,6 +1401,8 @@ components:
           description: "#rrggbb"
           pattern: ^(#[0-9a-fA-F]{6})?$
           type: string
+        colorblindMode:
+          type: boolean
         grade:
           enum:
             - ""
@@ -1332,10 +1417,14 @@ components:
             - "7"
             - "8"
           type: string
+        highContrast:
+          type: boolean
         name:
           maxLength: 100
           minLength: 1
           type: string
+        reducedMotion:
+          type: boolean
       required:
         - name
       type: object
@@ -1524,6 +1613,29 @@ components:
             - "null"
       required:
         - items
+      type: object
+    ContentSchema:
+      additionalProperties: false
+      properties:
+        fallbackToArcade:
+          type: boolean
+        maxItems:
+          format: int64
+          type: integer
+        minItems:
+          format: int64
+          type: integer
+        supportedTypes:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - supportedTypes
+        - minItems
+        - maxItems
+        - fallbackToArcade
       type: object
     DNSDay:
       additionalProperties: false
@@ -2860,6 +2972,20 @@ components:
       required:
         - patterns
       type: object
+    HostChrome:
+      additionalProperties: false
+      properties:
+        showMute:
+          type: boolean
+        showPause:
+          type: boolean
+        showSkip:
+          type: boolean
+      required:
+        - showSkip
+        - showMute
+        - showPause
+      type: object
     Info:
       additionalProperties: false
       properties:
@@ -3331,6 +3457,10 @@ components:
     Manifest:
       additionalProperties: false
       properties:
+        accessibility:
+          $ref: "#/components/schemas/Accessibility"
+        contentSchema:
+          $ref: "#/components/schemas/ContentSchema"
         curriculumStrands:
           items:
             type: string
@@ -3339,10 +3469,42 @@ components:
             - "null"
         description:
           type: string
+        graphicsBackend:
+          description: Default CANVAS_2D
+          enum:
+            - CANVAS_2D
+            - WEBGL2
+            - DOM
+          type: string
+        hostChrome:
+          $ref: "#/components/schemas/HostChrome"
         id:
           type: string
+        inputProfile:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        minSecondsPerPuzzle:
+          description: "2.0: the default for the per-child minimum (3 to 600)"
+          format: double
+          type: number
         name:
           type: string
+        orientation:
+          description: Default LANDSCAPE
+          enum:
+            - LANDSCAPE
+            - PORTRAIT
+            - ANY
+          type: string
+        preloadAssets:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         seedContract:
           $ref: "#/components/schemas/SeedContract"
         settingsSchema:
@@ -3359,10 +3521,20 @@ components:
           type:
             - array
             - "null"
+        supportedLocales:
+          description: BCP 47 tags; default ["en"]
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         ttsPolicy:
+          description: "2.0: ALLOWED, HOST_MANAGED or DISABLED (default ALLOWED); 1.x: ALLOWED or DISABLED_READING_TEST"
           enum:
             - ALLOWED
             - DISABLED_READING_TEST
+            - HOST_MANAGED
+            - DISABLED
           type: string
         version:
           type: string
@@ -3790,6 +3962,27 @@ components:
         - url
         - expiresAt
       type: object
+    SavedState:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/SavedState.json
+          format: uri
+          readOnly: true
+          type: string
+        state:
+          description: The JSON text the game saved
+          maxLength: 65536
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - state
+        - updatedAt
+      type: object
     Schedule:
       additionalProperties: false
       properties:
@@ -3953,9 +4146,25 @@ components:
         prng:
           type: string
         replayDescription:
+          description: 1.x
           type: string
-      required:
-        - prng
+        seedMode:
+          description: "2.0: how far the seed fixes the round; 1.x packages are FULL_DETERMINISTIC"
+          enum:
+            - NONE
+            - INITIAL_LAYOUT
+            - FULL_DETERMINISTIC
+          type: string
+        telemetryDescription:
+          description: "2.0"
+          type: string
+        telemetryKeys:
+          description: "2.0: keys the game reports in submitAnswer"
+          items:
+            type: string
+          type:
+            - array
+            - "null"
       type: object
     Session:
       additionalProperties: false
@@ -3970,6 +4179,10 @@ components:
         deviceId:
           readOnly: true
           type: string
+        durationMs:
+          format: int64
+          minimum: 0
+          type: integer
         gameId:
           type: string
         grade:
@@ -3979,6 +4192,9 @@ components:
           maxLength: 64
           minLength: 1
           type: string
+        maxScore:
+          format: double
+          type: number
         packageHash:
           type: string
         passed:
@@ -3989,12 +4205,24 @@ components:
         replayStateJson:
           maxLength: 65536
           type: string
+        score:
+          format: double
+          type: number
         seed:
           description: Full 64-bit seed as an unsigned decimal string
           pattern: ^[0-9]{1,20}$
           type: string
         settings:
           additionalProperties: {}
+          type: object
+        stars:
+          format: int64
+          maximum: 5
+          minimum: 0
+          type: integer
+        telemetry:
+          additionalProperties: {}
+          description: The game's telemetryKeys values
           type: object
         version:
           type: string
@@ -5316,6 +5544,79 @@ paths:
       summary: Upload played custom game puzzles
       tags:
         - Device API
+  /api/device/v1/custom-games/{id}/state:
+    get:
+      description: Spec 2.0 saveState, shared by the child's devices; 404 when there is none.
+      operationId: device-get-custom-game-state
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - explode: false
+          in: query
+          name: child
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedState"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: A child's saved state for a game
+      tags:
+        - Device API
+    put:
+      description: Kept unless a newer save (by updatedAt) is already stored.
+      operationId: device-put-custom-game-state
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - explode: false
+          in: query
+          name: child
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedState"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Save a child's state for a game
+      tags:
+        - Device API
   /api/device/v1/custom-games/{id}/versions/{version}/package:
     get:
       operationId: device-download-custom-game
@@ -6202,6 +6503,37 @@ paths:
       summary: Add a child
       tags:
         - Children
+      x-themis-role: admin
+  /api/v1/children/{child}/custom-games/{id}/state:
+    delete:
+      operationId: reset-child-custom-game-state
+      parameters:
+        - in: path
+          name: child
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Forget a child's saved progress in a game
+      tags:
+        - Custom games
       x-themis-role: admin
   /api/v1/children/{id}:
     delete:
@@ -7223,7 +7555,7 @@ paths:
         - Custom games
       x-themis-role: viewer
     post:
-      description: "Raw .tar body with manifest.json and index.html at the top or in one folder. Uploading the same id and version again with other bytes is refused (409): raise the version."
+      description: "Raw .tar body (or a .zip holding one .tar; the hash is the .tar's) with manifest.json and index.html at the top or in one folder. Spec 1.x and 2.0 manifests are read; 2.0 packages must also refer to their files with relative, exact-case paths. Uploading the same id and version again with other bytes is refused (409): raise the version."
       operationId: upload-custom-game
       requestBody:
         content:

@@ -128,6 +128,8 @@ data class ChildRules(
     @SerialName("credential_hash") val credentialHash: String? = null,
     /** Custom games in this child's earning mix (weight above 0). */
     @SerialName("custom_games") val customGames: List<io.github.cerothen.themis.domain.games.ChildCustomGame> = emptyList(),
+    /** Passed to games as accessibilityPrefs. */
+    val accessibility: io.github.cerothen.themis.domain.games.GameAccessibility = io.github.cerothen.themis.domain.games.GameAccessibility(),
 )
 
 /**

@@ -132,6 +132,14 @@
         <activity
             android:name=".GameLabActivity"
             android:exported="false" />
+        <!-- Arcade custom games: played during screen time, never earning it. -->
+        <activity
+            android:name=".ArcadeActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=".arcade" />
+
         <activity
             android:name=".EarningActivity"
             android:excludeFromRecents="true"

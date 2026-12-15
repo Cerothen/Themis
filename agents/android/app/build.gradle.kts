@@ -69,6 +69,8 @@ android {
     }
     // Setup command templates shared with the web UI (shared/guides/device-owner.json).
     sourceSets.getByName("main").assets.directories.add(rootDir.resolve("../../shared/guides").path)
+    // The custom game host script shared with the web console (shared/games/host.js).
+    sourceSets.getByName("main").assets.directories.add(rootDir.resolve("../../shared/games").path)
     buildFeatures {
         compose = true
         resValues = true

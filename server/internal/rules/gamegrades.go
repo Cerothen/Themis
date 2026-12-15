@@ -77,7 +77,8 @@ type customGameInfo struct {
 	grades   []string // as in Grades
 }
 
-// customGames lists uploaded custom games with the name and grades of their newest package.
+// customGames lists uploaded custom games that earn time, with the name and grades of their
+// newest package. Arcade games (ARCADE_REWARD) are left out: they never earn time.
 func (s *Service) customGames(ctx context.Context) ([]customGameInfo, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT v.game_id, v.manifest_json FROM custom_game_version v
 		WHERE v.rowid = (SELECT x.rowid FROM custom_game_version x WHERE x.game_id = v.game_id ORDER BY x.uploaded_at DESC, x.rowid DESC LIMIT 1)
@@ -93,10 +94,14 @@ func (s *Service) customGames(ctx context.Context) ([]customGameInfo, error) {
 			return nil, err
 		}
 		var m struct {
-			Name   string   `json:"name"`
-			Grades []string `json:"supportedGrades"`
+			Name    string   `json:"name"`
+			Grades  []string `json:"supportedGrades"`
+			Strands []string `json:"curriculumStrands"`
 		}
 		_ = json.Unmarshal([]byte(mj), &m)
+		if slices.Contains(m.Strands, "ARCADE_REWARD") {
+			continue
+		}
 		c := customGameInfo{id: id, name: m.Name}
 		for _, g := range m.Grades {
 			c.grades = append(c.grades, strings.TrimPrefix(g, "G")) // package grades are JK, SK, G1..G8

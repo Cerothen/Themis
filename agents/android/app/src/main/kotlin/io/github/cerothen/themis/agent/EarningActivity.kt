@@ -55,6 +55,8 @@ import io.github.cerothen.themis.domain.games.CustomSession
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import java.security.SecureRandom
 import java.time.Instant
 
@@ -73,6 +75,9 @@ class EarningActivity : ComponentActivity() {
     private class CustomRound(val pkg: CustomPackage, val game: ChildCustomGame, val grade: String, val seed: String, val config: String) {
         var loadedAt: Instant = Instant.now()
         var done = false
+        val pane = GamePaneState()
+        val controller = GameController()
+        fun again() = CustomRound(pkg, game, grade, seed, config)
     }
     private var typed by mutableStateOf("")
     private var feedback by mutableStateOf<Pair<Boolean, String>?>(null)
@@ -108,7 +113,14 @@ class EarningActivity : ComponentActivity() {
         }
         refresh()
         if (closedReason == null) nextQuestion()
+        // Saved game progress is the child's on every device: fetch newer saves, send unsent ones.
+        app.enforcer.policy()?.child?.let { c ->
+            val games = c.customGames.map { it.gameId }
+            if (games.isNotEmpty()) lifecycleScope.launch { runCatching { GameStates.sync(this@EarningActivity, app.client, c.id, games) } }
+        }
         setContent {
+            // Spec 2.0 games say which way the screen must face.
+            androidx.compose.runtime.LaunchedEffect(custom?.pkg) { requestedOrientation = custom?.let { orientationOf(it.pkg) } ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize()) {
@@ -143,6 +155,12 @@ class EarningActivity : ComponentActivity() {
         super.onPause()
         // Leaving mid-question voids it, so answers can't be looked up elsewhere.
         if (feedback == null) leftScreen = true
+        custom?.controller?.pause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        custom?.takeIf { !it.pane.paused }?.controller?.resume()
     }
 
     /** Reads the current window, the cap and the skip budget. */
@@ -232,19 +250,21 @@ class EarningActivity : ComponentActivity() {
         val seed = java.lang.Long.toUnsignedString(seedValue)
         val pg = CustomPackage.packageGrade(grade)
         val dm = resources.displayMetrics
-        val config = buildJsonObject {
-            put("seed", seed)
-            put("grade", pg)
-            put("settings", game.settings)
-            put("replayMode", false)
-            put("replayState", JsonNull)
-            put("viewport", buildJsonObject { put("width", (dm.widthPixels / dm.density).toInt()); put("height", (dm.heightPixels / dm.density).toInt()) })
-        }
+        val child = app.enforcer.policy()?.child
+        val config = io.github.cerothen.themis.domain.games.CustomConfig.build(
+            seed = seed, grade = pg, settings = game.settings,
+            locale = io.github.cerothen.themis.domain.games.CustomConfig.locale(java.util.Locale.getDefault().toLanguageTag(), pkg.locales),
+            widthDp = (dm.widthPixels / dm.density).toInt(), heightDp = (dm.heightPixels / dm.density).toInt(),
+            savedState = child?.let { GameStates.get(this, it.id, pkg.gameId) } ?: kotlinx.serialization.json.JsonObject(emptyMap()),
+            accessibility = child?.accessibility ?: io.github.cerothen.themis.domain.games.GameAccessibility(),
+            insets = safeInsets(),
+        )
         return CustomRound(pkg, game, pg, seed, config.toString())
     }
 
     /** The game reported a finished puzzle. The reward follows the child's settings, never the game. */
     private fun customSubmit(round: CustomRound, passed: Boolean, state: String) {
+        val graded = io.github.cerothen.themis.domain.games.CustomResult.parse(state)
         if (round.done || custom !== round) return
         round.done = true
         if (lab != null) {
@@ -267,6 +287,7 @@ class EarningActivity : ComponentActivity() {
                     id = java.util.UUID.randomUUID().toString(), childId = child, gameId = round.pkg.gameId, version = round.pkg.version,
                     packageHash = round.pkg.packageHash, grade = round.grade, seed = round.seed, settings = round.game.settings,
                     replayStateJson = state, passed = passed, awardedSeconds = credit, playedAt = now.toString(),
+                    score = graded.score, maxScore = graded.maxScore, stars = graded.stars, durationMs = graded.durationMs, telemetry = graded.telemetry,
                 ),
             )
         }
@@ -326,7 +347,7 @@ class EarningActivity : ComponentActivity() {
         feedback = null
         leftScreen = false
         shownAt = Instant.now()
-        custom?.let { c -> custom = CustomRound(c.pkg, c.game, c.grade, c.seed, c.config) }
+        custom?.let { c -> custom = c.again() }
         question?.let { speak() }
     }
 
@@ -484,23 +505,36 @@ class EarningActivity : ComponentActivity() {
 
     @Composable
     private fun androidx.compose.foundation.layout.ColumnScope.CustomScreen(round: CustomRound) {
-        var loading by remember(round) { mutableStateOf(true) }
         val fb = feedback
         Text(round.pkg.name, fontSize = 22.sp, textAlign = TextAlign.Center)
         if (fb == null) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val bridge = remember(round) {
-                    GameBridge(
-                        ready = { if (loading) { loading = false; round.loadedAt = Instant.now() } },
-                        say = { t -> if (round.pkg.ttsAllowed && readAloud) tts.read(t) },
-                        submit = { passed, state -> customSubmit(round, passed, state) },
-                        skip = { skip() },
-                    )
-                }
-                CustomGameView(round.pkg, round.config, bridge, Modifier.fillMaxSize())
-                if (loading) androidx.compose.material3.CircularProgressIndicator()
+            val bridge = remember(round) {
+                GameBridge(object : GameHost {
+                    override fun ready() { if (round.pane.loading) { round.pane.loading = false; round.loadedAt = Instant.now() } }
+                    override fun speak(text: String) { if (round.pkg.ttsAllowed && readAloud) tts.read(text) }
+                    override fun submit(passed: Boolean, result: String) = customSubmit(round, passed, result)
+                    override fun skip() = this@EarningActivity.skip()
+                    override fun save(state: String) {
+                        val child = app.enforcer.childId() ?: return
+                        if (lab != null) return
+                        GameStates.save(this@EarningActivity, child, round.pkg.gameId, state)
+                        lifecycleScope.launch { runCatching { GameStates.uploadPending(this@EarningActivity, app.client) } }
+                    }
+                    override fun haptic(style: String) = gameHaptic(style)
+                    override fun error(message: String, fatal: Boolean) {
+                        android.util.Log.w("CustomGame", "${round.pkg.gameId}: $message")
+                        if (fatal && !round.done) round.pane.failed = message
+                    }
+                })
             }
-            TextButton(onClick = { skip() }, enabled = skipsLeft > 0) {
+            CustomGamePane(
+                round.pkg, round.config, bridge, round.controller, round.pane,
+                onRetry = { custom = round.again() },
+                // A broken game costs no skip.
+                onSkip = { nextQuestion() },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+            if (round.pkg.showSkip) TextButton(onClick = { skip() }, enabled = skipsLeft > 0) {
                 Text(if (skipsLeft > 0) "Skip ($skipsLeft left)" else "No skips left for now")
             }
         } else {

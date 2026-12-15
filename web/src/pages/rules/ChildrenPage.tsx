@@ -17,6 +17,7 @@ import {
   Select,
   Stack,
   Tabs,
+  Switch,
   Text,
   TextInput,
 } from '@mantine/core';
@@ -47,6 +48,7 @@ function ChildForm({ child, onDone, inline }: { child: Child | 'new' | null; onD
   const [color, setColor] = useState('');
   const [credKind, setCredKind] = useState('none');
   const [secret, setSecret] = useState('');
+  const [a11y, setA11y] = useState({ reducedMotion: false, colorblindMode: false, highContrast: false });
   useEffect(() => {
     const c = child && child !== 'new' ? child : null;
     setName(c?.name ?? '');
@@ -55,6 +57,7 @@ function ChildForm({ child, onDone, inline }: { child: Child | 'new' | null; onD
     setColor(c?.color ?? '');
     setCredKind(c?.credentialKind ?? 'none');
     setSecret('');
+    setA11y({ reducedMotion: !!c?.reducedMotion, colorblindMode: !!c?.colorblindMode, highContrast: !!c?.highContrast });
   }, [child]);
   const prevKind = child && child !== 'new' ? (child.credentialKind ?? 'none') : 'none';
   const credChanged = credKind !== prevKind || secret !== '';
@@ -65,6 +68,7 @@ function ChildForm({ child, onDone, inline }: { child: Child | 'new' | null; onD
       grade: grade as Child['grade'],
       birthYear: birthYear === '' ? undefined : birthYear,
       color,
+      ...a11y,
     };
     try {
       const saved =
@@ -118,6 +122,25 @@ function ChildForm({ child, onDone, inline }: { child: Child | 'new' | null; onD
         onChange={setColor}
       />
       <NumberInput label="Birth year (optional)" min={1990} max={2100} value={birthYear} onChange={(v) => setBirthYear(v === '' ? '' : Number(v))} />
+      <Stack gap={4}>
+        <Text size="sm" fw={500}>
+          Accessibility in games
+        </Text>
+        <Text size="xs" c="dimmed">
+          Passed to custom games that support it.
+        </Text>
+        <Switch
+          label="Reduced motion (no shaking, flashing or strobing)"
+          checked={a11y.reducedMotion}
+          onChange={(e) => setA11y({ ...a11y, reducedMotion: e.currentTarget.checked })}
+        />
+        <Switch
+          label="Colourblind mode (colours paired with shapes or labels)"
+          checked={a11y.colorblindMode}
+          onChange={(e) => setA11y({ ...a11y, colorblindMode: e.currentTarget.checked })}
+        />
+        <Switch label="High contrast" checked={a11y.highContrast} onChange={(e) => setA11y({ ...a11y, highContrast: e.currentTarget.checked })} />
+      </Stack>
       <Select
         label="On shared tablets, enters"
         description="Used when a tablet asks who is using it"

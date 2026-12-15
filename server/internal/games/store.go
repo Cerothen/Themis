@@ -139,6 +139,15 @@ func Unpack(b []byte) (*Manifest, []file, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	if m.V2() {
+		// 2.0 makes path hygiene a rule; 1.x packages keep loading as before.
+		if err := checkRefs(files); err != nil {
+			return nil, nil, err
+		}
+		if err := checkPreload(m, files); err != nil {
+			return nil, nil, err
+		}
+	}
 	return m, files, nil
 }
 
@@ -213,6 +222,10 @@ func (s *Store) unpackedDir(id, version string) string {
 
 // Add checks and stores an uploaded package. The same bytes uploaded again are accepted as is.
 func (s *Store) Add(ctx context.Context, b []byte, guardianID string) (*Version, error) {
+	b, err := FromZip(b)
+	if err != nil {
+		return nil, err
+	}
 	m, files, err := Unpack(b)
 	if err != nil {
 		return nil, err

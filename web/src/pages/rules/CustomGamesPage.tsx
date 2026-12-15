@@ -1,4 +1,4 @@
-import { Badge, Button, FileButton, Group, Modal, Select, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core';
+import { Badge, Button, FileButton, Group, Modal, Select, Stack, Switch, Table, Text, TextInput, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -26,11 +26,14 @@ function TryModal({ v, onClose }: { v: Version | null; onClose: () => void }) {
   const [grade, setGrade] = useState('');
   const [seed, setSeed] = useState(randomSeed);
   const [settings, setSettings] = useState<GameSettings>({});
+  const [locale, setLocale] = useState('en');
+  const [a11y, setA11y] = useState({ reducedMotion: false, colorblindMode: false, highContrast: false });
   const [run, setRun] = useState<ReplayConfig | null>(null);
   useEffect(() => {
     if (!v) return;
     setGrade(v.manifest.supportedGrades?.[0] ?? '');
     setSettings(withDefaults(v.manifest.settingsSchema ?? [], null));
+    setLocale(v.manifest.supportedLocales?.[0] ?? 'en');
     setRun(null);
   }, [v]);
   if (!v) return null;
@@ -50,8 +53,42 @@ function TryModal({ v, onClose }: { v: Version | null; onClose: () => void }) {
           <Button variant="default" onClick={() => setSeed(randomSeed())}>
             New seed
           </Button>
-          <Button onClick={() => setRun({ seed, grade, settings, replayMode: false, replayState: null })}>Play</Button>
+          {(v.manifest.supportedLocales ?? []).length > 1 && (
+            <Select
+              label="Language"
+              data={v.manifest.supportedLocales ?? []}
+              value={locale}
+              onChange={(l) => l && setLocale(l)}
+              allowDeselect={false}
+              w={100}
+            />
+          )}
+          <Button onClick={() => setRun({ seed, grade, settings, replayMode: false, replayState: null, locale, accessibilityPrefs: a11y })}>
+            Play
+          </Button>
         </Group>
+        {v.manifest.specVersion?.startsWith('2.') && (
+          <Group gap="md">
+            <Switch
+              size="xs"
+              label="Reduced motion"
+              checked={a11y.reducedMotion}
+              onChange={(e) => setA11y({ ...a11y, reducedMotion: e.currentTarget.checked })}
+            />
+            <Switch
+              size="xs"
+              label="Colourblind mode"
+              checked={a11y.colorblindMode}
+              onChange={(e) => setA11y({ ...a11y, colorblindMode: e.currentTarget.checked })}
+            />
+            <Switch
+              size="xs"
+              label="High contrast"
+              checked={a11y.highContrast}
+              onChange={(e) => setA11y({ ...a11y, highContrast: e.currentTarget.checked })}
+            />
+          </Group>
+        )}
         <DynamicGameSettingsForm schema={v.manifest.settingsSchema ?? []} value={settings} onChange={setSettings} />
         {run && <SandboxedReplayViewer gameId={v.gameId} version={v.version} config={run} />}
       </Stack>
@@ -101,10 +138,12 @@ export function CustomGamePackages() {
     <Stack>
       <Group justify="space-between">
         <Text size="sm" c="dimmed">
-          Offline HTML5 games packaged as .tar (manifest.json, index.html and assets). Tablets download the newest version of each game a child uses.
+          Offline HTML5 games packaged as .tar (manifest.json, index.html and assets; spec 1.x or 2.0, a .zip holding the .tar is fine). Tablets
+          download the newest version of each game. Arcade games (no learning goal) are played from the tablet's Games screen during screen time and
+          never earn time.
         </Text>
         {admin && (
-          <FileButton onChange={upload} accept=".tar,application/x-tar">
+          <FileButton onChange={upload} accept=".tar,.zip,application/x-tar,application/zip">
             {(props) => (
               <Button {...props} loading={busy}>
                 Upload .tar
@@ -148,6 +187,26 @@ export function CustomGamePackages() {
                       {i === 0 && (
                         <Badge size="xs" variant="light">
                           newest
+                        </Badge>
+                      )}
+                      <Tooltip
+                        label={
+                          [
+                            v.manifest.orientation && `Orientation ${v.manifest.orientation.toLowerCase()}`,
+                            v.manifest.graphicsBackend,
+                            v.manifest.seedContract?.seedMode && `Seed: ${v.manifest.seedContract.seedMode.toLowerCase().replace(/_/g, ' ')}`,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ') || 'Spec 1.x'
+                        }
+                      >
+                        <Badge size="xs" variant="outline">
+                          spec {v.manifest.specVersion}
+                        </Badge>
+                      </Tooltip>
+                      {v.manifest.curriculumStrands?.includes('ARCADE_REWARD') && (
+                        <Badge size="xs" color="grape" variant="light">
+                          arcade
                         </Badge>
                       )}
                     </Group>
@@ -267,6 +326,9 @@ export function CustomGameChildSettings() {
 /** Played puzzles with their replay tuple; replay any in the sandboxed viewer. */
 export function CustomGameSessions() {
   const kids = useChildren().data?.items ?? [];
+  const games = useGames().data?.items ?? [];
+  const seedMode = (s: Session) =>
+    games.find((g) => g.id === s.gameId)?.versions?.find((v) => v.version === s.version)?.manifest.seedContract?.seedMode ?? 'FULL_DETERMINISTIC';
   const [child, setChild] = useState<string | null>(null);
   const { data } = useQuery({
     queryKey: ['custom-game-sessions', child],
@@ -303,6 +365,7 @@ export function CustomGameSessions() {
               <Table.Th>Game</Table.Th>
               <Table.Th>Grade</Table.Th>
               <Table.Th>Result</Table.Th>
+              <Table.Th>Score</Table.Th>
               <Table.Th>Earned</Table.Th>
               <Table.Th />
             </Table.Tr>
@@ -317,6 +380,16 @@ export function CustomGameSessions() {
                 </Table.Td>
                 <Table.Td>{s.grade}</Table.Td>
                 <Table.Td>{s.passed ? <Badge color="green">Passed</Badge> : <Badge color="gray">Not passed</Badge>}</Table.Td>
+                <Table.Td>
+                  {s.score != null ? `${s.score}${s.maxScore != null ? ` / ${s.maxScore}` : ''}` : '—'}
+                  {s.stars != null && ` ${'★'.repeat(s.stars)}`}
+                  {s.durationMs != null && (
+                    <Text span size="xs" c="dimmed">
+                      {' '}
+                      {Math.round(s.durationMs / 1000)} s
+                    </Text>
+                  )}
+                </Table.Td>
                 <Table.Td>{s.awardedSeconds ? `${Math.round(s.awardedSeconds / 6) / 10} min` : '—'}</Table.Td>
                 <Table.Td>
                   <Button size="compact-sm" variant="light" onClick={() => setOpen(s)}>
@@ -331,6 +404,7 @@ export function CustomGameSessions() {
       {open && (
         <Modal opened onClose={() => setOpen(null)} title={`Replay: ${open.gameId} ${open.version}, seed ${open.seed}`} size="xl">
           <SandboxedReplayViewer
+            notExact={seedMode(open) !== 'FULL_DETERMINISTIC'}
             gameId={open.gameId}
             version={open.version}
             config={{ seed: open.seed, grade: open.grade, settings: open.settings ?? {}, replayMode: true, replayState: state(open) }}

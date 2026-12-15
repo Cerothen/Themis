@@ -73,6 +73,13 @@ type bundleChild struct {
 	CustomGames    []games.BundleChildGame `json:"custom_games" doc:"Custom games in this child's earning mix (weight above 0)"`
 	TempWindows    []bundleTempWindow      `json:"temp_windows" doc:"Temporary windows that ended less than a day ago or later; while one runs it beats every schedule"`
 	Calls          *bundleCalls            `json:"calls" doc:"Call rules: everyone's or the child's own, numbers from both lists"`
+	Accessibility  bundleAccessibility     `json:"accessibility" doc:"Passed to games as accessibilityPrefs"`
+}
+
+type bundleAccessibility struct {
+	ReducedMotion  bool `json:"reduced_motion"`
+	ColorblindMode bool `json:"colorblind_mode"`
+	HighContrast   bool `json:"high_contrast"`
 }
 
 type bundleChore struct {
@@ -228,7 +235,8 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 			return nil, err
 		}
 		bc := bundleChild{Chores: bch, ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, AlwaysBlocked: ab, BlockedDomains: cd.Blocked, AllowedDomains: cd.Allowed, AppLimits: bl, DayExceptions: bex, CredentialKind: c.CredentialKind, Avatar: c.Avatar,
-			CredentialHash: creds[c.ID], Earning: toBundleEarning(c.Grade, earn), TempWindows: temps, Calls: calls}
+			CredentialHash: creds[c.ID], Earning: toBundleEarning(c.Grade, earn), TempWindows: temps, Calls: calls,
+			Accessibility: bundleAccessibility{c.ReducedMotion, c.ColorblindMode, c.HighContrast}}
 		for _, sc := range schedules {
 			if !slices.Contains(sc.ChildIDs, c.ID) {
 				continue
