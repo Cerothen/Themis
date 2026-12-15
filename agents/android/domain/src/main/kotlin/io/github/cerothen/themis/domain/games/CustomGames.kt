@@ -92,7 +92,8 @@ object TarPackage {
             val data = ByteArray(size.toInt())
             if (!readFully(input, data)) throw PackageException("truncated archive")
             val pad = ((512 - size % 512) % 512).toInt()
-            input.skipNBytes(pad.toLong())
+            // Not skipNBytes: that is Java 12+ and missing on Android before 14.
+            if (pad > 0 && !readFully(input, ByteArray(pad))) throw PackageException("truncated archive")
             var name = longName ?: paxPath ?: headerName(header)
             when (type) {
                 'L' -> { longName = String(data, Charsets.UTF_8).trimEnd('\u0000'); continue }
