@@ -2,7 +2,8 @@ package io.github.cerothen.themis.agent
 
 /** Third-party software shipped in the app, shown on the open-source licenses screen. */
 object Licenses {
-    data class Entry(val name: String, val license: String, val source: String)
+    /** [texts] name files in assets/licenses/ shown in full on the licenses screen. */
+    data class Entry(val name: String, val license: String, val source: String, val texts: List<String> = listOf("Apache-2.0.txt"))
 
     val entries = listOf(
         Entry("AndroidX and Jetpack Compose", "Apache License 2.0", "https://android.googlesource.com/platform/frameworks/support"),
@@ -15,8 +16,9 @@ object Licenses {
             "GNU Lesser General Public License 3.0. Linked unmodified; you may replace it with a modified version. " +
                 "Contains BoringSSL code under the OpenSSL and ISC licenses.",
             "https://github.com/MuntashirAkon/spake2-java",
+            listOf("LGPL-3.0.txt", "GPL-3.0.txt"),
         ),
         Entry("Conscrypt", "Apache License 2.0. Contains BoringSSL code under the OpenSSL and ISC licenses.", "https://github.com/google/conscrypt"),
-        Entry("Bouncy Castle", "MIT License", "https://www.bouncycastle.org"),
+        Entry("Bouncy Castle", "MIT License", "https://www.bouncycastle.org", listOf("MIT-BouncyCastle.txt")),
     )
 }

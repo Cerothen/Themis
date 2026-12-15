@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
     private var screen by mutableStateOf(Screen.STATUS)
     private var ticket by mutableStateOf<EnrollmentTicket?>(null)
     private var message by mutableStateOf<String?>(null)
+    private var licenseText by mutableStateOf<String?>(null)
 
     private val scan = registerForActivityResult(ScanContract()) { r ->
         r.contents?.let { text ->
@@ -173,6 +174,16 @@ class MainActivity : ComponentActivity() {
             Text(e.name, style = MaterialTheme.typography.titleSmall)
             Text(e.license, style = MaterialTheme.typography.bodySmall)
             Text(e.source, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                e.texts.forEach { f -> TextButton(onClick = { licenseText = f }) { Text("Read ${f.removeSuffix(".txt")}") } }
+            }
+        }
+        licenseText?.let { f ->
+            Text(f.removeSuffix(".txt"), style = MaterialTheme.typography.titleSmall)
+            Text(
+                remember(f) { runCatching { assets.open("licenses/$f").bufferedReader().use { it.readText() } }.getOrDefault("Missing") },
+                style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace,
+            )
         }
         TextButton(onClick = { screen = if (app.store.enrolled) Screen.STATUS else Screen.SETUP }) { Text("Back") }
     }
