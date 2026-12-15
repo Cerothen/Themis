@@ -17,6 +17,7 @@ export function useLiveEvents(enabled: boolean) {
       ws.onmessage = (e) => {
         const msg = JSON.parse(e.data) as { type: string; data?: { id?: string; deviceId?: string } };
         if (msg.type.startsWith('device.')) qc.invalidateQueries({ queryKey: ['devices'] });
+        if (msg.type === 'screenshot.created') qc.invalidateQueries({ queryKey: ['screenshots', msg.data?.deviceId] });
         if (msg.type === 'command.updated') qc.invalidateQueries({ queryKey: ['commands', msg.data?.deviceId] });
       };
       ws.onclose = () => {
