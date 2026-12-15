@@ -5,6 +5,7 @@ import { AllSchedules } from '../pages/rules/ScheduleEditor';
 import { DayExceptions } from '../pages/rules/DayExceptions';
 import { CapabilityMatrix } from '../pages/CapabilityMatrix';
 import { GuardiansTable } from '../pages/GuardiansTable';
+import { ActivityLog } from '../pages/ActivityLog';
 import { AppRelease } from '../pages/AppRelease';
 import { LearningReport } from '../pages/LearningReport';
 import { PushSettings } from '../pages/PushSettings';
@@ -277,6 +278,19 @@ export const appTree: AppTree = {
               label: 'Parents and admins',
               description: 'Who can sign in and what they can do. People who sign in with single sign-on appear here after their first login.',
               sections: [{ id: 'list', label: 'Accounts', items: [{ kind: 'custom', id: 'guardians', component: GuardiansTable }] }],
+            },
+          ],
+        },
+        {
+          id: 'activity',
+          label: 'Activity log',
+          role: 'admin',
+          cards: [
+            {
+              id: 'audit',
+              label: 'Activity log',
+              description: 'Every change parents and admins made, and alerts tablets raised. Kept for a year.',
+              sections: [{ id: 'log', label: 'Newest first', items: [{ kind: 'custom', id: 'audit', component: ActivityLog }] }],
             },
           ],
         },

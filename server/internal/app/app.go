@@ -219,6 +219,10 @@ func (a *App) housekeeping(ctx context.Context) {
 		} else if n > 0 {
 			slog.Info("pruned question attempts", "count", n)
 		}
+		cutoff := time.Now().Add(-api.AuditRetention).UTC().Format("2006-01-02T15:04:05.000Z")
+		if _, err := a.DB.ExecContext(ctx, `DELETE FROM audit_log WHERE at < ?`, cutoff); err != nil {
+			slog.Warn("pruning activity log", "err", err)
+		}
 		select {
 		case <-ctx.Done():
 			return

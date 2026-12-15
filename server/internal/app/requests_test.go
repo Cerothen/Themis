@@ -75,4 +75,23 @@ func TestAdjustTime(t *testing.T) {
 	if code, out := do(t, client(t), "POST", srv.URL+"/api/device/v1/events", map[string]any{"ledger": []any{entry}}, bearer); code >= 300 {
 		t.Fatalf("taken entry: %d %v", code, out)
 	}
+	_, log := do(t, admin, "GET", srv.URL+"/api/v1/audit?limit=50", nil, nil)
+	seen := map[string]int{}
+	for _, it := range log["items"].([]any) {
+		m := it.(map[string]any)
+		seen[m["action"].(string)]++
+		if m["action"] == "create-child" && (m["targetName"] != "Ada" || m["actorName"] != "p") {
+			// create-child logs the new child itself.
+			t.Fatalf("create-child entry: %v", m)
+		}
+		if m["action"] == "child.adjust_time" && m["targetName"] != "Ada" {
+			t.Fatalf("adjust entry: %v", m)
+		}
+	}
+	if seen["child.adjust_time"] != 1 || seen["adjust-child-time"] != 0 || seen["create-child"] != 1 || seen["login"] != 0 {
+		t.Fatalf("audit actions: %v", seen)
+	}
+	if code, out := do(t, admin, "GET", srv.URL+"/api/v1/audit?q=adjust", nil, nil); code != 200 || len(out["items"].([]any)) != 1 {
+		t.Fatalf("filter: %d %v", code, out)
+	}
 }

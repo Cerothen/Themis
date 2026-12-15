@@ -10,7 +10,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/Cerothen/themis/server/internal/auth"
-	"github.com/Cerothen/themis/server/internal/ids"
 	"github.com/Cerothen/themis/server/internal/rules"
 )
 
@@ -96,13 +95,6 @@ type PinOutput struct {
 	}
 }
 
-func (s *Server) audit(ctx context.Context, action, target string) {
-	if p := auth.FromContext(ctx); p != nil {
-		_, _ = s.d.DB.ExecContext(ctx, `INSERT INTO audit_log (id, actor_kind, actor_id, action, target) VALUES (?, 'guardian', ?, ?, ?)`,
-			ids.New(), p.GuardianID, action, target)
-	}
-}
-
 func (s *Server) registerRules(a huma.API) {
 	s.registerDNS(a)
 	s.registerExceptions(a)
@@ -145,6 +137,7 @@ func (s *Server) registerRules(a huma.API) {
 			if err != nil {
 				return nil, rulesErr(err)
 			}
+			s.audit(ctx, "create-child", c.ID)
 			return &ChildOutput{Body: *got}, nil
 		})
 	huma.Register(a, secured(huma.Operation{OperationID: "get-child", Method: http.MethodGet, Path: "/api/v1/children/{id}", Summary: "One child", Tags: tagC}, auth.RoleViewer),

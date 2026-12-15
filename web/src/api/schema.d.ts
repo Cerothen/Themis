@@ -468,6 +468,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity log
+         * @description Changes guardians made and alerts tablets raised, newest first. Kept for a year. Page with before (the last entry's at).
+         */
+        get: operations["list-audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -1544,6 +1564,22 @@ export interface components {
             seed?: number;
             type: string;
         };
+        AuditEntry: {
+            /** @description Operation id (for example update-child) or a specific name (for example device.command.lock) */
+            action: string;
+            actorId: string;
+            /** @enum {string} */
+            actorKind: "guardian" | "device";
+            /** @description Guardian or tablet name; empty once it is deleted */
+            actorName: string;
+            /** Format: date-time */
+            at: string;
+            details: unknown;
+            id: string;
+            target?: string;
+            /** @description Name of the child, tablet, guardian or schedule the target id names, when it still exists */
+            targetName?: string;
+        };
         Bundle: {
             /**
              * Format: uri
@@ -2428,6 +2464,15 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["DayException"][] | null;
+        };
+        "List-auditResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/List-auditResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["AuditEntry"][] | null;
         };
         "List-question-attemptsResponse": {
             /**
@@ -3887,6 +3932,41 @@ export interface operations {
                 };
                 content: {
                     "image/png": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-audit": {
+        parameters: {
+            query?: {
+                /** @description Only entries older than this time */
+                before?: string;
+                limit?: number;
+                /** @description Only entries whose action, actor or target contains this text */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["List-auditResponse"];
                 };
             };
             /** @description Error */

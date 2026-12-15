@@ -33,7 +33,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | Exception days | `GET /day-exceptions?child=&past=`, `POST /day-exceptions`, `PUT/DELETE /day-exceptions/{id}` (admin to change) |
 | Reports | `GET /reports/usage?child=&days=` (screen time per child and day, top 15 apps), `GET /reports/web?child=&host=&days=` (latest pages, newest first, and the 25 most visited sites), `GET /reports/domains?child=&q=&blocked=&days=` (domains looked up through the DNS filter per child, most looked-up first), `GET /reports/learning?child=&days=` (per child and question type: answered, correct, skipped, earned, average time), `GET /screenshots`, `GET /screenshots/{id}`, `GET /devices/{id}/live/frame` (newest live frame; fetching keeps the share alive) |
 | Push | `GET /push/vapid-key`, `POST/DELETE /push/subscriptions` |
-| Audit | `GET /audit` |
+| Audit | `GET /audit?before=&limit=&q=` (admin): the activity log, newest first, with actor and target names resolved. Every successful change under `/api/v1` by a signed-in guardian is logged by middleware under its operation id and path `{id}`, unless the handler logs a more specific action (for example `device.command.lock`, `device.pin.view`). Sign-in, setup and push subscriptions are not logged. Kept 365 days |
 | Live | `GET /ws` (WebSocket) |
 
 ## Device API outline (`/api/device/v1`)

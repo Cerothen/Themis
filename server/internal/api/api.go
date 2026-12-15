@@ -67,7 +67,9 @@ func New(r chi.Router, d Deps) huma.API {
 		d.Library = &release.Library{DB: d.DB, DataDir: d.DataDir}
 	}
 	s := &Server{d: d}
+	a.UseMiddleware(s.auditMiddleware)
 	s.registerSystem(a)
+	s.registerAudit(a)
 	s.registerAuth(a)
 	s.registerGuardians(a)
 	s.registerDevices(a)

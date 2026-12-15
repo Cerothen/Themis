@@ -52,7 +52,7 @@ Forms and tables are tree-driven. Interactive views (dashboard, enrollment and W
 | Device window › Screenshots | Take a screenshot now (silent on Android 11+ with the accessibility service; otherwise MediaProjection, which may ask the child unless setup allowed PROJECT_MEDIA), browse the last 30 days of that tablet's shots |
 | Settings › Notifications | Turn Web Push on or off for this browser (service worker `push-sw.js`); iOS needs the site added to the Home Screen first |
 | Add a device (special) | Download preconfigured APK, enrollment QR, guides, WebUSB wizard |
-| Settings | Server, authentication, branding, retention, guardians, audit log |
+| Settings | Server, accounts, activity log (admin; searchable, newest first, "Older entries" pages back), notifications, appearance |
 
 ## Component kit
 
