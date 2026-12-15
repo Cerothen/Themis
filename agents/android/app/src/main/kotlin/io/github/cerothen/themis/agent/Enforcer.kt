@@ -36,10 +36,14 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     private val pm = ctx.packageManager
     val admin = ComponentName(ctx, AdminReceiver::class.java)
     private var lastSuspended: Set<String>? = null
+    private var lastFullSync = 0L
     private var lastStatusBarLocked: Boolean? = null
 
     val isDeviceOwner: Boolean get() = dpm.isDeviceOwnerApp(ctx.packageName)
     val isAdminActive: Boolean get() = dpm.isAdminActive(admin)
+
+    /** Whether this tablet can actually block apps (Device Owner, or the accessibility service on). */
+    val canBlock: Boolean get() = isDeviceOwner || hasAccessibility
 
     val hasUsageAccess: Boolean get() {
         val ops = ctx.getSystemService(AppOpsManager::class.java)
@@ -149,11 +153,19 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         val manual = store.manualSuspended - essentialPackages()
         val blocked = foreground != null && (foreground in manual || policy?.verdict(foreground) is Verdict.Block)
         if (isDeviceOwner) {
-            val want = (policy?.suspendSet(launchablePackages()) ?: emptySet()) + manual
-            val prev = lastSuspended ?: launchablePackages() // first run: clear any stale suspensions
-            val add = want - prev
-            val remove = prev - want
+            val launchable = launchablePackages()
+            val want = (policy?.suspendSet(launchable) ?: emptySet()) + manual
+            val now = android.os.SystemClock.elapsedRealtime()
+            val prev = lastSuspended
+            // After a restart, and every 10 minutes, set every app's state outright instead of
+            // only the changes, so nothing stays unblocked (or blocked) by mistake.
+            val full = prev == null || now - lastFullSync > 10 * 60_000L
+            val plan = io.github.cerothen.themis.domain.SuspendPlan.of(prev, want, launchable, full)
+            val add = plan.suspend
+            val remove = plan.unsuspend
+            if (full) lastFullSync = now
             if (add.isNotEmpty()) dpm.setPackagesSuspended(admin, add.toTypedArray(), true)
+                .takeIf { it.isNotEmpty() }?.let { android.util.Log.w("Enforcer", "could not suspend: ${it.joinToString()}") }
             if (remove.isNotEmpty()) dpm.setPackagesSuspended(admin, remove.toTypedArray(), false)
             lastSuspended = want
             val lockBar = policy?.lockStatusBar == true

@@ -150,6 +150,12 @@ class MainActivity : ComponentActivity() {
                 else -> "No time limit right now."
             },
         )
+        if (!e.canBlock) {
+            Text(
+                "This tablet can't block apps yet (control level: ${e.tier.wire.replace('_', ' ')}). A guardian can fix this in Admin mode: set up Device Owner, or turn on the accessibility service.",
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         if (p?.occurrence?.window?.earns == true && p.child?.earning != null) {
             Button(onClick = { startActivity(EarningActivity.intent(this@MainActivity)) }) { Text("Earn more time") }
         }

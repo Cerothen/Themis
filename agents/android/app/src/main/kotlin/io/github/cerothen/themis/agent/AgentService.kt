@@ -340,6 +340,7 @@ class AgentService : Service() {
             paused -> "Restrictions paused"
             app.enforcer.asksForChild && who == null -> "Choose who is using this tablet"
             policy == null -> "Waiting for rules"
+            policy.blockReason != null && !app.enforcer.canBlock -> "Apps should be locked, but this tablet can't block them. Turn on Accessibility or set up Device Owner"
             policy.blockReason != null -> "Apps are locked right now"
             policy.remainingSeconds != null -> "${(policy.remainingSeconds!! + 59) / 60} min left"
             else -> "No limit right now"
