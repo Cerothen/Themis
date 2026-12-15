@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.cerothen.themis.domain.questions.BalanceRound
@@ -89,18 +93,22 @@ fun BalanceGame(q: Question, onResult: (String) -> Unit) {
     val slot = remember(q) { floatArrayOf(0f, 0f) }
     var canvasOrigin by remember { mutableStateOf(Offset.Zero) }
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    // The scale takes the height the hint and weights leave and shrinks its drawing to fit.
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Canvas(
-            Modifier.fillMaxWidth().height(280.dp).onGloballyPositioned { canvasOrigin = it.positionInRoot() },
+            Modifier.fillMaxWidth().weight(1f).heightIn(max = 320.dp).onGloballyPositioned { canvasOrigin = it.positionInRoot() },
         ) {
+            // 1 at the designed size (280 dp tall, 640 dp wide), smaller on small screens.
+            val k = minOf(1f, size.height / 280.dp.toPx(), size.width / 640.dp.toPx())
+            fun Float.s() = this * k
             val pivot = Offset(size.width / 2, size.height * 0.42f)
             val half = minOf(size.width * 0.38f, 340.dp.toPx())
             // Stand.
             drawPath(
                 Path().apply {
                     moveTo(pivot.x, pivot.y)
-                    lineTo(pivot.x - 46.dp.toPx(), size.height - 8.dp.toPx())
-                    lineTo(pivot.x + 46.dp.toPx(), size.height - 8.dp.toPx())
+                    lineTo(pivot.x - 46.dp.toPx().s(), size.height - 8.dp.toPx())
+                    lineTo(pivot.x + 46.dp.toPx().s(), size.height - 8.dp.toPx())
                     close()
                 },
                 Color(0xFF3A4A66),
@@ -108,12 +116,12 @@ fun BalanceGame(q: Question, onResult: (String) -> Unit) {
             val a = ((angle + shake.value) * PI / 180).toFloat()
             fun end(dir: Float) = Offset(pivot.x + dir * half * cos(a), pivot.y + dir * half * sin(a))
             rotate(angle + shake.value, pivot) {
-                drawRoundRect(Beam, Offset(pivot.x - half, pivot.y - 7.dp.toPx()), Size(half * 2, 14.dp.toPx()), CornerRadius(7.dp.toPx()))
+                drawRoundRect(Beam, Offset(pivot.x - half, pivot.y - 7.dp.toPx().s()), Size(half * 2, 14.dp.toPx().s()), CornerRadius(7.dp.toPx().s()))
             }
-            drawCircle(Gold, 9.dp.toPx(), pivot)
+            drawCircle(Gold, 9.dp.toPx().s(), pivot)
             // Pans hang straight down from the beam ends, whatever the tilt.
-            val panW = 190.dp.toPx()
-            val drop = 58.dp.toPx()
+            val panW = 190.dp.toPx().s()
+            val drop = 58.dp.toPx().s()
             for (dir in listOf(-1f, 1f)) {
                 val e = end(dir)
                 val base = Offset(e.x, e.y + drop)
@@ -121,11 +129,11 @@ fun BalanceGame(q: Question, onResult: (String) -> Unit) {
                 drawLine(Color(0xFFB0BEC5), e, Offset(base.x + panW / 2, base.y), 2.dp.toPx())
                 drawRoundRect(Pan, Offset(base.x - panW / 2, base.y), Size(panW, 10.dp.toPx()), CornerRadius(5.dp.toPx()))
             }
-            val style = TextStyle(color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            val style = TextStyle(color = Color.White, fontSize = (30 * k).sp, fontWeight = FontWeight.Bold)
             // Right pan: the total.
             val r = end(1f).let { Offset(it.x, it.y + drop) }
             val total = text.measure(puzzle.total.toString(), style)
-            drawText(total, topLeft = Offset(r.x - total.size.width / 2, r.y - total.size.height - 4.dp.toPx()))
+            drawText(total, topLeft = Offset(r.x - total.size.width / 2, r.y - total.size.height - 4.dp.toPx().s()))
             // Left pan: "3 × [box] + 2".
             val l = end(-1f).let { Offset(it.x, it.y + drop) }
             val before = if (puzzle.coefficient != 1) text.measure("${puzzle.coefficient}×", style) else null
@@ -134,8 +142,8 @@ fun BalanceGame(q: Question, onResult: (String) -> Unit) {
                 puzzle.constant < 0 -> text.measure("−${-puzzle.constant}", style)
                 else -> null
             }
-            val box = 54.dp.toPx()
-            val gap = 4.dp.toPx()
+            val box = 54.dp.toPx().s()
+            val gap = 4.dp.toPx().s()
             val width = (before?.size?.width ?: 0) + box + (after?.size?.width ?: 0) + gap * 2
             var x = l.x - width / 2
             val top = l.y - box - 6.dp.toPx()
@@ -163,8 +171,8 @@ fun BalanceGame(q: Question, onResult: (String) -> Unit) {
                 }
             }
         }
-        Text(hint, fontSize = 20.sp, color = if (done) Color(0xFF8BD17C) else Color(0xFFB0BEC5))
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        Text(hint, fontSize = 20.sp, textAlign = TextAlign.Center, color = if (done) Color(0xFF8BD17C) else Color(0xFFB0BEC5))
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             puzzle.tray.forEach { v ->
                 if (v != placed) {
                     WeightTile(v, enabled = !done, slot = { Offset(slot[0], slot[1]) }) {
@@ -245,14 +253,14 @@ private fun WeightTile(value: Int, enabled: Boolean, slot: () -> Offset, onDrop:
  * drains a timer; time on this screen is not counted (the app is always allowed).
  */
 @Composable
-fun EarnTank(earnedSeconds: Long, capSeconds: Long, skipsLeft: Int) {
+fun EarnTank(earnedSeconds: Long, capSeconds: Long, skipsLeft: Int, modifier: Modifier = Modifier) {
     val fill by animateFloatAsState(
         if (capSeconds > 0) (earnedSeconds.toFloat() / capSeconds).coerceIn(0f, 1f) else 0f,
         spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
         label = "tank",
     )
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Canvas(Modifier.size(width = 320.dp, height = 34.dp)) {
+    Column(modifier.widthIn(max = 320.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(28.dp)) {
             val r = CornerRadius(size.height / 2)
             drawRoundRect(Color(0xFF263042), cornerRadius = r)
             if (fill > 0f) {
@@ -265,8 +273,9 @@ fun EarnTank(earnedSeconds: Long, capSeconds: Long, skipsLeft: Int) {
         }
         Text(
             "${EarningMinutes.format(earnedSeconds)} of ${EarningMinutes.format(capSeconds)} earned · $skipsLeft skip${if (skipsLeft == 1) "" else "s"} left",
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             color = Color(0xFFB0BEC5),
+            textAlign = TextAlign.Center,
         )
     }
 }

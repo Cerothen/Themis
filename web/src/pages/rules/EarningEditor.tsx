@@ -1,4 +1,4 @@
-import { Button, Checkbox, Group, NumberInput, Slider, Stack, Switch, Table, Text } from '@mantine/core';
+import { Button, Checkbox, Group, NumberInput, SegmentedControl, Slider, Stack, Switch, Table, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useEffect, useState } from 'react';
 import { api, unwrap, type Schemas } from '../../api/client';
@@ -119,6 +119,24 @@ export function EarningEditor({ childId, grade }: { childId: string; grade?: str
         checked={e.bankable}
         onChange={(ev) => set({ bankable: ev.currentTarget.checked })}
       />
+      <Stack gap={4}>
+        <Text fw={500} size="sm">
+          Read-aloud button
+        </Text>
+        <Text size="xs" c="dimmed">
+          On games that are not about reading, such as word problems. By grade: on for JK to grade 2, off for 3 to 8.
+        </Text>
+        <SegmentedControl
+          w="fit-content"
+          value={e.readAloud == null ? 'grade' : e.readAloud ? 'on' : 'off'}
+          onChange={(v) => set({ readAloud: v === 'grade' ? undefined : v === 'on' })}
+          data={[
+            { value: 'grade', label: 'By grade' },
+            { value: 'on', label: 'On' },
+            { value: 'off', label: 'Off' },
+          ]}
+        />
+      </Stack>
       <Text fw={500} size="sm">
         Question mix
       </Text>

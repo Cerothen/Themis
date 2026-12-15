@@ -26,6 +26,7 @@ type Earning struct {
 	MinSecondsPerQuestion int              `json:"minSecondsPerQuestion" minimum:"0" maximum:"120" doc:"Faster answers earn nothing"`
 	Bankable              bool             `json:"bankable" doc:"Unused earned minutes are saved for later windows that allow the bank"`
 	QuestionTypes         []QuestionWeight `json:"questionTypes" minItems:"1"`
+	ReadAloud             *bool            `json:"readAloud,omitempty" required:"false" doc:"Show a read-aloud button on games that are not about reading. Unset: on for JK to grade 2, off for 3 to 8"`
 }
 
 // secondsPerCorrect is the reward in seconds, rounded to 15 s steps.
@@ -50,8 +51,8 @@ func (s *Service) Earning(ctx context.Context, childID string) (*Earning, error)
 	e := DefaultEarning()
 	var secs int
 	err := s.DB.QueryRowContext(ctx, `SELECT seconds_per_correct, max_minutes_per_block, skips_per_window, skip_window_minutes,
-		min_seconds_per_question, bankable FROM earning_config WHERE child_id = ?`, childID).
-		Scan(&secs, &e.MaxMinutesPerBlock, &e.SkipsPerWindow, &e.SkipWindowMinutes, &e.MinSecondsPerQuestion, &e.Bankable)
+		min_seconds_per_question, bankable, read_aloud FROM earning_config WHERE child_id = ?`, childID).
+		Scan(&secs, &e.MaxMinutesPerBlock, &e.SkipsPerWindow, &e.SkipWindowMinutes, &e.MinSecondsPerQuestion, &e.Bankable, &e.ReadAloud)
 	if errors.Is(err, sql.ErrNoRows) {
 		return &e, nil
 	}
@@ -99,12 +100,12 @@ func (s *Service) SetEarning(ctx context.Context, childID string, e *Earning) er
 	}
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, `INSERT INTO earning_config (child_id, seconds_per_correct, max_minutes_per_block, skips_per_window,
-		skip_window_minutes, min_seconds_per_question, bankable) VALUES (?, ?, ?, ?, ?, ?, ?)
+		skip_window_minutes, min_seconds_per_question, bankable, read_aloud) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (child_id) DO UPDATE SET seconds_per_correct = excluded.seconds_per_correct,
 		max_minutes_per_block = excluded.max_minutes_per_block, skips_per_window = excluded.skips_per_window,
 		skip_window_minutes = excluded.skip_window_minutes, min_seconds_per_question = excluded.min_seconds_per_question,
-		bankable = excluded.bankable`,
-		childID, e.secondsPerCorrect(), e.MaxMinutesPerBlock, e.SkipsPerWindow, e.SkipWindowMinutes, e.MinSecondsPerQuestion, e.Bankable); err != nil {
+		bankable = excluded.bankable, read_aloud = excluded.read_aloud`,
+		childID, e.secondsPerCorrect(), e.MaxMinutesPerBlock, e.SkipsPerWindow, e.SkipWindowMinutes, e.MinSecondsPerQuestion, e.Bankable, e.ReadAloud); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM earning_question_type WHERE child_id = ?`, childID); err != nil {
@@ -132,6 +133,7 @@ type bundleEarning struct {
 	MinSecondsPerQuestion int            `json:"min_seconds_per_question"`
 	Bankable              bool           `json:"bankable"`
 	QuestionTypes         map[string]int `json:"question_types"`
+	ReadAloud             *bool          `json:"read_aloud,omitempty"` // nil: the tablet decides by grade
 }
 
 func toBundleEarning(grade string, e *Earning) *bundleEarning {
@@ -139,7 +141,7 @@ func toBundleEarning(grade string, e *Earning) *bundleEarning {
 		grade = "1"
 	}
 	b := &bundleEarning{grade, max(1, e.secondsPerCorrect()/60), e.secondsPerCorrect(), e.MaxMinutesPerBlock, e.SkipsPerWindow, e.SkipWindowMinutes,
-		e.MinSecondsPerQuestion, e.Bankable, map[string]int{}}
+		e.MinSecondsPerQuestion, e.Bankable, map[string]int{}, e.ReadAloud}
 	for _, q := range e.QuestionTypes {
 		b.QuestionTypes[q.Type] = q.Weight
 	}

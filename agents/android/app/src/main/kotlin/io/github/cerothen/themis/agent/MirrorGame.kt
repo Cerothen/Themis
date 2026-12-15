@@ -103,10 +103,9 @@ fun MirrorGame(q: Question, onResult: (String) -> Unit) {
         }
     }
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Canvas(
+    BoardAndControls(board = { side -> Canvas(
             Modifier
-                .size(340.dp)
+                .size(side)
                 .offset { IntOffset(shake.value.roundToInt(), 0) }
                 .pointerInput(q) {
                     detectTapGestures { p ->
@@ -147,7 +146,7 @@ fun MirrorGame(q: Question, onResult: (String) -> Unit) {
                 drawLine(Color.White, a, b, 2.dp.toPx())
             }
             confetti(Offset(w / 2, w / 2), burst.value)
-        }
+        } }) {
         Text(hint, fontSize = 18.sp, color = if (done && burst.value > 0f) Color(0xFF8BD17C) else Color(0xFFB0BEC5))
         Text("${lit.size} lit · the pattern has ${m.target.size} square${if (m.target.size == 1) "" else "s"} to mirror", fontSize = 14.sp, color = Color(0xFF6B7A90))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

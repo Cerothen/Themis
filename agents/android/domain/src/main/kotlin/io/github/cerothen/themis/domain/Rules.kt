@@ -92,6 +92,8 @@ data class EarningConfig(
     val bankable: Boolean = false,
     /** Question type to relative weight; empty means every type equally. */
     @SerialName("question_types") val questionTypes: Map<String, Int> = emptyMap(),
+    /** "Read it" button on questions that aren't about reading; null = by grade (on for JK to 2). */
+    @SerialName("read_aloud") val readAloud: Boolean? = null,
 ) {
     val secondsPerCorrect: Long get() = secondsPerCorrectOrNull?.toLong() ?: (minutesPerCorrect * 60L)
 }

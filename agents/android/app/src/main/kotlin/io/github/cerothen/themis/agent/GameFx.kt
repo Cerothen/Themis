@@ -5,7 +5,16 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,4 +97,31 @@ fun DragChip(zone: DropZone, enabled: Boolean, onDrop: () -> Boolean, content: @
             },
         contentAlignment = Alignment.Center,
     ) { content() }
+}
+
+/**
+ * Lays out a square game board and its controls so both fit the space given, with no scrolling:
+ * side by side when the space is wider than tall (landscape tablets), stacked otherwise. The
+ * controls are measured first; the board gets the largest square left and is passed its side.
+ */
+@Composable
+fun BoardAndControls(board: @Composable (side: Dp) -> Unit, controls: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth > maxHeight * 1.15f) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                BoxWithConstraints(Modifier.weight(0.55f).fillMaxHeight(), contentAlignment = Alignment.Center) { board(minOf(maxWidth, maxHeight)) }
+                Column(
+                    Modifier.weight(0.45f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = controls,
+                )
+            }
+        } else {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { board(minOf(maxWidth, maxHeight)) }
+                controls()
+            }
+        }
+    }
 }

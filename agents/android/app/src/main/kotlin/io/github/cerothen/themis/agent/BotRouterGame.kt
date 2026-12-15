@@ -11,16 +11,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -41,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.cerothen.themis.domain.questions.Block
@@ -132,8 +132,8 @@ fun BotRouterGame(q: Question, onResult: (String) -> Unit) {
         }
     }
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Canvas(Modifier.size(340.dp)) {
+    @OptIn(ExperimentalLayoutApi::class)
+    BoardAndControls(board = { side -> Canvas(Modifier.size(side)) {
             val cell = size.width / puzzle.size
             for (x in 0 until puzzle.size) for (y in 0 until puzzle.size) {
                 val tl = Offset(x * cell, y * cell)
@@ -161,18 +161,18 @@ fun BotRouterGame(q: Question, onResult: (String) -> Unit) {
                 drawCircle(Color(0xFF1B2333), cell * 0.05f, c + Offset(cell * 0.06f, cell * 0.1f))
             }
             confetti(b, burst.value)
-        }
-        Text(hint, fontSize = 18.sp, color = if (done) Color(0xFF8BD17C) else Color(0xFFB0BEC5))
+        } }) {
+        Text(hint, fontSize = 18.sp, textAlign = TextAlign.Center, color = if (done) Color(0xFF8BD17C) else Color(0xFFB0BEC5))
         // Program track: drop blocks here; tap one to take it out.
-        Row(
+        // The track wraps onto more lines rather than scrolling: maxBlocks keeps it short.
+        FlowRow(
             track.modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .heightIn(min = 56.dp)
                 .border(2.dp, Color(0xFF8FB8FF), RoundedCornerShape(14.dp))
-                .padding(8.dp)
-                .horizontalScroll(rememberScrollState()),
+                .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (program.isEmpty()) Text("Program: drop blocks here", color = Color(0xFF6B7A90))
             program.forEachIndexed { i, blk ->
@@ -180,7 +180,7 @@ fun BotRouterGame(q: Question, onResult: (String) -> Unit) {
             }
         }
         Text("${program.size} of ${puzzle.maxBlocks} blocks", fontSize = 14.sp, color = Color(0xFF6B7A90))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             puzzle.palette.forEach { blk ->
                 DragChip(track, enabled = !running && !done, onDrop = {
                     if (program.size < puzzle.maxBlocks) { program += blk; true } else { hint = "No room: at most ${puzzle.maxBlocks} blocks."; false }
@@ -197,7 +197,7 @@ fun BotRouterGame(q: Question, onResult: (String) -> Unit) {
 @Composable
 private fun BlockChip(b: Block, modifier: Modifier) {
     Box(
-        modifier.background(b.color(), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.background(b.color(), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) { Text(b.label(), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B2333)) }
 }

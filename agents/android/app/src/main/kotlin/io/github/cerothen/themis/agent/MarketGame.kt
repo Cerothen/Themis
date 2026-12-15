@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -84,13 +85,15 @@ fun MarketGame(q: Question, onResult: (String) -> Unit) {
         }
     }
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    // The vault takes whatever height the price line, coins and button leave, so nothing scrolls.
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (m.price > 0) Text("Price ${MarketPuzzle.cents(m.price)} · paid ${MarketPuzzle.cents(m.paid)}", fontSize = 18.sp, color = Color(0xFFB0BEC5))
         Box(
             vault.modifier
                 .offset { IntOffset(shake.value.roundToInt(), 0) }
                 .fillMaxWidth()
-                .heightIn(min = 150.dp)
+                .weight(1f)
+                .heightIn(min = 90.dp)
                 .background(Color(0xFF263042), RoundedCornerShape(18.dp))
                 .border(3.dp, if (done) Color(0xFF8BD17C) else Color(0xFF8FB8FF), RoundedCornerShape(18.dp))
                 .padding(12.dp),

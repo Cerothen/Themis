@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -71,6 +72,8 @@ class EarningActivity : ComponentActivity() {
     private var shownAt = Instant.now()
     private var tts: TextToSpeech? = null
     private var ttsReady by mutableStateOf(false)
+    /** Whether non-reading questions get a "Read it" button (per child; default on for JK to 2). */
+    private var readAloud by mutableStateOf(false)
     private var leftScreen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,6 +106,13 @@ class EarningActivity : ComponentActivity() {
         if (ttsReady) tts?.speak(word, TextToSpeech.QUEUE_FLUSH, null, "q")
     }
 
+    /** Reads a question aloud; symbols become words so maths sounds right. */
+    private fun readOut(text: String) {
+        val spoken = text.replace("×", " times ").replace("÷", " divided by ").replace("−", " minus ").replace("+", " plus ")
+            .replace("=", " equals ").replace("?", " what number ").replace("¢", " cents")
+        if (ttsReady) tts?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "read")
+    }
+
     override fun onPause() {
         super.onPause()
         // Leaving mid-question voids it, so answers can't be looked up elsewhere.
@@ -123,6 +133,7 @@ class EarningActivity : ComponentActivity() {
         if (closedReason != null || cfg == null || occ == null) return null
         earnable = TimeAccount.earnable(occ, cfg, app.store.ledger)
         blockCap = cfg.maxMinutesPerBlock * 60L
+        readAloud = cfg.readAloud ?: (cfg.grade in setOf("JK", "SK", "1", "2"))
         skipsLeft = EarningRules.skipsLeft(cfg, app.store.skips, Instant.now())
         if (earnable <= 0) closedReason = "You've earned all the time you can in this window."
         return cfg
@@ -190,49 +201,68 @@ class EarningActivity : ComponentActivity() {
 
     @Composable
     private fun Screen() {
+        // Everything fits on one screen: the game gets the space left after the header and skip row,
+        // and sizes itself to it (GameLayout), in portrait or landscape.
         Column(
-            Modifier.padding(32.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Earn time", style = MaterialTheme.typography.headlineMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Earn time", style = MaterialTheme.typography.titleLarge)
+                if (closedReason == null) EarnTank(blockCap - earnable, blockCap, skipsLeft, Modifier.weight(1f, fill = false).padding(start = 16.dp))
+            }
             val reason = closedReason
             if (reason != null && (question == null || feedback != null)) {
+                Spacer(Modifier.weight(1f))
                 Text(reason, textAlign = TextAlign.Center)
                 Button(onClick = { finish() }) { Text("Done") }
+                Spacer(Modifier.weight(1f))
                 return@Column
             }
-            EarnTank(blockCap - earnable, blockCap, skipsLeft)
             val q = question ?: return@Column
-            when {
-                q.balance != null -> Text("Balance the scale!", fontSize = 30.sp)
-                q.bot != null -> Text("Get the robot to the battery!", fontSize = 30.sp, textAlign = TextAlign.Center)
-                q.mirror != null -> Text("Mirror the pattern across the laser!", fontSize = 30.sp, textAlign = TextAlign.Center)
-                q.market != null -> Text(q.market!!.let { if (it.price > 0) "Give ${io.github.cerothen.themis.domain.questions.MarketPuzzle.cents(it.target)} change" else it.text }, fontSize = 30.sp, textAlign = TextAlign.Center)
-                else -> Text(q.prompt, fontSize = if (q.prompt.length > 40) 26.sp else 44.sp, textAlign = TextAlign.Center, lineHeight = 52.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                val title = when {
+                    q.balance != null -> "Balance the scale!"
+                    q.bot != null -> "Get the robot to the battery!"
+                    q.mirror != null -> "Mirror the pattern across the laser!"
+                    q.market != null -> q.market!!.let { if (it.price > 0) "Give ${io.github.cerothen.themis.domain.questions.MarketPuzzle.cents(it.target)} change" else it.text }
+                    else -> null
+                }
+                if (title != null) Text(title, fontSize = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                else Text(q.prompt, fontSize = if (q.prompt.length > 40) 24.sp else 40.sp, textAlign = TextAlign.Center, lineHeight = 46.sp, modifier = Modifier.weight(1f, fill = false))
+                if (q.speak != null) OutlinedButton(onClick = { speak() }, enabled = ttsReady) { Text(if (ttsReady) "🔊 Hear the word" else "No sound") }
+                else if (readAloud) OutlinedButton(onClick = { readOut(title ?: q.prompt) }, enabled = ttsReady) { Text("🔊 Read it") }
             }
-            if (q.speak != null) OutlinedButton(onClick = { speak() }, enabled = ttsReady) { Text(if (ttsReady) "🔊 Hear the word" else "Sound isn't available") }
             val fb = feedback
             if (fb == null) {
-                when {
-                    q.balance != null -> BalanceGame(q) { answer(it) }
-                    q.bot != null -> BotRouterGame(q) { answer(it) }
-                    q.market != null -> MarketGame(q) { answer(it) }
-                    q.mirror != null -> MirrorGame(q) { answer(it) }
-                    q.pairs.isNotEmpty() -> Matching(q)
-                    q.grid.isNotEmpty() -> WordSearch(q)
-                    q.choices.isNotEmpty() -> Choices(q.choices)
-                    else -> Keypad()
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    when {
+                        q.balance != null -> BalanceGame(q) { answer(it) }
+                        q.bot != null -> BotRouterGame(q) { answer(it) }
+                        q.market != null -> MarketGame(q) { answer(it) }
+                        q.mirror != null -> MirrorGame(q) { answer(it) }
+                        q.pairs.isNotEmpty() -> MatchingGame(q) { answer(it) }
+                        else -> Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                            when {
+                                q.grid.isNotEmpty() -> WordSearch(q)
+                                q.choices.isNotEmpty() -> Choices(q.choices)
+                                else -> Keypad()
+                            }
+                        }
+                    }
                 }
                 TextButton(onClick = { skip() }, enabled = skipsLeft > 0) {
                     Text(if (skipsLeft > 0) "Skip ($skipsLeft left)" else "No skips left for now")
                 }
             } else {
+                Spacer(Modifier.weight(1f))
                 Text(fb.second, color = if (fb.first) Color(0xFF8BD17C) else Color(0xFFFF8A80), fontSize = 22.sp, textAlign = TextAlign.Center)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (closedReason == null) Button(onClick = { nextQuestion() }) { Text("Next question") }
                     OutlinedButton(onClick = { finish() }) { Text("Done") }
                 }
+                Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -253,49 +283,6 @@ class EarningActivity : ComponentActivity() {
                 FilledTonalButton(onClick = { answer(c) }, modifier = Modifier.size(96.dp)) { Text(c, fontSize = 32.sp) }
             }
         }
-    }
-
-    /** Tap a left item, then its partner on the right. Done (and correct) when every pair is matched. */
-    @Composable
-    private fun Matching(q: Question) {
-        val rights = remember(q) { q.pairs.map { it.second }.shuffled(java.util.Random(q.seed)) }
-        var matched by remember(q) { mutableStateOf(setOf<String>()) }
-        var picked by remember(q) { mutableStateOf<String?>(null) }
-        var wrong by remember(q) { mutableStateOf<String?>(null) }
-        Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                q.pairs.forEach { (l, _) ->
-                    val done = l in matched
-                    FilledTonalButton(
-                        onClick = { picked = l; wrong = null },
-                        enabled = !done,
-                        modifier = Modifier.size(width = 200.dp, height = 64.dp),
-                        colors = if (picked == l) ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primary) else ButtonDefaults.filledTonalButtonColors(),
-                    ) { Text(l, fontSize = 24.sp) }
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                rights.forEach { rgt ->
-                    val done = q.pairs.any { it.second == rgt && it.first in matched }
-                    FilledTonalButton(
-                        onClick = {
-                            val l = picked ?: return@FilledTonalButton
-                            if (q.pairs.contains(l to rgt)) {
-                                matched = matched + l
-                                picked = null
-                                if (matched.size == q.pairs.size) answer(q.answer)
-                            } else {
-                                wrong = rgt
-                            }
-                        },
-                        enabled = !done,
-                        modifier = Modifier.size(width = 200.dp, height = 64.dp),
-                        colors = if (wrong == rgt) ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF8C2F2F)) else ButtonDefaults.filledTonalButtonColors(),
-                    ) { Text(rgt, fontSize = 24.sp) }
-                }
-            }
-        }
-        Text(if (picked == null) "Tap something on the left first." else "Now tap its match on the right.", style = MaterialTheme.typography.bodyMedium)
     }
 
     /** Tap the first letter of a word, then its last letter. Done when every word is found. */

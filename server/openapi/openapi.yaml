@@ -540,6 +540,8 @@ components:
             format: int64
             type: integer
           type: object
+        read_aloud:
+          type: boolean
         seconds_per_correct:
           format: int64
           type: integer
@@ -1726,6 +1728,9 @@ components:
           type:
             - array
             - "null"
+        readAloud:
+          description: "Show a read-aloud button on games that are not about reading. Unset: on for JK to grade 2, off for 3 to 8"
+          type: boolean
         skipWindowMinutes:
           format: int64
           maximum: 1440

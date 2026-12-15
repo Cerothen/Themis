@@ -1771,6 +1771,7 @@ export interface components {
             question_types: {
                 [key: string]: number;
             };
+            read_aloud?: boolean;
             /** Format: int64 */
             seconds_per_correct: number;
             /** Format: int64 */
@@ -2344,6 +2345,8 @@ export interface components {
              */
             minutesPerCorrect: number;
             questionTypes: components["schemas"]["QuestionWeight"][] | null;
+            /** @description Show a read-aloud button on games that are not about reading. Unset: on for JK to grade 2, off for 3 to 8 */
+            readAloud?: boolean;
             /** Format: int64 */
             skipWindowMinutes: number;
             /**
