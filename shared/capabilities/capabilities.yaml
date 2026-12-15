@@ -148,7 +148,7 @@ features:
         - tier: accessibility
           minSdk: 26
           api: Read the address bar view of known browsers
-          notes: Chrome, Firefox, Samsung Internet, Edge. Needs per-browser view IDs that can change between browser versions.
+          notes: Chrome, Firefox, Samsung Internet, Edge, Brave. Needs per-browser view IDs that can change between browser versions; incognito tabs are read too. Shows what the address bar shows (some browsers show only the site).
     ios:
       support: none
     windows:

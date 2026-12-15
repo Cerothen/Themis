@@ -67,6 +67,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         fun cap(id: String, ok: Boolean, why: String) = Capability(id, ok, if (ok) null else why)
         return listOf(
             cap("usage.per_app_time", hasUsageAccess || hasAccessibility, "needs Usage access or Accessibility"),
+            cap("usage.web_history_browser", hasAccessibility, "needs Accessibility"),
             cap("blocking.app_block", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.time_limits", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.lock_now", isAdminActive || isDeviceOwner, "needs Device admin"),
@@ -198,6 +199,19 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         store.nextSeq = seq + 1
         store.attempts = (store.attempts + make(seq, child)).takeLast(2000)
     }
+
+    /** Queues a browser visit for upload, numbered like ledger entries. */
+    @Synchronized
+    fun recordWebVisit(url: String, browser: String) {
+        val child = childId() ?: return
+        val seq = store.nextSeq
+        store.nextSeq = seq + 1
+        val v = io.github.cerothen.themis.domain.WebVisit(child, seq, url, browser, java.time.Instant.now().toString())
+        store.web = (store.web + v).takeLast(3000)
+    }
+
+    @Synchronized
+    fun dropWebVisits(seqs: Set<Long>) { store.web = store.web.filter { it.deviceSeq !in seqs } }
 
     @Synchronized
     fun dropAttempts(seqs: Set<Long>) { store.attempts = store.attempts.filter { it.deviceSeq !in seqs } }

@@ -248,6 +248,25 @@ func (s *Server) registerRules(a huma.API) {
 			return &struct{ Body rules.UsageReport }{Body: *rep}, nil
 		})
 
+	huma.Register(a, secured(huma.Operation{OperationID: "web-history", Method: http.MethodGet, Path: "/api/v1/reports/web",
+		Summary: "Pages children opened in a browser", Description: "Read from the browser's address bar on tablets with accessibility on. Kept 30 days.",
+		Tags: []string{"Reports"}}, auth.RoleViewer),
+		func(ctx context.Context, in *struct {
+			Child string `query:"child"`
+			Host  string `query:"host" doc:"Only visits to this site"`
+			Days  int    `query:"days" minimum:"1" maximum:"30" default:"7"`
+			Limit int    `query:"limit" minimum:"1" maximum:"1000" default:"300"`
+		}) (*struct{ Body rules.WebHistory }, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			h, err := r.WebHistory(ctx, in.Child, in.Host, time.Now().AddDate(0, 0, -in.Days), in.Limit)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body rules.WebHistory }{Body: *h}, nil
+		})
+
 	// Earning
 	huma.Register(a, secured(huma.Operation{OperationID: "get-child-earning", Method: http.MethodGet, Path: "/api/v1/children/{id}/earning",
 		Summary: "How a child earns minutes", Description: "Defaults apply until settings are saved.", Tags: tagC}, auth.RoleViewer),
@@ -513,6 +532,7 @@ func (s *Server) registerRules(a huma.API) {
 				Ledger   []rules.LedgerEntry `json:"ledger" maxItems:"5000"`
 				Attempts []rules.Attempt     `json:"attempts,omitempty" maxItems:"5000" doc:"Earning questions answered or skipped"`
 				Usage    []rules.UsageDay    `json:"usage,omitempty" maxItems:"5000" doc:"Foreground time per app, child and local day (absolute totals)"`
+				Web      []rules.WebVisit    `json:"web,omitempty" maxItems:"5000" doc:"Pages seen open in a browser"`
 			}
 		}) (*struct {
 			Body struct {
@@ -531,6 +551,9 @@ func (s *Server) registerRules(a huma.API) {
 				return nil, rulesErr(err)
 			}
 			if err := r.SetUsage(ctx, id, in.Body.Usage); err != nil {
+				return nil, rulesErr(err)
+			}
+			if err := r.AddWebVisits(ctx, id, in.Body.Web); err != nil {
 				return nil, rulesErr(err)
 			}
 			out := &struct {

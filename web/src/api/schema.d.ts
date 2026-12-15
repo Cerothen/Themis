@@ -876,6 +876,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/web": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pages children opened in a browser
+         * @description Read from the browser's address bar on tablets with accessibility on. Kept 30 days.
+         */
+        get: operations["web-history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules/{id}": {
         parameters: {
             query?: never;
@@ -1426,6 +1446,8 @@ export interface components {
             ledger: components["schemas"]["LedgerEntry"][] | null;
             /** @description Foreground time per app, child and local day (absolute totals) */
             usage?: components["schemas"]["UsageDay"][] | null;
+            /** @description Pages seen open in a browser */
+            web?: components["schemas"]["WebVisit"][] | null;
         };
         "Device-eventsResponse": {
             /**
@@ -2178,6 +2200,41 @@ export interface components {
              */
             server: string;
             tls: components["schemas"]["TLSStruct"];
+        };
+        WebHistory: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/WebHistory.json
+             */
+            readonly $schema?: string;
+            hosts: components["schemas"]["WebHost"][] | null;
+            visits: components["schemas"]["WebVisitView"][] | null;
+        };
+        WebHost: {
+            host: string;
+            last: string;
+            /** Format: int64 */
+            visits: number;
+        };
+        WebVisit: {
+            /** @description Package name of the browser */
+            browser?: string;
+            child_id: string;
+            /** Format: int64 */
+            device_seq: number;
+            url: string;
+            /** Format: date-time */
+            visited_at: string;
+        };
+        WebVisitView: {
+            browser: string;
+            childId: string;
+            deviceId?: string;
+            host: string;
+            id: string;
+            url: string;
+            visitedAt: string;
         };
         Window: {
             allowBank?: boolean;
@@ -4259,6 +4316,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "web-history": {
+        parameters: {
+            query?: {
+                child?: string;
+                /** @description Only visits to this site */
+                host?: string;
+                days?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebHistory"];
                 };
             };
             /** @description Error */

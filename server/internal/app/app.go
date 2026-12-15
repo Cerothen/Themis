@@ -194,6 +194,9 @@ func (a *App) housekeeping(ctx context.Context) {
 		if _, err := a.rules.PruneUsage(ctx, devices.Retention); err != nil {
 			slog.Warn("pruning usage", "err", err)
 		}
+		if _, err := a.rules.PruneWebVisits(ctx, devices.Retention); err != nil {
+			slog.Warn("pruning web history", "err", err)
+		}
 		if n, err := a.rules.PruneAttempts(ctx, devices.Retention); err != nil {
 			slog.Warn("pruning question attempts", "err", err)
 		} else if n > 0 {

@@ -89,6 +89,14 @@ class Store(private val context: Context) {
         get() = runCatching { json.decodeFromString(attemptsSer, attemptsFile.readText()) }.getOrDefault(emptyList())
         set(v) = attemptsFile.writeText(json.encodeToString(attemptsSer, v))
 
+    private val webFile get() = File(context.filesDir, "web.json")
+    private val webSer = ListSerializer(io.github.cerothen.themis.domain.WebVisit.serializer())
+
+    /** Browser visits not yet accepted by the server. */
+    var web: List<io.github.cerothen.themis.domain.WebVisit>
+        get() = runCatching { json.decodeFromString(webSer, webFile.readText()) }.getOrDefault(emptyList())
+        set(v) = webFile.writeText(json.encodeToString(webSer, v))
+
     private val ledgerFile get() = File(context.filesDir, "ledger.json")
     private val ledgerSer = ListSerializer(LedgerEntry.serializer())
 
@@ -107,5 +115,6 @@ class Store(private val context: Context) {
         ledgerFile.delete()
         attemptsFile.delete()
         usageFile.delete()
+        webFile.delete()
     }
 }

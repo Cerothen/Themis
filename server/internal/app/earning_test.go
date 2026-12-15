@@ -100,3 +100,34 @@ func TestUsageReport(t *testing.T) {
 		t.Fatalf("report: %v", rep)
 	}
 }
+
+func TestWebHistory(t *testing.T) {
+	srv, _ := newTestApp(t, nil)
+	admin := client(t)
+	if code, _ := do(t, admin, "POST", srv.URL+"/api/v1/system/setup", map[string]any{"username": "p", "password": "correct horse battery"}, nil); code != 201 {
+		t.Fatal("setup")
+	}
+	_, bearer := enroll(t, srv, admin)
+	_, kid := do(t, admin, "POST", srv.URL+"/api/v1/children", map[string]any{"name": "Ada"}, nil)
+	id := kid["id"].(string)
+	now := time.Now().UTC()
+	web := []map[string]any{
+		{"child_id": id, "device_seq": 10, "url": "www.Example.com/a", "browser": "com.android.chrome", "visited_at": now.Add(-time.Hour).Format(time.RFC3339)},
+		{"child_id": id, "device_seq": 11, "url": "https://example.com/b?x=1", "visited_at": now.Add(-time.Minute).Format(time.RFC3339)},
+		{"child_id": id, "device_seq": 12, "url": "kids.org", "visited_at": now.Format(time.RFC3339)},
+	}
+	for i := 0; i < 2; i++ {
+		if code, out := do(t, client(t), "POST", srv.URL+"/api/device/v1/events", map[string]any{"ledger": []any{}, "web": web}, bearer); code != 200 {
+			t.Fatalf("upload: %d %v", code, out)
+		}
+	}
+	_, h := do(t, admin, "GET", srv.URL+"/api/v1/reports/web?child="+id, nil, nil)
+	visits, hosts := h["visits"].([]any), h["hosts"].([]any)
+	if len(visits) != 3 || visits[0].(map[string]any)["host"] != "kids.org" || hosts[0].(map[string]any)["host"] != "example.com" || hosts[0].(map[string]any)["visits"].(float64) != 2 {
+		t.Fatalf("history: %v", h)
+	}
+	_, h = do(t, admin, "GET", srv.URL+"/api/v1/reports/web?host=kids.org", nil, nil)
+	if len(h["visits"].([]any)) != 1 {
+		t.Fatalf("host filter: %v", h)
+	}
+}

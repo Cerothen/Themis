@@ -15,6 +15,7 @@ import { AppRelease } from '../pages/AppRelease';
 import { LearningReport } from '../pages/LearningReport';
 import { PushSettings } from '../pages/PushSettings';
 import { UsageReport } from '../pages/UsageReport';
+import { WebHistory } from '../pages/WebHistory';
 import { ServerInfo } from '../pages/ServerInfo';
 import { AppearanceSettings } from '../pages/AppearanceSettings';
 import { comingSoon } from '../pages/ComingSoon';
@@ -129,6 +130,17 @@ export const appTree: AppTree = {
               id: 'usage',
               label: 'Screen time',
               sections: [{ id: 'usage', label: 'Usage', items: [{ kind: 'custom', id: 'usage', component: UsageReport }] }],
+            },
+          ],
+        },
+        {
+          id: 'web',
+          label: 'Web history',
+          cards: [
+            {
+              id: 'web',
+              label: 'Web history',
+              sections: [{ id: 'web', label: 'Sites and pages', items: [{ kind: 'custom', id: 'web', component: WebHistory }] }],
             },
           ],
         },

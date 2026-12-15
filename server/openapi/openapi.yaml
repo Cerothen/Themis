@@ -893,6 +893,14 @@ components:
           type:
             - array
             - "null"
+        web:
+          description: Pages seen open in a browser
+          items:
+            $ref: "#/components/schemas/WebVisit"
+          maxItems: 5000
+          type:
+            - array
+            - "null"
       required:
         - ledger
       type: object
@@ -2439,6 +2447,97 @@ components:
         - builtAt
         - product
         - tls
+      type: object
+    WebHistory:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/WebHistory.json
+          format: uri
+          readOnly: true
+          type: string
+        hosts:
+          items:
+            $ref: "#/components/schemas/WebHost"
+          type:
+            - array
+            - "null"
+        visits:
+          items:
+            $ref: "#/components/schemas/WebVisitView"
+          type:
+            - array
+            - "null"
+      required:
+        - visits
+        - hosts
+      type: object
+    WebHost:
+      additionalProperties: false
+      properties:
+        host:
+          type: string
+        last:
+          type: string
+        visits:
+          format: int64
+          type: integer
+      required:
+        - host
+        - visits
+        - last
+      type: object
+    WebVisit:
+      additionalProperties: false
+      properties:
+        browser:
+          description: Package name of the browser
+          maxLength: 255
+          type: string
+        child_id:
+          type: string
+        device_seq:
+          format: int64
+          type: integer
+        url:
+          maxLength: 2000
+          minLength: 1
+          type: string
+        visited_at:
+          format: date-time
+          type: string
+      required:
+        - child_id
+        - device_seq
+        - url
+        - visited_at
+      type: object
+    WebVisitView:
+      additionalProperties: false
+      properties:
+        browser:
+          type: string
+        childId:
+          type: string
+        deviceId:
+          type: string
+        host:
+          type: string
+        id:
+          type: string
+        url:
+          type: string
+        visitedAt:
+          type: string
+      required:
+        - id
+        - childId
+        - url
+        - host
+        - browser
+        - visitedAt
       type: object
     Window:
       additionalProperties: false
@@ -4287,6 +4386,60 @@ paths:
       security:
         - session: []
       summary: Screen time per child and day, and the most used apps
+      tags:
+        - Reports
+      x-themis-role: viewer
+  /api/v1/reports/web:
+    get:
+      description: Read from the browser's address bar on tablets with accessibility on. Kept 30 days.
+      operationId: web-history
+      parameters:
+        - explode: false
+          in: query
+          name: child
+          schema:
+            type: string
+        - description: Only visits to this site
+          explode: false
+          in: query
+          name: host
+          schema:
+            description: Only visits to this site
+            type: string
+        - explode: false
+          in: query
+          name: days
+          schema:
+            default: 7
+            format: int64
+            maximum: 30
+            minimum: 1
+            type: integer
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 300
+            format: int64
+            maximum: 1000
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebHistory"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Pages children opened in a browser
       tags:
         - Reports
       x-themis-role: viewer

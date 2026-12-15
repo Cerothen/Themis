@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="a11y_description">Notices which app is on screen so screen-time rules can be applied.</string>
+    <string name="a11y_description">Notices which app is on screen so screen-time rules can be applied, and reads the address bar of web browsers for the web history report.</string>
 </resources>

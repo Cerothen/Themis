@@ -166,8 +166,10 @@ class AgentService : Service() {
         val pending = s.ledger.filter { it.deviceSeq > s.uploadedSeq }.take(1000)
         val attempts = s.attempts.take(500)
         val usage = s.usage
-        if (pending.isEmpty() && attempts.isEmpty() && usage.isEmpty()) return
-        app.client.uploadLedger(pending, attempts, usage)
+        val web = s.web.take(1000)
+        if (pending.isEmpty() && attempts.isEmpty() && usage.isEmpty() && web.isEmpty()) return
+        app.client.uploadLedger(pending, attempts, usage, web)
+        if (web.isNotEmpty()) app.enforcer.dropWebVisits(web.map { it.deviceSeq }.toSet())
         if (pending.isNotEmpty()) s.uploadedSeq = pending.maxOf { it.deviceSeq }
         if (attempts.isNotEmpty()) app.enforcer.dropAttempts(attempts.map { it.deviceSeq }.toSet())
     }
