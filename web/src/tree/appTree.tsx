@@ -13,6 +13,7 @@ import { CapabilityMatrix } from '../pages/CapabilityMatrix';
 import { GuardiansTable } from '../pages/GuardiansTable';
 import { AppRelease } from '../pages/AppRelease';
 import { LearningReport } from '../pages/LearningReport';
+import { UsageReport } from '../pages/UsageReport';
 import { ServerInfo } from '../pages/ServerInfo';
 import { AppearanceSettings } from '../pages/AppearanceSettings';
 import { comingSoon } from '../pages/ComingSoon';
@@ -126,7 +127,7 @@ export const appTree: AppTree = {
             {
               id: 'usage',
               label: 'Screen time',
-              sections: [{ id: 'usage', label: 'Usage', items: [{ kind: 'custom', id: 'usage', component: comingSoon('Usage reports appear once devices report in.') }] }],
+              sections: [{ id: 'usage', label: 'Usage', items: [{ kind: 'custom', id: 'usage', component: UsageReport }] }],
             },
           ],
         },
