@@ -153,6 +153,7 @@ class EarningActivity : ComponentActivity() {
         }
         log(q, if (correct) "correct" else "wrong", input, credit)
         feedback = when {
+            !correct && q.mirror != null -> false to "Not this time. Each lit square should be the same distance from the mirror as its partner."
             !correct && q.bot != null -> false to "Not this time. One way: ${io.github.cerothen.themis.domain.questions.BotRouterTemplate.text(q.bot!!.solution)}"
             !correct -> false to "Not quite. The answer is ${q.answer}."
             leftScreen -> true to "Right, but you left the screen, so this one doesn't count."
@@ -206,6 +207,7 @@ class EarningActivity : ComponentActivity() {
             when {
                 q.balance != null -> Text("Balance the scale!", fontSize = 30.sp)
                 q.bot != null -> Text("Get the robot to the battery!", fontSize = 30.sp, textAlign = TextAlign.Center)
+                q.mirror != null -> Text("Mirror the pattern across the laser!", fontSize = 30.sp, textAlign = TextAlign.Center)
                 q.market != null -> Text(q.market!!.let { if (it.price > 0) "Give ${io.github.cerothen.themis.domain.questions.MarketPuzzle.cents(it.target)} change" else it.text }, fontSize = 30.sp, textAlign = TextAlign.Center)
                 else -> Text(q.prompt, fontSize = if (q.prompt.length > 40) 26.sp else 44.sp, textAlign = TextAlign.Center, lineHeight = 52.sp)
             }
@@ -216,6 +218,7 @@ class EarningActivity : ComponentActivity() {
                     q.balance != null -> BalanceGame(q) { answer(it) }
                     q.bot != null -> BotRouterGame(q) { answer(it) }
                     q.market != null -> MarketGame(q) { answer(it) }
+                    q.mirror != null -> MirrorGame(q) { answer(it) }
                     q.pairs.isNotEmpty() -> Matching(q)
                     q.grid.isNotEmpty() -> WordSearch(q)
                     q.choices.isNotEmpty() -> Choices(q.choices)

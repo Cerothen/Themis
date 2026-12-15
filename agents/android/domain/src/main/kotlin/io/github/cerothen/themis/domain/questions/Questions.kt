@@ -47,6 +47,8 @@ data class Question(
     val bot: BotPuzzle? = null,
     /** Market & Vault: the amount and the money to drag. */
     val market: MarketPuzzle? = null,
+    /** Laser Mirror: the pattern and the mirror line. */
+    val mirror: MirrorPuzzle? = null,
 ) {
     /** Whether [input] is right. Numbers compare by value, so "07" matches "7". */
     fun check(input: String): Boolean {
@@ -75,7 +77,8 @@ object Questions {
     const val BALANCE = "balance"
     const val CODING = "coding"
     const val MONEY = "money"
-    val TYPES = listOf(ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES, MATCHING, WORD_SEARCH, BALANCE, CODING, MONEY)
+    const val SYMMETRY = "symmetry"
+    val TYPES = listOf(ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES, MATCHING, WORD_SEARCH, BALANCE, CODING, MONEY, SYMMETRY)
 
     val grades: Map<String, GradeBand> by lazy {
         val text = Questions::class.java.getResourceAsStream("/io/github/cerothen/themis/domain/questions/grades.json")!!.bufferedReader().use { it.readText() }
@@ -115,6 +118,10 @@ object Questions {
         if (type == CODING) {
             val b = BotRouterTemplate.generate(grade, r)
             return Question(type, grade, seed, "Program the robot to the battery (at most ${b.maxBlocks} blocks)", "solved", emptyList(), bot = b)
+        }
+        if (type == SYMMETRY) {
+            val m = MirrorTemplate.generate(grade, r)
+            return Question(type, grade, seed, "Mirror ${m.pattern.size} squares across a ${m.line.name.lowercase()} line on a ${m.size}×${m.size} grid", "solved", emptyList(), mirror = m)
         }
         if (type == MONEY) {
             val m = MarketTemplate.generate(grade, r)

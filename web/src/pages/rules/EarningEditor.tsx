@@ -33,6 +33,11 @@ const TYPES: { type: QType; label: string; hint: string }[] = [
     label: 'Market & Vault (money)',
     hint: 'Drag Canadian coins and bills into a vault to make an amount or give change; fewest pieces in grades 7 and 8',
   },
+  {
+    type: 'symmetry',
+    label: 'Laser Mirror (symmetry)',
+    hint: 'Tap squares to mirror a glowing pattern across a laser line; diagonal lines from grade 4, two lines in 7 and 8',
+  },
 ];
 
 /** How a child earns minutes by answering questions in flexible windows that allow earning. */

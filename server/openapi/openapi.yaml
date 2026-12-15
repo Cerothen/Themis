@@ -2770,6 +2770,7 @@ components:
             - balance
             - coding
             - money
+            - symmetry
           type: string
         weight:
           format: int64

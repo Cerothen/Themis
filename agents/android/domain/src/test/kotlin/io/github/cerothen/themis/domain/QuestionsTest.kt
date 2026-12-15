@@ -7,6 +7,9 @@ import io.github.cerothen.themis.domain.questions.BotPuzzle
 import io.github.cerothen.themis.domain.questions.BotRouterTemplate
 import io.github.cerothen.themis.domain.questions.MarketPuzzle
 import io.github.cerothen.themis.domain.questions.MarketTemplate
+import io.github.cerothen.themis.domain.questions.MirrorLine
+import io.github.cerothen.themis.domain.questions.MirrorPuzzle
+import io.github.cerothen.themis.domain.questions.MirrorTemplate
 import io.github.cerothen.themis.domain.questions.RunGate
 import io.github.cerothen.themis.domain.questions.CurriculumBand
 import io.github.cerothen.themis.domain.questions.Questions
@@ -99,6 +102,21 @@ class QuestionsTest {
         assertEquals(false, gate.mayRun(10_500))
         gate.record(20_000, false)
         assertEquals(true, gate.record(30_000, false))
+    }
+
+    @Test
+    fun mirrorPuzzles() {
+        for (g in grades) for (seed in 0L until 300L) {
+            val m = MirrorTemplate.generate(g, seed)
+            assertTrue(m.pattern.isNotEmpty() && m.pattern.all { m.source(it) }, "$m")
+            assertTrue(m.target.all { m.editable(it) }, "target on the child's side: $m")
+            assertTrue(m.check(m.target) && !m.check(emptySet()))
+        }
+        val c = io.github.cerothen.themis.domain.questions.Cell(0, 1)
+        assertEquals(setOf(io.github.cerothen.themis.domain.questions.Cell(3, 1)), MirrorPuzzle(4, MirrorLine.VERTICAL, setOf(c)).target)
+        assertEquals(setOf(io.github.cerothen.themis.domain.questions.Cell(1, 0)), MirrorPuzzle(4, MirrorLine.DIAGONAL, setOf(c)).target)
+        assertEquals(3, MirrorPuzzle(4, MirrorLine.BOTH, setOf(c)).target.size)
+        assertEquals(PINNED_MIRROR_42, MirrorTemplate.generate("5", 42L).toString())
     }
 
     @Test
@@ -230,3 +248,4 @@ class QuestionsTest {
 private const val PINNED_42 = "BalancePuzzle(coefficient=10, constant=16, total=26, answer=1, tray=[4, 1, 3, 5, 6])"
 private const val PINNED_BOT_42 = "2×F L F R F"
 private const val PINNED_MONEY_42 = "MarketPuzzle(target=265, money=[5, 10, 25, 100, 200], price=0, paid=0, maxPieces=0)"
+private const val PINNED_MIRROR_42 = "MirrorPuzzle(size=6, line=DIAGONAL, pattern=[Cell(x=1, y=4), Cell(x=2, y=5), Cell(x=0, y=3), Cell(x=1, y=2)])"

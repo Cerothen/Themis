@@ -2846,7 +2846,7 @@ export interface components {
         };
         QuestionWeight: {
             /** @enum {string} */
-            type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems" | "spelling" | "measurement" | "shapes" | "matching" | "word_search" | "balance" | "coding" | "money";
+            type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems" | "spelling" | "measurement" | "shapes" | "matching" | "word_search" | "balance" | "coding" | "money" | "symmetry";
             /** Format: int64 */
             weight: number;
         };
