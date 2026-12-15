@@ -1,0 +1,32 @@
+# Core settings. Everything else is configured in the web UI.
+# Every key can also be set as an environment variable (THEMIS_DATA_DIR,
+# THEMIS_AUTH_OIDC_ISSUER, ...) or a flag (--data-dir, --auth-oidc-issuer, ...).
+dataDir: /var/lib/themis
+
+listen:
+  address: ":8080"
+  tls: proxy            # proxy | self-signed | files
+
+# publicUrl: https://themis.example.com
+
+trustedProxies:
+  - 127.0.0.1
+
+auth:
+  builtin:
+    enabled: true
+  forwardAuth:
+    enabled: false
+  oidc:
+    enabled: false
+    # issuer: https://auth.example.com
+    # clientId: themis
+    # clientSecretFile: /etc/themis/oidc-secret
+  roles:
+    admin: []
+    approver: []
+    viewer: []
+
+log:
+  level: info
+  format: text

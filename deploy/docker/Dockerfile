@@ -1,0 +1,31 @@
+# Multi-stage build: web UI, then a static Go binary, then a minimal runtime.
+# Build from the repository root:  docker build -f deploy/docker/Dockerfile .
+FROM node:22-alpine AS web
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+COPY server/openapi/ /src/server/openapi/
+RUN mkdir -p /src/server/internal/webui/dist && npm run build
+
+FROM golang:1.26-alpine AS server
+ARG VERSION=s0.0.0-dev
+ARG COMMIT=unknown
+WORKDIR /src/server
+COPY server/go.mod server/go.sum ./
+RUN go mod download
+COPY server/ ./
+COPY --from=web /src/server/internal/webui/dist/ ./internal/webui/dist/
+RUN CGO_ENABLED=0 go build -trimpath \
+    -ldflags "-s -w -X github.com/Cerothen/themis/server/internal/version.Version=${VERSION} -X github.com/Cerothen/themis/server/internal/version.Commit=${COMMIT} -X github.com/Cerothen/themis/server/internal/version.BuiltAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    -o /out/themis ./cmd/themis
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=server /out/themis /usr/local/bin/themis
+ENV THEMIS_DATA_DIR=/data \
+    THEMIS_LISTEN_ADDRESS=:8080
+VOLUME ["/data"]
+EXPOSE 8080
+USER nonroot:nonroot
+ENTRYPOINT ["/usr/local/bin/themis"]
+CMD ["serve"]

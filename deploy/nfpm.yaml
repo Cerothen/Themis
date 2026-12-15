@@ -1,0 +1,24 @@
+# Debian package definition, used by deploy/release-server.sh with nfpm.
+name: themis
+arch: ${DEB_ARCH}
+platform: linux
+version: ${DEB_VERSION}
+section: net
+priority: optional
+maintainer: Themis maintainers
+description: Self-hosted parental control server (API, web UI, device hub)
+homepage: https://github.com/Cerothen/themis
+license: Apache-2.0
+contents:
+  - src: dist/deb/themis
+    dst: /usr/bin/themis
+    file_info: { mode: 0755 }
+  - src: deploy/systemd/themis.service
+    dst: /lib/systemd/system/themis.service
+  - src: deploy/config/themis.yaml
+    dst: /etc/themis/themis.yaml
+    type: config|noreplace
+    file_info: { mode: 0640 }
+scripts:
+  postinstall: deploy/postinstall.sh
+  preremove: deploy/preremove.sh

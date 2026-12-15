@@ -33,3 +33,4 @@ node_modules/
 # Web build copied into the server for embedding
 /server/internal/webui/dist/*
 !/server/internal/webui/dist/.gitkeep
+/dist/

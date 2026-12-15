@@ -1,0 +1,16 @@
+# Example: docker compose -f deploy/docker/compose.yaml up -d
+# Put your reverse proxy (TLS, optional forward auth) in front of port 8080.
+services:
+  themis:
+    image: ghcr.io/cerothen/themis:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - themis-data:/data
+      # - ./themis.yaml:/etc/themis/themis.yaml:ro
+    environment:
+      THEMIS_PUBLIC_URL: https://themis.example.com
+      THEMIS_TRUSTED_PROXIES: 172.16.0.0/12
+volumes:
+  themis-data:

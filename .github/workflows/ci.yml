@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Capability matrix schema
+        run: |
+          pip install --quiet pyyaml jsonschema
+          python -c "import yaml,json,jsonschema; jsonschema.validate(yaml.safe_load(open('shared/capabilities/capabilities.yaml')), json.load(open('shared/capabilities/capabilities.schema.json')))"
+      - name: Server
+        working-directory: server
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Web
+        working-directory: web
+        run: |
+          npm ci
+          npm run gen:api
+          git diff --exit-code src/api/schema.d.ts
+          npm run typecheck
+          npm test
+          npm run build
