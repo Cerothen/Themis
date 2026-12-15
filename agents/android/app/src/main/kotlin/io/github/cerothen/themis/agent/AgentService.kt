@@ -150,9 +150,11 @@ class AgentService : Service() {
     private suspend fun uploadLedger() {
         val s = app.store
         val pending = s.ledger.filter { it.deviceSeq > s.uploadedSeq }.take(1000)
-        if (pending.isEmpty()) return
-        app.client.uploadLedger(pending)
-        s.uploadedSeq = pending.maxOf { it.deviceSeq }
+        val attempts = s.attempts.take(500)
+        if (pending.isEmpty() && attempts.isEmpty()) return
+        app.client.uploadLedger(pending, attempts)
+        if (pending.isNotEmpty()) s.uploadedSeq = pending.maxOf { it.deviceSeq }
+        if (attempts.isNotEmpty()) app.enforcer.dropAttempts(attempts.map { it.deviceSeq }.toSet())
     }
 
     private suspend fun syncRules() {

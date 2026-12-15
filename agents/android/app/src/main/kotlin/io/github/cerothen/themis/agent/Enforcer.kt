@@ -190,6 +190,18 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     }
 
     /** Appends `used` seconds to the ledger and prunes entries older than 30 days. */
+    /** Queues an earning attempt for upload, numbered like ledger entries. */
+    @Synchronized
+    fun recordAttempt(make: (seq: Long, childId: String) -> io.github.cerothen.themis.domain.questions.Attempt) {
+        val child = childId() ?: return
+        val seq = store.nextSeq
+        store.nextSeq = seq + 1
+        store.attempts = (store.attempts + make(seq, child)).takeLast(2000)
+    }
+
+    @Synchronized
+    fun dropAttempts(seqs: Set<Long>) { store.attempts = store.attempts.filter { it.deviceSeq !in seqs } }
+
     @Synchronized
     fun record(used: Map<String, Long>, kind: LedgerKind = LedgerKind.USED) {
         if (used.isEmpty()) return

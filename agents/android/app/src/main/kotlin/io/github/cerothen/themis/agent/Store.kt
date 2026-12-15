@@ -69,6 +69,14 @@ class Store(private val context: Context) {
     val enrolled: Boolean get() = deviceId != null && serverUrl != null
 
     private val rulesFile get() = File(context.filesDir, "rules.json")
+    private val attemptsFile get() = File(context.filesDir, "attempts.json")
+    private val attemptsSer = ListSerializer(io.github.cerothen.themis.domain.questions.Attempt.serializer())
+
+    /** Earning attempts not yet accepted by the server. */
+    var attempts: List<io.github.cerothen.themis.domain.questions.Attempt>
+        get() = runCatching { json.decodeFromString(attemptsSer, attemptsFile.readText()) }.getOrDefault(emptyList())
+        set(v) = attemptsFile.writeText(json.encodeToString(attemptsSer, v))
+
     private val ledgerFile get() = File(context.filesDir, "ledger.json")
     private val ledgerSer = ListSerializer(LedgerEntry.serializer())
 
@@ -85,5 +93,6 @@ class Store(private val context: Context) {
         prefs.edit { clear() }
         rulesFile.delete()
         ledgerFile.delete()
+        attemptsFile.delete()
     }
 }

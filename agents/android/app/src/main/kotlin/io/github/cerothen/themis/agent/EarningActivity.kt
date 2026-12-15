@@ -37,6 +37,7 @@ import io.github.cerothen.themis.domain.EarningConfig
 import io.github.cerothen.themis.domain.EarningRules
 import io.github.cerothen.themis.domain.LedgerKind
 import io.github.cerothen.themis.domain.TimeAccount
+import io.github.cerothen.themis.domain.questions.Attempt
 import io.github.cerothen.themis.domain.questions.Question
 import io.github.cerothen.themis.domain.questions.Questions
 import java.security.SecureRandom
@@ -118,6 +119,7 @@ class EarningActivity : ComponentActivity() {
             earnedHere += credit
             AgentService.poke(this)
         }
+        log(q, if (correct) "correct" else "wrong", input, credit)
         feedback = when {
             !correct -> false to "Not quite. The answer is ${q.answer}."
             leftScreen -> true to "Right, but you left the screen, so this one doesn't count."
@@ -132,8 +134,21 @@ class EarningActivity : ComponentActivity() {
         if (EarningRules.skipsLeft(cfg, app.store.skips, Instant.now()) <= 0) return
         val cutoff = Instant.now().minusSeconds(cfg.skipWindowMinutes * 60L)
         app.store.skips = app.store.skips.filter { it.isAfter(cutoff) } + Instant.now()
+        question?.let { log(it, "skipped", "", 0) }
         refresh()
         nextQuestion()
+    }
+
+    /** Queues the attempt for the learning report. */
+    private fun log(q: Question, outcome: String, given: String, credit: Long) {
+        val now = Instant.now()
+        app.enforcer.recordAttempt { seq, child ->
+            Attempt(
+                childId = child, deviceSeq = seq, type = q.type, grade = q.grade, seed = q.seed, prompt = q.prompt.take(500),
+                expected = q.answer, given = given.take(50), outcome = outcome, creditedSeconds = credit,
+                answerMs = java.time.Duration.between(shownAt, now).toMillis().coerceAtLeast(0), answeredAt = now.toString(),
+            )
+        }
     }
 
     @Composable
