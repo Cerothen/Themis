@@ -1,0 +1,153 @@
+// Package app wires configuration, storage, auth, the API and the web UI
+// into one HTTP server.
+package app
+
+import (
+	"context"
+	"crypto/tls"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/Cerothen/themis/server/internal/api"
+	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/config"
+	"github.com/Cerothen/themis/server/internal/db"
+	"github.com/Cerothen/themis/server/internal/tlsutil"
+	"github.com/Cerothen/themis/server/internal/webui"
+)
+
+// App is a configured server.
+type App struct {
+	Cfg     config.Config
+	DB      *sql.DB
+	Auth    *auth.Service
+	Handler http.Handler
+	tls     *tls.Config
+}
+
+// Open prepares the data directory, database and services.
+func Open(ctx context.Context, cfg config.Config) (*App, error) {
+	if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
+		return nil, fmt.Errorf("data dir: %w", err)
+	}
+	d, err := db.Open(cfg.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	if err := db.Migrate(ctx, d); err != nil {
+		d.Close()
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	a := &App{Cfg: cfg, DB: d}
+
+	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis"}
+	switch cfg.Listen.TLS {
+	case config.TLSSelfSigned:
+		ss, err := tlsutil.EnsureSelfSigned(filepath.Join(cfg.DataDir, "tls"), selfSignedHosts(cfg))
+		if err != nil {
+			return nil, fmt.Errorf("self-signed TLS: %w", err)
+		}
+		a.tls = &tls.Config{Certificates: []tls.Certificate{ss.Certificate}, MinVersion: tls.VersionTLS12}
+		deps.CAFingerprint = ss.CAFingerprint
+		slog.Info("self-signed TLS ready", "caFingerprint", ss.CAFingerprint)
+	case config.TLSFiles:
+		cert, err := tls.LoadX509KeyPair(cfg.Listen.CertFile, cfg.Listen.KeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("TLS files: %w", err)
+		}
+		a.tls = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
+	}
+
+	secure := cfg.Listen.TLS != config.TLSProxy || isHTTPS(cfg.PublicURL)
+	a.Auth, err = auth.New(d, cfg, secure)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.Auth.OIDC.Enabled {
+		o := cfg.Auth.OIDC
+		a.Auth.OIDC, err = auth.NewOIDC(ctx, o.Issuer, o.ClientID, o.ClientSecret, cfg.PublicURL, o.Scopes, o.GroupsClaim)
+		if err != nil {
+			return nil, err
+		}
+	}
+	deps.Auth = a.Auth
+	a.Handler = Router(deps, a.Auth)
+	return a, nil
+}
+
+// Router builds the HTTP routes. authSvc may be nil (OpenAPI generation only).
+func Router(deps api.Deps, authSvc *auth.Service) http.Handler {
+	r := chi.NewRouter()
+	r.Use(middleware.RealIP)
+	r.Use(middleware.Recoverer)
+	if authSvc != nil {
+		r.Use(authSvc.Middleware)
+	}
+	api.New(r, deps)
+	r.Handle("/*", webui.Handler())
+	return r
+}
+
+// Serve listens until ctx is cancelled.
+func (a *App) Serve(ctx context.Context) error {
+	srv := &http.Server{
+		Addr:              a.Cfg.Listen.Address,
+		Handler:           a.Handler,
+		TLSConfig:         a.tls,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	ln, err := net.Listen("tcp", a.Cfg.Listen.Address)
+	if err != nil {
+		return err
+	}
+	errc := make(chan error, 1)
+	go func() {
+		if a.tls != nil {
+			errc <- srv.ServeTLS(ln, "", "")
+		} else {
+			errc <- srv.Serve(ln)
+		}
+	}()
+	slog.Info("listening", "address", ln.Addr().String(), "tls", a.Cfg.Listen.TLS, "dataDir", a.Cfg.DataDir)
+	select {
+	case <-ctx.Done():
+		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return srv.Shutdown(sctx)
+	case err := <-errc:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	}
+}
+
+// Close releases resources.
+func (a *App) Close() error { return a.DB.Close() }
+
+func isHTTPS(u string) bool {
+	p, err := url.Parse(u)
+	return err == nil && p.Scheme == "https"
+}
+
+func selfSignedHosts(cfg config.Config) []string {
+	hosts := []string{"localhost", "127.0.0.1"}
+	if p, err := url.Parse(cfg.PublicURL); err == nil && p.Hostname() != "" {
+		hosts = append([]string{p.Hostname()}, hosts...)
+	}
+	if host, _, err := net.SplitHostPort(cfg.Listen.Address); err == nil && host != "" && host != "0.0.0.0" && host != "::" {
+		hosts = append(hosts, host)
+	}
+	return hosts
+}

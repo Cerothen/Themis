@@ -1,0 +1,216 @@
+// Command themis is the parental control server.
+package main
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/spf13/cobra"
+
+	"github.com/Cerothen/themis/server/internal/api"
+	"github.com/Cerothen/themis/server/internal/app"
+	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/config"
+	"github.com/Cerothen/themis/server/internal/db"
+	"github.com/Cerothen/themis/server/internal/version"
+)
+
+func main() {
+	if err := root().Execute(); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
+}
+
+func root() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:           "themis",
+		Short:         "Self-hosted parental control server",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+	}
+	config.RegisterFlags(cmd.PersistentFlags())
+	cmd.AddCommand(serveCmd(), migrateCmd(), userCmd(), versionCmd(), openapiCmd())
+	return cmd
+}
+
+func load(cmd *cobra.Command) (config.Config, error) {
+	cfg, path, err := config.Load(cmd.Flags())
+	if err != nil {
+		return cfg, err
+	}
+	setupLogging(cfg.Log)
+	if path != "" {
+		slog.Debug("config loaded", "path", path)
+	}
+	return cfg, nil
+}
+
+func setupLogging(l config.Log) {
+	var level slog.Level
+	_ = level.UnmarshalText([]byte(l.Level))
+	opts := &slog.HandlerOptions{Level: level}
+	var h slog.Handler = slog.NewTextHandler(os.Stderr, opts)
+	if l.Format == "json" {
+		h = slog.NewJSONHandler(os.Stderr, opts)
+	}
+	slog.SetDefault(slog.New(h))
+}
+
+func serveCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "serve",
+		Short: "Run the server",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cfg, err := load(cmd)
+			if err != nil {
+				return err
+			}
+			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			a, err := app.Open(ctx, cfg)
+			if err != nil {
+				return err
+			}
+			defer a.Close()
+			n, _ := a.Auth.GuardianCount(ctx)
+			if n == 0 {
+				slog.Warn("no accounts yet: open the web UI to create the first admin, or run `themis user create`")
+			}
+			return a.Serve(ctx)
+		},
+	}
+}
+
+func migrateCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "migrate",
+		Short: "Apply database migrations and exit",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cfg, err := load(cmd)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
+				return err
+			}
+			d, err := db.Open(cfg.DataDir)
+			if err != nil {
+				return err
+			}
+			defer d.Close()
+			return db.Migrate(cmd.Context(), d)
+		},
+	}
+}
+
+func userCmd() *cobra.Command {
+	cmd := &cobra.Command{Use: "user", Short: "Manage built-in accounts"}
+
+	var name, role string
+	create := &cobra.Command{
+		Use:   "create <username>",
+		Short: "Create a built-in account (password read from stdin or prompted)",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			a, err := openForCLI(cmd)
+			if err != nil {
+				return err
+			}
+			defer a.Close()
+			pw, err := readPassword()
+			if err != nil {
+				return err
+			}
+			id, err := a.Auth.CreateBuiltinUser(cmd.Context(), args[0], name, pw, role)
+			if err != nil {
+				return err
+			}
+			fmt.Println("created", args[0], id)
+			return nil
+		},
+	}
+	create.Flags().StringVar(&name, "name", "", "display name")
+	create.Flags().StringVar(&role, "role", auth.RoleAdmin, "admin, approver or viewer")
+
+	reset := &cobra.Command{
+		Use:   "reset-password <username>",
+		Short: "Set a new password (read from stdin or prompted)",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			a, err := openForCLI(cmd)
+			if err != nil {
+				return err
+			}
+			defer a.Close()
+			pw, err := readPassword()
+			if err != nil {
+				return err
+			}
+			if err := a.Auth.SetPassword(cmd.Context(), args[0], pw); err != nil {
+				return err
+			}
+			fmt.Println("password updated for", args[0])
+			return nil
+		},
+	}
+	cmd.AddCommand(create, reset)
+	return cmd
+}
+
+// openForCLI opens storage without OIDC discovery or TLS, which the CLI doesn't need.
+func openForCLI(cmd *cobra.Command) (*app.App, error) {
+	cfg, err := load(cmd)
+	if err != nil {
+		return nil, err
+	}
+	cfg.Auth.OIDC.Enabled = false
+	cfg.Listen.TLS = config.TLSProxy
+	return app.Open(cmd.Context(), cfg)
+}
+
+func readPassword() (string, error) {
+	fi, _ := os.Stdin.Stat()
+	if fi.Mode()&os.ModeCharDevice != 0 {
+		fmt.Fprint(os.Stderr, "Password (input is shown): ")
+	}
+	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err != nil && line == "" {
+		return "", fmt.Errorf("read password: %w", err)
+	}
+	return strings.TrimRight(line, "\r\n"), nil
+}
+
+func versionCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "version",
+		Short: "Print the version",
+		Run: func(*cobra.Command, []string) {
+			fmt.Printf("%s (commit %s, built %s)\n", version.Version, version.Commit, version.BuiltAt)
+		},
+	}
+}
+
+func openapiCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "openapi",
+		Short: "Print the OpenAPI document as YAML",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			a := api.New(chi.NewRouter(), api.Deps{})
+			b, err := a.OpenAPI().YAML()
+			if err != nil {
+				return err
+			}
+			_, err = os.Stdout.Write(b)
+			return err
+		},
+	}
+}
+

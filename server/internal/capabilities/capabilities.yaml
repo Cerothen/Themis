@@ -1,0 +1,479 @@
+# Themis device capability matrix.
+#
+# Single source of truth for what each feature can do on each platform,
+# control tier and OS version. The server serves it through the API, the
+# web app renders support badges and the device capability popup from it,
+# and the Android agent uses it to decide which mechanism to use.
+#
+# Validated by shared/capabilities/capabilities.schema.json.
+#
+# Conventions
+#   minSdk     Android API level (26 = Android 8.0, 30 = 11, 33 = 13, 34 = 14).
+#   tier       Lowest control tier that provides the mechanism. Higher tiers
+#              include everything below them.
+#   verify     true = taken from documentation, still to be confirmed on real
+#              hardware before the feature ships.
+#   ios        Planned iPadOS support. "none" means not possible on that
+#              platform with the planned approach.
+
+schemaVersion: 1
+
+platforms:
+  android:
+    name: Android
+    appMinSdk: 26
+  ios:
+    name: iPadOS
+    planned: true
+
+tiers:
+  - id: notify
+    order: 0
+    name: Notify
+    summary: App installed with notifications only. Reminders the child can ignore.
+    grantedBy: Install the app and allow notifications.
+    factoryReset: false
+  - id: usage_access
+    order: 1
+    name: Usage
+    summary: Reads screen-on time, time per app and the foreground app.
+    grantedBy: Usage Access toggle in Settings.
+    factoryReset: false
+  - id: accessibility
+    order: 2
+    name: Accessibility
+    summary: Sees window changes instantly, can cover blocked apps, read browser address bars and take screenshots.
+    grantedBy: Accessibility service and Display over other apps. Android 13+ sideloads also need "Allow restricted settings" unless installed over ADB.
+    factoryReset: false
+  - id: device_admin
+    order: 3
+    name: Device Admin
+    summary: Can lock the screen and makes the app need deactivation before it can be uninstalled.
+    grantedBy: Device admin activation in Settings.
+    factoryReset: false
+  - id: device_owner
+    order: 4
+    name: Device Owner
+    summary: Full management. Suspend apps, silent installs, user and account restrictions, kiosk mode.
+    grantedBy: "adb shell dpm set-device-owner with no accounts on the device (self-promotion over wireless ADB, WebUSB wizard or manual), or QR provisioning after a factory reset."
+    factoryReset: false
+
+categories:
+  - id: usage
+    name: Usage and history
+  - id: blocking
+    name: Blocking and limits
+  - id: screen
+    name: Screen viewing
+  - id: apps
+    name: App management
+  - id: device
+    name: Device restrictions
+  - id: connectivity
+    name: Connectivity
+  - id: integrity
+    name: Tamper protection
+
+features:
+  # ---------------------------------------------------------------- usage
+  - id: usage.screen_time
+    category: usage
+    name: Screen-on time
+    android:
+      mechanisms:
+        - tier: usage_access
+          minSdk: 26
+          api: UsageStatsManager.queryEvents (SCREEN_INTERACTIVE / SCREEN_NON_INTERACTIVE)
+    ios:
+      support: partial
+      notes: DeviceActivity reports render on the device only; Apple does not allow raw totals to leave the device.
+
+  - id: usage.per_app_time
+    category: usage
+    name: Time in each app
+    android:
+      mechanisms:
+        - tier: usage_access
+          minSdk: 26
+          api: UsageStatsManager.queryEvents (ACTIVITY_RESUMED / ACTIVITY_PAUSED)
+    ios:
+      support: partial
+      notes: On-device DeviceActivityReport only.
+
+  - id: usage.foreground_app_live
+    category: usage
+    name: Live view of the running app
+    android:
+      mechanisms:
+        - tier: usage_access
+          minSdk: 26
+          api: UsageStatsManager polling
+          notes: Seconds of delay.
+        - tier: accessibility
+          minSdk: 26
+          api: AccessibilityService TYPE_WINDOW_STATE_CHANGED
+          notes: Instant.
+    ios:
+      support: none
+
+  - id: usage.web_history_browser
+    category: usage
+    name: Websites visited (supported browsers)
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: Read the address bar view of known browsers
+          notes: Chrome, Firefox, Samsung Internet, Edge. Needs per-browser view IDs that can change between browser versions.
+    ios:
+      support: none
+    verify: true
+
+  - id: usage.web_domains_all_apps
+    category: usage
+    name: Domains contacted by every app
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: VpnService (local DNS-only VPN)
+          notes: User consents once; the child can turn the VPN off.
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.setAlwaysOnVpnPackage(lockdown = true)
+          notes: Cannot be turned off.
+    ios:
+      support: none
+
+  # ------------------------------------------------------------- blocking
+  - id: blocking.app_block
+    category: blocking
+    name: Block an app or app group
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: Overlay or return to home when the app comes to the foreground
+          notes: Brief flash of the blocked app is possible.
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.setPackagesSuspended
+          notes: Tamper-proof; suspended apps are greyed out on the launcher.
+    ios:
+      support: full
+      notes: ManagedSettings shields.
+
+  - id: blocking.time_limits
+    category: blocking
+    name: Time limits per app group and whole device
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: Local rules engine + overlay
+        - tier: device_owner
+          minSdk: 26
+          api: Local rules engine + setPackagesSuspended
+    ios:
+      support: full
+      notes: DeviceActivity thresholds.
+
+  - id: blocking.always_allowed
+    category: blocking
+    name: Always-allowed apps
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: Rules engine exemption list
+        - tier: device_owner
+          minSdk: 26
+          api: Rules engine exemption list (never suspended)
+    ios:
+      support: full
+
+  - id: blocking.lock_now
+    category: blocking
+    name: Lock the screen now
+    android:
+      mechanisms:
+        - tier: device_admin
+          minSdk: 26
+          api: DevicePolicyManager.lockNow
+    ios:
+      support: none
+
+  - id: blocking.status_bar
+    category: blocking
+    name: Disable status bar and Quick Settings during No access
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.setStatusBarDisabled
+    ios:
+      support: none
+    verify: true
+
+  - id: blocking.kiosk
+    category: blocking
+    name: Kiosk (single-app or allowlisted apps)
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: setLockTaskPackages + Activity.startLockTask
+        - tier: device_owner
+          minSdk: 28
+          api: setLockTaskFeatures
+          notes: Choose which system UI stays visible in kiosk.
+    ios:
+      support: partial
+      notes: Guided Access set by hand, or Single App Mode with supervised MDM.
+
+  # --------------------------------------------------------------- screen
+  - id: screen.snapshot
+    category: screen
+    name: On-demand screenshot (no prompt)
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 30
+          api: AccessibilityService.takeScreenshot
+          notes: Rate limited by the system. The child sees a notification.
+    ios:
+      support: none
+    verify: true
+
+  - id: screen.live_share
+    category: screen
+    name: Live screen sharing
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: MediaProjection
+          notes: Consent prompt on the tablet for each session on every version and tier, Device Owner included.
+        - tier: accessibility
+          minSdk: 30
+          api: Repeated AccessibilityService.takeScreenshot
+          notes: No prompt, low frame rate.
+    ios:
+      support: none
+
+  # ----------------------------------------------------------------- apps
+  - id: apps.inventory
+    category: apps
+    name: Installed apps list
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: PackageManager with QUERY_ALL_PACKAGES
+    ios:
+      support: partial
+      notes: Opaque app tokens from FamilyActivityPicker only.
+
+  - id: apps.install_remote
+    category: apps
+    name: Install an app remotely
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: PackageInstaller session (REQUEST_INSTALL_PACKAGES)
+          notes: Child must tap Install.
+        - tier: device_owner
+          minSdk: 26
+          api: PackageInstaller session
+          notes: Silent.
+    ios:
+      support: none
+      notes: Supervised MDM only.
+
+  - id: apps.uninstall_remote
+    category: apps
+    name: Uninstall an app remotely
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: ACTION_DELETE intent
+          notes: Child must confirm.
+        - tier: device_owner
+          minSdk: 26
+          api: PackageInstaller.uninstall
+          notes: Silent.
+    ios:
+      support: none
+
+  - id: apps.self_update
+    category: apps
+    name: Update the Themis app from the server
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: PackageInstaller session
+          notes: Child must tap Update.
+        - tier: device_owner
+          minSdk: 26
+          api: PackageInstaller session + manifest result receiver + MY_PACKAGE_REPLACED
+          notes: Silent. Must keep the same signing key and package ID or Device Owner is lost.
+    ios:
+      support: none
+
+  # --------------------------------------------------------------- device
+  - id: device.block_accounts
+    category: device
+    name: Block adding or removing accounts
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: UserManager.DISALLOW_MODIFY_ACCOUNTS
+    ios:
+      support: none
+
+  - id: device.block_add_user
+    category: device
+    name: Block adding users
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: UserManager.DISALLOW_ADD_USER
+    ios:
+      support: none
+
+  - id: device.manage_users
+    category: device
+    name: Create and remove users
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.createAndManageUser / removeUser
+    ios:
+      support: none
+
+  - id: device.block_safe_boot
+    category: device
+    name: Block safe mode
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: UserManager.DISALLOW_SAFE_BOOT
+    ios:
+      support: none
+
+  - id: device.block_factory_reset
+    category: device
+    name: Block factory reset from Settings
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: UserManager.DISALLOW_FACTORY_RESET
+          notes: Reset from the recovery menu cannot be blocked.
+    ios:
+      support: none
+
+  - id: device.auto_time
+    category: device
+    name: Force automatic time and time zone
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 28
+          api: UserManager.DISALLOW_CONFIG_DATE_TIME
+        - tier: device_owner
+          minSdk: 30
+          api: DevicePolicyManager.setAutoTimeEnabled / setAutoTimeZoneEnabled
+    ios:
+      support: none
+
+  # --------------------------------------------------------- connectivity
+  - id: connectivity.block_airplane
+    category: connectivity
+    name: Block airplane mode
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 28
+          api: UserManager.DISALLOW_AIRPLANE_MODE
+    ios:
+      support: none
+
+  - id: connectivity.block_wifi_config
+    category: connectivity
+    name: Block Wi-Fi changes
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: UserManager.DISALLOW_CONFIG_WIFI
+    ios:
+      support: none
+
+  - id: connectivity.battery_exemption
+    category: connectivity
+    name: Exempt from battery optimisation
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+          notes: User approves; some OEMs need extra per-brand steps.
+    ios:
+      support: none
+    verify: true
+
+  # ------------------------------------------------------------ integrity
+  - id: integrity.persistent_notice
+    category: integrity
+    name: Permanent "managed device" notification
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: Ongoing foreground service notification
+          notes: Android 14+ lets users swipe it away below Device Owner; the app re-posts it.
+        - tier: device_owner
+          minSdk: 34
+          api: Ongoing notification from a device policy app
+          notes: Cannot be dismissed.
+    ios:
+      support: none
+    verify: true
+
+  - id: integrity.prevent_uninstall
+    category: integrity
+    name: Prevent removing Themis
+    android:
+      mechanisms:
+        - tier: device_admin
+          minSdk: 26
+          api: Active device admin must be deactivated first; Accessibility PIN-gates the deactivation screen
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.setUninstallBlocked
+          notes: Only the override PIN in admin mode can release Device Owner.
+    ios:
+      support: partial
+      notes: Screen Time passcode.
+
+  - id: integrity.tamper_alerts
+    category: integrity
+    name: Tamper alerts
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: Missed check-ins reported by the server
+        - tier: accessibility
+          minSdk: 26
+          api: Service disconnect, clock and time zone change broadcasts
+    ios:
+      support: partial
