@@ -1,5 +1,5 @@
 // Copies the built web UI into the server's embed folder.
-import { cpSync, rmSync, mkdirSync } from 'node:fs';
+import { cpSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -9,4 +9,5 @@ const dst = join(here, '..', '..', 'server', 'internal', 'webui', 'dist');
 rmSync(dst, { recursive: true, force: true });
 mkdirSync(dst, { recursive: true });
 cpSync(src, dst, { recursive: true });
+writeFileSync(join(dst, '.gitkeep'), '');
 console.log(`copied ${src} -> ${dst}`);
