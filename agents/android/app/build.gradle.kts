@@ -30,6 +30,27 @@ android {
         resValue("string", "app_name", providers.gradleProperty("themisAppName").getOrElse("Themis"))
     }
 
+    signingConfigs {
+        // A fixed debug key in the repo, so every CI and local debug build can update the last one.
+        // Android refuses updates signed with a different key; the default per-machine key changed every CI run.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+        // Release key from the environment (CI secrets); without it release builds use the debug key.
+        val releaseStore = providers.environmentVariable("THEMIS_RELEASE_KEYSTORE").orNull
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = providers.environmentVariable("THEMIS_RELEASE_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("THEMIS_RELEASE_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("THEMIS_RELEASE_KEY_PASSWORD").get()
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Development only: a fixed extra admin PIN in case the server is lost. Never in release.
@@ -39,8 +60,7 @@ android {
             buildConfigField("String", "DEV_ADMIN_PIN", "\"\"")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Release signing comes from CI secrets; unsigned builds fall back to the debug key.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

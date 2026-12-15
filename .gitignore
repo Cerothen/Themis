@@ -21,6 +21,7 @@ node_modules/
 *.apk
 *.aab
 *.keystore
+!agents/android/app/debug.keystore
 *.jks
 
 # Runtime data

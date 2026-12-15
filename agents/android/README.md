@@ -26,3 +26,7 @@ Debug builds also accept the fixed admin PIN `123456` (`BuildConfig.DEV_ADMIN_PI
 Admin mode is open until a rules bundle arrives (nothing is enforced before then); after that it needs the override PIN from the bundle (`override_pin_hash`).
 
 Builds take their version from `-PthemisBuildTime` (CI passes the commit time) or the current UTC time.
+
+## Signing
+
+Debug builds (local and CI) are signed with `app/debug.keystore`, committed on purpose so every debug build can update the one before it: Android refuses an update signed with a different key. It is a public key, so debug builds are for development only. Release builds use the key named by `THEMIS_RELEASE_KEYSTORE`, `THEMIS_RELEASE_KEYSTORE_PASSWORD`, `THEMIS_RELEASE_KEY_ALIAS` and `THEMIS_RELEASE_KEY_PASSWORD` (CI secrets), and fall back to the debug key when those are unset. Tablets running a debug build can only update to a debug build, and the same for release.
