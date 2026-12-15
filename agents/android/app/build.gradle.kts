@@ -42,6 +42,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // Setup command templates shared with the web UI (shared/guides/device-owner.json).
+    sourceSets.getByName("main").assets.directories.add(rootDir.resolve("../../shared/guides").path)
     buildFeatures {
         compose = true
         resValues = true

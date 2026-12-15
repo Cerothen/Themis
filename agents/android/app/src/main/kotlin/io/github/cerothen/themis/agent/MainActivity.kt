@@ -218,7 +218,7 @@ class MainActivity : ComponentActivity() {
         if (!e.isDeviceOwner) {
             Text("Full control (recommended)", style = MaterialTheme.typography.titleMedium)
             Text("Remove all accounts from this device first, then either let the app set itself up over Wireless debugging (Android 11+), use the web console's USB wizard, or run these commands from a computer:")
-            val cmds = SelfPromotion.commands(this@MainActivity).joinToString("\n") { "adb shell $it" }
+            val cmds = SelfPromotion.commands(this@MainActivity).joinToString("\n") { "adb shell ${it.command}" }
             Text(cmds, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = {
                 getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("commands", cmds))

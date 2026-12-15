@@ -15,6 +15,7 @@ import { ServerInfo } from '../pages/ServerInfo';
 import { AppearanceSettings } from '../pages/AppearanceSettings';
 import { comingSoon } from '../pages/ComingSoon';
 import { DevicesTable } from '../pages/DevicesTable';
+import { ManualCommands, UsbSetup } from '../pages/UsbSetup';
 import { AddDevice } from '../pages/AddDevice';
 
 /**
@@ -136,6 +137,14 @@ export const appTree: AppTree = {
               id: 'enroll',
               label: 'Enroll a device',
               sections: [{ id: 'qr', label: 'Enrollment code', items: [{ kind: 'custom', id: 'qr', component: AddDevice }] }],
+            },
+            {
+              id: 'usb',
+              label: 'Full control over USB',
+              sections: [
+                { id: 'wizard', label: 'USB setup (Chrome or Edge)', items: [{ kind: 'custom', id: 'wizard', component: UsbSetup }] },
+                { id: 'manual', label: 'Or run the commands yourself', items: [{ kind: 'custom', id: 'manual', component: ManualCommands }] },
+              ],
             },
             {
               id: 'download',

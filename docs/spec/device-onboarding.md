@@ -39,11 +39,11 @@ The device reports the tier it actually reached and its capability snapshot; the
 
 ## Path B: WebUSB wizard (web UI, Chromium browsers including Chrome on Android)
 
-Uses Tango ADB over WebUSB. Connect, approve the USB debugging prompt on the tablet, then the wizard checks preconditions, installs the stamped APK, runs the same commands as Path A, and verifies. If a desktop `adb` server holds the device, the wizard says to run `adb kill-server`. Not available in Firefox or Safari.
+Uses Tango ADB over WebUSB ("Add a device" > "Full control over USB"). Connect, approve the USB debugging prompt on the tablet, then the wizard checks preconditions (accounts from `dumpsys account`, extra users from `pm list users`, whether the app is installed or already owner), installs the stamped APK from the server or an APK file chosen on the computer, runs the same commands as Path A, verifies with `dumpsys device_policy` and opens the app. Works on Android 8 and newer. If a desktop `adb` server holds the device, the wizard says to run `adb kill-server`. Not available in Firefox or Safari.
 
 ## Path C: manual commands
 
-The web UI's "Add a device" page and the tablet's guide show the same steps, with commands filled in for that device and a copy button on each. Works on any Android version from 8.0.
+The web UI's "Add a device" page and the tablet's admin mode show the same commands, both read from `shared/guides/device-owner.json`, with commands filled in for that device and a copy button on each. Works on any Android version from 8.0.
 
 ## Shared guide source
 

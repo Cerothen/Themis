@@ -12,6 +12,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.net.NetworkInterface
 import kotlin.concurrent.thread
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Path A of device onboarding (docs/spec/device-onboarding.md): with Wireless debugging on, the
@@ -32,16 +37,21 @@ object SelfPromotion {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
 
-    /** Commands run in the device's own ADB shell, in order. */
-    fun commands(ctx: Context): List<String> {
-        val pkg = ctx.packageName
-        return listOf(
-            "dpm set-device-owner $pkg/${AdminReceiver::class.java.name}",
-            "settings put secure enabled_accessibility_services $pkg/${BlockerAccessibilityService::class.java.name}",
-            "settings put secure accessibility_enabled 1",
-            "appops set $pkg GET_USAGE_STATS allow",
-            "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS",
-        )
+    /** A setup command from shared/guides/device-owner.json with the package filled in. */
+    data class SetupCommand(val label: String, val command: String, val required: Boolean)
+
+    /** Commands run in the device's own ADB shell, in order (shared with the web UI). */
+    fun commands(ctx: Context): List<SetupCommand> {
+        val text = ctx.assets.open("device-owner.json").bufferedReader().use { it.readText() }
+        val root = Json.parseToJsonElement(text).jsonObject
+        return root["commands"]!!.jsonArray.map { e ->
+            val o = e.jsonObject
+            SetupCommand(
+                o["label"]!!.jsonPrimitive.content,
+                o["command"]!!.jsonPrimitive.content.replace("{{package}}", ctx.packageName),
+                o["required"]!!.jsonPrimitive.boolean,
+            )
+        }
     }
 
     private var listeners = mutableListOf<NsdManager.DiscoveryListener>()
@@ -128,11 +138,10 @@ object SelfPromotion {
                 if (!connected) { step("Paired, but couldn't connect. Keep Wireless debugging on and try again."); return }
                 val failures = mutableListOf<String>()
                 for (cmd in commands(ctx)) {
-                    step("Running: ${cmd.substringBefore(' ', cmd)}…")
-                    val out = adb.shell(cmd)
-                    // The WRITE_SECURE_SETTINGS grant is best effort: some OEMs refuse it.
-                    val optional = cmd.startsWith("pm grant")
-                    if (!optional && Regex("(?i)error|exception|not allowed|failure").containsMatchIn(out)) failures += "$cmd\n$out"
+                    step("${cmd.label}…")
+                    val out = adb.shell(cmd.command)
+                    // Optional steps (such as the WRITE_SECURE_SETTINGS grant) may be refused by some brands.
+                    if (cmd.required && Regex("(?i)\\b(error|exception|failure|not allowed)\\b").containsMatchIn(out)) failures += "${cmd.command}\n$out"
                 }
                 // Turn Wireless debugging off again; nothing else should be able to use it.
                 runCatching { adb.shell("settings put global adb_wifi_enabled 0") }
