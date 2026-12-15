@@ -90,6 +90,9 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .mapTo(mutableSetOf()) { it.activityInfo.packageName }
 
+    /** Whether the tablet asks who is using it at each unlock. */
+    val asksForChild: Boolean get() = store.rules?.let { it.loginMode == "ask" && it.children.isNotEmpty() } == true
+
     /** Every installed app with its label, for the server's app picker. */
     @Suppress("DEPRECATION")
     fun installedApps(): List<ServerClient.InstalledApp> {
@@ -109,6 +112,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     /** The current child: the stored choice, the device's default child, or the only child in the bundle. */
     fun childId(): String? {
         val r = store.rules
+        if (asksForChild) return store.sessionChildId?.takeIf { id -> r?.child(id) != null }
         return store.childId?.takeIf { id -> r == null || r.child(id) != null }
             ?: r?.defaultChildId ?: r?.children?.singleOrNull()?.id
     }

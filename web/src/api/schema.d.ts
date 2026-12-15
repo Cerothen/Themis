@@ -374,6 +374,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{id}/credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set what a child enters on a shared tablet
+         * @description kind none, pin (4 to 12 digits) or password. The secret is never returned.
+         */
+        put: operations["set-child-credential"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/children/{id}/schedules": {
         parameters: {
             query?: never;
@@ -778,6 +798,8 @@ export interface components {
         };
         BundleChild: {
             always_allowed: string[] | null;
+            credential_hash?: string;
+            credential_kind: string;
             id: string;
             name: string;
             schedules: components["schemas"]["BundleSchedule"][] | null;
@@ -884,6 +906,8 @@ export interface components {
             birthYear?: number;
             /** Format: date-time */
             createdAt?: string;
+            /** @enum {string} */
+            readonly credentialKind?: "none" | "pin" | "password";
             /**
              * @description School grade, used by the earning questions
              * @enum {string}
@@ -1429,6 +1453,17 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["Schedule"][] | null;
+        };
+        "Set-child-credentialRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Set-child-credentialRequest.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            kind: "none" | "pin" | "password";
+            secret?: string;
         };
         SetupInputBody: {
             /**
@@ -2438,6 +2473,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PackagesBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-child-credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Set-child-credentialRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

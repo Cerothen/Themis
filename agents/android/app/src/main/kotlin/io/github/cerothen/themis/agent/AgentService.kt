@@ -4,7 +4,9 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.BatteryManager
@@ -60,6 +62,10 @@ class AgentService : Service() {
         running = this
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, NOTIFY_ID, notice(null), type)
+        registerReceiver(screenReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        })
         scope.launch { enforceLoop() }
         scope.launch { socketLoop() }
     }
@@ -70,7 +76,20 @@ class AgentService : Service() {
         return START_STICKY
     }
 
-    override fun onDestroy() { running = null; scope.cancel(); socket?.close(1001, null); super.onDestroy() }
+    /** Shared tablets: forget the child at screen off and ask again at unlock. */
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val e = app.enforcer
+            if (!e.asksForChild) return
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> app.store.sessionChildId = null
+                Intent.ACTION_USER_PRESENT -> if (e.childId() == null) ChildPickerActivity.show(context)
+            }
+            wake.trySend(Unit)
+        }
+    }
+
+    override fun onDestroy() { runCatching { unregisterReceiver(screenReceiver) }; running = null; scope.cancel(); socket?.close(1001, null); super.onDestroy() }
 
     private val screenOn get() = getSystemService(PowerManager::class.java).isInteractive
 
@@ -134,7 +153,11 @@ class AgentService : Service() {
 
     private suspend fun syncRules() {
         val s = app.store
-        app.client.rules(s.rules?.revision)?.let { s.rules = it; wake.trySend(Unit) }
+        app.client.rules(s.rules?.revision)?.let {
+            s.rules = it
+            wake.trySend(Unit)
+            if (screenOn && app.enforcer.asksForChild && app.enforcer.childId() == null) ChildPickerActivity.show(this)
+        }
     }
 
     fun status(): DeviceStatus {
@@ -222,8 +245,10 @@ class AgentService : Service() {
     private fun notice(policy: Policy?): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val paused = System.currentTimeMillis() < app.store.pausedUntil
+        val who = app.enforcer.childId()?.let { id -> app.store.rules?.child(id)?.name }
         val detail = when {
             paused -> "Restrictions paused"
+            app.enforcer.asksForChild && who == null -> "Choose who is using this tablet"
             policy == null -> "Waiting for rules"
             policy.blockReason != null -> "Apps are locked right now"
             policy.remainingSeconds != null -> "${(policy.remainingSeconds!! + 59) / 60} min left"
@@ -232,7 +257,7 @@ class AgentService : Service() {
         return NotificationCompat.Builder(this, AgentApp.CH_STATUS)
             .setSmallIcon(R.drawable.ic_shield)
             .setContentTitle("This device is managed and its screen can be viewed")
-            .setContentText(detail)
+            .setContentText(if (who != null) "$who · $detail" else detail)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)

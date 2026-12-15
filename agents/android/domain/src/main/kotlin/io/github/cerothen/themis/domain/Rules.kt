@@ -96,6 +96,10 @@ data class ChildRules(
     val schedules: List<Schedule> = emptyList(),
     @SerialName("always_allowed") val alwaysAllowed: Set<String> = emptySet(),
     val earning: EarningConfig? = null,
+    /** What the child enters on a shared tablet: `none`, `pin` or `password`. */
+    @SerialName("credential_kind") val credentialKind: String = "none",
+    /** [PinHash.encode] of the PIN or password, when [credentialKind] isn't `none`. */
+    @SerialName("credential_hash") val credentialHash: String? = null,
 )
 
 /**

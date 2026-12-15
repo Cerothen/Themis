@@ -54,10 +54,12 @@ type bundleGroup struct {
 }
 
 type bundleChild struct {
-	ID            string           `json:"id"`
-	Name          string           `json:"name"`
-	Schedules     []bundleSchedule `json:"schedules"`
-	AlwaysAllowed []string         `json:"always_allowed"`
+	ID             string           `json:"id"`
+	Name           string           `json:"name"`
+	Schedules      []bundleSchedule `json:"schedules"`
+	AlwaysAllowed  []string         `json:"always_allowed"`
+	CredentialKind string           `json:"credential_kind"`
+	CredentialHash string           `json:"credential_hash,omitempty"`
 }
 
 // Bundle is everything a device needs to enforce offline.
@@ -102,6 +104,10 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 	if err != nil {
 		return nil, err
 	}
+	creds, err := s.credentialHashes(ctx)
+	if err != nil {
+		return nil, err
+	}
 	b := &Bundle{Revision: rev, AlwaysAllowed: global, AppGroups: []bundleGroup{}, Children: []bundleChild{},
 		DefaultChildID: asg.DefaultChildID, LoginMode: asg.LoginMode, OverridePinHash: pinHash}
 	included := map[string]bool{}
@@ -114,7 +120,7 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		if err != nil {
 			return nil, err
 		}
-		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa}
+		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, CredentialKind: c.CredentialKind, CredentialHash: creds[c.ID]}
 		for _, sc := range schedules {
 			if sc.ChildID != c.ID {
 				continue

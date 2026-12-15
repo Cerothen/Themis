@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Drawer, Group, Menu, Modal, NumberInput, Select, Stack, Tabs, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Button, Drawer, Group, Menu, Modal, NumberInput, PasswordInput, Select, Stack, Tabs, Text, TextInput } from '@mantine/core';
 import { IconDots, IconPlus } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -16,18 +16,34 @@ function ChildForm({ child, onDone }: { child: Child | 'new' | null; onDone: () 
   const [name, setName] = useState('');
   const [grade, setGrade] = useState('');
   const [birthYear, setBirthYear] = useState<number | ''>('');
+  const [credKind, setCredKind] = useState('none');
+  const [secret, setSecret] = useState('');
   useEffect(() => {
     const c = child && child !== 'new' ? child : null;
     setName(c?.name ?? '');
     setGrade(c?.grade ?? '');
     setBirthYear(c?.birthYear ?? '');
+    setCredKind(c?.credentialKind ?? 'none');
+    setSecret('');
   }, [child]);
+  const prevKind = child && child !== 'new' ? child.credentialKind ?? 'none' : 'none';
+  const credChanged = credKind !== prevKind || secret !== '';
 
   async function save() {
     const body = { name, grade: grade as Child['grade'], birthYear: birthYear === '' ? undefined : birthYear };
     try {
-      if (child === 'new') await unwrap(api.POST('/api/v1/children', { body }));
-      else await unwrap(api.PUT('/api/v1/children/{id}', { params: { path: { id: child!.id } }, body }));
+      const saved =
+        child === 'new'
+          ? await unwrap(api.POST('/api/v1/children', { body }))
+          : await unwrap(api.PUT('/api/v1/children/{id}', { params: { path: { id: child!.id } }, body }));
+      if (credChanged) {
+        await unwrap(
+          api.PUT('/api/v1/children/{id}/credential', {
+            params: { path: { id: saved.id } },
+            body: { kind: credKind as 'none' | 'pin' | 'password', secret: credKind === 'none' ? undefined : secret },
+          }),
+        );
+      }
       await qc.invalidateQueries({ queryKey: ['children'] });
       onDone();
     } catch (e) {
@@ -41,8 +57,29 @@ function ChildForm({ child, onDone }: { child: Child | 'new' | null; onDone: () 
         <TextInput label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} data-autofocus />
         <Select label="Grade" description="Sets the level of the earning questions" data={GRADES} value={grade} onChange={(v) => setGrade(v ?? '')} allowDeselect={false} />
         <NumberInput label="Birth year (optional)" min={1990} max={2100} value={birthYear} onChange={(v) => setBirthYear(v === '' ? '' : Number(v))} />
+        <Select
+          label="On shared tablets, enters"
+          description="Used when a tablet asks who is using it"
+          allowDeselect={false}
+          value={credKind}
+          onChange={(v) => setCredKind(v ?? 'none')}
+          data={[
+            { value: 'none', label: 'Nothing, just taps their name' },
+            { value: 'pin', label: 'A PIN' },
+            { value: 'password', label: 'A password' },
+          ]}
+        />
+        {credKind !== 'none' && (
+          <PasswordInput
+            label={credKind === 'pin' ? 'PIN (4 to 12 digits)' : 'Password'}
+            placeholder={credKind === prevKind ? 'Leave empty to keep the current one' : ''}
+            value={secret}
+            onChange={(e) => setSecret(e.currentTarget.value)}
+            inputMode={credKind === 'pin' ? 'numeric' : undefined}
+          />
+        )}
         <Group justify="flex-end">
-          <Button onClick={save} disabled={!name.trim()}>
+          <Button onClick={save} disabled={!name.trim() || (credKind !== 'none' && credKind !== prevKind && !secret)}>
             Save
           </Button>
         </Group>

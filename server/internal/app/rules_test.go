@@ -110,6 +110,21 @@ func TestRulesBundle(t *testing.T) {
 		t.Fatalf("rotate: %v", rot)
 	}
 
+	// A child's PIN reaches the bundle as a hash; bad PINs are refused.
+	if code, _ := do(t, admin, "PUT", url+"/children/"+other["id"].(string)+"/credential", map[string]any{"kind": "pin", "secret": "12ab"}, nil); code != 422 {
+		t.Fatalf("bad pin: %d", code)
+	}
+	if code, _ := do(t, admin, "PUT", url+"/children/"+other["id"].(string)+"/credential", map[string]any{"kind": "pin", "secret": "2468"}, nil); code != 204 {
+		t.Fatalf("set pin: %d", code)
+	}
+	_, b4 := do(t, dev, "GET", srv.URL+"/api/device/v1/rules", nil, bearer)
+	bo := b4["children"].([]any)[0].(map[string]any)
+	cp := strings.Split(bo["credential_hash"].(string), "$")
+	csalt, _ := base64.RawStdEncoding.DecodeString(cp[2])
+	if want, _ := rules.HashPIN("2468", csalt, rules.PinIterations); bo["credential_kind"] != "pin" || want != bo["credential_hash"] {
+		t.Fatalf("child credential: %v", bo)
+	}
+
 	// Ledger upload is idempotent per device_seq.
 	entry := map[string]any{"kind": "used", "seconds": 90, "ref": sc["id"].(string) + "/0/2026-12-14", "child_id": kid["id"], "device_seq": 1, "occurred_at": "2026-12-14T20:00:00Z"}
 	for i, want := range []float64{1, 0} {

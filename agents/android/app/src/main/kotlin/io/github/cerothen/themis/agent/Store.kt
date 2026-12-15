@@ -25,6 +25,10 @@ class Store(private val context: Context) {
     var childId: String?
         get() = prefs.getString("childId", null)
         set(v) = prefs.edit { putString("childId", v) }
+    /** The child who picked themselves on a shared tablet (login mode `ask`); cleared at screen off. */
+    var sessionChildId: String?
+        get() = prefs.getString("sessionChildId", null)
+        set(v) = prefs.edit { putString("sessionChildId", v) }
     var checkinScreenOnSec: Int
         get() = prefs.getInt("checkinOn", 5 * 60)
         set(v) = prefs.edit { putInt("checkinOn", v) }

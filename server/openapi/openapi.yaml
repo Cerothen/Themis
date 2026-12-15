@@ -162,6 +162,10 @@ components:
           type:
             - array
             - "null"
+        credential_hash:
+          type: string
+        credential_kind:
+          type: string
         id:
           type: string
         name:
@@ -177,6 +181,7 @@ components:
         - name
         - schedules
         - always_allowed
+        - credential_kind
       type: object
     BundleGroup:
       additionalProperties: false
@@ -394,6 +399,13 @@ components:
           type: integer
         createdAt:
           format: date-time
+          type: string
+        credentialKind:
+          enum:
+            - none
+            - pin
+            - password
+          readOnly: true
           type: string
         grade:
           description: School grade, used by the earning questions
@@ -1543,6 +1555,28 @@ components:
       required:
         - items
       type: object
+    Set-child-credentialRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Set-child-credentialRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        kind:
+          enum:
+            - none
+            - pin
+            - password
+          type: string
+        secret:
+          maxLength: 128
+          type: string
+      required:
+        - kind
+      type: object
     SetupInputBody:
       additionalProperties: false
       properties:
@@ -2538,6 +2572,37 @@ paths:
       summary: Replace one child's always-allowed apps
       tags:
         - App groups
+      x-themis-role: admin
+  /api/v1/children/{id}/credential:
+    put:
+      description: kind none, pin (4 to 12 digits) or password. The secret is never returned.
+      operationId: set-child-credential
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Set-child-credentialRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Set what a child enters on a shared tablet
+      tags:
+        - Children
       x-themis-role: admin
   /api/v1/children/{id}/schedules:
     get:

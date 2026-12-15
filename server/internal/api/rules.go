@@ -164,6 +164,22 @@ func (s *Server) registerRules(a huma.API) {
 			return nil, rulesErr(r.DeleteChild(ctx, in.ID))
 		})
 
+	huma.Register(a, secured(huma.Operation{OperationID: "set-child-credential", Method: http.MethodPut, Path: "/api/v1/children/{id}/credential",
+		Summary: "Set what a child enters on a shared tablet", Description: "kind none, pin (4 to 12 digits) or password. The secret is never returned.",
+		Tags: tagC, DefaultStatus: http.StatusNoContent}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct {
+			IDPath
+			Body struct {
+				Kind   string `json:"kind" enum:"none,pin,password"`
+				Secret string `json:"secret,omitempty" maxLength:"128"`
+			}
+		}) (*struct{}, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			return nil, rulesErr(r.SetCredential(ctx, in.ID, in.Body.Kind, in.Body.Secret))
+		})
+
 	// Schedules
 	huma.Register(a, secured(huma.Operation{OperationID: "list-schedules", Method: http.MethodGet, Path: "/api/v1/children/{id}/schedules", Summary: "A child's schedules", Tags: tagS}, auth.RoleViewer),
 		func(ctx context.Context, in *IDPath) (*ScheduleListOutput, error) {
@@ -253,7 +269,9 @@ func (s *Server) registerRules(a huma.API) {
 		return &GroupOutput{Body: g}, nil
 	}
 	huma.Register(a, secured(huma.Operation{OperationID: "create-app-group", Method: http.MethodPost, Path: "/api/v1/app-groups", Summary: "Add an app group", Tags: tagG, DefaultStatus: http.StatusCreated}, auth.RoleAdmin),
-		func(ctx context.Context, in *struct{ Body GroupBody }) (*GroupOutput, error) { return saveGroup(ctx, "", in.Body) })
+		func(ctx context.Context, in *struct{ Body GroupBody }) (*GroupOutput, error) {
+			return saveGroup(ctx, "", in.Body)
+		})
 	huma.Register(a, secured(huma.Operation{OperationID: "update-app-group", Method: http.MethodPut, Path: "/api/v1/app-groups/{id}", Summary: "Replace an app group", Tags: tagG}, auth.RoleAdmin),
 		func(ctx context.Context, in *struct {
 			IDPath
@@ -299,7 +317,9 @@ func (s *Server) registerRules(a huma.API) {
 	huma.Register(a, secured(huma.Operation{OperationID: "get-always-allowed", Method: http.MethodGet, Path: "/api/v1/always-allowed", Summary: "Apps never blocked or counted for any child", Tags: tagG}, auth.RoleViewer),
 		func(ctx context.Context, _ *struct{}) (*PackagesOutput, error) { return getAA(ctx, "") })
 	huma.Register(a, secured(huma.Operation{OperationID: "set-always-allowed", Method: http.MethodPut, Path: "/api/v1/always-allowed", Summary: "Replace the apps allowed for every child", Tags: tagG}, auth.RoleAdmin),
-		func(ctx context.Context, in *struct{ Body PackagesBody }) (*PackagesOutput, error) { return putAA(ctx, "", in.Body.Packages) })
+		func(ctx context.Context, in *struct{ Body PackagesBody }) (*PackagesOutput, error) {
+			return putAA(ctx, "", in.Body.Packages)
+		})
 	huma.Register(a, secured(huma.Operation{OperationID: "get-child-always-allowed", Method: http.MethodGet, Path: "/api/v1/children/{id}/always-allowed", Summary: "Apps never blocked or counted for one child", Tags: tagG}, auth.RoleViewer),
 		func(ctx context.Context, in *IDPath) (*PackagesOutput, error) { return getAA(ctx, in.ID) })
 	huma.Register(a, secured(huma.Operation{OperationID: "set-child-always-allowed", Method: http.MethodPut, Path: "/api/v1/children/{id}/always-allowed", Summary: "Replace one child's always-allowed apps", Tags: tagG}, auth.RoleAdmin),

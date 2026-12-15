@@ -41,7 +41,7 @@ When a flexible window with `allow_bank` ends and the child's config is bankable
 `device_assignment.login_mode`:
 
 - `default_child`: the device always runs as that child.
-- `ask`: at unlock the device shows the children assigned to it; the child taps their name and enters a PIN or password if their credential kind requires one (`none` is allowed).
+- `ask`: at unlock the device shows the children assigned to it; the child taps their name and enters a PIN or password if their credential kind requires one (`none` is allowed). The bundle carries each child's `credential_kind` and `credential_hash` (PBKDF2, same format as the override PIN) so the check works offline. The choice is forgotten at screen off; until a child is chosen, counted apps are blocked (`NO_CHILD`). Device Owner tablets open the picker directly; other tiers also get a full-screen notification, since Android may block background activity starts.
 
 ## Override PIN
 

@@ -44,7 +44,7 @@ export function DeviceAssignmentModal({ deviceId, onClose }: { deviceId: string 
           <Radio.Group label="When the tablet is unlocked" value={a.loginMode} onChange={(v) => setA({ ...a, loginMode: v as Assignment['loginMode'] })}>
             <Stack gap={4} mt={4}>
               <Radio value="default_child" label="Use the default child" />
-              <Radio value="ask" label="Ask who is using it (coming to the tablet app)" />
+              <Radio value="ask" label="Ask who is using it each time it is unlocked" />
             </Stack>
           </Radio.Group>
           <Select

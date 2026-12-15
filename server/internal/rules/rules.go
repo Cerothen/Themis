@@ -32,7 +32,9 @@ var (
 	ErrInvalid  = errors.New("invalid")
 )
 
-func invalid(format string, a ...any) error { return fmt.Errorf("%w: "+format, append([]any{ErrInvalid}, a...)...) }
+func invalid(format string, a ...any) error {
+	return fmt.Errorf("%w: "+format, append([]any{ErrInvalid}, a...)...)
+}
 
 // Child is a person whose time is limited.
 type Child struct {
@@ -41,6 +43,8 @@ type Child struct {
 	Grade     string `json:"grade" enum:",JK,SK,1,2,3,4,5,6,7,8" doc:"School grade, used by the earning questions"`
 	BirthYear *int   `json:"birthYear,omitempty"`
 	CreatedAt string `json:"createdAt,omitempty" format:"date-time"`
+	// CredentialKind is what the child enters on a shared tablet: nothing, a PIN or a password.
+	CredentialKind string `json:"credentialKind,omitempty" enum:"none,pin,password" readOnly:"true"`
 }
 
 // Window is one recurring time window of a schedule.
@@ -136,7 +140,8 @@ func affected(res sql.Result, err error) error {
 // --- Children ------------------------------------------------------------------------------
 
 func (s *Service) Children(ctx context.Context) ([]Child, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, grade, birth_year, created_at FROM child ORDER BY name, id`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT c.id, c.name, c.grade, c.birth_year, c.created_at, coalesce(k.kind, 'none')
+		FROM child c LEFT JOIN child_credential k ON k.child_id = c.id ORDER BY c.name, c.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +150,7 @@ func (s *Service) Children(ctx context.Context) ([]Child, error) {
 	for rows.Next() {
 		var c Child
 		var by sql.NullInt64
-		if err := rows.Scan(&c.ID, &c.Name, &c.Grade, &by, &c.CreatedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.Grade, &by, &c.CreatedAt, &c.CredentialKind); err != nil {
 			return nil, err
 		}
 		if by.Valid {
@@ -187,6 +192,58 @@ func (s *Service) DeleteChild(ctx context.Context, id string) error {
 		return err
 	}
 	return s.bump(ctx)
+}
+
+// SetCredential sets how a child identifies on a shared tablet. A PIN is 4 to 12 digits; a
+// password at least 4 characters. The secret is stored as a PBKDF2 hash the device can check.
+func (s *Service) SetCredential(ctx context.Context, childID, kind, secret string) error {
+	if _, err := s.Child(ctx, childID); err != nil {
+		return err
+	}
+	hash := ""
+	switch kind {
+	case "none":
+	case "pin":
+		if len(secret) < 4 || len(secret) > 12 || strings.Trim(secret, "0123456789") != "" {
+			return invalid("a PIN is 4 to 12 digits")
+		}
+	case "password":
+		if len([]rune(secret)) < 4 {
+			return invalid("a password needs at least 4 characters")
+		}
+	default:
+		return invalid("unknown credential kind %q", kind)
+	}
+	if kind != "none" {
+		salt := make([]byte, 16)
+		rand.Read(salt)
+		var err error
+		if hash, err = HashPIN(secret, salt, PinIterations); err != nil {
+			return err
+		}
+	}
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO child_credential (child_id, kind, secret_hash) VALUES (?, ?, ?)
+		ON CONFLICT (child_id) DO UPDATE SET kind = excluded.kind, secret_hash = excluded.secret_hash`, childID, kind, hash); err != nil {
+		return err
+	}
+	return s.bump(ctx)
+}
+
+func (s *Service) credentialHashes(ctx context.Context) (map[string]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT child_id, secret_hash FROM child_credential WHERE kind <> 'none'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, h string
+		if err := rows.Scan(&id, &h); err != nil {
+			return nil, err
+		}
+		out[id] = h
+	}
+	return out, rows.Err()
 }
 
 // --- Schedules -----------------------------------------------------------------------------
