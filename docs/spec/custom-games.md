@@ -35,3 +35,13 @@ The source spec, as the Themis team wrote it, is [custom-games-source.md](custom
   - `speak(text)` uses the offline TextToSpeech, and does nothing when `ttsPolicy` is `DISABLED_READING_TEST` or the child's read-aloud setting is off.
   - `requestSkip` uses one skip from the child's allowance.
   - `submitAnswer(passed, replayStateJson)` ends the puzzle. The game never decides the reward. The tablet pays the child's usual `minutesPerCorrect` only when `passed` is true, at least `minSecondsPerPuzzle` seconds have passed since the puzzle loaded, and the block cap has room. Every submission is logged as a session with its seed, a random unsigned 64-bit number.
+
+## Web app
+
+Children › Custom games has three cards:
+
+- **Game packages:** upload a .tar (admins only). The table lists every version with its grades, size, SHA-256 and session count. **Try** plays a version in the sandboxed viewer with any grade, seed and settings. **Delete** is offered only for versions no session refers to.
+- **Settings per child:** each game's weight in the earning mix (0 = off). For a game that is on, `DynamicGameSettingsForm` shows the host setting `minSecondsPerPuzzle` and the game's own `settingsSchema` fields: switch, number inputs with the schema's min, max and step, select, and tags input.
+- **Sessions and replays:** played puzzles, newest first. **Replay** opens `SandboxedReplayViewer` with the logged tuple and `replayMode: true`. The viewer is an iframe with `sandbox="allow-scripts"` only and `referrerPolicy="no-referrer"`. It sends `themis-init` on load and shows ready, submit and error events from the game.
+
+An example package lives in `docs/examples/custom-game/` (Number Line Hop).

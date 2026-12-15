@@ -1,0 +1,22 @@
+{
+  "specVersion": "1.0",
+  "id": "number-line-hop",
+  "name": "Number Line Hop",
+  "version": "1.0.0",
+  "description": "Set the jump size, then run the frog along the number line to land on the lily pad.",
+  "supportedGrades": ["SK", "G1", "G2", "G3", "G4"],
+  "curriculumStrands": ["MATH_NUMBER"],
+  "ttsPolicy": "ALLOWED",
+  "viewportPolicy": "SINGLE_SCREEN_LOCKED",
+  "seedContract": {
+    "prng": "MULBERRY32",
+    "deterministicInputs": ["version", "grade", "seed", "settings"],
+    "replayDescription": "replayStateJson holds the start, the target, the number of hops and every jump size the child ran."
+  },
+  "settingsSchema": [
+    { "key": "hops", "type": "INT_RANGE", "label": "Hops per puzzle", "description": "How many equal hops reach the pad.", "defaultValue": 3, "min": 2, "max": 5, "step": 1 },
+    { "key": "showTicks", "type": "BOOLEAN", "label": "Show every number", "description": "Label every tick, not just every fifth.", "defaultValue": true },
+    { "key": "tries", "type": "ENUM_SELECT", "label": "Runs allowed", "defaultValue": "3",
+      "options": [ { "value": "1", "label": "One run" }, { "value": "3", "label": "Three runs" }, { "value": "5", "label": "Five runs" } ] }
+  ]
+}

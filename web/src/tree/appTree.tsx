@@ -21,6 +21,7 @@ import { ManualCommands, UsbSetup } from '../pages/UsbSetup';
 import { AddDevice } from '../pages/AddDevice';
 import { ChildrenPage } from '../pages/rules/ChildrenPage';
 import { GradesPage } from '../pages/rules/GradesPage';
+import { CustomGameChildSettings, CustomGamePackages, CustomGameSessions } from '../pages/rules/CustomGamesPage';
 import { AlwaysAllowedEveryone, AlwaysBlockedEveryone, AppGroupsTable } from '../pages/rules/AppGroupsPage';
 
 /**
@@ -61,6 +62,37 @@ export const appTree: AppTree = {
               id: 'games',
               label: 'Earning games per grade',
               sections: [{ id: 'matrix', label: 'Games and grades', items: [{ kind: 'custom', id: 'game-grades', component: GradesPage }] }],
+            },
+          ],
+        },
+        {
+          id: 'custom-games',
+          label: 'Custom games',
+          cards: [
+            {
+              id: 'packages',
+              label: 'Game packages',
+              sections: [
+                { id: 'list', label: 'Uploaded games', items: [{ kind: 'custom', id: 'custom-game-packages', component: CustomGamePackages }] },
+              ],
+            },
+            {
+              id: 'per-child',
+              label: 'Settings per child',
+              sections: [
+                {
+                  id: 'child',
+                  label: 'Weight, pace and game settings',
+                  items: [{ kind: 'custom', id: 'custom-game-child', component: CustomGameChildSettings }],
+                },
+              ],
+            },
+            {
+              id: 'sessions',
+              label: 'Sessions and replays',
+              sections: [
+                { id: 'log', label: 'Played puzzles', items: [{ kind: 'custom', id: 'custom-game-sessions', component: CustomGameSessions }] },
+              ],
             },
           ],
         },

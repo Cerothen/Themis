@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Number Line Hop</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header><p id="prompt"></p><button id="say" aria-label="Read it">🔊</button></header>
+    <svg id="board" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMid meet"></svg>
+    <footer>
+      <button id="less" aria-label="Smaller jump">−</button>
+      <output id="jump"></output>
+      <button id="more" aria-label="Bigger jump">+</button>
+      <button id="run">Run</button>
+    </footer>
+    <p id="msg" role="status"></p>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
