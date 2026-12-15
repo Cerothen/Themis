@@ -792,6 +792,20 @@ func (s *Server) registerRules(a huma.API) {
 			}
 			return &struct{ Body *rules.Bundle }{Body: b}, nil
 		})
+	huma.Register(a, deviceOp(huma.Operation{OperationID: "device-shared-time", Method: http.MethodGet, Path: "/api/device/v1/shared-time",
+		Summary: "Time from the children's other devices", Description: "Limits and the bank are per child, shared by all their devices. " +
+			"A device adds these totals to its own records; it fetches them at check-in and on the time.changed event."}),
+		func(ctx context.Context, _ *struct{}) (*struct{ Body *rules.SharedTime }, error) {
+			id, err := requireDevice(ctx)
+			if err != nil {
+				return nil, err
+			}
+			st, err := r.SharedTime(ctx, id)
+			if err != nil {
+				return nil, rulesErr(err)
+			}
+			return &struct{ Body *rules.SharedTime }{st}, nil
+		})
 	huma.Register(a, deviceOp(huma.Operation{OperationID: "device-events", Method: http.MethodPost, Path: "/api/device/v1/events",
 		Summary: "Upload ledger entries", Description: "Entries already received (same device_seq) are ignored, so a device can resend after a failure."}),
 		func(ctx context.Context, in *struct {
@@ -803,6 +817,7 @@ func (s *Server) registerRules(a huma.API) {
 				DNS      []rules.DNSDay           `json:"dns,omitempty" maxItems:"5000" doc:"Domains looked up through the DNS filter per child and local day (absolute totals)"`
 				Temp     []rules.DeviceTempWindow `json:"temp_windows,omitempty" maxItems:"100" doc:"Temporary windows started from the tablet's admin menu (each stored once; guardians are told)"`
 				Calls    []rules.DeviceCall       `json:"calls,omitempty" maxItems:"5000" doc:"Call-log entries (each stored once); an emergency call alerts guardians at once"`
+				Overuse  []rules.Overuse          `json:"overuse,omitempty" maxItems:"100" doc:"Limits a child went past because devices were offline; logged once per window as a warning"`
 			}
 		}) (*struct {
 			Body struct {
@@ -835,7 +850,18 @@ func (s *Server) registerRules(a huma.API) {
 			if err := s.tempWindowsFromDevice(ctx, id, in.Body.Temp); err != nil {
 				return nil, rulesErr(err)
 			}
+			fresh, err := r.RecordOveruse(ctx, id, in.Body.Overuse)
+			if err != nil {
+				return nil, rulesErr(err)
+			}
+			for _, o := range fresh {
+				s.d.Hub.EventAbout("child.time_overused", map[string]any{"childId": o.ChildID, "deviceId": id, "ref": o.Ref, "seconds": o.Seconds}, o.ChildID)
+			}
 			s.d.Devices.Uploaded(ctx, id)
+			// Time is shared across a child's devices: let the others count this upload.
+			if n > 0 || len(in.Body.Usage) > 0 {
+				s.d.Hub.NotifyOtherDevices("time.changed", id)
+			}
 			out := &struct {
 				Body struct {
 					Accepted int `json:"accepted"`

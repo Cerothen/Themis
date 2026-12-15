@@ -82,9 +82,6 @@ components:
           format: uri
           readOnly: true
           type: string
-        deviceId:
-          description: Tablet whose bank to change
-          type: string
         minutes:
           description: Positive adds, negative removes
           format: double
@@ -1847,6 +1844,14 @@ components:
           type:
             - array
             - "null"
+        overuse:
+          description: Limits a child went past because devices were offline; logged once per window as a warning
+          items:
+            $ref: "#/components/schemas/Overuse"
+          maxItems: 100
+          type:
+            - array
+            - "null"
         temp_windows:
           description: Temporary windows started from the tablet's admin menu (each stored once; guardians are told)
           items:
@@ -3602,6 +3607,27 @@ components:
         - value
         - label
       type: object
+    Overuse:
+      additionalProperties: false
+      properties:
+        child_id:
+          type: string
+        ref:
+          description: The window (occurrence ref), or app:<package>/<day> or group:<id>/<day> for a daily app limit
+          maxLength: 200
+          minLength: 1
+          type: string
+        seconds:
+          description: How far past the limit
+          format: int64
+          maximum: 86400
+          minimum: 1
+          type: integer
+      required:
+        - child_id
+        - ref
+        - seconds
+      type: object
     PackagesBody:
       additionalProperties: false
       properties:
@@ -4160,6 +4186,93 @@ components:
       required:
         - needsSetup
       type: object
+    SharedChild:
+      additionalProperties: false
+      properties:
+        bank_seconds:
+          description: The child's whole bank as the server knows it, this device's entries up to ledger_seq included
+          format: int64
+          type: integer
+        child_id:
+          type: string
+        ledger:
+          description: Other devices' time per window over the last 3 days (window-scoped kinds only)
+          items:
+            $ref: "#/components/schemas/SharedLedger"
+          type:
+            - array
+            - "null"
+        usage:
+          description: Other devices' app time over the last 3 days
+          items:
+            $ref: "#/components/schemas/SharedUsage"
+          type:
+            - array
+            - "null"
+      required:
+        - child_id
+        - bank_seconds
+        - ledger
+        - usage
+      type: object
+    SharedLedger:
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+        occurred_at:
+          description: The newest entry summed
+          type: string
+        ref:
+          type: string
+        seconds:
+          format: int64
+          type: integer
+      required:
+        - kind
+        - ref
+        - seconds
+        - occurred_at
+      type: object
+    SharedTime:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/SharedTime.json
+          format: uri
+          readOnly: true
+          type: string
+        children:
+          items:
+            $ref: "#/components/schemas/SharedChild"
+          type:
+            - array
+            - "null"
+        ledger_seq:
+          description: Highest device_seq of this device's entries the server holds; add only newer local bank entries to bank_seconds
+          format: int64
+          type: integer
+      required:
+        - ledger_seq
+        - children
+      type: object
+    SharedUsage:
+      additionalProperties: false
+      properties:
+        day:
+          type: string
+        package:
+          type: string
+        seconds:
+          format: int64
+          type: integer
+      required:
+        - day
+        - package
+        - seconds
+      type: object
     StampInputBody:
       additionalProperties: false
       properties:
@@ -4385,24 +4498,25 @@ components:
     TimeBank:
       additionalProperties: false
       properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/TimeBank.json
+          format: uri
+          readOnly: true
+          type: string
         childId:
-          type: string
-        deviceId:
-          type: string
-        deviceName:
           type: string
         minutes:
           description: seconds / 60, rounded down to quarter minutes
           format: double
           type: number
         seconds:
-          description: banked minus spent minus removed, over the 30 days the ledger is kept; never below 0
+          description: banked minus spent minus removed, from every device and from changes made here; never below 0
           format: int64
           type: integer
       required:
         - childId
-        - deviceId
-        - deviceName
         - seconds
         - minutes
       type: object
@@ -5450,6 +5564,28 @@ paths:
       security:
         - device: []
       summary: Upload a screenshot taken for a command
+      tags:
+        - Device API
+  /api/device/v1/shared-time:
+    get:
+      description: Limits and the bank are per child, shared by all their devices. A device adds these totals to its own records; it fetches them at check-in and on the time.changed event.
+      operationId: device-shared-time
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedTime"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Time from the children's other devices
       tags:
         - Device API
   /api/device/v1/time-requests:
@@ -6967,7 +7103,7 @@ paths:
       x-themis-role: approver
   /api/v1/children/{id}/time-bank:
     post:
-      description: Positive adds, negative removes (at most what is banked). Without deviceId the tablet the child is using now is chosen, else their only assigned tablet.
+      description: Positive adds, negative removes (at most what is banked). The bank is the child's, shared by all their devices; each device picks up the change with its next rules. With a note, the device the child is using now shows it.
       operationId: adjust-time-bank
       parameters:
         - in: path
@@ -6982,12 +7118,12 @@ paths:
               $ref: "#/components/schemas/Adjust-time-bankRequest"
         required: true
       responses:
-        "201":
+        "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Command"
-          description: Created
+                $ref: "#/components/schemas/TimeBank"
+          description: OK
         default:
           content:
             application/problem+json:
@@ -9148,7 +9284,7 @@ paths:
       x-themis-role: approver
   /api/v1/time-bank:
     get:
-      description: Each tablet keeps its own bank; balances are as of the tablet's last upload.
+      description: One bank per child, shared by all their devices; a device's own changes count once it uploads them.
       operationId: list-time-banks
       parameters:
         - explode: false
@@ -9171,7 +9307,7 @@ paths:
           description: Error
       security:
         - session: []
-      summary: Banked time per child and tablet
+      summary: Banked time per child
       tags:
         - Time requests
       x-themis-role: viewer

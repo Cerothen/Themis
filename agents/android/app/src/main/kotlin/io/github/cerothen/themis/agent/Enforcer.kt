@@ -163,12 +163,12 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         val child = childId()
         val today = now.toLocalDate().toString()
         val used = if (child == null || bundle.child(child)?.appLimits.isNullOrEmpty()) emptyMap()
-        else store.usage.filter { it.day == today && it.childId == child }.associate { it.packageName to it.seconds }
+        else usedOn(child, today)
         return Policy(
             bundle = bundle,
             childId = child,
             now = now,
-            entries = store.ledger.filter { it.occurredAt >= cutoff },
+            entries = if (child == null) emptyList() else entriesFor(child).filter { it.occurredAt >= cutoff },
             essential = essentialPackages(),
             paused = System.currentTimeMillis() < store.pausedUntil,
             usedToday = used,
@@ -281,6 +281,65 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         store.nextSeq = seq
     }
 
+    /**
+     * [child]'s time: this device's ledger plus the window totals from the child's other devices.
+     * Limits belong to the child, not the device.
+     */
+    fun entriesFor(child: String): List<LedgerEntry> =
+        store.ledger.filter { it.childId == child } + (store.shared?.child(child)?.entries() ?: emptyList())
+
+    /** [child]'s foreground seconds per package on [day], on this device and their others. */
+    fun usedOn(child: String, day: String): Map<String, Long> {
+        val mine = store.usage.filter { it.day == day && it.childId == child }.associate { it.packageName to it.seconds }
+        val others = store.shared?.child(child)?.usageOn(day) ?: emptyMap()
+        return (mine.keys + others.keys).associateWith { (mine[it] ?: 0L) + (others[it] ?: 0L) }
+    }
+
+    /** [child]'s banked time, shared by all their devices. */
+    fun bankBalance(child: String): Long {
+        val sh = store.shared
+        return TimeAccount.sharedBank(child, store.ledger, sh?.child(child)?.bankSeconds ?: 0, sh?.ledgerSeq ?: 0)
+    }
+
+    /**
+     * Notes a limit the child went past because devices that were offline could not see each
+     * other's time. Balances stay at 0; the server logs a warning once per window.
+     */
+    @Synchronized
+    fun noteOveruse(policy: Policy?) {
+        val child = policy?.child ?: return
+        val shared = store.shared?.child(child.id) ?: return
+        val found = mutableListOf<io.github.cerothen.themis.domain.Overuse>()
+        policy.occurrence?.let { occ ->
+            if (shared.ledger.any { it.ref == occ.ref }) {
+                val over = TimeAccount.overBy(occ, entriesFor(child.id))
+                if (over >= 60) found += io.github.cerothen.themis.domain.Overuse(child.id, occ.ref, over)
+            }
+        }
+        val day = policy.now.toLocalDate().toString()
+        val others = shared.usageOn(day)
+        for (l in child.appLimits) {
+            val pkgs = l.packageName?.let { setOf(it) } ?: l.groupId?.let { policy.bundle.group(it)?.packages } ?: continue
+            if (pkgs.none { (others[it] ?: 0) > 0 }) continue
+            val over = pkgs.sumOf { policy.usedToday[it] ?: 0L } - l.minutes * 60L
+            if (over >= 60) found += io.github.cerothen.themis.domain.Overuse(child.id, (l.packageName?.let { "app:$it" } ?: "group:${l.groupId}") + "/$day", over)
+        }
+        if (found.isEmpty()) return
+        val known = store.overuse.associateBy { it.childId + "|" + it.ref }.toMutableMap()
+        var changed = false
+        for (o in found) {
+            val k = o.childId + "|" + o.ref
+            if ((known[k]?.seconds ?: 0) < o.seconds) { known[k] = o.copy(sent = false); changed = true }
+        }
+        if (changed) store.overuse = known.values.toList().takeLast(50)
+    }
+
+    /** Marks overuse reports as sent at the amounts sent. */
+    @Synchronized
+    fun overuseSent(sent: List<io.github.cerothen.themis.domain.Overuse>) {
+        store.overuse = store.overuse.map { o -> if (sent.any { it.childId == o.childId && it.ref == o.ref && it.seconds == o.seconds }) o.copy(sent = true) else o }
+    }
+
     /** One ledger entry; [ref] null for bank-only changes made by a guardian. */
     @Synchronized
     fun recordOne(kind: LedgerKind, seconds: Long, ref: String?, child: String) {
@@ -297,7 +356,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     @Synchronized
     fun bankStep(policy: Policy?): Boolean {
         val child = policy?.child ?: return false
-        val mine = store.ledger.filter { it.childId == child.id }
+        val mine = entriesFor(child.id)
         val cur = policy.occurrence
         var changed = false
         val last = store.lastOccurrence?.split('|', limit = 2)
@@ -311,7 +370,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             }
         }
         store.lastOccurrence = cur?.let { "${child.id}|${it.ref}" }
-        val spend = TimeAccount.bankToSpend(cur, child.id, store.ledger.filter { it.childId == child.id }, bankAllowance(child.id, cur?.ref))
+        val spend = TimeAccount.bankToSpend(cur, child.id, entriesFor(child.id), bankAllowance(child.id, cur?.ref), bankBalance(child.id))
         if (spend > 0) { recordOne(LedgerKind.BANK_SPENT, spend, cur!!.ref, child.id); changed = true }
         return changed
     }

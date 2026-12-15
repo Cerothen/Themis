@@ -14,6 +14,7 @@ Settings come in layers. **Everyone** (sidebar) holds defaults for every child a
 - In flexible windows the child can answer questions and play learning games (JK to grade 8, Ontario curriculum) to earn minutes. **Everyone › Earning** or a child's **Earning** tab sets minutes per answer, caps, skips and which games appear. **Children › Grades** turns games on or off per grade.
 - **Custom games** (Children › Custom games) are uploaded packages that then work like built-in games. See [examples/custom-game](../examples/custom-game/).
 - **Time bank:** unused earned time is saved when a flexible window with "Use the time bank" ends. When the window's time is almost up, the child is asked how much banked time to use (a slider from none to all), and the bank is drawn only as that time is used. The dashboard and Manage › Time bank show each balance and let you add or remove minutes.
+- **Shared across devices:** a child's window time, daily app limits and time bank are the same on every device they use. Using 20 of 60 minutes on one tablet leaves 40 on the others. If devices were offline and the child went past a limit, the balance stays at 0 and Settings › Activity log shows a warning.
 
 ## Right now
 

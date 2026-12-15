@@ -144,6 +144,24 @@ class Store(private val context: Context) {
     @Synchronized
     fun dropCustomSessions(ids: Set<String>) { customSessions = customSessions.filterNot { it.id in ids } }
 
+    private val sharedFile get() = File(context.filesDir, "shared_time.json")
+
+    /** Each child's time from their other devices, as last fetched. */
+    var shared: io.github.cerothen.themis.domain.SharedTime?
+        get() = runCatching { io.github.cerothen.themis.domain.SharedTime.fromJson(sharedFile.readText()) }.getOrNull()
+        set(v) { if (v == null) sharedFile.delete() else sharedFile.writeText(v.toJson()) }
+
+    private val overuseFile get() = File(context.filesDir, "overuse.json")
+    private val overuseSer = ListSerializer(io.github.cerothen.themis.domain.Overuse.serializer())
+
+    /** Limits gone past (devices offline), largest amount per window; sent with uploads. */
+    var overuse: List<io.github.cerothen.themis.domain.Overuse>
+        @Synchronized get() = runCatching { json.decodeFromString(overuseSer, overuseFile.readText()) }.getOrDefault(emptyList())
+        @Synchronized set(v) = overuseFile.writeText(json.encodeToString(overuseSer, v))
+
+    /** Ledger seq the server held when [shared] was fetched. */
+    val sharedSeq: Long get() = shared?.ledgerSeq ?: 0
+
     private val localTempFile get() = File(context.filesDir, "temp_windows.json")
     private val localTempSer = ListSerializer(io.github.cerothen.themis.domain.LocalTempWindow.serializer())
 
@@ -188,6 +206,8 @@ class Store(private val context: Context) {
         prefs.edit { clear() }
         rulesFile.delete()
         ledgerFile.delete()
+        sharedFile.delete()
+        overuseFile.delete()
         attemptsFile.delete()
         usageFile.delete()
         dnsFile.delete()

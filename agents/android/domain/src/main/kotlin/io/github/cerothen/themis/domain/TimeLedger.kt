@@ -46,8 +46,16 @@ object TimeAccount {
     private fun Iterable<LedgerEntry>.sum(kind: LedgerKind, ref: String? = null): Long =
         filter { it.kind == kind && (ref == null || it.ref == ref) }.sumOf { it.seconds }
 
-    /** Seconds left in [occ], or null when the window has no limit. */
-    fun remaining(occ: Occurrence, entries: Iterable<LedgerEntry>): Long? = when (occ.window.mode) {
+    /** Seconds left in [occ], or null when the window has no limit. Never below 0. */
+    fun remaining(occ: Occurrence, entries: Iterable<LedgerEntry>): Long? = rawRemaining(occ, entries)?.coerceAtLeast(0)
+
+    /**
+     * Seconds past the limit of [occ] (0 when within it). Only happens when devices that were
+     * offline could not see each other's time; the balance itself stays at 0.
+     */
+    fun overBy(occ: Occurrence, entries: Iterable<LedgerEntry>): Long = (-(rawRemaining(occ, entries) ?: 0)).coerceAtLeast(0)
+
+    private fun rawRemaining(occ: Occurrence, entries: Iterable<LedgerEntry>): Long? = when (occ.window.mode) {
         Mode.UNLIMITED -> null
         Mode.NO_ACCESS -> 0
         Mode.FIXED -> occ.window.limitMinutes * 60L +
@@ -59,7 +67,7 @@ object TimeAccount {
             entries.sum(LedgerKind.BANK_SPENT, occ.ref) -
             entries.sum(LedgerKind.TAKEN, occ.ref) -
             entries.sum(LedgerKind.USED, occ.ref)
-    }.let { r -> r?.coerceAtLeast(0) }
+    }
 
     /** The child's bank balance in seconds. */
     fun bank(entries: Iterable<LedgerEntry>): Long =
@@ -84,6 +92,15 @@ object TimeAccount {
     /** [childId]'s bank balance in seconds, from a ledger that may hold several children. */
     fun bankOf(childId: String, entries: Iterable<LedgerEntry>): Long = bank(entries.filter { it.childId == childId })
 
+    /**
+     * [childId]'s bank, shared by all their devices: the server's balance [serverSeconds] (which
+     * counts this device's entries up to [uploadedSeq]) plus this device's newer bank entries.
+     */
+    fun sharedBank(childId: String, local: Iterable<LedgerEntry>, serverSeconds: Long, uploadedSeq: Long): Long {
+        val newer = local.filter { it.childId == childId && it.deviceSeq > uploadedSeq && it.deviceId != SharedTime.OTHER_DEVICES }
+        return (serverSeconds + newer.sum(LedgerKind.BANKED) - newer.sum(LedgerKind.BANK_SPENT) - newer.sum(LedgerKind.EXPIRED)).coerceAtLeast(0)
+    }
+
     /** Whether [occ] can draw on the bank: a flexible window with the bank option. */
     fun usesBank(occ: Occurrence?): Boolean = occ != null && occ.window.allowBank && occ.window.mode == Mode.FLEXIBLE
 
@@ -92,18 +109,18 @@ object TimeAccount {
      * seconds of banked time in this window; it is drawn [chunk] at a time only once the window's
      * own time has run out, so banked time is spent as it is used.
      */
-    fun bankToSpend(occ: Occurrence?, childId: String, entries: Iterable<LedgerEntry>, allowance: Long, chunk: Long = 60): Long {
+    fun bankToSpend(occ: Occurrence?, childId: String, entries: Iterable<LedgerEntry>, allowance: Long, bank: Long, chunk: Long = 60): Long {
         if (occ == null || !usesBank(occ) || allowance <= 0) return 0
         if ((remaining(occ, entries) ?: return 0) > 0) return 0
         val left = allowance - entries.filter { it.childId == childId }.sum(LedgerKind.BANK_SPENT, occ.ref)
-        return minOf(chunk, left, bankOf(childId, entries)).coerceAtLeast(0)
+        return minOf(chunk, left, bank).coerceAtLeast(0)
     }
 
     /** Whether to ask the child how much banked time to use: under [soonSeconds] left (or none) and money in the bank. */
-    fun shouldOfferBank(occ: Occurrence?, childId: String, entries: Iterable<LedgerEntry>, soonSeconds: Long = 120): Boolean {
+    fun shouldOfferBank(occ: Occurrence?, entries: Iterable<LedgerEntry>, bank: Long, soonSeconds: Long = 120): Boolean {
         if (occ == null || !usesBank(occ)) return false
         val r = remaining(occ, entries) ?: return false
-        return r <= soonSeconds && bankOf(childId, entries) > 0
+        return r <= soonSeconds && bank > 0
     }
 
     /** Bank time drawn into [occ] but not used by its end, which goes back to the bank. */

@@ -331,7 +331,8 @@ class MainActivity : ComponentActivity() {
             Row2("Time left", p.remainingSeconds?.let { "${(it + 59) / 60} min" } ?: "no limit")
             Row2("Locked because", p.blockReason?.name?.lowercase()?.replace('_', ' ') ?: "not locked")
             child?.let { c ->
-                Row2("Banked time", "${io.github.cerothen.themis.domain.TimeAccount.bankOf(c.id, s.ledger) / 60} min")
+                Row2("Banked time (all devices)", "${app.enforcer.bankBalance(c.id) / 60} min")
+                Row2("Time from other devices", s.shared?.child(c.id)?.let { sc -> "${sc.ledger.filter { it.ref == occ?.ref && it.kind == "used" }.sumOf { it.seconds } / 60} min used in this window" } ?: "not fetched yet")
                 Row2("Always allowed / blocked apps", "${b?.alwaysAllowedFor(c)?.size ?: 0} / ${b?.alwaysBlockedFor(c)?.size ?: 0}")
                 Row2("App limits", c.appLimits.size.toString())
                 Row2("Call rules", c.calls?.let { "incoming ${if (it.restrictIncoming) "restricted" else "open"}, outgoing ${if (it.restrictOutgoing) "restricted" else "open"}" } ?: "none")

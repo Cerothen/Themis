@@ -296,6 +296,17 @@ func (s *Service) AddLedger(ctx context.Context, deviceID string, entries []Ledg
 	defer tx.Rollback()
 	n := 0
 	for _, e := range entries {
+		// A window is banked once per child, whichever device saw it end first.
+		if e.Kind == "banked" && e.Ref != nil {
+			var dup bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM time_ledger WHERE child_id = ? AND window_ref = ? AND kind = 'banked' AND device_id IS NOT ?)`,
+				e.ChildID, *e.Ref, deviceID).Scan(&dup); err != nil {
+				return 0, err
+			}
+			if dup {
+				continue
+			}
+		}
 		t, err := time.Parse(time.RFC3339Nano, e.OccurredAt)
 		if err != nil {
 			return 0, invalid("occurred_at %q", e.OccurredAt)

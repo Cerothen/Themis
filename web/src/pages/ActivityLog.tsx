@@ -11,6 +11,8 @@ const PAGE = 100;
 // Plain words for actions; anything else is shown from its id ("update-child" -> "Update child").
 const ACTIONS: Record<string, string> = {
   'child.adjust_time': 'Added or took away minutes',
+  'child.adjust_bank': 'Changed the time bank',
+  'child.time_overused': 'Warning: went past a time limit while devices were offline',
   'device.pin.view': 'Viewed the override PIN',
   'device.pin.rotate': 'Changed the override PIN',
   'device.tier_dropped': 'Control level dropped',
@@ -32,6 +34,11 @@ const ACTIONS: Record<string, string> = {
   'apk.delete': 'Deleted an app',
   'release.upload': 'Uploaded a tablet app release',
 };
+
+function overBy(d: unknown): string {
+  const s = Number((d as { seconds?: number } | undefined)?.seconds ?? 0);
+  return s > 0 ? ` (by ${Math.ceil(s / 60)} min; the balance stays at 0)` : '';
+}
 
 export function describeAction(a: string): string {
   if (ACTIONS[a]) return ACTIONS[a];
@@ -92,8 +99,9 @@ export function ActivityLog() {
                   </Group>
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm" title={e.action}>
+                  <Text size="sm" title={e.action} c={e.action === 'child.time_overused' ? 'orange' : undefined}>
                     {describeAction(e.action)}
+                    {e.action === 'child.time_overused' && overBy(e.details)}
                   </Text>
                 </Table.Td>
                 <Table.Td>

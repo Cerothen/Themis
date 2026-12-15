@@ -70,6 +70,7 @@ class AgentService : Service() {
         ServiceCompat.startForeground(this, NOTIFY_ID, notice(null), type)
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         })
         scope.launch { runCatching { LockPassword.ensureToken(this@AgentService) } }
@@ -98,6 +99,8 @@ class AgentService : Service() {
     /** Shared tablets: forget the child at screen off and ask again at unlock. */
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            // The child may have used another device meanwhile: fetch their shared time first.
+            if (intent.action == Intent.ACTION_SCREEN_ON || intent.action == Intent.ACTION_USER_PRESENT) { sharedDue = true; wake.trySend(Unit) }
             val e = app.enforcer
             if (!e.asksForChild) return
             when (intent.action) {
@@ -112,10 +115,18 @@ class AgentService : Service() {
 
     private val screenOn get() = getSystemService(PowerManager::class.java).isInteractive
 
+    /** Fetch the children's shared time at the next loop (screen on, or another device uploaded). */
+    @Volatile private var sharedDue = false
+    private var lastQuickUpload = 0L
+
     private suspend fun enforceLoop() {
         while (true) {
             try { tick() } catch (e: Exception) { Log.w(TAG, "tick failed", e) }
             if (SystemClock.elapsedRealtime() >= nextCheckinAt) checkin()
+            else {
+                if (sharedDue) { sharedDue = false; runCatching { syncShared() }.onFailure { Log.w(TAG, "shared time", it) } }
+                quickUpload()
+            }
             // Tick often while the screen is on so countdowns and blocks are prompt.
             withTimeoutOrNull(if (screenOn) 15_000L else 60_000L) { wake.receive() }
         }
@@ -139,6 +150,7 @@ class AgentService : Service() {
         e.record(meter.drain())
         recordUsage(fg)
         e.apply(policy, fg)
+        e.noteOveruse(policy)
         val remaining = policy?.remainingSeconds
         Policy.warningsCrossed(lastRemaining, remaining).forEach(::warn)
         lastRemaining = remaining
@@ -206,7 +218,8 @@ class AgentService : Service() {
                 SyncStatus.step("Custom games") { CustomGameFiles.sync(this, app.client, b.customGames) }
                 SyncStatus.step("Profile pictures") { Avatars.sync(this, app.client, b.children) }
             }
-            SyncStatus.step("Upload time, usage and history") { uploadLedger() }
+            SyncStatus.step("Upload time, usage and history") { uploadLedger(); lastQuickUpload = SystemClock.elapsedRealtime() }
+            SyncStatus.step("Time from other devices") { syncShared() }
             SyncStatus.step("Upload custom game sessions") { uploadCustomSessions() }
             SyncStatus.step("Installed apps") { reportApps() }
             location.start()
@@ -236,6 +249,25 @@ class AgentService : Service() {
         app.store.appsHash = hash
     }
 
+    /** The children's time from their other devices (limits and the bank are per child). */
+    private suspend fun syncShared() {
+        app.client.sharedTime()?.let { app.store.shared = it; wake.trySend(Unit) }
+    }
+
+    /**
+     * While a child with limits uses this device, send its time every minute so their other
+     * devices see it (they are told and fetch it). Otherwise uploads wait for the check-in.
+     */
+    private suspend fun quickUpload() {
+        val now = SystemClock.elapsedRealtime()
+        if (!screenOn || now - lastQuickUpload < 60_000) return
+        val p = app.enforcer.policy() ?: return
+        val limited = p.child != null && (p.remainingSeconds != null || p.child!!.appLimits.isNotEmpty())
+        if (!limited) return
+        lastQuickUpload = now
+        runCatching { uploadLedger() }.onFailure { Log.w(TAG, "quick upload", it) }
+    }
+
     private suspend fun uploadLedger() {
         val s = app.store
         val pending = s.ledger.filter { it.deviceSeq > s.uploadedSeq }.take(1000)
@@ -250,8 +282,10 @@ class AgentService : Service() {
         if (s.uploadedCallId < 0) s.uploadedCallId = CallControl.newCalls(this, 0, null, Int.MAX_VALUE).maxOfOrNull { it.id } ?: 0
         val calls = CallControl.newCalls(this, s.uploadedCallId, app.enforcer.childId())
         calls.lastOrNull { it.emergency && it.direction == "outgoing" }?.let { s.lastEmergencyCallAt = maxOf(s.lastEmergencyCallAt, java.time.Instant.parse(it.startedAt).toEpochMilli()) }
-        if (pending.isEmpty() && attempts.isEmpty() && usage.isEmpty() && web.isEmpty() && dns.isEmpty() && temp.isEmpty() && calls.isEmpty()) return
-        app.client.uploadLedger(pending, attempts, usage, web, dns, temp.map(ServerClient.UploadTempWindow::of), calls)
+        val overuse = s.overuse.filter { !it.sent }
+        if (pending.isEmpty() && attempts.isEmpty() && usage.isEmpty() && web.isEmpty() && dns.isEmpty() && temp.isEmpty() && calls.isEmpty() && overuse.isEmpty()) return
+        app.client.uploadLedger(pending, attempts, usage, web, dns, temp.map(ServerClient.UploadTempWindow::of), calls, overuse)
+        if (overuse.isNotEmpty()) app.enforcer.overuseSent(overuse)
         if (calls.isNotEmpty()) s.uploadedCallId = calls.maxOf { it.id }
         if (temp.isNotEmpty()) s.markTempUploaded(temp.map { it.window.id }.toSet())
         if (web.isNotEmpty()) app.enforcer.dropWebVisits(web.map { it.deviceSeq }.toSet())
@@ -323,6 +357,7 @@ class AgentService : Service() {
         when (env.type) {
             "command" -> env.data?.let { handle(app.client.json.decodeFromJsonElement(Command.serializer(), it), viaSocket = true) }
             "rules.changed" -> runCatching { syncRules() }
+            "time.changed" -> runCatching { syncShared() }
             "live_input" -> if (live?.isActive == true && liveControl) env.data?.let {
                 runCatching { RemoteControl.perform(this, app.client.json.decodeFromJsonElement(RemoteInput.serializer(), it)) }
             }
@@ -460,7 +495,7 @@ class AgentService : Service() {
                 if (earn) addAction(0, "Earn time", PendingIntent.getActivity(this@AgentService, 1, EarningActivity.intent(this@AgentService), PendingIntent.FLAG_IMMUTABLE))
                 val short = policy?.child != null && (policy.blockReason != null || (policy.remainingSeconds ?: Long.MAX_VALUE) < 15 * 60)
                 if (short && !paused && policy?.child != null &&
-                    io.github.cerothen.themis.domain.TimeAccount.shouldOfferBank(policy.occurrence, policy.child!!.id, app.store.ledger.filter { it.childId == policy.child!!.id }, 15 * 60)
+                    io.github.cerothen.themis.domain.TimeAccount.shouldOfferBank(policy.occurrence, app.enforcer.entriesFor(policy.child!!.id), app.enforcer.bankBalance(policy.child!!.id), 15 * 60)
                 ) addAction(0, "Use banked time", PendingIntent.getActivity(this@AgentService, 5, BankActivity.intent(this@AgentService), PendingIntent.FLAG_IMMUTABLE))
                 if (short && !paused) addAction(0, "Ask for more time", PendingIntent.getActivity(this@AgentService, 2, AskTimeActivity.intent(this@AgentService), PendingIntent.FLAG_IMMUTABLE))
             }
@@ -573,7 +608,7 @@ class AgentService : Service() {
         if (childId == null || seconds == 0L) return "No child or no minutes" to false
         val p = app.enforcer.policy()
         val occ = p?.occurrence?.takeIf { p.childId == childId }
-        val a = io.github.cerothen.themis.domain.TimeAccount.adjustment(occ, seconds, app.store.ledger)
+        val a = io.github.cerothen.themis.domain.TimeAccount.adjustment(occ, seconds, app.enforcer.entriesFor(childId))
         fun min(s: Long) = if (s % 60 == 0L) "${s / 60}" else "%.2f".format(java.util.Locale.ROOT, s / 60.0).trimEnd('0')
         val shown = min(Math.abs(seconds))
         val how = when {
@@ -601,7 +636,7 @@ class AgentService : Service() {
         if (!screenOn || policy.paused) return
         val key = "${child.id}|${occ.ref}"
         if (app.store.bankAsked == key) return
-        if (!io.github.cerothen.themis.domain.TimeAccount.shouldOfferBank(occ, child.id, app.store.ledger.filter { it.childId == child.id })) return
+        if (!io.github.cerothen.themis.domain.TimeAccount.shouldOfferBank(occ, app.enforcer.entriesFor(child.id), app.enforcer.bankBalance(child.id))) return
         app.store.bankAsked = key
         runCatching { startActivity(BankActivity.intent(this)) }
         val n = NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
@@ -614,15 +649,15 @@ class AgentService : Service() {
         getSystemService(NotificationManager::class.java).notify(CAPTURE_ID, n)
     }
 
-    /** A guardian adds to (positive) or removes from (negative) a child's bank on this tablet. */
+    /** A guardian adds to (positive) or removes from (negative) a child's bank (older servers send this as a command). */
     private fun adjustBank(childId: String?, seconds: Long, note: String?): Pair<String, Boolean> {
         if (childId == null || seconds == 0L) return "No child or no minutes" to false
-        val bank = io.github.cerothen.themis.domain.TimeAccount.bankOf(childId, app.store.ledger)
+        val bank = app.enforcer.bankBalance(childId)
         val amount = if (seconds > 0) seconds else minOf(-seconds, bank)
         if (amount <= 0) return "The bank is already empty" to false
         app.enforcer.recordOne(if (seconds > 0) LedgerKind.BANKED else LedgerKind.EXPIRED, amount, null, childId)
         fun min(s: Long) = if (s % 60 == 0L) "${s / 60}" else "%.2f".format(java.util.Locale.ROOT, s / 60.0).trimEnd('0')
-        val left = io.github.cerothen.themis.domain.TimeAccount.bankOf(childId, app.store.ledger)
+        val left = app.enforcer.bankBalance(childId)
         val why = note?.takeIf { it.isNotBlank() }
         if (seconds > 0) tellChild("${min(amount)} minutes added to your bank", why ?: "A parent added time to your bank.")
         else tellChild("${min(amount)} minutes taken from your bank", why ?: "A parent took time from your bank.")

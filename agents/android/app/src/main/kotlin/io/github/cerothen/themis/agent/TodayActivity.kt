@@ -51,7 +51,7 @@ class TodayActivity : ComponentActivity() {
                     var tick by remember { mutableLongStateOf(0L) }
                     LaunchedEffect(Unit) { while (true) { delay(30_000); tick++ } }
                     val p = remember(tick) { app.enforcer.policy() }
-                    val s = remember(tick) { p?.let { TodaySummary.of(it, app.store.ledger, ZoneId.systemDefault()) } }
+                    val s = remember(tick) { p?.let { it.child?.let { c -> TodaySummary.of(it, app.enforcer.entriesFor(c.id), ZoneId.systemDefault(), app.enforcer.bankBalance(c.id)) } } }
                     Column(
                         Modifier.padding(32.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(16.dp),

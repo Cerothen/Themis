@@ -187,13 +187,13 @@ class DomainTest {
             LedgerEntry(LedgerKind.EARNED, 999, occ.ref, "c1", "d1", 4, "2020-01-01T09:00:00Z"),
         )
         val p = Policy(bundle, "c1", now, es, essential, usedToday = mapOf("game" to 1800L, "video" to 600L, "clock" to 30L))
-        val s = TodaySummary.of(p, es, java.time.ZoneOffset.UTC)!!
+        val s = TodaySummary.of(p, es, java.time.ZoneOffset.UTC, TimeAccount.bankOf("a", es))!!
         assertEquals(2430L, s.usedSeconds)
         assertEquals(listOf("game" to 1800L, "video" to 600L), s.topApps)
         assertEquals(300L, s.earnedSeconds)
         assertEquals(480L, s.bonusSeconds)
         assertEquals(occ.endsAt, s.windowEnds)
-        assertEquals(null, TodaySummary.of(Policy(bundle, null, now, es, essential), es, java.time.ZoneOffset.UTC))
+        assertEquals(null, TodaySummary.of(Policy(bundle, null, now, es, essential), es, java.time.ZoneOffset.UTC, 0))
     }
 
     @Test

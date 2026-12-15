@@ -41,11 +41,11 @@ class BankActivity : ComponentActivity() {
         val policy = app.enforcer.policy()
         val child = policy?.child
         val occ = policy?.occurrence
-        val bank = child?.let { TimeAccount.bankOf(it.id, app.store.ledger) } ?: 0L
+        val bank = child?.let { app.enforcer.bankBalance(it.id) } ?: 0L
         val chosen = if (child != null) app.enforcer.bankAllowance(child.id, occ?.ref) else 0L
         // What the child can still add: the bank minus what they already chose and haven't used yet.
-        val drawn = if (child != null && occ != null) app.store.ledger
-            .filter { it.childId == child.id && it.ref == occ.ref && it.kind == io.github.cerothen.themis.domain.LedgerKind.BANK_SPENT }
+        val drawn = if (child != null && occ != null) app.enforcer.entriesFor(child.id)
+            .filter { it.ref == occ.ref && it.kind == io.github.cerothen.themis.domain.LedgerKind.BANK_SPENT }
             .sumOf { it.seconds } else 0L
         val maxMin = ((bank - (chosen - drawn).coerceAtLeast(0)) / 60).toInt().coerceAtLeast(0)
         setContent {

@@ -85,11 +85,16 @@ func (h *Hub) EventAbout(typ string, data any, childID string) {
 }
 
 // NotifyDevices sends a message with no data to every connected device.
-func (h *Hub) NotifyDevices(typ string) {
+func (h *Hub) NotifyDevices(typ string) { h.NotifyOtherDevices(typ, "") }
+
+// NotifyOtherDevices sends an event to every connected device except one.
+func (h *Hub) NotifyOtherDevices(typ, except string) {
 	h.mu.Lock()
 	targets := make([]*conn, 0, len(h.devConn))
-	for _, c := range h.devConn {
-		targets = append(targets, c)
+	for id, c := range h.devConn {
+		if id != except {
+			targets = append(targets, c)
+		}
 	}
 	h.mu.Unlock()
 	for _, c := range targets {

@@ -164,7 +164,7 @@ class EarningActivity : ComponentActivity() {
             else -> null
         }
         if (closedReason != null || cfg == null || occ == null) return null
-        earnable = TimeAccount.earnable(occ, cfg, app.store.ledger)
+        earnable = TimeAccount.earnable(occ, cfg, app.enforcer.entriesFor(p.child!!.id))
         blockCap = cfg.maxMinutesPerBlock * 60L
         readAloud = cfg.readAloud ?: (cfg.grade in setOf("JK", "SK", "1", "2"))
         skipsLeft = EarningRules.skipsLeft(cfg, app.store.skips, Instant.now())

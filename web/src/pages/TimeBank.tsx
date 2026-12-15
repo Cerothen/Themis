@@ -21,18 +21,18 @@ function BankRow({ b, showChild, canEdit }: { b: Bank; showChild: boolean; canEd
   async function change(sign: 1 | -1) {
     setBusy(true);
     try {
-      await unwrap(
+      const r = await unwrap(
         api.POST('/api/v1/children/{id}/time-bank', {
           params: { path: { id: b.childId } },
-          body: { minutes: sign * minutes, deviceId: b.deviceId, note: note || undefined },
+          body: { minutes: sign * minutes, note: note || undefined },
         }),
       );
       notifications.show({
         color: 'green',
-        message: `${sign > 0 ? 'Adding' : 'Removing'} ${minutes} min on ${b.deviceName}. The balance updates when the tablet checks in.`,
+        message: `${sign > 0 ? 'Added' : 'Removed'} ${minutes} min. The bank now holds ${fmt(r.seconds)}.`,
       });
       setNote('');
-      setTimeout(() => qc.invalidateQueries({ queryKey: ['time-bank'] }), 3000);
+      qc.invalidateQueries({ queryKey: ['time-bank'] });
     } catch (e) {
       notifications.show({ color: 'red', message: (e as Error).message });
     } finally {
@@ -46,7 +46,6 @@ function BankRow({ b, showChild, canEdit }: { b: Bank; showChild: boolean; canEd
           <ChildBadge childId={b.childId} />
         </Table.Td>
       )}
-      <Table.Td>{b.deviceName}</Table.Td>
       <Table.Td>
         <Text fw={600}>{fmt(b.seconds)}</Text>
       </Table.Td>
@@ -78,7 +77,7 @@ function BankRow({ b, showChild, canEdit }: { b: Bank; showChild: boolean; canEd
   );
 }
 
-/** Banked time per tablet (each tablet keeps its own), with add and remove. */
+/** Banked time per child (one bank shared by all their devices), with add and remove. */
 export function TimeBankPanel({ childId }: { childId?: string }) {
   const role = useMe().data?.role;
   const canEdit = role === 'admin' || role === 'approver';
@@ -91,28 +90,27 @@ export function TimeBankPanel({ childId }: { childId?: string }) {
   if (data.length === 0)
     return (
       <Text size="sm" c="dimmed">
-        No tablet is assigned yet, so there is no bank to show.
+        No children yet, so there is no bank to show.
       </Text>
     );
   return (
     <Stack gap="xs">
       <Text size="xs" c="dimmed">
-        Unused earned time from windows set to use the bank is saved here, and spent automatically once such a window's limit runs out. Each tablet
-        keeps its own bank; balances update when the tablet checks in.
+        Unused earned time from windows set to use the bank is saved here, and the child chooses how much to use when a window runs out. Each child
+        has one bank, shared by all their devices; time a device banks or uses shows here after it checks in.
       </Text>
-      <Table.ScrollContainer minWidth={500}>
+      <Table.ScrollContainer minWidth={400}>
         <Table>
           <Table.Thead>
             <Table.Tr>
               {!childId && <Table.Th>Child</Table.Th>}
-              <Table.Th>Tablet</Table.Th>
               <Table.Th>In the bank</Table.Th>
               {canEdit && <Table.Th>Change</Table.Th>}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {data.map((b) => (
-              <BankRow key={b.childId + b.deviceId} b={b} showChild={!childId} canEdit={canEdit} />
+              <BankRow key={b.childId} b={b} showChild={!childId} canEdit={canEdit} />
             ))}
           </Table.Tbody>
         </Table>

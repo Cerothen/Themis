@@ -15,7 +15,7 @@ This is the first alpha. It is built and unit-tested end to end, but much of it 
 - Light control can't block apps; it only reports.
 - Screenshots and live view need Android 11+ with the accessibility service (Android 8 to 10 fall back to a one-time screen-capture prompt).
 - Blocking calls needs Android 10+ and two one-time taps in admin mode (Android does not let any app take over call screening silently).
-- The time bank is kept per device: a child who uses two tablets has two banks.
+- Time is shared across a child's devices, but a device only sees another's time once that one has uploaded (every minute while in use). Two offline devices can together go past a limit; the activity log then shows a warning.
 - No location permission prompt yet below Full control.
 - Debug builds of the app accept the development PIN `123456`; release builds never do. Use release builds for real use.
 - Tablets that installed a debug build from before the fixed signing key need a one-time reinstall before updates from the web app work.

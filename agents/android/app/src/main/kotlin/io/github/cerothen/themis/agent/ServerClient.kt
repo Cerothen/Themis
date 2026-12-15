@@ -220,6 +220,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         val dns: List<io.github.cerothen.themis.domain.DnsDay> = emptyList(),
         @kotlinx.serialization.SerialName("temp_windows") val temp: List<UploadTempWindow> = emptyList(),
         val calls: List<CallControl.Upload> = emptyList(),
+        val overuse: List<io.github.cerothen.themis.domain.Overuse> = emptyList(),
     )
 
     /** A temporary window started on this tablet, as the server's events body takes it. */
@@ -250,8 +251,16 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         dns: List<io.github.cerothen.themis.domain.DnsDay> = emptyList(),
         temp: List<UploadTempWindow> = emptyList(),
         calls: List<CallControl.Upload> = emptyList(),
+        overuse: List<io.github.cerothen.themis.domain.Overuse> = emptyList(),
     ) {
-        call("POST", "/events", json.encodeToString(Events.serializer(), Events(entries, attempts, usage, web, dns, temp, calls)), auth = true)
+        call("POST", "/events", json.encodeToString(Events.serializer(), Events(entries, attempts, usage, web, dns, temp, calls, overuse)), auth = true)
+    }
+
+    /** The children's time from their other devices; limits and the bank are shared. */
+    suspend fun sharedTime(): io.github.cerothen.themis.domain.SharedTime? = try {
+        io.github.cerothen.themis.domain.SharedTime.fromJson(call("GET", "/shared-time", null, auth = true))
+    } catch (e: HttpException) {
+        if (e.code == 404) null else throw e // an older server
     }
 
     @Serializable

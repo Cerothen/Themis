@@ -409,6 +409,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/shared-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Time from the children's other devices
+         * @description Limits and the bank are per child, shared by all their devices. A device adds these totals to its own records; it fetches them at check-in and on the time.changed event.
+         */
+        get: operations["device-shared-time"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/time-requests": {
         parameters: {
             query?: never;
@@ -1036,7 +1056,7 @@ export interface paths {
         put?: never;
         /**
          * Add minutes to a child's bank or remove them
-         * @description Positive adds, negative removes (at most what is banked). Without deviceId the tablet the child is using now is chosen, else their only assigned tablet.
+         * @description Positive adds, negative removes (at most what is banked). The bank is the child's, shared by all their devices; each device picks up the change with its next rules. With a note, the device the child is using now shows it.
          */
         post: operations["adjust-time-bank"];
         delete?: never;
@@ -2025,8 +2045,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Banked time per child and tablet
-         * @description Each tablet keeps its own bank; balances are as of the tablet's last upload.
+         * Banked time per child
+         * @description One bank per child, shared by all their devices; a device's own changes count once it uploads them.
          */
         get: operations["list-time-banks"];
         put?: never;
@@ -2153,8 +2173,6 @@ export interface components {
              * @example https://example.com/api/schemas/Adjust-time-bankRequest.json
              */
             readonly $schema?: string;
-            /** @description Tablet whose bank to change */
-            deviceId?: string;
             /**
              * Format: double
              * @description Positive adds, negative removes
@@ -2930,6 +2948,8 @@ export interface components {
             /** @description Domains looked up through the DNS filter per child and local day (absolute totals) */
             dns?: components["schemas"]["DNSDay"][] | null;
             ledger: components["schemas"]["LedgerEntry"][] | null;
+            /** @description Limits a child went past because devices were offline; logged once per window as a warning */
+            overuse?: components["schemas"]["Overuse"][] | null;
             /** @description Temporary windows started from the tablet's admin menu (each stored once; guardians are told) */
             temp_windows?: components["schemas"]["DeviceTempWindow"][] | null;
             /** @description Foreground time per app, child and local day (absolute totals) */
@@ -3771,6 +3791,16 @@ export interface components {
             label: string;
             value: string;
         };
+        Overuse: {
+            child_id: string;
+            /** @description The window (occurrence ref), or app:<package>/<day> or group:<id>/<day> for a daily app limit */
+            ref: string;
+            /**
+             * Format: int64
+             * @description How far past the limit
+             */
+            seconds: number;
+        };
         PackagesBody: {
             /**
              * Format: uri
@@ -4031,6 +4061,46 @@ export interface components {
             /** @description True until the first admin account exists */
             needsSetup: boolean;
         };
+        SharedChild: {
+            /**
+             * Format: int64
+             * @description The child's whole bank as the server knows it, this device's entries up to ledger_seq included
+             */
+            bank_seconds: number;
+            child_id: string;
+            /** @description Other devices' time per window over the last 3 days (window-scoped kinds only) */
+            ledger: components["schemas"]["SharedLedger"][] | null;
+            /** @description Other devices' app time over the last 3 days */
+            usage: components["schemas"]["SharedUsage"][] | null;
+        };
+        SharedLedger: {
+            kind: string;
+            /** @description The newest entry summed */
+            occurred_at: string;
+            ref: string;
+            /** Format: int64 */
+            seconds: number;
+        };
+        SharedTime: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/SharedTime.json
+             */
+            readonly $schema?: string;
+            children: components["schemas"]["SharedChild"][] | null;
+            /**
+             * Format: int64
+             * @description Highest device_seq of this device's entries the server holds; add only newer local bank entries to bank_seconds
+             */
+            ledger_seq: number;
+        };
+        SharedUsage: {
+            day: string;
+            package: string;
+            /** Format: int64 */
+            seconds: number;
+        };
         StampInputBody: {
             /**
              * Format: uri
@@ -4141,9 +4211,13 @@ export interface components {
             summary: string;
         };
         TimeBank: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TimeBank.json
+             */
+            readonly $schema?: string;
             childId: string;
-            deviceId: string;
-            deviceName: string;
             /**
              * Format: double
              * @description seconds / 60, rounded down to quarter minutes
@@ -4151,7 +4225,7 @@ export interface components {
             minutes: number;
             /**
              * Format: int64
-             * @description banked minus spent minus removed, over the 30 days the ledger is kept; never below 0
+             * @description banked minus spent minus removed, from every device and from changes made here; never below 0
              */
             seconds: number;
         };
@@ -5073,6 +5147,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Screenshot"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-shared-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedTime"];
                 };
             };
             /** @description Error */
@@ -6793,13 +6896,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Created */
-            201: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Command"];
+                    "application/json": components["schemas"]["TimeBank"];
                 };
             };
             /** @description Error */

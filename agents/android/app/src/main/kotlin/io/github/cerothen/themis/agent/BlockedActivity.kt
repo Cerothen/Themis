@@ -43,7 +43,7 @@ class BlockedActivity : ComponentActivity() {
         }
         val turnedOff = reason == BlockReason.ALWAYS_BLOCKED.name || reason == BlockReason.APP_LIMIT.name
         val bank = !turnedOff && policy?.child != null &&
-            io.github.cerothen.themis.domain.TimeAccount.shouldOfferBank(policy.occurrence, policy.child!!.id, app.store.ledger.filter { it.childId == policy.child!!.id })
+            io.github.cerothen.themis.domain.TimeAccount.shouldOfferBank(policy.occurrence, app.enforcer.entriesFor(policy.child!!.id), app.enforcer.bankBalance(policy.child!!.id))
         val earn = !turnedOff && policy?.occurrence?.window?.earns == true && policy.child?.earning != null
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
