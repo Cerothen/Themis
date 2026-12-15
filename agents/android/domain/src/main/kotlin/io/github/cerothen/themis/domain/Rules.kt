@@ -122,6 +122,8 @@ data class ChildRules(
     val avatar: String? = null,
     /** [PinHash.encode] of the PIN or password, when [credentialKind] isn't `none`. */
     @SerialName("credential_hash") val credentialHash: String? = null,
+    /** Custom games in this child's earning mix (weight above 0). */
+    @SerialName("custom_games") val customGames: List<io.github.cerothen.themis.domain.games.ChildCustomGame> = emptyList(),
 )
 
 /** A chore worth [seconds] of bonus time, on [days] (1 = Monday ... 7 = Sunday; empty = every day). */
@@ -233,6 +235,8 @@ data class RulesBundle(
     @SerialName("login_mode") val loginMode: String = "default_child",
     /** Earning controls per game and grade that differ from the defaults (on, weight 1, no shift). */
     @SerialName("game_grades") val gameGrades: List<GameGrade> = emptyList(),
+    /** Custom game packages the children here use; download, check the hash, unpack. */
+    @SerialName("custom_games") val customGames: List<io.github.cerothen.themis.domain.games.CustomPackage> = emptyList(),
 ) {
     fun child(id: String): ChildRules? = children.firstOrNull { it.id == id }
     fun group(id: String): AppGroup? = appGroups.firstOrNull { it.id == id }

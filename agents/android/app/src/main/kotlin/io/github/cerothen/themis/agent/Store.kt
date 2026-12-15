@@ -109,6 +109,20 @@ class Store(private val context: Context) {
         get() = runCatching { json.decodeFromString(attemptsSer, attemptsFile.readText()) }.getOrDefault(emptyList())
         set(v) = attemptsFile.writeText(json.encodeToString(attemptsSer, v))
 
+    private val customSessionsFile get() = File(context.filesDir, "custom_sessions.json")
+    private val customSessionsSer = ListSerializer(io.github.cerothen.themis.domain.games.CustomSession.serializer())
+
+    /** Custom game sessions not yet accepted by the server. */
+    var customSessions: List<io.github.cerothen.themis.domain.games.CustomSession>
+        @Synchronized get() = runCatching { json.decodeFromString(customSessionsSer, customSessionsFile.readText()) }.getOrDefault(emptyList())
+        @Synchronized set(v) = customSessionsFile.writeText(json.encodeToString(customSessionsSer, v))
+
+    @Synchronized
+    fun addCustomSession(s: io.github.cerothen.themis.domain.games.CustomSession) { customSessions = (customSessions + s).takeLast(2000) }
+
+    @Synchronized
+    fun dropCustomSessions(ids: Set<String>) { customSessions = customSessions.filterNot { it.id in ids } }
+
     private val webFile get() = File(context.filesDir, "web.json")
     private val webSer = ListSerializer(io.github.cerothen.themis.domain.WebVisit.serializer())
 

@@ -278,6 +278,18 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     /** Streams the release APK to [dest]. */
     suspend fun downloadApp(dest: java.io.File) = download("/app/apk", dest)
 
+    suspend fun downloadCustomGame(id: String, version: String, dest: java.io.File) =
+        download("/custom-games/" + enc(id) + "/versions/" + enc(version) + "/package", dest)
+
+    private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+    @Serializable
+    private data class CustomSessions(val items: List<io.github.cerothen.themis.domain.games.CustomSession>)
+
+    suspend fun uploadCustomSessions(items: List<io.github.cerothen.themis.domain.games.CustomSession>) {
+        call("POST", "/custom-games/sessions", json.encodeToString(CustomSessions.serializer(), CustomSessions(items)), auth = true)
+    }
+
     /** Downloads an APK a guardian uploaded, for an install_app command. */
     suspend fun downloadLibraryApk(id: String, dest: java.io.File) = download("/apks/" + java.net.URLEncoder.encode(id, "UTF-8"), dest)
 

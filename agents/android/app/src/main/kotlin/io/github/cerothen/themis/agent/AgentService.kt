@@ -188,6 +188,7 @@ class AgentService : Service() {
             if (r.pendingCommands > 0 && socket == null) app.client.pendingCommands().forEach { handle(it, viaSocket = false) }
             syncRules()
             uploadLedger()
+            runCatching { uploadCustomSessions() }.onFailure { Log.w(TAG, "custom game sessions", it) }
             reportApps()
             location.start()
             location.flush()
@@ -229,11 +230,19 @@ class AgentService : Service() {
         if (attempts.isNotEmpty()) app.enforcer.dropAttempts(attempts.map { it.deviceSeq }.toSet())
     }
 
+    private suspend fun uploadCustomSessions() {
+        val items = app.store.customSessions.take(500)
+        if (items.isEmpty()) return
+        app.client.uploadCustomSessions(items)
+        app.store.dropCustomSessions(items.map { it.id }.toSet())
+    }
+
     private suspend fun syncRules() {
         val s = app.store
         app.client.rules(s.rules?.revision)?.let {
             s.rules = it
             runCatching { Avatars.sync(this, app.client, it.children) }
+            runCatching { CustomGameFiles.sync(this, app.client, it.customGames) }.onFailure { e -> Log.w(TAG, "custom games", e) }
             NetworkControl.apply(this, it.network)
             wake.trySend(Unit)
             if (screenOn && app.enforcer.asksForChild && app.enforcer.childId() == null) ChildPickerActivity.show(this)

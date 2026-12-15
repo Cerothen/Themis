@@ -536,6 +536,24 @@ features:
       notes: Daemon installs a signed .pkg
 
   # --------------------------------------------------------------- device
+  - id: apps.custom_games
+    category: apps
+    name: Custom earning games from uploaded packages
+    verify: true
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: Offline WebView through WebViewAssetLoader (appassets.androidplatform.net only, strict CSP, no file or network access); package SHA-256 checked before unpacking; reward decided by the tablet
+    ios:
+      support: full
+      notes: WKWebView with a custom URL scheme handler
+    windows:
+      support: full
+      notes: WebView2 with virtual host mapping
+    macos:
+      support: full
+      notes: WKWebView with a custom URL scheme handler
   - id: device.wake
     category: device
     name: Wake a sleeping tablet for a command

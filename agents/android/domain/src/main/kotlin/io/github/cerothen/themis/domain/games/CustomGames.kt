@@ -1,0 +1,188 @@
+package io.github.cerothen.themis.domain.games
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.security.MessageDigest
+import java.time.Duration
+import java.time.Instant
+
+/** A custom game package in the rules bundle. See docs/spec/custom-games.md. */
+@Serializable
+data class CustomPackage(
+    @SerialName("game_id") val gameId: String,
+    val version: String,
+    @SerialName("package_hash") val packageHash: String,
+    val name: String = "",
+    @SerialName("supported_grades") val supportedGrades: List<String> = emptyList(),
+    @SerialName("tts_policy") val ttsPolicy: String = "ALLOWED",
+    @SerialName("viewport_policy") val viewportPolicy: String = "SINGLE_SCREEN_LOCKED",
+) {
+    val ttsAllowed get() = ttsPolicy != "DISABLED_READING_TEST"
+
+    /** Whether the package supports a child's grade (the bundle uses "JK", "SK", "1".."8"; packages "JK", "SK", "G1".."G8"). */
+    fun supports(grade: String): Boolean = packageGrade(grade) in supportedGrades
+
+    companion object {
+        fun packageGrade(grade: String): String = if (grade.firstOrNull()?.isDigit() == true) "G$grade" else grade.uppercase()
+    }
+}
+
+/** A child's settings for one custom game. */
+@Serializable
+data class ChildCustomGame(
+    @SerialName("game_id") val gameId: String,
+    val weight: Int = 1,
+    @SerialName("min_seconds") val minSeconds: Int = 10,
+    val settings: JsonObject = JsonObject(emptyMap()),
+)
+
+/** One played puzzle, uploaded for the session log and replays. */
+@Serializable
+data class CustomSession(
+    val id: String,
+    val childId: String,
+    val gameId: String,
+    val version: String,
+    val packageHash: String,
+    val grade: String,
+    /** The full 64-bit seed as an unsigned decimal string. */
+    val seed: String,
+    val settings: JsonObject,
+    val replayStateJson: String,
+    val passed: Boolean,
+    val awardedSeconds: Long,
+    val playedAt: String,
+)
+
+/**
+ * Decides whether a submitAnswer earns anything. The game only says "passed"; the host pays the
+ * child's usual reward when the puzzle was open at least minSeconds and the child didn't leave.
+ */
+object CustomReward {
+    fun eligible(passed: Boolean, loadedAt: Instant, submittedAt: Instant, minSeconds: Int, leftScreen: Boolean): Boolean =
+        passed && !leftScreen && Duration.between(loadedAt, submittedAt).seconds >= minSeconds
+}
+
+class PackageException(message: String) : Exception(message)
+
+/** Reads a .tar package safely. Mirrors the server's checks (internal/games/store.go). */
+object TarPackage {
+    const val MAX_UNPACKED = 15 * 1024 * 1024
+    const val MAX_FILES = 1000
+
+    fun sha256(b: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    /** Returns (relative path, bytes) for every file, wrapper folder stripped. Throws [PackageException]. */
+    fun unpack(bytes: ByteArray, maxUnpacked: Int = MAX_UNPACKED, maxFiles: Int = MAX_FILES): List<Pair<String, ByteArray>> {
+        val input = ByteArrayInputStream(bytes)
+        val files = mutableListOf<Pair<String, ByteArray>>()
+        var total = 0L
+        var longName: String? = null
+        var paxPath: String? = null
+        val header = ByteArray(512)
+        while (true) {
+            if (!readFully(input, header)) break
+            if (header.all { it == 0.toByte() }) break
+            val size = octal(header, 124, 12)
+            if (size < 0 || size > maxUnpacked) throw PackageException("package unpacks to more than ${maxUnpacked shr 20} MB")
+            val type = header[156].toInt().toChar()
+            val data = ByteArray(size.toInt())
+            if (!readFully(input, data)) throw PackageException("truncated archive")
+            val pad = ((512 - size % 512) % 512).toInt()
+            input.skipNBytes(pad.toLong())
+            var name = longName ?: paxPath ?: headerName(header)
+            when (type) {
+                'L' -> { longName = String(data, Charsets.UTF_8).trimEnd('\u0000'); continue }
+                'x' -> { paxPath = paxValue(data, "path"); continue }
+                'g' -> continue
+                '5' -> { longName = null; paxPath = null; continue }
+                '0', '\u0000', '7' -> {}
+                else -> throw PackageException("$name: only plain files and folders are allowed")
+            }
+            longName = null
+            paxPath = null
+            name = clean(name) ?: throw PackageException("unsafe path in archive: $name")
+            if (name.isEmpty()) continue
+            val base = name.substringAfterLast('/')
+            if (base == ".DS_Store" || base.startsWith("._")) continue
+            total += size
+            if (total > maxUnpacked) throw PackageException("package unpacks to more than ${maxUnpacked shr 20} MB")
+            if (files.size >= maxFiles) throw PackageException("package has more than $maxFiles files")
+            files += name to data
+        }
+        val out = stripWrapper(files)
+        if (out.map { it.first }.toSet().size != out.size) throw PackageException("a file appears twice in the archive")
+        if (out.none { it.first == "manifest.json" }) throw PackageException("manifest.json is missing")
+        if (out.none { it.first == "index.html" }) throw PackageException("index.html is missing")
+        return out
+    }
+
+    /** A clean relative path, or null when it is absolute or climbs out. */
+    fun clean(name: String): String? {
+        if (name.startsWith("/") || name.contains('\\') || name.contains('\u0000')) return null
+        val parts = mutableListOf<String>()
+        for (p in name.split('/')) {
+            when (p) {
+                "", "." -> {}
+                ".." -> return null
+                else -> parts += p
+            }
+        }
+        return parts.joinToString("/")
+    }
+
+    private fun stripWrapper(files: List<Pair<String, ByteArray>>): List<Pair<String, ByteArray>> {
+        if (files.any { it.first == "manifest.json" }) return files
+        val tops = files.map { it.first.substringBefore('/', "") }.toSet()
+        if (tops.size != 1 || tops.first().isEmpty()) return files
+        val top = tops.first() + "/"
+        return files.map { it.first.removePrefix(top) to it.second }
+    }
+
+    private fun headerName(h: ByteArray): String {
+        val name = cString(h, 0, 100)
+        val magic = cString(h, 257, 6)
+        val prefix = if (magic.startsWith("ustar")) cString(h, 345, 155) else ""
+        return if (prefix.isEmpty()) name else "$prefix/$name"
+    }
+
+    private fun cString(b: ByteArray, off: Int, len: Int): String {
+        var end = off
+        while (end < off + len && b[end] != 0.toByte()) end++
+        return String(b, off, end - off, Charsets.UTF_8)
+    }
+
+    private fun octal(b: ByteArray, off: Int, len: Int): Long {
+        if (b[off].toInt() and 0x80 != 0) return -1 // base-256 sizes are far beyond our cap
+        val s = cString(b, off, len).trim()
+        return if (s.isEmpty()) 0 else s.toLongOrNull(8) ?: throw PackageException("bad size field in archive")
+    }
+
+    private fun paxValue(data: ByteArray, key: String): String? {
+        val text = String(data, Charsets.UTF_8)
+        var i = 0
+        while (i < text.length) {
+            val sp = text.indexOf(' ', i).takeIf { it > i } ?: return null
+            val len = text.substring(i, sp).toIntOrNull() ?: return null
+            if (len <= 0 || i + len > text.length) return null
+            val rec = text.substring(sp + 1, i + len).trimEnd('\n')
+            val (k, v) = rec.split('=', limit = 2).let { if (it.size == 2) it[0] to it[1] else return null }
+            if (k == key) return v
+            i += len
+        }
+        return null
+    }
+
+    private fun readFully(input: InputStream, buf: ByteArray): Boolean {
+        var n = 0
+        while (n < buf.size) {
+            val r = input.read(buf, n, buf.size - n)
+            if (r < 0) return false
+            n += r
+        }
+        return true
+    }
+}

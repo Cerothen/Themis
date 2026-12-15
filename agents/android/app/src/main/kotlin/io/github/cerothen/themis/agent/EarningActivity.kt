@@ -48,6 +48,13 @@ import io.github.cerothen.themis.domain.TimeAccount
 import io.github.cerothen.themis.domain.questions.Attempt
 import io.github.cerothen.themis.domain.questions.Question
 import io.github.cerothen.themis.domain.questions.Questions
+import io.github.cerothen.themis.domain.games.ChildCustomGame
+import io.github.cerothen.themis.domain.games.CustomPackage
+import io.github.cerothen.themis.domain.games.CustomReward
+import io.github.cerothen.themis.domain.games.CustomSession
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.security.SecureRandom
 import java.time.Instant
 
@@ -60,6 +67,13 @@ class EarningActivity : ComponentActivity() {
     private val random = SecureRandom()
 
     private var question by mutableStateOf<Question?>(null)
+    /** A custom game round, shown instead of [question]. */
+    private var custom by mutableStateOf<CustomRound?>(null)
+
+    private class CustomRound(val pkg: CustomPackage, val game: ChildCustomGame, val grade: String, val seed: String, val config: String) {
+        var loadedAt: Instant = Instant.now()
+        var done = false
+    }
     private var typed by mutableStateOf("")
     private var feedback by mutableStateOf<Pair<Boolean, String>?>(null)
     private var earnedHere by mutableStateOf(0L)
@@ -130,16 +144,81 @@ class EarningActivity : ComponentActivity() {
     }
 
     private fun nextQuestion() {
-        val cfg = app.enforcer.policy()?.child?.earning ?: return
+        val child = app.enforcer.policy()?.child ?: return
+        val cfg = child.earning ?: return
         val cells = app.store.rules?.gameGrades.orEmpty()
         val mix = io.github.cerothen.themis.domain.EarningMix.weights(Questions.TYPES, cfg.questionTypes, cfg.grade, cells)
-        if (mix.isEmpty()) { closedReason = "No games are turned on for grade ${cfg.grade}. Ask a parent."; question = null; return }
-        question = Questions.next(cfg.grade, mix, random.nextLong()) { io.github.cerothen.themis.domain.EarningMix.level(it, cfg.grade, cells) }
+        val pkgs = app.store.rules?.customGames.orEmpty().associateBy { it.gameId }
+        val customs = child.customGames.mapNotNull { g ->
+            pkgs[g.gameId]?.takeIf { g.weight > 0 && it.supports(cfg.grade) && CustomGameFiles.ready(this, it) }?.let { it to g }
+        }
+        val builtIn = mix.values.sum()
+        val total = builtIn + customs.sumOf { it.second.weight }
+        if (total <= 0) { closedReason = "No games are turned on for grade ${cfg.grade}. Ask a parent."; question = null; custom = null; return }
         typed = ""
         feedback = null
         leftScreen = false
         shownAt = Instant.now()
-        speak()
+        var roll = random.nextInt(total) - builtIn
+        if (roll < 0) {
+            custom = null
+            question = Questions.next(cfg.grade, mix, random.nextLong()) { io.github.cerothen.themis.domain.EarningMix.level(it, cfg.grade, cells) }
+            speak()
+            return
+        }
+        val (pkg, game) = customs.first { roll -= it.second.weight; roll < 0 }
+        question = null
+        custom = newRound(pkg, game, cfg.grade)
+    }
+
+    private fun newRound(pkg: CustomPackage, game: ChildCustomGame, grade: String): CustomRound {
+        val seed = java.lang.Long.toUnsignedString(random.nextLong())
+        val pg = CustomPackage.packageGrade(grade)
+        val dm = resources.displayMetrics
+        val config = buildJsonObject {
+            put("seed", seed)
+            put("grade", pg)
+            put("settings", game.settings)
+            put("replayMode", false)
+            put("replayState", JsonNull)
+            put("viewport", buildJsonObject { put("width", (dm.widthPixels / dm.density).toInt()); put("height", (dm.heightPixels / dm.density).toInt()) })
+        }
+        return CustomRound(pkg, game, pg, seed, config.toString())
+    }
+
+    /** The game reported a finished puzzle. The reward follows the child's settings, never the game. */
+    private fun customSubmit(round: CustomRound, passed: Boolean, state: String) {
+        if (round.done || custom !== round) return
+        round.done = true
+        val now = Instant.now()
+        val cfg = refresh()
+        val occ = app.enforcer.policy()?.occurrence
+        val ok = CustomReward.eligible(passed, round.loadedAt, now, round.game.minSeconds, leftScreen)
+        val credit = if (cfg != null && occ != null) EarningRules.credit(cfg, ok, round.loadedAt, now, false, earnable) else 0L
+        if (credit > 0 && occ != null) {
+            app.enforcer.record(mapOf(occ.ref to credit), LedgerKind.EARNED)
+            earnedHere += credit
+            AgentService.poke(this)
+        }
+        app.enforcer.childId()?.let { child ->
+            app.store.addCustomSession(
+                CustomSession(
+                    id = java.util.UUID.randomUUID().toString(), childId = child, gameId = round.pkg.gameId, version = round.pkg.version,
+                    packageHash = round.pkg.packageHash, grade = round.grade, seed = round.seed, settings = round.game.settings,
+                    replayStateJson = state, passed = passed, awardedSeconds = credit, playedAt = now.toString(),
+                ),
+            )
+        }
+        feedback = when {
+            !passed -> false to "Not this time. Try the next one!"
+            leftScreen -> true to "Solved, but you left the screen, so this one doesn't count."
+            credit == 0L -> true to "Solved! Take a little more time on each puzzle to earn minutes."
+            else -> true to "Solved! +" + listOfNotNull(
+                (credit / 60).takeIf { it > 0 }?.let { "$it min" },
+                (credit % 60).takeIf { it > 0 }?.let { "$it s" },
+            ).joinToString(" ")
+        }
+        refresh()
     }
 
     private fun answer(input: String) {
@@ -176,6 +255,7 @@ class EarningActivity : ComponentActivity() {
         val cutoff = Instant.now().minusSeconds(cfg.skipWindowMinutes * 60L)
         app.store.skips = app.store.skips.filter { it.isAfter(cutoff) } + Instant.now()
         question?.let { log(it, "skipped", "", 0) }
+        custom?.done = true
         refresh()
         nextQuestion()
     }
@@ -211,6 +291,10 @@ class EarningActivity : ComponentActivity() {
                 Text(reason, textAlign = TextAlign.Center)
                 Button(onClick = { finish() }) { Text("Done") }
                 Spacer(Modifier.weight(1f))
+                return@Column
+            }
+            custom?.let { round ->
+                CustomScreen(round)
                 return@Column
             }
             val q = question ?: return@Column
@@ -279,6 +363,38 @@ class EarningActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.weight(1f))
             }
+        }
+    }
+
+    @Composable
+    private fun androidx.compose.foundation.layout.ColumnScope.CustomScreen(round: CustomRound) {
+        var loading by remember(round) { mutableStateOf(true) }
+        val fb = feedback
+        Text(round.pkg.name, fontSize = 22.sp, textAlign = TextAlign.Center)
+        if (fb == null) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val bridge = remember(round) {
+                    GameBridge(
+                        ready = { if (loading) { loading = false; round.loadedAt = Instant.now() } },
+                        say = { t -> if (round.pkg.ttsAllowed && readAloud) tts.read(t) },
+                        submit = { passed, state -> customSubmit(round, passed, state) },
+                        skip = { skip() },
+                    )
+                }
+                CustomGameView(round.pkg, round.config, bridge, Modifier.fillMaxSize())
+                if (loading) androidx.compose.material3.CircularProgressIndicator()
+            }
+            TextButton(onClick = { skip() }, enabled = skipsLeft > 0) {
+                Text(if (skipsLeft > 0) "Skip ($skipsLeft left)" else "No skips left for now")
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
+            Text(fb.second, color = if (fb.first) Color(0xFF8BD17C) else Color(0xFFFF8A80), fontSize = 22.sp, textAlign = TextAlign.Center)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (closedReason == null) Button(onClick = { nextQuestion() }) { Text("Next puzzle") }
+                OutlinedButton(onClick = { finish() }) { Text("Done") }
+            }
+            Spacer(Modifier.weight(1f))
         }
     }
 

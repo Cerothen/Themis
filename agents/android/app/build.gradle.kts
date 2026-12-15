@@ -95,4 +95,5 @@ dependencies {
     implementation(libs.unifiedpush.connector)
     // Firebase pulls an old Fragment; ActivityResult APIs need 1.3+.
     implementation(libs.androidx.fragment)
+    implementation(libs.androidx.webkit)
 }
