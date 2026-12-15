@@ -425,6 +425,33 @@ class MainActivity : ComponentActivity() {
                 startActivity(Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN, e.admin))
             }) { Text("Turn on device admin") }
         }
+        if (e.isDeviceOwner) {
+            // Extras a device owner can't grant itself (call roles, battery, VPN consent, accessibility).
+            val missing = buildList {
+                if (!e.hasAccessibility) add("accessibility service")
+                if (!getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) add("background running")
+                if (Build.VERSION.SDK_INT >= 29 && CallControl.hasTelephony(this@MainActivity)) {
+                    if (!CallControl.holds(this@MainActivity, android.app.role.RoleManager.ROLE_CALL_SCREENING)) add("incoming call screening")
+                    if (!CallControl.holds(this@MainActivity, android.app.role.RoleManager.ROLE_CALL_REDIRECTION)) add("outgoing call checks")
+                }
+            }
+            if (missing.isNotEmpty()) {
+                Text("Finish setup", style = MaterialTheme.typography.titleMedium)
+                Text("Not on yet: ${missing.joinToString(", ")}. Turn them all on at once over Wireless debugging (Android 11+), with the web console's USB wizard, or with these commands:")
+                val cmds = SelfPromotion.commands(this@MainActivity).filter { !it.command.startsWith("dpm set-device-owner") }.joinToString("\n") { "adb shell ${it.command}" }
+                Text(cmds, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = {
+                    getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("commands", cmds))
+                }) { Text("Copy commands") }
+                if (Build.VERSION.SDK_INT >= 30) {
+                    Button(onClick = {
+                        SelfPromotion.start(this@MainActivity)
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                    }) { Text("Turn them on over Wireless debugging") }
+                    Text(adb.step)
+                }
+            }
+        }
         val power = getSystemService(PowerManager::class.java)
         if (!power.isIgnoringBatteryOptimizations(packageName)) {
             @Suppress("BatteryLife")

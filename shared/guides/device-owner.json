@@ -1,5 +1,5 @@
 {
-  "$comment": "Device Owner setup over ADB. Used by the web UI's USB wizard and manual guide, and bundled into the Android app. {{package}} is the app's application ID.",
+  "$comment": "Device Owner setup over ADB. Used by the web UI's USB wizard and manual guide, and bundled into the Android app. {{package}} is the app's application ID. Optional commands may fail on some Android versions or brands (or devices without a SIM); setup goes on and lists them as needing a tap in the app's admin mode.",
   "defaultPackage": "io.github.cerothen.themis",
   "components": {
     "receiver": "io.github.cerothen.themis.agent.AdminReceiver",
@@ -18,7 +18,19 @@
     { "id": "accessibility_on", "label": "Enable accessibility", "command": "settings put secure accessibility_enabled 1", "required": true },
     { "id": "usage_access", "label": "Allow usage access", "command": "appops set {{package}} GET_USAGE_STATS allow", "required": true },
     { "id": "secure_settings", "label": "Allow changing secure settings, needed to remove the app remotely without a tap (some brands refuse this)", "command": "pm grant {{package}} android.permission.WRITE_SECURE_SETTINGS", "required": false },
-    { "id": "screen_capture", "label": "Allow screen capture without asking each time (screenshots and live view on Android 9 and 10)", "command": "appops set {{package}} PROJECT_MEDIA allow", "required": false }
+    { "id": "screen_capture", "label": "Allow screen capture without asking each time (screenshots and live view on Android 9 and 10)", "command": "appops set {{package}} PROJECT_MEDIA allow", "required": false },
+    { "id": "battery", "label": "Keep the app running in the background (battery optimisation off)", "command": "dumpsys deviceidle whitelist +{{package}}", "required": false },
+    { "id": "vpn", "label": "Allow the DNS filter and WireGuard to start without asking", "command": "appops set {{package}} ACTIVATE_VPN allow", "required": false },
+    { "id": "notifications", "label": "Allow notifications (Android 13+)", "command": "pm grant {{package}} android.permission.POST_NOTIFICATIONS", "required": false },
+    { "id": "location_fine", "label": "Allow location (Find my tablet)", "command": "pm grant {{package}} android.permission.ACCESS_FINE_LOCATION", "required": false },
+    { "id": "location_coarse", "label": "Allow approximate location", "command": "pm grant {{package}} android.permission.ACCESS_COARSE_LOCATION", "required": false },
+    { "id": "location_background", "label": "Allow location in the background (Android 10+)", "command": "pm grant {{package}} android.permission.ACCESS_BACKGROUND_LOCATION", "required": false },
+    { "id": "call_log", "label": "Allow reading the call log (phones and tablets with a SIM)", "command": "pm grant {{package}} android.permission.READ_CALL_LOG", "required": false },
+    { "id": "phone_state", "label": "Allow reading the phone state", "command": "pm grant {{package}} android.permission.READ_PHONE_STATE", "required": false },
+    { "id": "phone_number", "label": "Allow reading the SIM's phone number", "command": "pm grant {{package}} android.permission.READ_PHONE_NUMBERS", "required": false },
+    { "id": "contacts", "label": "Allow checking contacts (unknown-caller rules)", "command": "pm grant {{package}} android.permission.READ_CONTACTS", "required": false },
+    { "id": "call_screening", "label": "Screen incoming calls (Android 10+, devices with a SIM)", "command": "cmd role add-role-holder android.app.role.CALL_SCREENING {{package}}", "required": false },
+    { "id": "call_redirection", "label": "Check outgoing calls (Android 10+, devices with a SIM)", "command": "cmd role add-role-holder android.app.role.CALL_REDIRECTION {{package}}", "required": false }
   ],
   "launch": "am start -n {{package}}/io.github.cerothen.themis.agent.MainActivity"
 }

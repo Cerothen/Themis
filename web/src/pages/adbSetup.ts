@@ -40,7 +40,7 @@ export function isOwner(out: string, pkg: string): boolean {
 
 /** Output from a shell command that means it failed. */
 export function looksFailed(out: string): boolean {
-  return /\b(error|exception|failure|not allowed|unknown command)\b/i.test(out);
+  return /\b(error|exception|failure|not allowed|unknown command|unknown permission|not found)\b/i.test(out);
 }
 
 export async function sh(adb: Adb, cmd: string): Promise<string> {

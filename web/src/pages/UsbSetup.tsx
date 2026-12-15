@@ -41,8 +41,8 @@ export function UsbSetup() {
   if (!manager) {
     return (
       <Alert color="yellow">
-        This browser can't use USB devices. Use Chrome or Edge on a computer (or Chrome on Android), or run the commands below
-        from a computer with adb.
+        This browser can't use USB devices. Use Chrome or Edge on a computer (or Chrome on Android), or run the commands below from a computer with
+        adb.
       </Alert>
     );
   }
@@ -107,16 +107,19 @@ export function UsbSetup() {
     say('App installed.', 'green');
   }
 
-  async function run() {
+  /** Full setup; with extrasOnly (the app is already device owner) only the other grants run. */
+  async function run(extrasOnly = false) {
     const a = adb.current!;
     setPhase('busy');
     try {
-      await install(a);
-      for (const c of setupCommands(pkg)) {
+      if (!extrasOnly) await install(a);
+      const skipped: string[] = [];
+      for (const c of setupCommands(pkg).filter((c) => !(extrasOnly && c.id === 'device_owner'))) {
         say(`${c.label}…`);
         const out = await sh(a, c.command);
         if (looksFailed(out)) {
           if (c.required) throw new Error(out);
+          skipped.push(c.label);
           say(`Skipped: ${out}`, 'yellow');
         }
       }
@@ -124,6 +127,11 @@ export function UsbSetup() {
       if (!owner.includes(pkg)) throw new Error('The tablet does not report the app as device owner.');
       await sh(a, fill(guide.launch, pkg));
       say('Done. The app has full control and is open on the tablet. You can add accounts back now.', 'green');
+      if (skipped.length > 0)
+        say(
+          `Not turned on (this device or Android version refused; the app's Admin mode has a button for each it supports): ${skipped.join('; ')}`,
+          'yellow',
+        );
       setPhase('done');
     } catch (e) {
       say(`Stopped: ${(e as Error).message}`, 'red');
@@ -136,8 +144,7 @@ export function UsbSetup() {
   return (
     <Stack>
       <Text size="sm">
-        Plug the tablet into this computer with USB debugging on (Settings &gt; Developer options), then connect. Works on Android 8 and
-        newer.
+        Plug the tablet into this computer with USB debugging on (Settings &gt; Developer options), then connect. Works on Android 8 and newer.
       </Text>
       <Group>
         <Button onClick={connect} loading={phase === 'busy' && !pre}>
@@ -153,6 +160,11 @@ export function UsbSetup() {
       {pre && (
         <Stack gap="xs">
           {pre.ownerSet && <Alert color="green">The app is already the device owner on this tablet.</Alert>}
+          {pre.ownerSet && (
+            <Button onClick={() => run(true)} disabled={phase === 'busy'} loading={phase === 'busy'} w="fit-content">
+              Turn on everything else (accessibility, call screening, permissions, background running)
+            </Button>
+          )}
           {pre.accounts.length > 0 && (
             <Alert color="red" title="Remove these accounts first">
               <List size="sm">
@@ -164,12 +176,19 @@ export function UsbSetup() {
             </Alert>
           )}
           {pre.users > 1 && (
-            <Alert color="red">This tablet has {pre.users} users or a work profile. Remove the extra ones first (Settings &gt; System &gt; Multiple users).</Alert>
+            <Alert color="red">
+              This tablet has {pre.users} users or a work profile. Remove the extra ones first (Settings &gt; System &gt; Multiple users).
+            </Alert>
           )}
           {!pre.ownerSet && (
             <Radio.Group label="App to install" value={source} onChange={(v) => setSource(v as typeof source)}>
               <Stack gap={4} mt={4}>
-                <Radio value="server" label="Preconfigured for this server" disabled={!serverApk} description={serverApk ? undefined : 'No release APK on the server yet'} />
+                <Radio
+                  value="server"
+                  label="Preconfigured for this server"
+                  disabled={!serverApk}
+                  description={serverApk ? undefined : 'No release APK on the server yet'}
+                />
                 <Radio value="file" label="An APK file from this computer" />
                 <Radio value="skip" label="Already installed" disabled={!pre.installed} />
               </Stack>
@@ -177,7 +196,7 @@ export function UsbSetup() {
           )}
           {source === 'file' && !pre.ownerSet && <FileInput accept=".apk" placeholder="Choose the APK" value={file} onChange={setFile} />}
           {!pre.ownerSet && (
-            <Button onClick={run} disabled={!ready || phase === 'busy'} loading={phase === 'busy'} w="fit-content">
+            <Button onClick={() => run()} disabled={!ready || phase === 'busy'} loading={phase === 'busy'} w="fit-content">
               Set up full control
             </Button>
           )}
@@ -202,7 +221,11 @@ export function ManualCommands() {
   return (
     <Stack gap={4}>
       <Text size="sm">With the tablet connected to a computer that has adb (Android platform tools):</Text>
-      <Code block>{setupCommands().map((c) => `adb shell ${c.command}`).join('\n')}</Code>
+      <Code block>
+        {setupCommands()
+          .map((c) => `adb shell ${c.command}`)
+          .join('\n')}
+      </Code>
     </Stack>
   );
 }

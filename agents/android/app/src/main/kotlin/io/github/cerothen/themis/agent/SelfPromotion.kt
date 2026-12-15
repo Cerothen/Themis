@@ -137,18 +137,23 @@ object SelfPromotion {
                 val connected = if (port != null) adb.connect(host, port) else adb.connectTls(ctx, 15_000)
                 if (!connected) { step("Paired, but couldn't connect. Keep Wireless debugging on and try again."); return }
                 val failures = mutableListOf<String>()
-                for (cmd in commands(ctx)) {
+                val skipped = mutableListOf<String>()
+                val failed = Regex("(?i)\\b(error|exception|failure|not allowed|unknown command|unknown permission|not found)\\b")
+                // Already the device owner (running again to turn on the extras): skip that step.
+                val owner = AgentApp.from(ctx).enforcer.isDeviceOwner
+                for (cmd in commands(ctx).filter { !(owner && it.command.startsWith("dpm set-device-owner")) }) {
                     step("${cmd.label}…")
-                    val out = adb.shell(cmd.command)
-                    // Optional steps (such as the WRITE_SECURE_SETTINGS grant) may be refused by some brands.
-                    if (cmd.required && Regex("(?i)\\b(error|exception|failure|not allowed)\\b").containsMatchIn(out)) failures += "${cmd.command}\n$out"
+                    val out = runCatching { adb.shell(cmd.command) }.getOrElse { it.message ?: "error" }
+                    // Optional steps may be refused by some brands, Android versions or devices without a SIM.
+                    if (failed.containsMatchIn(out)) { if (cmd.required) failures += "${cmd.command}\n$out" else skipped += cmd.label }
                 }
                 // Turn Wireless debugging off again; nothing else should be able to use it.
                 runCatching { adb.shell("settings put global adb_wifi_enabled 0") }
                 val e = AgentApp.from(ctx).enforcer
                 step(
                     when {
-                        e.isDeviceOwner && failures.isEmpty() -> "Full control is set up. Wireless debugging is off again; you can re-add accounts now."
+                        e.isDeviceOwner && failures.isEmpty() -> "Full control is set up. Wireless debugging is off again; you can re-add accounts now." +
+                            (if (skipped.isEmpty()) "" else "\n\nNot turned on here (Admin mode has a button for each, where this device supports it):\n" + skipped.joinToString("\n") { "• $it" })
                         e.isDeviceOwner -> "Full control is set up, but some steps failed:\n" + failures.joinToString("\n")
                         else -> "Couldn't take full control:\n" + failures.joinToString("\n").ifBlank { "unknown reason" } +
                             "\nRemove every account from Settings > Accounts and try again."
