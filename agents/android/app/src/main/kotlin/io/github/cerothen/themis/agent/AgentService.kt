@@ -105,8 +105,14 @@ class AgentService : Service() {
         }
     }
 
+    private var lastTier: Tier? = null
+
     private fun tick() {
         val e = app.enforcer
+        // Lost control (e.g. accessibility turned off): check in now so guardians hear about it.
+        val tier = e.tier
+        if (lastTier != null && tier < lastTier!!) nextCheckinAt = 0
+        lastTier = tier
         val policy = e.policy()
         val fg = if (screenOn) e.foregroundPackage() else null
         val verdict = fg?.let { policy?.verdict(it) }

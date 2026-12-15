@@ -13,6 +13,10 @@
 | Standard | Accessibility + Usage + Device Admin | In-app permission walk-through |
 | Light | Usage + notifications | In-app permission walk-through |
 
+How each type blocks: Device Owner suspends apps (the system shows its own "app paused" dialog). Standard sends the child home from a blocked app and opens a "Locked" screen with the reason and buttons to earn time or ask for more. Light cannot block; the tablet says so in its notification and status screen instead of claiming apps are locked.
+
+If the tier drops (for example the child turns accessibility off), the tablet checks in at once; the server logs `device.tier_dropped` in the audit log, sends a `device.tier_dropped` event (a toast in the web app) and a Web Push to admins.
+
 The device reports the tier it actually reached and its capability snapshot; the web UI's device popup shows each feature as supported, supported but not active in the current tier, or unsupported on this Android version.
 
 ## Device Owner preconditions (all paths)

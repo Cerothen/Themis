@@ -174,3 +174,17 @@ func TestDeviceNow(t *testing.T) {
 		t.Fatalf("child kept: %v", now)
 	}
 }
+
+func TestTierDropAlert(t *testing.T) {
+	srv, a := newTestApp(t, nil)
+	admin := client(t)
+	do(t, admin, "POST", srv.URL+"/api/v1/system/setup", map[string]any{"username": "p", "password": "correct horse battery"}, nil)
+	deviceID, bearer := enroll(t, srv, admin)
+	for _, tier := range []string{"accessibility", "accessibility", "usage_access", "device_owner"} {
+		do(t, client(t), "POST", srv.URL+"/api/device/v1/checkin", map[string]any{"controlTier": tier}, bearer)
+	}
+	var n int
+	if err := a.DB.QueryRow(`SELECT count(*) FROM audit_log WHERE action = 'device.tier_dropped' AND target = ?`, deviceID).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("tier drops logged: %d %v", n, err)
+	}
+}

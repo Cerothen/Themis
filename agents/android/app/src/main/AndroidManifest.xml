@@ -62,6 +62,13 @@
             android:taskAffinity=".unlock" />
 
         <activity
+            android:name=".BlockedActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=".blocked" />
+
+        <activity
             android:name=".AskTimeActivity"
             android:excludeFromRecents="true"
             android:exported="false"

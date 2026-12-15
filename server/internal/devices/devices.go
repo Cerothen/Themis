@@ -228,6 +228,16 @@ type Status struct {
 	Capabilities []Capability `json:"capabilities,omitempty"`
 }
 
+// tierRank orders control tiers from least to most control.
+var tierRank = map[string]int{"notify": 0, "usage_access": 1, "accessibility": 2, "device_admin": 3, "device_owner": 4}
+
+// TierDropped reports whether a device lost control, e.g. the child turned accessibility off.
+func TierDropped(prev, next string) bool {
+	p, ok1 := tierRank[prev]
+	n, ok2 := tierRank[next]
+	return ok1 && ok2 && n < p
+}
+
 // Checkin records status and returns the number of queued commands.
 func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)

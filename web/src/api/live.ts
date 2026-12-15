@@ -19,6 +19,15 @@ export function useLiveEvents(enabled: boolean) {
         const msg = JSON.parse(e.data) as { type: string; data?: { id?: string; deviceId?: string; childName?: string; minutes?: number } };
         if (msg.type.startsWith('device.')) qc.invalidateQueries({ queryKey: ['devices'] });
         if (msg.type.startsWith('time_request.')) qc.invalidateQueries({ queryKey: ['time-requests'] });
+        if (msg.type === 'device.tier_dropped') {
+          const d = msg.data as { name?: string; to?: string };
+          notifications.show({
+            color: 'orange',
+            title: `${d.name ?? 'A tablet'} has less control now`,
+            message: `Control level is now ${(d.to ?? '').replace('_', ' ')}. Someone may have turned a permission off.`,
+            autoClose: false,
+          });
+        }
         if (msg.type === 'time_request.created') {
           const r = msg.data as { childName?: string; minutes?: number };
           notifications.show({ title: 'Request for more time', message: `${r.childName ?? 'A child'} asks for ${r.minutes ?? '?'} min. Answer on the dashboard.`, autoClose: 15_000 });

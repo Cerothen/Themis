@@ -5,11 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
+	"github.com/Cerothen/themis/server/internal/ids"
+	"github.com/Cerothen/themis/server/internal/push"
 )
 
 type EnrollInput struct {
@@ -156,9 +160,21 @@ func (s *Server) registerDeviceAPI(a huma.API) {
 		if err != nil {
 			return nil, err
 		}
+		before, _ := s.d.Devices.Get(ctx, id)
 		n, err := s.d.Devices.Checkin(ctx, id, in.Body)
 		if err != nil {
 			return nil, err
+		}
+		if before != nil && devices.TierDropped(before.ControlTier, in.Body.ControlTier) {
+			s.d.Hub.Event("device.tier_dropped", map[string]any{"id": id, "name": before.Name, "from": before.ControlTier, "to": in.Body.ControlTier})
+			_, _ = s.d.DB.ExecContext(ctx, `INSERT INTO audit_log (id, actor_kind, actor_id, action, target, details_json) VALUES (?, 'device', ?, 'device.tier_dropped', ?, json_object('from', ?, 'to', ?))`,
+				ids.New(), id, id, before.ControlTier, in.Body.ControlTier)
+			if s.d.Push != nil {
+				msg := push.Message{Title: before.Name + " has less control now",
+					Body: "Control level went from " + strings.ReplaceAll(before.ControlTier, "_", " ") + " to " + strings.ReplaceAll(in.Body.ControlTier, "_", " ") + ". Someone may have turned a permission off.",
+					URL:  "/devices", Tag: "tier-" + id}
+				go s.d.Push.SendToRoles(context.WithoutCancel(ctx), msg, auth.RoleAdmin)
+			}
 		}
 		s.d.Hub.Event("device.status", map[string]any{"id": id, "controlTier": in.Body.ControlTier, "battery": in.Body.Battery})
 		out := &CheckinOutput{}

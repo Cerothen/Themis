@@ -92,6 +92,10 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         out.toByteArray().takeIf { it.size <= 64 * 1024 }
     }.getOrNull()
 
+    private fun appLabel(pkg: String): String? = runCatching {
+        ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
+    }.getOrNull()
+
     /** Packages the agent never blocks: itself, the launcher, the dialer, system UI, settings in admin use. */
     fun essentialPackages(): Set<String> {
         val out = mutableSetOf(ctx.packageName, "com.android.systemui", "android")
@@ -173,8 +177,9 @@ class Enforcer(private val ctx: Context, private val store: Store) {
                 dpm.setStatusBarDisabled(admin, lockBar)
                 lastStatusBarLocked = lockBar
             }
-        } else if (blocked) {
-            BlockerAccessibilityService.goHome()
+        } else if (blocked && foreground != null) {
+            val reason = (policy?.verdict(foreground) as? Verdict.Block)?.reason
+            BlockerAccessibilityService.block(reason, appLabel(foreground))
         }
         return blocked
     }

@@ -63,6 +63,13 @@ class BlockerAccessibilityService : AccessibilityService() {
 
         fun goHome() { instance?.performGlobalAction(GLOBAL_ACTION_HOME) }
 
+        /** Sends the child home from a blocked app and explains why. */
+        fun block(reason: io.github.cerothen.themis.domain.BlockReason?, label: String?) {
+            val s = instance ?: return
+            s.performGlobalAction(GLOBAL_ACTION_HOME)
+            runCatching { BlockedActivity.show(s, reason, label) }
+        }
+
         /** Why [capture] can't run here, or null when it can. */
         fun captureUnavailable(): String? = when {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.R -> "Screenshots need Android 11 or newer"
