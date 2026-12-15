@@ -6,6 +6,8 @@
 package rules
 
 import (
+	"github.com/Cerothen/themis/server/internal/games"
+
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -95,6 +97,8 @@ type Service struct {
 	key []byte // AES-256 key for override PINs at rest
 	// Changed is called after every change that alters bundles.
 	Changed func()
+	// Games adds custom game packages and settings to bundles; nil leaves them out.
+	Games *games.Store
 }
 
 // New loads (or creates) the PIN encryption key in dataDir/secret.key.
@@ -122,6 +126,9 @@ func (s *Service) bump(ctx context.Context) error {
 	}
 	return err
 }
+
+// Bump raises the rules revision so tablets fetch new rules.
+func (s *Service) Bump(ctx context.Context) error { return s.bump(ctx) }
 
 // Revision is the current rules revision.
 func (s *Service) Revision(ctx context.Context) (int64, error) {

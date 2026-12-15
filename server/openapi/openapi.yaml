@@ -363,6 +363,13 @@ components:
           type:
             - array
             - "null"
+        custom_games:
+          description: Custom game packages the children here use; download, check package_hash, unpack
+          items:
+            $ref: "#/components/schemas/BundlePackage"
+          type:
+            - array
+            - "null"
         default_child_id:
           type: string
         game_grades:
@@ -393,6 +400,7 @@ components:
         - login_mode
         - override_pin_hash
         - game_grades
+        - custom_games
       type: object
     BundleAppLimit:
       additionalProperties: false
@@ -454,6 +462,13 @@ components:
           type: string
         credential_kind:
           type: string
+        custom_games:
+          description: Custom games in this child's earning mix (weight above 0)
+          items:
+            $ref: "#/components/schemas/BundleChildGame"
+          type:
+            - array
+            - "null"
         day_exceptions:
           description: Every child's, then this child's (a later one wins)
           items:
@@ -486,6 +501,27 @@ components:
         - chores
         - credential_kind
         - earning
+        - custom_games
+      type: object
+    BundleChildGame:
+      additionalProperties: false
+      properties:
+        game_id:
+          type: string
+        min_seconds:
+          format: int64
+          type: integer
+        settings:
+          additionalProperties: {}
+          type: object
+        weight:
+          format: int64
+          type: integer
+      required:
+        - game_id
+        - weight
+        - min_seconds
+        - settings
       type: object
     BundleChore:
       additionalProperties: false
@@ -626,6 +662,36 @@ components:
       required:
         - dns_filter
         - lockdown
+      type: object
+    BundlePackage:
+      additionalProperties: false
+      properties:
+        game_id:
+          type: string
+        name:
+          type: string
+        package_hash:
+          type: string
+        supported_grades:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        tts_policy:
+          type: string
+        version:
+          type: string
+        viewport_policy:
+          type: string
+      required:
+        - game_id
+        - version
+        - package_hash
+        - name
+        - supported_grades
+        - tts_policy
+        - viewport_policy
       type: object
     BundleSchedule:
       additionalProperties: false
@@ -888,6 +954,53 @@ components:
         - name
         - grade
         - color
+      type: object
+    ChildGame:
+      additionalProperties: false
+      properties:
+        gameId:
+          type: string
+        minSecondsPerPuzzle:
+          description: Puzzles solved faster than this after loading earn nothing
+          format: int64
+          maximum: 600
+          minimum: 3
+          type: integer
+        settings:
+          additionalProperties: {}
+          description: The game's own settings (manifest settingsSchema), defaults filled in
+          type: object
+        weight:
+          description: Share in the child's earning mix; 0 turns it off
+          format: int64
+          maximum: 10
+          minimum: 0
+          type: integer
+      required:
+        - gameId
+        - weight
+        - minSecondsPerPuzzle
+        - settings
+      type: object
+    ChildGamesBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ChildGamesBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/ChildGame"
+          maxItems: 200
+          type:
+            - array
+            - "null"
+      required:
+        - items
       type: object
     ChildInputBody:
       additionalProperties: false
@@ -1567,6 +1680,42 @@ components:
       required:
         - missingIcons
       type: object
+    Device-upload-custom-game-sessionsRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-upload-custom-game-sessionsRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/Session"
+          maxItems: 500
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    Device-upload-custom-game-sessionsResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-upload-custom-game-sessionsResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        stored:
+          format: int64
+          type: integer
+      required:
+        - stored
+      type: object
     DeviceListOutputBody:
       additionalProperties: false
       properties:
@@ -2028,6 +2177,25 @@ components:
         - name
         - android
         - ios
+      type: object
+    Game:
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        name:
+          description: From the newest version
+          type: string
+        versions:
+          items:
+            $ref: "#/components/schemas/Version"
+          type:
+            - array
+            - "null"
+      required:
+        - id
+        - name
+        - versions
       type: object
     GameGrade:
       additionalProperties: false
@@ -2563,6 +2731,25 @@ components:
       required:
         - items
       type: object
+    List-custom-gamesResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/List-custom-gamesResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/Game"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     List-question-attemptsResponse:
       additionalProperties: false
       properties:
@@ -2660,6 +2847,60 @@ components:
       required:
         - username
         - password
+      type: object
+    Manifest:
+      additionalProperties: false
+      properties:
+        curriculumStrands:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        description:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        seedContract:
+          $ref: "#/components/schemas/SeedContract"
+        settingsSchema:
+          items:
+            $ref: "#/components/schemas/SettingField"
+          type:
+            - array
+            - "null"
+        specVersion:
+          type: string
+        supportedGrades:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        ttsPolicy:
+          enum:
+            - ALLOWED
+            - DISABLED_READING_TEST
+          type: string
+        version:
+          type: string
+        viewportPolicy:
+          enum:
+            - SINGLE_SCREEN_LOCKED
+            - SCROLLABLE_PASSAGE_G4_PLUS
+          type: string
+      required:
+        - specVersion
+        - id
+        - name
+        - version
+        - supportedGrades
+        - ttsPolicy
+        - viewportPolicy
+        - seedContract
+        - settingsSchema
       type: object
     Matrix:
       additionalProperties: false
@@ -2819,6 +3060,17 @@ components:
         unifiedPushVapid:
           description: Server VAPID public key; set when UnifiedPush is accepted
           type: string
+      type: object
+    Option:
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+      required:
+        - value
+        - label
       type: object
     PackagesBody:
       additionalProperties: false
@@ -2985,6 +3237,26 @@ components:
         - type
         - weight
       type: object
+    ReplayLink:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ReplayLink.json
+          format: uri
+          readOnly: true
+          type: string
+        expiresAt:
+          format: date-time
+          type: string
+        url:
+          description: Signed path to index.html; load it in an iframe with sandbox="allow-scripts" only
+          type: string
+      required:
+        - url
+        - expiresAt
+      type: object
     Schedule:
       additionalProperties: false
       properties:
@@ -3136,6 +3408,96 @@ components:
       required:
         - items
       type: object
+    SeedContract:
+      additionalProperties: false
+      properties:
+        deterministicInputs:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        prng:
+          type: string
+        replayDescription:
+          type: string
+      required:
+        - prng
+      type: object
+    Session:
+      additionalProperties: false
+      properties:
+        awardedSeconds:
+          format: int64
+          maximum: 3600
+          minimum: 0
+          type: integer
+        childId:
+          type: string
+        deviceId:
+          readOnly: true
+          type: string
+        gameId:
+          type: string
+        grade:
+          type: string
+        id:
+          description: Made by the tablet; uploading the same id again is ignored
+          maxLength: 64
+          minLength: 1
+          type: string
+        packageHash:
+          type: string
+        passed:
+          type: boolean
+        playedAt:
+          format: date-time
+          type: string
+        replayStateJson:
+          maxLength: 65536
+          type: string
+        seed:
+          description: Full 64-bit seed as an unsigned decimal string
+          pattern: ^[0-9]{1,20}$
+          type: string
+        settings:
+          additionalProperties: {}
+          type: object
+        version:
+          type: string
+      required:
+        - id
+        - childId
+        - gameId
+        - version
+        - packageHash
+        - grade
+        - seed
+        - settings
+        - replayStateJson
+        - passed
+        - awardedSeconds
+        - playedAt
+      type: object
+    SessionsBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/SessionsBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/Session"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     Set-child-avatarResponse:
       additionalProperties: false
       properties:
@@ -3193,6 +3555,46 @@ components:
             - "null"
       required:
         - childIds
+      type: object
+    SettingField:
+      additionalProperties: false
+      properties:
+        defaultValue:
+          description: bool, number, string or string list, by type
+        description:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        max:
+          format: double
+          type: number
+        min:
+          format: double
+          type: number
+        options:
+          items:
+            $ref: "#/components/schemas/Option"
+          type:
+            - array
+            - "null"
+        step:
+          format: double
+          type: number
+        type:
+          enum:
+            - BOOLEAN
+            - INT_RANGE
+            - FLOAT_RANGE
+            - ENUM_SELECT
+            - STRING_LIST
+          type: string
+      required:
+        - key
+        - type
+        - label
+        - defaultValue
       type: object
     SetupInputBody:
       additionalProperties: false
@@ -3567,6 +3969,52 @@ components:
         - childId
         - day
         - seconds
+      type: object
+    Version:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Version.json
+          format: uri
+          readOnly: true
+          type: string
+        files:
+          format: int64
+          type: integer
+        gameId:
+          type: string
+        manifest:
+          $ref: "#/components/schemas/Manifest"
+        packageHash:
+          description: SHA-256 of the .tar bytes as stored
+          type: string
+        sessions:
+          description: Sessions that refer to it; a version with any can't be deleted
+          format: int64
+          type: integer
+        size:
+          format: int64
+          type: integer
+        unpackedSize:
+          format: int64
+          type: integer
+        uploadedAt:
+          format: date-time
+          type: string
+        version:
+          type: string
+      required:
+        - gameId
+        - version
+        - packageHash
+        - size
+        - unpackedSize
+        - files
+        - uploadedAt
+        - sessions
+        - manifest
       type: object
     VersionOutputBody:
       additionalProperties: false
@@ -4114,6 +4562,66 @@ paths:
       security:
         - device: []
       summary: Report a command's result
+      tags:
+        - Device API
+  /api/device/v1/custom-games/sessions:
+    post:
+      description: Idempotent by session id. Sessions for an unknown version or another package hash are dropped.
+      operationId: device-upload-custom-game-sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Device-upload-custom-game-sessionsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device-upload-custom-game-sessionsResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Upload played custom game puzzles
+      tags:
+        - Device API
+  /api/device/v1/custom-games/{id}/versions/{version}/package:
+    get:
+      operationId: device-download-custom-game
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - in: path
+          name: version
+          required: true
+          schema:
+            maxLength: 32
+            type: string
+      responses:
+        "200":
+          content:
+            application/x-tar: {}
+          description: The .tar
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Download a custom game package; check its SHA-256 against package_hash before unpacking
       tags:
         - Device API
   /api/device/v1/enroll:
@@ -5438,6 +5946,68 @@ paths:
       tags:
         - Children
       x-themis-role: admin
+  /api/v1/children/{id}/custom-games:
+    get:
+      description: Games without saved settings are off (weight 0).
+      operationId: get-child-custom-games
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildGamesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: A child's settings for each custom game
+      tags:
+        - Custom games
+      x-themis-role: viewer
+    put:
+      operationId: set-child-custom-games
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChildGamesBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildGamesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Set a child's settings for the custom games listed
+      tags:
+        - Custom games
+      x-themis-role: admin
   /api/v1/children/{id}/domain-rules:
     get:
       operationId: get-child-domain-rules
@@ -5723,6 +6293,167 @@ paths:
       tags:
         - Chores
       x-themis-role: approver
+  /api/v1/custom-games:
+    get:
+      operationId: list-custom-games
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/List-custom-gamesResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Uploaded custom game packages and their versions
+      tags:
+        - Custom games
+      x-themis-role: viewer
+    post:
+      description: "Raw .tar body with manifest.json and index.html at the top or in one folder. Uploading the same id and version again with other bytes is refused (409): raise the version."
+      operationId: upload-custom-game
+      requestBody:
+        content:
+          application/x-tar:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Upload a custom game package (.tar)
+      tags:
+        - Custom games
+      x-themis-role: admin
+  /api/v1/custom-games/sessions:
+    get:
+      operationId: list-custom-game-sessions
+      parameters:
+        - explode: false
+          in: query
+          name: child
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: game
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            format: int64
+            maximum: 500
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Played custom game puzzles with their replay data, newest first
+      tags:
+        - Custom games
+      x-themis-role: viewer
+  /api/v1/custom-games/{id}/versions/{version}:
+    delete:
+      description: 409 while any session refers to it, so old sessions can always be replayed.
+      operationId: delete-custom-game-version
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - in: path
+          name: version
+          required: true
+          schema:
+            maxLength: 32
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Delete a version no session refers to
+      tags:
+        - Custom games
+      x-themis-role: admin
+  /api/v1/custom-games/{id}/versions/{version}/replay-url:
+    post:
+      operationId: custom-game-replay-url
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - in: path
+          name: version
+          required: true
+          schema:
+            maxLength: 32
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReplayLink"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Short-lived signed link to play or replay a version in the console
+      tags:
+        - Custom games
+      x-themis-role: viewer
   /api/v1/day-exceptions:
     get:
       description: Every-child ones plus those of the children the caller looks after. Past ones are left out unless `past` is set.

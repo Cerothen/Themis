@@ -51,6 +51,9 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `schedule_window` | schedule_id, position, days_mask, start_local, end_local, mode, limit_minutes, scope (`device`/`group`), group_id, allow_earning, allow_bank, lock_status_bar | mode: `unlimited`, `fixed`, `flexible`, `no_access`. A group in use by a window can't be deleted |
 | `rules_revision` | revision | One counter, bumped by every rules change; the bundle carries it |
 | `child_avatar` | child_id (PK, cascade), png, sha256, updated_at | 256 x 256 PNG; the hash goes in the child record and the rules bundle |
+| `custom_game`, `custom_game_version` | id; (game_id, version) PK, package_hash (SHA-256 of the stored .tar), size, unpacked_size, files, manifest_json, uploaded_at, uploaded_by (guardian, set null) | Custom game packages; see custom-games.md |
+| `child_custom_game` | (child_id, game_id) PK, both cascade; weight 0..10, min_seconds 3..600, settings_json | A child's settings per custom game |
+| `custom_game_session` | id PK; child_id (cascade), device_id (set null), (game_id, version) RESTRICT, package_hash, grade, seed (64-bit decimal string), settings_json, replay_state_json, passed, awarded_seconds, played_at | The replay tuple; RESTRICT keeps referenced versions |
 | `device_wake` | device_id (PK, cascade), kind (fcm, unifiedpush), target, p256dh, auth, updated_at, last_ok_at, last_error | One wake target per tablet; deleted when the push service says it is gone |
 | `device_location` | device_id (PK, cascade), lat, lon, accuracy_m, provider, located_at, received_at | Newest fix only, no history; an older fix never replaces a newer one |
 | `game_grade` | (type, grade) PK, enabled, weight (1 to 10), level_shift (−2 to 2) | Grades page; applies to every child in that grade. No row means on, weight 1, no shift |

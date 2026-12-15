@@ -1,0 +1,230 @@
+package games
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"strconv"
+)
+
+// ChildGame is one child's settings for one custom game.
+type ChildGame struct {
+	GameID              string         `json:"gameId"`
+	Weight              int            `json:"weight" minimum:"0" maximum:"10" doc:"Share in the child's earning mix; 0 turns it off"`
+	MinSecondsPerPuzzle int            `json:"minSecondsPerPuzzle" minimum:"3" maximum:"600" doc:"Puzzles solved faster than this after loading earn nothing"`
+	Settings            map[string]any `json:"settings" doc:"The game's own settings (manifest settingsSchema), defaults filled in"`
+}
+
+// ChildGames returns a child's settings for every stored game; games without saved settings are off.
+func (s *Store) ChildGames(ctx context.Context, childID string) ([]ChildGame, error) {
+	games, err := s.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	saved := map[string]ChildGame{}
+	rows, err := s.DB.QueryContext(ctx, `SELECT game_id, weight, min_seconds, settings_json FROM child_custom_game WHERE child_id = ?`, childID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var c ChildGame
+		var sj string
+		if err := rows.Scan(&c.GameID, &c.Weight, &c.MinSecondsPerPuzzle, &sj); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		_ = json.Unmarshal([]byte(sj), &c.Settings)
+		saved[c.GameID] = c
+	}
+	rows.Close()
+	out := make([]ChildGame, 0, len(games))
+	for _, g := range games {
+		c, ok := saved[g.ID]
+		if !ok {
+			c = ChildGame{GameID: g.ID, Weight: 0, MinSecondsPerPuzzle: DefaultMinSeconds}
+		}
+		latest := g.Versions[0].Manifest
+		if c.Settings, err = latest.Settings(c.Settings); err != nil {
+			c.Settings, _ = latest.Settings(nil) // saved values no longer fit the newest version
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+// SetChildGames replaces a child's settings for the games listed.
+func (s *Store) SetChildGames(ctx context.Context, childID string, items []ChildGame) error {
+	// Check everything before the transaction: the database has one connection.
+	sets := make([]string, len(items))
+	for i, c := range items {
+		latest, err := s.Latest(ctx, c.GameID)
+		if errors.Is(err, ErrNotFound) {
+			return invalid("no custom game %q", c.GameID)
+		}
+		if err != nil {
+			return err
+		}
+		set, err := latest.Manifest.Settings(c.Settings)
+		if err != nil {
+			return err
+		}
+		sj, _ := json.Marshal(set)
+		sets[i] = string(sj)
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for i, c := range items {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO child_custom_game (child_id, game_id, weight, min_seconds, settings_json) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT (child_id, game_id) DO UPDATE SET weight = excluded.weight, min_seconds = excluded.min_seconds, settings_json = excluded.settings_json`,
+			childID, c.GameID, c.Weight, c.MinSecondsPerPuzzle, sets[i]); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.changed(ctx)
+	return nil
+}
+
+// BundlePackage is a package a tablet should have, in the rules bundle.
+type BundlePackage struct {
+	GameID          string   `json:"game_id"`
+	Version         string   `json:"version"`
+	PackageHash     string   `json:"package_hash"`
+	Name            string   `json:"name"`
+	SupportedGrades []string `json:"supported_grades"`
+	TTSPolicy       string   `json:"tts_policy"`
+	ViewportPolicy  string   `json:"viewport_policy"`
+}
+
+// BundleChildGame is a child's settings for one game, in the rules bundle (games with weight 0 are left out).
+type BundleChildGame struct {
+	GameID     string         `json:"game_id"`
+	Weight     int            `json:"weight"`
+	MinSeconds int            `json:"min_seconds"`
+	Settings   map[string]any `json:"settings"`
+}
+
+// Bundle returns the newest version of every game used by one of childIDs, and each child's settings.
+func (s *Store) Bundle(ctx context.Context, childIDs []string) ([]BundlePackage, map[string][]BundleChildGame, error) {
+	pkgs := []BundlePackage{}
+	per := map[string][]BundleChildGame{}
+	used := map[string]bool{}
+	for _, id := range childIDs {
+		list, err := s.ChildGames(ctx, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		per[id] = []BundleChildGame{}
+		for _, c := range list {
+			if c.Weight > 0 {
+				per[id] = append(per[id], BundleChildGame{c.GameID, c.Weight, c.MinSecondsPerPuzzle, c.Settings})
+				used[c.GameID] = true
+			}
+		}
+	}
+	for id := range used {
+		v, err := s.Latest(ctx, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		pkgs = append(pkgs, BundlePackage{v.GameID, v.Version, v.PackageHash, v.Manifest.Name, v.Manifest.SupportedGrades, v.Manifest.TTSPolicy, v.Manifest.ViewportPolicy})
+	}
+	sortPkgs(pkgs)
+	return pkgs, per, nil
+}
+
+func sortPkgs(p []BundlePackage) {
+	for i := 1; i < len(p); i++ {
+		for j := i; j > 0 && p[j].GameID < p[j-1].GameID; j-- {
+			p[j], p[j-1] = p[j-1], p[j]
+		}
+	}
+}
+
+// Session is one played puzzle with everything needed to replay it.
+type Session struct {
+	ID              string         `json:"id" minLength:"1" maxLength:"64" doc:"Made by the tablet; uploading the same id again is ignored"`
+	ChildID         string         `json:"childId"`
+	DeviceID        string         `json:"deviceId,omitempty" required:"false" readOnly:"true"`
+	GameID          string         `json:"gameId"`
+	Version         string         `json:"version"`
+	PackageHash     string         `json:"packageHash"`
+	Grade           string         `json:"grade"`
+	Seed            string         `json:"seed" pattern:"^[0-9]{1,20}$" doc:"Full 64-bit seed as an unsigned decimal string"`
+	Settings        map[string]any `json:"settings"`
+	ReplayStateJSON string         `json:"replayStateJson" maxLength:"65536"`
+	Passed          bool           `json:"passed"`
+	AwardedSeconds  int            `json:"awardedSeconds" minimum:"0" maximum:"3600"`
+	PlayedAt        string         `json:"playedAt" format:"date-time"`
+}
+
+// Record stores sessions from a tablet. Sessions for unknown versions or another package hash are dropped.
+func (s *Store) Record(ctx context.Context, deviceID string, items []Session) (stored int, err error) {
+	for _, x := range items {
+		if _, err := strconv.ParseUint(x.Seed, 10, 64); err != nil {
+			continue
+		}
+		v, err := s.Version(ctx, x.GameID, x.Version)
+		if errors.Is(err, ErrNotFound) || (err == nil && v.PackageHash != x.PackageHash) {
+			continue
+		}
+		if err != nil {
+			return stored, err
+		}
+		sj, _ := json.Marshal(x.Settings)
+		res, err := s.DB.ExecContext(ctx, `INSERT INTO custom_game_session (id, child_id, device_id, game_id, version, package_hash, grade, seed, settings_json,
+			replay_state_json, passed, awarded_seconds, played_at, received_at)
+			SELECT ?, (SELECT id FROM child WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ON CONFLICT (id) DO NOTHING`,
+			x.ID, x.ChildID, deviceID, x.GameID, x.Version, x.PackageHash, x.Grade, x.Seed, string(sj), x.ReplayStateJSON, x.Passed, x.AwardedSeconds, x.PlayedAt, now())
+		if err != nil {
+			return stored, err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			stored++
+		}
+	}
+	return stored, nil
+}
+
+// Sessions lists sessions, newest first, optionally for one child and game.
+func (s *Store) Sessions(ctx context.Context, childID, gameID string, limit int) ([]Session, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, coalesce(child_id, ''), coalesce(device_id, ''), game_id, version, package_hash, grade, seed, settings_json,
+		replay_state_json, passed, awarded_seconds, played_at FROM custom_game_session
+		WHERE (? = '' OR child_id = ?) AND (? = '' OR game_id = ?) ORDER BY played_at DESC LIMIT ?`, childID, childID, gameID, gameID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Session{}
+	for rows.Next() {
+		var x Session
+		var sj string
+		if err := rows.Scan(&x.ID, &x.ChildID, &x.DeviceID, &x.GameID, &x.Version, &x.PackageHash, &x.Grade, &x.Seed, &sj, &x.ReplayStateJSON,
+			&x.Passed, &x.AwardedSeconds, &x.PlayedAt); err != nil {
+			return nil, err
+		}
+		_ = json.Unmarshal([]byte(sj), &x.Settings)
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
+// Session returns one session.
+func (s *Store) Session(ctx context.Context, id string) (*Session, error) {
+	var x Session
+	var sj string
+	err := s.DB.QueryRowContext(ctx, `SELECT id, coalesce(child_id, ''), coalesce(device_id, ''), game_id, version, package_hash, grade, seed, settings_json,
+		replay_state_json, passed, awarded_seconds, played_at FROM custom_game_session WHERE id = ?`, id).Scan(&x.ID, &x.ChildID, &x.DeviceID, &x.GameID,
+		&x.Version, &x.PackageHash, &x.Grade, &x.Seed, &sj, &x.ReplayStateJSON, &x.Passed, &x.AwardedSeconds, &x.PlayedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	_ = json.Unmarshal([]byte(sj), &x.Settings)
+	return &x, err
+}

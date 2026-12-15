@@ -237,6 +237,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/custom-games/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload played custom game puzzles
+         * @description Idempotent by session id. Sessions for an unknown version or another package hash are dropped.
+         */
+        post: operations["device-upload-custom-game-sessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/custom-games/{id}/versions/{version}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a custom game package; check its SHA-256 against package_hash before unpacking */
+        get: operations["device-download-custom-game"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/enroll": {
         parameters: {
             query?: never;
@@ -845,6 +882,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{id}/custom-games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A child's settings for each custom game
+         * @description Games without saved settings are off (weight 0).
+         */
+        get: operations["get-child-custom-games"];
+        /** Set a child's settings for the custom games listed */
+        put: operations["set-child-custom-games"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/children/{id}/domain-rules": {
         parameters: {
             query?: never;
@@ -953,6 +1011,81 @@ export interface paths {
          * @description Approving sends the bonus minutes to the tablet the chore was ticked on (or the one the child is using now).
          */
         post: operations["decide-chore-check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Uploaded custom game packages and their versions */
+        get: operations["list-custom-games"];
+        put?: never;
+        /**
+         * Upload a custom game package (.tar)
+         * @description Raw .tar body with manifest.json and index.html at the top or in one folder. Uploading the same id and version again with other bytes is refused (409): raise the version.
+         */
+        post: operations["upload-custom-game"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-games/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Played custom game puzzles with their replay data, newest first */
+        get: operations["list-custom-game-sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-games/{id}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a version no session refers to
+         * @description 409 while any session refers to it, so old sessions can always be replayed.
+         */
+        delete: operations["delete-custom-game-version"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-games/{id}/versions/{version}/replay-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Short-lived signed link to play or replay a version in the console */
+        post: operations["custom-game-replay-url"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1837,6 +1970,8 @@ export interface components {
             /** @description DNS filter: blocked for every child, with subdomains */
             blocked_domains: string[] | null;
             children: components["schemas"]["BundleChild"][] | null;
+            /** @description Custom game packages the children here use; download, check package_hash, unpack */
+            custom_games: components["schemas"]["BundlePackage"][] | null;
             default_child_id?: string;
             /** @description Earning controls per game and grade that differ from the defaults */
             game_grades: components["schemas"]["BundleGameGrade"][] | null;
@@ -1864,12 +1999,24 @@ export interface components {
             chores: components["schemas"]["BundleChore"][] | null;
             credential_hash?: string;
             credential_kind: string;
+            /** @description Custom games in this child's earning mix (weight above 0) */
+            custom_games: components["schemas"]["BundleChildGame"][] | null;
             /** @description Every child's, then this child's (a later one wins) */
             day_exceptions: components["schemas"]["BundleDayEx"][] | null;
             earning: components["schemas"]["BundleEarning"];
             id: string;
             name: string;
             schedules: components["schemas"]["BundleSchedule"][] | null;
+        };
+        BundleChildGame: {
+            game_id: string;
+            /** Format: int64 */
+            min_seconds: number;
+            settings: {
+                [key: string]: unknown;
+            };
+            /** Format: int64 */
+            weight: number;
         };
         BundleChore: {
             /** @description 1 = Monday ... 7 = Sunday; empty = every day */
@@ -1926,6 +2073,15 @@ export interface components {
             lockdown: boolean;
             /** @description wg-quick text of the tunnel to run, when on */
             wireguard?: string;
+        };
+        BundlePackage: {
+            game_id: string;
+            name: string;
+            package_hash: string;
+            supported_grades: string[] | null;
+            tts_policy: string;
+            version: string;
+            viewport_policy: string;
         };
         BundleSchedule: {
             enabled: boolean;
@@ -2048,6 +2204,32 @@ export interface components {
             grade: "" | "JK" | "SK" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
             id: string;
             name: string;
+        };
+        ChildGame: {
+            gameId: string;
+            /**
+             * Format: int64
+             * @description Puzzles solved faster than this after loading earn nothing
+             */
+            minSecondsPerPuzzle: number;
+            /** @description The game's own settings (manifest settingsSchema), defaults filled in */
+            settings: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: int64
+             * @description Share in the child's earning mix; 0 turns it off
+             */
+            weight: number;
+        };
+        ChildGamesBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ChildGamesBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["ChildGame"][] | null;
         };
         ChildInputBody: {
             /**
@@ -2387,6 +2569,25 @@ export interface components {
             readonly $schema?: string;
             missingIcons: string[] | null;
         };
+        "Device-upload-custom-game-sessionsRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-upload-custom-game-sessionsRequest.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Session"][] | null;
+        };
+        "Device-upload-custom-game-sessionsResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-upload-custom-game-sessionsResponse.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            stored: number;
+        };
         DeviceListOutputBody: {
             /**
              * Format: uri
@@ -2636,6 +2837,12 @@ export interface components {
             verify?: boolean;
             windows?: components["schemas"]["PlatformSupport"];
         };
+        Game: {
+            id: string;
+            /** @description From the newest version */
+            name: string;
+            versions: components["schemas"]["Version"][] | null;
+        };
         GameGrade: {
             enabled: boolean;
             /** @enum {string} */
@@ -2882,6 +3089,15 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["AuditEntry"][] | null;
         };
+        "List-custom-gamesResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/List-custom-gamesResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Game"][] | null;
+        };
         "List-question-attemptsResponse": {
             /**
              * Format: uri
@@ -2933,6 +3149,21 @@ export interface components {
             readonly $schema?: string;
             password: string;
             username: string;
+        };
+        Manifest: {
+            curriculumStrands?: string[] | null;
+            description?: string;
+            id: string;
+            name: string;
+            seedContract: components["schemas"]["SeedContract"];
+            settingsSchema: components["schemas"]["SettingField"][] | null;
+            specVersion: string;
+            supportedGrades: string[] | null;
+            /** @enum {string} */
+            ttsPolicy: "ALLOWED" | "DISABLED_READING_TEST";
+            version: string;
+            /** @enum {string} */
+            viewportPolicy: "SINGLE_SCREEN_LOCKED" | "SCROLLABLE_PASSAGE_G4_PLUS";
         };
         Matrix: {
             /**
@@ -3007,6 +3238,10 @@ export interface components {
             /** @description Server VAPID public key; set when UnifiedPush is accepted */
             unifiedPushVapid?: string;
         };
+        Option: {
+            label: string;
+            value: string;
+        };
         PackagesBody: {
             /**
              * Format: uri
@@ -3072,6 +3307,18 @@ export interface components {
             type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems" | "spelling" | "measurement" | "shapes" | "matching" | "word_search" | "balance" | "coding" | "money" | "symmetry" | "word_forge" | "rotation" | "map_grid" | "cannon" | "potion" | "timing" | "logic" | "bolts" | "sentences" | "lab" | "tracing";
             /** Format: int64 */
             weight: number;
+        };
+        ReplayLink: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ReplayLink.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Signed path to index.html; load it in an iframe with sandbox="allow-scripts" only */
+            url: string;
         };
         Schedule: {
             /**
@@ -3143,6 +3390,41 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["Screenshot"][] | null;
         };
+        SeedContract: {
+            deterministicInputs?: string[] | null;
+            prng: string;
+            replayDescription?: string;
+        };
+        Session: {
+            /** Format: int64 */
+            awardedSeconds: number;
+            childId: string;
+            readonly deviceId?: string;
+            gameId: string;
+            grade: string;
+            /** @description Made by the tablet; uploading the same id again is ignored */
+            id: string;
+            packageHash: string;
+            passed: boolean;
+            /** Format: date-time */
+            playedAt: string;
+            replayStateJson: string;
+            /** @description Full 64-bit seed as an unsigned decimal string */
+            seed: string;
+            settings: {
+                [key: string]: unknown;
+            };
+            version: string;
+        };
+        SessionsBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/SessionsBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Session"][] | null;
+        };
         "Set-child-avatarResponse": {
             /**
              * Format: uri
@@ -3172,6 +3454,22 @@ export interface components {
              */
             readonly $schema?: string;
             childIds: string[] | null;
+        };
+        SettingField: {
+            /** @description bool, number, string or string list, by type */
+            defaultValue: unknown;
+            description?: string;
+            key: string;
+            label: string;
+            /** Format: double */
+            max?: number;
+            /** Format: double */
+            min?: number;
+            options?: components["schemas"]["Option"][] | null;
+            /** Format: double */
+            step?: number;
+            /** @enum {string} */
+            type: "BOOLEAN" | "INT_RANGE" | "FLOAT_RANGE" | "ENUM_SELECT" | "STRING_LIST";
         };
         SetupInputBody: {
             /**
@@ -3345,6 +3643,32 @@ export interface components {
             day: string;
             /** Format: int64 */
             seconds: number;
+        };
+        Version: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Version.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            files: number;
+            gameId: string;
+            manifest: components["schemas"]["Manifest"];
+            /** @description SHA-256 of the .tar bytes as stored */
+            packageHash: string;
+            /**
+             * Format: int64
+             * @description Sessions that refer to it; a version with any can't be deleted
+             */
+            sessions: number;
+            /** Format: int64 */
+            size: number;
+            /** Format: int64 */
+            unpackedSize: number;
+            /** Format: date-time */
+            uploadedAt: string;
+            version: string;
         };
         VersionOutputBody: {
             /**
@@ -3838,6 +4162,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-upload-custom-game-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-upload-custom-game-sessionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device-upload-custom-game-sessionsResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-download-custom-game": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The .tar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-tar": unknown;
                 };
             };
             /** @description Error */
@@ -5372,6 +5761,72 @@ export interface operations {
             };
         };
     };
+    "get-child-custom-games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildGamesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-child-custom-games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChildGamesBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildGamesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-child-domain-rules": {
         parameters: {
             query?: never;
@@ -5656,6 +6111,163 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChoreCheck"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-custom-games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["List-custom-gamesResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "upload-custom-game": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-tar": string;
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-custom-game-sessions": {
+        parameters: {
+            query?: {
+                child?: string;
+                game?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-custom-game-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "custom-game-replay-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayLink"];
                 };
             };
             /** @description Error */

@@ -25,6 +25,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/config"
 	"github.com/Cerothen/themis/server/internal/db"
 	"github.com/Cerothen/themis/server/internal/devices"
+	"github.com/Cerothen/themis/server/internal/games"
 	"github.com/Cerothen/themis/server/internal/hub"
 	"github.com/Cerothen/themis/server/internal/ids"
 	"github.com/Cerothen/themis/server/internal/push"
@@ -90,8 +91,15 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 		return nil, err
 	}
 	h.Waker = wakeSvc
+	gameStore, err := games.New(d, filepath.Join(cfg.DataDir, "games"))
+	if err != nil {
+		d.Close()
+		return nil, err
+	}
+	gameStore.Changed = func(ctx context.Context) { _ = rulesSvc.Bump(ctx) }
+	rulesSvc.Games = gameStore
 	a.wake = wakeSvc
-	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, Devices: devSvc, Hub: h, Rules: rulesSvc, Push: pushSvc, Wake: wakeSvc}
+	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, Devices: devSvc, Hub: h, Rules: rulesSvc, Push: pushSvc, Wake: wakeSvc, Games: gameStore}
 	switch cfg.Listen.TLS {
 	case config.TLSSelfSigned:
 		ss, err := tlsutil.EnsureSelfSigned(filepath.Join(cfg.DataDir, "tls"), selfSignedHosts(cfg))
@@ -137,6 +145,11 @@ func Router(deps api.Deps, authSvc *auth.Service) http.Handler {
 		r.Use(authSvc.Middleware)
 	}
 	api.New(r, deps)
+	if deps.Games != nil {
+		r.Get(games.ReplayPrefix+"*", func(w http.ResponseWriter, r *http.Request) {
+			deps.Games.ServeReplay(w, r, consoleOrigin(deps.PublicURL, r))
+		})
+	}
 	if deps.Hub != nil {
 		r.Get("/api/device/v1/ws", func(w http.ResponseWriter, r *http.Request) {
 			id := api.DeviceFromContext(r.Context())
@@ -324,4 +337,16 @@ func selfSignedHosts(cfg config.Config) []string {
 		hosts = append(hosts, host)
 	}
 	return hosts
+}
+
+// consoleOrigin is scheme://host of the web console as the browser sees it.
+func consoleOrigin(publicURL string, r *http.Request) string {
+	if u, err := url.Parse(publicURL); err == nil && u.Scheme != "" && u.Host != "" {
+		return u.Scheme + "://" + u.Host
+	}
+	scheme := "http"
+	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		scheme = "https"
+	}
+	return scheme + "://" + r.Host
 }

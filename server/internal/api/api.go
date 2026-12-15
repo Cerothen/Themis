@@ -13,6 +13,7 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
+	"github.com/Cerothen/themis/server/internal/games"
 	"github.com/Cerothen/themis/server/internal/hub"
 	"github.com/Cerothen/themis/server/internal/push"
 	"github.com/Cerothen/themis/server/internal/release"
@@ -38,6 +39,7 @@ type Deps struct {
 	Push          *push.Service    // nil turns push off
 	Library       *release.Library // APKs to install on tablets; defaults to DataDir
 	Wake          *wake.Service    // nil turns wake-ups off
+	Games         *games.Store     // custom game packages
 }
 
 // Server holds the handlers.
@@ -68,6 +70,9 @@ func New(r chi.Router, d Deps) huma.API {
 	if d.Library == nil {
 		d.Library = &release.Library{DB: d.DB, DataDir: d.DataDir}
 	}
+	if d.Games == nil {
+		d.Games = &games.Store{DB: d.DB} // OpenAPI generation only
+	}
 	s := &Server{d: d}
 	a.UseMiddleware(s.auditMiddleware)
 	s.registerSystem(a)
@@ -85,6 +90,7 @@ func New(r chi.Router, d Deps) huma.API {
 	s.registerTimeRequests(a)
 	s.registerPush(a)
 	s.registerLibrary(a)
+	s.registerCustomGames(a)
 	return a
 }
 

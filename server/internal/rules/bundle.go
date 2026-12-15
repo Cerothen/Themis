@@ -1,6 +1,8 @@
 package rules
 
 import (
+	"github.com/Cerothen/themis/server/internal/games"
+
 	"context"
 	"slices"
 	"time"
@@ -54,20 +56,21 @@ type bundleGroup struct {
 }
 
 type bundleChild struct {
-	ID             string           `json:"id"`
-	Name           string           `json:"name"`
-	Schedules      []bundleSchedule `json:"schedules"`
-	AlwaysAllowed  []string         `json:"always_allowed"`
-	AlwaysBlocked  []string         `json:"always_blocked" doc:"Never allowed for this child; essential apps still run"`
-	BlockedDomains []string         `json:"blocked_domains"`
-	AllowedDomains []string         `json:"allowed_domains"`
-	AppLimits      []bundleAppLimit `json:"app_limits"`
-	DayExceptions  []bundleDayEx    `json:"day_exceptions" doc:"Every child's, then this child's (a later one wins)"`
-	Chores         []bundleChore    `json:"chores"`
-	CredentialKind string           `json:"credential_kind"`
-	Avatar         string           `json:"avatar,omitempty" doc:"Profile picture hash; GET /api/device/v1/children/{id}/avatar"`
-	CredentialHash string           `json:"credential_hash,omitempty"`
-	Earning        *bundleEarning   `json:"earning"`
+	ID             string                  `json:"id"`
+	Name           string                  `json:"name"`
+	Schedules      []bundleSchedule        `json:"schedules"`
+	AlwaysAllowed  []string                `json:"always_allowed"`
+	AlwaysBlocked  []string                `json:"always_blocked" doc:"Never allowed for this child; essential apps still run"`
+	BlockedDomains []string                `json:"blocked_domains"`
+	AllowedDomains []string                `json:"allowed_domains"`
+	AppLimits      []bundleAppLimit        `json:"app_limits"`
+	DayExceptions  []bundleDayEx           `json:"day_exceptions" doc:"Every child's, then this child's (a later one wins)"`
+	Chores         []bundleChore           `json:"chores"`
+	CredentialKind string                  `json:"credential_kind"`
+	Avatar         string                  `json:"avatar,omitempty" doc:"Profile picture hash; GET /api/device/v1/children/{id}/avatar"`
+	CredentialHash string                  `json:"credential_hash,omitempty"`
+	Earning        *bundleEarning          `json:"earning"`
+	CustomGames    []games.BundleChildGame `json:"custom_games" doc:"Custom games in this child's earning mix (weight above 0)"`
 }
 
 type bundleChore struct {
@@ -99,18 +102,19 @@ type bundleNetwork struct {
 
 // Bundle is everything a device needs to enforce offline.
 type Bundle struct {
-	Revision        int64             `json:"revision"`
-	AlwaysAllowed   []string          `json:"always_allowed"`
-	AlwaysBlocked   []string          `json:"always_blocked"`
-	BlockedDomains  []string          `json:"blocked_domains" doc:"DNS filter: blocked for every child, with subdomains"`
-	AllowedDomains  []string          `json:"allowed_domains" doc:"DNS filter: allowed for every child; wins over blocked"`
-	Network         bundleNetwork     `json:"network"`
-	AppGroups       []bundleGroup     `json:"app_groups"`
-	Children        []bundleChild     `json:"children"`
-	DefaultChildID  string            `json:"default_child_id,omitempty"`
-	LoginMode       string            `json:"login_mode"`
-	OverridePinHash string            `json:"override_pin_hash"`
-	GameGrades      []bundleGameGrade `json:"game_grades" doc:"Earning controls per game and grade that differ from the defaults"`
+	Revision        int64                 `json:"revision"`
+	AlwaysAllowed   []string              `json:"always_allowed"`
+	AlwaysBlocked   []string              `json:"always_blocked"`
+	BlockedDomains  []string              `json:"blocked_domains" doc:"DNS filter: blocked for every child, with subdomains"`
+	AllowedDomains  []string              `json:"allowed_domains" doc:"DNS filter: allowed for every child; wins over blocked"`
+	Network         bundleNetwork         `json:"network"`
+	AppGroups       []bundleGroup         `json:"app_groups"`
+	Children        []bundleChild         `json:"children"`
+	DefaultChildID  string                `json:"default_child_id,omitempty"`
+	LoginMode       string                `json:"login_mode"`
+	OverridePinHash string                `json:"override_pin_hash"`
+	GameGrades      []bundleGameGrade     `json:"game_grades" doc:"Earning controls per game and grade that differ from the defaults"`
+	CustomGames     []games.BundlePackage `json:"custom_games" doc:"Custom game packages the children here use; download, check package_hash, unpack"`
 }
 
 // Bundle builds the rules bundle for one device.
@@ -230,6 +234,26 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 	for _, g := range groups {
 		if g.ChildID == "" || included[g.ChildID] {
 			b.AppGroups = append(b.AppGroups, bundleGroup{g.ID, g.Name, g.Packages})
+		}
+	}
+	b.CustomGames = []games.BundlePackage{}
+	if s.Games != nil {
+		ids := make([]string, len(b.Children))
+		for i, c := range b.Children {
+			ids[i] = c.ID
+		}
+		pkgs, per, err := s.Games.Bundle(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		b.CustomGames = pkgs
+		for i := range b.Children {
+			b.Children[i].CustomGames = per[b.Children[i].ID]
+		}
+	}
+	for i := range b.Children {
+		if b.Children[i].CustomGames == nil {
+			b.Children[i].CustomGames = []games.BundleChildGame{}
 		}
 	}
 	return b, nil
