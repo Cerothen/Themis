@@ -26,7 +26,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now), `GET /devices/{id}/commands` |
 | Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (release status and version), `PUT /downloads/apk` (admin: upload a new release; same package ID required), `POST /downloads/apk/stamped`, `GET /guides/{id}` (onboarding text + filled-in commands) |
 | Time | `POST /children/{id}/grants`, `GET /time-requests`, `POST /time-requests/{id}/approve`, `POST /time-requests/{id}/deny` |
-| Reports | `GET /reports/usage?child=&device=&from=&to=&groupBy=`, `GET /reports/web`, `GET /reports/learning`, `GET /screenshots`, `GET /screenshots/{id}` |
+| Reports | `GET /reports/usage?child=&device=&from=&to=&groupBy=`, `GET /reports/web`, `GET /reports/learning`, `GET /screenshots`, `GET /screenshots/{id}`, `GET /devices/{id}/live/frame` (newest live frame; fetching keeps the share alive) |
 | Push | `GET /push/vapid-key`, `POST/DELETE /push/subscriptions` |
 | Audit | `GET /audit` |
 | Live | `GET /ws` (WebSocket) |
@@ -44,6 +44,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | `POST /screenshots?command=` | Upload a JPEG or PNG (max 8 MiB) answering a `screenshot` command; the guardian sees a `screenshot.created` event |
 | `POST /time-requests` | "Ask for more time" |
 | `PUT /apps` | Installed-app list (package, label, version, system, launchable); sent at check-in when it changes |
+| `POST /live/frame` | One live-share JPEG; answers `keepSharing`, false once no guardian fetched a frame for 30 s. `DELETE /live/frame` says sharing stopped |
 | `GET /app/latest` | Release APK metadata for self-update: package, versionCode, versionName, sha256, size, minSdk (404 when none) |
 | `GET /app/apk` | The release APK itself |
 | `GET /ws` | WebSocket |

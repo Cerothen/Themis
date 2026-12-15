@@ -752,6 +752,21 @@ components:
       required:
         - accepted
       type: object
+    Device-live-frameResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-live-frameResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        keepSharing:
+          type: boolean
+      required:
+        - keepSharing
+      type: object
     Device-set-appsRequest:
       additionalProperties: false
       properties:
@@ -2308,6 +2323,52 @@ paths:
       summary: Upload ledger entries
       tags:
         - Device API
+  /api/device/v1/live/frame:
+    delete:
+      operationId: device-live-stopped
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Tell the server live sharing stopped
+      tags:
+        - Device API
+    post:
+      description: keepSharing turns false once no guardian has looked for 30 s; the device should then stop.
+      operationId: device-live-frame
+      requestBody:
+        content:
+          image/jpeg:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device-live-frameResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Send one live-share frame
+      tags:
+        - Device API
   /api/device/v1/rules:
     get:
       description: Returns 304 with no body when `since` equals the current revision.
@@ -3272,6 +3333,40 @@ paths:
       security:
         - session: []
       summary: Queue a command for a device
+      tags:
+        - Devices
+      x-themis-role: approver
+  /api/v1/devices/{id}/live/frame:
+    get:
+      description: Start sharing with the start_live_share command. Fetching frames keeps the share going; the device stops 30 s after the last fetch. 404 until the first frame arrives.
+      operationId: get-live-frame
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            image/jpeg: {}
+          description: JPEG
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: The newest live-share frame of a device
       tags:
         - Devices
       x-themis-role: approver

@@ -212,6 +212,15 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         }
     }
 
+    @Serializable
+    private data class LiveAck(val keepSharing: Boolean = false)
+
+    /** Sends one live-share frame; false means nobody is watching and sharing should stop. */
+    suspend fun sendLiveFrame(jpeg: ByteArray): Boolean =
+        json.decodeFromString<LiveAck>(callRaw("POST", "/live/frame", jpeg.toRequestBody("image/jpeg".toMediaType()), auth = true)).keepSharing
+
+    suspend fun stopLive() { call("DELETE", "/live/frame", null, auth = true) }
+
     suspend fun openSocket(listener: WebSocketListener): WebSocket = withContext(Dispatchers.IO) {
         val url = base().replaceFirst("http", "ws") + "/ws"
         http.newWebSocket(Request.Builder().url(url).header("Authorization", "Bearer ${bearer()}").build(), listener)

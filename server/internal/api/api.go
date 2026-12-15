@@ -36,7 +36,10 @@ type Deps struct {
 }
 
 // Server holds the handlers.
-type Server struct{ d Deps }
+type Server struct {
+	d    Deps
+	live liveFrames
+}
 
 // Title is the API title in the OpenAPI document.
 const Title = "Parental control server API"
@@ -67,6 +70,7 @@ func New(r chi.Router, d Deps) huma.API {
 	s.registerRules(a)
 	s.registerApps(a)
 	s.registerScreenshots(a)
+	s.registerLive(a)
 	return a
 }
 

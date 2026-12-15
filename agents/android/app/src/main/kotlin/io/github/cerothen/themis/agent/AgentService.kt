@@ -19,6 +19,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import io.github.cerothen.themis.domain.Policy
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -233,6 +236,12 @@ class AgentService : Service() {
                     is Updater.Outcome.Refused -> false to o.message
                     else -> { extra = buildJsonObject { put("message", o.message) }; true to null }
                 }
+                "start_live_share" -> {
+                    val why = BlockerAccessibilityService.captureUnavailable()
+                    if (why != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) false to (why ?: "Screen sharing needs Android 11 or newer")
+                    else { startLive(); true to null }
+                }
+                "stop_live_share" -> { live?.cancel(); true to null }
                 "screenshot" -> {
                     val why = BlockerAccessibilityService.captureUnavailable()
                     if (why != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) false to (why ?: "Screenshots need Android 11 or newer") else {
@@ -287,6 +296,46 @@ class AgentService : Service() {
             .build()
     }
 
+    // --- Live share --------------------------------------------------------------------------
+
+    private var live: Job? = null
+
+    /**
+     * Sends about one frame a second until the server says nobody is watching, a stop command
+     * arrives, or [LIVE_MAX_MS] passes. The child sees an ongoing notice the whole time.
+     */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
+    private fun startLive() {
+        if (live?.isActive == true) return
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.notify(
+            LIVE_ID,
+            NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
+                .setSmallIcon(R.drawable.ic_shield)
+                .setContentTitle("Your screen is being shared")
+                .setContentText("A parent is watching this tablet's screen.")
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .build(),
+        )
+        live = scope.launch {
+            val until = SystemClock.elapsedRealtime() + LIVE_MAX_MS
+            try {
+                while (SystemClock.elapsedRealtime() < until && BlockerAccessibilityService.captureUnavailable() == null) {
+                    val started = SystemClock.elapsedRealtime()
+                    val keep = runCatching {
+                        app.client.sendLiveFrame(BlockerAccessibilityService.capture(maxSide = 1024, quality = 50))
+                    }.getOrElse { e -> Log.w(TAG, "live frame failed", e); true }
+                    if (!keep) break
+                    delay((1000 - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(350))
+                }
+            } finally {
+                nm.cancel(LIVE_ID)
+                withContext(NonCancellable) { runCatching { app.client.stopLive() } }
+            }
+        }
+    }
+
     /** A one-off notice to whoever holds the tablet, such as when their screen was captured. */
     private fun tellChild(title: String, text: String) {
         val n = NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
@@ -312,6 +361,8 @@ class AgentService : Service() {
         private const val NOTIFY_ID = 1
         private const val WARN_ID = 2
         private const val CAPTURE_ID = 3
+        private const val LIVE_ID = 5
+        private const val LIVE_MAX_MS = 15 * 60_000L
         private const val ACTION_CHECKIN = "checkin"
 
         fun start(ctx: Context) = ctx.startForegroundService(Intent(ctx, AgentService::class.java))
