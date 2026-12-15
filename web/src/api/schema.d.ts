@@ -842,11 +842,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A device's DNS filter settings */
+        /**
+         * A device's DNS filter and WireGuard settings
+         * @description The tunnel configuration is returned to admins only.
+         */
         get: operations["get-device-network"];
         /**
-         * Turn a device's DNS filter on or off
-         * @description The device applies it at its next rules fetch (at once when connected).
+         * Set a device's DNS filter or WireGuard tunnel
+         * @description The device applies it at its next rules fetch (at once when connected). The tablet app's own connection to this server never goes through either VPN.
          */
         put: operations["set-device-network"];
         post?: never;
@@ -1486,6 +1489,8 @@ export interface components {
         BundleNetwork: {
             dns_filter: boolean;
             lockdown: boolean;
+            /** @description wg-quick text of the tunnel to run, when on */
+            wireguard?: string;
         };
         BundleSchedule: {
             enabled: boolean;
@@ -1829,8 +1834,14 @@ export interface components {
             readonly $schema?: string;
             /** @description Run the on-device DNS filter (a local VPN): logs looked-up domains and applies domain rules */
             dnsFilter: boolean;
-            /** @description Device Owner: always-on with lockdown, so no traffic leaves while the filter is down */
+            /** @description A tunnel configuration is stored */
+            readonly hasWireguardConfig?: boolean;
+            /** @description Device Owner: always-on with lockdown, so no traffic leaves while the VPN is down */
             lockdown: boolean;
+            /** @description Run the WireGuard tunnel instead of the DNS filter (Android runs one VPN at a time) */
+            wireguard?: boolean;
+            /** @description wg-quick configuration ([Interface] and [Peer] sections). Admins only; omit to keep the stored one */
+            wireguardConfig?: string;
         };
         DeviceNow: {
             appLabel?: string;

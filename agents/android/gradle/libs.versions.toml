@@ -12,6 +12,7 @@ zxingEmbedded = "4.3.0"
 libadb = "3.1.1"
 conscrypt = "2.5.3"
 bouncycastle = "1.81"
+wireguard = "1.0.20260102"
 
 [libraries]
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -30,6 +31,7 @@ zxing-embedded = { module = "com.journeyapps:zxing-android-embedded", version.re
 libadb = { module = "com.github.MuntashirAkon:libadb-android", version.ref = "libadb" }
 conscrypt-android = { module = "org.conscrypt:conscrypt-android", version.ref = "conscrypt" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk15to18", version.ref = "bouncycastle" }
+wireguard-tunnel = { module = "com.wireguard.android:tunnel", version.ref = "wireguard" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

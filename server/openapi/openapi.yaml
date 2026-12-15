@@ -405,6 +405,9 @@ components:
           type: boolean
         lockdown:
           type: boolean
+        wireguard:
+          description: wg-quick text of the tunnel to run, when on
+          type: string
       required:
         - dns_filter
         - lockdown
@@ -1131,9 +1134,20 @@ components:
         dnsFilter:
           description: "Run the on-device DNS filter (a local VPN): logs looked-up domains and applies domain rules"
           type: boolean
-        lockdown:
-          description: "Device Owner: always-on with lockdown, so no traffic leaves while the filter is down"
+        hasWireguardConfig:
+          description: A tunnel configuration is stored
+          readOnly: true
           type: boolean
+        lockdown:
+          description: "Device Owner: always-on with lockdown, so no traffic leaves while the VPN is down"
+          type: boolean
+        wireguard:
+          description: Run the WireGuard tunnel instead of the DNS filter (Android runs one VPN at a time)
+          type: boolean
+        wireguardConfig:
+          description: wg-quick configuration ([Interface] and [Peer] sections). Admins only; omit to keep the stored one
+          maxLength: 16384
+          type: string
       required:
         - dnsFilter
         - lockdown
@@ -4758,6 +4772,7 @@ paths:
       x-themis-role: approver
   /api/v1/devices/{id}/network:
     get:
+      description: The tunnel configuration is returned to admins only.
       operationId: get-device-network
       parameters:
         - in: path
@@ -4780,12 +4795,12 @@ paths:
           description: Error
       security:
         - session: []
-      summary: A device's DNS filter settings
+      summary: A device's DNS filter and WireGuard settings
       tags:
         - DNS filter
       x-themis-role: viewer
     put:
-      description: The device applies it at its next rules fetch (at once when connected).
+      description: The device applies it at its next rules fetch (at once when connected). The tablet app's own connection to this server never goes through either VPN.
       operationId: set-device-network
       parameters:
         - in: path
@@ -4814,7 +4829,7 @@ paths:
           description: Error
       security:
         - session: []
-      summary: Turn a device's DNS filter on or off
+      summary: Set a device's DNS filter or WireGuard tunnel
       tags:
         - DNS filter
       x-themis-role: admin

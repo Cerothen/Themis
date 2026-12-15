@@ -35,6 +35,32 @@ func TestDNSFilter(t *testing.T) {
 		t.Fatalf("bundle: %v", b)
 	}
 
+	// WireGuard: needs a configuration, excludes the DNS filter, reaches the bundle only when on.
+	nurl := url + "/devices/" + deviceID + "/network"
+	if code, _ := do(t, admin, "PUT", nurl, map[string]any{"dnsFilter": false, "lockdown": false, "wireguard": true}, nil); code != 422 {
+		t.Fatalf("wireguard without config: %d", code)
+	}
+	cfg := "[Interface]\nPrivateKey = cHJpdmF0ZQ==\nAddress = 10.9.0.2/32\n\n[Peer]\nPublicKey = cHVibGlj\nEndpoint = vpn.example:51820\nAllowedIPs = 0.0.0.0/0"
+	if code, _ := do(t, admin, "PUT", nurl, map[string]any{"dnsFilter": true, "lockdown": false, "wireguard": true, "wireguardConfig": cfg}, nil); code != 422 {
+		t.Fatalf("both VPNs: %d", code)
+	}
+	if code, _ := do(t, admin, "PUT", nurl, map[string]any{"dnsFilter": true, "lockdown": false, "wireguard": false, "wireguardConfig": cfg}, nil); code != 200 {
+		t.Fatalf("store config: %d", code)
+	}
+	_, b = do(t, dev, "GET", srv.URL+"/api/device/v1/rules", nil, bearer)
+	if _, has := b["network"].(map[string]any)["wireguard"]; has {
+		t.Fatalf("tunnel sent while off: %v", b["network"])
+	}
+	// Turning it on later keeps the stored configuration.
+	if code, n := do(t, admin, "PUT", nurl, map[string]any{"dnsFilter": false, "lockdown": true, "wireguard": true}, nil); code != 200 || n["wireguardConfig"] != cfg+"\n" {
+		t.Fatalf("wireguard on: %d %v", code, n)
+	}
+	_, b = do(t, dev, "GET", srv.URL+"/api/device/v1/rules", nil, bearer)
+	if b["network"].(map[string]any)["wireguard"] != cfg+"\n" {
+		t.Fatalf("bundle tunnel: %v", b["network"])
+	}
+	do(t, admin, "PUT", nurl, map[string]any{"dnsFilter": true, "lockdown": false, "wireguard": false}, nil)
+
 	day := time.Now().Format("2006-01-02")
 	dns := []map[string]any{
 		{"day": day, "child_id": kidID, "domain": "chat.example", "queries": 4, "blocked": 4},

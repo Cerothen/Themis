@@ -59,7 +59,7 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 
 | Table | Columns | Notes |
 |---|---|---|
-| `device_network` | device_id (PK, cascade), dns_filter, lockdown | Missing row = all off. Sent in the bundle as `network` |
+| `device_network` | device_id (PK, cascade), dns_filter, lockdown, wireguard, wireguard_sealed | Missing row = all off. `wireguard_sealed` is the wg-quick text, AES-GCM sealed with the rules key; the DNS filter and WireGuard exclude each other. Sent in the bundle as `network` (the tunnel text only while it is on) |
 | `domain_rule` | child_id (NULL = everyone, cascade), domain, action (`block`/`allow`) | Unique on (child, domain). Sent as `blocked_domains` / `allowed_domains`, globally and per child |
 
 ## Activity

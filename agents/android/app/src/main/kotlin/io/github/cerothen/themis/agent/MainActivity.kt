@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
 
     /** Android's VPN consent for the DNS filter (tablets without Device Owner always-on). */
     private val vpnConsent = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
-        app.store.rules?.network?.let { DnsFilterService.apply(this, it) }
+        Thread { NetworkControl.reapply(applicationContext) }.start()
         screen = Screen.STATUS
     }
 
@@ -169,11 +169,11 @@ class MainActivity : ComponentActivity() {
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        if (app.store.rules?.network?.dnsFilter == true && DnsFilterService.needsConsent(this@MainActivity)) {
-            Text("A guardian turned on the DNS filter. Android needs permission to start it.", color = MaterialTheme.colorScheme.error)
-            Button(onClick = {
-                android.net.VpnService.prepare(this@MainActivity)?.let { vpnConsent.launch(it) }
-            }) { Text("Allow the DNS filter") }
+        val netMode = NetworkControl.mode(app.store.rules?.network)
+        if (netMode != NetworkControl.Mode.NONE && NetworkControl.needsConsent(this@MainActivity)) {
+            val what = if (netMode == NetworkControl.Mode.DNS) "the DNS filter" else "a VPN tunnel"
+            Text("A guardian turned on $what. Android needs permission to start it.", color = MaterialTheme.colorScheme.error)
+            Button(onClick = { NetworkControl.consentIntent(this@MainActivity)?.let { vpnConsent.launch(it) } }) { Text("Allow it") }
         }
         if (p?.occurrence?.window?.earns == true && p.child?.earning != null) {
             Button(onClick = { startActivity(EarningActivity.intent(this@MainActivity)) }) { Text("Earn more time") }

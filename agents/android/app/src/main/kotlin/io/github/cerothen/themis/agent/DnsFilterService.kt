@@ -1,20 +1,15 @@
 package io.github.cerothen.themis.agent
 
-import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
-import android.os.Bundle
 import android.os.ParcelFileDescriptor
-import android.os.UserManager
 import android.util.Log
 import io.github.cerothen.themis.domain.DnsMessage
 import io.github.cerothen.themis.domain.DnsPacket
 import io.github.cerothen.themis.domain.DomainFilter
-import io.github.cerothen.themis.domain.NetworkSettings
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.DatagramPacket
@@ -38,6 +33,12 @@ class DnsFilterService : VpnService() {
         if (intent?.action == ACTION_STOP) {
             close()
             stopSelf()
+            return START_NOT_STICKY
+        }
+        // Android's always-on starts this service with no action: bring up whichever VPN is wanted.
+        if (intent?.action != ACTION_START && NetworkControl.mode(AgentApp.from(this).store.rules?.network) != NetworkControl.Mode.DNS) {
+            Thread { NetworkControl.reapply(applicationContext) }.start()
+            if (tun == null) stopSelf()
             return START_NOT_STICKY
         }
         if (tun == null) runCatching { open() }.onFailure { Log.w(TAG, "could not start the DNS filter", it) }
@@ -136,6 +137,7 @@ class DnsFilterService : VpnService() {
     companion object {
         private const val TAG = "DnsFilter"
         private const val ACTION_STOP = "stop"
+        private const val ACTION_START = "start"
         const val FILTER_V4 = "10.111.222.1"
         const val CLIENT_V4 = "10.111.222.2"
         const val FILTER_V6 = "fd00:7e:5::1"
@@ -144,38 +146,12 @@ class DnsFilterService : VpnService() {
         @Volatile var running = false
             private set
 
-        /** Whether Android still needs the person to allow the VPN (no Device Owner always-on). */
-        fun needsConsent(ctx: Context) = prepare(ctx) != null
-
-        /**
-         * Applies a device's network settings: as Device Owner, always-on (with optional lockdown),
-         * Private DNS kept off the filter's path and Chrome's secure DNS turned off.
-         */
-        fun apply(ctx: Context, n: NetworkSettings) {
-            val dpm = ctx.getSystemService(DevicePolicyManager::class.java)
-            val admin = ComponentName(ctx, AdminReceiver::class.java)
-            val owner = dpm.isDeviceOwnerApp(ctx.packageName)
-            if (owner) runCatching {
-                val mine = dpm.getAlwaysOnVpnPackage(admin) == ctx.packageName
-                if (n.dnsFilter) dpm.setAlwaysOnVpnPackage(admin, ctx.packageName, n.lockdown)
-                else if (mine) dpm.setAlwaysOnVpnPackage(admin, null, false)
-                if (Build.VERSION.SDK_INT >= 29) {
-                    if (n.dnsFilter) {
-                        dpm.setGlobalPrivateDnsModeOpportunistic(admin)
-                        dpm.addUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
-                    } else {
-                        dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
-                    }
-                }
-                for (browser in CHROMIUM) {
-                    dpm.setApplicationRestrictions(admin, browser, if (n.dnsFilter) Bundle().apply { putString("DnsOverHttpsMode", "off") } else Bundle())
-                }
-            }.onFailure { Log.w(TAG, "network policy", it) }
-            if (n.dnsFilter && !needsConsent(ctx)) ctx.startService(Intent(ctx, DnsFilterService::class.java))
-            if (!n.dnsFilter && running) ctx.startService(Intent(ctx, DnsFilterService::class.java).setAction(ACTION_STOP))
+        fun start(ctx: Context) {
+            ctx.startService(Intent(ctx, DnsFilterService::class.java).setAction(ACTION_START))
         }
 
-        /** Browsers that read the Chrome DnsOverHttpsMode managed setting. */
-        private val CHROMIUM = listOf("com.android.chrome", "com.microsoft.emmx", "com.brave.browser")
+        fun stop(ctx: Context) {
+            if (running) ctx.startService(Intent(ctx, DnsFilterService::class.java).setAction(ACTION_STOP))
+        }
     }
 }

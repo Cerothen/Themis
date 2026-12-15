@@ -119,6 +119,8 @@ data class ChildRules(
 data class NetworkSettings(
     @SerialName("dns_filter") val dnsFilter: Boolean = false,
     val lockdown: Boolean = false,
+    /** wg-quick text of a WireGuard tunnel to run instead of the DNS filter. */
+    val wireguard: String? = null,
 )
 
 /**

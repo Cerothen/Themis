@@ -20,5 +20,11 @@ object Licenses {
         ),
         Entry("Conscrypt", "Apache License 2.0. Contains BoringSSL code under the OpenSSL and ISC licenses.", "https://github.com/google/conscrypt"),
         Entry("Bouncy Castle", "MIT License", "https://www.bouncycastle.org", listOf("MIT-BouncyCastle.txt")),
+        Entry(
+            "WireGuard Android tunnel library",
+            "Apache License 2.0. Contains wireguard-go (MIT License) and the Go runtime (BSD 3-Clause License).",
+            "https://git.zx2c4.com/wireguard-android",
+            listOf("Apache-2.0.txt", "MIT-wireguard-go.txt", "BSD-3-Go.txt"),
+        ),
     )
 }

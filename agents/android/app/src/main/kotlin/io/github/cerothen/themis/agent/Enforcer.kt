@@ -72,7 +72,8 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         return listOf(
             cap("usage.per_app_time", hasUsageAccess || hasAccessibility, "needs Usage access or Accessibility"),
             cap("usage.web_history_browser", hasAccessibility, "needs Accessibility"),
-            cap("connectivity.dns_filter", isDeviceOwner || !DnsFilterService.needsConsent(ctx), "needs the VPN permission (allowed on the tablet)"),
+            cap("connectivity.dns_filter", isDeviceOwner || !NetworkControl.needsConsent(ctx), "needs the VPN permission (allowed on the tablet)"),
+            cap("connectivity.wireguard", isDeviceOwner || !NetworkControl.needsConsent(ctx), "needs the VPN permission (allowed on the tablet)"),
             cap("blocking.app_block", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.time_limits", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.lock_now", isAdminActive || isDeviceOwner, "needs Device admin"),

@@ -90,4 +90,5 @@ dependencies {
     implementation(libs.libadb)
     implementation(libs.conscrypt.android)
     implementation(libs.bouncycastle.pkix)
+    implementation(libs.wireguard.tunnel)
 }

@@ -70,7 +70,7 @@ class AgentService : Service() {
             addAction(Intent.ACTION_USER_PRESENT)
         })
         scope.launch { runCatching { LockPassword.ensureToken(this@AgentService) } }
-        app.store.rules?.let { r -> runCatching { DnsFilterService.apply(this, r.network) } }
+        scope.launch { runCatching { NetworkControl.reapply(this@AgentService) } }
         scope.launch { enforceLoop() }
         scope.launch { socketLoop() }
     }
@@ -225,7 +225,7 @@ class AgentService : Service() {
         val s = app.store
         app.client.rules(s.rules?.revision)?.let {
             s.rules = it
-            DnsFilterService.apply(this, it.network)
+            NetworkControl.apply(this, it.network)
             wake.trySend(Unit)
             if (screenOn && app.enforcer.asksForChild && app.enforcer.childId() == null) ChildPickerActivity.show(this)
         }

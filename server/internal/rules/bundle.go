@@ -67,8 +67,9 @@ type bundleChild struct {
 }
 
 type bundleNetwork struct {
-	DNSFilter bool `json:"dns_filter"`
-	Lockdown  bool `json:"lockdown"`
+	DNSFilter bool   `json:"dns_filter"`
+	Lockdown  bool   `json:"lockdown"`
+	WireGuard string `json:"wireguard,omitempty" doc:"wg-quick text of the tunnel to run, when on"`
 }
 
 // Bundle is everything a device needs to enforce offline.
@@ -125,7 +126,7 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 	if err != nil {
 		return nil, err
 	}
-	network, err := s.Network(ctx, deviceID)
+	network, err := s.Network(ctx, deviceID, true)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +135,7 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		return nil, err
 	}
 	b := &Bundle{Revision: rev, AlwaysAllowed: global, AlwaysBlocked: globalBlocked, BlockedDomains: domains.Blocked, AllowedDomains: domains.Allowed,
-		Network: bundleNetwork{DNSFilter: network.DNSFilter, Lockdown: network.Lockdown}, AppGroups: []bundleGroup{}, Children: []bundleChild{},
+		Network: bundleNetwork{DNSFilter: network.DNSFilter, Lockdown: network.Lockdown, WireGuard: wgIf(network)}, AppGroups: []bundleGroup{}, Children: []bundleChild{},
 		DefaultChildID: asg.DefaultChildID, LoginMode: asg.LoginMode, OverridePinHash: pinHash}
 	included := map[string]bool{}
 	for _, c := range children {
@@ -218,4 +219,11 @@ func (s *Service) AddLedger(ctx context.Context, deviceID string, entries []Ledg
 		}
 	}
 	return n, tx.Commit()
+}
+
+func wgIf(n *DeviceNetwork) string {
+	if !n.WireGuard {
+		return ""
+	}
+	return n.WireGuardConfig
 }

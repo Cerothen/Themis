@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -102,26 +103,75 @@ func (s *Service) SetDomainRules(ctx context.Context, childID string, r DomainRu
 // DeviceNetwork is a device's network settings.
 type DeviceNetwork struct {
 	DNSFilter bool `json:"dnsFilter" doc:"Run the on-device DNS filter (a local VPN): logs looked-up domains and applies domain rules"`
-	Lockdown  bool `json:"lockdown" doc:"Device Owner: always-on with lockdown, so no traffic leaves while the filter is down"`
+	Lockdown  bool `json:"lockdown" doc:"Device Owner: always-on with lockdown, so no traffic leaves while the VPN is down"`
+	WireGuard bool `json:"wireguard" required:"false" doc:"Run the WireGuard tunnel instead of the DNS filter (Android runs one VPN at a time)"`
+	// WireGuardConfig is wg-quick text. Returned only to admins; empty in a PUT keeps the stored one.
+	WireGuardConfig string `json:"wireguardConfig,omitempty" maxLength:"16384" doc:"wg-quick configuration ([Interface] and [Peer] sections). Admins only; omit to keep the stored one"`
+	HasWireGuard    bool   `json:"hasWireguardConfig" required:"false" readOnly:"true" doc:"A tunnel configuration is stored"`
 }
 
-// Network returns a device's settings (all off when never set).
-func (s *Service) Network(ctx context.Context, deviceID string) (*DeviceNetwork, error) {
+// ErrNetwork reports settings that can't be applied together.
+var ErrNetwork = errors.New("network")
+
+// Network returns a device's settings (all off when never set), with the tunnel configuration
+// when withSecret is set.
+func (s *Service) Network(ctx context.Context, deviceID string, withSecret bool) (*DeviceNetwork, error) {
 	n := &DeviceNetwork{}
-	err := s.DB.QueryRowContext(ctx, `SELECT dns_filter, lockdown FROM device_network WHERE device_id = ?`, deviceID).Scan(&n.DNSFilter, &n.Lockdown)
+	var sealed []byte
+	err := s.DB.QueryRowContext(ctx, `SELECT dns_filter, lockdown, wireguard, wireguard_sealed FROM device_network WHERE device_id = ?`, deviceID).
+		Scan(&n.DNSFilter, &n.Lockdown, &n.WireGuard, &sealed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return n, nil
 	}
-	return n, err
+	if err != nil {
+		return nil, err
+	}
+	n.HasWireGuard = len(sealed) > 0
+	if withSecret && n.HasWireGuard {
+		plain, err := s.open(sealed)
+		if err != nil {
+			return nil, err
+		}
+		n.WireGuardConfig = string(plain)
+	}
+	return n, nil
 }
 
 // SetNetwork stores a device's settings and bumps the rules revision so the device picks them up.
 func (s *Service) SetNetwork(ctx context.Context, deviceID string, n DeviceNetwork) error {
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO device_network (device_id, dns_filter, lockdown) VALUES (?, ?, ?)
-		ON CONFLICT (device_id) DO UPDATE SET dns_filter = excluded.dns_filter, lockdown = excluded.lockdown`, deviceID, n.DNSFilter, n.Lockdown); err != nil {
+	if n.DNSFilter && n.WireGuard {
+		return fmt.Errorf("%w: the DNS filter and a WireGuard tunnel can't run together (Android allows one VPN)", ErrNetwork)
+	}
+	cur, err := s.Network(ctx, deviceID, false)
+	if err != nil {
+		return err
+	}
+	var sealed any
+	if cfg := strings.TrimSpace(n.WireGuardConfig); cfg != "" {
+		if err := checkWireGuard(cfg); err != nil {
+			return err
+		}
+		sealed = s.seal([]byte(cfg + "\n"))
+	} else if n.WireGuard && !cur.HasWireGuard {
+		return fmt.Errorf("%w: paste a WireGuard configuration first", ErrNetwork)
+	}
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO device_network (device_id, dns_filter, lockdown, wireguard, wireguard_sealed) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (device_id) DO UPDATE SET dns_filter = excluded.dns_filter, lockdown = excluded.lockdown, wireguard = excluded.wireguard,
+		wireguard_sealed = coalesce(excluded.wireguard_sealed, wireguard_sealed)`, deviceID, n.DNSFilter, n.Lockdown, n.WireGuard, sealed); err != nil {
 		return err
 	}
 	return s.bump(ctx)
+}
+
+// checkWireGuard does a light check of wg-quick text; the device's WireGuard library parses it fully.
+func checkWireGuard(cfg string) error {
+	lower := strings.ToLower(cfg)
+	for _, need := range []string{"[interface]", "privatekey", "[peer]", "publickey", "endpoint"} {
+		if !strings.Contains(lower, need) {
+			return fmt.Errorf("%w: the WireGuard configuration has no %s", ErrNetwork, need)
+		}
+	}
+	return nil
 }
 
 // DNSDay is one domain's lookups for a child on a local day, as a device reports it.

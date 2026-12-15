@@ -621,6 +621,29 @@ features:
       notes: Network extension DNS proxy
     verify: true
 
+  - id: connectivity.wireguard
+    category: connectivity
+    name: WireGuard tunnel pushed from the server
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: WireGuard GoBackend (com.wireguard.android:tunnel), the agent added to ExcludedApplications
+          notes: The child allows the VPN once and can turn it off. Replaces the DNS filter while on (one VPN at a time).
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.setAlwaysOnVpnPackage (optional lockdown)
+    ios:
+      support: partial
+      notes: WireGuard app with an on-demand configuration profile on supervised devices
+    windows:
+      support: full
+      notes: WireGuard for Windows tunnel service
+    macos:
+      support: partial
+      notes: WireGuard network extension
+    verify: true
+
   - id: connectivity.battery_exemption
     category: connectivity
     name: Exempt from battery optimisation

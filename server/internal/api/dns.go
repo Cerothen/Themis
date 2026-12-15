@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -71,7 +72,7 @@ func (s *Server) registerDNS(a huma.API) {
 		})
 
 	huma.Register(a, secured(huma.Operation{OperationID: "get-device-network", Method: http.MethodGet, Path: "/api/v1/devices/{id}/network",
-		Summary: "A device's DNS filter settings", Tags: tags}, auth.RoleViewer),
+		Summary: "A device's DNS filter and WireGuard settings", Description: "The tunnel configuration is returned to admins only.", Tags: tags}, auth.RoleViewer),
 		func(ctx context.Context, in *IDPath) (*struct{ Body rules.DeviceNetwork }, error) {
 			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
 				return nil, err
@@ -82,14 +83,15 @@ func (s *Server) registerDNS(a huma.API) {
 			if _, err := s.d.Devices.Get(ctx, in.ID); err != nil {
 				return nil, deviceErr(err)
 			}
-			n, err := r.Network(ctx, in.ID)
+			p := auth.FromContext(ctx)
+			n, err := r.Network(ctx, in.ID, p != nil && auth.AtLeast(p.Role, auth.RoleAdmin))
 			if err != nil {
 				return nil, err
 			}
 			return &struct{ Body rules.DeviceNetwork }{Body: *n}, nil
 		})
 	huma.Register(a, secured(huma.Operation{OperationID: "set-device-network", Method: http.MethodPut, Path: "/api/v1/devices/{id}/network",
-		Summary: "Turn a device's DNS filter on or off", Description: "The device applies it at its next rules fetch (at once when connected).", Tags: tags}, auth.RoleAdmin),
+		Summary: "Set a device's DNS filter or WireGuard tunnel", Description: "The device applies it at its next rules fetch (at once when connected). The tablet app's own connection to this server never goes through either VPN.", Tags: tags}, auth.RoleAdmin),
 		func(ctx context.Context, in *struct {
 			IDPath
 			Body rules.DeviceNetwork
@@ -100,11 +102,17 @@ func (s *Server) registerDNS(a huma.API) {
 			if _, err := s.d.Devices.Get(ctx, in.ID); err != nil {
 				return nil, deviceErr(err)
 			}
-			if err := r.SetNetwork(ctx, in.ID, in.Body); err != nil {
+			if err := r.SetNetwork(ctx, in.ID, in.Body); errors.Is(err, rules.ErrNetwork) {
+				return nil, huma.Error422UnprocessableEntity(err.Error())
+			} else if err != nil {
 				return nil, err
 			}
 			s.audit(ctx, "device.network.set", in.ID)
-			return &struct{ Body rules.DeviceNetwork }{Body: in.Body}, nil
+			n, err := r.Network(ctx, in.ID, true)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body rules.DeviceNetwork }{Body: *n}, nil
 		})
 
 	huma.Register(a, secured(huma.Operation{OperationID: "domain-report", Method: http.MethodGet, Path: "/api/v1/reports/domains",
