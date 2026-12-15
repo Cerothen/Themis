@@ -90,6 +90,8 @@ class QuestionsTest {
         assertEquals(0, EarningRules.credit(c, true, t0, t0.plusSeconds(5), true, 1800), "left the screen")
         assertEquals(0, EarningRules.credit(c, false, t0, t0.plusSeconds(5), false, 1800), "wrong")
         assertEquals(45, EarningRules.credit(c, true, t0, t0.plusSeconds(5), false, 45), "capped")
+        val quarter = c.copy(secondsPerCorrectOrNull = 15)
+        assertEquals(15, EarningRules.credit(quarter, true, t0, t0.plusSeconds(5), false, 1800), "quarter minute")
         val skips = listOf(t0.minusSeconds(40 * 60), t0.minusSeconds(60))
         assertEquals(1, EarningRules.skipsLeft(c, skips, t0))
     }

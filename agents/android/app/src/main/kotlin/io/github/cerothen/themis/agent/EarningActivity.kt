@@ -147,7 +147,10 @@ class EarningActivity : ComponentActivity() {
             !correct -> false to "Not quite. The answer is ${q.answer}."
             leftScreen -> true to "Right, but you left the screen, so this one doesn't count."
             credit == 0L -> true to "Right! Take a little more time on each question to earn minutes."
-            else -> true to "Right! +${credit / 60} min" + if (credit % 60 != 0L) " ${credit % 60} s" else ""
+            else -> true to "Right! +" + listOfNotNull(
+                (credit / 60).takeIf { it > 0 }?.let { "$it min" },
+                (credit % 60).takeIf { it > 0 }?.let { "$it s" },
+            ).joinToString(" ")
         }
         refresh()
     }

@@ -83,6 +83,8 @@ data class AppGroup(
 data class EarningConfig(
     val grade: String = "1",
     @SerialName("minutes_per_correct") val minutesPerCorrect: Int = 1,
+    /** Reward in seconds (15 s steps); older servers send only [minutesPerCorrect]. */
+    @SerialName("seconds_per_correct") val secondsPerCorrectOrNull: Int? = null,
     @SerialName("max_minutes_per_block") val maxMinutesPerBlock: Int = 30,
     @SerialName("skips_per_window") val skipsPerWindow: Int = 3,
     @SerialName("skip_window_minutes") val skipWindowMinutes: Int = 60,
@@ -90,7 +92,9 @@ data class EarningConfig(
     val bankable: Boolean = false,
     /** Question type to relative weight; empty means every type equally. */
     @SerialName("question_types") val questionTypes: Map<String, Int> = emptyMap(),
-)
+) {
+    val secondsPerCorrect: Long get() = secondsPerCorrectOrNull?.toLong() ?: (minutesPerCorrect * 60L)
+}
 
 @Serializable
 data class ChildRules(

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"math"
 	"slices"
 )
 
@@ -18,13 +19,18 @@ type QuestionWeight struct {
 
 // Earning is how a child earns minutes in flexible windows that allow earning.
 type Earning struct {
-	MinutesPerCorrect     int              `json:"minutesPerCorrect" minimum:"1" maximum:"60"`
+	MinutesPerCorrect     float64          `json:"minutesPerCorrect" minimum:"0.25" maximum:"60" multipleOf:"0.25" doc:"In quarter minutes (15 s steps)"`
 	MaxMinutesPerBlock    int              `json:"maxMinutesPerBlock" minimum:"1" maximum:"600" doc:"Most minutes earned in one window"`
 	SkipsPerWindow        int              `json:"skipsPerWindow" minimum:"0" maximum:"50" doc:"Questions the child may skip per skipWindowMinutes"`
 	SkipWindowMinutes     int              `json:"skipWindowMinutes" minimum:"1" maximum:"1440"`
 	MinSecondsPerQuestion int              `json:"minSecondsPerQuestion" minimum:"0" maximum:"120" doc:"Faster answers earn nothing"`
 	Bankable              bool             `json:"bankable" doc:"Unused earned minutes are saved for later windows that allow the bank"`
 	QuestionTypes         []QuestionWeight `json:"questionTypes" minItems:"1"`
+}
+
+// secondsPerCorrect is the reward in seconds, rounded to 15 s steps.
+func (e *Earning) secondsPerCorrect() int {
+	return max(15, int(math.Round(e.MinutesPerCorrect*4))*15)
 }
 
 // DefaultEarning applies to a child with no saved settings.
@@ -42,15 +48,17 @@ func (s *Service) Earning(ctx context.Context, childID string) (*Earning, error)
 		return nil, err
 	}
 	e := DefaultEarning()
-	err := s.DB.QueryRowContext(ctx, `SELECT minutes_per_correct, max_minutes_per_block, skips_per_window, skip_window_minutes,
+	var secs int
+	err := s.DB.QueryRowContext(ctx, `SELECT seconds_per_correct, max_minutes_per_block, skips_per_window, skip_window_minutes,
 		min_seconds_per_question, bankable FROM earning_config WHERE child_id = ?`, childID).
-		Scan(&e.MinutesPerCorrect, &e.MaxMinutesPerBlock, &e.SkipsPerWindow, &e.SkipWindowMinutes, &e.MinSecondsPerQuestion, &e.Bankable)
+		Scan(&secs, &e.MaxMinutesPerBlock, &e.SkipsPerWindow, &e.SkipWindowMinutes, &e.MinSecondsPerQuestion, &e.Bankable)
 	if errors.Is(err, sql.ErrNoRows) {
 		return &e, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	e.MinutesPerCorrect = float64(secs) / 60
 	rows, err := s.DB.QueryContext(ctx, `SELECT type, weight FROM earning_question_type WHERE child_id = ? ORDER BY type`, childID)
 	if err != nil {
 		return nil, err
@@ -90,13 +98,13 @@ func (s *Service) SetEarning(ctx context.Context, childID string, e *Earning) er
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO earning_config (child_id, minutes_per_correct, max_minutes_per_block, skips_per_window,
+	if _, err := tx.ExecContext(ctx, `INSERT INTO earning_config (child_id, seconds_per_correct, max_minutes_per_block, skips_per_window,
 		skip_window_minutes, min_seconds_per_question, bankable) VALUES (?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (child_id) DO UPDATE SET minutes_per_correct = excluded.minutes_per_correct,
+		ON CONFLICT (child_id) DO UPDATE SET seconds_per_correct = excluded.seconds_per_correct,
 		max_minutes_per_block = excluded.max_minutes_per_block, skips_per_window = excluded.skips_per_window,
 		skip_window_minutes = excluded.skip_window_minutes, min_seconds_per_question = excluded.min_seconds_per_question,
 		bankable = excluded.bankable`,
-		childID, e.MinutesPerCorrect, e.MaxMinutesPerBlock, e.SkipsPerWindow, e.SkipWindowMinutes, e.MinSecondsPerQuestion, e.Bankable); err != nil {
+		childID, e.secondsPerCorrect(), e.MaxMinutesPerBlock, e.SkipsPerWindow, e.SkipWindowMinutes, e.MinSecondsPerQuestion, e.Bankable); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM earning_question_type WHERE child_id = ?`, childID); err != nil {
@@ -116,7 +124,8 @@ func (s *Service) SetEarning(ctx context.Context, childID string, e *Earning) er
 // bundleEarning mirrors EarningConfig in agents/android/domain Rules.kt.
 type bundleEarning struct {
 	Grade                 string         `json:"grade"`
-	MinutesPerCorrect     int            `json:"minutes_per_correct"`
+	MinutesPerCorrect     int            `json:"minutes_per_correct"` // whole minutes, for tablet apps before seconds_per_correct
+	SecondsPerCorrect     int            `json:"seconds_per_correct"`
 	MaxMinutesPerBlock    int            `json:"max_minutes_per_block"`
 	SkipsPerWindow        int            `json:"skips_per_window"`
 	SkipWindowMinutes     int            `json:"skip_window_minutes"`
@@ -129,7 +138,7 @@ func toBundleEarning(grade string, e *Earning) *bundleEarning {
 	if grade == "" {
 		grade = "1"
 	}
-	b := &bundleEarning{grade, e.MinutesPerCorrect, e.MaxMinutesPerBlock, e.SkipsPerWindow, e.SkipWindowMinutes,
+	b := &bundleEarning{grade, max(1, e.secondsPerCorrect()/60), e.secondsPerCorrect(), e.MaxMinutesPerBlock, e.SkipsPerWindow, e.SkipWindowMinutes,
 		e.MinSecondsPerQuestion, e.Bankable, map[string]int{}}
 	for _, q := range e.QuestionTypes {
 		b.QuestionTypes[q.Type] = q.Weight

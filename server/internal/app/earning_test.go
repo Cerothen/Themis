@@ -28,6 +28,20 @@ func TestEarningSettings(t *testing.T) {
 	if code, e = do(t, admin, "PUT", url, bad, nil); code != 200 || e["bankable"] != true || len(e["questionTypes"].([]any)) != 2 {
 		t.Fatalf("save: %d %v", code, e)
 	}
+	bad["minutesPerCorrect"] = 0.3
+	if code, _ := do(t, admin, "PUT", url, bad, nil); code != 422 {
+		t.Fatalf("0.3 min must fail: %d", code)
+	}
+	bad["minutesPerCorrect"] = 0.25
+	if code, e = do(t, admin, "PUT", url, bad, nil); code != 200 || e["minutesPerCorrect"].(float64) != 0.25 {
+		t.Fatalf("quarter minute: %d %v", code, e)
+	}
+	_, b0 := do(t, client(t), "GET", srv.URL+"/api/device/v1/rules", nil, bearer)
+	if e0 := b0["children"].([]any)[0].(map[string]any)["earning"].(map[string]any); e0["seconds_per_correct"].(float64) != 15 || e0["minutes_per_correct"].(float64) != 1 {
+		t.Fatalf("bundle seconds: %v", e0)
+	}
+	bad["minutesPerCorrect"] = 2
+	do(t, admin, "PUT", url, bad, nil)
 	_, b := do(t, client(t), "GET", srv.URL+"/api/device/v1/rules", nil, bearer)
 	earn := b["children"].([]any)[0].(map[string]any)["earning"].(map[string]any)
 	qt := earn["question_types"].(map[string]any)

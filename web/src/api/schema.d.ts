@@ -1250,6 +1250,8 @@ export interface components {
                 [key: string]: number;
             };
             /** Format: int64 */
+            seconds_per_correct: number;
+            /** Format: int64 */
             skip_window_minutes: number;
             /** Format: int64 */
             skips_per_window: number;
@@ -1598,7 +1600,10 @@ export interface components {
              * @description Faster answers earn nothing
              */
             minSecondsPerQuestion: number;
-            /** Format: int64 */
+            /**
+             * Format: double
+             * @description In quarter minutes (15 s steps)
+             */
             minutesPerCorrect: number;
             questionTypes: components["schemas"]["QuestionWeight"][] | null;
             /** Format: int64 */

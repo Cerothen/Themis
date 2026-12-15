@@ -312,6 +312,9 @@ components:
             format: int64
             type: integer
           type: object
+        seconds_per_correct:
+          format: int64
+          type: integer
         skip_window_minutes:
           format: int64
           type: integer
@@ -321,6 +324,7 @@ components:
       required:
         - grade
         - minutes_per_correct
+        - seconds_per_correct
         - max_minutes_per_block
         - skips_per_window
         - skip_window_minutes
@@ -1060,10 +1064,12 @@ components:
           minimum: 0
           type: integer
         minutesPerCorrect:
-          format: int64
+          description: In quarter minutes (15 s steps)
+          format: double
           maximum: 60
-          minimum: 1
-          type: integer
+          minimum: 0.25
+          multipleOf: 0.25
+          type: number
         questionTypes:
           items:
             $ref: "#/components/schemas/QuestionWeight"

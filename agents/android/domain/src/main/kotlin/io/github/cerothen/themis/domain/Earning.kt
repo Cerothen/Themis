@@ -20,7 +20,7 @@ object EarningRules {
     ): Long {
         if (!correct || leftScreen) return 0
         if (Duration.between(shownAt, answeredAt).seconds < config.minSecondsPerQuestion) return 0
-        return minOf(config.minutesPerCorrect * 60L, earnable).coerceAtLeast(0)
+        return minOf(config.secondsPerCorrect, earnable).coerceAtLeast(0)
     }
 
     /** Skips the child has left, given when earlier skips happened. */

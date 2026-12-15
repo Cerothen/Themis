@@ -55,7 +55,16 @@ export function EarningEditor({ childId, grade }: { childId: string; grade?: str
         child's grade{grade ? ` (${grade})` : ''}, which you set in Edit.
       </Text>
       <Group grow align="flex-start">
-        <NumberInput label="Minutes per correct answer" min={1} max={60} value={e.minutesPerCorrect} onChange={(v) => set({ minutesPerCorrect: Number(v) || 1 })} />
+        <NumberInput
+            label="Minutes per correct answer"
+            description="In quarter minutes: 0.25 is 15 seconds"
+            min={0.25}
+            max={60}
+            step={0.25}
+            decimalScale={2}
+            value={e.minutesPerCorrect}
+            onChange={(v) => set({ minutesPerCorrect: Math.max(0.25, Math.round((Number(v) || 0.25) * 4) / 4) })}
+          />
         <NumberInput
           label="Most minutes per window"
           min={1}

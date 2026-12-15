@@ -8,7 +8,7 @@ In a `flexible` window the child can open the earning screen and answer question
 | --- | --- |
 | Grade | JK, SK, 1 to 8 (Ontario) |
 | Question types and weights | arithmetic 40%, word problems 20%, spelling 20%, ... |
-| Minutes per correct answer | 1 |
+| Minutes per correct answer (0.25 steps, i.e. 15 s; stored as seconds, bundle sends `seconds_per_correct` plus whole `minutes_per_correct` for older tablet apps) | 1 |
 | Max minutes per earning block | 30 |
 | Skips allowed per time window | 2 per 30 minutes |
 | Bankable | Earned minutes can be saved for a later window, or expire with this one |
