@@ -14,6 +14,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/hub"
+	"github.com/Cerothen/themis/server/internal/push"
 	"github.com/Cerothen/themis/server/internal/release"
 	"github.com/Cerothen/themis/server/internal/rules"
 	"github.com/Cerothen/themis/server/internal/version"
@@ -33,6 +34,7 @@ type Deps struct {
 	Hub           *hub.Hub
 	Rules         *rules.Service
 	Release       *release.Store // defaults to the APK in DataDir
+	Push          *push.Service  // nil turns push off
 }
 
 // Server holds the handlers.
@@ -72,6 +74,7 @@ func New(r chi.Router, d Deps) huma.API {
 	s.registerScreenshots(a)
 	s.registerLive(a)
 	s.registerTimeRequests(a)
+	s.registerPush(a)
 	return a
 }
 

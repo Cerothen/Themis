@@ -25,6 +25,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/db"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/hub"
+	"github.com/Cerothen/themis/server/internal/push"
 	"github.com/Cerothen/themis/server/internal/rules"
 	"github.com/Cerothen/themis/server/internal/tlsutil"
 	"github.com/Cerothen/themis/server/internal/webui"
@@ -38,6 +39,7 @@ type App struct {
 	Handler http.Handler
 	tls     *tls.Config
 	rules   *rules.Service
+	push    *push.Service
 }
 
 // Open prepares the data directory, database and services.
@@ -69,7 +71,13 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	}
 	rulesSvc.Changed = func() { h.NotifyDevices("rules.changed") }
 	a.rules = rulesSvc
-	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, Devices: devSvc, Hub: h, Rules: rulesSvc}
+	pushSvc, err := push.New(d, cfg.DataDir, cfg.PublicURL)
+	a.push = pushSvc
+	if err != nil {
+		d.Close()
+		return nil, err
+	}
+	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, Devices: devSvc, Hub: h, Rules: rulesSvc, Push: pushSvc}
 	switch cfg.Listen.TLS {
 	case config.TLSSelfSigned:
 		ss, err := tlsutil.EnsureSelfSigned(filepath.Join(cfg.DataDir, "tls"), selfSignedHosts(cfg))

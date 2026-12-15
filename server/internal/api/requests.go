@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/push"
 	"github.com/Cerothen/themis/server/internal/rules"
 )
 
@@ -35,6 +37,14 @@ func (s *Server) registerTimeRequests(a huma.API) {
 				return nil, rulesErr(err)
 			}
 			s.d.Hub.Event("time_request.created", req)
+			if s.d.Push != nil && req.Status == "pending" {
+				msg := push.Message{Title: req.ChildName + " asks for " + strconv.Itoa(req.Minutes) + " more minutes",
+					Body: req.DeviceName, URL: "/", Tag: "time-request-" + req.ID}
+				if req.Reason != "" {
+					msg.Body += ": “" + req.Reason + "”"
+				}
+				go s.d.Push.SendToRoles(context.WithoutCancel(ctx), msg, auth.RoleAdmin, auth.RoleApprover)
+			}
 			return &TimeRequestOutput{Body: *req}, nil
 		})
 

@@ -26,6 +26,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now), `GET /devices/{id}/commands` |
 | Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (release status and version), `PUT /downloads/apk` (admin: upload a new release; same package ID required), `POST /downloads/apk/stamped`, `GET /guides/{id}` (onboarding text + filled-in commands) |
 | Time | `POST /children/{id}/grants`, `GET /time-requests`, `POST /time-requests/{id}/approve`, `POST /time-requests/{id}/deny` |
+| Notifications | `GET /push/key` (VAPID public key), `PUT /push/subscriptions` (a browser's PushSubscription; https endpoints only), `DELETE /push/subscriptions?endpoint=`. Approvers and admins get a Web Push for each new request for more time |
 | Time requests | `GET /time-requests?all=`, `POST /time-requests/{id}/decision` (`approve`, optional `minutes`); events `time_request.created` and `time_request.updated` |
 | Reports | `GET /reports/usage?child=&days=` (screen time per child and day, top 15 apps), `GET /reports/web`, `GET /reports/learning?child=&days=` (per child and question type: answered, correct, skipped, earned, average time), `GET /screenshots`, `GET /screenshots/{id}`, `GET /devices/{id}/live/frame` (newest live frame; fetching keeps the share alive) |
 | Push | `GET /push/vapid-key`, `POST/DELETE /push/subscriptions` |

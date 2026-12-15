@@ -1244,6 +1244,21 @@ components:
         - android
         - ios
       type: object
+    Get-push-keyResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Get-push-keyResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        publicKey:
+          type: string
+      required:
+        - publicKey
+      type: object
     GroupBody:
       additionalProperties: false
       properties:
@@ -2144,6 +2159,39 @@ components:
           type: string
       required:
         - controlTier
+      type: object
+    Subscription:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Subscription.json
+          format: uri
+          readOnly: true
+          type: string
+        endpoint:
+          format: uri
+          maxLength: 2000
+          type: string
+        keys:
+          $ref: "#/components/schemas/SubscriptionKeysStruct"
+      required:
+        - endpoint
+        - keys
+      type: object
+    SubscriptionKeysStruct:
+      additionalProperties: false
+      properties:
+        auth:
+          maxLength: 100
+          type: string
+        p256dh:
+          maxLength: 200
+          type: string
+      required:
+        - p256dh
+        - auth
       type: object
     TLSStruct:
       additionalProperties: false
@@ -4092,6 +4140,77 @@ paths:
       tags:
         - Auth
       x-themis-role: none
+  /api/v1/push/key:
+    get:
+      operationId: get-push-key
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Get-push-keyResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: The server's VAPID public key, for PushManager.subscribe
+      tags:
+        - Notifications
+      x-themis-role: viewer
+  /api/v1/push/subscriptions:
+    delete:
+      operationId: remove-push-subscription
+      parameters:
+        - explode: false
+          in: query
+          name: endpoint
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Stop notifications to a browser
+      tags:
+        - Notifications
+      x-themis-role: viewer
+    put:
+      description: Approvers and admins are notified of requests for more time.
+      operationId: add-push-subscription
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Subscription"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Send notifications to this browser
+      tags:
+        - Notifications
+      x-themis-role: viewer
   /api/v1/reports/learning:
     get:
       operationId: learning-report

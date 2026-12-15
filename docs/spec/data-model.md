@@ -46,6 +46,7 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `earning_question_type` | child_id (→ earning_config, cascade), type, weight | PK (child_id, type). Types: `arithmetic`, `missing_number`, `patterns`, `fractions`, `word_problems` |
 | `question_attempt` | id, child_id (cascade), device_id (set null), device_seq, type, grade, seed, prompt, expected, given, outcome (`correct`/`wrong`/`skipped`), credited_seconds, answer_ms, answered_at | Unique (device_id, device_seq). Uploaded with ledger entries; pruned after 30 days |
 | `time_ledger` | id, child_id, device_id, kind, seconds, window_ref, occurred_at, device_seq | kind: `used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`. Balances are sums over the ledger. Amounts are seconds so usage needs no rounding. `window_ref` is `<schedule_id>/<window_index>/<start_date>` |
+| `push_subscription` | endpoint (PK), guardian_id (cascade), p256dh, auth, created_at | Web Push; removed when the push service answers 404/410. VAPID keys in `<dataDir>/vapid.json` |
 | `time_request` | id, child_id (cascade), device_id (cascade), minutes, reason, status (`pending`/`approved`/`denied`), granted_minutes, decided_by (→ guardian, set null), decided_at, created_at | "Ask for more time". Pending requests go stale after 30 minutes. A decision queues an `answer_time_request` command to the tablet |
 
 ## Activity
