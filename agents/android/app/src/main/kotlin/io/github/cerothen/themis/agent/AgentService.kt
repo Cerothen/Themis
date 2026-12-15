@@ -191,22 +191,33 @@ class AgentService : Service() {
 
     private suspend fun checkin() {
         val s = app.store
+        SyncStatus.running = true
         try {
             val r = app.client.checkin(status())
+            SyncStatus.record("Check-in", null)
+            SyncStatus.lastCheckinAt = System.currentTimeMillis()
             runCatching { LockPassword.ensureToken(this) }
             s.checkinScreenOnSec = r.checkinScreenOnSec
             s.checkinScreenOffSec = r.checkinScreenOffSec
-            if (r.pendingCommands > 0 && socket == null) app.client.pendingCommands().forEach { handle(it, viaSocket = false) }
-            syncRules()
-            uploadLedger()
-            runCatching { uploadCustomSessions() }.onFailure { Log.w(TAG, "custom game sessions", it) }
-            reportApps()
+            SyncStatus.step("Commands") { if (r.pendingCommands > 0 && socket == null) app.client.pendingCommands().forEach { handle(it, viaSocket = false) } }
+            SyncStatus.step("Rules") { syncRules() }
+            // Retried every check-in, so a download that failed once is not stuck until the rules change.
+            s.rules?.let { b ->
+                SyncStatus.step("Custom games") { CustomGameFiles.sync(this, app.client, b.customGames) }
+                SyncStatus.step("Profile pictures") { Avatars.sync(this, app.client, b.children) }
+            }
+            SyncStatus.step("Upload time, usage and history") { uploadLedger() }
+            SyncStatus.step("Upload custom game sessions") { uploadCustomSessions() }
+            SyncStatus.step("Installed apps") { reportApps() }
             location.start()
-            location.flush()
-            runCatching { WakePush.sync(this, r.wake) }.onFailure { Log.w(TAG, "wake-up setup", it) }
-            Updater.check(this, force = false).also { Log.i(TAG, "update check: ${it.message}") }
+            SyncStatus.step("Location") { location.flush() }
+            SyncStatus.step("Wake-up setup") { WakePush.sync(this, r.wake) }
+            SyncStatus.step("App update check") { Updater.check(this, force = false).also { Log.i(TAG, "update check: ${it.message}") } }
         } catch (e: Exception) {
+            SyncStatus.record("Check-in", e)
             Log.w(TAG, "check-in failed", e)
+        } finally {
+            SyncStatus.running = false
         }
         val sec = if (screenOn) s.checkinScreenOnSec else s.checkinScreenOffSec
         nextCheckinAt = SystemClock.elapsedRealtime() + sec * 1000L
@@ -259,6 +270,7 @@ class AgentService : Service() {
         val s = app.store
         app.client.rules(s.rules?.revision)?.let {
             s.rules = it
+            SyncStatus.lastRulesChangeAt = System.currentTimeMillis()
             runCatching { Avatars.sync(this, app.client, it.children) }
             runCatching { CustomGameFiles.sync(this, app.client, it.customGames) }.onFailure { e -> Log.w(TAG, "custom games", e) }
             NetworkControl.apply(this, it.network)
@@ -290,7 +302,7 @@ class AgentService : Service() {
             val closed = Channel<Unit>(1)
             try {
                 socket = app.client.openSocket(object : WebSocketListener() {
-                    override fun onOpen(webSocket: WebSocket, response: Response) { backoff = 5_000L }
+                    override fun onOpen(webSocket: WebSocket, response: Response) { backoff = 5_000L; SyncStatus.socketConnected = true }
                     override fun onMessage(webSocket: WebSocket, text: String) { scope.launch { onSocketMessage(text) } }
                     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { closed.trySend(Unit) }
                     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { closed.trySend(Unit) }
@@ -300,6 +312,7 @@ class AgentService : Service() {
                 Log.w(TAG, "socket failed", e)
             }
             socket = null
+            SyncStatus.socketConnected = false
             delay(backoff)
             backoff = (backoff * 2).coerceAtMost(5 * 60_000L)
         }

@@ -23,7 +23,7 @@ The source spec, as the Themis team wrote it, is [custom-games-source.md](custom
 
 ## Tablet
 
-- After each rules sync the app downloads any missing package, checks it, and unpacks it into `filesDir/custom_games/<id>/<version>/`.
+- At every check-in (not only when the rules change, so a failed download is retried) the app downloads any missing package, checks it, and unpacks it into `filesDir/custom_games/<id>/<version>/`.
   - The SHA-256 must equal `package_hash`.
   - Unpacking follows the same rules as the server: wrapper stripped, canonical-path tar-slip check, 15 MB cap.
   - Versions no longer in the bundle are removed.

@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,10 +91,22 @@ class GameLabActivity : ComponentActivity() {
                                 Text(GameNames.of(t) + "  ($t)", fontSize = 18.sp, modifier = Modifier.fillMaxWidth().clickable { start(t) }.padding(vertical = 12.dp))
                             }
                             items(customs) { p ->
-                                val ready = CustomGameFiles.ready(this@GameLabActivity, p)
-                                Text("${p.name} ${p.version}  (custom${if (ready) "" else ", still downloading: sync and reopen"})", fontSize = 18.sp,
+                                // Re-checked every 2 s, so a finished download shows without reopening.
+                                var tick by remember { mutableStateOf(0) }
+                                LaunchedEffect(p) { while (true) { kotlinx.coroutines.delay(2000); tick++ } }
+                                val ready = tick >= 0 && CustomGameFiles.ready(this@GameLabActivity, p)
+                                val state = SyncStatus.downloads["${p.gameId} ${p.version}"]
+                                val note = when {
+                                    ready -> ""
+                                    state == null || state == "Ready" -> ", not downloaded yet: tap to sync now"
+                                    state == "Downloading" -> ", downloading…"
+                                    else -> ", ${state.lowercase()}: tap to retry"
+                                }
+                                Text("${p.name} ${p.version}  (custom$note)", fontSize = 18.sp,
                                     color = if (ready) androidx.compose.ui.graphics.Color.Unspecified else androidx.compose.ui.graphics.Color.Gray,
-                                    modifier = Modifier.fillMaxWidth().clickable(enabled = ready) { start(EarningActivity.CUSTOM_PREFIX + p.gameId) }.padding(vertical = 12.dp))
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        if (ready) start(EarningActivity.CUSTOM_PREFIX + p.gameId) else AgentService.checkinNow(this@GameLabActivity)
+                                    }.padding(vertical = 12.dp))
                             }
                         }
                     }

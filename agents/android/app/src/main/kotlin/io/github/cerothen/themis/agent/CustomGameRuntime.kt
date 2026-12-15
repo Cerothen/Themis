@@ -38,15 +38,27 @@ object CustomGameFiles {
 
     /** Downloads missing packages, checks and unpacks them, and removes versions no longer listed. */
     suspend fun sync(ctx: Context, client: ServerClient, pkgs: List<CustomPackage>) = withContext(Dispatchers.IO) {
+        var failed: Throwable? = null
         for (p in pkgs) {
-            if (!safe(p) || ready(ctx, p)) continue
-            runCatching { install(ctx, client, p) }.onFailure { android.util.Log.w("CustomGames", "install ${p.gameId} ${p.version}", it) }
+            val key = "${p.gameId} ${p.version}"
+            if (!safe(p)) { SyncStatus.downloads[key] = "Failed: unsafe id or version"; continue }
+            if (ready(ctx, p)) { SyncStatus.downloads[key] = "Ready"; continue }
+            SyncStatus.downloads[key] = "Downloading"
+            runCatching { install(ctx, client, p) }
+                .onSuccess { SyncStatus.downloads[key] = "Ready" }
+                .onFailure { e ->
+                    failed = e
+                    SyncStatus.downloads[key] = "Failed: ${e.message ?: e.javaClass.simpleName}"
+                    android.util.Log.w("CustomGames", "install $key", e)
+                }
         }
+        SyncStatus.downloads.keys.retainAll(pkgs.map { "${it.gameId} ${it.version}" }.toSet())
         val keep = pkgs.filter { safe(it) }.map { dir(ctx, it).canonicalPath }.toSet()
         root(ctx).listFiles()?.forEach { g ->
             g.listFiles()?.forEach { v -> if (v.canonicalPath !in keep) v.deleteRecursively() }
             if (g.list().isNullOrEmpty()) g.delete()
         }
+        failed?.let { throw it }
     }
 
     private suspend fun install(ctx: Context, client: ServerClient, p: CustomPackage) {

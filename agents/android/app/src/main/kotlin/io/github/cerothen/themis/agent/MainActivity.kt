@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
-private enum class Screen { SETUP, STATUS, PIN, ADMIN, LICENSES }
+private enum class Screen { SETUP, STATUS, PIN, ADMIN, LICENSES, SYNC }
 
 /** Setup before enrollment; afterwards a status page, the override PIN pad and admin mode. */
 class MainActivity : ComponentActivity() {
@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
                             Screen.STATUS -> Status()
                             Screen.PIN -> PinPad()
                             Screen.ADMIN -> Admin()
+                            Screen.SYNC -> SyncPage()
                             Screen.LICENSES -> LicensesPage()
                         }
                     }
@@ -259,6 +260,94 @@ class MainActivity : ComponentActivity() {
         }) { Text("Start now") }
     }
 
+    /** Admin only: last sync, each step's result, downloads, pending uploads and the policy in force. */
+    @Composable
+    private fun SyncPage() {
+        var tick by remember { mutableStateOf(0) }
+        androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(2000); tick++ } }
+        @Suppress("UNUSED_EXPRESSION") tick
+        val e = app.enforcer
+        val s = app.store
+        val b = s.rules
+        val p = e.policy()
+        fun ago(ms: Long) = if (ms <= 0) "not yet since the app started" else {
+            val sec = (System.currentTimeMillis() - ms) / 1000
+            when { sec < 60 -> "$sec s ago"; sec < 3600 -> "${sec / 60} min ago"; else -> "${sec / 3600} h ${sec % 3600 / 60} min ago" }
+        }
+        @Composable fun Head(t: String) = Text(t, style = MaterialTheme.typography.titleMedium)
+        @Composable fun Row2(k: String, v: String, bad: Boolean = false) =
+            Text("$k: $v", color = if (bad) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified)
+
+        Text("Sync and status", style = MaterialTheme.typography.headlineSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { AgentService.checkinNow(this@MainActivity) }) { Text(if (SyncStatus.running) "Syncing…" else "Sync now") }
+            OutlinedButton(onClick = {
+                stopService(Intent(this@MainActivity, AgentService::class.java))
+                AgentService.start(this@MainActivity)
+            }) { Text("Restart the agent") }
+        }
+
+        Head("Server")
+        Row2("Server", s.serverUrl ?: "not set", s.serverUrl == null)
+        Row2("Device id", s.deviceId ?: "not enrolled", s.deviceId == null)
+        Row2("Live connection", if (SyncStatus.socketConnected) "connected" else "not connected (commands arrive at check-in)", !SyncStatus.socketConnected)
+        Row2("Last check-in", ago(SyncStatus.lastCheckinAt))
+        Row2("Check-in every", "${s.checkinScreenOnSec / 60} min with the screen on, ${s.checkinScreenOffSec / 60} min off")
+        Row2("Rules revision", b?.revision?.toString() ?: "none yet", b == null)
+        Row2("Rules last changed", ago(SyncStatus.lastRulesChangeAt))
+        Row2("Control level", e.tier.wire.replace('_', ' '))
+
+        Head("Last sync, step by step")
+        val steps = synchronized(SyncStatus.steps) { SyncStatus.steps.toList() }
+        if (steps.isEmpty()) Text("No sync since the app started.")
+        steps.forEach { (name, st) -> Row2(name, (if (st.ok) "OK" else "failed: ${st.message}") + ", " + ago(st.at), !st.ok) }
+
+        Head("Downloads")
+        val pkgs = b?.customGames.orEmpty()
+        if (pkgs.isEmpty()) Text("No custom games in the rules.")
+        pkgs.forEach { g ->
+            val state = SyncStatus.downloads["${g.gameId} ${g.version}"] ?: if (CustomGameFiles.ready(this@MainActivity, g)) "Ready" else "Waiting for the next sync"
+            Row2("${g.name.ifBlank { g.gameId }} ${g.version}", state, state.startsWith("Failed"))
+        }
+
+        Head("Waiting to upload")
+        Row2("Time entries", s.ledger.count { it.deviceSeq > s.uploadedSeq }.toString())
+        Row2("Question answers", s.attempts.size.toString())
+        Row2("Web visits", s.web.size.toString())
+        Row2("Custom game sessions", s.customSessions.size.toString())
+        Row2("Temporary windows", s.localTemp.count { !it.uploaded }.toString())
+
+        Head("Policy in force")
+        val child = p?.child
+        Row2("Child", child?.name ?: if (e.asksForChild) "waiting for someone to pick their name" else "none assigned", child == null)
+        if (p != null) {
+            Row2("Paused", if (p.paused) "yes" else "no")
+            p.tempWindow?.let { t ->
+                Row2("Temporary window", "${t.mode.replace('_', ' ')} until " +
+                    java.time.format.DateTimeFormatter.ofPattern("EEE h:mm a").format(java.time.Instant.ofEpochMilli(t.endsAt).atZone(java.time.ZoneId.systemDefault())))
+            }
+            val occ = p.occurrence
+            Row2("Window", occ?.let { "${it.schedule.name.ifBlank { "schedule" }}: ${it.window.mode.name.lowercase().replace('_', ' ')} until ${it.endsAt.toLocalTime()}" } ?: "none (no access)")
+            Row2("Time left", p.remainingSeconds?.let { "${(it + 59) / 60} min" } ?: "no limit")
+            Row2("Locked because", p.blockReason?.name?.lowercase()?.replace('_', ' ') ?: "not locked")
+            child?.let { c ->
+                Row2("Banked time", "${io.github.cerothen.themis.domain.TimeAccount.bankOf(c.id, s.ledger) / 60} min")
+                Row2("Always allowed / blocked apps", "${b?.alwaysAllowedFor(c)?.size ?: 0} / ${b?.alwaysBlockedFor(c)?.size ?: 0}")
+                Row2("App limits", c.appLimits.size.toString())
+                Row2("Call rules", c.calls?.let { "incoming ${if (it.restrictIncoming) "restricted" else "open"}, outgoing ${if (it.restrictOutgoing) "restricted" else "open"}" } ?: "none")
+                Row2("Earning", c.earning?.let { "grade ${it.grade}, ${it.questionTypes.size.takeIf { n -> n > 0 } ?: "all"} game types" } ?: "off")
+            }
+        }
+        Row2("Network", when (NetworkControl.mode(b?.network)) {
+            NetworkControl.Mode.NONE -> "no filter"
+            NetworkControl.Mode.DNS -> "DNS filter"
+            NetworkControl.Mode.WIREGUARD -> "WireGuard tunnel"
+        })
+        Head("Capabilities")
+        e.capabilities().forEach { c -> Row2(c.feature, if (c.available) "yes" else "no (${c.reason})", false) }
+        TextButton(onClick = { screen = Screen.STATUS }) { Text("Done") }
+    }
+
     @Composable
     private fun PinPad() {
         var pin by remember { mutableStateOf("") }
@@ -276,6 +365,7 @@ class MainActivity : ComponentActivity() {
             Button(onClick = { pause(System.currentTimeMillis() + 60 * 60_000) }) { Text("Pause 1 hour") }
             Button(onClick = { pause(AgentService.tomorrowMillis()) }) { Text("Pause until tomorrow") }
             if (child != null) TempWindowForm(child)
+            OutlinedButton(onClick = { screen = Screen.SYNC }) { Text("Sync and status") }
             OutlinedButton(onClick = { screen = Screen.ADMIN }) { Text("Admin mode") }
             TextButton(onClick = { screen = Screen.STATUS }) { Text("Back") }
             return
@@ -357,6 +447,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         OutlinedButton(onClick = { AgentService.checkinNow(this@MainActivity) }) { Text("Sync now") }
+        OutlinedButton(onClick = { screen = Screen.SYNC }) { Text("Sync and status") }
         if (e.isDeviceOwner) OutlinedButton(onClick = { e.releaseDeviceOwner(); message = "Full control released. The app can now be uninstalled." }) { Text("Release full control") }
         OutlinedButton(onClick = {
             e.releaseDeviceOwner(); app.store.clear(); DeviceKey.reset(); app.client.reconfigure()

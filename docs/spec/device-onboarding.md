@@ -74,3 +74,7 @@ Device Owner only (`device.screen_lock_password`). The app registers a random re
 ## Screen capture below Android 11
 
 Screenshots and live view use the accessibility service's `takeScreenshot` on Android 11+. Otherwise (Android 9 and 10, or accessibility off) the app falls back to MediaProjection (`ScreenProjection`): a transparent activity asks for the projection (a notification offers the same if Android refuses to open it from the background), a `mediaProjection` foreground service mirrors the screen into an `ImageReader`, and capture stops after each screenshot or live session. Android asks the child each time unless setup ran the optional guide command `appops set <package> PROJECT_MEDIA allow` (ADB only; Device Owner can't grant it).
+
+## Sync and status (admin menu)
+
+After the override PIN, **Sync and status** shows: server, device id, live connection, last check-in and rules revision; each step of the last sync (check-in, commands, rules, custom games, profile pictures, uploads, installed apps, location, wake-up, update check) with its error if it failed; each custom game download (ready, downloading, failed with the reason); what is waiting to upload; the policy in force (child, pause, temporary window, current window, time left, lock reason, bank, app lists, call rules, earning, network); and the capability list. Buttons: **Sync now** and **Restart the agent**. The status is kept in memory only.
