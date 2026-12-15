@@ -194,6 +194,10 @@ class MainActivity : ComponentActivity() {
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
+                // Debug builds only: BuildConfig.DEV_ADMIN_PIN is empty in release.
+                if (BuildConfig.DEV_ADMIN_PIN.isNotEmpty() && pin == BuildConfig.DEV_ADMIN_PIN) {
+                    unlocked = true; message = null; pin = ""; return@Button
+                }
                 val g = pinGuard()
                 if (g == null && app.store.rules == null) { unlocked = true; return@Button }
                 if (g == null) { message = "No PIN has reached this device yet. Sync with the server first."; return@Button }

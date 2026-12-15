@@ -31,7 +31,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Development only: a fixed extra admin PIN in case the server is lost. Never in release.
+            buildConfigField("String", "DEV_ADMIN_PIN", "\"123456\"")
+        }
         release {
+            buildConfigField("String", "DEV_ADMIN_PIN", "\"\"")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Release signing comes from CI secrets; unsigned builds fall back to the debug key.
@@ -47,6 +52,7 @@ android {
     buildFeatures {
         compose = true
         resValues = true
+        buildConfig = true
     }
 }
 

@@ -21,6 +21,8 @@ Kotlin device agent (Device Owner first, lower tiers as fallback). Spec: `docs/s
 | `LocalAdb.kt` | Client for the device's own ADB daemon (libadb-android), with its RSA key and certificate |
 | `Store.kt` | Preferences plus JSON files for the rules bundle and the 30-day ledger |
 
+Debug builds also accept the fixed admin PIN `123456` (`BuildConfig.DEV_ADMIN_PIN`) so a development tablet can be recovered if its server is lost. Release builds set it to an empty string; check with `unzip -p app-release.apk 'classes*.dex' | grep -c -a -P '\x06123456\x00'` (must print 0).
+
 Admin mode is open until a rules bundle arrives (nothing is enforced before then); after that it needs the override PIN from the bundle (`override_pin_hash`).
 
 Builds take their version from `-PthemisBuildTime` (CI passes the commit time) or the current UTC time.
