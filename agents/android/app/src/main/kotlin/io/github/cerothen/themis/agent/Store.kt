@@ -50,6 +50,10 @@ class Store(private val context: Context) {
     var uploadedSeq: Long
         get() = prefs.getLong("uploadedSeq", 0)
         set(v) = prefs.edit { putLong("uploadedSeq", v) }
+    /** Highest app versionCode already downloaded and offered for install. */
+    var offeredVersion: Long
+        get() = prefs.getLong("offeredVersion", 0)
+        set(v) = prefs.edit { putLong("offeredVersion", v) }
     var nextSeq: Long
         get() = prefs.getLong("seq", 1)
         set(v) = prefs.edit { putLong("seq", v) }

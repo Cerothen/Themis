@@ -185,6 +185,33 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         return json.decodeFromString<UploadedScreenshot>(text).id
     }
 
+    @Serializable
+    data class LatestApp(
+        val `package`: String,
+        val versionCode: Long,
+        val versionName: String = "",
+        val sha256: String,
+        val size: Long = 0,
+        val minSdk: Int = 0,
+    )
+
+    /** The release the server offers, or null when it has none. */
+    suspend fun latestApp(): LatestApp? = try {
+        json.decodeFromString<LatestApp>(call("GET", "/app/latest", null, auth = true))
+    } catch (e: HttpException) {
+        if (e.code == 404) null else throw e
+    }
+
+    /** Streams the release APK to [dest]. */
+    suspend fun downloadApp(dest: java.io.File) = withContext(Dispatchers.IO) {
+        fun req() = Request.Builder().url(base() + "/app/apk").header("Authorization", "Bearer ${bearer()}").build()
+        val client = http.newBuilder().readTimeout(120, TimeUnit.SECONDS).build()
+        client.newCall(req()).execute().use { r ->
+            if (!r.isSuccessful) throw HttpException(r.code, "download failed")
+            dest.outputStream().use { out -> r.body.byteStream().copyTo(out) }
+        }
+    }
+
     suspend fun openSocket(listener: WebSocketListener): WebSocket = withContext(Dispatchers.IO) {
         val url = base().replaceFirst("http", "ws") + "/ws"
         http.newWebSocket(Request.Builder().url(url).header("Authorization", "Bearer ${bearer()}").build(), listener)

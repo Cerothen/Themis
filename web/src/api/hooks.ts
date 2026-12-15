@@ -57,3 +57,6 @@ export const useSchedules = (childId: string | null) =>
   });
 
 export const useAppCatalog = () => useQuery({ queryKey: ['apps'], queryFn: () => unwrap(api.GET('/api/v1/apps')), staleTime: 60_000 });
+
+export const useAppRelease = () =>
+  useQuery({ queryKey: ['app-release'], queryFn: () => unwrap(api.GET('/api/v1/downloads/apk')), staleTime: 60_000 });

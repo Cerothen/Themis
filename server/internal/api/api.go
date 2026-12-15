@@ -14,6 +14,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/hub"
+	"github.com/Cerothen/themis/server/internal/release"
 	"github.com/Cerothen/themis/server/internal/rules"
 	"github.com/Cerothen/themis/server/internal/version"
 )
@@ -31,6 +32,7 @@ type Deps struct {
 	Devices       *devices.Service
 	Hub           *hub.Hub
 	Rules         *rules.Service
+	Release       *release.Store // defaults to the APK in DataDir
 }
 
 // Server holds the handlers.
@@ -52,6 +54,9 @@ func New(r chi.Router, d Deps) huma.API {
 		"device":  {Type: "http", Scheme: "bearer", Description: "Short-lived device token from /api/device/v1/auth/token"},
 	}
 	a := humachi.New(r, cfg)
+	if d.Release == nil {
+		d.Release = &release.Store{DataDir: d.DataDir}
+	}
 	s := &Server{d: d}
 	s.registerSystem(a)
 	s.registerAuth(a)

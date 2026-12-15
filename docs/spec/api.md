@@ -24,7 +24,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | App groups | `GET /apps` (every app seen on any device, for pickers), `GET/POST /app-groups`, `PUT/DELETE /app-groups/{id}`, `GET/PUT /always-allowed` (every child), `GET/PUT /children/{id}/always-allowed` |
 | Devices | `GET /devices`, `GET/PATCH/DELETE /devices/{id}`, `GET /devices/{id}/capabilities`, `GET /devices/{id}/apps`, `GET/PUT /devices/{id}/assignment`, `GET /devices/{id}/pin` (audited), `POST /devices/{id}/pin/rotate` |
 | Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now), `GET /devices/{id}/commands` |
-| Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (latest), `POST /downloads/apk/stamped`, `GET /guides/{id}` (onboarding text + filled-in commands) |
+| Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (release status and version), `PUT /downloads/apk` (admin: upload a new release; same package ID required), `POST /downloads/apk/stamped`, `GET /guides/{id}` (onboarding text + filled-in commands) |
 | Time | `POST /children/{id}/grants`, `GET /time-requests`, `POST /time-requests/{id}/approve`, `POST /time-requests/{id}/deny` |
 | Reports | `GET /reports/usage?child=&device=&from=&to=&groupBy=`, `GET /reports/web`, `GET /reports/learning`, `GET /screenshots`, `GET /screenshots/{id}` |
 | Push | `GET /push/vapid-key`, `POST/DELETE /push/subscriptions` |
@@ -44,7 +44,8 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | `POST /screenshots?command=` | Upload a JPEG or PNG (max 8 MiB) answering a `screenshot` command; the guardian sees a `screenshot.created` event |
 | `POST /time-requests` | "Ask for more time" |
 | `PUT /apps` | Installed-app list (package, label, version, system, launchable); sent at check-in when it changes |
-| `GET /app/latest` | Latest APK metadata for self-update |
+| `GET /app/latest` | Release APK metadata for self-update: package, versionCode, versionName, sha256, size, minSdk (404 when none) |
+| `GET /app/apk` | The release APK itself |
 | `GET /ws` | WebSocket |
 
 ## WebSocket messages

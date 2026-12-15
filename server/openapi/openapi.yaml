@@ -1,21 +1,27 @@
 components:
   schemas:
-    APKStatusOutputBody:
+    APKStatus:
       additionalProperties: false
       properties:
         $schema:
           description: A URL to the JSON Schema for this object.
           examples:
-            - https://example.com/api/schemas/APKStatusOutputBody.json
+            - https://example.com/api/schemas/APKStatus.json
           format: uri
           readOnly: true
           type: string
         available:
           description: A release APK is present in the data directory
           type: boolean
+        error:
+          description: Why the file could not be read as an APK
+          type: string
         path:
           description: Where the server looks for it
           type: string
+        release:
+          $ref: "#/components/schemas/Info"
+          description: Package and version of the release, when it could be read
         size:
           format: int64
           type: integer
@@ -1145,6 +1151,39 @@ components:
             - none
           type: string
       type: object
+    Info:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Info.json
+          format: uri
+          readOnly: true
+          type: string
+        minSdk:
+          format: int64
+          type: integer
+        package:
+          type: string
+        sha256:
+          description: Hex SHA-256 of the file
+          type: string
+        size:
+          format: int64
+          type: integer
+        versionCode:
+          format: int64
+          type: integer
+        versionName:
+          type: string
+      required:
+        - package
+        - versionCode
+        - versionName
+        - sha256
+        - size
+      type: object
     InstalledApp:
       additionalProperties: false
       properties:
@@ -1904,6 +1943,47 @@ info:
   version: s0.0.0-dev
 openapi: 3.1.0
 paths:
+  /api/device/v1/app/apk:
+    get:
+      operationId: device-download-app
+      responses:
+        "200":
+          content:
+            application/vnd.android.package-archive: {}
+          description: The APK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Download the release APK for a self-update
+      tags:
+        - Device API
+  /api/device/v1/app/latest:
+    get:
+      description: 404 when the server has none.
+      operationId: device-latest-app
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Info"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: The app release this server offers
+      tags:
+        - Device API
   /api/device/v1/apps:
     put:
       operationId: device-set-apps
@@ -3080,7 +3160,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/APKStatusOutputBody"
+                $ref: "#/components/schemas/APKStatus"
           description: OK
         default:
           content:
@@ -3094,6 +3174,36 @@ paths:
       tags:
         - Downloads
       x-themis-role: approver
+    put:
+      description: Send the signed release APK as the raw body. It must have the same package ID as the current release. Tablets update to it at their next check-in (silently as Device Owner). It must also be signed with the same key, or Android refuses the update.
+      operationId: upload-release-apk
+      requestBody:
+        content:
+          application/vnd.android.package-archive:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APKStatus"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace the app release that tablets enroll with and update to
+      tags:
+        - Downloads
+      x-themis-role: admin
   /api/v1/downloads/apk/stamped:
     post:
       description: Creates a single-use enrollment token and writes it, the server URL, the CA pin and the preset into the APK's signing block. The APK signature stays valid.

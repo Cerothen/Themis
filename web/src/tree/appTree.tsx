@@ -11,6 +11,7 @@ import type { AppTree } from './types';
 import { DashboardPage } from '../pages/DashboardPage';
 import { CapabilityMatrix } from '../pages/CapabilityMatrix';
 import { GuardiansTable } from '../pages/GuardiansTable';
+import { AppRelease } from '../pages/AppRelease';
 import { ServerInfo } from '../pages/ServerInfo';
 import { AppearanceSettings } from '../pages/AppearanceSettings';
 import { comingSoon } from '../pages/ComingSoon';
@@ -175,6 +176,12 @@ export const appTree: AppTree = {
               id: 'about',
               label: 'About this server',
               sections: [{ id: 'version', label: 'Version and TLS', items: [{ kind: 'custom', id: 'server-info', component: ServerInfo }] }],
+            },
+            {
+              id: 'app-release',
+              label: 'Tablet app',
+              description: 'The release tablets are set up with and update to.',
+              sections: [{ id: 'release', label: 'Current release', items: [{ kind: 'custom', id: 'app-release', component: AppRelease, role: 'admin' }] }],
             },
           ],
         },

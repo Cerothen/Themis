@@ -127,6 +127,7 @@ class AgentService : Service() {
             syncRules()
             uploadLedger()
             reportApps()
+            Updater.check(this, force = false).also { Log.i(TAG, "update check: ${it.message}") }
         } catch (e: Exception) {
             Log.w(TAG, "check-in failed", e)
         }
@@ -202,6 +203,7 @@ class AgentService : Service() {
         when (env.type) {
             "command" -> env.data?.let { handle(app.client.json.decodeFromJsonElement(Command.serializer(), it), viaSocket = true) }
             "rules.changed" -> runCatching { syncRules() }
+            "app.updated" -> runCatching { Updater.check(this, force = false) }
             "ping" -> send(Envelope("pong", env.id))
         }
     }
@@ -227,6 +229,10 @@ class AgentService : Service() {
                 "suspend_app" -> { s.manualSuspended = s.manualSuspended + str("package")!!; true to null }
                 "unsuspend_app" -> { s.manualSuspended = s.manualSuspended - str("package")!!; true to null }
                 "rotate_pin" -> { syncRules(); true to null }
+                "update_app" -> when (val o = Updater.check(this, force = true)) {
+                    is Updater.Outcome.Refused -> false to o.message
+                    else -> { extra = buildJsonObject { put("message", o.message) }; true to null }
+                }
                 "screenshot" -> {
                     val why = BlockerAccessibilityService.captureUnavailable()
                     if (why != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) false to (why ?: "Screenshots need Android 11 or newer") else {

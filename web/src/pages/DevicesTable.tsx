@@ -1,9 +1,9 @@
-import { ActionIcon, Group, Indicator, Menu, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Badge, Group, Indicator, Menu, Text, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconDots, IconListDetails } from '@tabler/icons-react';
 import { useState } from 'react';
 import { api, unwrap, type Schemas } from '../api/client';
-import { useCapabilities, useDevices } from '../api/hooks';
+import { useAppRelease, useCapabilities, useDevices } from '../api/hooks';
 import { KtTable, KtTierBadge, minAndroid } from '../kit';
 import { DeviceCapabilitiesModal } from './DeviceCapabilitiesModal';
 import { DevicePinModal } from './DevicePinModal';
@@ -25,6 +25,7 @@ function ago(iso?: string) {
 export function DevicesTable() {
   const { data } = useDevices();
   const caps = useCapabilities();
+  const latest = useAppRelease().data?.release?.versionName;
   const [open, setOpen] = useState<string | null>(null);
   const tierName = (id: string) => caps.data?.tiers?.find((t) => t.id === id)?.name ?? id;
 
@@ -71,7 +72,24 @@ export function DevicesTable() {
           { key: 'tier', header: 'Control', render: (d) => <KtTierBadge tier={d.controlTier} label={tierName(d.controlTier)} /> },
           { key: 'battery', header: 'Battery', render: (d) => (d.battery != null ? `${d.battery}%` : '—') },
           { key: 'seen', header: 'Last seen', render: (d) => <Text size="sm">{d.online ? 'now' : ago(d.lastSeenAt)}</Text> },
-          { key: 'version', header: 'App', render: (d) => <Text size="sm" ff="monospace">{d.appVersion || '—'}</Text> },
+          {
+            key: 'version',
+            header: 'App',
+            render: (d) => (
+              <Group gap={6} wrap="nowrap">
+                <Text size="sm" ff="monospace">
+                  {d.appVersion || '—'}
+                </Text>
+                {latest && d.platform === 'android' && d.appVersion && d.appVersion !== latest && (
+                  <Tooltip label={`${latest} is available`}>
+                    <Badge size="xs" variant="light">
+                      Update
+                    </Badge>
+                  </Tooltip>
+                )}
+              </Group>
+            ),
+          },
           {
             key: 'actions',
             header: '',
@@ -97,6 +115,7 @@ export function DevicesTable() {
                     <Menu.Label>Device</Menu.Label>
                     <Menu.Item onClick={() => send(d, 'lock', 'Lock screen')}>Lock screen now</Menu.Item>
                     <Menu.Item onClick={() => send(d, 'sync', 'Sync')}>Sync now</Menu.Item>
+                    <Menu.Item onClick={() => send(d, 'update_app', 'Update app')}>Update app now</Menu.Item>
                     <Menu.Item onClick={() => setAssignFor(d.id)}>Who uses this tablet</Menu.Item>
                     <Menu.Item onClick={() => setAppsFor(d.id)}>Installed apps</Menu.Item>
                     <Menu.Item onClick={() => setShotsFor(d.id)}>Screenshots</Menu.Item>

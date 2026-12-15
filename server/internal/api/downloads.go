@@ -4,25 +4,45 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/Cerothen/themis/server/internal/apkstamp"
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/release"
 )
 
-// ReleaseAPK is the file the server stamps, inside dataDir.
-const ReleaseAPK = "apk/release.apk"
+// ReleaseAPK is the file the server stamps and devices update from, inside dataDir.
+const ReleaseAPK = release.Path
 
 type APKStatusOutput struct {
-	Body struct {
-		Available bool   `json:"available" doc:"A release APK is present in the data directory"`
-		Path      string `json:"path" doc:"Where the server looks for it"`
-		Size      int64  `json:"size,omitempty"`
+	Body APKStatus
+}
+
+type APKStatus struct {
+	Available bool          `json:"available" doc:"A release APK is present in the data directory"`
+	Path      string        `json:"path" doc:"Where the server looks for it"`
+	Size      int64         `json:"size,omitempty"`
+	Release   *release.Info `json:"release,omitempty" doc:"Package and version of the release, when it could be read"`
+	Error     string        `json:"error,omitempty" doc:"Why the file could not be read as an APK"`
+}
+
+func (s *Server) apkStatus() APKStatus {
+	st := APKStatus{Path: s.d.Release.File()}
+	if fi, err := os.Stat(st.Path); err == nil {
+		st.Available, st.Size = true, fi.Size()
+		if info, err := s.d.Release.Info(); err == nil {
+			st.Release = info
+		} else {
+			st.Error = err.Error()
+		}
 	}
+	return st
 }
 
 type StampInput struct {
@@ -54,12 +74,85 @@ func (s *Server) registerDownloads(a huma.API) {
 		if _, err := requireRole(ctx, auth.RoleApprover); err != nil {
 			return nil, err
 		}
-		out := &APKStatusOutput{}
-		out.Body.Path = filepath.Join(s.d.DataDir, ReleaseAPK)
-		if fi, err := os.Stat(out.Body.Path); err == nil {
-			out.Body.Available, out.Body.Size = true, fi.Size()
+		return &APKStatusOutput{Body: s.apkStatus()}, nil
+	})
+
+	huma.Register(a, secured(huma.Operation{
+		OperationID: "upload-release-apk", Method: http.MethodPut, Path: "/api/v1/downloads/apk",
+		Summary:     "Replace the app release that tablets enroll with and update to",
+		Description: "Send the signed release APK as the raw body. It must have the same package ID as the current release. Tablets update to it at their next check-in (silently as Device Owner). It must also be signed with the same key, or Android refuses the update.",
+		Tags:        []string{"Downloads"}, MaxBodyBytes: release.MaxSize,
+	}, auth.RoleAdmin), func(ctx context.Context, in *struct {
+		RawBody []byte `contentType:"application/vnd.android.package-archive"`
+	}) (*APKStatusOutput, error) {
+		if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+			return nil, err
 		}
-		return out, nil
+		dir := filepath.Dir(s.d.Release.File())
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, err
+		}
+		tmp, err := os.CreateTemp(dir, "upload-*.apk")
+		if err != nil {
+			return nil, err
+		}
+		defer os.Remove(tmp.Name())
+		_, werr := tmp.Write(in.RawBody)
+		if cerr := tmp.Close(); werr == nil {
+			werr = cerr
+		}
+		if werr != nil {
+			return nil, werr
+		}
+		info, err := s.d.Release.Replace(tmp.Name())
+		if err != nil {
+			return nil, huma.Error422UnprocessableEntity(err.Error())
+		}
+		s.audit(ctx, "release.upload", info.VersionName)
+		s.d.Hub.NotifyDevices("app.updated")
+		return &APKStatusOutput{Body: s.apkStatus()}, nil
+	})
+
+	huma.Register(a, deviceOp(huma.Operation{
+		OperationID: "device-latest-app", Method: http.MethodGet, Path: "/api/device/v1/app/latest",
+		Summary: "The app release this server offers", Description: "404 when the server has none.",
+	}), func(ctx context.Context, _ *struct{}) (*struct{ Body release.Info }, error) {
+		if _, err := requireDevice(ctx); err != nil {
+			return nil, err
+		}
+		info, err := s.d.Release.Info()
+		if errors.Is(err, release.ErrNone) {
+			return nil, huma.Error404NotFound("no release APK on this server")
+		}
+		if err != nil {
+			return nil, err
+		}
+		return &struct{ Body release.Info }{Body: *info}, nil
+	})
+
+	huma.Register(a, deviceOp(huma.Operation{
+		OperationID: "device-download-app", Method: http.MethodGet, Path: "/api/device/v1/app/apk",
+		Summary:   "Download the release APK for a self-update",
+		Responses: map[string]*huma.Response{"200": {Description: "The APK", Content: map[string]*huma.MediaType{"application/vnd.android.package-archive": {}}}},
+	}), func(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) {
+		if _, err := requireDevice(ctx); err != nil {
+			return nil, err
+		}
+		f, err := os.Open(s.d.Release.File())
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, huma.Error404NotFound("no release APK on this server")
+		}
+		if err != nil {
+			return nil, err
+		}
+		return &huma.StreamResponse{Body: func(hc huma.Context) {
+			defer f.Close()
+			if fi, err := f.Stat(); err == nil {
+				hc.SetHeader("Content-Length", strconv.FormatInt(fi.Size(), 10))
+			}
+			hc.SetHeader("Content-Type", "application/vnd.android.package-archive")
+			io.Copy(hc.BodyWriter(), f)
+		}}, nil
 	})
 
 	huma.Register(a, secured(huma.Operation{
@@ -73,7 +166,7 @@ func (s *Server) registerDownloads(a huma.API) {
 		if err != nil {
 			return nil, err
 		}
-		src, err := os.ReadFile(filepath.Join(s.d.DataDir, ReleaseAPK))
+		src, err := os.ReadFile(s.d.Release.File())
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, huma.Error404NotFound("no release APK in the data directory (" + ReleaseAPK + ")")
 		}

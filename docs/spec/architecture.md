@@ -58,7 +58,7 @@ themis/
 
 ## Libraries
 
-Server (Go): Huma v2 on chi (API + OpenAPI 3.1), cobra + koanf (CLI/YAML/env config), modernc.org/sqlite (pure Go, so cross-compiling needs no C toolchain), sqlc + goose, coder/websocket, coreos/go-oidc + x/oauth2, alexedwards/scs (sessions), argon2id, go-webauthn, pquerna/otp, go-co-op/gocron, SherClockHolmes/webpush-go, log/slog, prometheus client_golang. Releases built with GoReleaser.
+Server (Go): Huma v2 on chi (API + OpenAPI 3.1), cobra + koanf (CLI/YAML/env config), modernc.org/sqlite (pure Go, so cross-compiling needs no C toolchain), sqlc + goose, coder/websocket, coreos/go-oidc + x/oauth2, alexedwards/scs (sessions), argon2id, go-webauthn, pquerna/otp, go-co-op/gocron, SherClockHolmes/webpush-go, log/slog, prometheus client_golang, shogo82148/androidbinary (MIT; reads the release APK's package and version). Releases built with GoReleaser.
 
 Web: Vite, React, TypeScript, Mantine (+ Mantine Charts), mantine-react-table, TanStack Router + Query, openapi-typescript + openapi-fetch, zod, vite-plugin-pwa, Tango ADB (`@yume-chan/adb`, `@yume-chan/adb-daemon-webusb`) for the WebUSB wizard.
 
