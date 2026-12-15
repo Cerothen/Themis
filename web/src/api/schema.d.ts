@@ -981,6 +981,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{id}/temp-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a temporary window for a child now
+         * @description It beats every schedule and exception day until it ends. A window of the child's that is still running ends when this one starts. Mode pause turns restrictions off altogether.
+         */
+        post: operations["start-temp-window"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chore-checks": {
         parameters: {
             query?: never;
@@ -1849,6 +1869,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/temp-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Temporary windows running now or ended recently
+         * @description Newest first.
+         */
+        get: operations["list-temp-windows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/temp-windows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * End a temporary window now or move its end
+         * @description An end at or before now ends it now.
+         */
+        patch: operations["set-temp-window-end"];
+        trace?: never;
+    };
     "/api/v1/time-requests": {
         parameters: {
             query?: never;
@@ -2113,6 +2173,8 @@ export interface components {
             id: string;
             name: string;
             schedules: components["schemas"]["BundleSchedule"][] | null;
+            /** @description Temporary windows that ended less than a day ago or later; while one runs it beats every schedule */
+            temp_windows: components["schemas"]["BundleTempWindow"][] | null;
         };
         BundleChildGame: {
             game_id: string;
@@ -2196,6 +2258,17 @@ export interface components {
             /** Format: int64 */
             priority: number;
             windows: components["schemas"]["BundleWindow"][] | null;
+        };
+        BundleTempWindow: {
+            allow_earning: boolean;
+            /** Format: int64 */
+            ends_at: number;
+            id: string;
+            /** Format: int64 */
+            limit_minutes: number;
+            mode: string;
+            /** Format: int64 */
+            starts_at: number;
         };
         BundleWindow: {
             allow_bank: boolean;
@@ -2324,7 +2397,7 @@ export interface components {
             };
             /**
              * Format: int64
-             * @description Share in the child's earning mix; 0 turns it off
+             * @description Deprecated and ignored: how often a custom game comes up is set in the child's earning question mix (custom: + game id), like every other game
              */
             weight: number;
         };
@@ -2635,6 +2708,8 @@ export interface components {
             /** @description Domains looked up through the DNS filter per child and local day (absolute totals) */
             dns?: components["schemas"]["DNSDay"][] | null;
             ledger: components["schemas"]["LedgerEntry"][] | null;
+            /** @description Temporary windows started from the tablet's admin menu (each stored once; guardians are told) */
+            temp_windows?: components["schemas"]["DeviceTempWindow"][] | null;
             /** @description Foreground time per app, child and local day (absolute totals) */
             usage?: components["schemas"]["UsageDay"][] | null;
             /** @description Pages seen open in a browser */
@@ -2743,6 +2818,19 @@ export interface components {
              */
             readonly $schema?: string;
             name: string;
+        };
+        DeviceTempWindow: {
+            allow_earning?: boolean;
+            child_id: string;
+            /** Format: date-time */
+            ends_at: string;
+            id: string;
+            /** Format: int64 */
+            limit_minutes: number;
+            /** @enum {string} */
+            mode: "unlimited" | "fixed" | "flexible" | "no_access" | "pause";
+            /** Format: date-time */
+            starts_at: string;
         };
         "Domain-reportResponse": {
             /**
@@ -3242,6 +3330,15 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["AttemptView"][] | null;
         };
+        "List-temp-windowsResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/List-temp-windowsResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["TempWindow"][] | null;
+        };
         "List-time-requestsResponse": {
             /**
              * Format: uri
@@ -3355,6 +3452,24 @@ export interface components {
             /** @description Device Owner: always-on with lockdown */
             lockdown: boolean;
         };
+        NewTempWindow: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/NewTempWindow.json
+             */
+            readonly $schema?: string;
+            allowEarning?: boolean;
+            /** Format: int64 */
+            limitMinutes?: number;
+            /**
+             * Format: int64
+             * @description How long it runs, from now
+             */
+            minutes: number;
+            /** @enum {string} */
+            mode: "unlimited" | "fixed" | "flexible" | "no_access" | "pause";
+        };
         NowReport: {
             /**
              * Format: uri
@@ -3450,8 +3565,8 @@ export interface components {
             v: number;
         };
         QuestionWeight: {
-            /** @enum {string} */
-            type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems" | "spelling" | "measurement" | "shapes" | "matching" | "word_search" | "balance" | "coding" | "money" | "symmetry" | "word_forge" | "rotation" | "map_grid" | "cannon" | "potion" | "timing" | "logic" | "bolts" | "sentences" | "lab" | "tracing" | "data_bars" | "food_chain" | "circuit" | "tangram";
+            /** @description A built-in question type (see QuestionTypes in GET /api/v1/game-grades) or custom: + an uploaded custom game's id */
+            type: string;
             /** Format: int64 */
             weight: number;
         };
@@ -3602,6 +3717,16 @@ export interface components {
             readonly $schema?: string;
             childIds: string[] | null;
         };
+        "Set-temp-window-endRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Set-temp-window-endRequest.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
         SettingField: {
             /** @description bool, number, string or string list, by type */
             defaultValue: unknown;
@@ -3704,6 +3829,38 @@ export interface components {
             p256dh?: string;
             /** @description FCM registration token, or the UnifiedPush endpoint URL */
             target: string;
+        };
+        TempWindow: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TempWindow.json
+             */
+            readonly $schema?: string;
+            /** @description Flexible: the child may earn more minutes */
+            allowEarning: boolean;
+            childId: string;
+            /** Format: date-time */
+            createdAt: string;
+            deviceId?: string;
+            deviceName?: string;
+            /** Format: date-time */
+            endsAt: string;
+            id: string;
+            /**
+             * Format: int64
+             * @description Fixed and flexible: minutes the child may use in the window
+             */
+            limitMinutes: number;
+            /** @enum {string} */
+            mode: "unlimited" | "fixed" | "flexible" | "no_access" | "pause";
+            /**
+             * @description Started in the web console or from the tablet's admin menu
+             * @enum {string}
+             */
+            source: "web" | "device";
+            /** Format: date-time */
+            startsAt: string;
         };
         Tier: {
             factoryReset: boolean;
@@ -6236,6 +6393,41 @@ export interface operations {
             };
         };
     };
+    "start-temp-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTempWindow"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TempWindow"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-chore-checks": {
         parameters: {
             query?: {
@@ -8349,6 +8541,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-temp-windows": {
+        parameters: {
+            query?: {
+                child?: string;
+                /** @description Also windows that ended this many hours ago */
+                hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["List-temp-windowsResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-temp-window-end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Set-temp-window-endRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TempWindow"];
                 };
             };
             /** @description Error */

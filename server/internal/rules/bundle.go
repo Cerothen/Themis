@@ -71,6 +71,7 @@ type bundleChild struct {
 	CredentialHash string                  `json:"credential_hash,omitempty"`
 	Earning        *bundleEarning          `json:"earning"`
 	CustomGames    []games.BundleChildGame `json:"custom_games" doc:"Custom games in this child's earning mix (weight above 0)"`
+	TempWindows    []bundleTempWindow      `json:"temp_windows" doc:"Temporary windows that ended less than a day ago or later; while one runs it beats every schedule"`
 }
 
 type bundleChore struct {
@@ -213,12 +214,16 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		for i, ch := range chores {
 			bch[i] = bundleChore{ID: ch.ID, Name: ch.Name, Seconds: int(ch.Minutes * 60), Days: ch.Days}
 		}
+		temps, err := s.bundleTempWindows(ctx, c.ID)
+		if err != nil {
+			return nil, err
+		}
 		earn, err := s.Earning(ctx, c.ID)
 		if err != nil {
 			return nil, err
 		}
 		bc := bundleChild{Chores: bch, ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, AlwaysBlocked: ab, BlockedDomains: cd.Blocked, AllowedDomains: cd.Allowed, AppLimits: bl, DayExceptions: bex, CredentialKind: c.CredentialKind, Avatar: c.Avatar,
-			CredentialHash: creds[c.ID], Earning: toBundleEarning(c.Grade, earn)}
+			CredentialHash: creds[c.ID], Earning: toBundleEarning(c.Grade, earn), TempWindows: temps}
 		for _, sc := range schedules {
 			if !slices.Contains(sc.ChildIDs, c.ID) {
 				continue
@@ -242,7 +247,13 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		for i, c := range b.Children {
 			ids[i] = c.ID
 		}
-		pkgs, per, err := s.Games.Bundle(ctx, ids)
+		mix := map[string]map[string]int{}
+		for _, c := range b.Children {
+			if c.Earning != nil {
+				mix[c.ID] = c.Earning.QuestionTypes
+			}
+		}
+		pkgs, per, err := s.Games.Bundle(ctx, ids, func(child, game string) int { return mix[child][CustomPrefix+game] })
 		if err != nil {
 			return nil, err
 		}

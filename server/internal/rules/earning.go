@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"slices"
+	"strings"
 )
 
 // QuestionTypes are the generators the device has (agents/android/domain questions).
@@ -13,7 +14,7 @@ var QuestionTypes = []string{"arithmetic", "missing_number", "patterns", "fracti
 
 // QuestionWeight is how often one question type comes up relative to the others.
 type QuestionWeight struct {
-	Type   string `json:"type" enum:"arithmetic,missing_number,patterns,fractions,word_problems,spelling,measurement,shapes,matching,word_search,balance,coding,money,symmetry,word_forge,rotation,map_grid,cannon,potion,timing,logic,bolts,sentences,lab,tracing,data_bars,food_chain,circuit,tangram"`
+	Type   string `json:"type" minLength:"1" maxLength:"80" doc:"A built-in question type (see QuestionTypes in GET /api/v1/game-grades) or custom: + an uploaded custom game's id"`
 	Weight int    `json:"weight" minimum:"1" maximum:"100"`
 }
 
@@ -79,7 +80,16 @@ func (s *Service) Earning(ctx context.Context, childID string) (*Earning, error)
 		}
 		e.QuestionTypes = append(e.QuestionTypes, q)
 	}
-	return &e, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	customs, err := s.customGames(ctx)
+	if err != nil {
+		return nil, err
+	}
+	e.QuestionTypes = keepKnownTypes(e.QuestionTypes, customs)
+	return &e, nil
 }
 
 // SetEarning replaces a child's settings.
@@ -87,7 +97,7 @@ func (s *Service) SetEarning(ctx context.Context, childID string, e *Earning) er
 	if _, err := s.Child(ctx, childID); err != nil {
 		return err
 	}
-	if err := checkEarning(e); err != nil {
+	if err := s.checkEarning(ctx, e); err != nil {
 		return err
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
@@ -118,13 +128,21 @@ func (s *Service) SetEarning(ctx context.Context, childID string, e *Earning) er
 	return s.bump(ctx)
 }
 
-func checkEarning(e *Earning) error {
+func (s *Service) checkEarning(ctx context.Context, e *Earning) error {
 	if len(e.QuestionTypes) == 0 {
 		return invalid("choose at least one question type")
 	}
+	customs, err := s.customGames(ctx)
+	if err != nil {
+		return err
+	}
 	seen := map[string]bool{}
 	for _, q := range e.QuestionTypes {
-		if !slices.Contains(QuestionTypes, q.Type) {
+		if id, ok := strings.CutPrefix(q.Type, CustomPrefix); ok {
+			if !slices.ContainsFunc(customs, func(c customGameInfo) bool { return c.id == id }) {
+				return invalid("unknown custom game %q", id)
+			}
+		} else if !slices.Contains(QuestionTypes, q.Type) {
 			return invalid("unknown question type %q", q.Type)
 		}
 		if seen[q.Type] {

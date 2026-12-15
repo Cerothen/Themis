@@ -195,7 +195,7 @@ Uploaded custom games are listed below the built-in games, each with a Built-in 
 
 ## Game marker and game lab
 
-Every game shows a small marker in the bottom-left corner: game name, version for custom games, grade and seed, so a puzzle can be reported and replayed. Debug builds add **Game lab (debug)** on the app's main screen. It lists every built-in game and every installed custom game, and starts any of them at a chosen grade with a typed seed (blank for random). Nothing played in the lab earns time or is logged. In the lab a red ✕ in the top-right corner closes the game.
+Every game shows a small marker in the bottom-left corner: game name, version for custom games, grade and seed, so a puzzle can be reported and replayed. Debug builds add **Game lab (debug)** on the app's main screen. It lists every built-in game and every uploaded custom game (greyed out until the tablet has downloaded it), and starts any of them at a chosen grade with a typed seed (blank for random). Nothing played in the lab earns time or is logged. In the lab a red ✕ in the top-right corner closes the game.
 
 ## Calculator
 

@@ -1,5 +1,6 @@
-import { Alert, Button, Checkbox, Group, NumberInput, SegmentedControl, Slider, Stack, Switch, Table, Text } from '@mantine/core';
+import { Alert, Badge, Button, Checkbox, Group, NumberInput, SegmentedControl, Slider, Stack, Switch, Table, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api, unwrap, type Schemas } from '../../api/client';
 import { fail } from './shared';
@@ -122,6 +123,11 @@ export const TYPES: { type: QType; label: string; hint: string }[] = [
 export function EarningEditor({ childId, grade }: { childId?: string; grade?: string }) {
   const [e, setE] = useState<Earning | null>(null);
   const [saving, setSaving] = useState(false);
+  const customs = useQuery({ queryKey: ['custom-games'], queryFn: () => unwrap(api.GET('/api/v1/custom-games')) }).data?.items ?? [];
+  const rows = [
+    ...TYPES.map((t) => ({ ...t, custom: false })),
+    ...customs.map((g) => ({ type: 'custom:' + g.id, label: g.name || g.id, hint: 'Uploaded custom game (Children › Custom games)', custom: true })),
+  ];
   useEffect(() => {
     setE(null);
     unwrap(childId ? api.GET('/api/v1/children/{id}/earning', { params: { path: { id: childId } } }) : api.GET('/api/v1/everyone/earning'))
@@ -251,13 +257,18 @@ export function EarningEditor({ childId, grade }: { childId?: string; grade?: st
       </Text>
       <Table verticalSpacing={6}>
         <Table.Tbody>
-          {TYPES.map((t) => (
+          {rows.map((t) => (
             <Table.Tr key={t.type}>
               <Table.Td w={36}>
                 <Checkbox checked={weight(t.type) > 0} onChange={(ev) => setWeight(t.type, ev.currentTarget.checked ? 1 : 0)} aria-label={t.label} />
               </Table.Td>
               <Table.Td>
-                <Text size="sm">{t.label}</Text>
+                <Group gap={6}>
+                  <Text size="sm">{t.label}</Text>
+                  <Badge size="xs" variant="light" color={t.custom ? 'grape' : 'gray'}>
+                    {t.custom ? 'Custom' : 'Built-in'}
+                  </Badge>
+                </Group>
                 <Text size="xs" c="dimmed">
                   {t.hint}
                 </Text>

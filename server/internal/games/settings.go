@@ -11,7 +11,7 @@ import (
 // ChildGame is one child's settings for one custom game.
 type ChildGame struct {
 	GameID              string         `json:"gameId"`
-	Weight              int            `json:"weight" minimum:"0" maximum:"10" doc:"Share in the child's earning mix; 0 turns it off"`
+	Weight              int            `json:"weight" minimum:"0" maximum:"10" doc:"Deprecated and ignored: how often a custom game comes up is set in the child's earning question mix (custom: + game id), like every other game"`
 	MinSecondsPerPuzzle int            `json:"minSecondsPerPuzzle" minimum:"3" maximum:"600" doc:"Puzzles solved faster than this after loading earn nothing"`
 	Settings            map[string]any `json:"settings" doc:"The game's own settings (manifest settingsSchema), defaults filled in"`
 }
@@ -110,11 +110,12 @@ type BundleChildGame struct {
 	Settings   map[string]any `json:"settings"`
 }
 
-// Bundle returns the newest version of every game used by one of childIDs, and each child's settings.
-func (s *Store) Bundle(ctx context.Context, childIDs []string) ([]BundlePackage, map[string][]BundleChildGame, error) {
+// Bundle returns the newest version of every stored game (so tablets can offer each one, also in
+// the game lab) and, per child, the games in their earning mix: weight(child, game) is the
+// game's weight in the child's question mix (0 leaves it out); settings come from child_custom_game.
+func (s *Store) Bundle(ctx context.Context, childIDs []string, weight func(childID, gameID string) int) ([]BundlePackage, map[string][]BundleChildGame, error) {
 	pkgs := []BundlePackage{}
 	per := map[string][]BundleChildGame{}
-	used := map[string]bool{}
 	for _, id := range childIDs {
 		list, err := s.ChildGames(ctx, id)
 		if err != nil {
@@ -122,17 +123,17 @@ func (s *Store) Bundle(ctx context.Context, childIDs []string) ([]BundlePackage,
 		}
 		per[id] = []BundleChildGame{}
 		for _, c := range list {
-			if c.Weight > 0 {
-				per[id] = append(per[id], BundleChildGame{c.GameID, c.Weight, c.MinSecondsPerPuzzle, c.Settings})
-				used[c.GameID] = true
+			if w := weight(id, c.GameID); w > 0 {
+				per[id] = append(per[id], BundleChildGame{c.GameID, w, c.MinSecondsPerPuzzle, c.Settings})
 			}
 		}
 	}
-	for id := range used {
-		v, err := s.Latest(ctx, id)
-		if err != nil {
-			return nil, nil, err
-		}
+	all, err := s.List(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, g := range all {
+		v := g.Versions[0]
 		pkgs = append(pkgs, BundlePackage{v.GameID, v.Version, v.PackageHash, v.Manifest.Name, v.Manifest.SupportedGrades, v.Manifest.TTSPolicy, v.Manifest.ViewportPolicy})
 	}
 	sortPkgs(pkgs)

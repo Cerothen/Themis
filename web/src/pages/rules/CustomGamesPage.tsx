@@ -1,4 +1,4 @@
-import { Badge, Button, FileButton, Group, Modal, NumberInput, Select, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core';
+import { Badge, Button, FileButton, Group, Modal, Select, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -38,7 +38,14 @@ function TryModal({ v, onClose }: { v: Version | null; onClose: () => void }) {
     <Modal opened onClose={onClose} title={`${v.manifest.name} ${v.version}`} size="xl">
       <Stack>
         <Group align="end">
-          <Select label="Grade" data={v.manifest.supportedGrades ?? []} value={grade} onChange={(g) => g && setGrade(g)} allowDeselect={false} w={100} />
+          <Select
+            label="Grade"
+            data={v.manifest.supportedGrades ?? []}
+            value={grade}
+            onChange={(g) => g && setGrade(g)}
+            allowDeselect={false}
+            w={100}
+          />
           <TextInput label="Seed" value={seed} onChange={(e) => setSeed(e.currentTarget.value.replace(/\D/g, '').slice(0, 20))} w={220} />
           <Button variant="default" onClick={() => setSeed(randomSeed())}>
             New seed
@@ -180,7 +187,7 @@ export function CustomGamePackages() {
   );
 }
 
-/** A child's weight, rate limit and settings per custom game. */
+/** A child's rate limit and settings per custom game (how often it comes up is in the earning mix). */
 export function CustomGameChildSettings() {
   const qc = useQueryClient();
   const admin = useMe().data?.role === 'admin';
@@ -228,18 +235,11 @@ export function CustomGameChildSettings() {
               <Text fw={600} miw={200}>
                 {g.name}
               </Text>
-              <NumberInput
-                label="Weight in the earning mix"
-                description="0 turns it off"
-                min={0}
-                max={10}
-                w={200}
-                disabled={!admin}
-                value={c.weight}
-                onChange={(n) => update(i, { weight: typeof n === 'number' ? n : 0 })}
-              />
+              <Text size="xs" c="dimmed">
+                How often it comes up is set in the child's Earning question mix, like every other game.
+              </Text>
             </Group>
-            {c.weight > 0 && (
+            {
               <DynamicGameSettingsForm
                 schema={g.versions?.[0]?.manifest.settingsSchema ?? []}
                 value={c.settings ?? {}}
@@ -248,7 +248,7 @@ export function CustomGameChildSettings() {
                 onMinSeconds={(n) => update(i, { minSecondsPerPuzzle: n })}
                 disabled={!admin}
               />
-            )}
+            }
           </Stack>
         );
       })}

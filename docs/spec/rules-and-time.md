@@ -17,6 +17,12 @@ When windows overlap, the one with the higher schedule priority wins; on a tie t
 
 A date range, for every child or one child, can run another weekday's windows (a school holiday that runs like a Saturday), or have no limit or no access all day. On a no-limit or no-access day a whole-day occurrence (00:00 to 24:00) outranks every schedule; otherwise the child's schedules are evaluated as if it were the chosen weekday. When ranges overlap the last in the bundle wins, and the server lists every child's before the child's own. Managed under Children › Schedules.
 
+## Temporary override window
+
+A guardian can start a window for one child that begins now and lasts 1 minute to 7 days, with one of the modes (`unlimited`, `fixed` with a limit, `flexible`, `no_access`) or `pause` (all restrictions off). It outranks every schedule and exception day. Starting one ends the child's running window; a guardian can end it now or move its end (`PATCH /temp-windows/{id}` with `endsAt`). The bundle carries per child `temp_windows` (those that ended in the last 24 hours or later, times in epoch ms). Time used counts against `override-<id>`.
+
+The tablet's admin menu can start one too, offline included: the tablet applies it at once and uploads it with its events (`temp_windows`); the server keeps its id and sends approvers a Web Push saying it started and how long is left.
+
 ## Time zone
 
 Windows are evaluated in the device's current time zone, so a trip or DST change keeps "4 to 8 PM" meaning local 4 to 8 PM. Where Device Owner allows, the device forces automatic time and time zone so the child can't change them.
@@ -36,7 +42,7 @@ A guardian can add or take away minutes (`adjust_time`): inside a time-limited w
 
 ## Rules bundle
 
-The device enforces from a JSON rules bundle the server sends on change: `revision`, global `always_allowed` and `always_blocked`, `app_groups`, and per child `schedules` (with `windows`), `always_allowed`, `always_blocked`, `app_limits`, `day_exceptions`, `blocked_domains`, `allowed_domains` and `earning`, plus the device's `network` (`dns_filter`, `lockdown`), plus the device's `override_pin_hash` (PBKDF2, `PinHash.encode` format), `default_child_id` and `login_mode`. The server sends `rules.changed` over the device WebSocket after every change; the device then fetches `GET /rules?since=<revision>`. Field names match the tables in data-model.md. The engine is `agents/android/domain` (`ScheduleEvaluator`, `TimeAccount`, `Policy`, `UsageMeter`, `PinGuard`); the server will reuse the same rules for reconciliation.
+The device enforces from a JSON rules bundle the server sends on change: `revision`, global `always_allowed` and `always_blocked`, `app_groups`, and per child `schedules` (with `windows`), `always_allowed`, `always_blocked`, `app_limits`, `day_exceptions`, `temp_windows`, `blocked_domains`, `allowed_domains` and `earning`, plus the device's `network` (`dns_filter`, `lockdown`), plus the device's `override_pin_hash` (PBKDF2, `PinHash.encode` format), `default_child_id` and `login_mode`. The server sends `rules.changed` over the device WebSocket after every change; the device then fetches `GET /rules?since=<revision>`. Field names match the tables in data-model.md. The engine is `agents/android/domain` (`ScheduleEvaluator`, `TimeAccount`, `Policy`, `UsageMeter`, `PinGuard`); the server will reuse the same rules for reconciliation.
 
 When a flexible window with `allow_bank` ends and the child's config is bankable, the smaller of earned and unused time moves to the bank (`banked`). Override PIN entry locks for 30 s after every fifth wrong try, doubling each round up to 1 h.
 

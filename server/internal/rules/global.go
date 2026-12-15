@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
 )
 
 // Settings for everyone, which a child (earning, app limits) or a device (network) can override.
@@ -37,10 +39,22 @@ func (s *Service) setGlobal(ctx context.Context, kind string, v any) error {
 // GlobalEarning is how every child earns unless the child has their own settings.
 func (s *Service) GlobalEarning(ctx context.Context) (*Earning, error) {
 	e := DefaultEarning()
-	if ok, err := s.getGlobal(ctx, "earning", &e); err != nil || !ok {
-		return &e, err
+	ok, err := s.getGlobal(ctx, "earning", &e)
+	if err != nil {
+		return nil, err
 	}
-	e.QuestionTypes = keepKnownTypes(e.QuestionTypes)
+	customs, err := s.customGames(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		// Nothing saved: every game, built-in and custom, equally often.
+		for _, c := range customs {
+			e.QuestionTypes = append(e.QuestionTypes, QuestionWeight{CustomPrefix + c.id, 1})
+		}
+		return &e, nil
+	}
+	e.QuestionTypes = keepKnownTypes(e.QuestionTypes, customs)
 	if len(e.QuestionTypes) == 0 {
 		e.QuestionTypes = DefaultEarning().QuestionTypes
 	}
@@ -50,7 +64,7 @@ func (s *Service) GlobalEarning(ctx context.Context) (*Earning, error) {
 
 // SetGlobalEarning replaces everyone's earning settings.
 func (s *Service) SetGlobalEarning(ctx context.Context, e *Earning) error {
-	if err := checkEarning(e); err != nil {
+	if err := s.checkEarning(ctx, e); err != nil {
 		return err
 	}
 	e.Inherited = false
@@ -79,14 +93,16 @@ func (s *Service) ClearEarning(ctx context.Context, childID string) error {
 	return s.bump(ctx)
 }
 
-func keepKnownTypes(list []QuestionWeight) []QuestionWeight {
+// keepKnownTypes drops built-in types this server no longer has and custom games since deleted.
+func keepKnownTypes(list []QuestionWeight, customs []customGameInfo) []QuestionWeight {
 	out := []QuestionWeight{}
 	for _, q := range list {
-		for _, t := range QuestionTypes {
-			if q.Type == t {
+		if id, ok := strings.CutPrefix(q.Type, CustomPrefix); ok {
+			if slices.ContainsFunc(customs, func(c customGameInfo) bool { return c.id == id }) {
 				out = append(out, q)
-				break
 			}
+		} else if slices.Contains(QuestionTypes, q.Type) {
+			out = append(out, q)
 		}
 	}
 	return out

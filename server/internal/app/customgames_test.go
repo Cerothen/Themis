@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -170,6 +171,30 @@ func TestCustomGames(t *testing.T) {
 	if len(childGames) != 1 || childGames[0].(map[string]any)["min_seconds"] != 12.0 {
 		t.Fatalf("bundle child games: %v", childGames)
 	}
+	// Custom games sit in the earning question mix like built-in games: in by default, out when
+	// the mix leaves them out, and the mix weight is what the tablet gets.
+	if _, e := do(t, admin, "GET", srv.URL+"/api/v1/children/"+kidID+"/earning", nil, nil); !strings.Contains(fmt.Sprint(e["questionTypes"]), "custom:pirate-fractions") {
+		t.Fatalf("default mix lacks the custom game: %v", e["questionTypes"])
+	}
+	mix := map[string]any{"minutesPerCorrect": 1, "maxMinutesPerBlock": 30, "skipsPerWindow": 3, "skipWindowMinutes": 60, "minSecondsPerQuestion": 3, "bankable": false,
+		"questionTypes": []map[string]any{{"type": "arithmetic", "weight": 1}, {"type": "custom:pirate-fractions", "weight": 7}}}
+	if code, e := do(t, admin, "PUT", srv.URL+"/api/v1/children/"+kidID+"/earning", mix, nil); code != 200 {
+		t.Fatalf("mix with custom game: %d %v", code, e)
+	}
+	_, bundle = do(t, client(t), "GET", srv.URL+"/api/device/v1/rules", nil, bearer)
+	for _, c := range bundle["children"].([]any) {
+		if c.(map[string]any)["id"] == kidID {
+			childGames, _ = c.(map[string]any)["custom_games"].([]any)
+		}
+	}
+	if len(childGames) != 1 || childGames[0].(map[string]any)["weight"] != 7.0 {
+		t.Fatalf("mix weight in bundle: %v", childGames)
+	}
+	mix["questionTypes"] = []map[string]any{{"type": "custom:nope", "weight": 1}}
+	if code, _ := do(t, admin, "PUT", srv.URL+"/api/v1/children/"+kidID+"/earning", mix, nil); code != 422 {
+		t.Fatalf("unknown custom game in mix: %d", code)
+	}
+
 	code, pkg, _ := raw(t, client(t), "GET", srv.URL+"/api/device/v1/custom-games/pirate-fractions/versions/1.0.0/package", "", nil, bearer)
 	if code != 200 || !bytes.Equal(pkg, good) {
 		t.Fatalf("download: %d %d bytes", code, len(pkg))

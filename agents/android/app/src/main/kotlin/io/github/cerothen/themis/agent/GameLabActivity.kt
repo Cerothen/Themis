@@ -60,7 +60,8 @@ class GameLabActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (!BuildConfig.DEBUG) { finish(); return }
         val app = AgentApp.from(this)
-        val customs = app.store.rules?.customGames.orEmpty().filter { CustomGameFiles.ready(this, it) }
+        // Every uploaded custom game is in the bundle; ones still downloading are listed but greyed.
+        val customs = app.store.rules?.customGames.orEmpty()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
@@ -89,8 +90,10 @@ class GameLabActivity : ComponentActivity() {
                                 Text(GameNames.of(t) + "  ($t)", fontSize = 18.sp, modifier = Modifier.fillMaxWidth().clickable { start(t) }.padding(vertical = 12.dp))
                             }
                             items(customs) { p ->
-                                Text("${p.name} ${p.version}  (custom)", fontSize = 18.sp,
-                                    modifier = Modifier.fillMaxWidth().clickable { start(EarningActivity.CUSTOM_PREFIX + p.gameId) }.padding(vertical = 12.dp))
+                                val ready = CustomGameFiles.ready(this@GameLabActivity, p)
+                                Text("${p.name} ${p.version}  (custom${if (ready) "" else ", still downloading: sync and reopen"})", fontSize = 18.sp,
+                                    color = if (ready) androidx.compose.ui.graphics.Color.Unspecified else androidx.compose.ui.graphics.Color.Gray,
+                                    modifier = Modifier.fillMaxWidth().clickable(enabled = ready) { start(EarningActivity.CUSTOM_PREFIX + p.gameId) }.padding(vertical = 12.dp))
                             }
                         }
                     }
