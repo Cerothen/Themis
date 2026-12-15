@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
-private enum class Screen { SETUP, STATUS, PIN, ADMIN }
+private enum class Screen { SETUP, STATUS, PIN, ADMIN, LICENSES }
 
 /** Setup before enrollment; afterwards a status page, the override PIN pad and admin mode. */
 class MainActivity : ComponentActivity() {
@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
                             Screen.STATUS -> Status()
                             Screen.PIN -> PinPad()
                             Screen.ADMIN -> Admin()
+                            Screen.LICENSES -> LicensesPage()
                         }
                     }
                 }
@@ -110,6 +111,7 @@ class MainActivity : ComponentActivity() {
                 busy = false
             }
         }) { Text(if (busy) "Connecting…" else "Connect") }
+        TextButton(onClick = { screen = Screen.LICENSES }) { Text("Open-source licenses") }
     }
 
     private suspend fun enroll(url: String, token: String, ca: String?): String? {
@@ -149,6 +151,18 @@ class MainActivity : ComponentActivity() {
             },
         )
         OutlinedButton(onClick = { message = null; screen = Screen.PIN }) { Text("Enter override PIN") }
+        TextButton(onClick = { screen = Screen.LICENSES }) { Text("Open-source licenses") }
+    }
+
+    @Composable
+    private fun LicensesPage() {
+        Text("Open-source licenses", style = MaterialTheme.typography.headlineSmall)
+        Licenses.entries.forEach { e ->
+            Text(e.name, style = MaterialTheme.typography.titleSmall)
+            Text(e.license, style = MaterialTheme.typography.bodySmall)
+            Text(e.source, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+        }
+        TextButton(onClick = { screen = if (app.store.enrolled) Screen.STATUS else Screen.SETUP }) { Text("Back") }
     }
 
     /** Admin mode is open while there are no rules yet (nothing to protect), otherwise PIN-gated. */

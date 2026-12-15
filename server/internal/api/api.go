@@ -14,6 +14,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/hub"
+	"github.com/Cerothen/themis/server/internal/rules"
 	"github.com/Cerothen/themis/server/internal/version"
 )
 
@@ -29,6 +30,7 @@ type Deps struct {
 	DataDir       string
 	Devices       *devices.Service
 	Hub           *hub.Hub
+	Rules         *rules.Service
 }
 
 // Server holds the handlers.
@@ -57,6 +59,7 @@ func New(r chi.Router, d Deps) huma.API {
 	s.registerDevices(a)
 	s.registerDeviceAPI(a)
 	s.registerDownloads(a)
+	s.registerRules(a)
 	return a
 }
 

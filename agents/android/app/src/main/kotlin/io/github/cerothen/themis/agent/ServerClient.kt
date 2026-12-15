@@ -1,6 +1,7 @@
 package io.github.cerothen.themis.agent
 
 import android.os.Build
+import io.github.cerothen.themis.domain.LedgerEntry
 import io.github.cerothen.themis.domain.RulesBundle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -150,6 +151,14 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         if (text.isBlank()) null else RulesBundle.fromJson(text)
     } catch (e: HttpException) {
         if (e.code == 304 || e.code == 404) null else throw e
+    }
+
+    @Serializable
+    private data class Events(val ledger: List<LedgerEntry>)
+
+    /** Uploads ledger entries; the server ignores ones it already has (same device_seq). */
+    suspend fun uploadLedger(entries: List<LedgerEntry>) {
+        call("POST", "/events", json.encodeToString(Events.serializer(), Events(entries)), auth = true)
     }
 
     suspend fun openSocket(listener: WebSocketListener): WebSocket = withContext(Dispatchers.IO) {

@@ -106,6 +106,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload ledger entries
+         * @description Entries already received (same device_seq) are ignored, so a device can resend after a failure.
+         */
+        post: operations["device-events"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rules bundle for this device
+         * @description Returns 304 with no body when `since` equals the current revision.
+         */
+        get: operations["device-rules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/always-allowed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apps never blocked or counted for any child */
+        get: operations["get-always-allowed"];
+        /** Replace the apps allowed for every child */
+        put: operations["set-always-allowed"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List app groups */
+        get: operations["list-app-groups"];
+        put?: never;
+        /** Add an app group */
+        post: operations["create-app-group"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace an app group */
+        put: operations["update-app-group"];
+        post?: never;
+        /** Remove an app group not used by any schedule */
+        delete: operations["delete-app-group"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -191,6 +285,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List children */
+        get: operations["list-children"];
+        put?: never;
+        /** Add a child */
+        post: operations["create-child"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/children/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One child */
+        get: operations["get-child"];
+        /** Replace a child's details */
+        put: operations["update-child"];
+        post?: never;
+        /** Remove a child and their schedules */
+        delete: operations["delete-child"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/children/{id}/always-allowed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apps never blocked or counted for one child */
+        get: operations["get-child-always-allowed"];
+        /** Replace one child's always-allowed apps */
+        put: operations["set-child-always-allowed"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/children/{id}/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A child's schedules */
+        get: operations["list-schedules"];
+        put?: never;
+        /** Add a schedule for a child */
+        post: operations["create-schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices": {
         parameters: {
             query?: never;
@@ -230,6 +397,24 @@ export interface paths {
         patch: operations["update-device"];
         trace?: never;
     };
+    "/api/v1/devices/{id}/assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which children use a device */
+        get: operations["get-device-assignment"];
+        /** Set which children use a device */
+        put: operations["set-device-assignment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{id}/commands": {
         parameters: {
             query?: never;
@@ -245,6 +430,40 @@ export interface paths {
          * @description Delivered at once if the device is connected, otherwise at its next check-in.
          */
         post: operations["create-device-command"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show a device's override PIN (audited) */
+        get: operations["get-device-pin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{id}/pin/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set a new random override PIN */
+        post: operations["rotate-device-pin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -357,6 +576,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One schedule */
+        get: operations["get-schedule"];
+        /** Replace a schedule and its windows */
+        put: operations["update-schedule"];
+        post?: never;
+        /** Remove a schedule */
+        delete: operations["delete-schedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/capabilities": {
         parameters: {
             query?: never;
@@ -446,6 +684,80 @@ export interface components {
         Android: {
             mechanisms: components["schemas"]["Mechanism"][] | null;
         };
+        AppGroup: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/AppGroup.json
+             */
+            readonly $schema?: string;
+            childId?: string;
+            id: string;
+            name: string;
+            packages: string[] | null;
+        };
+        Assignment: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Assignment.json
+             */
+            readonly $schema?: string;
+            /** @description Children who may use the device; empty means every child */
+            childIds: string[] | null;
+            defaultChildId?: string;
+            /** @enum {string} */
+            loginMode: "default_child" | "ask";
+        };
+        Bundle: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Bundle.json
+             */
+            readonly $schema?: string;
+            always_allowed: string[] | null;
+            app_groups: components["schemas"]["BundleGroup"][] | null;
+            children: components["schemas"]["BundleChild"][] | null;
+            default_child_id?: string;
+            login_mode: string;
+            override_pin_hash: string;
+            /** Format: int64 */
+            revision: number;
+        };
+        BundleChild: {
+            always_allowed: string[] | null;
+            id: string;
+            name: string;
+            schedules: components["schemas"]["BundleSchedule"][] | null;
+        };
+        BundleGroup: {
+            id: string;
+            name: string;
+            packages: string[] | null;
+        };
+        BundleSchedule: {
+            enabled: boolean;
+            id: string;
+            name: string;
+            /** Format: int64 */
+            priority: number;
+            windows: components["schemas"]["BundleWindow"][] | null;
+        };
+        BundleWindow: {
+            allow_bank: boolean;
+            allow_earning: boolean;
+            /** Format: int64 */
+            days: number;
+            end: string;
+            group_id?: string;
+            /** Format: int64 */
+            limit_minutes: number;
+            lock_status_bar: boolean;
+            mode: string;
+            scope: string;
+            start: string;
+        };
         Capability: {
             available: boolean;
             feature: string;
@@ -490,6 +802,60 @@ export interface components {
             pendingCommands: number;
             /** Format: date-time */
             serverTime: string;
+        };
+        Child: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Child.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            birthYear?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /**
+             * @description School grade, used by the earning questions
+             * @enum {string}
+             */
+            grade: "" | "JK" | "SK" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
+            id: string;
+            name: string;
+        };
+        ChildInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ChildInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            birthYear?: number;
+            /** @enum {string} */
+            grade?: "" | "JK" | "SK" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
+            name: string;
+        };
+        ChildListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ChildListOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Child"][] | null;
+        };
+        ChildUpdateInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ChildUpdateInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            birthYear?: number;
+            /** @enum {string} */
+            grade?: "" | "JK" | "SK" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
+            name: string;
         };
         Command: {
             /**
@@ -560,6 +926,25 @@ export interface components {
             /** Format: int64 */
             sdk: number;
             timezone: string;
+        };
+        "Device-eventsRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-eventsRequest.json
+             */
+            readonly $schema?: string;
+            ledger: components["schemas"]["LedgerEntry"][] | null;
+        };
+        "Device-eventsResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-eventsResponse.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            accepted: number;
         };
         DeviceListOutputBody: {
             /**
@@ -701,6 +1086,27 @@ export interface components {
             verify?: boolean;
             windows?: components["schemas"]["PlatformSupport"];
         };
+        GroupBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/GroupBody.json
+             */
+            readonly $schema?: string;
+            /** @description Empty for a group shared by every child */
+            childId?: string;
+            name: string;
+            packages: string[] | null;
+        };
+        GroupListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/GroupListOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["AppGroup"][] | null;
+        };
         Guardian: {
             /**
              * Format: uri
@@ -761,6 +1167,21 @@ export interface components {
             /** @enum {string} */
             role?: "admin" | "approver" | "viewer" | "none";
         };
+        LedgerEntry: {
+            child_id: string;
+            /** @description Ignored; the authenticated device is used */
+            device_id?: string;
+            /** Format: int64 */
+            device_seq: number;
+            /** @enum {string} */
+            kind: "used" | "earned" | "banked" | "bank_spent" | "granted" | "expired";
+            /** Format: date-time */
+            occurred_at: string;
+            /** @description Occurrence ref <schedule_id>/<window_index>/<start_date> */
+            ref?: string;
+            /** Format: int64 */
+            seconds: number;
+        };
         LoginInputBody: {
             /**
              * Format: uri
@@ -811,6 +1232,15 @@ export interface components {
             notes?: string;
             tier: string;
         };
+        PackagesBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/PackagesBody.json
+             */
+            readonly $schema?: string;
+            packages: string[] | null;
+        };
         PendingCommandsOutputBody: {
             /**
              * Format: uri
@@ -819,6 +1249,17 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["Command"][] | null;
+        };
+        PinOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/PinOutputBody.json
+             */
+            readonly $schema?: string;
+            pin: string;
+            /** Format: date-time */
+            rotatedAt: string;
         };
         Platform: {
             /** Format: int64 */
@@ -850,6 +1291,47 @@ export interface components {
             url: string;
             /** Format: int64 */
             v: number;
+        };
+        Schedule: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Schedule.json
+             */
+            readonly $schema?: string;
+            childId: string;
+            enabled: boolean;
+            id: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Higher wins where windows overlap
+             */
+            priority: number;
+            windows: components["schemas"]["Window"][] | null;
+        };
+        ScheduleBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ScheduleBody.json
+             */
+            readonly $schema?: string;
+            /** @description Default true */
+            enabled?: boolean;
+            name: string;
+            /** Format: int64 */
+            priority?: number;
+            windows: components["schemas"]["Window"][] | null;
+        };
+        ScheduleListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ScheduleListOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Schedule"][] | null;
         };
         SetupInputBody: {
             /**
@@ -956,6 +1438,31 @@ export interface components {
              */
             server: string;
             tls: components["schemas"]["TLSStruct"];
+        };
+        Window: {
+            allowBank?: boolean;
+            allowEarning?: boolean;
+            /**
+             * Format: int64
+             * @description Bit mask of start days: 1 = Monday ... 64 = Sunday
+             */
+            days: number;
+            /** @description Local time HH:MM; at or before start runs past midnight */
+            end: string;
+            groupId?: string;
+            /** Format: int64 */
+            limitMinutes?: number;
+            /** @description No access windows only: lock the status bar and Quick Settings */
+            lockStatusBar?: boolean;
+            /** @enum {string} */
+            mode: "unlimited" | "fixed" | "flexible" | "no_access";
+            /**
+             * @description Whether the limit counts all apps or one app group
+             * @enum {string}
+             */
+            scope?: "device" | "group";
+            /** @description Local time HH:MM */
+            start: string;
         };
     };
     responses: never;
@@ -1162,6 +1669,259 @@ export interface operations {
             };
         };
     };
+    "device-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-eventsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device-eventsResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-rules": {
+        parameters: {
+            query?: {
+                /** @description Revision the device already holds */
+                since?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-always-allowed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackagesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-always-allowed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackagesBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackagesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-app-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-app-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppGroup"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-app-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppGroup"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-app-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -1310,6 +2070,295 @@ export interface operations {
             };
         };
     };
+    "list-children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-child": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChildInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Child"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-child": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Child"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-child": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChildUpdateInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Child"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-child": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-child-always-allowed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackagesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-child-always-allowed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackagesBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackagesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-devices": {
         parameters: {
             query?: never;
@@ -1434,6 +2483,72 @@ export interface operations {
             };
         };
     };
+    "get-device-assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-device-assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Assignment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-device-commands": {
         parameters: {
             query?: never;
@@ -1487,6 +2602,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Command"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-device-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "rotate-device-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinOutputBody"];
                 };
             };
             /** @description Error */
@@ -1711,6 +2888,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Me"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

@@ -38,6 +38,10 @@ class Store(private val context: Context) {
     var pinFailures: Int
         get() = prefs.getInt("pinFailures", 0)
         set(v) = prefs.edit { putInt("pinFailures", v) }
+    /** Highest ledger device_seq the server has accepted. */
+    var uploadedSeq: Long
+        get() = prefs.getLong("uploadedSeq", 0)
+        set(v) = prefs.edit { putLong("uploadedSeq", v) }
     var nextSeq: Long
         get() = prefs.getLong("seq", 1)
         set(v) = prefs.edit { putLong("seq", v) }

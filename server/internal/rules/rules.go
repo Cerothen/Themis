@@ -1,0 +1,548 @@
+// Package rules stores children, schedules, app groups, device assignments and override PINs,
+// and builds the rules bundle a device enforces offline (docs/spec/rules-and-time.md).
+//
+// The bundle uses snake_case field names, matching the data model and the Android domain
+// module; the guardian API uses camelCase like the rest of /api/v1.
+package rules
+
+import (
+	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/pbkdf2"
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/big"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/Cerothen/themis/server/internal/ids"
+)
+
+// Errors returned to callers.
+var (
+	ErrNotFound = errors.New("not found")
+	ErrInvalid  = errors.New("invalid")
+)
+
+func invalid(format string, a ...any) error { return fmt.Errorf("%w: "+format, append([]any{ErrInvalid}, a...)...) }
+
+// Child is a person whose time is limited.
+type Child struct {
+	ID        string `json:"id"`
+	Name      string `json:"name" minLength:"1" maxLength:"100"`
+	Grade     string `json:"grade" enum:",JK,SK,1,2,3,4,5,6,7,8" doc:"School grade, used by the earning questions"`
+	BirthYear *int   `json:"birthYear,omitempty"`
+	CreatedAt string `json:"createdAt,omitempty" format:"date-time"`
+}
+
+// Window is one recurring time window of a schedule.
+type Window struct {
+	Days          int    `json:"days" minimum:"0" maximum:"127" doc:"Bit mask of start days: 1 = Monday ... 64 = Sunday"`
+	Start         string `json:"start" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$" doc:"Local time HH:MM"`
+	End           string `json:"end" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$" doc:"Local time HH:MM; at or before start runs past midnight"`
+	Mode          string `json:"mode" enum:"unlimited,fixed,flexible,no_access"`
+	LimitMinutes  int    `json:"limitMinutes,omitempty" minimum:"0" maximum:"1440"`
+	Scope         string `json:"scope,omitempty" enum:"device,group" doc:"Whether the limit counts all apps or one app group"`
+	GroupID       string `json:"groupId,omitempty"`
+	AllowEarning  bool   `json:"allowEarning,omitempty"`
+	AllowBank     bool   `json:"allowBank,omitempty"`
+	LockStatusBar bool   `json:"lockStatusBar,omitempty" doc:"No access windows only: lock the status bar and Quick Settings"`
+}
+
+// Schedule is a named set of windows for one child.
+type Schedule struct {
+	ID       string   `json:"id"`
+	ChildID  string   `json:"childId"`
+	Name     string   `json:"name" maxLength:"100"`
+	Priority int      `json:"priority" doc:"Higher wins where windows overlap"`
+	Enabled  bool     `json:"enabled"`
+	Windows  []Window `json:"windows"`
+}
+
+// AppGroup is a named list of packages, for one child or (ChildID empty) shared.
+type AppGroup struct {
+	ID       string   `json:"id"`
+	ChildID  string   `json:"childId,omitempty"`
+	Name     string   `json:"name" minLength:"1" maxLength:"100"`
+	Packages []string `json:"packages"`
+}
+
+// Assignment says which children use a device.
+type Assignment struct {
+	LoginMode      string   `json:"loginMode" enum:"default_child,ask"`
+	DefaultChildID string   `json:"defaultChildId,omitempty"`
+	ChildIDs       []string `json:"childIds" doc:"Children who may use the device; empty means every child"`
+}
+
+// Service is safe for concurrent use.
+type Service struct {
+	DB  *sql.DB
+	key []byte // AES-256 key for override PINs at rest
+	// Changed is called after every change that alters bundles.
+	Changed func()
+}
+
+// New loads (or creates) the PIN encryption key in dataDir/secret.key.
+func New(db *sql.DB, dataDir string) (*Service, error) {
+	path := filepath.Join(dataDir, "secret.key")
+	key, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		key = make([]byte, 32)
+		rand.Read(key)
+		err = os.WriteFile(path, key, 0o600)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("secret key: %w", err)
+	}
+	if len(key) != 32 {
+		return nil, fmt.Errorf("secret key %s must be 32 bytes", path)
+	}
+	return &Service{DB: db, key: key}, nil
+}
+
+func (s *Service) bump(ctx context.Context) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE rules_revision SET revision = revision + 1 WHERE id = 1`)
+	if err == nil && s.Changed != nil {
+		s.Changed()
+	}
+	return err
+}
+
+// Revision is the current rules revision.
+func (s *Service) Revision(ctx context.Context) (int64, error) {
+	var r int64
+	err := s.DB.QueryRowContext(ctx, `SELECT revision FROM rules_revision WHERE id = 1`).Scan(&r)
+	return r, err
+}
+
+func affected(res sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// --- Children ------------------------------------------------------------------------------
+
+func (s *Service) Children(ctx context.Context) ([]Child, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, grade, birth_year, created_at FROM child ORDER BY name, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Child{}
+	for rows.Next() {
+		var c Child
+		var by sql.NullInt64
+		if err := rows.Scan(&c.ID, &c.Name, &c.Grade, &by, &c.CreatedAt); err != nil {
+			return nil, err
+		}
+		if by.Valid {
+			v := int(by.Int64)
+			c.BirthYear = &v
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) Child(ctx context.Context, id string) (*Child, error) {
+	list, err := s.Children(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range list {
+		if c.ID == id {
+			return &c, nil
+		}
+	}
+	return nil, ErrNotFound
+}
+
+func (s *Service) SaveChild(ctx context.Context, c *Child) error {
+	if c.ID == "" {
+		c.ID = ids.New()
+		if _, err := s.DB.ExecContext(ctx, `INSERT INTO child (id, name, grade, birth_year) VALUES (?, ?, ?, ?)`, c.ID, c.Name, c.Grade, c.BirthYear); err != nil {
+			return err
+		}
+	} else if err := affected(s.DB.ExecContext(ctx, `UPDATE child SET name = ?, grade = ?, birth_year = ? WHERE id = ?`, c.Name, c.Grade, c.BirthYear, c.ID)); err != nil {
+		return err
+	}
+	return s.bump(ctx)
+}
+
+func (s *Service) DeleteChild(ctx context.Context, id string) error {
+	if err := affected(s.DB.ExecContext(ctx, `DELETE FROM child WHERE id = ?`, id)); err != nil {
+		return err
+	}
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM always_allowed WHERE child_id = ?`, id); err != nil {
+		return err
+	}
+	return s.bump(ctx)
+}
+
+// --- Schedules -----------------------------------------------------------------------------
+
+func validateWindows(ws []Window, groups map[string]bool) error {
+	for i, w := range ws {
+		if _, err := time.Parse("15:04", w.Start); err != nil {
+			return invalid("window %d: start %q", i, w.Start)
+		}
+		if _, err := time.Parse("15:04", w.End); err != nil {
+			return invalid("window %d: end %q", i, w.End)
+		}
+		if w.Days < 0 || w.Days > 127 {
+			return invalid("window %d: days out of range", i)
+		}
+		if !slices.Contains([]string{"unlimited", "fixed", "flexible", "no_access"}, w.Mode) {
+			return invalid("window %d: mode %q", i, w.Mode)
+		}
+		if w.Scope == "group" && !groups[w.GroupID] {
+			return invalid("window %d: unknown app group %q", i, w.GroupID)
+		}
+		if w.LockStatusBar && w.Mode != "no_access" {
+			return invalid("window %d: lockStatusBar applies to no_access windows only", i)
+		}
+	}
+	return nil
+}
+
+func (s *Service) groupIDs(ctx context.Context) (map[string]bool, error) {
+	gs, err := s.Groups(ctx)
+	if err != nil {
+		return nil, err
+	}
+	m := map[string]bool{}
+	for _, g := range gs {
+		m[g.ID] = true
+	}
+	return m, nil
+}
+
+// Schedules lists schedules, all of them when childID is empty.
+func (s *Service) Schedules(ctx context.Context, childID string) ([]Schedule, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, child_id, name, priority, enabled, windows_json FROM schedule
+		WHERE ? = '' OR child_id = ? ORDER BY child_id, priority DESC, name, id`, childID, childID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Schedule{}
+	for rows.Next() {
+		var sc Schedule
+		var wj string
+		if err := rows.Scan(&sc.ID, &sc.ChildID, &sc.Name, &sc.Priority, &sc.Enabled, &wj); err != nil {
+			return nil, err
+		}
+		var bw []bundleWindow
+		if err := json.Unmarshal([]byte(wj), &bw); err != nil {
+			return nil, err
+		}
+		sc.Windows = make([]Window, len(bw))
+		for i, w := range bw {
+			sc.Windows[i] = w.api()
+		}
+		out = append(out, sc)
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) Schedule(ctx context.Context, id string) (*Schedule, error) {
+	all, err := s.Schedules(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, sc := range all {
+		if sc.ID == id {
+			return &sc, nil
+		}
+	}
+	return nil, ErrNotFound
+}
+
+func (s *Service) SaveSchedule(ctx context.Context, sc *Schedule) error {
+	groups, err := s.groupIDs(ctx)
+	if err != nil {
+		return err
+	}
+	if err := validateWindows(sc.Windows, groups); err != nil {
+		return err
+	}
+	if _, err := s.Child(ctx, sc.ChildID); err != nil {
+		return invalid("unknown child")
+	}
+	bw := make([]bundleWindow, len(sc.Windows))
+	for i, w := range sc.Windows {
+		bw[i] = fromAPI(w)
+	}
+	wj, _ := json.Marshal(bw)
+	if sc.ID == "" {
+		sc.ID = ids.New()
+		_, err = s.DB.ExecContext(ctx, `INSERT INTO schedule (id, child_id, name, priority, enabled, windows_json) VALUES (?, ?, ?, ?, ?, ?)`,
+			sc.ID, sc.ChildID, sc.Name, sc.Priority, sc.Enabled, string(wj))
+	} else {
+		err = affected(s.DB.ExecContext(ctx, `UPDATE schedule SET name = ?, priority = ?, enabled = ?, windows_json = ? WHERE id = ?`,
+			sc.Name, sc.Priority, sc.Enabled, string(wj), sc.ID))
+	}
+	if err != nil {
+		return err
+	}
+	return s.bump(ctx)
+}
+
+func (s *Service) DeleteSchedule(ctx context.Context, id string) error {
+	if err := affected(s.DB.ExecContext(ctx, `DELETE FROM schedule WHERE id = ?`, id)); err != nil {
+		return err
+	}
+	return s.bump(ctx)
+}
+
+// --- App groups and always-allowed ------------------------------------------------------------
+
+func (s *Service) Groups(ctx context.Context) ([]AppGroup, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, coalesce(child_id, ''), name, packages_json FROM app_group ORDER BY name, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AppGroup{}
+	for rows.Next() {
+		var g AppGroup
+		var pj string
+		if err := rows.Scan(&g.ID, &g.ChildID, &g.Name, &pj); err != nil {
+			return nil, err
+		}
+		_ = json.Unmarshal([]byte(pj), &g.Packages)
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
+
+func cleanPackages(p []string) []string {
+	out := []string{}
+	for _, x := range p {
+		if x = strings.TrimSpace(x); x != "" && !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func nullable(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+func (s *Service) SaveGroup(ctx context.Context, g *AppGroup) error {
+	g.Packages = cleanPackages(g.Packages)
+	pj, _ := json.Marshal(g.Packages)
+	var err error
+	if g.ID == "" {
+		g.ID = ids.New()
+		_, err = s.DB.ExecContext(ctx, `INSERT INTO app_group (id, child_id, name, packages_json) VALUES (?, ?, ?, ?)`, g.ID, nullable(g.ChildID), g.Name, string(pj))
+	} else {
+		err = affected(s.DB.ExecContext(ctx, `UPDATE app_group SET child_id = ?, name = ?, packages_json = ? WHERE id = ?`, nullable(g.ChildID), g.Name, string(pj), g.ID))
+	}
+	if err != nil {
+		return err
+	}
+	return s.bump(ctx)
+}
+
+func (s *Service) DeleteGroup(ctx context.Context, id string) error {
+	used, err := s.Schedules(ctx, "")
+	if err != nil {
+		return err
+	}
+	for _, sc := range used {
+		for _, w := range sc.Windows {
+			if w.GroupID == id {
+				return invalid("app group is used by schedule %q", sc.Name)
+			}
+		}
+	}
+	if err := affected(s.DB.ExecContext(ctx, `DELETE FROM app_group WHERE id = ?`, id)); err != nil {
+		return err
+	}
+	return s.bump(ctx)
+}
+
+// AlwaysAllowed lists packages never blocked for childID ("" = every child).
+func (s *Service) AlwaysAllowed(ctx context.Context, childID string) ([]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT package_name FROM always_allowed WHERE child_id = ? ORDER BY package_name`, childID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) SetAlwaysAllowed(ctx context.Context, childID string, pkgs []string) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM always_allowed WHERE child_id = ?`, childID); err != nil {
+		return err
+	}
+	for _, p := range cleanPackages(pkgs) {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO always_allowed (child_id, package_name) VALUES (?, ?)`, childID, p); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return s.bump(ctx)
+}
+
+// --- Device assignment ---------------------------------------------------------------------
+
+func (s *Service) Assignment(ctx context.Context, deviceID string) (*Assignment, error) {
+	a := &Assignment{LoginMode: "default_child", ChildIDs: []string{}}
+	var def sql.NullString
+	var cj string
+	err := s.DB.QueryRowContext(ctx, `SELECT login_mode, default_child_id, child_ids_json FROM device_assignment WHERE device_id = ?`, deviceID).
+		Scan(&a.LoginMode, &def, &cj)
+	if errors.Is(err, sql.ErrNoRows) {
+		return a, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	a.DefaultChildID = def.String
+	_ = json.Unmarshal([]byte(cj), &a.ChildIDs)
+	return a, nil
+}
+
+func (s *Service) SetAssignment(ctx context.Context, deviceID string, a *Assignment) error {
+	known, err := s.Children(ctx)
+	if err != nil {
+		return err
+	}
+	has := func(id string) bool { return slices.ContainsFunc(known, func(c Child) bool { return c.ID == id }) }
+	for _, id := range a.ChildIDs {
+		if !has(id) {
+			return invalid("unknown child %q", id)
+		}
+	}
+	if a.DefaultChildID != "" && !has(a.DefaultChildID) {
+		return invalid("unknown default child")
+	}
+	if a.ChildIDs == nil {
+		a.ChildIDs = []string{}
+	}
+	cj, _ := json.Marshal(a.ChildIDs)
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO device_assignment (device_id, login_mode, default_child_id, child_ids_json) VALUES (?, ?, ?, ?)
+		ON CONFLICT (device_id) DO UPDATE SET login_mode = excluded.login_mode, default_child_id = excluded.default_child_id, child_ids_json = excluded.child_ids_json`,
+		deviceID, a.LoginMode, nullable(a.DefaultChildID), string(cj))
+	if err != nil {
+		return err
+	}
+	return s.bump(ctx)
+}
+
+// --- Override PIN --------------------------------------------------------------------------
+
+// PinIterations matches the Android PinHash default.
+const PinIterations = 120_000
+
+// HashPIN encodes a PIN the way the Android domain module's PinHash.decode reads it.
+func HashPIN(pin string, salt []byte, iterations int) (string, error) {
+	h, err := pbkdf2.Key(sha256.New, pin, salt, iterations, 32)
+	if err != nil {
+		return "", err
+	}
+	b := base64.RawStdEncoding
+	return fmt.Sprintf("pbkdf2$%d$%s$%s", iterations, b.EncodeToString(salt), b.EncodeToString(h)), nil
+}
+
+func (s *Service) seal(plain []byte) []byte {
+	block, _ := aes.NewCipher(s.key)
+	g, _ := cipher.NewGCM(block)
+	nonce := make([]byte, g.NonceSize())
+	rand.Read(nonce)
+	return g.Seal(nonce, nonce, plain, nil)
+}
+
+func (s *Service) open(sealed []byte) ([]byte, error) {
+	block, _ := aes.NewCipher(s.key)
+	g, _ := cipher.NewGCM(block)
+	if len(sealed) < g.NonceSize() {
+		return nil, errors.New("short ciphertext")
+	}
+	return g.Open(nil, sealed[:g.NonceSize()], sealed[g.NonceSize():], nil)
+}
+
+// RotatePIN sets a new random 6-digit PIN for a device and returns it.
+func (s *Service) RotatePIN(ctx context.Context, deviceID string) (string, error) {
+	n, _ := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	pin := fmt.Sprintf("%06d", n.Int64())
+	salt := make([]byte, 16)
+	rand.Read(salt)
+	hash, err := HashPIN(pin, salt, PinIterations)
+	if err != nil {
+		return "", err
+	}
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO device_override_pin (device_id, pin_encrypted, pin_hash) VALUES (?, ?, ?)
+		ON CONFLICT (device_id) DO UPDATE SET pin_encrypted = excluded.pin_encrypted, pin_hash = excluded.pin_hash,
+		rotated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`, deviceID, s.seal([]byte(pin)), hash)
+	if err != nil {
+		return "", err
+	}
+	return pin, s.bump(ctx)
+}
+
+// PIN returns a device's override PIN and when it was set, creating one on first use.
+func (s *Service) PIN(ctx context.Context, deviceID string) (string, string, error) {
+	var sealed []byte
+	var at string
+	err := s.DB.QueryRowContext(ctx, `SELECT pin_encrypted, rotated_at FROM device_override_pin WHERE device_id = ?`, deviceID).Scan(&sealed, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		if _, err := s.RotatePIN(ctx, deviceID); err != nil {
+			return "", "", err
+		}
+		return s.PIN(ctx, deviceID)
+	}
+	if err != nil {
+		return "", "", err
+	}
+	pin, err := s.open(sealed)
+	return string(pin), at, err
+}
+
+func (s *Service) pinHash(ctx context.Context, deviceID string) (string, error) {
+	var h string
+	err := s.DB.QueryRowContext(ctx, `SELECT pin_hash FROM device_override_pin WHERE device_id = ?`, deviceID).Scan(&h)
+	if errors.Is(err, sql.ErrNoRows) {
+		if _, err := s.RotatePIN(ctx, deviceID); err != nil {
+			return "", err
+		}
+		return s.pinHash(ctx, deviceID)
+	}
+	return h, err
+}

@@ -1,0 +1,416 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/ids"
+	"github.com/Cerothen/themis/server/internal/rules"
+)
+
+func rulesErr(err error) error {
+	switch {
+	case errors.Is(err, rules.ErrNotFound):
+		return huma.Error404NotFound("not found")
+	case errors.Is(err, rules.ErrInvalid):
+		return huma.Error422UnprocessableEntity(err.Error())
+	}
+	return err
+}
+
+type IDPath struct {
+	ID string `path:"id"`
+}
+
+type ChildInput struct {
+	Body struct {
+		Name      string `json:"name" minLength:"1" maxLength:"100"`
+		Grade     string `json:"grade,omitempty" enum:",JK,SK,1,2,3,4,5,6,7,8"`
+		BirthYear *int   `json:"birthYear,omitempty" minimum:"1990" maximum:"2100"`
+	}
+}
+
+type ChildUpdateInput struct {
+	IDPath
+	ChildInput
+}
+
+type ChildOutput struct{ Body rules.Child }
+type ChildListOutput struct {
+	Body struct {
+		Items []rules.Child `json:"items"`
+	}
+}
+
+type ScheduleBody struct {
+	Name     string         `json:"name" maxLength:"100"`
+	Priority int            `json:"priority,omitempty"`
+	Enabled  *bool          `json:"enabled,omitempty" doc:"Default true"`
+	Windows  []rules.Window `json:"windows" maxItems:"50"`
+}
+
+type ScheduleCreateInput struct {
+	IDPath
+	Body ScheduleBody
+}
+
+type ScheduleOutput struct{ Body rules.Schedule }
+type ScheduleListOutput struct {
+	Body struct {
+		Items []rules.Schedule `json:"items"`
+	}
+}
+
+type GroupBody struct {
+	ChildID  string   `json:"childId,omitempty" doc:"Empty for a group shared by every child"`
+	Name     string   `json:"name" minLength:"1" maxLength:"100"`
+	Packages []string `json:"packages" maxItems:"500"`
+}
+
+type GroupOutput struct{ Body rules.AppGroup }
+type GroupListOutput struct {
+	Body struct {
+		Items []rules.AppGroup `json:"items"`
+	}
+}
+
+type PackagesBody struct {
+	Packages []string `json:"packages" maxItems:"500"`
+}
+type PackagesOutput struct{ Body PackagesBody }
+
+type AssignmentOutput struct{ Body rules.Assignment }
+
+type PinOutput struct {
+	Body struct {
+		PIN       string `json:"pin"`
+		RotatedAt string `json:"rotatedAt" format:"date-time"`
+	}
+}
+
+func (s *Server) audit(ctx context.Context, action, target string) {
+	if p := auth.FromContext(ctx); p != nil {
+		_, _ = s.d.DB.ExecContext(ctx, `INSERT INTO audit_log (id, actor_kind, actor_id, action, target) VALUES (?, 'guardian', ?, ?, ?)`,
+			ids.New(), p.GuardianID, action, target)
+	}
+}
+
+func (s *Server) registerRules(a huma.API) {
+	r := s.d.Rules
+	tagC, tagS, tagG := []string{"Children"}, []string{"Schedules"}, []string{"App groups"}
+
+	// Children
+	huma.Register(a, secured(huma.Operation{OperationID: "list-children", Method: http.MethodGet, Path: "/api/v1/children", Summary: "List children", Tags: tagC}, auth.RoleViewer),
+		func(ctx context.Context, _ *struct{}) (*ChildListOutput, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			list, err := r.Children(ctx)
+			out := &ChildListOutput{}
+			out.Body.Items = list
+			return out, err
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "create-child", Method: http.MethodPost, Path: "/api/v1/children", Summary: "Add a child", Tags: tagC, DefaultStatus: http.StatusCreated}, auth.RoleAdmin),
+		func(ctx context.Context, in *ChildInput) (*ChildOutput, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			c := rules.Child{Name: in.Body.Name, Grade: in.Body.Grade, BirthYear: in.Body.BirthYear}
+			if err := r.SaveChild(ctx, &c); err != nil {
+				return nil, rulesErr(err)
+			}
+			got, err := r.Child(ctx, c.ID)
+			if err != nil {
+				return nil, rulesErr(err)
+			}
+			return &ChildOutput{Body: *got}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "get-child", Method: http.MethodGet, Path: "/api/v1/children/{id}", Summary: "One child", Tags: tagC}, auth.RoleViewer),
+		func(ctx context.Context, in *IDPath) (*ChildOutput, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			c, err := r.Child(ctx, in.ID)
+			if err != nil {
+				return nil, rulesErr(err)
+			}
+			return &ChildOutput{Body: *c}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "update-child", Method: http.MethodPut, Path: "/api/v1/children/{id}", Summary: "Replace a child's details", Tags: tagC}, auth.RoleAdmin),
+		func(ctx context.Context, in *ChildUpdateInput) (*ChildOutput, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			c := rules.Child{ID: in.ID, Name: in.Body.Name, Grade: in.Body.Grade, BirthYear: in.Body.BirthYear}
+			if err := r.SaveChild(ctx, &c); err != nil {
+				return nil, rulesErr(err)
+			}
+			got, err := r.Child(ctx, c.ID)
+			if err != nil {
+				return nil, rulesErr(err)
+			}
+			return &ChildOutput{Body: *got}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "delete-child", Method: http.MethodDelete, Path: "/api/v1/children/{id}", Summary: "Remove a child and their schedules", Tags: tagC, DefaultStatus: http.StatusNoContent}, auth.RoleAdmin),
+		func(ctx context.Context, in *IDPath) (*struct{}, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			return nil, rulesErr(r.DeleteChild(ctx, in.ID))
+		})
+
+	// Schedules
+	huma.Register(a, secured(huma.Operation{OperationID: "list-schedules", Method: http.MethodGet, Path: "/api/v1/children/{id}/schedules", Summary: "A child's schedules", Tags: tagS}, auth.RoleViewer),
+		func(ctx context.Context, in *IDPath) (*ScheduleListOutput, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			if _, err := r.Child(ctx, in.ID); err != nil {
+				return nil, rulesErr(err)
+			}
+			list, err := r.Schedules(ctx, in.ID)
+			out := &ScheduleListOutput{}
+			out.Body.Items = list
+			return out, err
+		})
+	saveSchedule := func(ctx context.Context, sc rules.Schedule, b ScheduleBody) (*ScheduleOutput, error) {
+		if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+			return nil, err
+		}
+		sc.Name, sc.Priority, sc.Windows, sc.Enabled = b.Name, b.Priority, b.Windows, b.Enabled == nil || *b.Enabled
+		if sc.Windows == nil {
+			sc.Windows = []rules.Window{}
+		}
+		if err := r.SaveSchedule(ctx, &sc); err != nil {
+			return nil, rulesErr(err)
+		}
+		got, err := r.Schedule(ctx, sc.ID)
+		if err != nil {
+			return nil, rulesErr(err)
+		}
+		return &ScheduleOutput{Body: *got}, nil
+	}
+	huma.Register(a, secured(huma.Operation{OperationID: "create-schedule", Method: http.MethodPost, Path: "/api/v1/children/{id}/schedules", Summary: "Add a schedule for a child", Tags: tagS, DefaultStatus: http.StatusCreated}, auth.RoleAdmin),
+		func(ctx context.Context, in *ScheduleCreateInput) (*ScheduleOutput, error) {
+			return saveSchedule(ctx, rules.Schedule{ChildID: in.ID}, in.Body)
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "get-schedule", Method: http.MethodGet, Path: "/api/v1/schedules/{id}", Summary: "One schedule", Tags: tagS}, auth.RoleViewer),
+		func(ctx context.Context, in *IDPath) (*ScheduleOutput, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			sc, err := r.Schedule(ctx, in.ID)
+			if err != nil {
+				return nil, rulesErr(err)
+			}
+			return &ScheduleOutput{Body: *sc}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "update-schedule", Method: http.MethodPut, Path: "/api/v1/schedules/{id}", Summary: "Replace a schedule and its windows", Tags: tagS}, auth.RoleAdmin),
+		func(ctx context.Context, in *ScheduleCreateInput) (*ScheduleOutput, error) {
+			cur, err := r.Schedule(ctx, in.ID)
+			if err != nil {
+				return nil, rulesErr(err)
+			}
+			return saveSchedule(ctx, *cur, in.Body)
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "delete-schedule", Method: http.MethodDelete, Path: "/api/v1/schedules/{id}", Summary: "Remove a schedule", Tags: tagS, DefaultStatus: http.StatusNoContent}, auth.RoleAdmin),
+		func(ctx context.Context, in *IDPath) (*struct{}, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			return nil, rulesErr(r.DeleteSchedule(ctx, in.ID))
+		})
+
+	// App groups
+	huma.Register(a, secured(huma.Operation{OperationID: "list-app-groups", Method: http.MethodGet, Path: "/api/v1/app-groups", Summary: "List app groups", Tags: tagG}, auth.RoleViewer),
+		func(ctx context.Context, _ *struct{}) (*GroupListOutput, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			list, err := r.Groups(ctx)
+			out := &GroupListOutput{}
+			out.Body.Items = list
+			return out, err
+		})
+	saveGroup := func(ctx context.Context, id string, b GroupBody) (*GroupOutput, error) {
+		if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+			return nil, err
+		}
+		if b.ChildID != "" {
+			if _, err := r.Child(ctx, b.ChildID); err != nil {
+				return nil, huma.Error422UnprocessableEntity("unknown child")
+			}
+		}
+		g := rules.AppGroup{ID: id, ChildID: b.ChildID, Name: b.Name, Packages: b.Packages}
+		if err := r.SaveGroup(ctx, &g); err != nil {
+			return nil, rulesErr(err)
+		}
+		return &GroupOutput{Body: g}, nil
+	}
+	huma.Register(a, secured(huma.Operation{OperationID: "create-app-group", Method: http.MethodPost, Path: "/api/v1/app-groups", Summary: "Add an app group", Tags: tagG, DefaultStatus: http.StatusCreated}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct{ Body GroupBody }) (*GroupOutput, error) { return saveGroup(ctx, "", in.Body) })
+	huma.Register(a, secured(huma.Operation{OperationID: "update-app-group", Method: http.MethodPut, Path: "/api/v1/app-groups/{id}", Summary: "Replace an app group", Tags: tagG}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct {
+			IDPath
+			Body GroupBody
+		}) (*GroupOutput, error) {
+			return saveGroup(ctx, in.ID, in.Body)
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "delete-app-group", Method: http.MethodDelete, Path: "/api/v1/app-groups/{id}", Summary: "Remove an app group not used by any schedule", Tags: tagG, DefaultStatus: http.StatusNoContent}, auth.RoleAdmin),
+		func(ctx context.Context, in *IDPath) (*struct{}, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			return nil, rulesErr(r.DeleteGroup(ctx, in.ID))
+		})
+
+	// Always allowed: global and per child.
+	getAA := func(ctx context.Context, child string) (*PackagesOutput, error) {
+		if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+			return nil, err
+		}
+		if child != "" {
+			if _, err := r.Child(ctx, child); err != nil {
+				return nil, rulesErr(err)
+			}
+		}
+		p, err := r.AlwaysAllowed(ctx, child)
+		return &PackagesOutput{Body: PackagesBody{Packages: p}}, err
+	}
+	putAA := func(ctx context.Context, child string, pkgs []string) (*PackagesOutput, error) {
+		if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+			return nil, err
+		}
+		if child != "" {
+			if _, err := r.Child(ctx, child); err != nil {
+				return nil, rulesErr(err)
+			}
+		}
+		if err := r.SetAlwaysAllowed(ctx, child, pkgs); err != nil {
+			return nil, err
+		}
+		return getAA(ctx, child)
+	}
+	huma.Register(a, secured(huma.Operation{OperationID: "get-always-allowed", Method: http.MethodGet, Path: "/api/v1/always-allowed", Summary: "Apps never blocked or counted for any child", Tags: tagG}, auth.RoleViewer),
+		func(ctx context.Context, _ *struct{}) (*PackagesOutput, error) { return getAA(ctx, "") })
+	huma.Register(a, secured(huma.Operation{OperationID: "set-always-allowed", Method: http.MethodPut, Path: "/api/v1/always-allowed", Summary: "Replace the apps allowed for every child", Tags: tagG}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct{ Body PackagesBody }) (*PackagesOutput, error) { return putAA(ctx, "", in.Body.Packages) })
+	huma.Register(a, secured(huma.Operation{OperationID: "get-child-always-allowed", Method: http.MethodGet, Path: "/api/v1/children/{id}/always-allowed", Summary: "Apps never blocked or counted for one child", Tags: tagG}, auth.RoleViewer),
+		func(ctx context.Context, in *IDPath) (*PackagesOutput, error) { return getAA(ctx, in.ID) })
+	huma.Register(a, secured(huma.Operation{OperationID: "set-child-always-allowed", Method: http.MethodPut, Path: "/api/v1/children/{id}/always-allowed", Summary: "Replace one child's always-allowed apps", Tags: tagG}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct {
+			IDPath
+			Body PackagesBody
+		}) (*PackagesOutput, error) {
+			return putAA(ctx, in.ID, in.Body.Packages)
+		})
+
+	// Device assignment and override PIN
+	huma.Register(a, secured(huma.Operation{OperationID: "get-device-assignment", Method: http.MethodGet, Path: "/api/v1/devices/{id}/assignment", Summary: "Which children use a device", Tags: []string{"Devices"}}, auth.RoleViewer),
+		func(ctx context.Context, in *IDPath) (*AssignmentOutput, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			if _, err := s.d.Devices.Get(ctx, in.ID); err != nil {
+				return nil, deviceErr(err)
+			}
+			as, err := r.Assignment(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			return &AssignmentOutput{Body: *as}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "set-device-assignment", Method: http.MethodPut, Path: "/api/v1/devices/{id}/assignment", Summary: "Set which children use a device", Tags: []string{"Devices"}}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct {
+			IDPath
+			Body rules.Assignment
+		}) (*AssignmentOutput, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if _, err := s.d.Devices.Get(ctx, in.ID); err != nil {
+				return nil, deviceErr(err)
+			}
+			if err := r.SetAssignment(ctx, in.ID, &in.Body); err != nil {
+				return nil, rulesErr(err)
+			}
+			return &AssignmentOutput{Body: in.Body}, nil
+		})
+	pinOut := func(ctx context.Context, id string, rotate bool) (*PinOutput, error) {
+		if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+			return nil, err
+		}
+		if _, err := s.d.Devices.Get(ctx, id); err != nil {
+			return nil, deviceErr(err)
+		}
+		if rotate {
+			if _, err := r.RotatePIN(ctx, id); err != nil {
+				return nil, err
+			}
+		}
+		pin, at, err := r.PIN(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		s.audit(ctx, map[bool]string{false: "device.pin.view", true: "device.pin.rotate"}[rotate], id)
+		out := &PinOutput{}
+		out.Body.PIN, out.Body.RotatedAt = pin, at
+		return out, nil
+	}
+	huma.Register(a, secured(huma.Operation{OperationID: "get-device-pin", Method: http.MethodGet, Path: "/api/v1/devices/{id}/pin", Summary: "Show a device's override PIN (audited)", Tags: []string{"Devices"}}, auth.RoleAdmin),
+		func(ctx context.Context, in *IDPath) (*PinOutput, error) { return pinOut(ctx, in.ID, false) })
+	huma.Register(a, secured(huma.Operation{OperationID: "rotate-device-pin", Method: http.MethodPost, Path: "/api/v1/devices/{id}/pin/rotate", Summary: "Set a new random override PIN", Tags: []string{"Devices"}}, auth.RoleAdmin),
+		func(ctx context.Context, in *IDPath) (*PinOutput, error) { return pinOut(ctx, in.ID, true) })
+
+	// Device side
+	huma.Register(a, deviceOp(huma.Operation{OperationID: "device-rules", Method: http.MethodGet, Path: "/api/device/v1/rules",
+		Summary: "The rules bundle for this device", Description: "Returns 304 with no body when `since` equals the current revision."}),
+		func(ctx context.Context, in *struct {
+			Since string `query:"since" doc:"Revision the device already holds"`
+		}) (*struct{ Body *rules.Bundle }, error) {
+			id, err := requireDevice(ctx)
+			if err != nil {
+				return nil, err
+			}
+			b, err := r.Bundle(ctx, id)
+			if err != nil {
+				return nil, err
+			}
+			if in.Since != "" && in.Since == strconv.FormatInt(b.Revision, 10) {
+				return nil, huma.Status304NotModified()
+			}
+			return &struct{ Body *rules.Bundle }{Body: b}, nil
+		})
+	huma.Register(a, deviceOp(huma.Operation{OperationID: "device-events", Method: http.MethodPost, Path: "/api/device/v1/events",
+		Summary: "Upload ledger entries", Description: "Entries already received (same device_seq) are ignored, so a device can resend after a failure."}),
+		func(ctx context.Context, in *struct {
+			Body struct {
+				Ledger []rules.LedgerEntry `json:"ledger" maxItems:"5000"`
+			}
+		}) (*struct {
+			Body struct {
+				Accepted int `json:"accepted"`
+			}
+		}, error) {
+			id, err := requireDevice(ctx)
+			if err != nil {
+				return nil, err
+			}
+			n, err := r.AddLedger(ctx, id, in.Body.Ledger)
+			if err != nil {
+				return nil, rulesErr(err)
+			}
+			out := &struct {
+				Body struct {
+					Accepted int `json:"accepted"`
+				}
+			}{}
+			out.Body.Accepted = n
+			return out, nil
+		})
+}

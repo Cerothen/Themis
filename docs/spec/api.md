@@ -8,7 +8,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 - JSON, camelCase fields, RFC 3339 timestamps, ULID ids.
 - Errors: RFC 9457 problem details (Huma default).
 - Lists: `?limit=&cursor=` with `nextCursor` in the response.
-- Partial updates with `PATCH` (JSON merge patch).
+- Partial updates with `PATCH` (JSON merge patch). Small documents that are edited as a whole (a child, a schedule with its windows, an app group, a package list) are replaced with `PUT`.
 - Every endpoint declares the minimum role in its OpenAPI operation (`x-themis-role`).
 
 ## Guardian API outline (`/api/v1`)
@@ -18,11 +18,11 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | Session | `GET /auth/providers`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/oidc/start`, `GET /auth/oidc/callback`, `GET /me` |
 | System | `GET /system/version`, `GET /system/capabilities` (the matrix), `GET/PATCH /settings`, `GET/PATCH /branding` |
 | Guardians | `GET/POST /guardians`, `GET/PATCH/DELETE /guardians/{id}` |
-| Children | `GET/POST /children`, `GET/PATCH/DELETE /children/{id}`, `GET /children/{id}/balance` |
-| Schedules | `GET/POST /children/{id}/schedules`, `GET/PATCH/DELETE /schedules/{id}` |
+| Children | `GET/POST /children`, `GET/PUT/DELETE /children/{id}`, `GET /children/{id}/balance` (planned) |
+| Schedules | `GET/POST /children/{id}/schedules`, `GET/PUT/DELETE /schedules/{id}` |
 | Earning | `GET/PUT /children/{id}/earning`, `GET /children/{id}/questions/attempts`, `GET /questions/preview?type=&grade=&seed=` |
-| App groups | `GET/POST /app-groups`, `PATCH/DELETE /app-groups/{id}`, `GET/PUT /children/{id}/always-allowed` |
-| Devices | `GET /devices`, `GET/PATCH/DELETE /devices/{id}`, `GET /devices/{id}/capabilities`, `GET /devices/{id}/apps`, `PUT /devices/{id}/assignment`, `GET /devices/{id}/pin`, `POST /devices/{id}/pin/rotate` |
+| App groups | `GET/POST /app-groups`, `PUT/DELETE /app-groups/{id}`, `GET/PUT /always-allowed` (every child), `GET/PUT /children/{id}/always-allowed` |
+| Devices | `GET /devices`, `GET/PATCH/DELETE /devices/{id}`, `GET /devices/{id}/capabilities`, `GET /devices/{id}/apps`, `GET/PUT /devices/{id}/assignment`, `GET /devices/{id}/pin` (audited), `POST /devices/{id}/pin/rotate` |
 | Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now), `GET /devices/{id}/commands` |
 | Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (latest), `POST /downloads/apk/stamped`, `GET /guides/{id}` (onboarding text + filled-in commands) |
 | Time | `POST /children/{id}/grants`, `GET /time-requests`, `POST /time-requests/{id}/approve`, `POST /time-requests/{id}/deny` |
@@ -38,8 +38,8 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | `POST /enroll` | Enrollment token + public key in, device id + server info out |
 | `POST /auth/challenge`, `POST /auth/token` | Short-lived access token from a signed challenge |
 | `POST /checkin` | Status, tier, capabilities, battery, time zone; returns pending command count and rules version |
-| `GET /rules?since=` | Rules bundle for the assigned children (schedules, groups, allowed apps, earning config, PIN hash) |
-| `POST /events` | Batch upload of ledger, usage, web, question and audit events with device sequence numbers |
+| `GET /rules?since=` | Rules bundle for the assigned children (schedules, groups, allowed apps, earning config, PIN hash); 304 when `since` is the current revision |
+| `POST /events` | Batch upload with device sequence numbers. Now: `ledger` (time entries, resend-safe). Planned: usage, web, question and audit events |
 | `POST /commands/{id}/ack` | Command result |
 | `POST /screenshots` | Upload |
 | `POST /time-requests` | "Ask for more time" |

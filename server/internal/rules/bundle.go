@@ -1,0 +1,174 @@
+package rules
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/Cerothen/themis/server/internal/ids"
+)
+
+// The bundle types mirror agents/android/domain Rules.kt field for field.
+
+type bundleWindow struct {
+	Days          int    `json:"days"`
+	Start         string `json:"start"`
+	End           string `json:"end"`
+	Mode          string `json:"mode"`
+	LimitMinutes  int    `json:"limit_minutes"`
+	Scope         string `json:"scope"`
+	GroupID       string `json:"group_id,omitempty"`
+	AllowEarning  bool   `json:"allow_earning"`
+	AllowBank     bool   `json:"allow_bank"`
+	LockStatusBar bool   `json:"lock_status_bar"`
+}
+
+func fromAPI(w Window) bundleWindow {
+	scope := w.Scope
+	if scope == "" {
+		scope = "device"
+	}
+	group := w.GroupID
+	if scope != "group" {
+		group = ""
+	}
+	return bundleWindow{w.Days, w.Start, w.End, w.Mode, w.LimitMinutes, scope, group, w.AllowEarning, w.AllowBank, w.LockStatusBar}
+}
+
+func (b bundleWindow) api() Window {
+	return Window{b.Days, b.Start, b.End, b.Mode, b.LimitMinutes, b.Scope, b.GroupID, b.AllowEarning, b.AllowBank, b.LockStatusBar}
+}
+
+type bundleSchedule struct {
+	ID       string         `json:"id"`
+	Name     string         `json:"name"`
+	Priority int            `json:"priority"`
+	Enabled  bool           `json:"enabled"`
+	Windows  []bundleWindow `json:"windows"`
+}
+
+type bundleGroup struct {
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Packages []string `json:"packages"`
+}
+
+type bundleChild struct {
+	ID            string           `json:"id"`
+	Name          string           `json:"name"`
+	Schedules     []bundleSchedule `json:"schedules"`
+	AlwaysAllowed []string         `json:"always_allowed"`
+}
+
+// Bundle is everything a device needs to enforce offline.
+type Bundle struct {
+	Revision        int64         `json:"revision"`
+	AlwaysAllowed   []string      `json:"always_allowed"`
+	AppGroups       []bundleGroup `json:"app_groups"`
+	Children        []bundleChild `json:"children"`
+	DefaultChildID  string        `json:"default_child_id,omitempty"`
+	LoginMode       string        `json:"login_mode"`
+	OverridePinHash string        `json:"override_pin_hash"`
+}
+
+// Bundle builds the rules bundle for one device.
+func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) {
+	// Make sure the PIN exists first: creating it bumps the revision.
+	pinHash, err := s.pinHash(ctx, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	rev, err := s.Revision(ctx)
+	if err != nil {
+		return nil, err
+	}
+	asg, err := s.Assignment(ctx, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	children, err := s.Children(ctx)
+	if err != nil {
+		return nil, err
+	}
+	schedules, err := s.Schedules(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	groups, err := s.Groups(ctx)
+	if err != nil {
+		return nil, err
+	}
+	global, err := s.AlwaysAllowed(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	b := &Bundle{Revision: rev, AlwaysAllowed: global, AppGroups: []bundleGroup{}, Children: []bundleChild{},
+		DefaultChildID: asg.DefaultChildID, LoginMode: asg.LoginMode, OverridePinHash: pinHash}
+	included := map[string]bool{}
+	for _, c := range children {
+		if len(asg.ChildIDs) > 0 && !slices.Contains(asg.ChildIDs, c.ID) && c.ID != asg.DefaultChildID {
+			continue
+		}
+		included[c.ID] = true
+		aa, err := s.AlwaysAllowed(ctx, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa}
+		for _, sc := range schedules {
+			if sc.ChildID != c.ID {
+				continue
+			}
+			bs := bundleSchedule{ID: sc.ID, Name: sc.Name, Priority: sc.Priority, Enabled: sc.Enabled, Windows: make([]bundleWindow, len(sc.Windows))}
+			for i, w := range sc.Windows {
+				bs.Windows[i] = fromAPI(w)
+			}
+			bc.Schedules = append(bc.Schedules, bs)
+		}
+		b.Children = append(b.Children, bc)
+	}
+	for _, g := range groups {
+		if g.ChildID == "" || included[g.ChildID] {
+			b.AppGroups = append(b.AppGroups, bundleGroup{g.ID, g.Name, g.Packages})
+		}
+	}
+	return b, nil
+}
+
+// LedgerEntry is one time change reported by a device (snake_case like the bundle).
+type LedgerEntry struct {
+	Kind       string  `json:"kind" enum:"used,earned,banked,bank_spent,granted,expired"`
+	Seconds    int64   `json:"seconds" minimum:"0"`
+	Ref        *string `json:"ref,omitempty" doc:"Occurrence ref <schedule_id>/<window_index>/<start_date>"`
+	ChildID    string  `json:"child_id"`
+	DeviceID   string  `json:"device_id,omitempty" doc:"Ignored; the authenticated device is used"`
+	DeviceSeq  int64   `json:"device_seq"`
+	OccurredAt string  `json:"occurred_at" format:"date-time"`
+}
+
+// AddLedger stores entries from a device, skipping ones already stored (same device_seq).
+// Returns how many were new.
+func (s *Service) AddLedger(ctx context.Context, deviceID string, entries []LedgerEntry) (int, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	n := 0
+	for _, e := range entries {
+		t, err := time.Parse(time.RFC3339Nano, e.OccurredAt)
+		if err != nil {
+			return 0, invalid("occurred_at %q", e.OccurredAt)
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO time_ledger (id, child_id, device_id, kind, seconds, window_ref, occurred_at, device_seq)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (device_id, device_seq) DO NOTHING`,
+			ids.New(), e.ChildID, deviceID, e.Kind, e.Seconds, e.Ref, t.UTC().Format("2006-01-02T15:04:05.000Z"), e.DeviceSeq)
+		if err != nil {
+			return 0, err
+		}
+		if k, _ := res.RowsAffected(); k > 0 {
+			n++
+		}
+	}
+	return n, tx.Commit()
+}

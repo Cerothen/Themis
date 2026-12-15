@@ -74,6 +74,19 @@ func (h *Hub) Event(typ string, data any) {
 	}
 }
 
+// NotifyDevices sends a message with no data to every connected device.
+func (h *Hub) NotifyDevices(typ string) {
+	h.mu.Lock()
+	targets := make([]*conn, 0, len(h.devConn))
+	for _, c := range h.devConn {
+		targets = append(targets, c)
+	}
+	h.mu.Unlock()
+	for _, c := range targets {
+		_ = c.send(context.Background(), Message{Type: typ})
+	}
+}
+
 // Deliver pushes a command to its device if connected.
 func (h *Hub) Deliver(ctx context.Context, cmd *devices.Command) {
 	h.mu.Lock()

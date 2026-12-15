@@ -90,8 +90,12 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .mapTo(mutableSetOf()) { it.activityInfo.packageName }
 
-    /** The current child: the stored choice, the preset, or the only child in the bundle. */
-    fun childId(): String? = store.childId ?: store.rules?.children?.singleOrNull()?.id
+    /** The current child: the stored choice, the device's default child, or the only child in the bundle. */
+    fun childId(): String? {
+        val r = store.rules
+        return store.childId?.takeIf { id -> r == null || r.child(id) != null }
+            ?: r?.defaultChildId ?: r?.children?.singleOrNull()?.id
+    }
 
     /** The policy now, or null when no rules have arrived (nothing to enforce yet). */
     fun policy(now: LocalDateTime = LocalDateTime.now()): Policy? {

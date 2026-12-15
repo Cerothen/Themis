@@ -106,11 +106,20 @@ class AgentService : Service() {
             s.checkinScreenOffSec = r.checkinScreenOffSec
             if (r.pendingCommands > 0 && socket == null) app.client.pendingCommands().forEach { handle(it, viaSocket = false) }
             syncRules()
+            uploadLedger()
         } catch (e: Exception) {
             Log.w(TAG, "check-in failed", e)
         }
         val sec = if (screenOn) s.checkinScreenOnSec else s.checkinScreenOffSec
         nextCheckinAt = SystemClock.elapsedRealtime() + sec * 1000L
+    }
+
+    private suspend fun uploadLedger() {
+        val s = app.store
+        val pending = s.ledger.filter { it.deviceSeq > s.uploadedSeq }.take(1000)
+        if (pending.isEmpty()) return
+        app.client.uploadLedger(pending)
+        s.uploadedSeq = pending.maxOf { it.deviceSeq }
     }
 
     private suspend fun syncRules() {

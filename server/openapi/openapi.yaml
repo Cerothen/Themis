@@ -51,6 +51,212 @@ components:
       required:
         - mechanisms
       type: object
+    AppGroup:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/AppGroup.json
+          format: uri
+          readOnly: true
+          type: string
+        childId:
+          type: string
+        id:
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        packages:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - id
+        - name
+        - packages
+      type: object
+    Assignment:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Assignment.json
+          format: uri
+          readOnly: true
+          type: string
+        childIds:
+          description: Children who may use the device; empty means every child
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        defaultChildId:
+          type: string
+        loginMode:
+          enum:
+            - default_child
+            - ask
+          type: string
+      required:
+        - loginMode
+        - childIds
+      type: object
+    Bundle:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Bundle.json
+          format: uri
+          readOnly: true
+          type: string
+        always_allowed:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        app_groups:
+          items:
+            $ref: "#/components/schemas/BundleGroup"
+          type:
+            - array
+            - "null"
+        children:
+          items:
+            $ref: "#/components/schemas/BundleChild"
+          type:
+            - array
+            - "null"
+        default_child_id:
+          type: string
+        login_mode:
+          type: string
+        override_pin_hash:
+          type: string
+        revision:
+          format: int64
+          type: integer
+      required:
+        - revision
+        - always_allowed
+        - app_groups
+        - children
+        - login_mode
+        - override_pin_hash
+      type: object
+    BundleChild:
+      additionalProperties: false
+      properties:
+        always_allowed:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        id:
+          type: string
+        name:
+          type: string
+        schedules:
+          items:
+            $ref: "#/components/schemas/BundleSchedule"
+          type:
+            - array
+            - "null"
+      required:
+        - id
+        - name
+        - schedules
+        - always_allowed
+      type: object
+    BundleGroup:
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        packages:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - id
+        - name
+        - packages
+      type: object
+    BundleSchedule:
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+        id:
+          type: string
+        name:
+          type: string
+        priority:
+          format: int64
+          type: integer
+        windows:
+          items:
+            $ref: "#/components/schemas/BundleWindow"
+          type:
+            - array
+            - "null"
+      required:
+        - id
+        - name
+        - priority
+        - enabled
+        - windows
+      type: object
+    BundleWindow:
+      additionalProperties: false
+      properties:
+        allow_bank:
+          type: boolean
+        allow_earning:
+          type: boolean
+        days:
+          format: int64
+          type: integer
+        end:
+          type: string
+        group_id:
+          type: string
+        limit_minutes:
+          format: int64
+          type: integer
+        lock_status_bar:
+          type: boolean
+        mode:
+          type: string
+        scope:
+          type: string
+        start:
+          type: string
+      required:
+        - days
+        - start
+        - end
+        - mode
+        - limit_minutes
+        - scope
+        - allow_earning
+        - allow_bank
+        - lock_status_bar
+      type: object
     Capability:
       additionalProperties: false
       properties:
@@ -134,6 +340,139 @@ components:
         - pendingCommands
         - checkinScreenOnSec
         - checkinScreenOffSec
+      type: object
+    Child:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Child.json
+          format: uri
+          readOnly: true
+          type: string
+        birthYear:
+          format: int64
+          type: integer
+        createdAt:
+          format: date-time
+          type: string
+        grade:
+          description: School grade, used by the earning questions
+          enum:
+            - ""
+            - JK
+            - SK
+            - "1"
+            - "2"
+            - "3"
+            - "4"
+            - "5"
+            - "6"
+            - "7"
+            - "8"
+          type: string
+        id:
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+      required:
+        - id
+        - name
+        - grade
+      type: object
+    ChildInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ChildInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        birthYear:
+          format: int64
+          maximum: 2100
+          minimum: 1990
+          type: integer
+        grade:
+          enum:
+            - ""
+            - JK
+            - SK
+            - "1"
+            - "2"
+            - "3"
+            - "4"
+            - "5"
+            - "6"
+            - "7"
+            - "8"
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+      required:
+        - name
+      type: object
+    ChildListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ChildListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/Child"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    ChildUpdateInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ChildUpdateInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        birthYear:
+          format: int64
+          maximum: 2100
+          minimum: 1990
+          type: integer
+        grade:
+          enum:
+            - ""
+            - JK
+            - SK
+            - "1"
+            - "2"
+            - "3"
+            - "4"
+            - "5"
+            - "6"
+            - "7"
+            - "8"
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+      required:
+        - name
       type: object
     Command:
       additionalProperties: false
@@ -280,6 +619,42 @@ components:
         - timezone
         - enrolledAt
         - online
+      type: object
+    Device-eventsRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-eventsRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        ledger:
+          items:
+            $ref: "#/components/schemas/LedgerEntry"
+          maxItems: 5000
+          type:
+            - array
+            - "null"
+      required:
+        - ledger
+      type: object
+    Device-eventsResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-eventsResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        accepted:
+          format: int64
+          type: integer
+      required:
+        - accepted
       type: object
     DeviceListOutputBody:
       additionalProperties: false
@@ -521,6 +896,53 @@ components:
         - android
         - ios
       type: object
+    GroupBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/GroupBody.json
+          format: uri
+          readOnly: true
+          type: string
+        childId:
+          description: Empty for a group shared by every child
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        packages:
+          items:
+            type: string
+          maxItems: 500
+          type:
+            - array
+            - "null"
+      required:
+        - name
+        - packages
+      type: object
+    GroupListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/GroupListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/AppGroup"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     Guardian:
       additionalProperties: false
       properties:
@@ -653,6 +1075,43 @@ components:
             - none
           type: string
       type: object
+    LedgerEntry:
+      additionalProperties: false
+      properties:
+        child_id:
+          type: string
+        device_id:
+          description: Ignored; the authenticated device is used
+          type: string
+        device_seq:
+          format: int64
+          type: integer
+        kind:
+          enum:
+            - used
+            - earned
+            - banked
+            - bank_spent
+            - granted
+            - expired
+          type: string
+        occurred_at:
+          format: date-time
+          type: string
+        ref:
+          description: Occurrence ref <schedule_id>/<window_index>/<start_date>
+          type: string
+        seconds:
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - kind
+        - seconds
+        - child_id
+        - device_seq
+        - occurred_at
+      type: object
     LoginInputBody:
       additionalProperties: false
       properties:
@@ -772,6 +1231,26 @@ components:
         - minSdk
         - api
       type: object
+    PackagesBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/PackagesBody.json
+          format: uri
+          readOnly: true
+          type: string
+        packages:
+          items:
+            type: string
+          maxItems: 500
+          type:
+            - array
+            - "null"
+      required:
+        - packages
+      type: object
     PendingCommandsOutputBody:
       additionalProperties: false
       properties:
@@ -790,6 +1269,25 @@ components:
             - "null"
       required:
         - items
+      type: object
+    PinOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/PinOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        pin:
+          type: string
+        rotatedAt:
+          format: date-time
+          type: string
+      required:
+        - pin
+        - rotatedAt
       type: object
     Platform:
       additionalProperties: false
@@ -857,6 +1355,92 @@ components:
         - v
         - url
         - token
+      type: object
+    Schedule:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Schedule.json
+          format: uri
+          readOnly: true
+          type: string
+        childId:
+          type: string
+        enabled:
+          type: boolean
+        id:
+          type: string
+        name:
+          maxLength: 100
+          type: string
+        priority:
+          description: Higher wins where windows overlap
+          format: int64
+          type: integer
+        windows:
+          items:
+            $ref: "#/components/schemas/Window"
+          type:
+            - array
+            - "null"
+      required:
+        - id
+        - childId
+        - name
+        - priority
+        - enabled
+        - windows
+      type: object
+    ScheduleBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ScheduleBody.json
+          format: uri
+          readOnly: true
+          type: string
+        enabled:
+          description: Default true
+          type: boolean
+        name:
+          maxLength: 100
+          type: string
+        priority:
+          format: int64
+          type: integer
+        windows:
+          items:
+            $ref: "#/components/schemas/Window"
+          maxItems: 50
+          type:
+            - array
+            - "null"
+      required:
+        - name
+        - windows
+      type: object
+    ScheduleListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ScheduleListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/Schedule"
+          type:
+            - array
+            - "null"
+      required:
+        - items
       type: object
     SetupInputBody:
       additionalProperties: false
@@ -1065,6 +1649,56 @@ components:
         - product
         - tls
       type: object
+    Window:
+      additionalProperties: false
+      properties:
+        allowBank:
+          type: boolean
+        allowEarning:
+          type: boolean
+        days:
+          description: "Bit mask of start days: 1 = Monday ... 64 = Sunday"
+          format: int64
+          maximum: 127
+          minimum: 0
+          type: integer
+        end:
+          description: Local time HH:MM; at or before start runs past midnight
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+        groupId:
+          type: string
+        limitMinutes:
+          format: int64
+          maximum: 1440
+          minimum: 0
+          type: integer
+        lockStatusBar:
+          description: "No access windows only: lock the status bar and Quick Settings"
+          type: boolean
+        mode:
+          enum:
+            - unlimited
+            - fixed
+            - flexible
+            - no_access
+          type: string
+        scope:
+          description: Whether the limit counts all apps or one app group
+          enum:
+            - device
+            - group
+          type: string
+        start:
+          description: Local time HH:MM
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+      required:
+        - days
+        - start
+        - end
+        - mode
+      type: object
   securitySchemes:
     device:
       description: Short-lived device token from /api/device/v1/auth/token
@@ -1239,6 +1873,219 @@ paths:
       summary: Register a device with an enrollment token
       tags:
         - Device API
+  /api/device/v1/events:
+    post:
+      description: Entries already received (same device_seq) are ignored, so a device can resend after a failure.
+      operationId: device-events
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Device-eventsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device-eventsResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Upload ledger entries
+      tags:
+        - Device API
+  /api/device/v1/rules:
+    get:
+      description: Returns 304 with no body when `since` equals the current revision.
+      operationId: device-rules
+      parameters:
+        - description: Revision the device already holds
+          explode: false
+          in: query
+          name: since
+          schema:
+            description: Revision the device already holds
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: The rules bundle for this device
+      tags:
+        - Device API
+  /api/v1/always-allowed:
+    get:
+      operationId: get-always-allowed
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackagesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Apps never blocked or counted for any child
+      tags:
+        - App groups
+      x-themis-role: viewer
+    put:
+      operationId: set-always-allowed
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackagesBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackagesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace the apps allowed for every child
+      tags:
+        - App groups
+      x-themis-role: admin
+  /api/v1/app-groups:
+    get:
+      operationId: list-app-groups
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupListOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: List app groups
+      tags:
+        - App groups
+      x-themis-role: viewer
+    post:
+      operationId: create-app-group
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppGroup"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Add an app group
+      tags:
+        - App groups
+      x-themis-role: admin
+  /api/v1/app-groups/{id}:
+    delete:
+      operationId: delete-app-group
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Remove an app group not used by any schedule
+      tags:
+        - App groups
+      x-themis-role: admin
+    put:
+      operationId: update-app-group
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppGroup"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace an app group
+      tags:
+        - App groups
+      x-themis-role: admin
   /api/v1/auth/login:
     post:
       operationId: login
@@ -1352,6 +2199,261 @@ paths:
       summary: Enabled sign-in methods
       tags:
         - Auth
+  /api/v1/children:
+    get:
+      operationId: list-children
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildListOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: List children
+      tags:
+        - Children
+      x-themis-role: viewer
+    post:
+      operationId: create-child
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChildInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Child"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Add a child
+      tags:
+        - Children
+      x-themis-role: admin
+  /api/v1/children/{id}:
+    delete:
+      operationId: delete-child
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Remove a child and their schedules
+      tags:
+        - Children
+      x-themis-role: admin
+    get:
+      operationId: get-child
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Child"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: One child
+      tags:
+        - Children
+      x-themis-role: viewer
+    put:
+      operationId: update-child
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChildUpdateInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Child"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace a child's details
+      tags:
+        - Children
+      x-themis-role: admin
+  /api/v1/children/{id}/always-allowed:
+    get:
+      operationId: get-child-always-allowed
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackagesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Apps never blocked or counted for one child
+      tags:
+        - App groups
+      x-themis-role: viewer
+    put:
+      operationId: set-child-always-allowed
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackagesBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackagesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace one child's always-allowed apps
+      tags:
+        - App groups
+      x-themis-role: admin
+  /api/v1/children/{id}/schedules:
+    get:
+      operationId: list-schedules
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleListOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: A child's schedules
+      tags:
+        - Schedules
+      x-themis-role: viewer
+    post:
+      operationId: create-schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Add a schedule for a child
+      tags:
+        - Schedules
+      x-themis-role: admin
   /api/v1/devices:
     get:
       operationId: list-devices
@@ -1459,6 +2561,67 @@ paths:
       tags:
         - Devices
       x-themis-role: approver
+  /api/v1/devices/{id}/assignment:
+    get:
+      operationId: get-device-assignment
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Which children use a device
+      tags:
+        - Devices
+      x-themis-role: viewer
+    put:
+      operationId: set-device-assignment
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Assignment"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Set which children use a device
+      tags:
+        - Devices
+      x-themis-role: admin
   /api/v1/devices/{id}/commands:
     get:
       operationId: list-device-commands
@@ -1521,6 +2684,62 @@ paths:
       tags:
         - Devices
       x-themis-role: approver
+  /api/v1/devices/{id}/pin:
+    get:
+      operationId: get-device-pin
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PinOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Show a device's override PIN (audited)
+      tags:
+        - Devices
+      x-themis-role: admin
+  /api/v1/devices/{id}/pin/rotate:
+    post:
+      operationId: rotate-device-pin
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PinOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Set a new random override PIN
+      tags:
+        - Devices
+      x-themis-role: admin
   /api/v1/downloads/apk:
     get:
       operationId: get-apk-status
@@ -1710,6 +2929,90 @@ paths:
       tags:
         - Auth
       x-themis-role: none
+  /api/v1/schedules/{id}:
+    delete:
+      operationId: delete-schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Remove a schedule
+      tags:
+        - Schedules
+      x-themis-role: admin
+    get:
+      operationId: get-schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: One schedule
+      tags:
+        - Schedules
+      x-themis-role: viewer
+    put:
+      operationId: update-schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace a schedule and its windows
+      tags:
+        - Schedules
+      x-themis-role: admin
   /api/v1/system/capabilities:
     get:
       description: What each feature supports per control tier, Android version and iPadOS.

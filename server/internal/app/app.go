@@ -25,6 +25,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/db"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/hub"
+	"github.com/Cerothen/themis/server/internal/rules"
 	"github.com/Cerothen/themis/server/internal/tlsutil"
 	"github.com/Cerothen/themis/server/internal/webui"
 )
@@ -60,7 +61,13 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	if p, err := url.Parse(cfg.PublicURL); err == nil && p.Host != "" {
 		h.OriginPatterns = []string{p.Host}
 	}
-	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, Devices: devSvc, Hub: h}
+	rulesSvc, err := rules.New(d, cfg.DataDir)
+	if err != nil {
+		d.Close()
+		return nil, err
+	}
+	rulesSvc.Changed = func() { h.NotifyDevices("rules.changed") }
+	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, Devices: devSvc, Hub: h, Rules: rulesSvc}
 	switch cfg.Listen.TLS {
 	case config.TLSSelfSigned:
 		ss, err := tlsutil.EnsureSelfSigned(filepath.Join(cfg.DataDir, "tls"), selfSignedHosts(cfg))

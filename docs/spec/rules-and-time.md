@@ -26,7 +26,7 @@ Windows are evaluated in the device's current time zone, so a trip or DST change
 
 ## Rules bundle
 
-The device enforces from a JSON rules bundle the server sends on change: `revision`, global `always_allowed`, `app_groups`, and per child `schedules` (with `windows`), `always_allowed` and `earning`, plus the device's `override_pin_hash` (PBKDF2, `PinHash.encode` format). Field names match the tables in data-model.md. The engine is `agents/android/domain` (`ScheduleEvaluator`, `TimeAccount`, `Policy`, `UsageMeter`, `PinGuard`); the server will reuse the same rules for reconciliation.
+The device enforces from a JSON rules bundle the server sends on change: `revision`, global `always_allowed`, `app_groups`, and per child `schedules` (with `windows`), `always_allowed` and `earning`, plus the device's `override_pin_hash` (PBKDF2, `PinHash.encode` format), `default_child_id` and `login_mode`. The server sends `rules.changed` over the device WebSocket after every change; the device then fetches `GET /rules?since=<revision>`. Field names match the tables in data-model.md. The engine is `agents/android/domain` (`ScheduleEvaluator`, `TimeAccount`, `Policy`, `UsageMeter`, `PinGuard`); the server will reuse the same rules for reconciliation.
 
 When a flexible window with `allow_bank` ends and the child's config is bankable, the smaller of earned and unused time moves to the bank (`banked`). Override PIN entry locks for 30 s after every fifth wrong try, doubling each round up to 1 h.
 

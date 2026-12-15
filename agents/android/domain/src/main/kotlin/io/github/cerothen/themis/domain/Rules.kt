@@ -110,6 +110,10 @@ data class RulesBundle(
     val children: List<ChildRules> = emptyList(),
     /** This device's override PIN as [PinHash.encode] output. */
     @SerialName("override_pin_hash") val overridePinHash: String? = null,
+    /** The child assumed when nobody picks one (assignment mode `default_child`). */
+    @SerialName("default_child_id") val defaultChildId: String? = null,
+    /** `default_child` or `ask` (the child picks at unlock). */
+    @SerialName("login_mode") val loginMode: String = "default_child",
 ) {
     fun child(id: String): ChildRules? = children.firstOrNull { it.id == id }
     fun group(id: String): AppGroup? = appGroups.firstOrNull { it.id == id }
