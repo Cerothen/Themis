@@ -119,5 +119,13 @@ func (s *Service) PruneScreenshots(ctx context.Context, dataDir string) (int, er
 		}
 		os.Remove(shotPath(dataDir, id))
 	}
+	// Files whose row went with a removed device.
+	entries, _ := os.ReadDir(filepath.Join(dataDir, "media", "screenshots"))
+	for _, e := range entries {
+		var one int
+		if err := s.DB.QueryRowContext(ctx, `SELECT 1 FROM screenshot WHERE id = ?`, e.Name()).Scan(&one); errors.Is(err, sql.ErrNoRows) {
+			os.Remove(shotPath(dataDir, e.Name()))
+		}
+	}
 	return len(old), nil
 }

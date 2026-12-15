@@ -8,6 +8,7 @@ import { KtTable, KtTierBadge, minAndroid } from '../kit';
 import { DeviceCapabilitiesModal } from './DeviceCapabilitiesModal';
 import { DevicePinModal } from './DevicePinModal';
 import { DeviceAppsModal } from './DeviceAppsModal';
+import { DeviceEndModal, type EndKind } from './DeviceEndModal';
 import { DeviceLiveModal } from './DeviceLiveModal';
 import { DeviceScreenshotsModal } from './DeviceScreenshotsModal';
 import { DeviceAssignmentModal } from './rules/DeviceAssignmentModal';
@@ -35,6 +36,7 @@ export function DevicesTable() {
   const [appsFor, setAppsFor] = useState<string | null>(null);
   const [shotsFor, setShotsFor] = useState<string | null>(null);
   const [liveFor, setLiveFor] = useState<string | null>(null);
+  const [ending, setEnding] = useState<{ device: Device; kind: EndKind } | null>(null);
 
   async function send(d: Device, kind: string, label: string, payload?: Record<string, unknown>) {
     try {
@@ -116,6 +118,7 @@ export function DevicesTable() {
                     <Menu.Item onClick={() => send(d, 'resume_restrictions', 'Rules back on')}>Turn rules back on</Menu.Item>
                     <Menu.Label>Device</Menu.Label>
                     <Menu.Item onClick={() => send(d, 'lock', 'Lock screen')}>Lock screen now</Menu.Item>
+                    <Menu.Item onClick={() => send(d, 'unlock_screen', 'Unlock screen')}>Unlock screen now</Menu.Item>
                     <Menu.Item onClick={() => send(d, 'sync', 'Sync')}>Sync now</Menu.Item>
                     <Menu.Item onClick={() => send(d, 'update_app', 'Update app')}>Update app now</Menu.Item>
                     <Menu.Item onClick={() => setAssignFor(d.id)}>Who uses this tablet</Menu.Item>
@@ -123,6 +126,13 @@ export function DevicesTable() {
                     <Menu.Item onClick={() => setShotsFor(d.id)}>Screenshots</Menu.Item>
                     <Menu.Item onClick={() => setLiveFor(d.id)}>Watch screen live</Menu.Item>
                     <Menu.Item onClick={() => setPinFor(d.id)}>Show override PIN</Menu.Item>
+                    <Menu.Divider />
+                    <Menu.Item color="red" onClick={() => setEnding({ device: d, kind: 'offboard' })}>
+                      Offboard (remove the app)…
+                    </Menu.Item>
+                    <Menu.Item color="red" onClick={() => setEnding({ device: d, kind: 'wipe' })}>
+                      Erase tablet (factory reset)…
+                    </Menu.Item>
                   </Menu.Dropdown>
                 </Menu>
               </Group>
@@ -136,6 +146,7 @@ export function DevicesTable() {
       <DeviceAppsModal deviceId={appsFor} onClose={() => setAppsFor(null)} />
       <DeviceScreenshotsModal deviceId={shotsFor} onClose={() => setShotsFor(null)} />
       <DeviceLiveModal deviceId={liveFor} onClose={() => setLiveFor(null)} />
+      <DeviceEndModal device={ending?.device ?? null} kind={ending?.kind ?? 'offboard'} onClose={() => setEnding(null)} />
     </>
   );
 }

@@ -611,7 +611,7 @@ export interface paths {
         put?: never;
         /**
          * Queue a command for a device
-         * @description Delivered at once if the device is connected, otherwise at its next check-in.
+         * @description Delivered at once if the device is connected, otherwise at its next check-in. offboard and wipe need the admin role.
          */
         post: operations["create-device-command"];
         delete?: never;

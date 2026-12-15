@@ -165,13 +165,19 @@ func (s *Server) registerDevices(a huma.API) {
 
 	huma.Register(a, secured(huma.Operation{
 		OperationID: "create-device-command", Method: http.MethodPost, Path: "/api/v1/devices/{id}/commands",
-		Summary: "Queue a command for a device", Description: "Delivered at once if the device is connected, otherwise at its next check-in.",
+		Summary: "Queue a command for a device", Description: "Delivered at once if the device is connected, otherwise at its next check-in. offboard and wipe need the admin role.",
 		Tags: []string{"Devices"}, DefaultStatus: http.StatusCreated,
 	}, auth.RoleApprover), func(ctx context.Context, in *CommandCreateInput) (*CommandOutput, error) {
 		p, err := requireRole(ctx, auth.RoleApprover)
 		if err != nil {
 			return nil, err
 		}
+		if devices.RemovesDevice(in.Body.Kind) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+		}
+		s.audit(ctx, "device.command."+in.Body.Kind, in.ID)
 		cmd, err := s.d.Devices.Enqueue(ctx, in.ID, in.Body.Kind, in.Body.Payload, p.GuardianID)
 		if errors.Is(err, devices.ErrNotFound) {
 			return nil, deviceErr(err)

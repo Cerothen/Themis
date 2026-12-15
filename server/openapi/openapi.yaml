@@ -3517,7 +3517,7 @@ paths:
         - Devices
       x-themis-role: viewer
     post:
-      description: Delivered at once if the device is connected, otherwise at its next check-in.
+      description: Delivered at once if the device is connected, otherwise at its next check-in. offboard and wipe need the admin role.
       operationId: create-device-command
       parameters:
         - in: path
