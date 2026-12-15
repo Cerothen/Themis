@@ -17,7 +17,8 @@ Kotlin device agent (Device Owner first, lower tiers as fallback). Spec: `docs/s
 | `AgentService.kt` | Foreground service: permanent managed-device notice, enforcement tick, check-ins (5 min screen on, 20 min off), WebSocket commands |
 | `Enforcer.kt` | Tier detection, capability report, `Policy.suspendSet` via `setPackagesSuspended` as Device Owner, accessibility fallback, ledger recording |
 | `BlockerAccessibilityService.kt` | Foreground-app tracking and "go home" blocking below Device Owner |
-| `SelfPromotion.kt` | Wireless debugging port discovery (mDNS), pairing-code notification reply, promotion command list |
+| `SelfPromotion.kt` | Wireless debugging self-promotion: port discovery (mDNS, own addresses only), pairing-code notification reply, running and checking the promotion commands |
+| `LocalAdb.kt` | Client for the device's own ADB daemon (libadb-android), with its RSA key and certificate |
 | `Store.kt` | Preferences plus JSON files for the rules bundle and the 30-day ledger |
 
 Admin mode is open until a rules bundle arrives (nothing is enforced before then); after that it needs the override PIN from the bundle (`override_pin_hash`).

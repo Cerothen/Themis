@@ -10,6 +10,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.net.NetworkInterface
+import kotlin.concurrent.thread
 
 /**
  * Path A of device onboarding (docs/spec/device-onboarding.md): with Wireless debugging on, the
@@ -17,8 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
  * notification reply (so Settings can stay open), connects to its own ADB daemon and runs the
  * promotion commands.
  *
- * This file holds discovery, the pairing-code notification and the command list. The ADB
- * transport (TLS pairing with SPAKE2, then the ADB protocol) is the [AdbTransport] seam.
+ * The ADB side (TLS pairing with SPAKE2, then the ADB protocol) is [LocalAdb].
  */
 object SelfPromotion {
     const val PAIRING_SERVICE = "_adb-tls-pairing._tcp"
@@ -26,7 +27,7 @@ object SelfPromotion {
     private const val NOTIFY_ID = 10
 
     /** What the setup screen shows. */
-    data class State(val pairingPort: Int? = null, val connectPort: Int? = null, val step: String = "Not started")
+    data class State(val host: String? = null, val pairingPort: Int? = null, val connectPort: Int? = null, val step: String = "Not started")
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
@@ -56,12 +57,13 @@ object SelfPromotion {
                     nsd.resolveService(info, object : NsdManager.ResolveListener {
                         override fun onResolveFailed(i: NsdServiceInfo, code: Int) {}
                         override fun onServiceResolved(i: NsdServiceInfo) {
-                            // Only our own daemon: the advert names this device's own address.
+                            // Other devices on the Wi-Fi advertise too; keep only this device's own daemon.
+                            if (i.host?.hostAddress !in localAddresses()) return
                             _state.value = if (type == PAIRING_SERVICE) {
                                 showPairingPrompt(ctx)
-                                _state.value.copy(pairingPort = i.port, step = "Type the pairing code in the notification")
+                                _state.value.copy(host = i.host.hostAddress, pairingPort = i.port, step = "Type the pairing code in the notification")
                             } else {
-                                _state.value.copy(connectPort = i.port)
+                                _state.value.copy(host = _state.value.host ?: i.host.hostAddress, connectPort = i.port)
                             }
                         }
                     })
@@ -77,6 +79,10 @@ object SelfPromotion {
         }
         _state.value = State(step = "Turn on Wireless debugging, then tap \"Pair device with pairing code\"")
     }
+
+    private fun localAddresses(): Set<String> =
+        NetworkInterface.getNetworkInterfaces().toList().flatMap { it.inetAddresses.toList() }
+            .mapNotNullTo(mutableSetOf()) { it.hostAddress?.substringBefore('%') }
 
     fun stop(ctx: Context) {
         val nsd = ctx.getSystemService(NsdManager::class.java)
@@ -103,18 +109,48 @@ object SelfPromotion {
     fun onPairingCode(ctx: Context, code: String) {
         ctx.getSystemService(NotificationManager::class.java).cancel(NOTIFY_ID)
         val s = _state.value
-        val t = transport
-        _state.value = when {
-            s.pairingPort == null -> s.copy(step = "Pairing port not found; reopen the pairing dialog")
-            t == null -> s.copy(step = "Automatic promotion isn't in this build yet. Use the manual commands below.")
-            else -> s.copy(step = "Pairing…").also { t.pairAndRun(ctx, s.pairingPort, s.connectPort, code, commands(ctx)) }
+        if (s.pairingPort == null || s.host == null) {
+            _state.value = s.copy(step = "Pairing port not found; reopen \"Pair device with pairing code\"")
+            return
+        }
+        _state.value = s.copy(step = "Pairing…")
+        thread(name = "self-promotion") { run(ctx.applicationContext, s.host, s.pairingPort, code) }
+    }
+
+    private fun run(ctx: Context, host: String, pairingPort: Int, code: String) {
+        fun step(text: String) { _state.value = _state.value.copy(step = text) }
+        try {
+            LocalAdb(ctx).use { adb ->
+                if (!adb.pair(host, pairingPort, code)) { step("Pairing failed. Check the code and try again."); return }
+                step("Paired. Connecting…")
+                val port = _state.value.connectPort
+                val connected = if (port != null) adb.connect(host, port) else adb.connectTls(ctx, 15_000)
+                if (!connected) { step("Paired, but couldn't connect. Keep Wireless debugging on and try again."); return }
+                val failures = mutableListOf<String>()
+                for (cmd in commands(ctx)) {
+                    step("Running: ${cmd.substringBefore(' ', cmd)}…")
+                    val out = adb.shell(cmd)
+                    // The WRITE_SECURE_SETTINGS grant is best effort: some OEMs refuse it.
+                    val optional = cmd.startsWith("pm grant")
+                    if (!optional && Regex("(?i)error|exception|not allowed|failure").containsMatchIn(out)) failures += "$cmd\n$out"
+                }
+                // Turn Wireless debugging off again; nothing else should be able to use it.
+                runCatching { adb.shell("settings put global adb_wifi_enabled 0") }
+                val e = AgentApp.from(ctx).enforcer
+                step(
+                    when {
+                        e.isDeviceOwner && failures.isEmpty() -> "Full control is set up. Wireless debugging is off again; you can re-add accounts now."
+                        e.isDeviceOwner -> "Full control is set up, but some steps failed:\n" + failures.joinToString("\n")
+                        else -> "Couldn't take full control:\n" + failures.joinToString("\n").ifBlank { "unknown reason" } +
+                            "\nRemove every account from Settings > Accounts and try again."
+                    },
+                )
+                AgentService.poke(ctx)
+            }
+        } catch (e: Exception) {
+            step("Setup failed: ${e.message ?: e.javaClass.simpleName}")
+        } finally {
+            stop(ctx)
         }
     }
-
-    /** Pairs with the local ADB daemon and runs shell commands. Supplied by the ADB library build. */
-    interface AdbTransport {
-        fun pairAndRun(ctx: Context, pairingPort: Int, connectPort: Int?, code: String, commands: List<String>)
-    }
-
-    var transport: AdbTransport? = null
 }

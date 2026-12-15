@@ -59,4 +59,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
     implementation(libs.zxing.embedded)
+    implementation(libs.libadb)
+    implementation(libs.conscrypt.android)
+    implementation(libs.bouncycastle.pkix)
 }

@@ -62,7 +62,9 @@ Server (Go): Huma v2 on chi (API + OpenAPI 3.1), cobra + koanf (CLI/YAML/env con
 
 Web: Vite, React, TypeScript, Mantine (+ Mantine Charts), mantine-react-table, TanStack Router + Query, openapi-typescript + openapi-fetch, zod, vite-plugin-pwa, Tango ADB (`@yume-chan/adb`, `@yume-chan/adb-daemon-webusb`) for the WebUSB wizard.
 
-Android: Kotlin, Jetpack Compose, OkHttp (HTTP + WebSocket), kotlinx.serialization, Room, WorkManager, libadb-android (wireless ADB self-promotion), ZXing or ML Kit for QR scanning.
+Android: Kotlin, Jetpack Compose, OkHttp (HTTP + WebSocket), kotlinx.serialization, Room, WorkManager, libadb-android 3.1.1 (wireless ADB self-promotion; Apache-2.0 or GPL-3.0, used under Apache-2.0; published only on JitPack, so the Android build allows jitpack.io for that group alone) with Conscrypt and BouncyCastle, ZXing (zxing-android-embedded) for QR scanning.
+
+libadb-android depends on spake2-android, which is LGPL-3.0. It is a separate library linked unmodified, which LGPL allows in an Apache-2.0 app; the APK's license notice must name it and point to its source.
 
 ## Communication
 

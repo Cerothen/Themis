@@ -26,7 +26,7 @@ The device reports the tier it actually reached and its capability snapshot; the
 1. Guide enables Developer options (tap Build number 7 times; screenshots per brand).
 2. Turn on Wireless debugging (requires Wi-Fi), open "Pair device with pairing code".
 3. Child-proof detail: the app posts a notification with a reply field so the 6-digit code can be typed while Settings stays open (split screen also supported).
-4. The app finds the random pairing and connect ports with `NsdManager` (`_adb-tls-pairing._tcp`, `_adb-tls-connect._tcp`), pairs and connects using libadb-android.
+4. The app finds the random pairing and connect ports with `NsdManager` (`_adb-tls-pairing._tcp`, `_adb-tls-connect._tcp`), keeping only adverts from its own IP addresses (other devices on the Wi-Fi advertise too), then pairs and connects using libadb-android with an RSA key and self-signed certificate kept in app storage.
 5. In that ADB shell it runs:
    ```
    dpm set-device-owner <pkg>/<receiver>
@@ -35,7 +35,7 @@ The device reports the tier it actually reached and its capability snapshot; the
    appops set <pkg> GET_USAGE_STATS allow
    pm grant <pkg> android.permission.WRITE_SECURE_SETTINGS   # best effort; OEMs may refuse
    ```
-6. Verifies each step, turns Wireless debugging off, and tells the user to re-add accounts.
+6. Verifies each step (the `pm grant` is optional), turns Wireless debugging off (`settings put global adb_wifi_enabled 0`), and tells the user to re-add accounts.
 
 ## Path B: WebUSB wizard (web UI, Chromium browsers including Chrome on Android)
 
