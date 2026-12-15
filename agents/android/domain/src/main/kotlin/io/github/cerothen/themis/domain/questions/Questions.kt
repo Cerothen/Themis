@@ -66,6 +66,8 @@ data class Question(
     val trace: TracePuzzle? = null,
     /** What the speaker button reads; null means the title or prompt. */
     val tts: TtsPrompt? = null,
+    /** Shapes and measurement: a figure to draw above the answer, or null. */
+    val figure: Figure? = null,
 ) {
     /** Whether [input] is right. Numbers compare by value, so "07" matches "7". */
     fun check(input: String): Boolean {
@@ -75,6 +77,14 @@ data class Question(
         return n == answer.toLongOrNull()
     }
 }
+
+/**
+ * A figure drawn with a question: a named polygon or circle, a rectangle [a] by [b], a triangle
+ * with base [a] and height [b], a box [a] by [b] by [c], or a ruler from 0 to [a] cm. [labels]
+ * writes the measurements on it.
+ */
+@kotlinx.serialization.Serializable
+data class Figure(val shape: String, val a: Int = 0, val b: Int = 0, val c: Int = 0, val labels: Boolean = false)
 
 /**
  * Deterministic question generators: the same (type, grade, seed) always gives the same
@@ -209,7 +219,7 @@ object Questions {
             val m = MarketTemplate.generate(grade, r)
             return Question(type, grade, seed, m.text, MarketPuzzle.cents(m.target), emptyList(), market = m)
         }
-        val (prompt, answer, kind) = when (type) {
+        val made = when (type) {
             MEASUREMENT -> measurement(grade, g, r)
             SHAPES -> shape(grade, r)
             MISSING_NUMBER -> missing(g, r)
@@ -218,16 +228,18 @@ object Questions {
             WORD_PROBLEMS -> word(g, r)
             else -> arithmetic(g, r)
         }
+        val (prompt, answer, kind) = made
         val choices = when {
             kind == Kind.COMPARE -> listOf("<", "=", ">")
+            kind == Kind.WORDS -> made.words
             g.choices -> numberChoices(answer.toLong(), g.negatives, r)
             else -> emptyList()
         }
-        return Question(type, grade, seed, prompt, answer, choices)
+        return Question(type, grade, seed, prompt, answer, choices, figure = made.figure)
     }
 
-    private enum class Kind { NUMBER, COMPARE }
-    private data class Made(val prompt: String, val answer: String, val kind: Kind = Kind.NUMBER)
+    private enum class Kind { NUMBER, COMPARE, WORDS }
+    private data class Made(val prompt: String, val answer: String, val kind: Kind = Kind.NUMBER, val figure: Figure? = null, val words: List<String> = emptyList())
 
     private fun Random.upTo(max: Int, min: Int = 0) = nextInt(min, maxOf(min, max) + 1)
 
@@ -438,18 +450,54 @@ object Questions {
         Triple("m", "cm", 100), Triple("km", "m", 1000), Triple("kg", "g", 1000), Triple("L", "mL", 1000),
         Triple("hours", "minutes", 60), Triple("minutes", "seconds", 60), Triple("cm", "mm", 10),
     )
+    /** Pairs for "which is longer/heavier/holds more", bigger first. */
+    private val compares = mapOf(
+        "longer" to listOf("a bus" to "a pencil", "a snake" to "a worm", "a train" to "a car", "a bed" to "a shoe", "a giraffe's neck" to "a cat's tail"),
+        "heavier" to listOf("an elephant" to "a mouse", "a bowling ball" to "a balloon", "a watermelon" to "a grape", "a car" to "a bicycle", "a dog" to "a feather"),
+        "holds more" to listOf("a bathtub" to "a cup", "a pool" to "a bucket", "a pot" to "a spoon", "a jug" to "a glass", "a bottle" to "a thimble"),
+    )
+    /** Things to measure, the best unit, and the other choices. */
+    private val bestUnits = listOf(
+        Triple("the length of a pencil", "cm", listOf("m", "km")), Triple("the height of a door", "m", listOf("cm", "km")),
+        Triple("the distance to the next town", "km", listOf("m", "cm")), Triple("the mass of an apple", "g", listOf("kg", "L")),
+        Triple("the mass of a dog", "kg", listOf("g", "mL")), Triple("the water in a bathtub", "L", listOf("mL", "kg")),
+        Triple("the medicine in a spoon", "mL", listOf("L", "g")), Triple("the length of an ant", "mm", listOf("m", "km")),
+        Triple("how long a movie lasts", "hours", listOf("seconds", "days")), Triple("how long a sneeze lasts", "seconds", listOf("hours", "minutes")),
+    )
 
     private fun gradeNum(grade: String) = grade.toIntOrNull() ?: 0
 
     private fun measurement(grade: String, g: GradeBand, r: Random): Made {
         val n = gradeNum(grade)
         val kinds = buildList {
-            add("fact")
+            if (n <= 1) { add("compare"); add("compare") }
+            if (n in 1..3) add("unit")
+            if (n <= 2) add("fact")
             if (n >= 1) add("money")
-            if (n >= 2) add("elapsed")
+            if (n in 1..4) add("ruler")
+            if (n >= 2) { add("elapsed"); add("temperature") }
             if (n >= 3) { add("convert"); add("change") }
+            if (n >= 4) add("decimal")
+            if (n >= 5) add("rate")
+            if (n >= 6) add("scale")
+            if (n >= 7) add("area_units")
         }
         return when (kinds.random(r)) {
+            "compare" -> {
+                val (what, list) = compares.entries.random(r).let { it.key to it.value }
+                val (big, small) = list.random(r)
+                val opts = listOf(big, small).shuffled(r)
+                val q = when (what) { "longer" -> "Which is longer"; "heavier" -> "Which is heavier"; else -> "Which holds more" }
+                Made("$q: ${opts[0]} or ${opts[1]}?", big, Kind.WORDS, words = opts)
+            }
+            "unit" -> {
+                val (thing, best, others) = bestUnits.random(r)
+                Made("Which unit would you use to measure $thing?", best, Kind.WORDS, words = (others + best).shuffled(r))
+            }
+            "ruler" -> {
+                val len = r.upTo(if (n <= 1) 10 else 15, 2)
+                Made("How long is the line in centimetres?", len.toString(), figure = Figure("ruler", len))
+            }
             "money" -> {
                 val pool = if (n >= 2) coins + bigCoins else coins
                 val picked = (1..r.upTo(if (n >= 2) 5 else 3, 2)).map { pool.random(r) }
@@ -465,16 +513,47 @@ object Questions {
                 val em = endTotal % 60
                 Made("It is $h:${"%02d".format(m)}. How many minutes until $eh:${"%02d".format(em)}?", add.toString())
             }
+            "temperature" -> {
+                val start = if (g.negatives) r.upTo(5, -15) else r.upTo(20, 0)
+                val change = r.upTo(if (n >= 5) 20 else 10, 2)
+                if (n >= 4 && r.nextBoolean() && (g.negatives || change <= start)) Made("It was $start°C and cooled down $change degrees. What is the temperature now?", (start - change).toString())
+                else Made("It was $start°C and warmed up $change degrees. What is the temperature now?", (start + change).toString())
+            }
             "convert" -> {
                 val (big, small, f) = units.random(r)
                 val k = r.upTo(if (n >= 5) 12 else 9, 1)
                 if (n >= 6 && r.nextBoolean()) Made("${k * f} $small = ? $big", k.toString())
                 else Made("$k $big = ? $small", (k * f).toString())
             }
+            "decimal" -> {
+                val (big, small, f) = units.filter { it.third >= 100 && it.first != "hours" }.random(r)
+                val whole = r.upTo(9, 1)
+                val tenth = r.upTo(9, 1)
+                Made("$whole.$tenth $big = ? $small", (whole * f + tenth * f / 10).toString())
+            }
             "change" -> {
                 val price = r.upTo(if (n >= 5) 1995 else 495, 25) / 5 * 5
                 val paid = ((price / 500) + 1) * 500
                 Made("Something costs \$${price / 100}.${"%02d".format(price % 100)}. You pay with \$${paid / 100}. How many cents of change do you get?", (paid - price).toString())
+            }
+            "rate" -> {
+                val speed = r.upTo(12, 2) * 10
+                val hours = r.upTo(6, 2)
+                when (r.nextInt(3)) {
+                    0 -> Made("A car drives $speed km/h for $hours hours. How many km does it go?", (speed * hours).toString())
+                    1 -> Made("A train goes ${speed * hours} km in $hours hours. What is its speed in km/h?", speed.toString())
+                    else -> Made("A bus drives ${speed * hours} km at $speed km/h. How many hours does it take?", hours.toString())
+                }
+            }
+            "scale" -> {
+                val per = listOf(2, 5, 10, 20, 25).random(r)
+                val cm = r.upTo(12, 2)
+                Made("On a map, 1 cm stands for $per km. Two towns are $cm cm apart on the map. How many km apart are they?", (per * cm).toString())
+            }
+            "area_units" -> when (r.nextInt(3)) {
+                0 -> r.upTo(9, 1).let { Made("$it m² = ? cm²", (it * 10000).toString()) }
+                1 -> r.upTo(9, 1).let { Made("$it L = ? cm³", (it * 1000).toString()) }
+                else -> r.upTo(9, 1).let { Made("$it cm² = ? mm²", (it * 100).toString()) }
             }
             else -> facts.random(r).let { (q, a) -> Made(q, a.toString()) }
         }
@@ -486,7 +565,9 @@ object Questions {
 
     private fun shape(grade: String, r: Random): Made {
         val n = gradeNum(grade)
+        val young = n <= 2
         val kinds = buildList {
+            if (n <= 1) add("name")
             add("sides")
             if (n >= 2) add("vertices")
             if (n >= 3) add("perimeter")
@@ -495,12 +576,22 @@ object Questions {
             if (n >= 8) add("volume")
         }
         return when (kinds.random(r)) {
-            "vertices" -> polygons.random(r).let { (s, k) -> Made("How many corners (vertices) does a $s have?", k.toString()) }
-            "perimeter" -> { val a = r.upTo(12, 2); val b = r.upTo(12, 2); Made("A rectangle is $a cm long and $b cm wide. What is its perimeter in cm?", (2 * (a + b)).toString()) }
-            "area" -> { val a = r.upTo(12, 2); val b = r.upTo(12, 2); Made("A rectangle is $a m long and $b m wide. What is its area in square metres?", (a * b).toString()) }
-            "triangle" -> { val b = r.upTo(10, 1) * 2; val h = r.upTo(12, 2); Made("A triangle has a base of $b cm and a height of $h cm. What is its area in square cm?", (b * h / 2).toString()) }
-            "volume" -> { val a = r.upTo(8, 2); val b = r.upTo(8, 2); val c = r.upTo(8, 2); Made("A box is $a cm by $b cm by $c cm. What is its volume in cubic cm?", (a * b * c).toString()) }
-            else -> polygons.random(r).let { (s, k) -> Made("How many sides does a $s have?", k.toString()) }
+            "name" -> {
+                val all = polygons.map { it.first } + "circle"
+                val pick = all.random(r)
+                val opts = (all.filter { it != pick }.shuffled(r).take(2) + pick).shuffled(r)
+                Made("What shape is this?", pick, Kind.WORDS, Figure(pick), opts)
+            }
+            "vertices" -> polygons.random(r).let { (s, k) ->
+                Made(if (young) "How many corners (vertices) does this $s have?" else "How many corners (vertices) does a $s have?", k.toString(), figure = if (young) Figure(s) else null)
+            }
+            "perimeter" -> { val a = r.upTo(12, 2); val b = r.upTo(12, 2); Made("A rectangle is $a cm long and $b cm wide. What is its perimeter in cm?", (2 * (a + b)).toString(), figure = Figure("rect", a, b, labels = true)) }
+            "area" -> { val a = r.upTo(12, 2); val b = r.upTo(12, 2); Made("A rectangle is $a m long and $b m wide. What is its area in square metres?", (a * b).toString(), figure = Figure("rect", a, b, labels = true)) }
+            "triangle" -> { val b = r.upTo(10, 1) * 2; val h = r.upTo(12, 2); Made("A triangle has a base of $b cm and a height of $h cm. What is its area in square cm?", (b * h / 2).toString(), figure = Figure("tri", b, h, labels = true)) }
+            "volume" -> { val a = r.upTo(8, 2); val b = r.upTo(8, 2); val c = r.upTo(8, 2); Made("A box is $a cm by $b cm by $c cm. What is its volume in cubic cm?", (a * b * c).toString(), figure = Figure("box", a, b, c, labels = true)) }
+            else -> polygons.random(r).let { (s, k) ->
+                Made(if (young) "How many sides does this $s have?" else "How many sides does a $s have?", k.toString(), figure = if (young) Figure(s) else null)
+            }
         }
     }
 

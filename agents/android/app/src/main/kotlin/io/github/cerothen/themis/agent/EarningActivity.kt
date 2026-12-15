@@ -83,6 +83,11 @@ class EarningActivity : ComponentActivity() {
     private var closedReason by mutableStateOf<String?>(null)
 
     private var shownAt = Instant.now()
+    /** How many times the current puzzle was retried after a miss: 1 earns half, 2 or more nothing. */
+    private var retries by mutableStateOf(0)
+    /** Bumped on retry so the game starts over with the same puzzle. */
+    private var attempt by mutableStateOf(0)
+    private val creditFactor get() = when (retries) { 0 -> 1.0; 1 -> 0.5; else -> 0.0 }
     private lateinit var tts: TtsSpeaker
     private val ttsReady get() = tts.ready
     /** Future answering out loud; off until an offline recogniser is added. */
@@ -109,6 +114,11 @@ class EarningActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         Screen()
                         Marker(Modifier.align(Alignment.BottomStart).padding(6.dp))
+                        if (lab != null) {
+                            androidx.compose.material3.IconButton(onClick = { finish() }, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                                Text("✕", color = Color(0xFFFF5252), fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }
@@ -166,6 +176,7 @@ class EarningActivity : ComponentActivity() {
         lab?.let { l ->
             val seed = l.seed ?: random.nextLong()
             l.seed = null // later rounds get fresh seeds
+            retries = 0
             typed = ""
             feedback = null
             leftScreen = false
@@ -198,6 +209,7 @@ class EarningActivity : ComponentActivity() {
         feedback = null
         leftScreen = false
         shownAt = Instant.now()
+        retries = 0
         var roll = random.nextInt(total) - builtIn
         if (roll < 0) {
             custom = null
@@ -237,7 +249,7 @@ class EarningActivity : ComponentActivity() {
         val cfg = refresh()
         val occ = app.enforcer.policy()?.occurrence
         val ok = CustomReward.eligible(passed, round.loadedAt, now, round.game.minSeconds, leftScreen)
-        val credit = if (cfg != null && occ != null) EarningRules.credit(cfg, ok, round.loadedAt, now, false, earnable) else 0L
+        val credit = if (cfg != null && occ != null) (EarningRules.credit(cfg, ok, round.loadedAt, now, false, earnable) * creditFactor).toLong() else 0L
         if (credit > 0 && occ != null) {
             app.enforcer.record(mapOf(occ.ref to credit), LedgerKind.EARNED)
             earnedHere += credit
@@ -255,6 +267,7 @@ class EarningActivity : ComponentActivity() {
         feedback = when {
             !passed -> false to "Not this time. Try the next one!"
             leftScreen -> true to "Solved, but you left the screen, so this one doesn't count."
+            credit == 0L && retries >= 2 -> true to "Solved! Retried more than once, so no time this round."
             credit == 0L -> true to "Solved! Take a little more time on each puzzle to earn minutes."
             else -> true to "Solved! +" + listOfNotNull(
                 (credit / 60).takeIf { it > 0 }?.let { "$it min" },
@@ -276,7 +289,7 @@ class EarningActivity : ComponentActivity() {
         val p = app.enforcer.policy() ?: return
         val occ = p.occurrence ?: return
         val correct = q.check(input)
-        val credit = EarningRules.credit(cfg, correct, shownAt, Instant.now(), leftScreen, earnable)
+        val credit = (EarningRules.credit(cfg, correct, shownAt, Instant.now(), leftScreen, earnable) * creditFactor).toLong()
         if (credit > 0) {
             app.enforcer.record(mapOf(occ.ref to credit), LedgerKind.EARNED)
             earnedHere += credit
@@ -288,6 +301,7 @@ class EarningActivity : ComponentActivity() {
             !correct && q.bot != null -> false to "Not this time. One way: ${io.github.cerothen.themis.domain.questions.BotRouterTemplate.text(q.bot!!.solution)}"
             !correct -> false to "Not quite. The answer is ${q.answer}."
             leftScreen -> true to "Right, but you left the screen, so this one doesn't count."
+            credit == 0L && retries >= 2 -> true to "Right! Retried more than once, so no time this round."
             credit == 0L -> true to "Right! Take a little more time on each question to earn minutes."
             else -> true to "Right! +" + listOfNotNull(
                 (credit / 60).takeIf { it > 0 }?.let { "$it min" },
@@ -295,6 +309,24 @@ class EarningActivity : ComponentActivity() {
             ).joinToString(" ")
         }
         refresh()
+    }
+
+    /** Plays the same puzzle again after a miss: half credit the first time, none after that. */
+    private fun retry() {
+        retries++
+        attempt++
+        typed = ""
+        feedback = null
+        leftScreen = false
+        shownAt = Instant.now()
+        custom?.let { c -> custom = CustomRound(c.pkg, c.game, c.grade, c.seed, c.config) }
+        question?.let { speak() }
+    }
+
+    @Composable
+    private fun RetryButton(fb: Pair<Boolean, String>) {
+        if (fb.first || closedReason != null) return
+        OutlinedButton(onClick = { retry() }) { Text(if (retries == 0) "Try again (half time)" else "Try again (no time)") }
     }
 
     private fun skip() {
@@ -370,6 +402,11 @@ class EarningActivity : ComponentActivity() {
                 else Text(q.prompt, fontSize = if (q.prompt.length > 40) 24.sp else 40.sp, textAlign = TextAlign.Center, lineHeight = 46.sp, modifier = Modifier.weight(1f, fill = false))
                 if (q.speak != null) OutlinedButton(onClick = { speak() }, enabled = ttsReady) { Text(if (ttsReady) "🔊 Hear the word" else "No sound") }
                 else if (readAloud && q.tts?.enabled != false) OutlinedButton(onClick = { readOut(q.tts?.text ?: title ?: q.prompt) }, enabled = ttsReady) { Text("🔊 Read it") }
+                if (io.github.cerothen.themis.domain.questions.Calculator.offered(q.type, q.grade)) {
+                    var calc by remember { mutableStateOf(false) }
+                    OutlinedButton(onClick = { calc = true }) { Text("🧮") }
+                    if (calc) CalculatorDialog(q.grade) { calc = false }
+                }
             }
             val fb = feedback
             if (fb == null) {
@@ -392,6 +429,7 @@ class EarningActivity : ComponentActivity() {
                         q.trace != null -> TraceGame(q) { answer(it) }
                         q.pairs.isNotEmpty() -> MatchingGame(q) { answer(it) }
                         else -> Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                            q.figure?.let { FigureView(it) }
                             when {
                                 q.grid.isNotEmpty() -> WordSearch(q)
                                 q.choices.isNotEmpty() -> Choices(q.choices)
@@ -407,6 +445,7 @@ class EarningActivity : ComponentActivity() {
                 Spacer(Modifier.weight(1f))
                 Text(fb.second, color = if (fb.first) Color(0xFF8BD17C) else Color(0xFFFF8A80), fontSize = 22.sp, textAlign = TextAlign.Center)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RetryButton(fb)
                     if (closedReason == null) Button(onClick = { nextQuestion() }) { Text("Next question") }
                     OutlinedButton(onClick = { finish() }) { Text("Done") }
                 }
@@ -453,6 +492,7 @@ class EarningActivity : ComponentActivity() {
             Spacer(Modifier.weight(1f))
             Text(fb.second, color = if (fb.first) Color(0xFF8BD17C) else Color(0xFFFF8A80), fontSize = 22.sp, textAlign = TextAlign.Center)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RetryButton(fb)
                 if (closedReason == null) Button(onClick = { nextQuestion() }) { Text("Next puzzle") }
                 OutlinedButton(onClick = { finish() }) { Text("Done") }
             }

@@ -8,6 +8,11 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -253,6 +258,16 @@ fun TimingGame(q: Question, onResult: (String) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The question itself, on screen as well as read aloud, with the car's speed.
+        Text(io.github.cerothen.themis.domain.questions.Questions.timingText(t), fontSize = 17.sp, textAlign = TextAlign.Center, color = Color.White)
+        val speed = when (t.style) {
+            TimingStyle.RATE -> "${t.speed.let { if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString() }} m per tick"
+            TimingStyle.CLOCK -> "1 block every 5 minutes"
+            TimingStyle.BEATS -> "1 block per beat"
+            else -> "1 block per tick"
+        }
+        Text("🚗 Speed: $speed", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFC857),
+            modifier = Modifier.background(Panel, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
         Canvas(Modifier.fillMaxWidth().weight(1f)) {
             val y = size.height * 0.55f
             val x0 = 40.dp.toPx()
@@ -353,11 +368,31 @@ fun LogicGame(q: Question, onResult: (String) -> Unit) {
             contentAlignment = Alignment.Center) { Text(Animal[pf.kind] ?: "?", fontSize = (s.value * 0.5f).sp) }
     }
 
+    // Dragging is done here rather than with DragChip, so the performer floats above everything
+    // and the podium it would land on lights up.
+    var dragI by remember(q) { mutableStateOf<Int?>(null) }
+    var dragPos by remember(q) { mutableStateOf(Offset.Zero) }
+    var hover by remember(q) { mutableIntStateOf(-1) }
+    var rootAt by remember(q) { mutableStateOf(Offset.Zero) }
+    val centers = remember(q) { mutableMapOf<Int, Offset>() }
+    fun zoneAt(p: Offset) = zones.indexOfFirst { it.bounds.contains(p) }
+
     @Composable
     fun Draggable(i: Int) {
-        DragChip(zones, enabled = !done, onDrop = { z -> put(i, if (z < l.n) z else -1) }) {
-            Box(Modifier.clickable(enabled = !done) { picked = if (picked == i) null else i }) { Token(i, picked == i) }
-        }
+        Box(
+            Modifier
+                .onGloballyPositioned { centers[i] = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
+                .alpha(if (dragI == i) 0.25f else 1f)
+                .pointerInput(i, done) {
+                    if (done) return@pointerInput
+                    detectDragGestures(
+                        onDragStart = { dragI = i; dragPos = centers[i] ?: Offset.Zero; hover = zoneAt(dragPos); picked = null },
+                        onDragEnd = { val z = hover; if (z >= 0) put(i, if (z < l.n) z else -1); dragI = null; hover = -1 },
+                        onDragCancel = { dragI = null; hover = -1 },
+                    ) { change, d -> change.consume(); dragPos += d; hover = zoneAt(dragPos) }
+                }
+                .clickable(enabled = !done) { picked = if (picked == i) null else i },
+        ) { Token(i, picked == i) }
     }
 
     fun show() {
@@ -374,6 +409,7 @@ fun LogicGame(q: Question, onResult: (String) -> Unit) {
         }
     }
 
+    Box(Modifier.fillMaxSize().onGloballyPositioned { rootAt = it.positionInRoot() }) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
         l.clues.indices.forEach { i ->
             val state = checked?.let { if (i in it) Bad else Good }
@@ -390,7 +426,9 @@ fun LogicGame(q: Question, onResult: (String) -> Unit) {
                         if (pk != null) put(pk, podium) else if (lineup[podium] != null) { lineup[podium] = null; checked = null }
                     }) {
                         Box(Modifier.size(72.dp, 68.dp), contentAlignment = Alignment.BottomCenter) { lineup[podium]?.let { Draggable(it) } }
-                        Box(Modifier.size(72.dp, height).background(color, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)), contentAlignment = Alignment.TopCenter) {
+                        val lit = hover == podium
+                        Box(Modifier.size(72.dp, height).background(if (lit) lerp(color, Color.White, 0.45f) else color, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                            .border(if (lit) 3.dp else 0.dp, if (lit) Edge else Color.Transparent, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)), contentAlignment = Alignment.TopCenter) {
                             Text(io.github.cerothen.themis.domain.questions.LogicPuzzle.ordinal(place), color = Color(0xFF1B2333), fontWeight = FontWeight.Bold,
                                 fontSize = if (place == 1) 22.sp else 18.sp, modifier = Modifier.padding(top = 4.dp))
                         }
@@ -399,11 +437,18 @@ fun LogicGame(q: Question, onResult: (String) -> Unit) {
             }
             Canvas(Modifier.size(1.dp)) { confetti(Offset.Zero, burst.value) }
         }
-        FlowRow(trayZone.modifier.widthIn(min = 200.dp).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+        FlowRow(trayZone.modifier.widthIn(min = 200.dp).border(2.dp, if (hover == l.n) Edge else Color.Transparent, RoundedCornerShape(12.dp)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
             l.performers.indices.filter { it !in lineup }.forEach { i -> Draggable(i) }
         }
         Hint(hint, done && burst.value > 0f)
         Button(onClick = { show() }, enabled = !done && lineup.none { it == null }) { Text("🎪 Show time", fontSize = 18.sp) }
+    }
+    // The performer being dragged, drawn above everything.
+    dragI?.let { i ->
+        val half = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.toPx() }
+        Box(Modifier.offset { IntOffset((dragPos.x - rootAt.x - half).roundToInt(), (dragPos.y - rootAt.y - half).roundToInt()) }.size(68.dp).scale(1.15f),
+            contentAlignment = Alignment.Center) { Token(i, true) }
+    }
     }
 }
 
@@ -542,18 +587,29 @@ fun SentenceGame(q: Question, onResult: (String) -> Unit) {
         Box(contentAlignment = Alignment.Center) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 var k = 0
+                // Long sentences (several switches in the older grades) use a smaller font and wrap word by word.
+                val fs = if (s.text().length > 70) 19.sp else if (s.text().length > 45) 21.sp else 24.sp
                 s.parts.forEachIndexed { i, p ->
+                    if (p is Track.Words) {
+                        p.text.split(' ').filter { it.isNotEmpty() }.forEachIndexed { wi, w ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(if (train == i && wi == 0) "🚂" else " ", fontSize = 22.sp)
+                                Text(w, fontSize = fs, modifier = Modifier.padding(vertical = 6.dp))
+                            }
+                        }
+                        return@forEachIndexed
+                    }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (train == i) "🚂" else " ", fontSize = 22.sp)
                         when (p) {
-                            is Track.Words -> Text(p.text, fontSize = 24.sp)
+                            is Track.Words -> {}
                             is Track.Switch -> {
                                 val idx = k++
                                 val c = choices[idx]
                                 Text(p.options[c].ifBlank { "␣" } + " ⇅", Modifier.clickable(enabled = !running && !done) { choices[idx] = (c + 1) % p.options.size; derailed = null }
                                     .background(if (derailed == idx) Bad.copy(alpha = 0.3f) else Panel, RoundedCornerShape(10.dp))
                                     .border(2.dp, if (derailed == idx) Bad else if (done) Good else Edge, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
-                                    fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                    fontSize = fs, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

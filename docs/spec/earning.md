@@ -184,7 +184,7 @@ Children › Grades shows every game (rows) against every grade (columns). Each 
 - `money` (Market & Vault, template `money.vault`, `questions/Market.kt`, `MarketGame.kt`): drag nickels, dimes, quarters, loonies, toonies and $5/$10/$20 bills (drawn on Canvas in Canadian colours) into the vault, tap one to take it out, then lock the vault. Make an amount, give change (price and the next round amount paid), or in grades 7 and 8 use the fewest pieces.
 - `symmetry` (Laser Mirror, template `spatial.mirror`, `questions/Mirror.kt`, `MirrorGame.kt`): a glowing pattern on one side of a laser mirror line; tap squares on the other side to light its reflection (each pops in on a spring), then Check. Wrong squares show red and the shortfall is counted.
 - JK to grade 1 tap one of four answers; grade 2 and up type the number on a keypad. Comparisons always tap `<`, `=` or `>`.
-- One try per question: a wrong answer shows the right one and earns nothing. Answers faster than `minSecondsPerQuestion` (default 3 s) or after leaving the screen earn nothing.
+- One try per question: a wrong answer shows the right one and earns nothing. The child may retry the same puzzle (same seed) once for half credit; a second or later retry earns nothing. Answers faster than `minSecondsPerQuestion` (default 3 s) or after leaving the screen earn nothing.
 - Skips are counted on the tablet over the last `skipWindowMinutes`.
 - Credits are `earned` ledger entries on the current window, capped by `maxMinutesPerBlock`.
 - The child opens the earning screen from "Earn time" on the managed-device notification or "Earn more time" in the app, shown only in a flexible window with earning on.
@@ -193,4 +193,16 @@ Children › Grades shows every game (rows) against every grade (columns). Each 
 
 ## Game marker and game lab
 
-Every game shows a small marker in the bottom-left corner: game name, version for custom games, grade and seed, so a puzzle can be reported and replayed. Debug builds add **Game lab (debug)** on the app's main screen. It lists every built-in game and every installed custom game, and starts any of them at a chosen grade with a typed seed (blank for random). Nothing played in the lab earns time or is logged.
+Every game shows a small marker in the bottom-left corner: game name, version for custom games, grade and seed, so a puzzle can be reported and replayed. Debug builds add **Game lab (debug)** on the app's main screen. It lists every built-in game and every installed custom game, and starts any of them at a chosen grade with a typed seed (blank for random). Nothing played in the lab earns time or is logged. In the lab a red ✕ in the top-right corner closes the game.
+
+## Calculator
+
+Games where the maths is a step towards something else (word problems, measurement, shapes, money, Cannon, Potion, Timing, Bolts, Map Pin, Data Bars, Circuit, Tangram) show a 🧮 button. Drill games (arithmetic, missing number, patterns, compare, matching, Scale Balancer) never do, and JK and SK have no calculator. Keys by grade: 1 to 3 add `+ −`; 4 and 5 add `× ÷`; 6 adds `.` and `%`; 7 and 8 add `( ) x² √ π ±`. The evaluator is `questions/Calculator.kt` (plain Kotlin).
+
+## Round-2 polish
+
+- Shapes: JK to 1 get "What shape is this?" with a drawing; sides and vertices show the shape up to grade 2; perimeter, area, triangle and volume questions show a labelled drawing (`FigureView.kt`, `Question.figure`).
+- Measurement by grade: compare (longer, heavier, holds more) to grade 1; best unit 1 to 3; time facts to 2; money from 1; ruler reading 1 to 4; elapsed time and temperature from 2; conversion and making change from 3; decimal conversion from 4; speed (km/h) from 5; map scale from 6; area and volume units from 7.
+- Traffic Timing shows the car's speed on screen as well as reading it.
+- Podiums: while dragging, the podium the creature will land on lights up.
+- Sentence switches: from grade 4, three times in four the sentence has two or more switches with three options each.
