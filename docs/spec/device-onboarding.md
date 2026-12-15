@@ -66,3 +66,7 @@ An admin uploads the signed release APK under Settings › Server › Tablet app
 ## Offboarding
 
 Android refuses to uninstall an active device admin, and a plain app needs the user to confirm its own uninstall. The `offboard` command therefore: acknowledges first (the server then deletes the device), lifts every restriction, clears Device Owner and admin, wipes local state, and then, if `WRITE_SECURE_SETTINGS` was granted at setup and an adb key exists, turns on wireless debugging and runs `pm uninstall` over its own adb connection. Android forgets adb keys unused for 7 days by default, so this often falls back to the system uninstall prompt (one tap, shown as a notification). `wipe` is a factory reset (`wipeDevice` on Android 14+, `wipeData` before), always unattended, Device Owner or device admin with the wipe-data policy.
+
+## Screen lock PIN or password
+
+Device Owner only (`device.screen_lock_password`). The app registers a random reset token with `setResetPasswordToken` as soon as it is Device Owner (at start and every check-in) and keeps it in its private storage. An admin's `set_lock_password` command (`{"password": "..."}`; empty removes the lock) calls `resetPasswordWithToken`. When the tablet already had a screen lock before the token was registered, Android activates the token only after the next unlock with that lock, so the first attempt can fail with that reason. Patterns can be replaced or removed, not set. The server never shows the password back and replaces it with `{"remove": bool}` once the tablet answers.

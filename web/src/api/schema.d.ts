@@ -788,7 +788,7 @@ export interface paths {
         put?: never;
         /**
          * Queue a command for a device
-         * @description Delivered at once if the device is connected, otherwise at its next check-in. offboard, wipe, install_app (payload apkId) and uninstall_app (payload package) need the admin role.
+         * @description Delivered at once if the device is connected, otherwise at its next check-in. offboard, wipe, install_app (payload apkId), uninstall_app (payload package) and set_lock_password (payload password; empty removes the screen lock; Device Owner only; the password is dropped once the tablet answers and never shown) need the admin role.
          */
         post: operations["create-device-command"];
         delete?: never;
@@ -1573,7 +1573,7 @@ export interface components {
              * @example https://example.com/api/schemas/CommandCreateInputBody.json
              */
             readonly $schema?: string;
-            /** @description lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same) */
+            /** @description lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, set_lock_password, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same) */
             kind: string;
             payload?: unknown;
         };

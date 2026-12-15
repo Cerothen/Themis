@@ -60,7 +60,7 @@ type EnrollmentOutput struct {
 type CommandCreateInput struct {
 	ID   string `path:"id"`
 	Body struct {
-		Kind    string          `json:"kind" doc:"lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same)"`
+		Kind    string          `json:"kind" doc:"lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, set_lock_password, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same)"`
 		Payload json.RawMessage `json:"payload,omitempty"`
 	}
 }
@@ -178,7 +178,7 @@ func (s *Server) registerDevices(a huma.API) {
 
 	huma.Register(a, secured(huma.Operation{
 		OperationID: "create-device-command", Method: http.MethodPost, Path: "/api/v1/devices/{id}/commands",
-		Summary: "Queue a command for a device", Description: "Delivered at once if the device is connected, otherwise at its next check-in. offboard, wipe, install_app (payload apkId) and uninstall_app (payload package) need the admin role.",
+		Summary: "Queue a command for a device", Description: "Delivered at once if the device is connected, otherwise at its next check-in. offboard, wipe, install_app (payload apkId), uninstall_app (payload package) and set_lock_password (payload password; empty removes the screen lock; Device Owner only; the password is dropped once the tablet answers and never shown) need the admin role.",
 		Tags: []string{"Devices"}, DefaultStatus: http.StatusCreated,
 	}, auth.RoleApprover), func(ctx context.Context, in *CommandCreateInput) (*CommandOutput, error) {
 		p, err := requireRole(ctx, auth.RoleApprover)
@@ -188,9 +188,17 @@ func (s *Server) registerDevices(a huma.API) {
 		if err := s.requireDeviceScope(ctx, in.ID); err != nil {
 			return nil, err
 		}
-		if devices.RemovesDevice(in.Body.Kind) || in.Body.Kind == "install_app" || in.Body.Kind == "uninstall_app" {
+		if devices.RemovesDevice(in.Body.Kind) || in.Body.Kind == "install_app" || in.Body.Kind == "uninstall_app" || in.Body.Kind == "set_lock_password" {
 			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
 				return nil, err
+			}
+		}
+		if in.Body.Kind == "set_lock_password" {
+			var lp struct {
+				Password *string `json:"password"`
+			}
+			if json.Unmarshal(in.Body.Payload, &lp) != nil || lp.Password == nil || (*lp.Password != "" && (len(*lp.Password) < 4 || len(*lp.Password) > 64)) {
+				return nil, huma.Error422UnprocessableEntity(`set_lock_password needs payload {"password": "..."}: 4 to 64 characters, or "" to remove the screen lock`)
 			}
 		}
 		if in.Body.Kind == "install_app" {
@@ -210,7 +218,7 @@ func (s *Server) registerDevices(a huma.API) {
 		if c, err := s.d.Devices.Command(ctx, cmd.ID); err == nil {
 			cmd = c
 		}
-		return &CommandOutput{Body: *cmd}, nil
+		return &CommandOutput{Body: devices.Redacted(*cmd)}, nil
 	})
 
 	huma.Register(a, secured(huma.Operation{
@@ -228,6 +236,9 @@ func (s *Server) registerDevices(a huma.API) {
 			return nil, err
 		}
 		out := &CommandListOutput{}
+		for i := range list {
+			list[i] = devices.Redacted(list[i])
+		}
 		out.Body.Items = list
 		return out, nil
 	})

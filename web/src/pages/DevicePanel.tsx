@@ -1,4 +1,5 @@
-import { Badge, Button, Divider, Group, Modal, SimpleGrid, Stack, Tabs, Text, Tooltip } from '@mantine/core';
+import { Alert, Badge, Button, Divider, Group, Modal, PasswordInput, SimpleGrid, Stack, Tabs, Text, Tooltip } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
 import { useEffect, useState } from 'react';
 import { api, unwrap, type Schemas } from '../api/client';
@@ -48,6 +49,67 @@ export async function sendCommand(d: { id: string }, kind: string, label: string
   } catch (e) {
     notifications.show({ message: (e as Error).message, color: 'red' });
   }
+}
+
+/** Sets, changes or removes the tablet's screen lock (Device Owner only). The password is never shown again. */
+function ScreenLock({ d }: { d: Device }) {
+  const [pw, setPw] = useState('');
+  const [cmdId, setCmdId] = useState<string | null>(null);
+  const cmds = useQuery({
+    queryKey: ['commands', d.id],
+    queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/commands', { params: { path: { id: d.id } } })),
+    enabled: !!cmdId,
+    refetchInterval: 3000,
+  });
+  const cmd = cmds.data?.items?.find((c) => c.id === cmdId);
+  const result = cmd?.result as { message?: string; error?: string } | null | undefined;
+  const isDO = d.controlTier === 'device_owner';
+  async function apply(password: string) {
+    try {
+      const c = await unwrap(
+        api.POST('/api/v1/devices/{id}/commands', { params: { path: { id: d.id } }, body: { kind: 'set_lock_password', payload: { password } } }),
+      );
+      setCmdId(c.id);
+      setPw('');
+    } catch (e) {
+      notifications.show({ message: (e as Error).message, color: 'red' });
+    }
+  }
+  return (
+    <Stack gap="xs">
+      {!isDO && (
+        <Text size="sm" c="dimmed">
+          Changing the screen lock needs Device Owner.
+        </Text>
+      )}
+      <Group align="flex-end" gap="xs">
+        <PasswordInput
+          label="New PIN or password"
+          description="4 to 64 characters; digits only makes it a PIN. A pattern can't be set remotely, but it can be replaced or removed."
+          value={pw}
+          onChange={(e) => setPw(e.currentTarget.value)}
+          disabled={!isDO}
+          w={360}
+          autoComplete="new-password"
+        />
+        <Button size="xs" variant="default" disabled={!isDO || pw.length < 4} onClick={() => apply(pw)}>
+          Set
+        </Button>
+        <Button size="xs" variant="default" color="red" disabled={!isDO} onClick={() => apply('')}>
+          Remove screen lock
+        </Button>
+      </Group>
+      {cmd && (
+        <Alert color={cmd.status === 'failed' ? 'red' : cmd.status === 'done' ? 'green' : 'gray'} p="xs">
+          {cmd.status === 'done'
+            ? (result?.message ?? 'Done')
+            : cmd.status === 'failed'
+              ? (result?.error ?? 'The tablet could not change its screen lock.')
+              : 'Waiting for the tablet…'}
+        </Alert>
+      )}
+    </Stack>
+  );
 }
 
 function StatusTab({ d, onEnd }: { d: Device; onEnd: (k: EndKind) => void }) {
@@ -137,6 +199,8 @@ function StatusTab({ d, onEnd }: { d: Device; onEnd: (k: EndKind) => void }) {
       </Group>
       {admin && (
         <>
+          <Divider label="Screen lock" labelPosition="left" />
+          <ScreenLock d={d} />
           <Divider label="Remove" labelPosition="left" color="red" />
           <Group gap="xs">
             <Button size="xs" color="red" variant="light" onClick={() => onEnd('offboard')}>

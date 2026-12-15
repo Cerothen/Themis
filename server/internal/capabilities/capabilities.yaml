@@ -444,6 +444,23 @@ features:
       notes: Daemon installs a signed .pkg
 
   # --------------------------------------------------------------- device
+  - id: device.screen_lock_password
+    category: device
+    name: Set, change or remove the screen lock PIN or password
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.setResetPasswordToken + resetPasswordWithToken
+          notes: When the tablet already has a screen lock, Android activates the reset token only after the next unlock with it. Patterns can be replaced or removed, not set.
+    ios:
+      support: none
+    windows:
+      support: partial
+      notes: Local account password reset by the agent service
+    macos:
+      support: none
+
   - id: device.block_accounts
     category: device
     name: Block adding or removing accounts

@@ -96,6 +96,20 @@ func (s *Service) Commands(ctx context.Context, deviceID string, pendingOnly boo
 	return out, rows.Err()
 }
 
+// Redacted hides secrets in a command's payload from guardians (a pending screen lock password).
+func Redacted(c Command) Command {
+	if c.Kind != "set_lock_password" {
+		return c
+	}
+	var p struct {
+		Password *string `json:"password"`
+	}
+	if json.Unmarshal(c.Payload, &p) == nil && p.Password != nil {
+		c.Payload = json.RawMessage(fmt.Sprintf(`{"remove":%t}`, *p.Password == ""))
+	}
+	return c
+}
+
 // MarkDelivered records that a command reached the device.
 func (s *Service) MarkDelivered(ctx context.Context, id string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE device_command SET status = 'delivered', delivered_at = coalesce(delivered_at, ?) WHERE id = ? AND status = 'queued'`, ts(s.now()), id)
@@ -118,6 +132,11 @@ func (s *Service) Ack(ctx context.Context, deviceID, id string, ok bool, result 
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil, ErrNotFound
+	}
+	// A screen lock password lives only until the tablet answers.
+	if _, err := s.DB.ExecContext(ctx, `UPDATE device_command SET payload_json = json_object('remove', json(CASE WHEN json_extract(payload_json, '$.password') = '' THEN 'true' ELSE 'false' END))
+		WHERE id = ? AND kind = 'set_lock_password'`, id); err != nil {
+		return nil, err
 	}
 	cmd, err := s.Command(ctx, id)
 	if err == nil && ok && RemovesDevice(cmd.Kind) {

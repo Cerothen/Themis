@@ -16,6 +16,10 @@ class Store(private val context: Context) {
     var serverUrl: String?
         get() = prefs.getString("serverUrl", null)
         set(v) = prefs.edit { putString("serverUrl", v) }
+    /** Device Owner screen lock reset token (base64), registered by [LockPassword]. */
+    var lockResetToken: String?
+        get() = prefs.getString("lockResetToken", null)
+        set(v) = prefs.edit { putString("lockResetToken", v) }
     var caFingerprint: String?
         get() = prefs.getString("ca", null)
         set(v) = prefs.edit { putString("ca", v) }

@@ -69,6 +69,7 @@ class AgentService : Service() {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
         })
+        scope.launch { runCatching { LockPassword.ensureToken(this@AgentService) } }
         scope.launch { enforceLoop() }
         scope.launch { socketLoop() }
     }
@@ -175,6 +176,7 @@ class AgentService : Service() {
         val s = app.store
         try {
             val r = app.client.checkin(status())
+            runCatching { LockPassword.ensureToken(this) }
             s.checkinScreenOnSec = r.checkinScreenOnSec
             s.checkinScreenOffSec = r.checkinScreenOffSec
             if (r.pendingCommands > 0 && socket == null) app.client.pendingCommands().forEach { handle(it, viaSocket = false) }
@@ -308,6 +310,11 @@ class AgentService : Service() {
                     extra = buildJsonObject { put("message", msg) }; true to null
                 }
                 "uninstall_app" -> { val msg = AppInstaller.uninstall(this, str("package")!!); extra = buildJsonObject { put("message", msg) }; true to null }
+                "set_lock_password" -> {
+                    val why = LockPassword.set(this, str("password") ?: "")
+                    if (why != null) false to why
+                    else { extra = buildJsonObject { put("message", if (str("password").isNullOrEmpty()) "Screen lock removed" else "Screen lock set") }; true to null }
+                }
                 "unlock_screen" -> { val note = Offboarding.unlockScreen(this@AgentService); extra = buildJsonObject { put("message", note) }; true to null }
                 "update_app" -> when (val o = Updater.check(this, force = true)) {
                     is Updater.Outcome.Refused -> false to o.message

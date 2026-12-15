@@ -2,9 +2,11 @@ package app
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -70,7 +72,8 @@ func TestAppRelease(t *testing.T) {
 }
 
 func TestApkLibraryInstall(t *testing.T) {
-	srv, _ := newTestApp(t, nil)
+	srv, a := newTestApp(t, nil)
+	dev := client(t)
 	admin := client(t)
 	do(t, admin, "POST", srv.URL+"/api/v1/system/setup", map[string]any{"username": "p", "password": "correct horse battery"}, nil)
 	deviceID, bearer := enroll(t, srv, admin)
@@ -93,6 +96,26 @@ func TestApkLibraryInstall(t *testing.T) {
 	if code, _ := do(t, admin, "POST", cmds, map[string]any{"kind": "install_app", "payload": map[string]any{"apkId": "nope"}}, nil); code != 422 {
 		t.Fatalf("unknown apk: %d", code)
 	}
+	// Screen lock password: admin only, validated, never shown back, dropped once answered.
+	if code, _ := do(t, admin, "POST", cmds, map[string]any{"kind": "set_lock_password", "payload": map[string]any{"password": "12"}}, nil); code != 422 {
+		t.Fatalf("short password: %d", code)
+	}
+	code, lp := do(t, admin, "POST", cmds, map[string]any{"kind": "set_lock_password", "payload": map[string]any{"password": "2468"}}, nil)
+	if code != 201 || fmt.Sprint(lp["payload"]) != "map[remove:false]" {
+		t.Fatalf("set_lock_password: %d %v", code, lp)
+	}
+	_, pending := do(t, dev, "GET", srv.URL+"/api/device/v1/commands", nil, bearer)
+	if !strings.Contains(fmt.Sprint(pending), "password:2468") {
+		t.Fatalf("device should get the password: %v", pending)
+	}
+	if code, r := do(t, dev, "POST", srv.URL+"/api/device/v1/commands/"+lp["id"].(string)+"/ack", map[string]any{"ok": true}, bearer); code != 200 {
+		t.Fatalf("ack: %d %v", code, r)
+	}
+	var stored string
+	if err := a.DB.QueryRow(`SELECT payload_json FROM device_command WHERE id = ?`, lp["id"]).Scan(&stored); err != nil || strings.Contains(stored, "2468") {
+		t.Fatalf("password kept after ack: %q %v", stored, err)
+	}
+
 	path := os.Getenv("THEMIS_TEST_APK")
 	if path == "" {
 		t.Skip("set THEMIS_TEST_APK to a real APK to test uploads")
