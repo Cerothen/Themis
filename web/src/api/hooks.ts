@@ -44,3 +44,14 @@ export const useDevice = (id: string | null) =>
     queryFn: () => unwrap(api.GET('/api/v1/devices/{id}', { params: { path: { id: id! } } })),
     enabled: !!id,
   });
+
+export const useChildren = () => useQuery({ queryKey: ['children'], queryFn: () => unwrap(api.GET('/api/v1/children')) });
+
+export const useAppGroups = () => useQuery({ queryKey: ['app-groups'], queryFn: () => unwrap(api.GET('/api/v1/app-groups')) });
+
+export const useSchedules = (childId: string | null) =>
+  useQuery({
+    queryKey: ['schedules', childId],
+    queryFn: () => unwrap(api.GET('/api/v1/children/{id}/schedules', { params: { path: { id: childId! } } })),
+    enabled: !!childId,
+  });

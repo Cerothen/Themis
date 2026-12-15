@@ -17,6 +17,8 @@ import { comingSoon } from '../pages/ComingSoon';
 import { DevicesTable } from '../pages/DevicesTable';
 import { ManualCommands, UsbSetup } from '../pages/UsbSetup';
 import { AddDevice } from '../pages/AddDevice';
+import { ChildrenPage } from '../pages/rules/ChildrenPage';
+import { AlwaysAllowedEveryone, AppGroupsTable } from '../pages/rules/AppGroupsPage';
 
 /**
  * The map of every page, tab, card, section and setting in the web UI.
@@ -42,7 +44,7 @@ export const appTree: AppTree = {
                 {
                   id: 'all',
                   label: 'All children',
-                  items: [{ kind: 'custom', id: 'children-table', component: comingSoon('Children arrive with the rules engine in the next part of step 2.') }],
+                  items: [{ kind: 'custom', id: 'children-table', component: ChildrenPage }],
                 },
               ],
             },
@@ -99,7 +101,12 @@ export const appTree: AppTree = {
             {
               id: 'groups',
               label: 'App groups',
-              sections: [{ id: 'all', label: 'Groups', items: [{ kind: 'custom', id: 'groups', component: comingSoon('App groups arrive with the rules engine.') }] }],
+              sections: [{ id: 'all', label: 'Groups', items: [{ kind: 'custom', id: 'groups', component: AppGroupsTable }] }],
+            },
+            {
+              id: 'always-allowed',
+              label: 'Always allowed',
+              sections: [{ id: 'everyone', label: 'For every child', items: [{ kind: 'custom', id: 'always-allowed', component: AlwaysAllowedEveryone }] }],
             },
           ],
         },
