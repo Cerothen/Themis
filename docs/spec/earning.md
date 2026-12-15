@@ -132,7 +132,7 @@ Children › Grades shows every game (rows) against every grade (columns). Each 
 | G7 | 10 to 80, step 5 | 1–18 | coordinate grid, cannon at negative x | 10–22 m across | wall, wind up to ±1.5 |
 | G8 | 10 to 80, step 5 | 1–20 | coordinate grid | 12–24 m across, 2–7 m up | wall, wind up to ±2, narrow hoop |
 
-**Potion & Beaker Lab** (`potion`, planned). The child pours from graduated beakers into a flask without overflowing, presses Pour, and watches the levels rise.
+**Potion & Beaker Lab** (`potion`, `math.potion`, built). The child pours from graduated beakers into a flask without overflowing, presses Pour, and watches the levels rise.
 
 | Grade | Task | Beakers | Target |
 |---|---|---|---|
@@ -147,7 +147,7 @@ Children › Grades shows every game (rows) against every grade (columns). Each 
 | G7 | percent dilution | concentrate and water | 10 to 50 % |
 | G8 | metric conversion and rates | mL, L, cL | combined targets and unit rate |
 
-**Traffic & Trapeze Timing** (`timing`, planned). The child sets departure ticks or platform intervals, presses Run, and watches signals and platforms cycle.
+**Traffic Timing** (`timing`, `math.timing`, built; any start that meets every light on green counts). The child sets departure ticks or platform intervals, presses Run, and watches signals and platforms cycle.
 
 | Grade | Task |
 |---|---|
@@ -162,7 +162,13 @@ Children › Grades shows every game (rows) against every grade (columns). Each 
 | G7 | d = r × t with decimals; catch the train |
 | G8 | combined rates and LCM of cycles with offsets |
 
-Still to come, in the same style: Seal & Lion constraint grid, Scaffold bolt coordinates, Sentence track switcher, Habitat & force lab, and Glyph & cursive tracer.
+**The other Set → Run → Observe games (built):**
+
+- **Seal & Lion Podiums** (`logic`, `logic.podiums`). Tap a performer, then a podium; Show time lights each clue green or red. JK: 3 performers from small to big. SK: 3, first and last. G1 to G2: 3, adding "left of". G3 to G4: 4, adding "next to". G5: 4, adding "not next to", "between" and "not on". G6: 5. G7 to G8: 5, named by hat colour. Clues are added until exactly one line-up fits, then any clue not needed is dropped.
+- **Scaffold Bolts** (`bolts`, `spatial.bolts`). Tap points to bolt the scaffold, then Tighten; a wrong scaffold wobbles. JK to SK: above, below, left or right of the star. G1 to G2: one bolt in steps from the star. G3: two. G4: two first-quadrant points, 0 to 8. G5: three. G6: three points in four quadrants, −5 to 5. G7: two of reflect A or B in an axis, or translate A. G8: three, adding 180° and 90° rotations about the origin.
+- **Sentence Track Switcher** (`sentences`, `language.tracks`). Flip switches, then Go; the train derails at the first wrong switch. The bank in Sentences.kt has one skill per grade: JK sounds, SK sight words, G1 end punctuation and naming words, G2 past tense and compound words, G3 homophones and quotation marks, G4 prepositions and synonyms, G5 conjunctions, G6 active and passive voice and commas, G7 clauses and semicolons, G8 commonly confused words and tone. Up to G1 the speaker reads the whole sentence (a listening task); from G2 it reads the sentence with a pause at each switch.
+- **Habitat & Force Lab** (`lab`, `science.lab`). JK to G1: predict which things float (2, 3, then 4 things), then drop them in. G2: friction with a set floor, choosing how hard to push so the block stops in the zone (it slides push × 2 ÷ grip metres). G3: choose both floor and push. G4: close switches so only the named bulbs light, one switch per branch. G6: two switches per branch. G5: balance a load with one weight, choosing where to put it. G7: choose the weight too. G8: place the fulcrum so a given effort lifts the load (load × fulcrum distance = effort × the rest of the bar).
+- **Glyph & Cursive Tracer** (`tracing`, `language.trace`). StrokeFont draws every capital and small letter as polylines and arcs, with no images. Checkpoints about every 0.15 letter units must be hit in order, so stroke order and direction count, and 70 % of the trace must stay near the path. JK: lines (down, across, slide, zigzag, wave, circle). SK: a capital. G1: a small letter or a three-letter word. G2: a cursive letter. G3: a cursive word up to 4 letters. G4 to G5: up to 6 letters. G6 to G8: two cursive words. Cursive slants the letters and joins each to the next.
 
 ## Built so far (2026-12-15)
 

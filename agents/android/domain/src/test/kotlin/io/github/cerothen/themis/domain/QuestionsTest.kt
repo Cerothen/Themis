@@ -154,6 +154,47 @@ class QuestionsTest {
     }
 
     @Test
+    fun circusPuzzles() {
+        val Q = "io.github.cerothen.themis.domain.questions"
+        for (g in grades) for (seed in 0L until 100L) {
+            val p = io.github.cerothen.themis.domain.questions.PotionTemplate.generate(g, seed)
+            val sizes = p.beakers.map { it.parts }
+            assertTrue(io.github.cerothen.themis.domain.questions.PotionPuzzle.fewest(p.target, sizes) != null && p.target <= p.capacity, "potion reachable: $p")
+            val t = io.github.cerothen.themis.domain.questions.TimingTemplate.generate(g, seed)
+            assertTrue(t.solutions.isNotEmpty(), "timing solvable: $t")
+            val l = io.github.cerothen.themis.domain.questions.LogicTemplate.generate(g, seed)
+            assertEquals(1, io.github.cerothen.themis.domain.questions.LogicPuzzle.permutations(l.n).count { l.check(it) }, "unique line-up: $l")
+            val b = io.github.cerothen.themis.domain.questions.BoltTemplate.generate(g, seed)
+            assertTrue(b.check(b.targets) && b.targets.all { b.inside(it) }, "$b")
+            val s = io.github.cerothen.themis.domain.questions.SentenceTemplate.generate(g, seed)
+            assertTrue(s.check(s.switches.map { it.answer }) && s.switches.isNotEmpty(), "$s")
+            val lab = io.github.cerothen.themis.domain.questions.LabTemplate.generate(g, seed)
+            assertTrue(lab.kind.name.isNotEmpty())
+        }
+        // Potion ratio grades have a mix that works.
+        val p6 = io.github.cerothen.themis.domain.questions.PotionTemplate.generate("6", 3L)
+        val (a, b2) = p6.ratio!!
+        val k = p6.target / (a + b2)
+        assertEquals(io.github.cerothen.themis.domain.questions.PotionPuzzle.Outcome.EXACT, p6.check(List(a * k) { 0 } + List(b2 * k) { 2 }))
+        assertEquals("3/4", io.github.cerothen.themis.domain.questions.PotionPuzzle.fraction(18, 24))
+        assertTrue(Q.isNotEmpty())
+    }
+
+    @Test
+    fun tracing() {
+        for (c in ('A'..'Z') + ('a'..'z')) assertTrue(io.github.cerothen.themis.domain.questions.StrokeFont.glyph(c) != null, "glyph $c")
+        for (g in grades) for (seed in 0L until 60L) {
+            val t = io.github.cerothen.themis.domain.questions.TracerTemplate.generate(g, seed)
+            // Following the path itself passes; a scribble in one corner doesn't.
+            val exact = t.strokes.flatMap { s -> s.zipWithNext().flatMap { (a, b) -> (0..4).map { k -> io.github.cerothen.themis.domain.questions.P2(a.x + (b.x - a.x) * k / 4, a.y + (b.y - a.y) * k / 4) } } }
+            assertTrue(t.passes(exact), "own path passes: ${t.text}")
+            assertTrue(!t.passes(List(50) { io.github.cerothen.themis.domain.questions.P2(0.0, 0.0) }), "scribble fails: ${t.text}")
+            // Backwards doesn't count as tracing.
+            if (t.checkpoints.size > 3) assertTrue(!t.passes(exact.reversed()), "reversed fails: ${t.text}")
+        }
+    }
+
+    @Test
     fun cannonPuzzles() {
         for (g in grades) for (seed in 0L until 120L) {
             val c = io.github.cerothen.themis.domain.questions.CannonTemplate.generate(g, seed)

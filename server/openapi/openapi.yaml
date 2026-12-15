@@ -2918,6 +2918,13 @@ components:
             - rotation
             - map_grid
             - cannon
+            - potion
+            - timing
+            - logic
+            - bolts
+            - sentences
+            - lab
+            - tracing
           type: string
         weight:
           format: int64

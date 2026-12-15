@@ -58,6 +58,41 @@ export const TYPES: { type: QType; label: string; hint: string }[] = [
     label: 'Cannon & Hoop (set, launch, watch)',
     hint: 'Pick a power (and from grade 3 an angle), launch, and watch the ball fly; number line to grade 2, walls from 3, wind from 6, coordinates in 7 and 8',
   },
+  {
+    type: 'potion',
+    label: 'Potion & Beaker Lab (fractions, volume, ratios)',
+    hint: 'Plan pours and fill a flask to the line: halves in JK, mL in 3, fractions in 4, decimals in 5, ratios in 6, percent in 7, mixed units in 8',
+  },
+  {
+    type: 'timing',
+    label: 'Traffic Timing (beats, multiples, d = rt)',
+    hint: 'Pick when the car leaves so every light is green: beats in JK, skip counting in 1 and 2, clock times in 3, light cycles in 4 and 5, distance and speed from 6',
+  },
+  {
+    type: 'logic',
+    label: 'Seal & Lion Podiums (logic clues)',
+    hint: 'Line up circus performers to fit every clue: small to big in JK, first and last in SK, left of and next to later, between and not next to from 5',
+  },
+  {
+    type: 'bolts',
+    label: 'Scaffold Bolts (position and transformations)',
+    hint: 'Put bolts where the clues say: above or below the star in JK and SK, steps in 1 to 3, coordinates in 4 to 6, reflections, translations and rotations in 7 and 8',
+  },
+  {
+    type: 'sentences',
+    label: 'Sentence Track Switcher (grammar)',
+    hint: 'Flip track switches so the train builds a right sentence: sounds in JK, punctuation in 1, tenses in 2, homophones in 3, conjunctions in 5, voice in 6, semicolons in 7',
+  },
+  {
+    type: 'lab',
+    label: 'Habitat & Force Lab (science)',
+    hint: 'Set up an experiment and run it: sink or float in JK to 1, friction in 2 and 3, circuits in 4 and 6, levers in 5 and 7, mechanical advantage in 8',
+  },
+  {
+    type: 'tracing',
+    label: 'Glyph & Cursive Tracer (handwriting)',
+    hint: 'Trace lines in JK, capitals in SK, print in 1, cursive letters in 2, cursive words from 3',
+  },
 ];
 
 /** How a child earns minutes by answering questions in flexible windows that allow earning. */

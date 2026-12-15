@@ -25,6 +25,13 @@ const TYPE_LABELS: Record<string, string> = {
   rotation: 'Matrix Lock',
   map_grid: 'Map Pin',
   cannon: 'Cannon & Hoop',
+  potion: 'Potion & Beaker Lab',
+  timing: 'Traffic Timing',
+  logic: 'Seal & Lion Podiums',
+  bolts: 'Scaffold Bolts',
+  sentences: 'Sentence Track Switcher',
+  lab: 'Habitat & Force Lab',
+  tracing: 'Glyph & Cursive Tracer',
 };
 const label = (t: string) => TYPE_LABELS[t] ?? t;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);

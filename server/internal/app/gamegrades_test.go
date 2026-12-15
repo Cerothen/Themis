@@ -11,7 +11,7 @@ func TestGameGrades(t *testing.T) {
 	_, bearer := enroll(t, srv, admin)
 	url := srv.URL + "/api/v1/game-grades"
 	_, all := do(t, admin, "GET", url, nil, nil)
-	if n := len(all["items"].([]any)); n != 18*10 {
+	if n := len(all["items"].([]any)); n != 25*10 {
 		t.Fatalf("matrix size %d", n)
 	}
 	if code, _ := do(t, admin, "PUT", url, map[string]any{"items": []any{map[string]any{"type": "nope", "grade": "1", "enabled": true, "weight": 1, "levelShift": 0}}}, nil); code != 422 {

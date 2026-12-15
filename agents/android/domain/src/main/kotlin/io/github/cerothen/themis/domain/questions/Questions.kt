@@ -57,6 +57,13 @@ data class Question(
     val map: MapPuzzle? = null,
     /** Cannon & Hoop: the field, the hoop and the controls. */
     val cannon: CannonPuzzle? = null,
+    val potion: PotionPuzzle? = null,
+    val timing: TimingPuzzle? = null,
+    val logic: LogicPuzzle? = null,
+    val bolts: BoltPuzzle? = null,
+    val sentence: SentencePuzzle? = null,
+    val lab: LabPuzzle? = null,
+    val trace: TracePuzzle? = null,
     /** What the speaker button reads; null means the title or prompt. */
     val tts: TtsPrompt? = null,
 ) {
@@ -92,9 +99,16 @@ object Questions {
     const val ROTATION = "rotation"
     const val MAP_GRID = "map_grid"
     const val CANNON = "cannon"
+    const val POTION = "potion"
+    const val TIMING = "timing"
+    const val LOGIC = "logic"
+    const val BOLTS = "bolts"
+    const val SENTENCES = "sentences"
+    const val LAB = "lab"
+    const val TRACING = "tracing"
     val TYPES = listOf(
         ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES, MATCHING, WORD_SEARCH, BALANCE, CODING, MONEY, SYMMETRY,
-        WORD_FORGE, ROTATION, MAP_GRID, CANNON,
+        WORD_FORGE, ROTATION, MAP_GRID, CANNON, POTION, TIMING, LOGIC, BOLTS, SENTENCES, LAB, TRACING,
     )
 
     val grades: Map<String, GradeBand> by lazy {
@@ -156,6 +170,40 @@ object Questions {
         if (type == CANNON) {
             val c = CannonTemplate.generate(grade, r)
             return Question(type, grade, seed, cannonText(c), "solved", emptyList(), cannon = c, tts = TtsPrompt(cannonText(c)))
+        }
+        if (type == POTION) {
+            val p = PotionTemplate.generate(grade, r)
+            return Question(type, grade, seed, potionText(p), "solved", emptyList(), potion = p, tts = TtsPrompt(potionText(p)))
+        }
+        if (type == TIMING) {
+            val t = TimingTemplate.generate(grade, r)
+            return Question(type, grade, seed, timingText(t), "solved", emptyList(), timing = t, tts = TtsPrompt(timingText(t)))
+        }
+        if (type == LOGIC) {
+            val l = LogicTemplate.generate(grade, r)
+            val rules = l.clues.indices.joinToString(" ") { l.text(it) }
+            return Question(type, grade, seed, "Put the performers on the podiums. $rules", "solved", emptyList(), logic = l, tts = TtsPrompt(rules))
+        }
+        if (type == BOLTS) {
+            val b = BoltTemplate.generate(grade, r)
+            val t = b.clues.joinToString(". ") { it.text }
+            return Question(type, grade, seed, "Put bolts at: $t", "solved", emptyList(), bolts = b, tts = TtsPrompt(t))
+        }
+        if (type == SENTENCES) {
+            val s = SentenceTemplate.generate(grade, r)
+            // Up to grade 1 the switch is about sounds, so the speaker reads the whole sentence.
+            val early = Grade.of(grade) <= Grade.G1
+            return Question(type, grade, seed, "Switch the tracks so the sentence is right (${s.focus})", s.text(), emptyList(), sentence = s,
+                tts = TtsPrompt(if (early) s.text() else s.spoken))
+        }
+        if (type == LAB) {
+            val l = LabTemplate.generate(grade, r)
+            return Question(type, grade, seed, labText(l), "solved", emptyList(), lab = l, tts = TtsPrompt(labText(l)))
+        }
+        if (type == TRACING) {
+            val t = TracerTemplate.generate(grade, r)
+            val what = if (Grade.of(grade) == Grade.JK) "Trace the ${t.text} line" else "Trace ${if (t.cursive) "in cursive" else ""} ${t.text}".replace("  ", " ")
+            return Question(type, grade, seed, what, "solved", emptyList(), trace = t, tts = TtsPrompt(what))
         }
         if (type == MONEY) {
             val m = MarketTemplate.generate(grade, r)
@@ -302,6 +350,33 @@ object Questions {
         c.unit > 0 -> "The basket is at ${fmt(c.hoop.x / c.unit)} on the number line. Pick the power that lands there."
         else -> "The hoop is ${c.hoop.x.toInt()} metres away and ${c.hoop.y.toInt()} metres up" +
             (if (c.wall != null) ", over the wall" else "") + (if (c.wind != 0.0) ", with wind ${if (c.wind > 0) "pushing forward" else "blowing back"}" else "")
+    }
+
+    fun potionText(p: PotionPuzzle): String {
+        val t = p.label(p.target)
+        return when (p.style) {
+            PotionStyle.HALVES -> "Fill the flask to the line: $t"
+            PotionStyle.RATIO -> "Make ${p.label(p.target)} of purple: ${p.ratio!!.first} red for every ${p.ratio.second} blue"
+            PotionStyle.PERCENT -> "Make ${p.target * p.partSize} mL of drink that is ${p.ratio!!.first * 100 / p.target}% juice"
+            PotionStyle.FRACTIONS -> "Fill the flask to $t" + if (p.partSize == 24) " of the way up" else if (p.target >= 4) " flasks" else " of a flask"
+            else -> "Pour exactly $t" + if (p.maxPours > 0) " in at most ${p.maxPours} pours" else ""
+        }
+    }
+
+    fun timingText(t: TimingPuzzle): String = when (t.style) {
+        TimingStyle.BEATS -> "The light turns green on beat ${t.signals[0].offset}. When should the car go?"
+        TimingStyle.SKIP -> "The light is green every ${t.signals[0].period} ticks. The car takes ${t.signals[0].at} ticks to get there. When can it leave?"
+        TimingStyle.CLOCK -> "It is ${t.clock(0)}. The light at the bridge is green at ${t.clock(t.signals[0].offset)} and every ${t.signals[0].period * 5} minutes after. The drive takes ${t.signals[0].at * 5} minutes. When should you leave?"
+        TimingStyle.CYCLES -> "Each light shows green every few ticks. Pick a start so the car meets every light on green."
+        TimingStyle.RATE -> "The car drives ${fmt(t.speed)} metres per tick. Pick a start so it meets every light on green."
+    }
+
+    fun labText(l: LabPuzzle): String = when (l.kind) {
+        LabKind.FLOAT -> "Which things will float? Tap them, then drop them in the water."
+        LabKind.FRICTION -> "Push the block so it stops in the green zone" + if (l.fixedSurface != null) " on ${l.surfaces[l.fixedSurface].name}." else ". Pick the floor and how hard to push."
+        LabKind.CIRCUIT -> "Close switches so only the ${l.lit.joinToString(" and ")} bulb${if (l.lit.size > 1) "s" else ""} light up."
+        LabKind.LEVER -> if (l.fulcrumMode) "Lift the ${l.load} newton load with ${l.effort} newtons. Where should the fulcrum go?"
+            else "Balance the ${l.load} kilogram load. Place a weight on the right side."
     }
 
     private fun fmt(d: Double) = if (d == d.toLong().toDouble()) d.toLong().toString() else d.toString()

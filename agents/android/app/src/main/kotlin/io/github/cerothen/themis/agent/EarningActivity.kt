@@ -223,6 +223,13 @@ class EarningActivity : ComponentActivity() {
                     q.matrix != null -> "Turn and flip to open the lock!"
                     q.map != null -> "Drop the pin on the map!"
                     q.cannon != null -> "Launch the ball into the hoop!"
+                    q.potion != null -> io.github.cerothen.themis.domain.questions.Questions.potionText(q.potion!!)
+                    q.timing != null -> "Time the drive so every light is green!"
+                    q.logic != null -> "Line up the circus performers!"
+                    q.bolts != null -> "Bolt the scaffold together!"
+                    q.sentence != null -> "Switch the tracks to build the sentence!"
+                    q.lab != null -> io.github.cerothen.themis.domain.questions.Questions.labText(q.lab!!)
+                    q.trace != null -> q.prompt
                     q.market != null -> q.market!!.let { if (it.price > 0) "Give ${io.github.cerothen.themis.domain.questions.MarketPuzzle.cents(it.target)} change" else it.text }
                     else -> null
                 }
@@ -243,6 +250,13 @@ class EarningActivity : ComponentActivity() {
                         q.matrix != null -> MatrixLockGame(q) { answer(it) }
                         q.map != null -> MapPinGame(q) { answer(it) }
                         q.cannon != null -> CannonGame(q) { answer(it) }
+                        q.potion != null -> PotionGame(q) { answer(it) }
+                        q.timing != null -> TimingGame(q) { answer(it) }
+                        q.logic != null -> LogicGame(q) { answer(it) }
+                        q.bolts != null -> BoltsGame(q) { answer(it) }
+                        q.sentence != null -> SentenceGame(q) { answer(it) }
+                        q.lab != null -> LabGame(q) { answer(it) }
+                        q.trace != null -> TraceGame(q) { answer(it) }
                         q.pairs.isNotEmpty() -> MatchingGame(q) { answer(it) }
                         else -> Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                             when {
