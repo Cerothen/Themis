@@ -448,6 +448,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{id}/earning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How a child earns minutes
+         * @description Defaults apply until settings are saved.
+         */
+        get: operations["get-child-earning"];
+        /** Set how a child earns minutes */
+        put: operations["set-child-earning"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/children/{id}/schedules": {
         parameters: {
             query?: never;
@@ -899,9 +920,27 @@ export interface components {
             always_allowed: string[] | null;
             credential_hash?: string;
             credential_kind: string;
+            earning: components["schemas"]["BundleEarning"];
             id: string;
             name: string;
             schedules: components["schemas"]["BundleSchedule"][] | null;
+        };
+        BundleEarning: {
+            bankable: boolean;
+            grade: string;
+            /** Format: int64 */
+            max_minutes_per_block: number;
+            /** Format: int64 */
+            min_seconds_per_question: number;
+            /** Format: int64 */
+            minutes_per_correct: number;
+            question_types: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            skip_window_minutes: number;
+            /** Format: int64 */
+            skips_per_window: number;
         };
         BundleGroup: {
             id: string;
@@ -1165,6 +1204,36 @@ export interface components {
              */
             readonly $schema?: string;
             name: string;
+        };
+        Earning: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Earning.json
+             */
+            readonly $schema?: string;
+            /** @description Unused earned minutes are saved for later windows that allow the bank */
+            bankable: boolean;
+            /**
+             * Format: int64
+             * @description Most minutes earned in one window
+             */
+            maxMinutesPerBlock: number;
+            /**
+             * Format: int64
+             * @description Faster answers earn nothing
+             */
+            minSecondsPerQuestion: number;
+            /** Format: int64 */
+            minutesPerCorrect: number;
+            questionTypes: components["schemas"]["QuestionWeight"][] | null;
+            /** Format: int64 */
+            skipWindowMinutes: number;
+            /**
+             * Format: int64
+             * @description Questions the child may skip per skipWindowMinutes
+             */
+            skipsPerWindow: number;
         };
         EnrollInputBody: {
             /**
@@ -1529,6 +1598,12 @@ export interface components {
             url: string;
             /** Format: int64 */
             v: number;
+        };
+        QuestionWeight: {
+            /** @enum {string} */
+            type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems";
+            /** Format: int64 */
+            weight: number;
         };
         Schedule: {
             /**
@@ -2745,6 +2820,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-child-earning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Earning"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-child-earning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Earning"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Earning"];
+                };
             };
             /** @description Error */
             default: {

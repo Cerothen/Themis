@@ -180,6 +180,38 @@ func (s *Server) registerRules(a huma.API) {
 			return nil, rulesErr(r.SetCredential(ctx, in.ID, in.Body.Kind, in.Body.Secret))
 		})
 
+	// Earning
+	huma.Register(a, secured(huma.Operation{OperationID: "get-child-earning", Method: http.MethodGet, Path: "/api/v1/children/{id}/earning",
+		Summary: "How a child earns minutes", Description: "Defaults apply until settings are saved.", Tags: tagC}, auth.RoleViewer),
+		func(ctx context.Context, in *IDPath) (*struct{ Body rules.Earning }, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			e, err := r.Earning(ctx, in.ID)
+			if err != nil {
+				return nil, rulesErr(err)
+			}
+			return &struct{ Body rules.Earning }{Body: *e}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "set-child-earning", Method: http.MethodPut, Path: "/api/v1/children/{id}/earning",
+		Summary: "Set how a child earns minutes", Tags: tagC}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct {
+			IDPath
+			Body rules.Earning
+		}) (*struct{ Body rules.Earning }, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if err := r.SetEarning(ctx, in.ID, &in.Body); err != nil {
+				return nil, rulesErr(err)
+			}
+			e, err := r.Earning(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body rules.Earning }{Body: *e}, nil
+		})
+
 	// Schedules
 	huma.Register(a, secured(huma.Operation{OperationID: "list-schedules", Method: http.MethodGet, Path: "/api/v1/children/{id}/schedules", Summary: "A child's schedules", Tags: tagS}, auth.RoleViewer),
 		func(ctx context.Context, in *IDPath) (*ScheduleListOutput, error) {

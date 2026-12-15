@@ -60,6 +60,7 @@ type bundleChild struct {
 	AlwaysAllowed  []string         `json:"always_allowed"`
 	CredentialKind string           `json:"credential_kind"`
 	CredentialHash string           `json:"credential_hash,omitempty"`
+	Earning        *bundleEarning   `json:"earning"`
 }
 
 // Bundle is everything a device needs to enforce offline.
@@ -120,7 +121,12 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		if err != nil {
 			return nil, err
 		}
-		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, CredentialKind: c.CredentialKind, CredentialHash: creds[c.ID]}
+		earn, err := s.Earning(ctx, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, CredentialKind: c.CredentialKind,
+			CredentialHash: creds[c.ID], Earning: toBundleEarning(c.Grade, earn)}
 		for _, sc := range schedules {
 			if sc.ChildID != c.ID {
 				continue

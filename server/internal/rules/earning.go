@@ -1,0 +1,138 @@
+package rules
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"slices"
+)
+
+// QuestionTypes are the generators the device has (agents/android/domain questions).
+var QuestionTypes = []string{"arithmetic", "missing_number", "patterns", "fractions", "word_problems"}
+
+// QuestionWeight is how often one question type comes up relative to the others.
+type QuestionWeight struct {
+	Type   string `json:"type" enum:"arithmetic,missing_number,patterns,fractions,word_problems"`
+	Weight int    `json:"weight" minimum:"1" maximum:"100"`
+}
+
+// Earning is how a child earns minutes in flexible windows that allow earning.
+type Earning struct {
+	MinutesPerCorrect     int              `json:"minutesPerCorrect" minimum:"1" maximum:"60"`
+	MaxMinutesPerBlock    int              `json:"maxMinutesPerBlock" minimum:"1" maximum:"600" doc:"Most minutes earned in one window"`
+	SkipsPerWindow        int              `json:"skipsPerWindow" minimum:"0" maximum:"50" doc:"Questions the child may skip per skipWindowMinutes"`
+	SkipWindowMinutes     int              `json:"skipWindowMinutes" minimum:"1" maximum:"1440"`
+	MinSecondsPerQuestion int              `json:"minSecondsPerQuestion" minimum:"0" maximum:"120" doc:"Faster answers earn nothing"`
+	Bankable              bool             `json:"bankable" doc:"Unused earned minutes are saved for later windows that allow the bank"`
+	QuestionTypes         []QuestionWeight `json:"questionTypes" minItems:"1"`
+}
+
+// DefaultEarning applies to a child with no saved settings.
+func DefaultEarning() Earning {
+	e := Earning{MinutesPerCorrect: 1, MaxMinutesPerBlock: 30, SkipsPerWindow: 3, SkipWindowMinutes: 60, MinSecondsPerQuestion: 3}
+	for _, t := range QuestionTypes {
+		e.QuestionTypes = append(e.QuestionTypes, QuestionWeight{t, 1})
+	}
+	return e
+}
+
+// Earning returns a child's settings, or the defaults.
+func (s *Service) Earning(ctx context.Context, childID string) (*Earning, error) {
+	if _, err := s.Child(ctx, childID); err != nil {
+		return nil, err
+	}
+	e := DefaultEarning()
+	err := s.DB.QueryRowContext(ctx, `SELECT minutes_per_correct, max_minutes_per_block, skips_per_window, skip_window_minutes,
+		min_seconds_per_question, bankable FROM earning_config WHERE child_id = ?`, childID).
+		Scan(&e.MinutesPerCorrect, &e.MaxMinutesPerBlock, &e.SkipsPerWindow, &e.SkipWindowMinutes, &e.MinSecondsPerQuestion, &e.Bankable)
+	if errors.Is(err, sql.ErrNoRows) {
+		return &e, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT type, weight FROM earning_question_type WHERE child_id = ? ORDER BY type`, childID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	e.QuestionTypes = []QuestionWeight{}
+	for rows.Next() {
+		var q QuestionWeight
+		if err := rows.Scan(&q.Type, &q.Weight); err != nil {
+			return nil, err
+		}
+		e.QuestionTypes = append(e.QuestionTypes, q)
+	}
+	return &e, rows.Err()
+}
+
+// SetEarning replaces a child's settings.
+func (s *Service) SetEarning(ctx context.Context, childID string, e *Earning) error {
+	if _, err := s.Child(ctx, childID); err != nil {
+		return err
+	}
+	if len(e.QuestionTypes) == 0 {
+		return invalid("choose at least one question type")
+	}
+	seen := map[string]bool{}
+	for _, q := range e.QuestionTypes {
+		if !slices.Contains(QuestionTypes, q.Type) {
+			return invalid("unknown question type %q", q.Type)
+		}
+		if seen[q.Type] {
+			return invalid("question type %q listed twice", q.Type)
+		}
+		seen[q.Type] = true
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO earning_config (child_id, minutes_per_correct, max_minutes_per_block, skips_per_window,
+		skip_window_minutes, min_seconds_per_question, bankable) VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (child_id) DO UPDATE SET minutes_per_correct = excluded.minutes_per_correct,
+		max_minutes_per_block = excluded.max_minutes_per_block, skips_per_window = excluded.skips_per_window,
+		skip_window_minutes = excluded.skip_window_minutes, min_seconds_per_question = excluded.min_seconds_per_question,
+		bankable = excluded.bankable`,
+		childID, e.MinutesPerCorrect, e.MaxMinutesPerBlock, e.SkipsPerWindow, e.SkipWindowMinutes, e.MinSecondsPerQuestion, e.Bankable); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM earning_question_type WHERE child_id = ?`, childID); err != nil {
+		return err
+	}
+	for _, q := range e.QuestionTypes {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO earning_question_type (child_id, type, weight) VALUES (?, ?, ?)`, childID, q.Type, q.Weight); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return s.bump(ctx)
+}
+
+// bundleEarning mirrors EarningConfig in agents/android/domain Rules.kt.
+type bundleEarning struct {
+	Grade                 string         `json:"grade"`
+	MinutesPerCorrect     int            `json:"minutes_per_correct"`
+	MaxMinutesPerBlock    int            `json:"max_minutes_per_block"`
+	SkipsPerWindow        int            `json:"skips_per_window"`
+	SkipWindowMinutes     int            `json:"skip_window_minutes"`
+	MinSecondsPerQuestion int            `json:"min_seconds_per_question"`
+	Bankable              bool           `json:"bankable"`
+	QuestionTypes         map[string]int `json:"question_types"`
+}
+
+func toBundleEarning(grade string, e *Earning) *bundleEarning {
+	if grade == "" {
+		grade = "1"
+	}
+	b := &bundleEarning{grade, e.MinutesPerCorrect, e.MaxMinutesPerBlock, e.SkipsPerWindow, e.SkipWindowMinutes,
+		e.MinSecondsPerQuestion, e.Bankable, map[string]int{}}
+	for _, q := range e.QuestionTypes {
+		b.QuestionTypes[q.Type] = q.Weight
+	}
+	return b
+}

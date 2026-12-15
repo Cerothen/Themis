@@ -172,6 +172,8 @@ components:
           type: string
         credential_kind:
           type: string
+        earning:
+          $ref: "#/components/schemas/BundleEarning"
         id:
           type: string
         name:
@@ -188,6 +190,44 @@ components:
         - schedules
         - always_allowed
         - credential_kind
+        - earning
+      type: object
+    BundleEarning:
+      additionalProperties: false
+      properties:
+        bankable:
+          type: boolean
+        grade:
+          type: string
+        max_minutes_per_block:
+          format: int64
+          type: integer
+        min_seconds_per_question:
+          format: int64
+          type: integer
+        minutes_per_correct:
+          format: int64
+          type: integer
+        question_types:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+        skip_window_minutes:
+          format: int64
+          type: integer
+        skips_per_window:
+          format: int64
+          type: integer
+      required:
+        - grade
+        - minutes_per_correct
+        - max_minutes_per_block
+        - skips_per_window
+        - skip_window_minutes
+        - min_seconds_per_question
+        - bankable
+        - question_types
       type: object
     BundleGroup:
       additionalProperties: false
@@ -767,6 +807,63 @@ components:
           type: string
       required:
         - name
+      type: object
+    Earning:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Earning.json
+          format: uri
+          readOnly: true
+          type: string
+        bankable:
+          description: Unused earned minutes are saved for later windows that allow the bank
+          type: boolean
+        maxMinutesPerBlock:
+          description: Most minutes earned in one window
+          format: int64
+          maximum: 600
+          minimum: 1
+          type: integer
+        minSecondsPerQuestion:
+          description: Faster answers earn nothing
+          format: int64
+          maximum: 120
+          minimum: 0
+          type: integer
+        minutesPerCorrect:
+          format: int64
+          maximum: 60
+          minimum: 1
+          type: integer
+        questionTypes:
+          items:
+            $ref: "#/components/schemas/QuestionWeight"
+          minItems: 1
+          type:
+            - array
+            - "null"
+        skipWindowMinutes:
+          format: int64
+          maximum: 1440
+          minimum: 1
+          type: integer
+        skipsPerWindow:
+          description: Questions the child may skip per skipWindowMinutes
+          format: int64
+          maximum: 50
+          minimum: 0
+          type: integer
+      required:
+        - minutesPerCorrect
+        - maxMinutesPerBlock
+        - skipsPerWindow
+        - skipWindowMinutes
+        - minSecondsPerQuestion
+        - bankable
+        - questionTypes
       type: object
     EnrollInputBody:
       additionalProperties: false
@@ -1507,6 +1604,26 @@ components:
         - v
         - url
         - token
+      type: object
+    QuestionWeight:
+      additionalProperties: false
+      properties:
+        type:
+          enum:
+            - arithmetic
+            - missing_number
+            - patterns
+            - fractions
+            - word_problems
+          type: string
+        weight:
+          format: int64
+          maximum: 100
+          minimum: 1
+          type: integer
+      required:
+        - type
+        - weight
       type: object
     Schedule:
       additionalProperties: false
@@ -2774,6 +2891,68 @@ paths:
       security:
         - session: []
       summary: Set what a child enters on a shared tablet
+      tags:
+        - Children
+      x-themis-role: admin
+  /api/v1/children/{id}/earning:
+    get:
+      description: Defaults apply until settings are saved.
+      operationId: get-child-earning
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Earning"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: How a child earns minutes
+      tags:
+        - Children
+      x-themis-role: viewer
+    put:
+      operationId: set-child-earning
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Earning"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Earning"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Set how a child earns minutes
       tags:
         - Children
       x-themis-role: admin
