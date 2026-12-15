@@ -82,12 +82,12 @@ type WebHistory struct {
 }
 
 // WebHistory lists visits since the given time, newest first; childID and host empty mean all.
-func (s *Service) WebHistory(ctx context.Context, childID, host string, since time.Time, limit int) (*WebHistory, error) {
+func (s *Service) WebHistory(ctx context.Context, kids Kids, host string, since time.Time, limit int) (*WebHistory, error) {
 	out := &WebHistory{Visits: []WebVisitView{}, Hosts: []WebHost{}}
 	from := since.UTC().Format("2006-01-02T15:04:05.000Z")
 	rows, err := s.DB.QueryContext(ctx, `SELECT id, child_id, coalesce(device_id, ''), url, host, browser, visited_at FROM web_visit
-		WHERE visited_at >= ? AND (? = '' OR child_id = ?) AND (? = '' OR host = ?) ORDER BY visited_at DESC LIMIT ?`,
-		from, childID, childID, host, host, limit)
+		WHERE visited_at >= ? AND (? IS NULL OR child_id IN (SELECT value FROM json_each(?))) AND (? = '' OR host = ?) ORDER BY visited_at DESC LIMIT ?`,
+		from, kids.arg(), kids.arg(), host, host, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func (s *Service) WebHistory(ctx context.Context, childID, host string, since ti
 	}
 	rows.Close()
 	rows, err = s.DB.QueryContext(ctx, `SELECT host, count(*) AS n, max(visited_at) FROM web_visit
-		WHERE visited_at >= ? AND (? = '' OR child_id = ?) GROUP BY host ORDER BY n DESC, host LIMIT 25`, from, childID, childID)
+		WHERE visited_at >= ? AND (? IS NULL OR child_id IN (SELECT value FROM json_each(?))) GROUP BY host ORDER BY n DESC, host LIMIT 25`, from, kids.arg(), kids.arg())
 	if err != nil {
 		return nil, err
 	}

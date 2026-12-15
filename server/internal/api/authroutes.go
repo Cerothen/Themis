@@ -27,17 +27,23 @@ type LoginInput struct {
 }
 
 type Me struct {
-	ID          string `json:"id"`
-	DisplayName string `json:"displayName"`
-	Email       string `json:"email"`
-	Role        string `json:"role" enum:"admin,approver,viewer,none"`
-	Provider    string `json:"provider,omitempty" enum:"builtin,oidc,forward"`
+	ID          string   `json:"id"`
+	DisplayName string   `json:"displayName"`
+	Email       string   `json:"email"`
+	Role        string   `json:"role" enum:"admin,approver,viewer,none"`
+	Provider    string   `json:"provider,omitempty" enum:"builtin,oidc,forward"`
+	Color       string   `json:"color"`
+	ChildIDs    []string `json:"childIds" doc:"Children this guardian looks after (admins see every child regardless)"`
 }
 
 type MeOutput struct{ Body Me }
 
-func meFrom(p *auth.Principal) Me {
-	return Me{ID: p.GuardianID, DisplayName: p.DisplayName, Email: p.Email, Role: p.Role, Provider: p.Provider}
+func (s *Server) meFrom(ctx context.Context, p *auth.Principal) (Me, error) {
+	m := Me{ID: p.GuardianID, DisplayName: p.DisplayName, Email: p.Email, Role: p.Role, Provider: p.Provider}
+	_ = s.d.DB.QueryRowContext(ctx, `SELECT color FROM guardian WHERE id = ?`, p.GuardianID).Scan(&m.Color)
+	var err error
+	m.ChildIDs, err = s.linkedChildren(ctx, p.GuardianID)
+	return m, err
 }
 
 type OIDCStartInput struct {
@@ -75,7 +81,8 @@ func (s *Server) registerAuth(a huma.API) {
 		if err != nil {
 			return nil, err
 		}
-		return &MeOutput{Body: meFrom(p)}, nil
+		m, err := s.meFrom(ctx, p)
+		return &MeOutput{Body: m}, err
 	})
 
 	huma.Register(a, huma.Operation{
@@ -93,7 +100,8 @@ func (s *Server) registerAuth(a huma.API) {
 		if err != nil {
 			return nil, err
 		}
-		return &MeOutput{Body: meFrom(p)}, nil
+		m, err := s.meFrom(ctx, p)
+		return &MeOutput{Body: m}, err
 	})
 
 	huma.Register(a, huma.Operation{

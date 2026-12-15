@@ -92,11 +92,21 @@ func (s *Server) registerDevices(a huma.API) {
 		if err != nil {
 			return nil, err
 		}
-		for i := range list {
-			list[i].Online = s.d.Hub.Online(list[i].ID)
+		sc, err := s.scope(ctx)
+		if err != nil {
+			return nil, err
 		}
 		out := &DeviceListOutput{}
-		out.Body.Items = list
+		out.Body.Items = list[:0]
+		for _, d := range list {
+			if !sc.All {
+				if err := s.requireDeviceScope(ctx, d.ID); err != nil {
+					continue
+				}
+			}
+			d.Online = s.d.Hub.Online(d.ID)
+			out.Body.Items = append(out.Body.Items, d)
+		}
 		return out, nil
 	})
 
@@ -105,6 +115,9 @@ func (s *Server) registerDevices(a huma.API) {
 		Summary: "One device with its capability snapshot", Tags: []string{"Devices"},
 	}, auth.RoleViewer), func(ctx context.Context, in *DeviceIDInput) (*DeviceOutput, error) {
 		if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+			return nil, err
+		}
+		if err := s.requireDeviceScope(ctx, in.ID); err != nil {
 			return nil, err
 		}
 		d, err := s.d.Devices.Get(ctx, in.ID)
@@ -172,6 +185,9 @@ func (s *Server) registerDevices(a huma.API) {
 		if err != nil {
 			return nil, err
 		}
+		if err := s.requireDeviceScope(ctx, in.ID); err != nil {
+			return nil, err
+		}
 		if devices.RemovesDevice(in.Body.Kind) || in.Body.Kind == "install_app" || in.Body.Kind == "uninstall_app" {
 			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
 				return nil, err
@@ -202,6 +218,9 @@ func (s *Server) registerDevices(a huma.API) {
 		Summary: "Recent commands for a device", Tags: []string{"Devices"},
 	}, auth.RoleViewer), func(ctx context.Context, in *DeviceIDInput) (*CommandListOutput, error) {
 		if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+			return nil, err
+		}
+		if err := s.requireDeviceScope(ctx, in.ID); err != nil {
 			return nil, err
 		}
 		list, err := s.d.Devices.Commands(ctx, in.ID, false, 100)

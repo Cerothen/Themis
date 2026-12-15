@@ -1,4 +1,20 @@
-import { ActionIcon, Button, Drawer, Group, Menu, Modal, NumberInput, PasswordInput, Select, Stack, Tabs, Text, TextInput } from '@mantine/core';
+import {
+  ActionIcon,
+  Button,
+  ColorInput,
+  Drawer,
+  Group,
+  Menu,
+  Modal,
+  NumberInput,
+  PasswordInput,
+  Select,
+  Stack,
+  Tabs,
+  Text,
+  TextInput,
+} from '@mantine/core';
+import { autoColor, COLOR_SWATCHES, NameDot, colorOf } from '../../components/ChildBadge';
 import { IconDots, IconPlus } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -17,6 +33,7 @@ function ChildForm({ child, onDone }: { child: Child | 'new' | null; onDone: () 
   const [name, setName] = useState('');
   const [grade, setGrade] = useState('');
   const [birthYear, setBirthYear] = useState<number | ''>('');
+  const [color, setColor] = useState('');
   const [credKind, setCredKind] = useState('none');
   const [secret, setSecret] = useState('');
   useEffect(() => {
@@ -24,24 +41,38 @@ function ChildForm({ child, onDone }: { child: Child | 'new' | null; onDone: () 
     setName(c?.name ?? '');
     setGrade(c?.grade ?? '');
     setBirthYear(c?.birthYear ?? '');
+    setColor(c?.color ?? '');
     setCredKind(c?.credentialKind ?? 'none');
     setSecret('');
   }, [child]);
-  const prevKind = child && child !== 'new' ? child.credentialKind ?? 'none' : 'none';
+  const prevKind = child && child !== 'new' ? (child.credentialKind ?? 'none') : 'none';
   const credChanged = credKind !== prevKind || secret !== '';
 
   async function save() {
-    const body = { name, grade: grade as Child['grade'], birthYear: birthYear === '' ? undefined : birthYear };
+    const body = {
+      name,
+      grade: grade as Child['grade'],
+      birthYear: birthYear === '' ? undefined : birthYear,
+      color,
+    };
     try {
       const saved =
         child === 'new'
           ? await unwrap(api.POST('/api/v1/children', { body }))
-          : await unwrap(api.PUT('/api/v1/children/{id}', { params: { path: { id: child!.id } }, body }));
+          : await unwrap(
+              api.PUT('/api/v1/children/{id}', {
+                params: { path: { id: child!.id } },
+                body,
+              }),
+            );
       if (credChanged) {
         await unwrap(
           api.PUT('/api/v1/children/{id}/credential', {
             params: { path: { id: saved.id } },
-            body: { kind: credKind as 'none' | 'pin' | 'password', secret: credKind === 'none' ? undefined : secret },
+            body: {
+              kind: credKind as 'none' | 'pin' | 'password',
+              secret: credKind === 'none' ? undefined : secret,
+            },
           }),
         );
       }
@@ -56,8 +87,31 @@ function ChildForm({ child, onDone }: { child: Child | 'new' | null; onDone: () 
     <Modal opened={child != null} onClose={onDone} title={child === 'new' ? 'Add a child' : 'Edit child'}>
       <Stack>
         <TextInput label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} data-autofocus />
-        <Select label="Grade" description="Sets the level of the earning questions" data={GRADES} value={grade} onChange={(v) => setGrade(v ?? '')} allowDeselect={false} />
-        <NumberInput label="Birth year (optional)" min={1990} max={2100} value={birthYear} onChange={(v) => setBirthYear(v === '' ? '' : Number(v))} />
+        <Select
+          label="Grade"
+          description="Sets the level of the earning questions"
+          data={GRADES}
+          value={grade}
+          onChange={(v) => setGrade(v ?? '')}
+          allowDeselect={false}
+        />
+        <ColorInput
+          label="Colour"
+          description="Shown as a dot next to their name. Empty picks one automatically."
+          format="hex"
+          swatches={COLOR_SWATCHES}
+          swatchesPerRow={8}
+          placeholder={child && child !== 'new' ? autoColor(child.id) : 'Automatic'}
+          value={color}
+          onChange={setColor}
+        />
+        <NumberInput
+          label="Birth year (optional)"
+          min={1990}
+          max={2100}
+          value={birthYear}
+          onChange={(v) => setBirthYear(v === '' ? '' : Number(v))}
+        />
         <Select
           label="On shared tablets, enters"
           description="Used when a tablet asks who is using it"
@@ -93,7 +147,11 @@ function ChildRules({ child }: { child: Child }) {
   const [allowed, setAllowed] = useState<string[] | null>(null);
   useEffect(() => {
     setAllowed(null);
-    unwrap(api.GET('/api/v1/children/{id}/always-allowed', { params: { path: { id: child.id } } }))
+    unwrap(
+      api.GET('/api/v1/children/{id}/always-allowed', {
+        params: { path: { id: child.id } },
+      }),
+    )
       .then((r) => setAllowed(r.packages ?? []))
       .catch(fail);
   }, [child.id]);
@@ -118,7 +176,12 @@ function ChildRules({ child }: { child: Child }) {
           <PackagesEditor
             initial={allowed}
             onSave={async (packages) => {
-              await unwrap(api.PUT('/api/v1/children/{id}/always-allowed', { params: { path: { id: child.id } }, body: { packages } }));
+              await unwrap(
+                api.PUT('/api/v1/children/{id}/always-allowed', {
+                  params: { path: { id: child.id } },
+                  body: { packages },
+                }),
+              );
             }}
           />
         )}
@@ -155,9 +218,9 @@ export function ChildrenPage() {
             key: 'name',
             header: 'Name',
             render: (c) => (
-              <Text size="sm" fw={500} style={{ cursor: 'pointer' }} onClick={() => setRulesFor(c)}>
-                {c.name}
-              </Text>
+              <span style={{ cursor: 'pointer' }} onClick={() => setRulesFor(c)}>
+                <NameDot name={c.name} color={colorOf(c)} />
+              </span>
             ),
           },
           { key: 'grade', header: 'Grade', render: (c) => c.grade || '—' },
@@ -192,7 +255,13 @@ export function ChildrenPage() {
         Add a child
       </Button>
       <ChildForm child={editing} onDone={() => setEditing(null)} />
-      <Drawer opened={rulesFor != null} onClose={() => setRulesFor(null)} position="right" size="xl" title={rulesFor ? `Rules for ${rulesFor.name}` : ''}>
+      <Drawer
+        opened={rulesFor != null}
+        onClose={() => setRulesFor(null)}
+        position="right"
+        size="xl"
+        title={rulesFor ? `Rules for ${rulesFor.name}` : ''}
+      >
         {rulesFor && <ChildRules child={rulesFor} />}
       </Drawer>
     </Stack>

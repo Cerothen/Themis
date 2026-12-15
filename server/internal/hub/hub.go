@@ -26,6 +26,8 @@ type Message struct {
 type conn struct {
 	ws *websocket.Conn
 	mu sync.Mutex
+	// sees limits child-specific events for guardians who only look after some children; nil sees all.
+	sees func(childID string) bool
 }
 
 func (c *conn) send(ctx context.Context, m Message) error {
@@ -61,12 +63,17 @@ func (h *Hub) Online(deviceID string) bool {
 }
 
 // Event sends an event to every connected guardian.
-func (h *Hub) Event(typ string, data any) {
+func (h *Hub) Event(typ string, data any) { h.EventAbout(typ, data, "") }
+
+// EventAbout sends an event about one child only to guardians who may see that child.
+func (h *Hub) EventAbout(typ string, data any, childID string) {
 	b, _ := json.Marshal(data)
 	h.mu.Lock()
 	targets := make([]*conn, 0, len(h.admins))
 	for c := range h.admins {
-		targets = append(targets, c)
+		if childID == "" || c.sees == nil || c.sees(childID) {
+			targets = append(targets, c)
+		}
 	}
 	h.mu.Unlock()
 	for _, c := range targets {
@@ -195,12 +202,13 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 }
 
 // ServeGuardian streams events to a signed-in guardian until the socket closes.
-func (h *Hub) ServeGuardian(w http.ResponseWriter, r *http.Request) {
+// sees is nil for guardians who see every child.
+func (h *Hub) ServeGuardian(w http.ResponseWriter, r *http.Request, sees func(childID string) bool) {
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: h.OriginPatterns})
 	if err != nil {
 		return
 	}
-	c := &conn{ws: ws}
+	c := &conn{ws: ws, sees: sees}
 	h.mu.Lock()
 	h.admins[c] = struct{}{}
 	h.mu.Unlock()

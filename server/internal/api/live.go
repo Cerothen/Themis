@@ -58,6 +58,9 @@ func (s *Server) registerLive(a huma.API) {
 			if _, err := requireRole(ctx, auth.RoleApprover); err != nil {
 				return nil, err
 			}
+			if err := s.requireDeviceScope(ctx, in.ID); err != nil {
+				return nil, err
+			}
 			s.live.mu.Lock()
 			f := s.live.get(in.ID)
 			f.lastViewed = time.Now()
@@ -70,8 +73,8 @@ func (s *Server) registerLive(a huma.API) {
 		})
 
 	huma.Register(a, deviceOp(huma.Operation{OperationID: "device-live-frame", Method: http.MethodPost, Path: "/api/device/v1/live/frame",
-		Summary:     "Send one live-share frame",
-		Description: "keepSharing turns false once no guardian has looked for 30 s; the device should then stop.",
+		Summary:      "Send one live-share frame",
+		Description:  "keepSharing turns false once no guardian has looked for 30 s; the device should then stop.",
 		MaxBodyBytes: devices.MaxScreenshotSize}),
 		func(ctx context.Context, in *struct {
 			RawBody []byte `contentType:"image/jpeg"`

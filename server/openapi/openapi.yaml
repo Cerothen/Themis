@@ -546,6 +546,9 @@ components:
         birthYear:
           format: int64
           type: integer
+        color:
+          description: "#rrggbb, or empty for an automatic colour"
+          type: string
         createdAt:
           format: date-time
           type: string
@@ -581,6 +584,7 @@ components:
         - id
         - name
         - grade
+        - color
       type: object
     ChildInputBody:
       additionalProperties: false
@@ -597,6 +601,10 @@ components:
           maximum: 2100
           minimum: 1990
           type: integer
+        color:
+          description: "#rrggbb"
+          pattern: ^(#[0-9a-fA-F]{6})?$
+          type: string
         grade:
           enum:
             - ""
@@ -652,6 +660,10 @@ components:
           maximum: 2100
           minimum: 1990
           type: integer
+        color:
+          description: "#rrggbb"
+          pattern: ^(#[0-9a-fA-F]{6})?$
+          type: string
         grade:
           enum:
             - ""
@@ -1373,6 +1385,16 @@ components:
           format: uri
           readOnly: true
           type: string
+        childIds:
+          description: Children this guardian looks after. Non-admins see only these
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        color:
+          description: "#rrggbb, or empty for an automatic colour"
+          type: string
         createdAt:
           format: date-time
           type: string
@@ -1403,6 +1425,8 @@ components:
         - email
         - role
         - disabled
+        - color
+        - childIds
         - providers
         - createdAt
       type: object
@@ -1481,6 +1505,9 @@ components:
             - https://example.com/api/schemas/GuardianPatchInputBody.json
           format: uri
           readOnly: true
+          type: string
+        color:
+          pattern: ^(#[0-9a-fA-F]{6})?$
           type: string
         disabled:
           type: boolean
@@ -1833,6 +1860,15 @@ components:
           format: uri
           readOnly: true
           type: string
+        childIds:
+          description: Children this guardian looks after (admins see every child regardless)
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        color:
+          type: string
         displayName:
           type: string
         email:
@@ -1857,6 +1893,8 @@ components:
         - displayName
         - email
         - role
+        - color
+        - childIds
       type: object
     Mechanism:
       additionalProperties: false
@@ -2071,8 +2109,13 @@ components:
           format: uri
           readOnly: true
           type: string
-        childId:
-          type: string
+        childIds:
+          description: The children it applies to
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         enabled:
           type: boolean
         id:
@@ -2092,7 +2135,7 @@ components:
             - "null"
       required:
         - id
-        - childId
+        - childIds
         - name
         - priority
         - enabled
@@ -2108,6 +2151,14 @@ components:
           format: uri
           readOnly: true
           type: string
+        childIds:
+          description: Children it applies to. On create under /children/{id}, defaults to that child; on update, omitted keeps the current children
+          items:
+            type: string
+          maxItems: 100
+          type:
+            - array
+            - "null"
         enabled:
           description: Default true
           type: boolean
@@ -2220,6 +2271,26 @@ components:
           type: string
       required:
         - kind
+      type: object
+    Set-guardian-childrenRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Set-guardian-childrenRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        childIds:
+          items:
+            type: string
+          maxItems: 100
+          type:
+            - array
+            - "null"
+      required:
+        - childIds
       type: object
     SetupInputBody:
       additionalProperties: false
@@ -4565,6 +4636,41 @@ paths:
       tags:
         - Guardians
       x-themis-role: admin
+  /api/v1/guardians/{id}/children:
+    put:
+      description: Non-admins see only these children, their schedules, reports and tablets.
+      operationId: set-guardian-children
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Set-guardian-childrenRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Guardian"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Set which children a guardian looks after
+      tags:
+        - Guardians
+      x-themis-role: admin
   /api/v1/me:
     get:
       operationId: get-me
@@ -4788,6 +4894,55 @@ paths:
       tags:
         - Reports
       x-themis-role: viewer
+  /api/v1/schedules:
+    get:
+      operationId: list-all-schedules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleListOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Every schedule, with the children each applies to
+      tags:
+        - Schedules
+      x-themis-role: viewer
+    post:
+      operationId: create-shared-schedule
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Add a schedule for one or more children
+      tags:
+        - Schedules
+      x-themis-role: admin
   /api/v1/schedules/{id}:
     delete:
       operationId: delete-schedule

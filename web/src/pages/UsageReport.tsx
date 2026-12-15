@@ -1,3 +1,4 @@
+import { ChildBadge } from '../components/ChildBadge';
 import { Group, Progress, SegmentedControl, Select, Stack, Table, Text } from '@mantine/core';
 import { AppIcon } from '../components/AppIcon';
 import { useQuery } from '@tanstack/react-query';
@@ -16,10 +17,14 @@ export function UsageReport() {
   const children = useChildren().data?.items ?? [];
   const [days, setDays] = useState('7');
   const [child, setChild] = useState<string>('');
-  const name = (id: string) => children.find((c) => c.id === id)?.name ?? 'Removed child';
   const { data } = useQuery({
     queryKey: ['usage', days, child],
-    queryFn: () => unwrap(api.GET('/api/v1/reports/usage', { params: { query: { days: Number(days), child: child || undefined } } })),
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/reports/usage', {
+          params: { query: { days: Number(days), child: child || undefined } },
+        }),
+      ),
   });
   const rows = data?.days ?? [];
   const apps = data?.apps ?? [];
@@ -61,9 +66,13 @@ export function UsageReport() {
                 .map((r) => (
                   <Table.Tr key={r.childId + r.day}>
                     <Table.Td w={120}>
-                      <Text size="sm">{new Date(r.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</Text>
+                      <Text size="sm">
+                        {new Date(r.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+                      </Text>
                     </Table.Td>
-                    <Table.Td w={140}>{name(r.childId)}</Table.Td>
+                    <Table.Td w={140}>
+                      <ChildBadge childId={r.childId} />
+                    </Table.Td>
                     <Table.Td>
                       <Progress value={(r.seconds / maxDay) * 100} aria-label="Share of the busiest day" />
                     </Table.Td>

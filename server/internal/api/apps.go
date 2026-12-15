@@ -41,6 +41,9 @@ func (s *Server) registerApps(a huma.API) {
 			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
 				return nil, err
 			}
+			if err := s.requireDeviceScope(ctx, in.ID); err != nil {
+				return nil, err
+			}
 			if _, err := s.d.Devices.Get(ctx, in.ID); err != nil {
 				return nil, deviceErr(err)
 			}

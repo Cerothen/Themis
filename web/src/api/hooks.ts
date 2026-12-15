@@ -16,14 +16,11 @@ export function useMe() {
   });
 }
 
-export const useSetupStatus = () =>
-  useQuery({ queryKey: ['setup'], queryFn: () => unwrap(api.GET('/api/v1/system/setup')) });
+export const useSetupStatus = () => useQuery({ queryKey: ['setup'], queryFn: () => unwrap(api.GET('/api/v1/system/setup')) });
 
-export const useProviders = () =>
-  useQuery({ queryKey: ['providers'], queryFn: () => unwrap(api.GET('/api/v1/auth/providers')) });
+export const useProviders = () => useQuery({ queryKey: ['providers'], queryFn: () => unwrap(api.GET('/api/v1/auth/providers')) });
 
-export const useVersion = () =>
-  useQuery({ queryKey: ['version'], queryFn: () => unwrap(api.GET('/api/v1/system/version')), staleTime: 60_000 });
+export const useVersion = () => useQuery({ queryKey: ['version'], queryFn: () => unwrap(api.GET('/api/v1/system/version')), staleTime: 60_000 });
 
 export const useCapabilities = () =>
   useQuery({
@@ -32,11 +29,9 @@ export const useCapabilities = () =>
     staleTime: Infinity,
   });
 
-export const useGuardians = () =>
-  useQuery({ queryKey: ['guardians'], queryFn: () => unwrap(api.GET('/api/v1/guardians')) });
+export const useGuardians = () => useQuery({ queryKey: ['guardians'], queryFn: () => unwrap(api.GET('/api/v1/guardians')) });
 
-export const useDevices = () =>
-  useQuery({ queryKey: ['devices'], queryFn: () => unwrap(api.GET('/api/v1/devices')), refetchInterval: 60_000 });
+export const useDevices = () => useQuery({ queryKey: ['devices'], queryFn: () => unwrap(api.GET('/api/v1/devices')), refetchInterval: 60_000 });
 
 export const useDevice = (id: string | null) =>
   useQuery({
@@ -55,6 +50,8 @@ export const useSchedules = (childId: string | null) =>
     queryFn: () => unwrap(api.GET('/api/v1/children/{id}/schedules', { params: { path: { id: childId! } } })),
     enabled: !!childId,
   });
+
+export const useAllSchedules = () => useQuery({ queryKey: ['schedules', 'all'], queryFn: () => unwrap(api.GET('/api/v1/schedules')) });
 
 export const useAppCatalog = () => useQuery({ queryKey: ['apps'], queryFn: () => unwrap(api.GET('/api/v1/apps')), staleTime: 60_000 });
 

@@ -6,10 +6,11 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| `guardian` | id, display_name, email, role, disabled | Parents and admins |
+| `guardian` | id, display_name, email, role, disabled, color | Parents and admins. `color` is `#rrggbb` or empty (automatic) |
+| `guardian_child` | guardian_id (cascade), child_id (cascade) | Which children a non-admin looks after; they see only those |
 | `guardian_identity` | guardian_id, provider (`builtin`/`oidc`/`forward`), subject, password_hash, totp_secret | One guardian, many identities |
 | `passkey` | guardian_id, credential_id, public_key | WebAuthn |
-| `child` | id, name, avatar, grade (JK..8), birth_year | Limits belong here |
+| `child` | id, name, avatar, grade (JK..8), birth_year, color | Limits belong here. `color` is `#rrggbb` or empty (automatic) |
 | `child_credential` | child_id, kind (`none`/`pin`/`password`), secret_hash | Used when a device asks who is using it |
 
 ## Devices
@@ -42,7 +43,8 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| `schedule` | id, child_id, name, priority, enabled | |
+| `schedule` | id, name, priority, enabled | |
+| `schedule_child` | schedule_id (cascade), child_id (cascade) | A schedule applies to one or more children; each child's time is still counted separately. A trigger deletes a schedule when its last child goes |
 | `schedule_window` | schedule_id, position, days_mask, start_local, end_local, mode, limit_minutes, scope (`device`/`group`), group_id, allow_earning, allow_bank, lock_status_bar | mode: `unlimited`, `fixed`, `flexible`, `no_access`. A group in use by a window can't be deleted |
 | `rules_revision` | revision | One counter, bumped by every rules change; the bundle carries it |
 | `earning_config` | child_id (PK, cascade), seconds_per_correct (15 to 3600, 15 s steps; API shows minutes in 0.25 steps), max_minutes_per_block, skips_per_window, skip_window_minutes, min_seconds_per_question, bankable | Grade comes from `child.grade`. No row means defaults (1, 30, 3 per 60, 3 s, not bankable, every type) |

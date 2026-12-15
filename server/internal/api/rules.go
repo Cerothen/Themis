@@ -33,6 +33,7 @@ type ChildInput struct {
 		Name      string `json:"name" minLength:"1" maxLength:"100"`
 		Grade     string `json:"grade,omitempty" enum:",JK,SK,1,2,3,4,5,6,7,8"`
 		BirthYear *int   `json:"birthYear,omitempty" minimum:"1990" maximum:"2100"`
+		Color     string `json:"color,omitempty" pattern:"^(#[0-9a-fA-F]{6})?$" doc:"#rrggbb"`
 	}
 }
 
@@ -50,6 +51,7 @@ type ChildListOutput struct {
 
 type ScheduleBody struct {
 	Name     string         `json:"name" maxLength:"100"`
+	ChildIDs []string       `json:"childIds,omitempty" maxItems:"100" doc:"Children it applies to. On create under /children/{id}, defaults to that child; on update, omitted keeps the current children"`
 	Priority int            `json:"priority,omitempty"`
 	Enabled  *bool          `json:"enabled,omitempty" doc:"Default true"`
 	Windows  []rules.Window `json:"windows" maxItems:"50"`
@@ -112,16 +114,28 @@ func (s *Server) registerRules(a huma.API) {
 				return nil, err
 			}
 			list, err := r.Children(ctx)
+			if err != nil {
+				return nil, err
+			}
+			sc, err := s.scope(ctx)
+			if err != nil {
+				return nil, err
+			}
 			out := &ChildListOutput{}
-			out.Body.Items = list
-			return out, err
+			out.Body.Items = []rules.Child{}
+			for _, c := range list {
+				if sc.Has(c.ID) {
+					out.Body.Items = append(out.Body.Items, c)
+				}
+			}
+			return out, nil
 		})
 	huma.Register(a, secured(huma.Operation{OperationID: "create-child", Method: http.MethodPost, Path: "/api/v1/children", Summary: "Add a child", Tags: tagC, DefaultStatus: http.StatusCreated}, auth.RoleAdmin),
 		func(ctx context.Context, in *ChildInput) (*ChildOutput, error) {
 			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
 				return nil, err
 			}
-			c := rules.Child{Name: in.Body.Name, Grade: in.Body.Grade, BirthYear: in.Body.BirthYear}
+			c := rules.Child{Name: in.Body.Name, Grade: in.Body.Grade, BirthYear: in.Body.BirthYear, Color: in.Body.Color}
 			if err := r.SaveChild(ctx, &c); err != nil {
 				return nil, rulesErr(err)
 			}
@@ -136,6 +150,9 @@ func (s *Server) registerRules(a huma.API) {
 			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
 				return nil, err
 			}
+			if err := s.requireChild(ctx, in.ID); err != nil {
+				return nil, err
+			}
 			c, err := r.Child(ctx, in.ID)
 			if err != nil {
 				return nil, rulesErr(err)
@@ -147,7 +164,7 @@ func (s *Server) registerRules(a huma.API) {
 			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
 				return nil, err
 			}
-			c := rules.Child{ID: in.ID, Name: in.Body.Name, Grade: in.Body.Grade, BirthYear: in.Body.BirthYear}
+			c := rules.Child{ID: in.ID, Name: in.Body.Name, Grade: in.Body.Grade, BirthYear: in.Body.BirthYear, Color: in.Body.Color}
 			if err := r.SaveChild(ctx, &c); err != nil {
 				return nil, rulesErr(err)
 			}
@@ -195,6 +212,9 @@ func (s *Server) registerRules(a huma.API) {
 			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
 				return nil, err
 			}
+			if err := s.requireChild(ctx, in.ID); err != nil {
+				return nil, err
+			}
 			list, err := r.Attempts(ctx, in.ID, in.Limit)
 			if err != nil {
 				return nil, rulesErr(err)
@@ -220,7 +240,11 @@ func (s *Server) registerRules(a huma.API) {
 			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
 				return nil, err
 			}
-			list, err := r.Learning(ctx, in.Child, time.Now().AddDate(0, 0, -in.Days))
+			kids, err := s.kids(ctx, in.Child)
+			if err != nil {
+				return nil, err
+			}
+			list, err := r.Learning(ctx, kids, time.Now().AddDate(0, 0, -in.Days))
 			out := &struct {
 				Body struct {
 					Items []rules.LearningRow `json:"items"`
@@ -241,7 +265,11 @@ func (s *Server) registerRules(a huma.API) {
 			}
 			// Days are the tablets' local dates; a day of slack covers time zones ahead of the server.
 			from := time.Now().AddDate(0, 0, -in.Days).Format("2006-01-02")
-			rep, err := r.Usage(ctx, in.Child, from, 15)
+			kids, err := s.kids(ctx, in.Child)
+			if err != nil {
+				return nil, err
+			}
+			rep, err := r.Usage(ctx, kids, from, 15)
 			if err != nil {
 				return nil, err
 			}
@@ -260,7 +288,11 @@ func (s *Server) registerRules(a huma.API) {
 			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
 				return nil, err
 			}
-			h, err := r.WebHistory(ctx, in.Child, in.Host, time.Now().AddDate(0, 0, -in.Days), in.Limit)
+			kids, err := s.kids(ctx, in.Child)
+			if err != nil {
+				return nil, err
+			}
+			h, err := r.WebHistory(ctx, kids, in.Host, time.Now().AddDate(0, 0, -in.Days), in.Limit)
 			if err != nil {
 				return nil, err
 			}
@@ -272,6 +304,9 @@ func (s *Server) registerRules(a huma.API) {
 		Summary: "How a child earns minutes", Description: "Defaults apply until settings are saved.", Tags: tagC}, auth.RoleViewer),
 		func(ctx context.Context, in *IDPath) (*struct{ Body rules.Earning }, error) {
 			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			if err := s.requireChild(ctx, in.ID); err != nil {
 				return nil, err
 			}
 			e, err := r.Earning(ctx, in.ID)
@@ -305,6 +340,9 @@ func (s *Server) registerRules(a huma.API) {
 			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
 				return nil, err
 			}
+			if err := s.requireChild(ctx, in.ID); err != nil {
+				return nil, err
+			}
 			if _, err := r.Child(ctx, in.ID); err != nil {
 				return nil, rulesErr(err)
 			}
@@ -318,6 +356,9 @@ func (s *Server) registerRules(a huma.API) {
 			return nil, err
 		}
 		sc.Name, sc.Priority, sc.Windows, sc.Enabled = b.Name, b.Priority, b.Windows, b.Enabled == nil || *b.Enabled
+		if b.ChildIDs != nil {
+			sc.ChildIDs = b.ChildIDs
+		}
 		if sc.Windows == nil {
 			sc.Windows = []rules.Window{}
 		}
@@ -332,7 +373,31 @@ func (s *Server) registerRules(a huma.API) {
 	}
 	huma.Register(a, secured(huma.Operation{OperationID: "create-schedule", Method: http.MethodPost, Path: "/api/v1/children/{id}/schedules", Summary: "Add a schedule for a child", Tags: tagS, DefaultStatus: http.StatusCreated}, auth.RoleAdmin),
 		func(ctx context.Context, in *ScheduleCreateInput) (*ScheduleOutput, error) {
-			return saveSchedule(ctx, rules.Schedule{ChildID: in.ID}, in.Body)
+			return saveSchedule(ctx, rules.Schedule{ChildIDs: []string{in.ID}}, in.Body)
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "list-all-schedules", Method: http.MethodGet, Path: "/api/v1/schedules", Summary: "Every schedule, with the children each applies to", Tags: tagS}, auth.RoleViewer),
+		func(ctx context.Context, _ *struct{}) (*ScheduleListOutput, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			list, err := r.Schedules(ctx, "")
+			if err != nil {
+				return nil, err
+			}
+			out := &ScheduleListOutput{}
+			out.Body.Items = []rules.Schedule{}
+			for i := range list {
+				if ok, err := s.seesSchedule(ctx, &list[i]); err != nil {
+					return nil, err
+				} else if ok {
+					out.Body.Items = append(out.Body.Items, list[i])
+				}
+			}
+			return out, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "create-shared-schedule", Method: http.MethodPost, Path: "/api/v1/schedules", Summary: "Add a schedule for one or more children", Tags: tagS, DefaultStatus: http.StatusCreated}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct{ Body ScheduleBody }) (*ScheduleOutput, error) {
+			return saveSchedule(ctx, rules.Schedule{}, in.Body)
 		})
 	huma.Register(a, secured(huma.Operation{OperationID: "get-schedule", Method: http.MethodGet, Path: "/api/v1/schedules/{id}", Summary: "One schedule", Tags: tagS}, auth.RoleViewer),
 		func(ctx context.Context, in *IDPath) (*ScheduleOutput, error) {
@@ -342,6 +407,9 @@ func (s *Server) registerRules(a huma.API) {
 			sc, err := r.Schedule(ctx, in.ID)
 			if err != nil {
 				return nil, rulesErr(err)
+			}
+			if ok, err := s.seesSchedule(ctx, sc); err != nil || !ok {
+				return nil, huma.Error404NotFound("not found")
 			}
 			return &ScheduleOutput{Body: *sc}, nil
 		})
@@ -368,9 +436,21 @@ func (s *Server) registerRules(a huma.API) {
 				return nil, err
 			}
 			list, err := r.Groups(ctx)
+			if err != nil {
+				return nil, err
+			}
+			sc, err := s.scope(ctx)
+			if err != nil {
+				return nil, err
+			}
 			out := &GroupListOutput{}
-			out.Body.Items = list
-			return out, err
+			out.Body.Items = []rules.AppGroup{}
+			for _, g := range list {
+				if g.ChildID == "" || sc.Has(g.ChildID) {
+					out.Body.Items = append(out.Body.Items, g)
+				}
+			}
+			return out, nil
 		})
 	saveGroup := func(ctx context.Context, id string, b GroupBody) (*GroupOutput, error) {
 		if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
@@ -412,6 +492,9 @@ func (s *Server) registerRules(a huma.API) {
 			return nil, err
 		}
 		if child != "" {
+			if err := s.requireChild(ctx, child); err != nil {
+				return nil, err
+			}
 			if _, err := r.Child(ctx, child); err != nil {
 				return nil, rulesErr(err)
 			}
@@ -453,6 +536,9 @@ func (s *Server) registerRules(a huma.API) {
 	huma.Register(a, secured(huma.Operation{OperationID: "get-device-assignment", Method: http.MethodGet, Path: "/api/v1/devices/{id}/assignment", Summary: "Which children use a device", Tags: []string{"Devices"}}, auth.RoleViewer),
 		func(ctx context.Context, in *IDPath) (*AssignmentOutput, error) {
 			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			if err := s.requireDeviceScope(ctx, in.ID); err != nil {
 				return nil, err
 			}
 			if _, err := s.d.Devices.Get(ctx, in.ID); err != nil {

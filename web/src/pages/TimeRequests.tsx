@@ -1,3 +1,4 @@
+import { ChildBadge } from '../components/ChildBadge';
 import { Badge, Button, Group, Select, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,8 +19,16 @@ function RequestRow({ r, canDecide }: { r: Req; canDecide: boolean }) {
   async function decide(approve: boolean) {
     setBusy(true);
     try {
-      await unwrap(api.POST('/api/v1/time-requests/{id}/decision', { params: { path: { id: r.id } }, body: { approve, minutes: Number(minutes) } }));
-      notifications.show({ color: 'green', message: approve ? `${r.childName} gets ${minutes} more minutes.` : `Told ${r.childName} no.` });
+      await unwrap(
+        api.POST('/api/v1/time-requests/{id}/decision', {
+          params: { path: { id: r.id } },
+          body: { approve, minutes: Number(minutes) },
+        }),
+      );
+      notifications.show({
+        color: 'green',
+        message: approve ? `${r.childName} gets ${minutes} more minutes.` : `Told ${r.childName} no.`,
+      });
     } catch (e) {
       notifications.show({ color: 'red', message: (e as Error).message });
     } finally {
@@ -32,7 +41,7 @@ function RequestRow({ r, canDecide }: { r: Req; canDecide: boolean }) {
       <Group justify="space-between" wrap="nowrap">
         <div>
           <Text size="sm" fw={500}>
-            {r.childName} asks for {r.minutes} min
+            <ChildBadge childId={r.childId} fallback={r.childName} /> asks for {r.minutes} min
           </Text>
           <Text size="xs" c="dimmed">
             {r.deviceName} · {ago(r.createdAt)}

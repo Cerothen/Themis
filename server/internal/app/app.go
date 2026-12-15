@@ -138,7 +138,21 @@ func Router(deps api.Deps, authSvc *auth.Service) http.Handler {
 				http.Error(w, "sign in required", http.StatusUnauthorized)
 				return
 			}
-			deps.Hub.ServeGuardian(w, r)
+			var sees func(string) bool
+			if p.Role != auth.RoleAdmin {
+				linked := map[string]bool{}
+				if rows, err := deps.DB.QueryContext(r.Context(), `SELECT child_id FROM guardian_child WHERE guardian_id = ?`, p.GuardianID); err == nil {
+					for rows.Next() {
+						var id string
+						if rows.Scan(&id) == nil {
+							linked[id] = true
+						}
+					}
+					rows.Close()
+				}
+				sees = func(id string) bool { return linked[id] }
+			}
+			deps.Hub.ServeGuardian(w, r, sees)
 		})
 	}
 	r.Handle("/*", webui.Handler())

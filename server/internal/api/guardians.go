@@ -17,6 +17,8 @@ type Guardian struct {
 	Email       string   `json:"email"`
 	Role        string   `json:"role" enum:"admin,approver,viewer,none"`
 	Disabled    bool     `json:"disabled"`
+	Color       string   `json:"color" doc:"#rrggbb, or empty for an automatic colour"`
+	ChildIDs    []string `json:"childIds" doc:"Children this guardian looks after. Non-admins see only these"`
 	Providers   []string `json:"providers"`
 	CreatedAt   string   `json:"createdAt" format:"date-time"`
 }
@@ -42,6 +44,7 @@ type GuardianPatchInput struct {
 		DisplayName *string `json:"displayName,omitempty" maxLength:"100"`
 		Role        *string `json:"role,omitempty" enum:"admin,approver,viewer,none"`
 		Disabled    *bool   `json:"disabled,omitempty"`
+		Color       *string `json:"color,omitempty" pattern:"^(#[0-9a-fA-F]{6})?$"`
 	}
 }
 
@@ -56,7 +59,7 @@ func (s *Server) registerGuardians(a huma.API) {
 			return nil, err
 		}
 		rows, err := s.d.DB.QueryContext(ctx, `
-			SELECT g.id, g.display_name, g.email, g.role, g.disabled, g.created_at,
+			SELECT g.id, g.display_name, g.email, g.role, g.disabled, g.color, g.created_at,
 			       coalesce((SELECT group_concat(provider) FROM guardian_identity WHERE guardian_id = g.id), '')
 			FROM guardian g ORDER BY g.display_name`)
 		if err != nil {
@@ -72,7 +75,16 @@ func (s *Server) registerGuardians(a huma.API) {
 			}
 			out.Body.Items = append(out.Body.Items, g)
 		}
-		return out, rows.Err()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		rows.Close()
+		for i := range out.Body.Items {
+			if out.Body.Items[i].ChildIDs, err = s.linkedChildren(ctx, out.Body.Items[i].ID); err != nil {
+				return nil, err
+			}
+		}
+		return out, nil
 	})
 
 	huma.Register(a, secured(huma.Operation{
@@ -113,11 +125,59 @@ func (s *Server) registerGuardians(a huma.API) {
 				return nil, err
 			}
 		}
+		if in.Body.Color != nil {
+			if _, err := s.d.DB.ExecContext(ctx, `UPDATE guardian SET color = ? WHERE id = ?`, *in.Body.Color, in.ID); err != nil {
+				return nil, err
+			}
+		}
 		if in.Body.Disabled != nil {
 			if _, err := s.d.DB.ExecContext(ctx, `UPDATE guardian SET disabled = ? WHERE id = ?`, *in.Body.Disabled, in.ID); err != nil {
 				return nil, err
 			}
 		}
+		return s.getGuardian(ctx, in.ID)
+	})
+
+	huma.Register(a, secured(huma.Operation{
+		OperationID: "set-guardian-children", Method: http.MethodPut, Path: "/api/v1/guardians/{id}/children",
+		Summary: "Set which children a guardian looks after", Description: "Non-admins see only these children, their schedules, reports and tablets.", Tags: []string{"Guardians"},
+	}, auth.RoleAdmin), func(ctx context.Context, in *struct {
+		ID   string `path:"id"`
+		Body struct {
+			ChildIDs []string `json:"childIds" maxItems:"100"`
+		}
+	}) (*GuardianOutput, error) {
+		if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+			return nil, err
+		}
+		if _, err := s.getGuardian(ctx, in.ID); err != nil {
+			return nil, err
+		}
+		tx, err := s.d.DB.BeginTx(ctx, nil)
+		if err != nil {
+			return nil, err
+		}
+		defer tx.Rollback()
+		if _, err := tx.ExecContext(ctx, `DELETE FROM guardian_child WHERE guardian_id = ?`, in.ID); err != nil {
+			return nil, err
+		}
+		for _, c := range in.Body.ChildIDs {
+			res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO guardian_child (guardian_id, child_id) SELECT ?, id FROM child WHERE id = ?`, in.ID, c)
+			if err != nil {
+				return nil, err
+			}
+			if n, _ := res.RowsAffected(); n == 0 {
+				var dup int
+				_ = tx.QueryRowContext(ctx, `SELECT count(*) FROM guardian_child WHERE guardian_id = ? AND child_id = ?`, in.ID, c).Scan(&dup)
+				if dup == 0 {
+					return nil, huma.Error422UnprocessableEntity("unknown child " + c)
+				}
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
+		s.audit(ctx, "guardian.children", in.ID)
 		return s.getGuardian(ctx, in.ID)
 	})
 }
@@ -127,7 +187,7 @@ type scanner interface{ Scan(...any) error }
 func scanGuardian(r scanner) (Guardian, error) {
 	var g Guardian
 	var providers string
-	if err := r.Scan(&g.ID, &g.DisplayName, &g.Email, &g.Role, &g.Disabled, &g.CreatedAt, &providers); err != nil {
+	if err := r.Scan(&g.ID, &g.DisplayName, &g.Email, &g.Role, &g.Disabled, &g.Color, &g.CreatedAt, &providers); err != nil {
 		return g, err
 	}
 	g.Providers = splitComma(providers)
@@ -150,7 +210,7 @@ func splitComma(s string) []string {
 
 func (s *Server) getGuardian(ctx context.Context, id string) (*GuardianOutput, error) {
 	row := s.d.DB.QueryRowContext(ctx, `
-		SELECT g.id, g.display_name, g.email, g.role, g.disabled, g.created_at,
+		SELECT g.id, g.display_name, g.email, g.role, g.disabled, g.color, g.created_at,
 		       coalesce((SELECT group_concat(provider) FROM guardian_identity WHERE guardian_id = g.id), '')
 		FROM guardian g WHERE g.id = ?`, id)
 	g, err := scanGuardian(row)
@@ -158,6 +218,9 @@ func (s *Server) getGuardian(ctx context.Context, id string) (*GuardianOutput, e
 		return nil, huma.Error404NotFound("guardian not found")
 	}
 	if err != nil {
+		return nil, err
+	}
+	if g.ChildIDs, err = s.linkedChildren(ctx, g.ID); err != nil {
 		return nil, err
 	}
 	return &GuardianOutput{Body: g}, nil

@@ -87,13 +87,20 @@ type Message struct {
 
 // SendToRoles notifies every enabled guardian with one of roles. Gone subscriptions are removed.
 func (s *Service) SendToRoles(ctx context.Context, msg Message, roles ...string) {
+	s.SendAboutChild(ctx, "", msg, roles...)
+}
+
+// SendAboutChild is SendToRoles limited, when childID is set, to admins and guardians linked to the child.
+func (s *Service) SendAboutChild(ctx context.Context, childID string, msg Message, roles ...string) {
 	ph := strings.TrimSuffix(strings.Repeat("?,", len(roles)), ",")
-	args := make([]any, len(roles))
-	for i, r := range roles {
-		args[i] = r
+	args := make([]any, 0, len(roles)+2)
+	for _, r := range roles {
+		args = append(args, r)
 	}
+	args = append(args, childID, childID)
 	rows, err := s.DB.QueryContext(ctx, `SELECT p.endpoint, p.p256dh, p.auth FROM push_subscription p
-		JOIN guardian g ON g.id = p.guardian_id WHERE g.disabled = 0 AND g.role IN (`+ph+`)`, args...)
+		JOIN guardian g ON g.id = p.guardian_id WHERE g.disabled = 0 AND g.role IN (`+ph+`)
+		AND (? = '' OR g.role = 'admin' OR EXISTS (SELECT 1 FROM guardian_child gc WHERE gc.guardian_id = g.id AND gc.child_id = ?))`, args...)
 	if err != nil {
 		slog.Warn("push: list subscriptions", "err", err)
 		return

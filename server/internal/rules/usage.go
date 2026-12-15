@@ -52,10 +52,10 @@ type UsageReport struct {
 }
 
 // Usage reports foreground time from the given local day on; childID empty means every child.
-func (s *Service) Usage(ctx context.Context, childID, from string, topApps int) (*UsageReport, error) {
+func (s *Service) Usage(ctx context.Context, kids Kids, from string, topApps int) (*UsageReport, error) {
 	out := &UsageReport{Days: []UsageTotal{}, Apps: []UsageApp{}}
 	rows, err := s.DB.QueryContext(ctx, `SELECT child_id, day, sum(seconds) FROM usage_daily
-		WHERE day >= ? AND (? = '' OR child_id = ?) GROUP BY child_id, day ORDER BY day, child_id`, from, childID, childID)
+		WHERE day >= ? AND (? IS NULL OR child_id IN (SELECT value FROM json_each(?))) GROUP BY child_id, day ORDER BY day, child_id`, from, kids.arg(), kids.arg())
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (s *Service) Usage(ctx context.Context, childID, from string, topApps int) 
 	rows.Close()
 	rows, err = s.DB.QueryContext(ctx, `SELECT u.package_name, coalesce(nullif(a.label, ''), u.package_name), sum(u.seconds) AS total
 		FROM usage_daily u LEFT JOIN app a ON a.package_name = u.package_name
-		WHERE u.day >= ? AND (? = '' OR u.child_id = ?) GROUP BY u.package_name ORDER BY total DESC LIMIT ?`, from, childID, childID, topApps)
+		WHERE u.day >= ? AND (? IS NULL OR u.child_id IN (SELECT value FROM json_each(?))) GROUP BY u.package_name ORDER BY total DESC LIMIT ?`, from, kids.arg(), kids.arg(), topApps)
 	if err != nil {
 		return nil, err
 	}

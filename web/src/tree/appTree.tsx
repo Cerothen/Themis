@@ -1,14 +1,7 @@
-import {
-  IconApps,
-  IconChartBar,
-  IconDeviceTablet,
-  IconDeviceTabletPlus,
-  IconLayoutDashboard,
-  IconMoodKid,
-  IconSettings,
-} from '@tabler/icons-react';
+import { IconApps, IconChartBar, IconDeviceTablet, IconDeviceTabletPlus, IconLayoutDashboard, IconMoodKid, IconSettings } from '@tabler/icons-react';
 import type { AppTree } from './types';
 import { DashboardPage } from '../pages/DashboardPage';
+import { AllSchedules } from '../pages/rules/ScheduleEditor';
 import { CapabilityMatrix } from '../pages/CapabilityMatrix';
 import { GuardiansTable } from '../pages/GuardiansTable';
 import { AppRelease } from '../pages/AppRelease';
@@ -52,6 +45,17 @@ export const appTree: AppTree = {
                   items: [{ kind: 'custom', id: 'children-table', component: ChildrenPage }],
                 },
               ],
+            },
+          ],
+        },
+        {
+          id: 'schedules',
+          label: 'Schedules',
+          cards: [
+            {
+              id: 'all-schedules',
+              label: 'All schedules',
+              sections: [{ id: 'all', label: 'Every schedule', items: [{ kind: 'custom', id: 'all-schedules', component: AllSchedules }] }],
             },
           ],
         },
@@ -111,7 +115,9 @@ export const appTree: AppTree = {
             {
               id: 'always-allowed',
               label: 'Always allowed',
-              sections: [{ id: 'everyone', label: 'For every child', items: [{ kind: 'custom', id: 'always-allowed', component: AlwaysAllowedEveryone }] }],
+              sections: [
+                { id: 'everyone', label: 'For every child', items: [{ kind: 'custom', id: 'always-allowed', component: AlwaysAllowedEveryone }] },
+              ],
             },
           ],
         },
@@ -152,7 +158,9 @@ export const appTree: AppTree = {
               id: 'learning',
               label: 'Earning questions',
               description: 'How each child does on the questions they answer to earn time. Kept for 30 days.',
-              sections: [{ id: 'learning', label: 'By question type', items: [{ kind: 'custom', id: 'learning-report', component: LearningReport }] }],
+              sections: [
+                { id: 'learning', label: 'By question type', items: [{ kind: 'custom', id: 'learning-report', component: LearningReport }] },
+              ],
             },
           ],
         },
@@ -184,7 +192,19 @@ export const appTree: AppTree = {
             {
               id: 'download',
               label: 'Download the app',
-              sections: [{ id: 'apk', label: 'App', items: [{ kind: 'custom', id: 'apk', component: comingSoon('Preconfigured APK downloads and the setup guides arrive with the Android app (step 3).') }] }],
+              sections: [
+                {
+                  id: 'apk',
+                  label: 'App',
+                  items: [
+                    {
+                      kind: 'custom',
+                      id: 'apk',
+                      component: comingSoon('Preconfigured APK downloads and the setup guides arrive with the Android app (step 3).'),
+                    },
+                  ],
+                },
+              ],
             },
           ],
         },
@@ -208,7 +228,9 @@ export const appTree: AppTree = {
               id: 'app-release',
               label: 'Tablet app',
               description: 'The release tablets are set up with and update to.',
-              sections: [{ id: 'release', label: 'Current release', items: [{ kind: 'custom', id: 'app-release', component: AppRelease, role: 'admin' }] }],
+              sections: [
+                { id: 'release', label: 'Current release', items: [{ kind: 'custom', id: 'app-release', component: AppRelease, role: 'admin' }] },
+              ],
             },
           ],
         },

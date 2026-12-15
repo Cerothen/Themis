@@ -1,10 +1,26 @@
-import { ActionIcon, Button, Card, Checkbox, Chip, Group, NumberInput, Select, Stack, Switch, Text, TextInput, Tooltip } from '@mantine/core';
+import {
+  ActionIcon,
+  Button,
+  Card,
+  Checkbox,
+  Chip,
+  Group,
+  MultiSelect,
+  NumberInput,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+  Tooltip,
+} from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, unwrap, type Schemas } from '../../api/client';
-import { useAppGroups, useSchedules } from '../../api/hooks';
+import { useAllSchedules, useAppGroups, useChildren, useSchedules } from '../../api/hooks';
+import { ChildBadge } from '../../components/ChildBadge';
 import { fail } from './shared';
 
 type Schedule = Schemas['Schedule'];
@@ -18,7 +34,14 @@ const MODES = [
   { value: 'no_access', label: 'No access' },
 ];
 
-const newWindow = (): Window => ({ days: 0b0011111, start: '15:00', end: '20:00', mode: 'fixed', limitMinutes: 60, scope: 'device' });
+const newWindow = (): Window => ({
+  days: 0b0011111,
+  start: '15:00',
+  end: '20:00',
+  mode: 'fixed',
+  limitMinutes: 60,
+  scope: 'device',
+});
 
 /** One time window: days, hours, what's allowed and what counts. */
 function WindowRow({ w, onChange, onRemove }: { w: Window; onChange: (w: Window) => void; onRemove: () => void }) {
@@ -32,7 +55,11 @@ function WindowRow({ w, onChange, onRemove }: { w: Window; onChange: (w: Window)
           <Chip.Group
             multiple
             value={DAYS.filter((_, i) => w.days & (1 << i))}
-            onChange={(v) => set({ days: DAYS.reduce((m, d, i) => (v.includes(d) ? m | (1 << i) : m), 0) })}
+            onChange={(v) =>
+              set({
+                days: DAYS.reduce((m, d, i) => (v.includes(d) ? m | (1 << i) : m), 0),
+              })
+            }
           >
             <Group gap={4}>
               {DAYS.map((d) => (
@@ -51,15 +78,43 @@ function WindowRow({ w, onChange, onRemove }: { w: Window; onChange: (w: Window)
         <Group gap="xs" align="flex-end">
           <TextInput type="time" label="From" value={w.start} onChange={(e) => set({ start: e.currentTarget.value })} w={150} />
           <TextInput type="time" label="To" value={w.end} onChange={(e) => set({ end: e.currentTarget.value })} w={150} />
-          <Select label="Allowed" data={MODES} value={w.mode} onChange={(v) => v && set({ mode: v as Window['mode'], lockStatusBar: v === 'no_access' && w.lockStatusBar })} w={220} allowDeselect={false} />
-          {limited && <NumberInput label="Minutes" min={0} max={1440} value={w.limitMinutes ?? 0} onChange={(v) => set({ limitMinutes: Number(v) || 0 })} w={100} />}
+          <Select
+            label="Allowed"
+            data={MODES}
+            value={w.mode}
+            onChange={(v) =>
+              v &&
+              set({
+                mode: v as Window['mode'],
+                lockStatusBar: v === 'no_access' && w.lockStatusBar,
+              })
+            }
+            w={220}
+            allowDeselect={false}
+          />
+          {limited && (
+            <NumberInput
+              label="Minutes"
+              min={0}
+              max={1440}
+              value={w.limitMinutes ?? 0}
+              onChange={(v) => set({ limitMinutes: Number(v) || 0 })}
+              w={100}
+            />
+          )}
           {limited && (
             <Select
               label="Counts"
               w={200}
               allowDeselect={false}
-              value={w.scope === 'group' ? w.groupId ?? '' : ''}
-              data={[{ value: '', label: 'All apps' }, ...(groups.data?.items ?? []).map((g) => ({ value: g.id, label: `Only ${g.name}` }))]}
+              value={w.scope === 'group' ? (w.groupId ?? '') : ''}
+              data={[
+                { value: '', label: 'All apps' },
+                ...(groups.data?.items ?? []).map((g) => ({
+                  value: g.id,
+                  label: `Only ${g.name}`,
+                })),
+              ]}
               onChange={(v) => set(v ? { scope: 'group', groupId: v } : { scope: 'device', groupId: undefined })}
             />
           )}
@@ -70,10 +125,26 @@ function WindowRow({ w, onChange, onRemove }: { w: Window; onChange: (w: Window)
           </Text>
         )}
         <Group gap="lg">
-          {w.mode === 'flexible' && <Checkbox label="Can earn time with questions" checked={!!w.allowEarning} onChange={(e) => set({ allowEarning: e.currentTarget.checked })} />}
-          {w.mode === 'flexible' && <Checkbox label="Unused earned time goes to the bank" checked={!!w.allowBank} onChange={(e) => set({ allowBank: e.currentTarget.checked })} />}
+          {w.mode === 'flexible' && (
+            <Checkbox
+              label="Can earn time with questions"
+              checked={!!w.allowEarning}
+              onChange={(e) => set({ allowEarning: e.currentTarget.checked })}
+            />
+          )}
+          {w.mode === 'flexible' && (
+            <Checkbox
+              label="Unused earned time goes to the bank"
+              checked={!!w.allowBank}
+              onChange={(e) => set({ allowBank: e.currentTarget.checked })}
+            />
+          )}
           {w.mode === 'no_access' && (
-            <Switch label="Also lock the status bar and Quick Settings (needs full control)" checked={!!w.lockStatusBar} onChange={(e) => set({ lockStatusBar: e.currentTarget.checked })} />
+            <Switch
+              label="Also lock the status bar and Quick Settings (needs full control)"
+              checked={!!w.lockStatusBar}
+              onChange={(e) => set({ lockStatusBar: e.currentTarget.checked })}
+            />
           )}
         </Group>
       </Stack>
@@ -81,8 +152,9 @@ function WindowRow({ w, onChange, onRemove }: { w: Window; onChange: (w: Window)
   );
 }
 
-function ScheduleCard({ initial, childId }: { initial: Schedule; childId: string }) {
+function ScheduleCard({ initial }: { initial: Schedule }) {
   const qc = useQueryClient();
+  const children = useChildren().data?.items ?? [];
   const [s, setS] = useState(initial);
   const [busy, setBusy] = useState(false);
   const windows = s.windows ?? [];
@@ -91,10 +163,26 @@ function ScheduleCard({ initial, childId }: { initial: Schedule; childId: string
   async function save() {
     setBusy(true);
     try {
-      const body = { name: s.name, priority: s.priority, enabled: s.enabled, windows };
-      setS(await unwrap(api.PUT('/api/v1/schedules/{id}', { params: { path: { id: s.id } }, body })));
-      await qc.invalidateQueries({ queryKey: ['schedules', childId] });
-      notifications.show({ message: 'Schedule saved. Tablets get it within seconds if connected.', color: 'green' });
+      const body = {
+        name: s.name,
+        childIds: s.childIds,
+        priority: s.priority,
+        enabled: s.enabled,
+        windows,
+      };
+      setS(
+        await unwrap(
+          api.PUT('/api/v1/schedules/{id}', {
+            params: { path: { id: s.id } },
+            body,
+          }),
+        ),
+      );
+      await qc.invalidateQueries({ queryKey: ['schedules'] });
+      notifications.show({
+        message: 'Schedule saved. Tablets get it within seconds if connected.',
+        color: 'green',
+      });
     } catch (e) {
       fail(e);
     } finally {
@@ -105,8 +193,12 @@ function ScheduleCard({ initial, childId }: { initial: Schedule; childId: string
   async function remove() {
     if (!confirm(`Delete the schedule "${s.name}"?`)) return;
     try {
-      await unwrap(api.DELETE('/api/v1/schedules/{id}', { params: { path: { id: s.id } } }));
-      await qc.invalidateQueries({ queryKey: ['schedules', childId] });
+      await unwrap(
+        api.DELETE('/api/v1/schedules/{id}', {
+          params: { path: { id: s.id } },
+        }),
+      );
+      await qc.invalidateQueries({ queryKey: ['schedules'] });
     } catch (e) {
       fail(e);
     }
@@ -117,9 +209,24 @@ function ScheduleCard({ initial, childId }: { initial: Schedule; childId: string
       <Stack>
         <Group align="flex-end">
           <TextInput label="Schedule name" value={s.name} onChange={(e) => setS({ ...s, name: e.currentTarget.value })} style={{ flex: 1 }} />
-          <NumberInput label="Priority" description="Higher wins on overlap" value={s.priority} onChange={(v) => setS({ ...s, priority: Number(v) || 0 })} w={130} />
+          <NumberInput
+            label="Priority"
+            description="Higher wins on overlap"
+            value={s.priority}
+            onChange={(v) => setS({ ...s, priority: Number(v) || 0 })}
+            w={130}
+          />
           <Switch label="On" checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.currentTarget.checked })} mb={8} />
         </Group>
+        <MultiSelect
+          label="Applies to"
+          description="Each child keeps their own time; the schedule's windows are shared."
+          data={children.map((c) => ({ value: c.id, label: c.name }))}
+          value={s.childIds ?? []}
+          onChange={(v) => setS({ ...s, childIds: v })}
+          renderOption={({ option }) => <ChildBadge childId={option.value} />}
+          error={(s.childIds ?? []).length === 0 ? 'Choose at least one child' : undefined}
+        />
         {windows.length === 0 && (
           <Text size="sm" c="dimmed">
             No windows. Outside every window apps are blocked, so add at least one.
@@ -151,20 +258,33 @@ function ScheduleCard({ initial, childId }: { initial: Schedule; childId: string
   );
 }
 
-/** A child's schedules, each with its windows. */
-export function ScheduleEditor({ childId }: { childId: string }) {
+/** A child's schedules (childId given) or every schedule, each with its windows and children. */
+export function ScheduleEditor({ childId }: { childId?: string }) {
   const qc = useQueryClient();
-  const { data } = useSchedules(childId);
+  const one = useSchedules(childId ?? null);
+  const all = useAllSchedules();
+  const children = useChildren().data?.items ?? [];
+  const data = childId ? one.data : all.data;
 
   async function add() {
+    const body = {
+      name: 'School days',
+      childIds: childId ? [childId] : children.map((c) => c.id),
+      windows: [
+        newWindow(),
+        {
+          days: 0b1100000,
+          start: '08:00',
+          end: '20:00',
+          mode: 'fixed' as const,
+          limitMinutes: 120,
+          scope: 'device' as const,
+        },
+      ],
+    };
     try {
-      await unwrap(
-        api.POST('/api/v1/children/{id}/schedules', {
-          params: { path: { id: childId } },
-          body: { name: 'School days', windows: [newWindow(), { days: 0b1100000, start: '08:00', end: '20:00', mode: 'fixed', limitMinutes: 120, scope: 'device' }] },
-        }),
-      );
-      await qc.invalidateQueries({ queryKey: ['schedules', childId] });
+      await unwrap(api.POST('/api/v1/schedules', { body }));
+      await qc.invalidateQueries({ queryKey: ['schedules'] });
     } catch (e) {
       fail(e);
     }
@@ -173,15 +293,18 @@ export function ScheduleEditor({ childId }: { childId: string }) {
   return (
     <Stack>
       <Text size="sm">
-        Apps can be used only inside a window. Times follow the tablet's time zone. Apps allowed for this child or everyone are never
-        blocked or counted.
+        Apps can be used only inside a window. Times follow the tablet's time zone. Apps allowed for a child or everyone are never blocked or counted.
+        A schedule can apply to several children; each child's time is counted separately.
       </Text>
       {(data?.items ?? []).map((s) => (
-        <ScheduleCard key={s.id} initial={s} childId={childId} />
+        <ScheduleCard key={s.id} initial={s} />
       ))}
-      <Button variant="light" leftSection={<IconPlus size={16} />} onClick={add} w="fit-content">
+      <Button variant="light" leftSection={<IconPlus size={16} />} onClick={add} w="fit-content" disabled={!childId && children.length === 0}>
         Add schedule
       </Button>
     </Stack>
   );
 }
+
+/** Every schedule, for the Children page's Schedules tab. */
+export const AllSchedules = () => <ScheduleEditor />;

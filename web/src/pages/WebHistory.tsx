@@ -1,3 +1,4 @@
+import { ChildBadge } from '../components/ChildBadge';
 import { Anchor, Badge, Group, SegmentedControl, Select, Stack, Table, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -14,7 +15,13 @@ const BROWSERS: Record<string, string> = {
 };
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  new Date(iso).toLocaleString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
 /** Pages children opened in a browser on their tablets, and the most visited sites. */
 export function WebHistory() {
@@ -22,11 +29,20 @@ export function WebHistory() {
   const [days, setDays] = useState('7');
   const [child, setChild] = useState('');
   const [host, setHost] = useState('');
-  const name = (id: string) => children.find((c) => c.id === id)?.name ?? 'Removed child';
   const { data } = useQuery({
     queryKey: ['web-history', days, child, host],
     queryFn: () =>
-      unwrap(api.GET('/api/v1/reports/web', { params: { query: { days: Number(days), child: child || undefined, host: host || undefined } } })),
+      unwrap(
+        api.GET('/api/v1/reports/web', {
+          params: {
+            query: {
+              days: Number(days),
+              child: child || undefined,
+              host: host || undefined,
+            },
+          },
+        }),
+      ),
   });
   const visits = data?.visits ?? [];
   const hosts = data?.hosts ?? [];
@@ -51,14 +67,21 @@ export function WebHistory() {
           w={200}
         />
         {host && (
-          <Badge variant="light" rightSection={<Anchor size="xs" onClick={() => setHost('')}>✕</Anchor>}>
+          <Badge
+            variant="light"
+            rightSection={
+              <Anchor size="xs" onClick={() => setHost('')}>
+                ✕
+              </Anchor>
+            }
+          >
             {host}
           </Badge>
         )}
       </Group>
       <Text size="xs" c="dimmed">
-        Read from the address bar of Chrome, Edge, Brave, Firefox and Samsung Internet on tablets with accessibility on. Some browsers show only the site,
-        not the whole address. Kept 30 days.
+        Read from the address bar of Chrome, Edge, Brave, Firefox and Samsung Internet on tablets with accessibility on. Some browsers show only the
+        site, not the whole address. Kept 30 days.
       </Text>
       {visits.length === 0 ? (
         <Text size="sm" c="dimmed">
@@ -102,7 +125,11 @@ export function WebHistory() {
                   <Table.Td w={170}>
                     <Text size="xs">{when(v.visitedAt)}</Text>
                   </Table.Td>
-                  {!child && <Table.Td w={120}>{name(v.childId)}</Table.Td>}
+                  {!child && (
+                    <Table.Td w={120}>
+                      <ChildBadge childId={v.childId} />
+                    </Table.Td>
+                  )}
                   <Table.Td style={{ wordBreak: 'break-all' }}>
                     <Text size="sm">{v.url}</Text>
                   </Table.Td>

@@ -908,6 +908,26 @@ export interface paths {
         patch: operations["update-guardian"];
         trace?: never;
     };
+    "/api/v1/guardians/{id}/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set which children a guardian looks after
+         * @description Non-admins see only these children, their schedules, reports and tablets.
+         */
+        put: operations["set-guardian-children"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -1011,6 +1031,24 @@ export interface paths {
         get: operations["web-history"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every schedule, with the children each applies to */
+        get: operations["list-all-schedules"];
+        put?: never;
+        /** Add a schedule for one or more children */
+        post: operations["create-shared-schedule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1414,6 +1452,8 @@ export interface components {
             readonly $schema?: string;
             /** Format: int64 */
             birthYear?: number;
+            /** @description #rrggbb, or empty for an automatic colour */
+            color: string;
             /** Format: date-time */
             createdAt?: string;
             /** @enum {string} */
@@ -1435,6 +1475,8 @@ export interface components {
             readonly $schema?: string;
             /** Format: int64 */
             birthYear?: number;
+            /** @description #rrggbb */
+            color?: string;
             /** @enum {string} */
             grade?: "" | "JK" | "SK" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
             name: string;
@@ -1457,6 +1499,8 @@ export interface components {
             readonly $schema?: string;
             /** Format: int64 */
             birthYear?: number;
+            /** @description #rrggbb */
+            color?: string;
             /** @enum {string} */
             grade?: "" | "JK" | "SK" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
             name: string;
@@ -1831,6 +1875,10 @@ export interface components {
              * @example https://example.com/api/schemas/Guardian.json
              */
             readonly $schema?: string;
+            /** @description Children this guardian looks after. Non-admins see only these */
+            childIds: string[] | null;
+            /** @description #rrggbb, or empty for an automatic colour */
+            color: string;
             /** Format: date-time */
             createdAt: string;
             disabled: boolean;
@@ -1879,6 +1927,7 @@ export interface components {
              * @example https://example.com/api/schemas/GuardianPatchInputBody.json
              */
             readonly $schema?: string;
+            color?: string;
             disabled?: boolean;
             displayName?: string;
             /** @enum {string} */
@@ -2042,6 +2091,9 @@ export interface components {
              * @example https://example.com/api/schemas/Me.json
              */
             readonly $schema?: string;
+            /** @description Children this guardian looks after (admins see every child regardless) */
+            childIds: string[] | null;
+            color: string;
             displayName: string;
             email: string;
             id: string;
@@ -2151,7 +2203,8 @@ export interface components {
              * @example https://example.com/api/schemas/Schedule.json
              */
             readonly $schema?: string;
-            childId: string;
+            /** @description The children it applies to */
+            childIds: string[] | null;
             enabled: boolean;
             id: string;
             name: string;
@@ -2169,6 +2222,8 @@ export interface components {
              * @example https://example.com/api/schemas/ScheduleBody.json
              */
             readonly $schema?: string;
+            /** @description Children it applies to. On create under /children/{id}, defaults to that child; on update, omitted keeps the current children */
+            childIds?: string[] | null;
             /** @description Default true */
             enabled?: boolean;
             name: string;
@@ -2221,6 +2276,15 @@ export interface components {
             /** @enum {string} */
             kind: "none" | "pin" | "password";
             secret?: string;
+        };
+        "Set-guardian-childrenRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Set-guardian-childrenRequest.json
+             */
+            readonly $schema?: string;
+            childIds: string[] | null;
         };
         SetupInputBody: {
             /**
@@ -4563,6 +4627,41 @@ export interface operations {
             };
         };
     };
+    "set-guardian-children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Set-guardian-childrenRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guardian"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-me": {
         parameters: {
             query?: never;
@@ -4768,6 +4867,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebHistory"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-all-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-shared-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
                 };
             };
             /** @description Error */

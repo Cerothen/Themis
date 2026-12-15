@@ -1,3 +1,4 @@
+import { ChildBadge } from '../components/ChildBadge';
 import { Badge, Group, Indicator, Stack, Table, Text } from '@mantine/core';
 import type { components } from '../api/schema';
 import { useEffect, useState } from 'react';
@@ -8,7 +9,10 @@ type Now = components['schemas']['DeviceNow'];
 
 const STATE: Record<string, { label: string; color: string }> = {
   screen_off: { label: 'Screen off', color: 'gray' },
-  choose_child: { label: 'Waiting for someone to pick their name', color: 'gray' },
+  choose_child: {
+    label: 'Waiting for someone to pick their name',
+    color: 'gray',
+  },
   no_rules: { label: 'No rules yet', color: 'gray' },
   paused: { label: 'Rules paused', color: 'yellow' },
   locked: { label: 'Locked', color: 'red' },
@@ -47,7 +51,6 @@ export function RightNow() {
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
-  const childName = (id?: string) => children.find((c) => c.id === id)?.name;
 
   // Each child's newest report from any tablet.
   const latest = new Map<string, { n: Now; device: string }>();
@@ -84,7 +87,7 @@ export function RightNow() {
               return (
                 <Table.Tr key={c.id}>
                   <Table.Td>
-                    <Text fw={500}>{c.name}</Text>
+                    <ChildBadge childId={c.id} size="md" />
                   </Table.Td>
                   <Table.Td>
                     {l ? (
@@ -142,7 +145,7 @@ export function RightNow() {
                 </Text>
               </Table.Td>
               <Table.Td>
-                <Text size="sm">{childName(d.now?.childId) ?? '—'}</Text>
+                {d.now?.childId ? <ChildBadge childId={d.now.childId} /> : <Text size="sm">—</Text>}
                 <Text size="xs" c="dimmed">
                   {describe(d.now ?? undefined, now)}
                 </Text>

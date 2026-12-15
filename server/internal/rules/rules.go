@@ -42,6 +42,7 @@ type Child struct {
 	Name      string `json:"name" minLength:"1" maxLength:"100"`
 	Grade     string `json:"grade" enum:",JK,SK,1,2,3,4,5,6,7,8" doc:"School grade, used by the earning questions"`
 	BirthYear *int   `json:"birthYear,omitempty"`
+	Color     string `json:"color" doc:"#rrggbb, or empty for an automatic colour"`
 	CreatedAt string `json:"createdAt,omitempty" format:"date-time"`
 	// CredentialKind is what the child enters on a shared tablet: nothing, a PIN or a password.
 	CredentialKind string `json:"credentialKind,omitempty" enum:"none,pin,password" readOnly:"true"`
@@ -61,10 +62,10 @@ type Window struct {
 	LockStatusBar bool   `json:"lockStatusBar,omitempty" doc:"No access windows only: lock the status bar and Quick Settings"`
 }
 
-// Schedule is a named set of windows for one child.
+// Schedule is a named set of windows for one or more children.
 type Schedule struct {
 	ID       string   `json:"id"`
-	ChildID  string   `json:"childId"`
+	ChildIDs []string `json:"childIds" doc:"The children it applies to"`
 	Name     string   `json:"name" maxLength:"100"`
 	Priority int      `json:"priority" doc:"Higher wins where windows overlap"`
 	Enabled  bool     `json:"enabled"`
@@ -140,7 +141,7 @@ func affected(res sql.Result, err error) error {
 // --- Children ------------------------------------------------------------------------------
 
 func (s *Service) Children(ctx context.Context) ([]Child, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT c.id, c.name, c.grade, c.birth_year, c.created_at, coalesce(k.kind, 'none')
+	rows, err := s.DB.QueryContext(ctx, `SELECT c.id, c.name, c.grade, c.birth_year, c.color, c.created_at, coalesce(k.kind, 'none')
 		FROM child c LEFT JOIN child_credential k ON k.child_id = c.id ORDER BY c.name, c.id`)
 	if err != nil {
 		return nil, err
@@ -150,7 +151,7 @@ func (s *Service) Children(ctx context.Context) ([]Child, error) {
 	for rows.Next() {
 		var c Child
 		var by sql.NullInt64
-		if err := rows.Scan(&c.ID, &c.Name, &c.Grade, &by, &c.CreatedAt, &c.CredentialKind); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.Grade, &by, &c.Color, &c.CreatedAt, &c.CredentialKind); err != nil {
 			return nil, err
 		}
 		if by.Valid {
@@ -178,10 +179,10 @@ func (s *Service) Child(ctx context.Context, id string) (*Child, error) {
 func (s *Service) SaveChild(ctx context.Context, c *Child) error {
 	if c.ID == "" {
 		c.ID = ids.New()
-		if _, err := s.DB.ExecContext(ctx, `INSERT INTO child (id, name, grade, birth_year) VALUES (?, ?, ?, ?)`, c.ID, c.Name, c.Grade, c.BirthYear); err != nil {
+		if _, err := s.DB.ExecContext(ctx, `INSERT INTO child (id, name, grade, birth_year, color) VALUES (?, ?, ?, ?, ?)`, c.ID, c.Name, c.Grade, c.BirthYear, c.Color); err != nil {
 			return err
 		}
-	} else if err := affected(s.DB.ExecContext(ctx, `UPDATE child SET name = ?, grade = ?, birth_year = ? WHERE id = ?`, c.Name, c.Grade, c.BirthYear, c.ID)); err != nil {
+	} else if err := affected(s.DB.ExecContext(ctx, `UPDATE child SET name = ?, grade = ?, birth_year = ?, color = ? WHERE id = ?`, c.Name, c.Grade, c.BirthYear, c.Color, c.ID)); err != nil {
 		return err
 	}
 	return s.bump(ctx)
@@ -286,16 +287,16 @@ func (s *Service) groupIDs(ctx context.Context) (map[string]bool, error) {
 
 // Schedules lists schedules with their windows, all of them when childID is empty.
 func (s *Service) Schedules(ctx context.Context, childID string) ([]Schedule, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, child_id, name, priority, enabled FROM schedule
-		WHERE ? = '' OR child_id = ? ORDER BY child_id, priority DESC, name, id`, childID, childID)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, priority, enabled FROM schedule
+		WHERE ? = '' OR id IN (SELECT schedule_id FROM schedule_child WHERE child_id = ?) ORDER BY priority DESC, name, id`, childID, childID)
 	if err != nil {
 		return nil, err
 	}
 	out := []Schedule{}
 	index := map[string]int{}
 	for rows.Next() {
-		sc := Schedule{Windows: []Window{}}
-		if err := rows.Scan(&sc.ID, &sc.ChildID, &sc.Name, &sc.Priority, &sc.Enabled); err != nil {
+		sc := Schedule{Windows: []Window{}, ChildIDs: []string{}}
+		if err := rows.Scan(&sc.ID, &sc.Name, &sc.Priority, &sc.Enabled); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -306,11 +307,29 @@ func (s *Service) Schedules(ctx context.Context, childID string) ([]Schedule, er
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	// One connection: read the windows after the schedule rows are closed.
+	// One connection: read children and windows after the schedule rows are closed.
+	crows, err := s.DB.QueryContext(ctx, `SELECT sc.schedule_id, sc.child_id FROM schedule_child sc JOIN child c ON c.id = sc.child_id ORDER BY c.name, c.id`)
+	if err != nil {
+		return nil, err
+	}
+	for crows.Next() {
+		var sid, cid string
+		if err := crows.Scan(&sid, &cid); err != nil {
+			crows.Close()
+			return nil, err
+		}
+		if i, ok := index[sid]; ok {
+			out[i].ChildIDs = append(out[i].ChildIDs, cid)
+		}
+	}
+	crows.Close()
+	if err := crows.Err(); err != nil {
+		return nil, err
+	}
 	wrows, err := s.DB.QueryContext(ctx, `SELECT w.schedule_id, w.days_mask, w.start_local, w.end_local, w.mode, w.limit_minutes, w.scope,
 		coalesce(w.group_id, ''), w.allow_earning, w.allow_bank, w.lock_status_bar
-		FROM schedule_window w JOIN schedule s ON s.id = w.schedule_id
-		WHERE ? = '' OR s.child_id = ? ORDER BY w.schedule_id, w.position`, childID, childID)
+		FROM schedule_window w
+		WHERE ? = '' OR w.schedule_id IN (SELECT schedule_id FROM schedule_child WHERE child_id = ?) ORDER BY w.schedule_id, w.position`, childID, childID)
 	if err != nil {
 		return nil, err
 	}
@@ -349,8 +368,13 @@ func (s *Service) SaveSchedule(ctx context.Context, sc *Schedule) error {
 	if err := validateWindows(sc.Windows, groups); err != nil {
 		return err
 	}
-	if _, err := s.Child(ctx, sc.ChildID); err != nil {
-		return invalid("unknown child")
+	if len(sc.ChildIDs) == 0 {
+		return invalid("choose at least one child")
+	}
+	for _, c := range sc.ChildIDs {
+		if _, err := s.Child(ctx, c); err != nil {
+			return invalid("unknown child %q", c)
+		}
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -359,13 +383,42 @@ func (s *Service) SaveSchedule(ctx context.Context, sc *Schedule) error {
 	defer tx.Rollback()
 	if sc.ID == "" {
 		sc.ID = ids.New()
-		_, err = tx.ExecContext(ctx, `INSERT INTO schedule (id, child_id, name, priority, enabled) VALUES (?, ?, ?, ?, ?)`,
-			sc.ID, sc.ChildID, sc.Name, sc.Priority, sc.Enabled)
+		_, err = tx.ExecContext(ctx, `INSERT INTO schedule (id, name, priority, enabled) VALUES (?, ?, ?, ?)`,
+			sc.ID, sc.Name, sc.Priority, sc.Enabled)
 	} else {
 		err = affected(tx.ExecContext(ctx, `UPDATE schedule SET name = ?, priority = ?, enabled = ? WHERE id = ?`, sc.Name, sc.Priority, sc.Enabled, sc.ID))
 	}
 	if err != nil {
 		return err
+	}
+	// Add the new children before removing old ones: a schedule left with none is deleted.
+	keep := map[string]bool{}
+	for _, c := range sc.ChildIDs {
+		keep[c] = true
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO schedule_child (schedule_id, child_id) VALUES (?, ?)`, sc.ID, c); err != nil {
+			return err
+		}
+	}
+	crows, err := tx.QueryContext(ctx, `SELECT child_id FROM schedule_child WHERE schedule_id = ?`, sc.ID)
+	if err != nil {
+		return err
+	}
+	var drop []string
+	for crows.Next() {
+		var c string
+		if err := crows.Scan(&c); err != nil {
+			crows.Close()
+			return err
+		}
+		if !keep[c] {
+			drop = append(drop, c)
+		}
+	}
+	crows.Close()
+	for _, c := range drop {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM schedule_child WHERE schedule_id = ? AND child_id = ?`, sc.ID, c); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM schedule_window WHERE schedule_id = ?`, sc.ID); err != nil {
 		return err

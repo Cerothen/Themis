@@ -105,12 +105,12 @@ type LearningRow struct {
 }
 
 // Learning sums attempts since a time, per child and type; childID empty means every child.
-func (s *Service) Learning(ctx context.Context, childID string, since time.Time) ([]LearningRow, error) {
+func (s *Service) Learning(ctx context.Context, kids Kids, since time.Time) ([]LearningRow, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT child_id, type,
 		sum(outcome != 'skipped'), sum(outcome = 'correct'), sum(outcome = 'skipped'), sum(credited_seconds),
 		coalesce(cast(avg(CASE WHEN outcome != 'skipped' THEN answer_ms END) AS INTEGER), 0)
-		FROM question_attempt WHERE answered_at >= ? AND (? = '' OR child_id = ?)
-		GROUP BY child_id, type ORDER BY child_id, type`, since.UTC().Format("2006-01-02T15:04:05.000Z"), childID, childID)
+		FROM question_attempt WHERE answered_at >= ? AND (? IS NULL OR child_id IN (SELECT value FROM json_each(?)))
+		GROUP BY child_id, type ORDER BY child_id, type`, since.UTC().Format("2006-01-02T15:04:05.000Z"), kids.arg(), kids.arg())
 	if err != nil {
 		return nil, err
 	}

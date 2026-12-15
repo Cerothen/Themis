@@ -128,7 +128,7 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, CredentialKind: c.CredentialKind,
 			CredentialHash: creds[c.ID], Earning: toBundleEarning(c.Grade, earn)}
 		for _, sc := range schedules {
-			if sc.ChildID != c.ID {
+			if !slices.Contains(sc.ChildIDs, c.ID) {
 				continue
 			}
 			bs := bundleSchedule{ID: sc.ID, Name: sc.Name, Priority: sc.Priority, Enabled: sc.Enabled, Windows: make([]bundleWindow, len(sc.Windows))}

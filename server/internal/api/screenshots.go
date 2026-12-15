@@ -33,6 +33,19 @@ func (s *Server) registerScreenshots(a huma.API) {
 			if _, err := requireRole(ctx, auth.RoleApprover); err != nil {
 				return nil, err
 			}
+			sc, err := s.scope(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if !sc.All {
+				// Non-admins see screenshots of one tablet at a time, and only tablets their children use.
+				if in.Device == "" {
+					return nil, huma.Error422UnprocessableEntity("choose a device")
+				}
+				if err := s.requireDeviceScope(ctx, in.Device); err != nil {
+					return nil, err
+				}
+			}
 			list, err := s.d.Devices.Screenshots(ctx, in.Device, in.Limit)
 			out := &ScreenshotListOutput{}
 			out.Body.Items = list
@@ -50,6 +63,9 @@ func (s *Server) registerScreenshots(a huma.API) {
 				return nil, huma.Error404NotFound("no such screenshot")
 			}
 			if err != nil {
+				return nil, err
+			}
+			if err := s.requireDeviceScope(ctx, sh.DeviceID); err != nil {
 				return nil, err
 			}
 			s.audit(ctx, "screenshot.view", sh.ID)

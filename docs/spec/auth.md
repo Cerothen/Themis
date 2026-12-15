@@ -33,3 +33,7 @@ Because device routes use their own credentials, `/api/device/*` can bypass the 
 ## Override PIN
 
 Each device has a random 6 to 8 digit PIN, stored encrypted so approvers can view it, and rotatable. The tablet holds only a salted hash, so it works offline. Each use is logged and reported.
+
+## Which children a guardian sees
+
+Admins see everything. Approvers and viewers see only the children linked to them (`guardian_child`, set by an admin under Settings › Accounts), and nothing when they have none. That covers children, schedules (one that applies to any of their children), child app groups, earning, reports (filtered to their children), time requests (list, decide, Web Push and live events), and tablets used by their children (assignment, default child or the latest "now" report), including commands, screenshots and live share on those tablets. Anything outside their scope answers 404.

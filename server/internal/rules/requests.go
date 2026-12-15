@@ -71,14 +71,14 @@ func (s *Service) TimeRequest(ctx context.Context, id string) (*TimeRequest, err
 
 // TimeRequests lists recent requests, newest first: pending ones younger than RequestTTL, or
 // every request of the last day when all is set.
-func (s *Service) TimeRequests(ctx context.Context, all bool) ([]TimeRequest, error) {
-	q := `SELECT ` + requestCols + ` WHERE r.status = 'pending' AND r.created_at >= ? ORDER BY r.created_at DESC`
+func (s *Service) TimeRequests(ctx context.Context, all bool, kids Kids) ([]TimeRequest, error) {
+	q := `SELECT ` + requestCols + ` WHERE r.status = 'pending' AND r.created_at >= ? AND (? IS NULL OR r.child_id IN (SELECT value FROM json_each(?))) ORDER BY r.created_at DESC`
 	since := time.Now().Add(-RequestTTL)
 	if all {
-		q = `SELECT ` + requestCols + ` WHERE r.created_at >= ? ORDER BY r.created_at DESC`
+		q = `SELECT ` + requestCols + ` WHERE r.created_at >= ? AND (? IS NULL OR r.child_id IN (SELECT value FROM json_each(?))) ORDER BY r.created_at DESC`
 		since = time.Now().Add(-24 * time.Hour)
 	}
-	rows, err := s.DB.QueryContext(ctx, q, since.UTC().Format("2006-01-02T15:04:05.000Z"))
+	rows, err := s.DB.QueryContext(ctx, q, since.UTC().Format("2006-01-02T15:04:05.000Z"), kids.arg(), kids.arg())
 	if err != nil {
 		return nil, err
 	}

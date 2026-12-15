@@ -36,14 +36,14 @@ func (s *Server) registerTimeRequests(a huma.API) {
 			if err != nil {
 				return nil, rulesErr(err)
 			}
-			s.d.Hub.Event("time_request.created", req)
+			s.d.Hub.EventAbout("time_request.created", req, req.ChildID)
 			if s.d.Push != nil && req.Status == "pending" {
 				msg := push.Message{Title: req.ChildName + " asks for " + strconv.Itoa(req.Minutes) + " more minutes",
 					Body: req.DeviceName, URL: "/", Tag: "time-request-" + req.ID}
 				if req.Reason != "" {
 					msg.Body += ": “" + req.Reason + "”"
 				}
-				go s.d.Push.SendToRoles(context.WithoutCancel(ctx), msg, auth.RoleAdmin, auth.RoleApprover)
+				go s.d.Push.SendAboutChild(context.WithoutCancel(ctx), req.ChildID, msg, auth.RoleAdmin, auth.RoleApprover)
 			}
 			return &TimeRequestOutput{Body: *req}, nil
 		})
@@ -60,7 +60,11 @@ func (s *Server) registerTimeRequests(a huma.API) {
 			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
 				return nil, err
 			}
-			list, err := r.TimeRequests(ctx, in.All)
+			kids, err := s.kids(ctx, "")
+			if err != nil {
+				return nil, err
+			}
+			list, err := r.TimeRequests(ctx, in.All, kids)
 			out := &struct {
 				Body struct {
 					Items []rules.TimeRequest `json:"items"`
@@ -87,6 +91,9 @@ func (s *Server) registerTimeRequests(a huma.API) {
 			if err != nil {
 				return nil, rulesErr(err)
 			}
+			if err := s.requireChild(ctx, cur.ChildID); err != nil {
+				return nil, err
+			}
 			minutes := in.Body.Minutes
 			if minutes == 0 {
 				minutes = cur.Minutes
@@ -103,7 +110,7 @@ func (s *Server) registerTimeRequests(a huma.API) {
 				s.d.Hub.Deliver(context.WithoutCancel(ctx), cmd)
 			}
 			s.audit(ctx, "time_request."+req.Status, req.ID)
-			s.d.Hub.Event("time_request.updated", req)
+			s.d.Hub.EventAbout("time_request.updated", req, req.ChildID)
 			return &TimeRequestOutput{Body: *req}, nil
 		})
 }

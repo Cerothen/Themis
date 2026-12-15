@@ -33,8 +33,8 @@ type Deps struct {
 	Devices       *devices.Service
 	Hub           *hub.Hub
 	Rules         *rules.Service
-	Release       *release.Store // defaults to the APK in DataDir
-	Push          *push.Service  // nil turns push off
+	Release       *release.Store   // defaults to the APK in DataDir
+	Push          *push.Service    // nil turns push off
 	Library       *release.Library // APKs to install on tablets; defaults to DataDir
 }
 
