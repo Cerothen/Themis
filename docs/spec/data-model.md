@@ -10,7 +10,7 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `guardian_child` | guardian_id (cascade), child_id (cascade) | Which children a non-admin looks after; they see only those |
 | `guardian_identity` | guardian_id, provider (`builtin`/`oidc`/`forward`), subject, password_hash, totp_secret | One guardian, many identities |
 | `passkey` | guardian_id, credential_id, public_key | WebAuthn |
-| `child` | id, name, avatar, grade (JK..8), birth_year, color | Limits belong here. `color` is `#rrggbb` or empty (automatic) |
+| `child` | id, name, grade (JK..8), birth_year, color | Limits belong here. `color` is `#rrggbb` or empty (automatic) |
 | `child_credential` | child_id, kind (`none`/`pin`/`password`), secret_hash | Used when a device asks who is using it |
 
 ## Devices
@@ -50,7 +50,9 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `schedule_child` | schedule_id (cascade), child_id (cascade) | A schedule applies to one or more children; each child's time is still counted separately. A trigger deletes a schedule when its last child goes |
 | `schedule_window` | schedule_id, position, days_mask, start_local, end_local, mode, limit_minutes, scope (`device`/`group`), group_id, allow_earning, allow_bank, lock_status_bar | mode: `unlimited`, `fixed`, `flexible`, `no_access`. A group in use by a window can't be deleted |
 | `rules_revision` | revision | One counter, bumped by every rules change; the bundle carries it |
-| `earning_config` | child_id (PK, cascade), seconds_per_correct (15 to 3600, 15 s steps; API shows minutes in 0.25 steps), max_minutes_per_block, skips_per_window, skip_window_minutes, min_seconds_per_question, bankable | Grade comes from `child.grade`. No row means defaults (1, 30, 3 per 60, 3 s, not bankable, every type) |
+| `child_avatar` | child_id (PK, cascade), png, sha256, updated_at | 256 x 256 PNG; the hash goes in the child record and the rules bundle |
+| `device_location` | device_id (PK, cascade), lat, lon, accuracy_m, provider, located_at, received_at | Newest fix only, no history; an older fix never replaces a newer one |
+| `earning_config` | child_id (PK, cascade), seconds_per_correct (15 to 3600, 15 s steps; API shows minutes in 0.25 steps), max_minutes_per_block, skips_per_window, skip_window_minutes, min_seconds_per_question, bankable, read_aloud (NULL: by grade) | Grade comes from `child.grade`. No row means defaults (1, 30, 3 per 60, 3 s, not bankable, every type) |
 | `earning_question_type` | child_id (→ earning_config, cascade), type, weight | PK (child_id, type). Types: `arithmetic`, `missing_number`, `patterns`, `fractions`, `word_problems`, `spelling`, `measurement`, `shapes` |
 | `question_attempt` | id, child_id (cascade), device_id (set null), device_seq, type, grade, seed, prompt, expected, given, outcome (`correct`/`wrong`/`skipped`), credited_seconds, answer_ms, answered_at | Unique (device_id, device_seq). Uploaded with ledger entries; pruned after 30 days |
 | `time_ledger` | id, child_id, device_id, kind, seconds, window_ref, occurred_at, device_seq | kind: `used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`, `taken` (a guardian's penalty on one window; a bonus is `granted`). Balances are sums over the ledger. Amounts are seconds so usage needs no rounding. `window_ref` is `<schedule_id>/<window_index>/<start_date>` |

@@ -79,7 +79,18 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("blocking.lock_now", isAdminActive || isDeviceOwner, "needs Device admin"),
             cap("blocking.status_bar", isDeviceOwner, "needs Device Owner"),
             cap("apps.self_update", isDeviceOwner, "needs Device Owner for silent updates"),
+            cap("device.location", hasLocation(), "needs the Location permission (granted by Device Owner or allowed in admin mode)"),
         )
+    }
+
+    private fun hasLocation() = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED || androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+
+    /** Device Owner only: grants this app one of its own runtime permissions. */
+    fun grantSelf(permission: String) {
+        if (dpm.getPermissionGrantState(admin, ctx.packageName, permission) == DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED) return
+        dpm.setPermissionGrantState(admin, ctx.packageName, permission, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
     }
 
     /** An app's launcher icon as a 96 px PNG for the server, or null if it can't be drawn or is too big. */

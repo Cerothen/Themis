@@ -74,7 +74,11 @@ class AgentService : Service() {
         scope.launch { runCatching { NetworkControl.reapply(this@AgentService) } }
         scope.launch { enforceLoop() }
         scope.launch { socketLoop() }
+        LocationReporter.selfGrant(this, app.enforcer)
+        location.start()
     }
+
+    private val location by lazy { LocationReporter(this, scope, app.client) }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CHECKIN) nextCheckinAt = 0
@@ -185,6 +189,8 @@ class AgentService : Service() {
             syncRules()
             uploadLedger()
             reportApps()
+            location.start()
+            location.flush()
             Updater.check(this, force = false).also { Log.i(TAG, "update check: ${it.message}") }
         } catch (e: Exception) {
             Log.w(TAG, "check-in failed", e)
@@ -226,6 +232,7 @@ class AgentService : Service() {
         val s = app.store
         app.client.rules(s.rules?.revision)?.let {
             s.rules = it
+            runCatching { Avatars.sync(this, app.client, it.children) }
             NetworkControl.apply(this, it.network)
             wake.trySend(Unit)
             if (screenOn && app.enforcer.asksForChild && app.enforcer.childId() == null) ChildPickerActivity.show(this)
@@ -330,6 +337,21 @@ class AgentService : Service() {
                 "update_app" -> when (val o = Updater.check(this, force = true)) {
                     is Updater.Outcome.Refused -> false to o.message
                     else -> { extra = buildJsonObject { put("message", o.message) }; true to null }
+                }
+                "ring" -> { withContext(Dispatchers.Main) { Ringer.start(this@AgentService) }; true to null }
+                "stop_ring" -> { withContext(Dispatchers.Main) { Ringer.stop(this@AgentService) }; true to null }
+                "locate" -> {
+                    val note = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
+                        kotlinx.coroutines.suspendCancellableCoroutine { k -> location.locateNow { if (k.isActive) k.resumeWith(Result.success(it)) } }
+                    } ?: "No location fix within a minute"
+                    extra = buildJsonObject { put("message", note) }; true to null
+                }
+                "message" -> {
+                    val title = str("title").orEmpty()
+                    val body = str("body").orEmpty()
+                    if (p?.get("fullScreen")?.jsonPrimitive?.content == "true") AlertActivity.show(this, AlertActivity.Kind.MESSAGE, title, body)
+                    else AlertActivity.notify(this, title, body)
+                    true to null
                 }
                 "start_live_share" -> { startLive(); true to null }
                 "stop_live_share" -> { live?.cancel(); true to null }

@@ -226,4 +226,23 @@ func (s *Server) registerDeviceAPI(a huma.API) {
 		}
 		return &CommandOutput{Body: *cmd}, nil
 	})
+
+	huma.Register(a, deviceOp(huma.Operation{
+		OperationID: "device-report-location", Method: http.MethodPost, Path: "/api/device/v1/location",
+		Summary: "Report the tablet's latest location", Description: "Sent when the system already has a new fix, or after a locate command. Only the newest is kept.",
+		DefaultStatus: http.StatusNoContent,
+	}), func(ctx context.Context, in *struct{ Body devices.Location }) (*struct{}, error) {
+		id, err := requireDevice(ctx)
+		if err != nil {
+			return nil, err
+		}
+		changed, err := s.d.Devices.SetLocation(ctx, id, in.Body)
+		if err != nil {
+			return nil, huma.Error422UnprocessableEntity(err.Error())
+		}
+		if changed {
+			s.d.Hub.Event("device.location", map[string]any{"id": id, "location": in.Body})
+		}
+		return nil, nil
+	})
 }

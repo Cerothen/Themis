@@ -2,6 +2,10 @@
 
 Android is the first and primary target. This file keeps the plan for the other platforms so today's design doesn't block them. Per-feature support is in `shared/capabilities/capabilities.yaml` (`ios`, `windows`, `macos`); this file explains the approach behind it.
 
+## Phones as well as tablets
+
+The agent may run on Android phones (and later iPhones), not just tablets. Every screen in the app, the earning games included, lays itself out for the space it gets, from a small portrait phone to a large landscape tablet, without scrolling inside a game.
+
 ## What stays the same everywhere
 
 - One child, one time pool, whichever device or computer they use. A Windows or macOS user account maps to a child the same way a shared tablet does.

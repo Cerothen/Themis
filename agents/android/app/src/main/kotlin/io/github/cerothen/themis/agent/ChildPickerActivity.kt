@@ -9,7 +9,23 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,13 +78,26 @@ class ChildPickerActivity : ComponentActivity() {
                         val c = chosen
                         if (c == null) {
                             Text("Who's using this tablet?", style = MaterialTheme.typography.headlineMedium)
-                            children.forEach { child ->
-                                Button(onClick = {
-                                    if (child.credentialKind == "none" || child.credentialHash == null) pick(child) else { chosen = child; secret = ""; error = null }
-                                }, Modifier.fillMaxWidth()) { Text(child.name, style = MaterialTheme.typography.titleLarge) }
+                            // Picture cards that wrap: one column on a small phone, a row on a tablet.
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                children.forEach { child ->
+                                    Column(
+                                        Modifier.width(150.dp).clip(RoundedCornerShape(20.dp))
+                                            .clickable { if (child.credentialKind == "none" || child.credentialHash == null) pick(child) else { chosen = child; secret = ""; error = null } }
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                            .padding(14.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        ChildAvatar(child, 110.dp)
+                                        Text(child.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 2)
+                                    }
+                                }
                             }
                         } else {
                             val isPin = c.credentialKind == "pin"
+                            ChildAvatar(c, 96.dp)
                             Text("Hi ${c.name}", style = MaterialTheme.typography.headlineMedium)
                             OutlinedTextField(
                                 secret, { secret = if (isPin) it.filter(Char::isDigit).take(12) else it.take(128) },
@@ -91,6 +120,15 @@ class ChildPickerActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun ChildAvatar(child: ChildRules, size: Dp) {
+        val img = remember(child.id, child.avatar) { Avatars.bitmap(this, child) }
+        Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+            if (img != null) Image(img, contentDescription = child.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else Text(child.name.take(1).uppercase(), fontSize = (size.value * 0.45f).sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
     }
 

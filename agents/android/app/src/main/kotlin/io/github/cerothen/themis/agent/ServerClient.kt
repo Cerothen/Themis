@@ -215,6 +215,25 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     data class UploadedScreenshot(val id: String)
 
     /** Uploads a JPEG answering screenshot command [commandId]; returns the server's id for it. */
+    /** Reports the latest location (see [LocationReporter]). */
+    suspend fun reportLocation(lat: Double, lon: Double, accuracyM: Float?, provider: String, at: String) {
+        val acc = accuracyM?.let { ",\"accuracyM\":$it" } ?: ""
+        call("POST", "/location", """{"lat":$lat,"lon":$lon$acc,"provider":${q(provider)},"at":${q(at)}}""", auth = true)
+    }
+
+    /** A child's profile picture as PNG, or null when there is none. */
+    suspend fun avatar(childId: String): ByteArray? = withContext(Dispatchers.IO) {
+        fun req() = Request.Builder().url(base() + "/children/" + java.net.URLEncoder.encode(childId, "UTF-8") + "/avatar")
+            .header("Authorization", "Bearer ${bearer()}").build()
+        http.newCall(req()).execute().use { r ->
+            when {
+                r.code == 404 -> null
+                !r.isSuccessful -> throw HttpException(r.code, "avatar")
+                else -> r.body.bytes()
+            }
+        }
+    }
+
     suspend fun uploadScreenshot(commandId: String, jpeg: ByteArray): String {
         val path = "/screenshots?command=" + java.net.URLEncoder.encode(commandId, "UTF-8")
         val text = callRaw("POST", path, jpeg.toRequestBody("image/jpeg".toMediaType()), auth = true)

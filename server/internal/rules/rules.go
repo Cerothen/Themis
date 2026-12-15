@@ -46,6 +46,8 @@ type Child struct {
 	CreatedAt string `json:"createdAt,omitempty" format:"date-time"`
 	// CredentialKind is what the child enters on a shared tablet: nothing, a PIN or a password.
 	CredentialKind string `json:"credentialKind,omitempty" enum:"none,pin,password" readOnly:"true"`
+	// Avatar is the profile picture's hash, to tell when it changed; empty when there is none.
+	Avatar string `json:"avatar,omitempty" readOnly:"true" doc:"Profile picture hash; GET /children/{id}/avatar serves it"`
 }
 
 // Window is one recurring time window of a schedule.
@@ -141,8 +143,8 @@ func affected(res sql.Result, err error) error {
 // --- Children ------------------------------------------------------------------------------
 
 func (s *Service) Children(ctx context.Context) ([]Child, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT c.id, c.name, c.grade, c.birth_year, c.color, c.created_at, coalesce(k.kind, 'none')
-		FROM child c LEFT JOIN child_credential k ON k.child_id = c.id ORDER BY c.name, c.id`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT c.id, c.name, c.grade, c.birth_year, c.color, c.created_at, coalesce(k.kind, 'none'), coalesce(a.sha256, '')
+		FROM child c LEFT JOIN child_credential k ON k.child_id = c.id LEFT JOIN child_avatar a ON a.child_id = c.id ORDER BY c.name, c.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +153,7 @@ func (s *Service) Children(ctx context.Context) ([]Child, error) {
 	for rows.Next() {
 		var c Child
 		var by sql.NullInt64
-		if err := rows.Scan(&c.ID, &c.Name, &c.Grade, &by, &c.Color, &c.CreatedAt, &c.CredentialKind); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.Grade, &by, &c.Color, &c.CreatedAt, &c.CredentialKind, &c.Avatar); err != nil {
 			return nil, err
 		}
 		if by.Valid {

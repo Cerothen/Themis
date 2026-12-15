@@ -427,6 +427,9 @@ components:
           type:
             - array
             - "null"
+        avatar:
+          description: Profile picture hash; GET /api/device/v1/children/{id}/avatar
+          type: string
         blocked_domains:
           items:
             type: string
@@ -806,6 +809,10 @@ components:
           format: uri
           readOnly: true
           type: string
+        avatar:
+          description: Profile picture hash; GET /children/{id}/avatar serves it
+          readOnly: true
+          type: string
         birthYear:
           format: int64
           type: integer
@@ -1109,7 +1116,7 @@ components:
           readOnly: true
           type: string
         kind:
-          description: lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, set_lock_password, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same)
+          description: lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, set_lock_password, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same), ring (loud alarm until stopped on the tablet or with stop_ring), stop_ring, locate (one fresh location fix), message (payload title, body, fullScreen)
           type: string
         payload: {}
       required:
@@ -1283,6 +1290,9 @@ components:
           description: Last time the device uploaded time, usage or history
           format: date-time
           type: string
+        location:
+          $ref: "#/components/schemas/Location"
+          description: Latest location the tablet reported
         manufacturer:
           type: string
         model:
@@ -2467,6 +2477,44 @@ components:
       required:
         - items
       type: object
+    Location:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Location.json
+          format: uri
+          readOnly: true
+          type: string
+        accuracyM:
+          description: Radius in metres, 68% confidence
+          format: double
+          minimum: 0
+          type: number
+        at:
+          description: When the fix was taken
+          format: date-time
+          type: string
+        lat:
+          format: double
+          maximum: 90
+          minimum: -90
+          type: number
+        lon:
+          format: double
+          maximum: 180
+          minimum: -180
+          type: number
+        provider:
+          description: gps, network, fused or passive
+          maxLength: 32
+          type: string
+      required:
+        - lat
+        - lon
+        - at
+      type: object
     LoginInputBody:
       additionalProperties: false
       properties:
@@ -2936,6 +2984,22 @@ components:
             - "null"
       required:
         - items
+      type: object
+    Set-child-avatarResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Set-child-avatarResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        avatar:
+          description: The new picture's hash
+          type: string
+      required:
+        - avatar
       type: object
     Set-child-credentialRequest:
       additionalProperties: false
@@ -3715,6 +3779,38 @@ paths:
       summary: Report status and capabilities
       tags:
         - Device API
+  /api/device/v1/children/{id}/avatar:
+    get:
+      operationId: device-child-avatar
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            image/png: {}
+          description: The picture
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Profile picture of a child this device may use
+      tags:
+        - Device API
   /api/device/v1/chores/done:
     get:
       operationId: device-chores-done
@@ -3934,6 +4030,30 @@ paths:
       security:
         - device: []
       summary: Send one live-share frame
+      tags:
+        - Device API
+  /api/device/v1/location:
+    post:
+      description: Sent when the system already has a new fix, or after a locate command. Only the newest is kept.
+      operationId: device-report-location
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Location"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Report the tablet's latest location
       tags:
         - Device API
   /api/device/v1/now:
@@ -4907,6 +5027,99 @@ paths:
       security:
         - session: []
       summary: Replace a child's daily app limits
+      tags:
+        - Children
+      x-themis-role: admin
+  /api/v1/children/{id}/avatar:
+    delete:
+      operationId: delete-child-avatar
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Remove a child's profile picture
+      tags:
+        - Children
+      x-themis-role: admin
+    get:
+      description: 256 x 256 PNG; 404 when there is none.
+      operationId: get-child-avatar
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            image/png: {}
+          description: The picture
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: A child's profile picture
+      tags:
+        - Children
+      x-themis-role: viewer
+    put:
+      description: PNG, JPEG, GIF or WebP up to 8 MiB. The server keeps the middle square, scaled to 256 x 256, as PNG without metadata. Tablets show it on the child picker.
+      operationId: set-child-avatar
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          image/*:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Set-child-avatarResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Set a child's profile picture
       tags:
         - Children
       x-themis-role: admin

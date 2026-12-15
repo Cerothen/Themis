@@ -1,4 +1,4 @@
-import { ColorSwatch, Group, Text } from '@mantine/core';
+import { Avatar, ColorSwatch, Group, Text } from '@mantine/core';
 import { useChildren } from '../api/hooks';
 
 const PALETTE = ['#4dabf7', '#ff922b', '#51cf66', '#cc5de8', '#ff6b6b', '#fcc419', '#20c997', '#f06595'];
@@ -40,3 +40,19 @@ export function ChildBadge({
 }
 
 export const COLOR_SWATCHES = PALETTE;
+
+/** A child's profile picture, or their initial on their colour. */
+export function ChildAvatar({ child, size = 28 }: { child: { id: string; name: string; color?: string; avatar?: string }; size?: number }) {
+  return (
+    <Avatar
+      src={child.avatar ? `/api/v1/children/${encodeURIComponent(child.id)}/avatar?v=${child.avatar.slice(0, 12)}` : null}
+      alt=""
+      size={size}
+      radius="xl"
+      color={colorOf(child)}
+      variant="filled"
+    >
+      {child.name.slice(0, 1).toUpperCase()}
+    </Avatar>
+  );
+}

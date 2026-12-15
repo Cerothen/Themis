@@ -19,6 +19,7 @@ export function useLiveEvents(enabled: boolean) {
         const msg = JSON.parse(e.data) as { type: string; data?: { id?: string; deviceId?: string; childName?: string; minutes?: number } };
         if (msg.type.startsWith('device.')) qc.invalidateQueries({ queryKey: ['devices'] });
         if (msg.type.startsWith('time_request.')) qc.invalidateQueries({ queryKey: ['time-requests'] });
+        if (msg.type.startsWith('child.')) qc.invalidateQueries({ queryKey: ['children'] });
         if (msg.type.startsWith('chore.')) qc.invalidateQueries({ queryKey: ['chore-checks'] });
         if (msg.type === 'device.tier_dropped') {
           const d = msg.data as { name?: string; to?: string };

@@ -536,6 +536,71 @@ features:
       notes: Daemon installs a signed .pkg
 
   # --------------------------------------------------------------- device
+  - id: device.find_ring
+    category: device
+    name: Ring a missing tablet
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: MediaPlayer on the alarm stream at full alarm volume, full-screen stop screen; full-screen notification where a background start is refused
+    ios:
+      support: partial
+      notes: MDM can only play a sound in Lost Mode on supervised devices
+    windows:
+      support: full
+    macos:
+      support: full
+
+  - id: device.location
+    category: device
+    name: Last known location
+    verify: true
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: LocationManager passive provider (no GPS of its own) plus one getCurrentLocation for the locate command; needs the Location permission, self-granted as Device Owner
+    ios:
+      support: partial
+      notes: MDM Lost Mode location on supervised devices
+    windows:
+      support: partial
+      notes: Windows location service, when turned on
+    macos:
+      support: partial
+      notes: CoreLocation with the user's consent
+
+  - id: device.messages
+    category: device
+    name: Messages from a guardian
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: Notification, or a full-screen activity shown over the lock screen
+    ios:
+      support: full
+    windows:
+      support: full
+    macos:
+      support: full
+
+  - id: device.child_avatars
+    category: device
+    name: Profile pictures on the child picker
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: Pictures cached on the tablet by hash from the rules bundle
+    ios:
+      support: full
+    windows:
+      support: full
+    macos:
+      support: full
+
   - id: device.screen_lock_password
     category: device
     name: Set, change or remove the screen lock PIN or password

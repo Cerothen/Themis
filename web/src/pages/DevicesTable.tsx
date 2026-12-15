@@ -1,8 +1,9 @@
 import { Badge, Button, Group, Indicator, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { IconListDetails } from '@tabler/icons-react';
+import { IconListDetails, IconMessage } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { Schemas } from '../api/client';
 import { useAppRelease, useCapabilities, useDevices } from '../api/hooks';
+import { MessageTablets } from '../components/MessageTablets';
 import { KtTable, KtTierBadge, minAndroid } from '../kit';
 import { DeviceEndModal, type EndKind } from './DeviceEndModal';
 import { DevicePanel } from './DevicePanel';
@@ -26,9 +27,18 @@ export function DevicesTable() {
   const tierName = (id: string) => caps.data?.tiers?.find((t) => t.id === id)?.name ?? id;
 
   const [ending, setEnding] = useState<{ device: Device; kind: EndKind } | null>(null);
+  const [messaging, setMessaging] = useState(false);
 
   return (
     <>
+      {(data?.items?.length ?? 0) > 0 && (
+        <Group justify="flex-end" mb="xs">
+          <Button size="xs" variant="light" leftSection={<IconMessage size={16} />} onClick={() => setMessaging(true)}>
+            Message tablets…
+          </Button>
+        </Group>
+      )}
+      <MessageTablets opened={messaging} onClose={() => setMessaging(false)} />
       <KtTable<Device>
         rows={data?.items ?? []}
         rowKey={(d) => d.id}

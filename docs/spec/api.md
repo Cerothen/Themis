@@ -23,7 +23,8 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | Earning | `GET/PUT /children/{id}/earning`, `GET /children/{id}/questions/attempts` (prompt, expected and given answer of each) |
 | App groups | `GET /apps` (every app seen on any device, for pickers), `GET /apps/{package}/icon` (PNG, 404 until uploaded), `GET/POST /app-groups`, `PUT/DELETE /app-groups/{id}`, `GET/PUT /always-allowed` (every child), `GET/PUT /children/{id}/always-allowed`, `GET/PUT /always-blocked`, `GET/PUT /children/{id}/always-blocked`, `GET/PUT /children/{id}/app-limits` (daily minutes per app or group) |
 | Devices | `GET /devices`, `GET/PATCH/DELETE /devices/{id}`, `GET /devices/{id}/capabilities`, `GET /devices/{id}/apps`, `GET/PUT /devices/{id}/assignment`, `GET /devices/{id}/pin` (audited), `POST /devices/{id}/pin/rotate` |
-| Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now, set_lock_password), `GET /devices/{id}/commands` (payload secrets such as a screen lock password are never returned; the server drops them once the device answers) |
+| Profile pictures | `GET/PUT/DELETE /children/{id}/avatar` (PUT takes PNG, JPEG, GIF or WebP up to 8 MiB; stored as a 256 x 256 PNG of the middle square, metadata dropped) |
+| Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now, set_lock_password, ring and stop_ring (find my tablet), locate (one fresh fix), message (payload title, body, fullScreen; the web sends one per tablet for a blast)), `GET /devices/{id}/commands` (payload secrets such as a screen lock password are never returned; the server drops them once the device answers) |
 | Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (release status and version), `PUT /downloads/apk` (admin: upload a new release; same package ID required), `POST /downloads/apk/stamped`, `GET /guides/{id}` (onboarding text + filled-in commands) |
 | App library | `GET /apks`, `POST /apks` (admin, raw APK; same package and version replaces), `DELETE /apks/{id}` (admin). Install with command `install_app` `{"apkId"}` (admin; the server adds package, version, sha256, size and minSdk to the payload); remove with `uninstall_app` `{"package"}` (admin). Device downloads `GET /api/device/v1/apks/{id}`. Silent as Device Owner, otherwise the child confirms from a notification |
 | Time | `POST /children/{id}/adjust-time` (`minutes` -240 to 240 in quarter minutes, optional `deviceId` and `note`): bonus or penalty on one tablet, by default the one the child is using now, else their only assigned tablet (409 if neither). Queues an `adjust_time` command; tablets keep separate ledgers, so it applies on that tablet only |
@@ -48,6 +49,8 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | `GET /rules?since=` | Rules bundle for the assigned children (schedules, groups, allowed apps, earning config, PIN hash); 304 when `since` is the current revision |
 | `POST /events` | Batch upload with device sequence numbers. `ledger` (time entries), `attempts` (earning questions) and `usage` (per-app day totals) `web` (pages seen in a browser address bar) and `dns` (DNS filter lookups per domain, child and day, absolute totals); all resend-safe. Planned: audit events |
 | `POST /commands/{id}/ack` | Command result |
+| `POST /location` | Latest location (lat, lon, accuracyM, provider, at); only the newest is kept |
+| `GET /children/{id}/avatar` | Profile picture of a child this device may use (the bundle's `avatar` hash says when it changed) |
 | `POST /screenshots?command=` | Upload a JPEG or PNG (max 8 MiB) answering a `screenshot` command; the guardian sees a `screenshot.created` event |
 | `POST /chores/{id}/done`, `GET /chores/done?child_id=&day=` | The child ticks a chore for a local day (once per chore and day; again returns the same tick); the tablet reads each tick's status for its Chores screen |
 | `POST /time-requests` | "Ask for more time" (`child_id`, `minutes` 5 to 240, `reason`); asking again while pending returns the same request |
@@ -64,6 +67,6 @@ JSON envelopes `{ "type": "...", "id": "...", "data": { ... } }`.
 
 - Server to device: `command`, `rules.changed`, `ping`.
 - Device to server: `ack`, `event.batch`, `status`, `pong`, `live.frame` (live share).
-- Server to guardian UI: `device.status`, `device.usage`, `device.silent`, `device.back`, `chore.done`, `chore.updated`, `time_request.created`, `command.updated`, `alert`, `live.frame`.
+- Server to guardian UI: `device.status`, `device.usage`, `device.silent`, `device.back`, `device.location`, `child.updated`, `chore.done`, `chore.updated`, `time_request.created`, `command.updated`, `alert`, `live.frame`.
 
 Live screen frames travel over the WebSocket at first; WebRTC (pion on the server) is an option if frame rates need to rise.

@@ -99,6 +99,7 @@ func (s *Server) registerRules(a huma.API) {
 	s.registerDNS(a)
 	s.registerExceptions(a)
 	s.registerChores(a)
+	s.registerAvatars(a)
 	r := s.d.Rules
 	tagC, tagS, tagG := []string{"Children"}, []string{"Schedules"}, []string{"App groups"}
 

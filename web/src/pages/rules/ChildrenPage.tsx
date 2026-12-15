@@ -6,6 +6,7 @@ import {
   Button,
   ColorInput,
   Drawer,
+  FileButton,
   Group,
   Menu,
   Modal,
@@ -17,7 +18,7 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
-import { autoColor, COLOR_SWATCHES, NameDot, colorOf } from '../../components/ChildBadge';
+import { autoColor, ChildAvatar, COLOR_SWATCHES, NameDot, colorOf } from '../../components/ChildBadge';
 import { IconDots, IconPlus } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -31,8 +32,13 @@ import { fail, PackagesEditor } from './shared';
 type Child = Schemas['Child'];
 const GRADES = ['', 'JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8'].map((g) => ({ value: g, label: g || 'Not set' }));
 
+function useChildrenItem(id: string) {
+  return useChildren().data?.items?.find((c) => c.id === id);
+}
+
 function ChildForm({ child, onDone }: { child: Child | 'new' | null; onDone: () => void }) {
   const qc = useQueryClient();
+  const live = useChildrenItem(child && child !== 'new' ? child.id : '');
   const [name, setName] = useState('');
   const [grade, setGrade] = useState('');
   const [birthYear, setBirthYear] = useState<number | ''>('');
@@ -89,6 +95,7 @@ function ChildForm({ child, onDone }: { child: Child | 'new' | null; onDone: () 
   return (
     <Modal opened={child != null} onClose={onDone} title={child === 'new' ? 'Add a child' : 'Edit child'}>
       <Stack>
+        {child && child !== 'new' && <AvatarPicker child={live ?? child} />}
         <TextInput label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} data-autofocus />
         <Select
           label="Grade"
@@ -143,6 +150,58 @@ function ChildForm({ child, onDone }: { child: Child | 'new' | null; onDone: () 
         </Group>
       </Stack>
     </Modal>
+  );
+}
+
+/** Upload or remove a child's profile picture. The server crops the middle square to 256 x 256. */
+function AvatarPicker({ child }: { child: Child }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  async function upload(f: File | null) {
+    if (!f) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/v1/children/${encodeURIComponent(child.id)}/avatar`, {
+        method: 'PUT',
+        headers: { 'Content-Type': f.type || 'application/octet-stream' },
+        body: f,
+        credentials: 'same-origin',
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail ?? `Upload failed (${res.status})`);
+      await qc.invalidateQueries({ queryKey: ['children'] });
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove() {
+    try {
+      await unwrap(api.DELETE('/api/v1/children/{id}/avatar', { params: { path: { id: child.id } } }));
+      await qc.invalidateQueries({ queryKey: ['children'] });
+    } catch (e) {
+      fail(e);
+    }
+  }
+  return (
+    <Group gap="sm">
+      <ChildAvatar child={child} size={56} />
+      <FileButton onChange={upload} accept="image/png,image/jpeg,image/gif,image/webp">
+        {(props) => (
+          <Button {...props} size="xs" variant="default" loading={busy}>
+            {child.avatar ? 'Change picture' : 'Add a picture'}
+          </Button>
+        )}
+      </FileButton>
+      {child.avatar && (
+        <Button size="xs" variant="subtle" color="red" onClick={remove}>
+          Remove
+        </Button>
+      )}
+      <Text size="xs" c="dimmed" w="100%">
+        Shown on the tablets' "Who's using this tablet?" screen.
+      </Text>
+    </Group>
   );
 }
 
@@ -240,9 +299,10 @@ export function ChildrenPage() {
             key: 'name',
             header: 'Name',
             render: (c) => (
-              <span style={{ cursor: 'pointer' }} onClick={() => setRulesFor(c)}>
+              <Group gap="sm" wrap="nowrap" style={{ cursor: 'pointer' }} onClick={() => setRulesFor(c)}>
+                <ChildAvatar child={c} size={32} />
                 <NameDot name={c.name} color={colorOf(c)} />
-              </span>
+              </Group>
             ),
           },
           { key: 'grade', header: 'Grade', render: (c) => c.grade || '—' },

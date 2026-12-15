@@ -29,7 +29,7 @@ const (
 )
 
 // Command kinds a guardian can queue.
-var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "suspend_app", "unsuspend_app", "install_app", "uninstall_app", "update_app", "rotate_pin", "unlock_screen", "offboard", "wipe", "answer_time_request", "set_lock_password", "adjust_time"}
+var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "suspend_app", "unsuspend_app", "install_app", "uninstall_app", "update_app", "rotate_pin", "unlock_screen", "offboard", "wipe", "answer_time_request", "set_lock_password", "adjust_time", "ring", "stop_ring", "locate", "message"}
 
 // Errors returned to callers.
 var (
@@ -304,20 +304,28 @@ type Device struct {
 	RulesRev     *int64       `json:"rulesRevision,omitempty" doc:"Rules revision the device holds"`
 	LastUploadAt *string      `json:"lastUploadAt,omitempty" format:"date-time" doc:"Last time the device uploaded time, usage or history"`
 	SilentSince  *string      `json:"silentSince,omitempty" format:"date-time" doc:"Set when admins were told the tablet went quiet; cleared when it is heard from"`
+	Location     *Location    `json:"location,omitempty" doc:"Latest location the tablet reported"`
 	Online       bool         `json:"online" doc:"Has an open live connection right now"`
 	Capabilities []Capability `json:"capabilities,omitempty"`
 	Now          *DeviceNow   `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
 }
 
-const deviceCols = `id, name, platform, model, manufacturer, os_version, sdk, app_version, control_tier, timezone, battery, last_seen_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since`
+const deviceCols = `id, name, platform, model, manufacturer, os_version, sdk, app_version, control_tier, timezone, battery, last_seen_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
+	device_location.lat, device_location.lon, device_location.accuracy_m, device_location.provider, device_location.located_at`
+
+// deviceFrom joins each device to its latest location.
+const deviceFrom = ` FROM device LEFT JOIN device_location ON device_location.device_id = device.id`
 
 func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var d Device
 	var bat sql.NullInt64
 	var seen, rulesAt, uploadAt, silent sql.NullString
 	var rev sql.NullInt64
+	var lat, lon, acc sql.NullFloat64
+	var provider, locAt sql.NullString
 	err := r.Scan(&d.ID, &d.Name, &d.Platform, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AppVersion, &d.ControlTier, &d.Timezone, &bat, &seen, &d.EnrolledAt,
-		&rulesAt, &rev, &uploadAt, &silent)
+		&rulesAt, &rev, &uploadAt, &silent, &lat, &lon, &acc, &provider, &locAt)
+	d.Location = scanLocation(lat, lon, acc, provider, locAt)
 	if silent.Valid {
 		d.SilentSince = &silent.String
 	}
@@ -342,7 +350,7 @@ func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 
 // List returns all devices.
 func (s *Service) List(ctx context.Context) ([]Device, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+deviceCols+` FROM device ORDER BY name`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+deviceCols+deviceFrom+` ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -364,7 +372,7 @@ func (s *Service) List(ctx context.Context) ([]Device, error) {
 
 // Get returns one device with its capability snapshot.
 func (s *Service) Get(ctx context.Context, id string) (*Device, error) {
-	d, err := scanDevice(s.DB.QueryRowContext(ctx, `SELECT `+deviceCols+` FROM device WHERE id = ?`, id))
+	d, err := scanDevice(s.DB.QueryRowContext(ctx, `SELECT `+deviceCols+deviceFrom+` WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

@@ -6,6 +6,7 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { useAppRelease, useCapabilities, useDevice, useMe } from '../api/hooks';
 import { AppIcon } from '../components/AppIcon';
 import { ChildBadge } from '../components/ChildBadge';
+import { MessageTablets } from '../components/MessageTablets';
 import { KtTierBadge, minAndroid } from '../kit';
 import { DeviceAppsPanel } from './DeviceAppsPanel';
 import { DeviceCapabilitiesPanel } from './DeviceCapabilitiesPanel';
@@ -122,7 +123,9 @@ function StatusTab({ d, onEnd }: { d: Device; onEnd: (k: EndKind) => void }) {
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
+  const [messaging, setMessaging] = useState(false);
   const n = d.now;
+  const loc = d.location;
   const tier = caps.data?.tiers?.find((t) => t.id === d.controlTier)?.name;
   return (
     <Stack>
@@ -197,7 +200,66 @@ function StatusTab({ d, onEnd }: { d: Device; onEnd: (k: EndKind) => void }) {
         <Button size="xs" variant="default" onClick={() => sendCommand(d, 'update_app', 'Update app')}>
           Update app
         </Button>
+        <Button size="xs" variant="default" onClick={() => setMessaging(true)}>
+          Send a message…
+        </Button>
       </Group>
+      <MessageTablets opened={messaging} onClose={() => setMessaging(false)} deviceId={d.id} />
+      <Divider label="Find this tablet" labelPosition="left" />
+      <Group gap="xs">
+        <Button size="xs" color="orange" variant="light" onClick={() => sendCommand(d, 'ring', 'Ring')}>
+          Ring loudly
+        </Button>
+        <Button size="xs" variant="default" onClick={() => sendCommand(d, 'stop_ring', 'Stop ringing')}>
+          Stop ringing
+        </Button>
+        <Button size="xs" variant="default" onClick={() => sendCommand(d, 'locate', 'Locate')}>
+          Locate now
+        </Button>
+      </Group>
+      <Text size="xs" c="dimmed">
+        Ringing plays the alarm at full volume until someone taps Stop on the tablet, you press Stop ringing, or five minutes pass. The tablet sends
+        its location whenever Android has a new fix; Locate now asks for one fresh fix.
+      </Text>
+      {loc ? (
+        <Group gap="md">
+          <Fact label="Last location">
+            <Text size="sm" ff="monospace">
+              {loc.lat.toFixed(5)}, {loc.lon.toFixed(5)}
+              {loc.accuracyM != null ? ` ±${Math.round(loc.accuracyM)} m` : ''}
+            </Text>
+          </Fact>
+          <Fact label="Taken">
+            <When iso={loc.at} />
+          </Fact>
+          <Group gap="xs">
+            <Button
+              size="xs"
+              variant="light"
+              component="a"
+              target="_blank"
+              rel="noopener noreferrer"
+              href={`https://www.openstreetmap.org/?mlat=${loc.lat}&mlon=${loc.lon}#map=17/${loc.lat}/${loc.lon}`}
+            >
+              OpenStreetMap
+            </Button>
+            <Button
+              size="xs"
+              variant="light"
+              component="a"
+              target="_blank"
+              rel="noopener noreferrer"
+              href={`https://www.google.com/maps/search/?api=1&query=${loc.lat},${loc.lon}`}
+            >
+              Google Maps
+            </Button>
+          </Group>
+        </Group>
+      ) : (
+        <Text size="sm" c="dimmed">
+          No location yet. The tablet needs the Location permission (Device Owner grants it) and Location turned on.
+        </Text>
+      )}
       {admin && (
         <>
           <Divider label="Screen lock" labelPosition="left" />

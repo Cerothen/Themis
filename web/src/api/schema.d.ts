@@ -149,6 +149,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/children/{id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile picture of a child this device may use */
+        get: operations["device-child-avatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/chores/done": {
         parameters: {
             query?: never;
@@ -273,6 +290,26 @@ export interface paths {
         post: operations["device-live-frame"];
         /** Tell the server live sharing stopped */
         delete: operations["device-live-stopped"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report the tablet's latest location
+         * @description Sent when the system already has a new fix, or after a locate command. Only the newest is kept.
+         */
+        post: operations["device-report-location"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -719,6 +756,31 @@ export interface paths {
         put: operations["set-child-app-limits"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/children/{id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A child's profile picture
+         * @description 256 x 256 PNG; 404 when there is none.
+         */
+        get: operations["get-child-avatar"];
+        /**
+         * Set a child's profile picture
+         * @description PNG, JPEG, GIF or WebP up to 8 MiB. The server keeps the middle square, scaled to 256 x 256, as PNG without metadata. Tablets show it on the child picker.
+         */
+        put: operations["set-child-avatar"];
+        post?: never;
+        /** Remove a child's profile picture */
+        delete: operations["delete-child-avatar"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1732,6 +1794,8 @@ export interface components {
             /** @description Never allowed for this child; essential apps still run */
             always_blocked: string[] | null;
             app_limits: components["schemas"]["BundleAppLimit"][] | null;
+            /** @description Profile picture hash; GET /api/device/v1/children/{id}/avatar */
+            avatar?: string;
             blocked_domains: string[] | null;
             chores: components["schemas"]["BundleChore"][] | null;
             credential_hash?: string;
@@ -1892,6 +1956,8 @@ export interface components {
              * @example https://example.com/api/schemas/Child.json
              */
             readonly $schema?: string;
+            /** @description Profile picture hash; GET /children/{id}/avatar serves it */
+            readonly avatar?: string;
             /** Format: int64 */
             birthYear?: number;
             /** @description #rrggbb, or empty for an automatic colour */
@@ -2021,7 +2087,7 @@ export interface components {
              * @example https://example.com/api/schemas/CommandCreateInputBody.json
              */
             readonly $schema?: string;
-            /** @description lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, set_lock_password, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same) */
+            /** @description lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, set_lock_password, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same), ring (loud alarm until stopped on the tablet or with stop_ring), stop_ring, locate (one fresh location fix), message (payload title, body, fullScreen) */
             kind: string;
             payload?: unknown;
         };
@@ -2125,6 +2191,8 @@ export interface components {
              * @description Last time the device uploaded time, usage or history
              */
             lastUploadAt?: string;
+            /** @description Latest location the tablet reported */
+            location?: components["schemas"]["Location"];
             manufacturer: string;
             model: string;
             name: string;
@@ -2715,6 +2783,30 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["TimeRequest"][] | null;
         };
+        Location: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Location.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: double
+             * @description Radius in metres, 68% confidence
+             */
+            accuracyM?: number;
+            /**
+             * Format: date-time
+             * @description When the fix was taken
+             */
+            at: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lon: number;
+            /** @description gps, network, fused or passive */
+            provider?: string;
+        };
         LoginInputBody: {
             /**
              * Format: uri
@@ -2922,6 +3014,16 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["Screenshot"][] | null;
+        };
+        "Set-child-avatarResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Set-child-avatarResponse.json
+             */
+            readonly $schema?: string;
+            /** @description The new picture's hash */
+            avatar: string;
         };
         "Set-child-credentialRequest": {
             /**
@@ -3441,6 +3543,39 @@ export interface operations {
             };
         };
     };
+    "device-child-avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "device-chores-done": {
         parameters: {
             query: {
@@ -3679,6 +3814,37 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-report-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Location"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -4796,6 +4962,103 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AppLimitsBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-child-avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-child-avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/*": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Set-child-avatarResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-child-avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

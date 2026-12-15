@@ -118,6 +118,8 @@ data class ChildRules(
     val earning: EarningConfig? = null,
     /** What the child enters on a shared tablet: `none`, `pin` or `password`. */
     @SerialName("credential_kind") val credentialKind: String = "none",
+    /** Hash of the profile picture, or null; the app caches the picture by it. */
+    val avatar: String? = null,
     /** [PinHash.encode] of the PIN or password, when [credentialKind] isn't `none`. */
     @SerialName("credential_hash") val credentialHash: String? = null,
 )
