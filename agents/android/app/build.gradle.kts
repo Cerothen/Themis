@@ -1,0 +1,62 @@
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+// Version from the build time in UTC (docs/spec/versioning.md). CI passes -PthemisBuildTime
+// (ISO-8601) so every build of one commit gets the same version.
+val buildTime: ZonedDateTime = providers.gradleProperty("themisBuildTime").orNull
+    ?.let { ZonedDateTime.parse(it).withZoneSameInstant(ZoneOffset.UTC) }
+    ?: ZonedDateTime.now(ZoneOffset.UTC).withSecond(0).withNano(0)
+
+android {
+    namespace = "io.github.cerothen.themis.agent"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+
+    defaultConfig {
+        // Changing the application ID or signing key later means releasing Device Owner first.
+        applicationId = providers.gradleProperty("themisApplicationId").getOrElse("io.github.cerothen.themis")
+        minSdk = 26
+        targetSdk = 36
+        versionName = "d" + buildTime.format(DateTimeFormatter.ofPattern("yy.MM.ddHHmm"))
+        versionCode = buildTime.format(DateTimeFormatter.ofPattern("yyDDDHHmm")).toInt()
+        resValue("string", "app_name", providers.gradleProperty("themisAppName").getOrElse("Themis"))
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Release signing comes from CI secrets; unsigned builds fall back to the debug key.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures {
+        compose = true
+        resValues = true
+    }
+}
+
+dependencies {
+    implementation(project(":domain"))
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.okhttp)
+    implementation(libs.zxing.embedded)
+}

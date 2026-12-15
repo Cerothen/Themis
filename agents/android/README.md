@@ -5,4 +5,21 @@ Kotlin device agent (Device Owner first, lower tiers as fallback). Spec: `docs/s
 ## Modules
 
 - `domain/`: plain Kotlin, no `android.*` imports. Rules bundle model, schedule evaluation, time ledger sums, the enforcement policy, the usage meter and the override PIN guard. `./gradlew :domain:test` runs with any JDK 17+.
-- `app/` (next): Android app, services and the Device Owner receiver. Needs the Android SDK.
+- `app/`: the Android app. Needs the Android SDK (compileSdk 37.2, build-tools 37); `settings.gradle.kts` skips it when no SDK is found. `./gradlew :app:assembleDebug`.
+
+## App structure (`app/src/main/kotlin/.../agent`)
+
+| File | What it does |
+| --- | --- |
+| `MainActivity.kt` | Setup (QR scan, manual entry, or the config stamped into the APK), status page, override PIN pad, admin mode |
+| `ServerClient.kt` | Device API over OkHttp: enroll, challenge/token, check-in, commands, rules, WebSocket. Pins a self-signed CA by SHA-256 fingerprint |
+| `DeviceKey.kt` | EC P-256 identity key in the Android Keystore |
+| `AgentService.kt` | Foreground service: permanent managed-device notice, enforcement tick, check-ins (5 min screen on, 20 min off), WebSocket commands |
+| `Enforcer.kt` | Tier detection, capability report, `Policy.suspendSet` via `setPackagesSuspended` as Device Owner, accessibility fallback, ledger recording |
+| `BlockerAccessibilityService.kt` | Foreground-app tracking and "go home" blocking below Device Owner |
+| `SelfPromotion.kt` | Wireless debugging port discovery (mDNS), pairing-code notification reply, promotion command list |
+| `Store.kt` | Preferences plus JSON files for the rules bundle and the 30-day ledger |
+
+Admin mode is open until a rules bundle arrives (nothing is enforced before then); after that it needs the override PIN from the bundle (`override_pin_hash`).
+
+Builds take their version from `-PthemisBuildTime` (CI passes the commit time) or the current UTC time.

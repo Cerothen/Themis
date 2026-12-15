@@ -1,0 +1,241 @@
+package io.github.cerothen.themis.agent
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import io.github.cerothen.themis.domain.ApkStamp
+import io.github.cerothen.themis.domain.EnrollmentTicket
+import io.github.cerothen.themis.domain.PinGuard
+import io.github.cerothen.themis.domain.PinHash
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+
+private enum class Screen { SETUP, STATUS, PIN, ADMIN }
+
+/** Setup before enrollment; afterwards a status page, the override PIN pad and admin mode. */
+class MainActivity : ComponentActivity() {
+    private val app get() = AgentApp.from(this)
+    private var screen by mutableStateOf(Screen.STATUS)
+    private var ticket by mutableStateOf<EnrollmentTicket?>(null)
+    private var message by mutableStateOf<String?>(null)
+
+    private val scan = registerForActivityResult(ScanContract()) { r ->
+        r.contents?.let { text ->
+            ticket = EnrollmentTicket.parse(text)
+            message = if (ticket == null) "That QR code isn't an enrollment code." else null
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        screen = if (app.store.enrolled) Screen.STATUS else Screen.SETUP
+        // A preconfigured APK carries its enrollment ticket in the signing block.
+        if (!app.store.enrolled) ticket = runCatching { ApkStamp.read(File(applicationInfo.sourceDir)) }.getOrNull()?.let(EnrollmentTicket::parse)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        when (screen) {
+                            Screen.SETUP -> Setup()
+                            Screen.STATUS -> Status()
+                            Screen.PIN -> PinPad()
+                            Screen.ADMIN -> Admin()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Setup() {
+        val scope = rememberCoroutineScope()
+        var url by remember { mutableStateOf(ticket?.url ?: "https://") }
+        var token by remember { mutableStateOf(ticket?.token ?: "") }
+        var ca by remember { mutableStateOf(ticket?.caFingerprint ?: "") }
+        var busy by remember { mutableStateOf(false) }
+        ticket?.let { url = it.url; token = it.token; ca = it.caFingerprint ?: "" }
+        Text("Connect this device", style = MaterialTheme.typography.headlineSmall)
+        Text("Scan the enrollment QR code from the admin console, or type the server address and token.")
+        Button(onClick = { scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false)) }) { Text("Scan QR code") }
+        OutlinedTextField(url, { url = it }, label = { Text("Server address") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(token, { token = it }, label = { Text("Enrollment token") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(ca, { ca = it }, label = { Text("Self-signed CA fingerprint (optional)") }, modifier = Modifier.fillMaxWidth())
+        if (ca.isNotBlank()) Text("The server's own certificate will be trusted only if its SHA-256 fingerprint matches.")
+        Button(enabled = !busy && url.startsWith("http") && token.isNotBlank(), onClick = {
+            busy = true
+            scope.launch {
+                message = enroll(url.trim(), token.trim(), ca.trim().ifBlank { null })
+                busy = false
+            }
+        }) { Text(if (busy) "Connecting…" else "Connect") }
+    }
+
+    private suspend fun enroll(url: String, token: String, ca: String?): String? {
+        val s = app.store
+        s.serverUrl = url
+        s.caFingerprint = ca
+        app.client.reconfigure()
+        return try {
+            DeviceKey.reset()
+            val name = Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
+            val r = app.client.enroll(token, name)
+            s.deviceId = r.deviceId
+            s.checkinScreenOnSec = r.checkinScreenOnSec
+            s.checkinScreenOffSec = r.checkinScreenOffSec
+            (r.preset ?: ticket?.preset)?.get("childId")?.jsonPrimitive?.content?.let { s.childId = it }
+            AgentService.start(this)
+            screen = Screen.ADMIN // straight to the control-type setup
+            null
+        } catch (e: Exception) {
+            s.serverUrl = null
+            "Couldn't connect: ${e.message}"
+        }
+    }
+
+    @Composable
+    private fun Status() {
+        val e = app.enforcer
+        val p = remember { e.policy() }
+        Text("This device is managed", style = MaterialTheme.typography.headlineSmall)
+        Text("A guardian sets when apps can be used and can view the screen.")
+        Text(
+            when {
+                p == null -> "Waiting for rules from the server."
+                p.blockReason != null -> "Apps are locked right now."
+                p.remainingSeconds != null -> "${(p.remainingSeconds!! + 59) / 60} minutes left."
+                else -> "No time limit right now."
+            },
+        )
+        OutlinedButton(onClick = { message = null; screen = Screen.PIN }) { Text("Enter override PIN") }
+    }
+
+    /** Admin mode is open while there are no rules yet (nothing to protect), otherwise PIN-gated. */
+    private fun pinGuard(): PinGuard? {
+        val hash = app.store.rules?.overridePinHash?.let { runCatching { PinHash.decode(it) }.getOrNull() } ?: return null
+        return guard?.also { it.replace(hash) } ?: PinGuard(hash, app.store.pinFailures).also { guard = it }
+    }
+    private var guard: PinGuard? = null
+
+    @Composable
+    private fun PinPad() {
+        var pin by remember { mutableStateOf("") }
+        var unlocked by remember { mutableStateOf(false) }
+        if (unlocked) {
+            Text("Restrictions", style = MaterialTheme.typography.headlineSmall)
+            fun pause(until: Long) { app.store.pausedUntil = until; AgentService.poke(this); screen = Screen.STATUS }
+            Button(onClick = { pause(System.currentTimeMillis() + 15 * 60_000) }) { Text("Pause 15 minutes") }
+            Button(onClick = { pause(System.currentTimeMillis() + 60 * 60_000) }) { Text("Pause 1 hour") }
+            Button(onClick = { pause(AgentService.tomorrowMillis()) }) { Text("Pause until tomorrow") }
+            OutlinedButton(onClick = { screen = Screen.ADMIN }) { Text("Admin mode") }
+            TextButton(onClick = { screen = Screen.STATUS }) { Text("Back") }
+            return
+        }
+        Text("Override PIN", style = MaterialTheme.typography.headlineSmall)
+        OutlinedTextField(
+            pin, { pin = it.filter(Char::isDigit).take(12) }, label = { Text("PIN") },
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                val g = pinGuard()
+                if (g == null && app.store.rules == null) { unlocked = true; return@Button }
+                if (g == null) { message = "No PIN has reached this device yet. Sync with the server first."; return@Button }
+                when (val r = g.check(pin, SystemClock.elapsedRealtime())) {
+                    PinGuard.Result.Ok -> { unlocked = true; message = null }
+                    is PinGuard.Result.Wrong -> message = "Wrong PIN."
+                    is PinGuard.Result.LockedOut -> message = "Too many tries. Wait ${(r.retryInMs + 999) / 1000} s."
+                }
+                app.store.pinFailures = g.failures
+                pin = ""
+            }) { Text("Unlock") }
+            TextButton(onClick = { message = null; screen = Screen.STATUS }) { Text("Cancel") }
+        }
+    }
+
+    @Composable
+    private fun Admin() {
+        val e = app.enforcer
+        val adb by SelfPromotion.state.collectAsState()
+        Text("Admin mode", style = MaterialTheme.typography.headlineSmall)
+        Text("Control level: ${e.tier.wire.replace('_', ' ')}")
+        if (!e.isDeviceOwner) {
+            Text("Full control (recommended)", style = MaterialTheme.typography.titleMedium)
+            Text("Remove all accounts from this device first, then either let the app set itself up over Wireless debugging (Android 11+), use the web console's USB wizard, or run these commands from a computer:")
+            val cmds = SelfPromotion.commands(this@MainActivity).joinToString("\n") { "adb shell $it" }
+            Text(cmds, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = {
+                getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("commands", cmds))
+            }) { Text("Copy commands") }
+            if (Build.VERSION.SDK_INT >= 30) {
+                Button(onClick = {
+                    SelfPromotion.start(this@MainActivity)
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                }) { Text("Set up over Wireless debugging") }
+                Text(adb.step)
+            }
+            Text("Standard and Light control", style = MaterialTheme.typography.titleMedium)
+            if (!e.hasUsageAccess) OutlinedButton(onClick = { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text("Allow usage access") }
+            if (!e.hasAccessibility) OutlinedButton(onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text("Turn on accessibility service") }
+            if (!e.isAdminActive) OutlinedButton(onClick = {
+                startActivity(Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN, e.admin))
+            }) { Text("Turn on device admin") }
+        }
+        val power = getSystemService(PowerManager::class.java)
+        if (!power.isIgnoringBatteryOptimizations(packageName)) {
+            @Suppress("BatteryLife")
+            OutlinedButton(onClick = {
+                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            }) { Text("Keep running in the background") }
+        }
+        OutlinedButton(onClick = { AgentService.checkinNow(this@MainActivity) }) { Text("Sync now") }
+        if (e.isDeviceOwner) OutlinedButton(onClick = { e.releaseDeviceOwner(); message = "Full control released. The app can now be uninstalled." }) { Text("Release full control") }
+        OutlinedButton(onClick = {
+            e.releaseDeviceOwner(); app.store.clear(); DeviceKey.reset(); app.client.reconfigure()
+            stopService(Intent(this@MainActivity, AgentService::class.java)); ticket = null; screen = Screen.SETUP
+        }) { Text("Disconnect from server") }
+        TextButton(onClick = { SelfPromotion.stop(this@MainActivity); screen = if (app.store.enrolled) Screen.STATUS else Screen.SETUP }) { Text("Done") }
+    }
+}

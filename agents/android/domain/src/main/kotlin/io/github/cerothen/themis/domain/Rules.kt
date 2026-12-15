@@ -108,6 +108,8 @@ data class RulesBundle(
     @SerialName("always_allowed") val alwaysAllowed: Set<String> = emptySet(),
     @SerialName("app_groups") val appGroups: List<AppGroup> = emptyList(),
     val children: List<ChildRules> = emptyList(),
+    /** This device's override PIN as [PinHash.encode] output. */
+    @SerialName("override_pin_hash") val overridePinHash: String? = null,
 ) {
     fun child(id: String): ChildRules? = children.firstOrNull { it.id == id }
     fun group(id: String): AppGroup? = appGroups.firstOrNull { it.id == id }

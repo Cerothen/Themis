@@ -1,0 +1,181 @@
+package io.github.cerothen.themis.agent
+
+import android.os.Build
+import io.github.cerothen.themis.domain.RulesBundle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import java.io.IOException
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import java.time.Instant
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
+
+class HttpException(val code: Int, message: String) : IOException("HTTP $code: $message")
+
+@Serializable
+data class Capability(val feature: String, val available: Boolean, val reason: String? = null)
+
+@Serializable
+data class DeviceStatus(
+    val controlTier: String,
+    val timezone: String? = null,
+    val battery: Int? = null,
+    val appVersion: String? = null,
+    val osVersion: String? = null,
+    val sdk: Int? = null,
+    val capabilities: List<Capability> = emptyList(),
+)
+
+@Serializable
+data class Command(val id: String, val kind: String, val payload: JsonElement? = null)
+
+@Serializable
+data class Envelope(val type: String, val id: String? = null, val data: JsonElement? = null)
+
+/** The device API (`/api/device/v1`, docs/spec/api.md). */
+class ServerClient(private val store: Store, private val appVersion: String) {
+    val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; explicitNulls = false }
+    private val jsonType = "application/json".toMediaType()
+    private var token: String? = null
+    private var tokenExpires: Instant = Instant.EPOCH
+
+    @Volatile private var http: OkHttpClient = build(store.caFingerprint)
+
+    /** Rebuilds the client after the server URL or CA pin changes. */
+    fun reconfigure() { http = build(store.caFingerprint); token = null }
+
+    private fun build(pin: String?): OkHttpClient {
+        val b = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .pingInterval(60, TimeUnit.SECONDS)
+        if (pin != null) {
+            val tm = PinningTrustManager(pin)
+            val ctx = SSLContext.getInstance("TLS").apply { init(null, arrayOf(tm), null) }
+            b.sslSocketFactory(ctx.socketFactory, tm)
+        }
+        return b.build()
+    }
+
+    private fun base(): String = store.serverUrl!!.trimEnd('/') + "/api/device/v1"
+
+    private suspend fun call(method: String, path: String, body: String?, auth: Boolean): String =
+        withContext(Dispatchers.IO) {
+            fun req(): Request = Request.Builder().url(base() + path)
+                .method(method, body?.toRequestBody(jsonType))
+                .apply { if (auth) header("Authorization", "Bearer ${bearer()}") }
+                .build()
+            var resp = http.newCall(req()).execute()
+            if (auth && resp.code == 401) { resp.close(); token = null; resp = http.newCall(req()).execute() }
+            resp.use { r ->
+                val text = r.body.string()
+                if (!r.isSuccessful) throw HttpException(r.code, text.take(300))
+                text
+            }
+        }
+
+    @Synchronized
+    private fun bearer(): String {
+        val t = token
+        if (t != null && Instant.now().isBefore(tokenExpires.minusSeconds(60))) return t
+        val id = store.deviceId ?: throw IOException("not enrolled")
+        val nonce = post("/auth/challenge", """{"deviceId":${q(id)}}""").let { json.decodeFromString<Map<String, String>>(it)["nonce"]!! }
+        val sig = DeviceKey.sign(nonce.toByteArray())
+        val out = json.decodeFromString<Map<String, String>>(
+            post("/auth/token", """{"deviceId":${q(id)},"nonce":${q(nonce)},"signature":${q(sig)}}"""),
+        )
+        token = out["token"]
+        tokenExpires = Instant.parse(out["expiresAt"])
+        return token!!
+    }
+
+    /** Blocking unauthenticated POST, used only while getting a token. */
+    private fun post(path: String, body: String): String =
+        http.newCall(Request.Builder().url(base() + path).post(body.toRequestBody(jsonType)).build()).execute().use { r ->
+            val text = r.body.string()
+            if (!r.isSuccessful) throw HttpException(r.code, text.take(300))
+            text
+        }
+
+    private fun q(s: String) = json.encodeToString(String.serializer(), s)
+
+    @Serializable
+    data class EnrollResult(val deviceId: String, val preset: JsonObject? = null, val checkinScreenOnSec: Int = 300, val checkinScreenOffSec: Int = 1200)
+
+    suspend fun enroll(token: String, name: String): EnrollResult {
+        val body = buildString {
+            append("""{"token":${q(token)},"publicKey":${q(DeviceKey.publicKey())},"name":${q(name)},"platform":"android",""")
+            append(""""model":${q(Build.MODEL)},"manufacturer":${q(Build.MANUFACTURER)},"osVersion":${q(Build.VERSION.RELEASE)},""")
+            append(""""sdk":${Build.VERSION.SDK_INT},"appVersion":${q(appVersion)}}""")
+        }
+        return json.decodeFromString(call("POST", "/enroll", body, auth = false))
+    }
+
+    @Serializable
+    data class CheckinResult(val pendingCommands: Int = 0, val checkinScreenOnSec: Int = 300, val checkinScreenOffSec: Int = 1200)
+
+    suspend fun checkin(status: DeviceStatus): CheckinResult =
+        json.decodeFromString(call("POST", "/checkin", json.encodeToString(DeviceStatus.serializer(), status), auth = true))
+
+    @Serializable
+    private data class Commands(val items: List<Command> = emptyList())
+
+    suspend fun pendingCommands(): List<Command> =
+        json.decodeFromString<Commands>(call("GET", "/commands", null, auth = true)).items
+
+    suspend fun ack(id: String, ok: Boolean, result: JsonElement? = null) {
+        val r = if (result == null) "" else ""","result":${json.encodeToString(JsonElement.serializer(), result)}"""
+        call("POST", "/commands/$id/ack", """{"ok":$ok$r}""", auth = true)
+    }
+
+    /** The rules bundle, or null when the server has none newer than [since] or no rules endpoint yet. */
+    suspend fun rules(since: Long?): RulesBundle? = try {
+        val text = call("GET", "/rules" + (since?.let { "?since=$it" } ?: ""), null, auth = true)
+        if (text.isBlank()) null else RulesBundle.fromJson(text)
+    } catch (e: HttpException) {
+        if (e.code == 304 || e.code == 404) null else throw e
+    }
+
+    suspend fun openSocket(listener: WebSocketListener): WebSocket = withContext(Dispatchers.IO) {
+        val url = base().replaceFirst("http", "ws") + "/ws"
+        http.newWebSocket(Request.Builder().url(url).header("Authorization", "Bearer ${bearer()}").build(), listener)
+    }
+}
+
+/**
+ * Trusts the system CAs, and also a server whose chain contains the certificate with the pinned
+ * SHA-256 fingerprint (the server's self-signed CA, trusted in admin mode during enrollment).
+ */
+private class PinningTrustManager(fingerprint: String) : X509TrustManager {
+    private val pin = fingerprint.replace(":", "").lowercase()
+    private val system: X509TrustManager = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+        .apply { init(null as KeyStore?) }.trustManagers.filterIsInstance<X509TrustManager>().first()
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = system.checkClientTrusted(chain, authType)
+    override fun getAcceptedIssuers(): Array<X509Certificate> = system.acceptedIssuers
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+        if (chain.any { sha256(it.encoded) == pin }) return
+        try { system.checkServerTrusted(chain, authType) } catch (e: CertificateException) {
+            throw CertificateException("server certificate is neither publicly trusted nor the pinned CA", e)
+        }
+    }
+
+    private fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+}

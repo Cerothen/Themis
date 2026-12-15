@@ -1,0 +1,69 @@
+package io.github.cerothen.themis.agent
+
+import android.content.Context
+import androidx.core.content.edit
+import io.github.cerothen.themis.domain.LedgerEntry
+import io.github.cerothen.themis.domain.RulesBundle
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.io.File
+
+/** Everything the agent keeps between runs. Small values in preferences, lists in files. */
+class Store(private val context: Context) {
+    private val prefs = context.getSharedPreferences("agent", Context.MODE_PRIVATE)
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    var serverUrl: String?
+        get() = prefs.getString("serverUrl", null)
+        set(v) = prefs.edit { putString("serverUrl", v) }
+    var caFingerprint: String?
+        get() = prefs.getString("ca", null)
+        set(v) = prefs.edit { putString("ca", v) }
+    var deviceId: String?
+        get() = prefs.getString("deviceId", null)
+        set(v) = prefs.edit { putString("deviceId", v) }
+    var childId: String?
+        get() = prefs.getString("childId", null)
+        set(v) = prefs.edit { putString("childId", v) }
+    var checkinScreenOnSec: Int
+        get() = prefs.getInt("checkinOn", 5 * 60)
+        set(v) = prefs.edit { putInt("checkinOn", v) }
+    var checkinScreenOffSec: Int
+        get() = prefs.getInt("checkinOff", 20 * 60)
+        set(v) = prefs.edit { putInt("checkinOff", v) }
+    /** Wall-clock millis until which restrictions are paused by the override PIN or a command. */
+    var pausedUntil: Long
+        get() = prefs.getLong("pausedUntil", 0)
+        set(v) = prefs.edit { putLong("pausedUntil", v) }
+    var pinFailures: Int
+        get() = prefs.getInt("pinFailures", 0)
+        set(v) = prefs.edit { putInt("pinFailures", v) }
+    var nextSeq: Long
+        get() = prefs.getLong("seq", 1)
+        set(v) = prefs.edit { putLong("seq", v) }
+    /** Packages a guardian suspended by command, on top of the schedule. */
+    var manualSuspended: Set<String>
+        get() = prefs.getStringSet("manualSuspended", emptySet())!!
+        set(v) = prefs.edit { putStringSet("manualSuspended", v) }
+
+    val enrolled: Boolean get() = deviceId != null && serverUrl != null
+
+    private val rulesFile get() = File(context.filesDir, "rules.json")
+    private val ledgerFile get() = File(context.filesDir, "ledger.json")
+    private val ledgerSer = ListSerializer(LedgerEntry.serializer())
+
+    var rules: RulesBundle?
+        get() = runCatching { RulesBundle.fromJson(rulesFile.readText()) }.getOrNull()
+        set(v) { if (v == null) rulesFile.delete() else rulesFile.writeText(v.toJson()) }
+
+    /** Ledger entries kept for 30 days (retention); the server holds the full history. */
+    var ledger: List<LedgerEntry>
+        get() = runCatching { json.decodeFromString(ledgerSer, ledgerFile.readText()) }.getOrDefault(emptyList())
+        set(v) = ledgerFile.writeText(json.encodeToString(ledgerSer, v))
+
+    fun clear() {
+        prefs.edit { clear() }
+        rulesFile.delete()
+        ledgerFile.delete()
+    }
+}

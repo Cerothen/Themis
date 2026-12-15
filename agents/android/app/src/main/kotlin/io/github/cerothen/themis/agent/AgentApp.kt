@@ -1,0 +1,33 @@
+package io.github.cerothen.themis.agent
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+
+class AgentApp : Application() {
+    val store by lazy { Store(this) }
+    val client by lazy { ServerClient(store, packageManager.getPackageInfo(packageName, 0).versionName ?: "") }
+    val enforcer by lazy { Enforcer(this, store) }
+
+    override fun onCreate() {
+        super.onCreate()
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannels(
+            listOf(
+                // The managed-device notice must stay visible; low importance keeps it quiet.
+                NotificationChannel(CH_STATUS, "Managed device", NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(CH_ALERTS, "Time warnings", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CH_SETUP, "Setup", NotificationManager.IMPORTANCE_HIGH),
+            ),
+        )
+        if (store.enrolled) AgentService.start(this)
+    }
+
+    companion object {
+        const val CH_STATUS = "status"
+        const val CH_ALERTS = "alerts"
+        const val CH_SETUP = "setup"
+        fun from(ctx: Context) = ctx.applicationContext as AgentApp
+    }
+}

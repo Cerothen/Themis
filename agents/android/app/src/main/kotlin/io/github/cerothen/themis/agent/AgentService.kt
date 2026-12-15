@@ -1,0 +1,255 @@
+package io.github.cerothen.themis.agent
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.BatteryManager
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import io.github.cerothen.themis.domain.Policy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import io.github.cerothen.themis.domain.UsageMeter
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.TimeZone
+
+/**
+ * The always-running agent: shows the permanent managed-device notice, enforces the policy on a
+ * tick and on every app switch, checks in (every 5 min with the screen on, 20 min with it off)
+ * and keeps a WebSocket open for commands. There is no push service; the socket and the
+ * check-ins are the only ways the server reaches the device.
+ */
+class AgentService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private val app get() = AgentApp.from(this)
+    private val meter = UsageMeter()
+    private var lastRemaining: Long? = null
+    private var nextCheckinAt = 0L
+    @Volatile private var socket: WebSocket? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        running = this
+        val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        ServiceCompat.startForeground(this, NOTIFY_ID, notice(null), type)
+        scope.launch { enforceLoop() }
+        scope.launch { socketLoop() }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CHECKIN) nextCheckinAt = 0
+        wake.trySend(Unit)
+        return START_STICKY
+    }
+
+    override fun onDestroy() { running = null; scope.cancel(); socket?.close(1001, null); super.onDestroy() }
+
+    private val screenOn get() = getSystemService(PowerManager::class.java).isInteractive
+
+    private suspend fun enforceLoop() {
+        while (true) {
+            try { tick() } catch (e: Exception) { Log.w(TAG, "tick failed", e) }
+            if (SystemClock.elapsedRealtime() >= nextCheckinAt) checkin()
+            // Tick often while the screen is on so countdowns and blocks are prompt.
+            withTimeoutOrNull(if (screenOn) 15_000L else 60_000L) { wake.receive() }
+        }
+    }
+
+    private fun tick() {
+        val e = app.enforcer
+        val policy = e.policy()
+        val fg = if (screenOn) e.foregroundPackage() else null
+        val verdict = fg?.let { policy?.verdict(it) }
+        val counted = verdict is io.github.cerothen.themis.domain.Verdict.Allow && verdict.counted
+        meter.observe(SystemClock.elapsedRealtime(), counted, policy?.occurrence?.ref, screenOn)
+        e.record(meter.drain())
+        e.apply(policy, fg)
+        val remaining = policy?.remainingSeconds
+        Policy.warningsCrossed(lastRemaining, remaining).forEach(::warn)
+        lastRemaining = remaining
+        getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, notice(policy))
+    }
+
+    private suspend fun checkin() {
+        val s = app.store
+        try {
+            val r = app.client.checkin(status())
+            s.checkinScreenOnSec = r.checkinScreenOnSec
+            s.checkinScreenOffSec = r.checkinScreenOffSec
+            if (r.pendingCommands > 0 && socket == null) app.client.pendingCommands().forEach { handle(it, viaSocket = false) }
+            syncRules()
+        } catch (e: Exception) {
+            Log.w(TAG, "check-in failed", e)
+        }
+        val sec = if (screenOn) s.checkinScreenOnSec else s.checkinScreenOffSec
+        nextCheckinAt = SystemClock.elapsedRealtime() + sec * 1000L
+    }
+
+    private suspend fun syncRules() {
+        val s = app.store
+        app.client.rules(s.rules?.revision)?.let { s.rules = it; wake.trySend(Unit) }
+    }
+
+    fun status(): DeviceStatus {
+        val e = app.enforcer
+        val battery = getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        return DeviceStatus(
+            controlTier = e.tier.wire,
+            timezone = TimeZone.getDefault().id,
+            battery = battery.takeIf { it in 0..100 },
+            appVersion = packageManager.getPackageInfo(packageName, 0).versionName,
+            osVersion = Build.VERSION.RELEASE,
+            sdk = Build.VERSION.SDK_INT,
+            capabilities = e.capabilities(),
+        )
+    }
+
+    // --- WebSocket -------------------------------------------------------------------------
+
+    private suspend fun socketLoop() {
+        var backoff = 5_000L
+        while (true) {
+            val closed = Channel<Unit>(1)
+            try {
+                socket = app.client.openSocket(object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) { backoff = 5_000L }
+                    override fun onMessage(webSocket: WebSocket, text: String) { scope.launch { onSocketMessage(text) } }
+                    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { closed.trySend(Unit) }
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { closed.trySend(Unit) }
+                })
+                closed.receive()
+            } catch (e: Exception) {
+                Log.w(TAG, "socket failed", e)
+            }
+            socket = null
+            delay(backoff)
+            backoff = (backoff * 2).coerceAtMost(5 * 60_000L)
+        }
+    }
+
+    private suspend fun onSocketMessage(text: String) {
+        val env = runCatching { app.client.json.decodeFromString(Envelope.serializer(), text) }.getOrNull() ?: return
+        when (env.type) {
+            "command" -> env.data?.let { handle(app.client.json.decodeFromJsonElement(Command.serializer(), it), viaSocket = true) }
+            "rules.changed" -> runCatching { syncRules() }
+            "ping" -> send(Envelope("pong", env.id))
+        }
+    }
+
+    private fun send(env: Envelope) { socket?.send(app.client.json.encodeToString(Envelope.serializer(), env)) }
+
+    // --- Commands ---------------------------------------------------------------------------
+
+    private suspend fun handle(cmd: Command, viaSocket: Boolean) {
+        val s = app.store
+        val p = cmd.payload as? JsonObject
+        fun str(k: String) = p?.get(k)?.jsonPrimitive?.content
+        val result: Pair<Boolean, String?> = try {
+            when (cmd.kind) {
+                "lock" -> { app.enforcer.lockNow(); true to null }
+                "sync" -> { nextCheckinAt = 0; true to null }
+                "pause_restrictions" -> {
+                    val min = p?.get("minutes")?.jsonPrimitive?.int ?: 60
+                    s.pausedUntil = System.currentTimeMillis() + min * 60_000L; true to null
+                }
+                "resume_restrictions" -> { s.pausedUntil = 0; true to null }
+                "suspend_app" -> { s.manualSuspended = s.manualSuspended + str("package")!!; true to null }
+                "unsuspend_app" -> { s.manualSuspended = s.manualSuspended - str("package")!!; true to null }
+                "rotate_pin" -> { syncRules(); true to null }
+                else -> false to "not supported by this app version yet"
+            }
+        } catch (e: Exception) {
+            false to (e.message ?: e.javaClass.simpleName)
+        }
+        wake.trySend(Unit)
+        val data: JsonElement = buildJsonObject {
+            put("ok", result.first)
+            result.second?.let { put("result", buildJsonObject { put("error", it) }) }
+        }
+        if (viaSocket && socket != null) send(Envelope("ack", cmd.id, data))
+        else runCatching { app.client.ack(cmd.id, result.first, result.second?.let { buildJsonObject { put("error", it) } }) }
+    }
+
+    // --- Notifications ----------------------------------------------------------------------
+
+    private fun notice(policy: Policy?): Notification {
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val paused = System.currentTimeMillis() < app.store.pausedUntil
+        val detail = when {
+            paused -> "Restrictions paused"
+            policy == null -> "Waiting for rules"
+            policy.blockReason != null -> "Apps are locked right now"
+            policy.remainingSeconds != null -> "${(policy.remainingSeconds!! + 59) / 60} min left"
+            else -> "No limit right now"
+        }
+        return NotificationCompat.Builder(this, AgentApp.CH_STATUS)
+            .setSmallIcon(R.drawable.ic_shield)
+            .setContentTitle("This device is managed and its screen can be viewed")
+            .setContentText(detail)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(open)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    private fun warn(minutes: Int) {
+        val n = NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
+            .setSmallIcon(R.drawable.ic_shield)
+            .setContentTitle(if (minutes == 1) "1 minute left" else "$minutes minutes left")
+            .setAutoCancel(true)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(WARN_ID, n)
+    }
+
+    companion object {
+        private const val TAG = "AgentService"
+        private const val NOTIFY_ID = 1
+        private const val WARN_ID = 2
+        private const val ACTION_CHECKIN = "checkin"
+
+        fun start(ctx: Context) = ctx.startForegroundService(Intent(ctx, AgentService::class.java))
+
+        @Volatile private var running: AgentService? = null
+
+        /** Re-evaluates now (app switch, settings change). */
+        fun poke(ctx: Context) {
+            val r = running
+            if (r != null) r.wake.trySend(Unit) else if (AgentApp.from(ctx).store.enrolled) start(ctx)
+        }
+
+        fun checkinNow(ctx: Context) =
+            ctx.startForegroundService(Intent(ctx, AgentService::class.java).setAction(ACTION_CHECKIN))
+
+        /** Local midnight tonight, for "pause until tomorrow". */
+        fun tomorrowMillis(): Long = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+}
