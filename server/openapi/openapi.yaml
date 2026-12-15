@@ -1290,6 +1290,10 @@ components:
     DNSDay:
       additionalProperties: false
       properties:
+        app:
+          description: Package name of the app that looked it up; empty when the device could not tell (before Android 10)
+          maxLength: 255
+          type: string
         blocked:
           format: int64
           minimum: 0
@@ -1856,6 +1860,12 @@ components:
     DomainTotal:
       additionalProperties: false
       properties:
+        app:
+          description: Package name of the app that looked it up; empty when unknown
+          type: string
+        appLabel:
+          description: The app's name as last reported by a device, or empty
+          type: string
         blocked:
           format: int64
           type: integer
@@ -1875,6 +1885,8 @@ components:
       required:
         - childId
         - domain
+        - app
+        - appLabel
         - queries
         - blocked
         - days
@@ -2465,6 +2477,27 @@ components:
             - viewer
             - none
           type: string
+      type: object
+    HiddenDomains:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/HiddenDomains.json
+          format: uri
+          readOnly: true
+          type: string
+        patterns:
+          description: Domains to leave out of the report. * matches anything; *.example.com also covers example.com.
+          items:
+            type: string
+          maxItems: 500
+          type:
+            - array
+            - "null"
+      required:
+        - patterns
       type: object
     Info:
       additionalProperties: false
@@ -7440,7 +7473,7 @@ paths:
       x-themis-role: viewer
   /api/v1/reports/domains:
     get:
-      description: From tablets with the DNS filter on. Kept 30 days.
+      description: From tablets with the DNS filter on, one row per domain and app (the app is known on Android 10 and later). Domains matching a hidden pattern are left out unless all is set. Kept 30 days.
       operationId: domain-report
       parameters:
         - explode: false
@@ -7461,6 +7494,13 @@ paths:
           name: blocked
           schema:
             description: Only domains with blocked lookups
+            type: boolean
+        - description: Include domains matching a hidden pattern
+          explode: false
+          in: query
+          name: all
+          schema:
+            description: Include domains matching a hidden pattern
             type: boolean
         - explode: false
           in: query
@@ -7499,6 +7539,56 @@ paths:
       tags:
         - Reports
       x-themis-role: viewer
+  /api/v1/reports/domains/hidden:
+    get:
+      operationId: get-hidden-domains
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HiddenDomains"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Domain patterns left out of the domain report
+      tags:
+        - Reports
+      x-themis-role: viewer
+    put:
+      description: "Only hides rows in the report: lookups are still counted and filtered. `*` matches any characters; `*.example.com` also covers example.com. Patterns are lower-cased; a pattern of only `*` is dropped."
+      operationId: set-hidden-domains
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HiddenDomains"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HiddenDomains"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace the domain patterns left out of the domain report
+      tags:
+        - Reports
+      x-themis-role: admin
   /api/v1/reports/learning:
     get:
       operationId: learning-report

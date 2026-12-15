@@ -181,6 +181,7 @@ type DNSDay struct {
 	Domain  string `json:"domain" minLength:"1" maxLength:"253"`
 	Queries int64  `json:"queries" minimum:"0"`
 	Blocked int64  `json:"blocked" minimum:"0"`
+	App     string `json:"app,omitempty" maxLength:"255" doc:"Package name of the app that looked it up; empty when the device could not tell (before Android 10)"`
 }
 
 // SetDNS stores day totals from a device. Totals only grow.
@@ -195,33 +196,49 @@ func (s *Service) SetDNS(ctx context.Context, deviceID string, list []DNSDay) er
 		if dom == "" {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO dns_daily (device_id, child_id, day, domain, queries, blocked)
-			SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM child WHERE id = ?)
-			ON CONFLICT (device_id, child_id, day, domain) DO UPDATE SET queries = max(queries, excluded.queries), blocked = max(blocked, excluded.blocked)`,
-			deviceID, d.ChildID, d.Day, dom, d.Queries, d.Blocked, d.ChildID); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO dns_daily (device_id, child_id, day, domain, app, queries, blocked)
+			SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM child WHERE id = ?)
+			ON CONFLICT (device_id, child_id, day, domain, app) DO UPDATE SET queries = max(queries, excluded.queries), blocked = max(blocked, excluded.blocked)`,
+			deviceID, d.ChildID, d.Day, dom, strings.TrimSpace(d.App), d.Queries, d.Blocked, d.ChildID); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
 }
 
-// DomainTotal is one domain's lookups for one child over a report's period.
+// DomainTotal is one domain's lookups by one app for one child over a report's period.
 type DomainTotal struct {
-	ChildID string `json:"childId"`
-	Domain  string `json:"domain"`
-	Queries int64  `json:"queries"`
-	Blocked int64  `json:"blocked"`
-	Days    int    `json:"days" doc:"Days it was looked up on"`
-	LastDay string `json:"lastDay"`
+	ChildID  string `json:"childId"`
+	Domain   string `json:"domain"`
+	App      string `json:"app" doc:"Package name of the app that looked it up; empty when unknown"`
+	AppLabel string `json:"appLabel" doc:"The app's name as last reported by a device, or empty"`
+	Queries  int64  `json:"queries"`
+	Blocked  int64  `json:"blocked"`
+	Days     int    `json:"days" doc:"Days it was looked up on"`
+	LastDay  string `json:"lastDay"`
 }
 
-// Domains reports looked-up domains from the given local day on, most looked-up first.
-// blockedOnly keeps domains with at least one blocked lookup; q filters by substring.
-func (s *Service) Domains(ctx context.Context, kids Kids, from, q string, blockedOnly bool, limit int) ([]DomainTotal, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT child_id, domain, sum(queries), sum(blocked), count(DISTINCT day), max(day) FROM dns_daily
-		WHERE day >= ? AND (? IS NULL OR child_id IN (SELECT value FROM json_each(?))) AND instr(domain, ?) > 0
-		GROUP BY child_id, domain HAVING (? = 0 OR sum(blocked) > 0) ORDER BY sum(queries) DESC, domain LIMIT ?`,
-		from, kids.arg(), kids.arg(), strings.ToLower(q), blockedOnly, limit)
+// DomainQuery narrows the domain report.
+type DomainQuery struct {
+	From        string // first local day
+	Q           string // substring of the domain
+	BlockedOnly bool   // only domains with blocked lookups
+	ShowHidden  bool   // include domains matching a hidden pattern
+	Limit       int
+}
+
+// hiddenClause is true for a domain matching a dns_hidden pattern; `*.x` also matches x.
+const hiddenClause = `EXISTS (SELECT 1 FROM dns_hidden h WHERE d.domain GLOB h.pattern
+	OR (substr(h.pattern, 1, 2) = '*.' AND d.domain = substr(h.pattern, 3)))`
+
+// Domains reports looked-up domains per app from the given local day on, most looked-up first.
+func (s *Service) Domains(ctx context.Context, kids Kids, q DomainQuery) ([]DomainTotal, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT d.child_id, d.domain, d.app, ifnull(a.label, ''), sum(d.queries), sum(d.blocked), count(DISTINCT d.day), max(d.day)
+		FROM dns_daily d LEFT JOIN app a ON a.package_name = d.app
+		WHERE d.day >= ? AND (? IS NULL OR d.child_id IN (SELECT value FROM json_each(?))) AND instr(d.domain, ?) > 0
+		AND (? = 1 OR NOT `+hiddenClause+`)
+		GROUP BY d.child_id, d.domain, d.app HAVING (? = 0 OR sum(d.blocked) > 0) ORDER BY sum(d.queries) DESC, d.domain, d.app LIMIT ?`,
+		q.From, kids.arg(), kids.arg(), strings.ToLower(q.Q), q.ShowHidden, q.BlockedOnly, q.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -229,12 +246,77 @@ func (s *Service) Domains(ctx context.Context, kids Kids, from, q string, blocke
 	out := []DomainTotal{}
 	for rows.Next() {
 		var t DomainTotal
-		if err := rows.Scan(&t.ChildID, &t.Domain, &t.Queries, &t.Blocked, &t.Days, &t.LastDay); err != nil {
+		if err := rows.Scan(&t.ChildID, &t.Domain, &t.App, &t.AppLabel, &t.Queries, &t.Blocked, &t.Days, &t.LastDay); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
 	}
 	return out, rows.Err()
+}
+
+// HiddenDomains are the patterns left out of the domain report.
+type HiddenDomains struct {
+	Patterns []string `json:"patterns" maxItems:"500" doc:"Domains to leave out of the report. * matches anything; *.example.com also covers example.com."`
+}
+
+// CleanPattern lower-cases a hidden-domain pattern and keeps only letters, digits, '.', '-' and '*'.
+func CleanPattern(p string) string {
+	p = strings.ToLower(strings.TrimSpace(p))
+	if i := strings.Index(p, "://"); i >= 0 {
+		p = p[i+3:]
+	}
+	if i := strings.IndexAny(p, "/:"); i >= 0 {
+		p = p[:i]
+	}
+	var b strings.Builder
+	for _, r := range p {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '.' || r == '-' || r == '*' || r == '_' {
+			b.WriteRune(r)
+		}
+	}
+	p = strings.Trim(b.String(), ".")
+	if strings.Trim(p, "*.") == "" {
+		return "" // "*" alone would hide everything
+	}
+	return p
+}
+
+// HiddenDomainPatterns lists the hidden patterns, sorted.
+func (s *Service) HiddenDomainPatterns(ctx context.Context) (*HiddenDomains, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT pattern FROM dns_hidden ORDER BY pattern`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := &HiddenDomains{Patterns: []string{}}
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out.Patterns = append(out.Patterns, p)
+	}
+	return out, rows.Err()
+}
+
+// SetHiddenDomainPatterns replaces the hidden patterns; invalid ones are dropped.
+func (s *Service) SetHiddenDomainPatterns(ctx context.Context, h HiddenDomains) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM dns_hidden`); err != nil {
+		return err
+	}
+	for _, p := range h.Patterns {
+		if p = CleanPattern(p); p != "" {
+			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO dns_hidden (pattern) VALUES (?)`, p); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.Commit()
 }
 
 // PruneDNS deletes day totals older than the retention period.

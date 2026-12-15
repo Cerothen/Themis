@@ -103,5 +103,8 @@ class DnsTest {
         val days = log.drainInto(listOf(DnsDay("2026-12-15", "c1", "example.com", 5, 1), DnsDay("2026-11-01", "c1", "old.example", 1, 0)), setOf("2026-12-15"))
         assertEquals(listOf(DnsDay("2026-12-15", "c1", "example.com", 7, 2)), days)
         assertEquals(days, log.drainInto(days, setOf("2026-12-15")))
+        log.record("2026-12-15", "c1", "example.com", blocked = false, app = "org.example.game")
+        val withApp = log.drainInto(days, setOf("2026-12-15"))
+        assertEquals(setOf("", "org.example.game"), withApp.map { it.app }.toSet())
     }
 }

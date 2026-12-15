@@ -25,6 +25,7 @@ const ACTIONS: Record<string, string> = {
   'time_request.denied': 'Said no to more time',
   'guardian.children': 'Changed linked children',
   'domains.set': 'Changed blocked websites',
+  'domains.hidden.set': 'Changed hidden domains in the domain report',
   'day_exception.save': 'Saved a holiday',
   'day_exception.delete': 'Deleted a holiday',
   'apk.upload': 'Uploaded an app',

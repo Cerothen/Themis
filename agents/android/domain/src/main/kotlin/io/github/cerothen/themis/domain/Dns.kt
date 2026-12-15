@@ -38,7 +38,10 @@ class DomainFilter(blocked: Collection<String>, allowed: Collection<String>) {
     }
 }
 
-/** Lookups of one domain by one child on one local day; uploaded as absolute totals. */
+/**
+ * Lookups of one domain by one child on one local day, from one app ([app] is the package name,
+ * empty when the tablet could not tell, as before Android 10); uploaded as absolute totals.
+ */
 @Serializable
 data class DnsDay(
     val day: String,
@@ -46,16 +49,18 @@ data class DnsDay(
     val domain: String,
     val queries: Long,
     val blocked: Long,
+    val app: String = "",
 )
 
-/** Counts lookups per (day, child, domain) between uploads. Lookups with no child aren't kept. */
+/** Counts lookups per (day, child, domain, app) between uploads. Lookups with no child aren't kept. */
 class DnsLog {
-    private val counts = linkedMapOf<Triple<String, String, String>, LongArray>()
+    private data class Key(val day: String, val child: String, val domain: String, val app: String)
+    private val counts = linkedMapOf<Key, LongArray>()
 
     @Synchronized
-    fun record(day: String, childId: String?, domain: String, blocked: Boolean) {
+    fun record(day: String, childId: String?, domain: String, blocked: Boolean, app: String? = null) {
         if (childId == null || domain.isEmpty()) return
-        val c = counts.getOrPut(Triple(day, childId, domain.lowercase().trimEnd('.'))) { LongArray(2) }
+        val c = counts.getOrPut(Key(day, childId, domain.lowercase().trimEnd('.'), app.orEmpty())) { LongArray(2) }
         c[0]++
         if (blocked) c[1]++
     }
@@ -64,14 +69,14 @@ class DnsLog {
     @Synchronized
     fun drainInto(days: List<DnsDay>, keepDays: Set<String>): List<DnsDay> {
         val totals = days.filter { it.day in keepDays }
-            .associateBy({ Triple(it.day, it.childId, it.domain) }, { longArrayOf(it.queries, it.blocked) }).toMutableMap()
+            .associateBy({ Key(it.day, it.childId, it.domain, it.app) }, { longArrayOf(it.queries, it.blocked) }).toMutableMap()
         for ((k, v) in counts) {
             val t = totals.getOrPut(k) { LongArray(2) }
             t[0] += v[0]
             t[1] += v[1]
         }
         counts.clear()
-        return totals.filterKeys { it.first in keepDays }.map { (k, v) -> DnsDay(k.first, k.second, k.third, v[0], v[1]) }
+        return totals.filterKeys { it.day in keepDays }.map { (k, v) -> DnsDay(k.day, k.child, k.domain, v[0], v[1], k.app) }
     }
 }
 

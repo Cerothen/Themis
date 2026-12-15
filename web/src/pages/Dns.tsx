@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api, unwrap, type Schemas } from '../api/client';
 import { useChildren, useMe } from '../api/hooks';
 import { ChildBadge } from '../components/ChildBadge';
+import { AppIcon } from '../components/AppIcon';
 import { CsvButton } from '../components/CsvButton';
 
 type DomainRules = Schemas['DomainRules'];
@@ -184,11 +185,15 @@ export function DomainReport() {
   const [child, setChild] = useState('');
   const [q, setQ] = useState('');
   const [blocked, setBlocked] = useState(false);
+  const [all, setAll] = useState(false);
+  const [editHidden, setEditHidden] = useState(false);
   const { data } = useQuery({
-    queryKey: ['domain-report', days, child, q, blocked],
+    queryKey: ['domain-report', days, child, q, blocked, all],
     queryFn: () =>
       unwrap(
-        api.GET('/api/v1/reports/domains', { params: { query: { days: Number(days), child: child || undefined, q: q || undefined, blocked } } }),
+        api.GET('/api/v1/reports/domains', {
+          params: { query: { days: Number(days), child: child || undefined, q: q || undefined, blocked, all } },
+        }),
       ),
   });
   const items = data?.items ?? [];
@@ -215,8 +220,13 @@ export function DomainReport() {
         />
         <TextInput placeholder="Search domains" value={q} onChange={(e) => setQ(e.currentTarget.value)} w={220} />
         <Switch label="Blocked only" checked={blocked} onChange={(e) => setBlocked(e.currentTarget.checked)} />
+        <Switch label="Show hidden" checked={all} onChange={(e) => setAll(e.currentTarget.checked)} />
+        <Button variant="default" size="xs" onClick={() => setEditHidden((v) => !v)}>
+          Hidden domains…
+        </Button>
         <CsvButton name="domains" rows={named(items)} />
       </Group>
+      {editHidden && <HiddenDomainsEditor onClose={() => setEditHidden(false)} />}
       {items.length === 0 ? (
         <Text size="sm" c="dimmed">
           Nothing yet. Turn on the DNS filter for a tablet in its device window (Network tab).
@@ -226,6 +236,7 @@ export function DomainReport() {
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Domain</Table.Th>
+              <Table.Th>App</Table.Th>
               <Table.Th>Child</Table.Th>
               <Table.Th>Lookups</Table.Th>
               <Table.Th>Blocked</Table.Th>
@@ -234,11 +245,25 @@ export function DomainReport() {
           </Table.Thead>
           <Table.Tbody>
             {items.map((d) => (
-              <Table.Tr key={d.childId + d.domain}>
+              <Table.Tr key={d.childId + d.domain + d.app}>
                 <Table.Td>
                   <Text size="sm" ff="monospace">
                     {d.domain}
                   </Text>
+                </Table.Td>
+                <Table.Td>
+                  {d.app ? (
+                    <Group gap={6} wrap="nowrap">
+                      <AppIcon pkg={d.app} label={d.appLabel} size={20} />
+                      <Text size="sm" title={d.app}>
+                        {d.appLabel || d.app}
+                      </Text>
+                    </Group>
+                  ) : (
+                    <Text size="sm" c="dimmed" title="Android 9 and older can't tell which app looked a domain up">
+                      Unknown
+                    </Text>
+                  )}
                 </Table.Td>
                 <Table.Td>
                   <ChildBadge childId={d.childId} />
@@ -259,6 +284,49 @@ export function DomainReport() {
           </Table.Tbody>
         </Table>
       )}
+    </Stack>
+  );
+}
+
+/** Patterns of domains left out of the domain report, e.g. *.gstatic.com. Admins edit; others read. */
+function HiddenDomainsEditor({ onClose }: { onClose: () => void }) {
+  const admin = useMe().data?.role === 'admin';
+  const qc = useQueryClient();
+  const [patterns, setPatterns] = useState<string[] | null>(null);
+  useEffect(() => {
+    unwrap(api.GET('/api/v1/reports/domains/hidden'))
+      .then((h) => setPatterns(h.patterns ?? []))
+      .catch(fail);
+  }, []);
+  if (!patterns) return null;
+  async function save() {
+    try {
+      const out = await unwrap(api.PUT('/api/v1/reports/domains/hidden', { body: { patterns: patterns! } }));
+      setPatterns(out.patterns ?? []);
+      await qc.invalidateQueries({ queryKey: ['domain-report'] });
+      notifications.show({ message: 'Hidden domains saved' });
+      onClose();
+    } catch (e) {
+      fail(e);
+    }
+  }
+  return (
+    <Stack gap="xs">
+      <TagsInput
+        label="Hidden domains"
+        description="Left out of this report only; lookups are still counted and filtered. * matches anything, and *.example.com also covers example.com. Press Enter after each one."
+        placeholder="*.gstatic.com"
+        value={patterns}
+        onChange={setPatterns}
+        disabled={!admin}
+        clearable
+      />
+      <Group>
+        {admin && <Button onClick={save}>Save</Button>}
+        <Button variant="default" onClick={onClose}>
+          Close
+        </Button>
+      </Group>
     </Stack>
   );
 }

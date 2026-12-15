@@ -1546,10 +1546,31 @@ export interface paths {
         };
         /**
          * Domains children's tablets looked up
-         * @description From tablets with the DNS filter on. Kept 30 days.
+         * @description From tablets with the DNS filter on, one row per domain and app (the app is known on Android 10 and later). Domains matching a hidden pattern are left out unless all is set. Kept 30 days.
          */
         get: operations["domain-report"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/domains/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Domain patterns left out of the domain report */
+        get: operations["get-hidden-domains"];
+        /**
+         * Replace the domain patterns left out of the domain report
+         * @description Only hides rows in the report: lookups are still counted and filtered. `*` matches any characters; `*.example.com` also covers example.com. Patterns are lower-cased; a pattern of only `*` is dropped.
+         */
+        put: operations["set-hidden-domains"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2358,6 +2379,8 @@ export interface components {
             items: components["schemas"]["Command"][] | null;
         };
         DNSDay: {
+            /** @description Package name of the app that looked it up; empty when the device could not tell (before Android 10) */
+            app?: string;
             /** Format: int64 */
             blocked: number;
             child_id: string;
@@ -2656,6 +2679,10 @@ export interface components {
             blocked: string[] | null;
         };
         DomainTotal: {
+            /** @description Package name of the app that looked it up; empty when unknown */
+            app: string;
+            /** @description The app's name as last reported by a device, or empty */
+            appLabel: string;
             /** Format: int64 */
             blocked: number;
             childId: string;
@@ -2963,6 +2990,16 @@ export interface components {
             displayName?: string;
             /** @enum {string} */
             role?: "admin" | "approver" | "viewer" | "none";
+        };
+        HiddenDomains: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/HiddenDomains.json
+             */
+            readonly $schema?: string;
+            /** @description Domains to leave out of the report. * matches anything; *.example.com also covers example.com. */
+            patterns: string[] | null;
         };
         Info: {
             /**
@@ -7399,6 +7436,8 @@ export interface operations {
                 q?: string;
                 /** @description Only domains with blocked lookups */
                 blocked?: boolean;
+                /** @description Include domains matching a hidden pattern */
+                all?: boolean;
                 days?: number;
                 limit?: number;
             };
@@ -7415,6 +7454,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Domain-reportResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-hidden-domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenDomains"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-hidden-domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HiddenDomains"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenDomains"];
                 };
             };
             /** @description Error */

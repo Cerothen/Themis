@@ -120,11 +120,12 @@ func (s *Server) registerDNS(a huma.API) {
 		})
 
 	huma.Register(a, secured(huma.Operation{OperationID: "domain-report", Method: http.MethodGet, Path: "/api/v1/reports/domains",
-		Summary: "Domains children's tablets looked up", Description: "From tablets with the DNS filter on. Kept 30 days.", Tags: []string{"Reports"}}, auth.RoleViewer),
+		Summary: "Domains children's tablets looked up", Description: "From tablets with the DNS filter on, one row per domain and app (the app is known on Android 10 and later). Domains matching a hidden pattern are left out unless all is set. Kept 30 days.", Tags: []string{"Reports"}}, auth.RoleViewer),
 		func(ctx context.Context, in *struct {
 			Child   string `query:"child"`
 			Q       string `query:"q" doc:"Only domains containing this text"`
 			Blocked bool   `query:"blocked" doc:"Only domains with blocked lookups"`
+			All     bool   `query:"all" doc:"Include domains matching a hidden pattern"`
 			Days    int    `query:"days" minimum:"1" maximum:"30" default:"7"`
 			Limit   int    `query:"limit" minimum:"1" maximum:"1000" default:"300"`
 		}) (*struct {
@@ -139,7 +140,8 @@ func (s *Server) registerDNS(a huma.API) {
 			if err != nil {
 				return nil, err
 			}
-			list, err := r.Domains(ctx, kids, time.Now().AddDate(0, 0, -in.Days).Format("2006-01-02"), in.Q, in.Blocked, in.Limit)
+			list, err := r.Domains(ctx, kids, rules.DomainQuery{From: time.Now().AddDate(0, 0, -in.Days).Format("2006-01-02"), Q: in.Q,
+				BlockedOnly: in.Blocked, ShowHidden: in.All, Limit: in.Limit})
 			if err != nil {
 				return nil, err
 			}
@@ -150,5 +152,36 @@ func (s *Server) registerDNS(a huma.API) {
 			}{}
 			out.Body.Items = list
 			return out, nil
+		})
+
+	huma.Register(a, secured(huma.Operation{OperationID: "get-hidden-domains", Method: http.MethodGet, Path: "/api/v1/reports/domains/hidden",
+		Summary: "Domain patterns left out of the domain report", Tags: []string{"Reports"}}, auth.RoleViewer),
+		func(ctx context.Context, _ *struct{}) (*struct{ Body rules.HiddenDomains }, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			h, err := r.HiddenDomainPatterns(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body rules.HiddenDomains }{Body: *h}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "set-hidden-domains", Method: http.MethodPut, Path: "/api/v1/reports/domains/hidden",
+		Summary:     "Replace the domain patterns left out of the domain report",
+		Description: "Only hides rows in the report: lookups are still counted and filtered. `*` matches any characters; `*.example.com` also covers example.com. Patterns are lower-cased; a pattern of only `*` is dropped.",
+		Tags:        []string{"Reports"}}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct{ Body rules.HiddenDomains }) (*struct{ Body rules.HiddenDomains }, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if err := r.SetHiddenDomainPatterns(ctx, in.Body); err != nil {
+				return nil, err
+			}
+			s.audit(ctx, "domains.hidden.set", "")
+			h, err := r.HiddenDomainPatterns(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body rules.HiddenDomains }{Body: *h}, nil
 		})
 }

@@ -82,4 +82,28 @@ func TestDNSFilter(t *testing.T) {
 	if items := rep["items"].([]any); len(items) != 1 || items[0].(map[string]any)["domain"] != "chat.example" {
 		t.Fatalf("blocked report: %v", rep)
 	}
+
+	// Lookups per app, and hidden patterns with wildcards.
+	dns = []map[string]any{
+		{"day": day, "child_id": kidID, "domain": "fonts.gstatic.com", "queries": 20, "blocked": 0, "app": "org.example.browser"},
+		{"day": day, "child_id": kidID, "domain": "gstatic.com", "queries": 2, "blocked": 0, "app": "org.example.browser"},
+		{"day": day, "child_id": kidID, "domain": "wiki.example", "queries": 5, "blocked": 0, "app": "org.example.browser"},
+	}
+	do(t, dev, "POST", srv.URL+"/api/device/v1/events", map[string]any{"ledger": []any{}, "dns": dns}, bearer)
+	_, rep = do(t, admin, "GET", url+"/reports/domains?q=wiki", nil, nil)
+	if items := rep["items"].([]any); len(items) != 2 || items[0].(map[string]any)["app"] != "" || items[1].(map[string]any)["app"] != "org.example.browser" {
+		t.Fatalf("per-app report: %v", rep)
+	}
+	code, h := do(t, admin, "PUT", url+"/reports/domains/hidden", map[string]any{"patterns": []string{" *.GStatic.com ", "*", "https://ads.example/x"}}, nil)
+	if code != 200 || fmt.Sprint(h["patterns"]) != "[*.gstatic.com ads.example]" {
+		t.Fatalf("hidden: %d %v", code, h)
+	}
+	_, rep = do(t, admin, "GET", url+"/reports/domains?q=gstatic", nil, nil)
+	if items := rep["items"].([]any); len(items) != 0 {
+		t.Fatalf("hidden report: %v", rep)
+	}
+	_, rep = do(t, admin, "GET", url+"/reports/domains?q=gstatic&all=true", nil, nil)
+	if items := rep["items"].([]any); len(items) != 2 {
+		t.Fatalf("show hidden: %v", rep)
+	}
 }

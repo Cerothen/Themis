@@ -814,6 +814,25 @@ features:
       notes: Network extension DNS proxy
     verify: true
 
+  - id: connectivity.dns_app
+    category: connectivity
+    name: Which app looked up each domain (domain report)
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 29
+          api: ConnectivityManager.getConnectionOwnerUid on each DNS query reaching the filter VPN
+          notes: The system resolver sends each lookup from a socket owned by the asking app. Lookups answered from the resolver's cache are not seen again. Android 9 and older show "Unknown".
+    ios:
+      support: none
+      notes: Not planned
+    windows:
+      support: full
+      notes: ETW DNS client events carry the process id
+    macos:
+      support: full
+      notes: NEDNSProxyProvider flows carry the source app's audit token
+    verify: true
   - id: connectivity.wireguard
     category: connectivity
     name: WireGuard tunnel pushed from the server

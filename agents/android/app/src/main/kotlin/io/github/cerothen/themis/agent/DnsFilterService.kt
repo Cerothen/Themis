@@ -14,6 +14,8 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import android.system.OsConstants
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.time.LocalDate
 import java.util.concurrent.Executors
@@ -89,22 +91,43 @@ class DnsFilterService : VpnService() {
             if (n <= 0) continue
             val q = DnsPacket.parse(buf, n) ?: continue
             pool.execute {
-                val reply = runCatching { answer(q.payload) }.getOrNull() ?: return@execute
+                val reply = runCatching { answer(q.payload, owner(q)) }.getOrNull() ?: return@execute
                 runCatching { synchronized(output) { output.write(DnsPacket.reply(q, reply)) } }
             }
         }
     }
 
     /** The reply for one DNS query: refused here when blocked, otherwise from the network's DNS. */
-    private fun answer(query: ByteArray): ByteArray? {
+    private fun answer(query: ByteArray, owner: String?): ByteArray? {
         val q = DnsMessage.question(query) ?: return forward(query)
         val app = AgentApp.from(this)
         val policy = app.enforcer.policy()
         val child = policy?.child
         val blocked = policy != null && !policy.paused && filter(policy.bundle, child).blocks(q.name)
-        app.dnsLog.record(LocalDate.now().toString(), child?.id, q.name, blocked)
+        app.dnsLog.record(LocalDate.now().toString(), child?.id, q.name, blocked, owner)
         return if (blocked) DnsMessage.blockedReply(query, q) else forward(query)
     }
+
+    /**
+     * The app that asked, on Android 10 and later. The system resolver sends each lookup from a
+     * socket owned by the app it resolves for, so the owner of the query's UDP socket is that app.
+     * Null when Android can't say (older versions, or the socket already closed).
+     */
+    private fun owner(q: DnsPacket.Query): String? {
+        if (Build.VERSION.SDK_INT < 29) return null
+        return runCatching {
+            val cm = getSystemService(ConnectivityManager::class.java)
+            val uid = cm.getConnectionOwnerUid(
+                OsConstants.IPPROTO_UDP,
+                InetSocketAddress(InetAddress.getByAddress(q.src), q.srcPort),
+                InetSocketAddress(InetAddress.getByAddress(q.dst), q.dstPort),
+            )
+            if (uid < 0) return null
+            owners.getOrPut(uid) { packageManager.getPackagesForUid(uid)?.minOrNull() ?: packageManager.getNameForUid(uid) ?: "uid:$uid" }
+        }.getOrNull()
+    }
+
+    private val owners = java.util.concurrent.ConcurrentHashMap<Int, String>()
 
     private fun filter(bundle: io.github.cerothen.themis.domain.RulesBundle, child: io.github.cerothen.themis.domain.ChildRules?): DomainFilter {
         val c = cached

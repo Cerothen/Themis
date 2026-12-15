@@ -78,7 +78,8 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | Entity | Key fields | Notes |
 | --- | --- | --- |
 | `usage_daily` | device_id (cascade), child_id (cascade), day (tablet's local date), package_name, seconds | PK (device_id, child_id, day, package_name). The tablet sums foreground time per app from its enforcement ticks and re-sends absolute totals for the last 3 days with each upload; the server keeps the larger value. Pruned after 30 days |
-| `dns_daily` | device_id (cascade), child_id (cascade), day, domain, queries, blocked | PK (device, child, day, domain); absolute totals from the DNS filter, only ever raised. Pruned after 30 days |
+| `dns_daily` | device_id (cascade), child_id (cascade), day, domain, app, queries, blocked | PK (device, child, day, domain, app); `app` is the asking app's package name, '' when unknown (Android 9 and older). Absolute totals from the DNS filter, only ever raised. Pruned after 30 days |
+| `dns_hidden` | pattern (PK) | Domain patterns left out of the domain report only (`*` wildcard; `*.x` also matches x) |
 | `web_visit` | id, child_id (cascade), device_id (set null), device_seq, url (as the address bar shows it, without scheme), host, browser (package), visited_at | UNIQUE (device_id, device_seq). Recorded by the accessibility service when a supported browser's address bar changes, not while the child is typing in it; the same page again only after 30 minutes. Pruned after 30 days |
 | `screenshot` | id, device_id (cascade), command_id (→ device_command, set null), requested_by (→ guardian, set null), taken_at, content_type, size | Image in `media/screenshots/<id>`; rows and files older than 30 days are pruned hourly |
 | `question_attempt` | id, child_id, device_id, type, grade, strand, seed, correct, skipped, duration_ms, at | Seed lets a disputed question be replayed exactly |
