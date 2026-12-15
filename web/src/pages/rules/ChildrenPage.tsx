@@ -1,14 +1,13 @@
+import { notifications } from '@mantine/notifications';
 import { AppLimitsEditor } from './AppLimitsEditor';
 import { ChoresEditor } from './ChoresEditor';
 import { DomainRulesEditor } from '../Dns';
 import {
-  ActionIcon,
   Button,
   ColorInput,
-  Drawer,
+  Divider,
   FileButton,
   Group,
-  Menu,
   Modal,
   NumberInput,
   PasswordInput,
@@ -19,7 +18,7 @@ import {
   TextInput,
 } from '@mantine/core';
 import { autoColor, ChildAvatar, COLOR_SWATCHES, NameDot, colorOf } from '../../components/ChildBadge';
-import { IconDots, IconPlus } from '@tabler/icons-react';
+import { IconPlus } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api, unwrap, type Schemas } from '../../api/client';
@@ -36,7 +35,7 @@ function useChildrenItem(id: string) {
   return useChildren().data?.items?.find((c) => c.id === id);
 }
 
-function ChildForm({ child, onDone }: { child: Child | 'new' | null; onDone: () => void }) {
+function ChildForm({ child, onDone, inline }: { child: Child | 'new' | null; onDone: () => void; inline?: boolean }) {
   const qc = useQueryClient();
   const live = useChildrenItem(child && child !== 'new' ? child.id : '');
   const [name, setName] = useState('');
@@ -86,69 +85,68 @@ function ChildForm({ child, onDone }: { child: Child | 'new' | null; onDone: () 
         );
       }
       await qc.invalidateQueries({ queryKey: ['children'] });
+      if (inline) notifications.show({ color: 'green', message: `Saved ${saved.name}` });
       onDone();
     } catch (e) {
       fail(e);
     }
   }
 
+  const form = (
+    <Stack>
+      {child && child !== 'new' && <AvatarPicker child={live ?? child} />}
+      <TextInput label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} data-autofocus />
+      <Select
+        label="Grade"
+        description="Sets the level of the earning questions"
+        data={GRADES}
+        value={grade}
+        onChange={(v) => setGrade(v ?? '')}
+        allowDeselect={false}
+      />
+      <ColorInput
+        label="Colour"
+        description="Shown as a dot next to their name. Empty picks one automatically."
+        format="hex"
+        swatches={COLOR_SWATCHES}
+        swatchesPerRow={8}
+        placeholder={child && child !== 'new' ? autoColor(child.id) : 'Automatic'}
+        value={color}
+        onChange={setColor}
+      />
+      <NumberInput label="Birth year (optional)" min={1990} max={2100} value={birthYear} onChange={(v) => setBirthYear(v === '' ? '' : Number(v))} />
+      <Select
+        label="On shared tablets, enters"
+        description="Used when a tablet asks who is using it"
+        allowDeselect={false}
+        value={credKind}
+        onChange={(v) => setCredKind(v ?? 'none')}
+        data={[
+          { value: 'none', label: 'Nothing, just taps their name' },
+          { value: 'pin', label: 'A PIN' },
+          { value: 'password', label: 'A password' },
+        ]}
+      />
+      {credKind !== 'none' && (
+        <PasswordInput
+          label={credKind === 'pin' ? 'PIN (4 to 12 digits)' : 'Password'}
+          placeholder={credKind === prevKind ? 'Leave empty to keep the current one' : ''}
+          value={secret}
+          onChange={(e) => setSecret(e.currentTarget.value)}
+          inputMode={credKind === 'pin' ? 'numeric' : undefined}
+        />
+      )}
+      <Group justify="flex-end">
+        <Button onClick={save} disabled={!name.trim() || (credKind !== 'none' && credKind !== prevKind && !secret)}>
+          Save
+        </Button>
+      </Group>
+    </Stack>
+  );
+  if (inline) return form;
   return (
     <Modal opened={child != null} onClose={onDone} title={child === 'new' ? 'Add a child' : 'Edit child'}>
-      <Stack>
-        {child && child !== 'new' && <AvatarPicker child={live ?? child} />}
-        <TextInput label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} data-autofocus />
-        <Select
-          label="Grade"
-          description="Sets the level of the earning questions"
-          data={GRADES}
-          value={grade}
-          onChange={(v) => setGrade(v ?? '')}
-          allowDeselect={false}
-        />
-        <ColorInput
-          label="Colour"
-          description="Shown as a dot next to their name. Empty picks one automatically."
-          format="hex"
-          swatches={COLOR_SWATCHES}
-          swatchesPerRow={8}
-          placeholder={child && child !== 'new' ? autoColor(child.id) : 'Automatic'}
-          value={color}
-          onChange={setColor}
-        />
-        <NumberInput
-          label="Birth year (optional)"
-          min={1990}
-          max={2100}
-          value={birthYear}
-          onChange={(v) => setBirthYear(v === '' ? '' : Number(v))}
-        />
-        <Select
-          label="On shared tablets, enters"
-          description="Used when a tablet asks who is using it"
-          allowDeselect={false}
-          value={credKind}
-          onChange={(v) => setCredKind(v ?? 'none')}
-          data={[
-            { value: 'none', label: 'Nothing, just taps their name' },
-            { value: 'pin', label: 'A PIN' },
-            { value: 'password', label: 'A password' },
-          ]}
-        />
-        {credKind !== 'none' && (
-          <PasswordInput
-            label={credKind === 'pin' ? 'PIN (4 to 12 digits)' : 'Password'}
-            placeholder={credKind === prevKind ? 'Leave empty to keep the current one' : ''}
-            value={secret}
-            onChange={(e) => setSecret(e.currentTarget.value)}
-            inputMode={credKind === 'pin' ? 'numeric' : undefined}
-          />
-        )}
-        <Group justify="flex-end">
-          <Button onClick={save} disabled={!name.trim() || (credKind !== 'none' && credKind !== prevKind && !secret)}>
-            Save
-          </Button>
-        </Group>
-      </Stack>
+      {form}
     </Modal>
   );
 }
@@ -234,10 +232,12 @@ function ChildPackages({ child, list }: { child: Child; list: 'always-allowed' |
   );
 }
 
-function ChildRules({ child }: { child: Child }) {
+function ChildManage({ child, onRemove }: { child: Child; onRemove: () => void }) {
+  const live = useChildrenItem(child.id) ?? child;
   return (
-    <Tabs defaultValue="schedules">
+    <Tabs defaultValue="schedules" keepMounted={false}>
       <Tabs.List mb="md">
+        <Tabs.Tab value="profile">Profile</Tabs.Tab>
         <Tabs.Tab value="schedules">Schedules</Tabs.Tab>
         <Tabs.Tab value="allowed">Always allowed</Tabs.Tab>
         <Tabs.Tab value="blocked">Always blocked</Tabs.Tab>
@@ -246,6 +246,20 @@ function ChildRules({ child }: { child: Child }) {
         <Tabs.Tab value="earning">Earning</Tabs.Tab>
         <Tabs.Tab value="chores">Chores</Tabs.Tab>
       </Tabs.List>
+      <Tabs.Panel value="profile">
+        <Stack>
+          <ChildForm child={live} onDone={() => {}} inline />
+          <Divider label="Remove" labelPosition="left" color="red" />
+          <Group justify="space-between">
+            <Text size="sm" c="dimmed">
+              Deletes {live.name}'s schedules, rules and time history. Tablets assigned to them go back to asking who is using them.
+            </Text>
+            <Button color="red" variant="light" onClick={onRemove}>
+              Remove {live.name}
+            </Button>
+          </Group>
+        </Stack>
+      </Tabs.Panel>
       <Tabs.Panel value="chores">
         <ChoresEditor childId={child.id} childName={child.name} />
       </Tabs.Panel>
@@ -271,17 +285,18 @@ function ChildRules({ child }: { child: Child }) {
   );
 }
 
-/** Children with their schedules, always-allowed and always-blocked apps. */
+/** Children, each with a Manage popup for their profile, rules and removal. */
 export function ChildrenPage() {
   const qc = useQueryClient();
   const { data } = useChildren();
-  const [editing, setEditing] = useState<Child | 'new' | null>(null);
+  const [adding, setAdding] = useState(false);
   const [rulesFor, setRulesFor] = useState<Child | null>(null);
 
   async function remove(c: Child) {
     if (!confirm(`Remove ${c.name}? Their schedules and time history are deleted too.`)) return;
     try {
       await unwrap(api.DELETE('/api/v1/children/{id}', { params: { path: { id: c.id } } }));
+      setRulesFor(null);
       await qc.invalidateQueries({ queryKey: ['children'] });
     } catch (e) {
       fail(e);
@@ -309,43 +324,24 @@ export function ChildrenPage() {
           {
             key: 'actions',
             header: '',
-            width: 200,
+            width: 120,
             render: (c) => (
-              <Group gap={4} justify="flex-end" wrap="nowrap">
+              <Group justify="flex-end" wrap="nowrap">
                 <Button size="xs" variant="light" onClick={() => setRulesFor(c)}>
-                  Schedules
+                  Manage
                 </Button>
-                <Menu position="bottom-end">
-                  <Menu.Target>
-                    <ActionIcon variant="subtle" aria-label="Actions">
-                      <IconDots size={18} />
-                    </ActionIcon>
-                  </Menu.Target>
-                  <Menu.Dropdown>
-                    <Menu.Item onClick={() => setEditing(c)}>Edit</Menu.Item>
-                    <Menu.Item color="red" onClick={() => remove(c)}>
-                      Remove
-                    </Menu.Item>
-                  </Menu.Dropdown>
-                </Menu>
               </Group>
             ),
           },
         ]}
       />
-      <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')} w="fit-content">
+      <Button leftSection={<IconPlus size={16} />} onClick={() => setAdding(true)} w="fit-content">
         Add a child
       </Button>
-      <ChildForm child={editing} onDone={() => setEditing(null)} />
-      <Drawer
-        opened={rulesFor != null}
-        onClose={() => setRulesFor(null)}
-        position="right"
-        size="xl"
-        title={rulesFor ? `Rules for ${rulesFor.name}` : ''}
-      >
-        {rulesFor && <ChildRules child={rulesFor} />}
-      </Drawer>
+      <ChildForm child={adding ? 'new' : null} onDone={() => setAdding(false)} />
+      <Modal opened={rulesFor != null} onClose={() => setRulesFor(null)} size="xl" title={rulesFor ? `Manage ${rulesFor.name}` : ''}>
+        {rulesFor && <ChildManage child={rulesFor} onRemove={() => remove(rulesFor)} />}
+      </Modal>
     </Stack>
   );
 }

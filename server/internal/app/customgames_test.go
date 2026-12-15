@@ -113,6 +113,30 @@ func TestCustomGames(t *testing.T) {
 		t.Fatalf("same version, other bytes: %d", code)
 	}
 
+	// Custom games appear on the grades page, marked custom, supported only in their package's grades.
+	_, gg := do(t, admin, "GET", srv.URL+"/api/v1/game-grades", nil, nil)
+	var g3, g5 map[string]any
+	for _, c := range gg["items"].([]any) {
+		c := c.(map[string]any)
+		if c["type"] == "custom:pirate-fractions" && c["grade"] == "3" {
+			g3 = c
+		}
+		if c["type"] == "custom:pirate-fractions" && c["grade"] == "5" {
+			g5 = c
+		}
+	}
+	if g3 == nil || g3["source"] != "custom" || g3["label"] != "Pirate Fractions" || g3["supported"] != true || g5["supported"] != false {
+		t.Fatalf("custom grade cells: %v %v", g3, g5)
+	}
+	if code, out := do(t, admin, "PUT", srv.URL+"/api/v1/game-grades", map[string]any{"items": []any{
+		map[string]any{"type": "custom:pirate-fractions", "grade": "3", "enabled": true, "weight": 4, "levelShift": 0}}}, nil); code != 200 {
+		t.Fatalf("set custom cell: %d %v", code, out)
+	}
+	if code, _ := do(t, admin, "PUT", srv.URL+"/api/v1/game-grades", map[string]any{"items": []any{
+		map[string]any{"type": "custom:nope", "grade": "3", "enabled": false, "weight": 1, "levelShift": 0}}}, nil); code != 422 {
+		t.Fatalf("unknown custom game: %d", code)
+	}
+
 	_, kid := do(t, admin, "POST", srv.URL+"/api/v1/children", map[string]any{"name": "Ada"}, nil)
 	kidID := kid["id"].(string)
 	if code, out := do(t, admin, "PUT", srv.URL+"/api/v1/children/"+kidID+"/custom-games", map[string]any{"items": []any{

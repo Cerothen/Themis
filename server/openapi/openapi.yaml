@@ -2227,14 +2227,28 @@ components:
             - "7"
             - "8"
           type: string
+        label:
+          description: "Custom games: the name from the newest package"
+          type: string
         levelShift:
           description: Play at this many grades below (-) or above (+); clamped to JK and 8
           format: int64
           maximum: 2
           minimum: -2
           type: integer
+        source:
+          description: Built into the app, or an uploaded custom game
+          enum:
+            - builtin
+            - custom
+          readOnly: true
+          type: string
+        supported:
+          description: False for grades a custom game's package does not support; those cells are never played
+          readOnly: true
+          type: boolean
         type:
-          description: Question type, as in Earning.questionTypes
+          description: "Question type, as in Earning.questionTypes, or custom: + a custom game's id"
           type: string
         weight:
           description: Multiplies the child's weight for this game

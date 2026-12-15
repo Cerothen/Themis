@@ -105,11 +105,27 @@ export function GradesPage() {
     return { ...m, ...edits };
   }, [data, edits]);
   const changed = Object.keys(edits).length;
+  const rows = useMemo(() => {
+    const builtIn = TYPES.map((t) => ({ type: t.type as string, label: t.label, hint: t.hint, custom: false }));
+    const custom: typeof builtIn = [];
+    for (const c of data?.items ?? []) {
+      if (c.source === 'custom' && !custom.some((r) => r.type === c.type)) {
+        custom.push({
+          type: c.type,
+          label: c.label || c.type.replace(/^custom:/, ''),
+          hint: 'An uploaded custom game (Children › Custom games)',
+          custom: true,
+        });
+      }
+    }
+    return [...builtIn, ...custom];
+  }, [data]);
 
   async function save() {
     setBusy(true);
     try {
-      await unwrap(api.PUT('/api/v1/game-grades', { body: { items: Object.values(edits) } }));
+      const items = Object.values(edits).map(({ type, grade, enabled, weight, levelShift }) => ({ type, grade, enabled, weight, levelShift }));
+      await unwrap(api.PUT('/api/v1/game-grades', { body: { items } }));
       await qc.invalidateQueries({ queryKey: ['game-grades'] });
       notifications.show({ color: 'green', message: 'Saved. Tablets get it at their next sync.' });
     } catch (e) {
@@ -123,7 +139,7 @@ export function GradesPage() {
     const next = { ...edits };
     for (const g of GRADES) {
       const c = cells[`${type}/${g}`];
-      if (c) next[key(c)] = { ...c, enabled: on };
+      if (c && c.supported !== false) next[key(c)] = { ...c, enabled: on };
     }
     setEdits(next);
   }
@@ -148,12 +164,17 @@ export function GradesPage() {
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {TYPES.map((t) => (
+            {rows.map((t) => (
               <Table.Tr key={t.type}>
                 <Table.Td>
-                  <Tooltip label={t.hint} multiline w={320}>
-                    <Text size="sm">{t.label}</Text>
-                  </Tooltip>
+                  <Group gap={6} wrap="nowrap">
+                    <Tooltip label={t.hint} multiline w={320}>
+                      <Text size="sm">{t.label}</Text>
+                    </Tooltip>
+                    <Badge size="xs" variant="light" color={t.custom ? 'grape' : 'gray'}>
+                      {t.custom ? 'Custom' : 'Built-in'}
+                    </Badge>
+                  </Group>
                   {admin && (
                     <Group gap={4}>
                       <Button size="compact-xs" variant="subtle" onClick={() => setRow(t.type, true)}>
@@ -169,7 +190,16 @@ export function GradesPage() {
                   const c = cells[`${t.type}/${g}`];
                   return (
                     <Table.Td key={g} style={{ background: c && key(c) in edits ? 'var(--mantine-color-yellow-light)' : undefined }}>
-                      {c && <GradeCell cell={c} readOnly={!admin} onChange={(n) => setEdits({ ...edits, [key(n)]: n })} />}
+                      {c &&
+                        (c.supported === false ? (
+                          <Tooltip label="The game's package doesn't support this grade">
+                            <Text size="xs" c="dimmed" ta="center">
+                              —
+                            </Text>
+                          </Tooltip>
+                        ) : (
+                          <GradeCell cell={c} readOnly={!admin} onChange={(n) => setEdits({ ...edits, [key(n)]: n })} />
+                        ))}
                     </Table.Td>
                   );
                 })}

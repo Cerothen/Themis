@@ -115,6 +115,8 @@ The Themis team's direction: games become small simulations. The child sets vari
 
 Children › Grades shows every game (rows) against every grade (columns). Each cell is on or off, has a weight from 1 to 10 that multiplies the child's own weight, and has a level from −2 to +2 that plays the game as an easier or harder grade. These controls apply to every child in that grade, on top of each child's question mix. They are stored in `game_grade` (no row means on, weight 1, level 0) and served by `GET/PUT /api/v1/game-grades`. The rules bundle carries only the changed cells (`game_grades`). On the tablet, `EarningMix.weights` and `EarningMix.level` apply them.
 
+Uploaded custom games are listed below the built-in games, each with a Built-in or Custom badge. A custom game's type is `custom:` plus its package id; `source` (`builtin`/`custom`), `label` (the package name) and `supported` (false for grades the newest package doesn't list, shown as —) come with each cell. On the tablet a custom game's cell turns it off, multiplies the child's weight for it and shifts the grade it is played and checked at.
+
 ### Per-grade parameters
 
 **Cannon & Hoop** (`cannon`, `physics.cannon`, built). The hoop is placed first. A search over every (angle, power) pair then proves that some setting scores and that at most a sixth of the settings do. One proven pair is kept as `solution` for the parent console. Unit means that power n lands at n on a number line (at 45°, range = v²/g).

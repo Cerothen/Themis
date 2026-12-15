@@ -199,11 +199,17 @@ class EarningActivity : ComponentActivity() {
         val cells = app.store.rules?.gameGrades.orEmpty()
         val mix = io.github.cerothen.themis.domain.EarningMix.weights(Questions.TYPES, cfg.questionTypes, cfg.grade, cells)
         val pkgs = app.store.rules?.customGames.orEmpty().associateBy { it.gameId }
+        // Custom games follow the Grades page too ("custom:" + id): off, weight and level shift.
         val customs = child.customGames.mapNotNull { g ->
-            pkgs[g.gameId]?.takeIf { g.weight > 0 && it.supports(cfg.grade) && CustomGameFiles.ready(this, it) }?.let { it to g }
+            val type = CUSTOM_PREFIX + g.gameId
+            val cell = cells.firstOrNull { it.type == type && it.grade == cfg.grade }
+            if (cell != null && !cell.enabled) return@mapNotNull null
+            val level = io.github.cerothen.themis.domain.EarningMix.level(type, cfg.grade, cells)
+            pkgs[g.gameId]?.takeIf { g.weight > 0 && it.supports(level) && CustomGameFiles.ready(this, it) }
+                ?.let { it to g.copy(weight = g.weight * (cell?.weight ?: 1)) to level }
         }
         val builtIn = mix.values.sum()
-        val total = builtIn + customs.sumOf { it.second.weight }
+        val total = builtIn + customs.sumOf { it.first.second.weight }
         if (total <= 0) { closedReason = "No games are turned on for grade ${cfg.grade}. Ask a parent."; question = null; custom = null; return }
         typed = ""
         feedback = null
@@ -217,9 +223,9 @@ class EarningActivity : ComponentActivity() {
             speak()
             return
         }
-        val (pkg, game) = customs.first { roll -= it.second.weight; roll < 0 }
+        val (picked, level) = customs.first { roll -= it.first.second.weight; roll < 0 }
         question = null
-        custom = newRound(pkg, game, cfg.grade)
+        custom = newRound(picked.first, picked.second, level)
     }
 
     private fun newRound(pkg: CustomPackage, game: ChildCustomGame, grade: String, seedValue: Long = random.nextLong()): CustomRound {

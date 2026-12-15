@@ -2894,12 +2894,21 @@ export interface components {
             enabled: boolean;
             /** @enum {string} */
             grade: "JK" | "SK" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
+            /** @description Custom games: the name from the newest package */
+            label?: string;
             /**
              * Format: int64
              * @description Play at this many grades below (-) or above (+); clamped to JK and 8
              */
             levelShift: number;
-            /** @description Question type, as in Earning.questionTypes */
+            /**
+             * @description Built into the app, or an uploaded custom game
+             * @enum {string}
+             */
+            readonly source?: "builtin" | "custom";
+            /** @description False for grades a custom game's package does not support; those cells are never played */
+            readonly supported?: boolean;
+            /** @description Question type, as in Earning.questionTypes, or custom: + a custom game's id */
             type: string;
             /**
              * Format: int64
