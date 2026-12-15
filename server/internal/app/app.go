@@ -147,6 +147,7 @@ func (a *App) Serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	go a.housekeeping(ctx)
 	errc := make(chan error, 1)
 	go func() {
 		if a.tls != nil {
@@ -166,6 +167,25 @@ func (a *App) Serve(ctx context.Context) error {
 			return nil
 		}
 		return err
+	}
+}
+
+// housekeeping prunes data past its retention period, hourly.
+func (a *App) housekeeping(ctx context.Context) {
+	svc := &devices.Service{DB: a.DB}
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		if n, err := svc.PruneScreenshots(ctx, a.Cfg.DataDir); err != nil {
+			slog.Warn("pruning screenshots", "err", err)
+		} else if n > 0 {
+			slog.Info("pruned screenshots", "count", n)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
 	}
 }
 

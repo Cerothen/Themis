@@ -41,7 +41,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | `GET /rules?since=` | Rules bundle for the assigned children (schedules, groups, allowed apps, earning config, PIN hash); 304 when `since` is the current revision |
 | `POST /events` | Batch upload with device sequence numbers. Now: `ledger` (time entries, resend-safe). Planned: usage, web, question and audit events |
 | `POST /commands/{id}/ack` | Command result |
-| `POST /screenshots` | Upload |
+| `POST /screenshots?command=` | Upload a JPEG or PNG (max 8 MiB) answering a `screenshot` command; the guardian sees a `screenshot.created` event |
 | `POST /time-requests` | "Ask for more time" |
 | `PUT /apps` | Installed-app list (package, label, version, system, launchable); sent at check-in when it changes |
 | `GET /app/latest` | Latest APK metadata for self-update |

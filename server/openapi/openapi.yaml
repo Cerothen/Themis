@@ -1555,6 +1555,58 @@ components:
       required:
         - items
       type: object
+    Screenshot:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Screenshot.json
+          format: uri
+          readOnly: true
+          type: string
+        commandId:
+          type: string
+        contentType:
+          type: string
+        deviceId:
+          type: string
+        id:
+          type: string
+        requestedBy:
+          type: string
+        size:
+          format: int64
+          type: integer
+        takenAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - deviceId
+        - takenAt
+        - contentType
+        - size
+      type: object
+    ScreenshotListOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ScreenshotListOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/Screenshot"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     Set-child-credentialRequest:
       additionalProperties: false
       properties:
@@ -2087,6 +2139,47 @@ paths:
       security:
         - device: []
       summary: The rules bundle for this device
+      tags:
+        - Device API
+  /api/device/v1/screenshots:
+    post:
+      operationId: device-upload-screenshot
+      parameters:
+        - description: The screenshot command this answers
+          explode: false
+          in: query
+          name: command
+          schema:
+            description: The screenshot command this answers
+            type: string
+        - in: header
+          name: Content-Type
+          schema:
+            type: string
+      requestBody:
+        content:
+          image/jpeg:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Screenshot"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Upload a screenshot taken for a command
       tags:
         - Device API
   /api/v1/always-allowed:
@@ -3252,6 +3345,78 @@ paths:
       tags:
         - Schedules
       x-themis-role: admin
+  /api/v1/screenshots:
+    get:
+      description: Kept for 30 days.
+      operationId: list-screenshots
+      parameters:
+        - explode: false
+          in: query
+          name: device
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScreenshotListOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Recent screenshots, newest first
+      tags:
+        - Devices
+      x-themis-role: approver
+  /api/v1/screenshots/{id}:
+    get:
+      operationId: get-screenshot
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            image/jpeg: {}
+            image/png: {}
+          description: The image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: A screenshot image
+      tags:
+        - Devices
+      x-themis-role: approver
   /api/v1/system/capabilities:
     get:
       description: What each feature supports per control tier, Android version and iPadOS.

@@ -53,7 +53,7 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `usage_interval` | device_id, child_id, package_name, start, end | Screen-on and per-app time; rolled up nightly |
 | `usage_daily` | device_id, child_id, day, package_name, seconds | Rollup |
 | `web_visit` | device_id, child_id, url_or_domain, source (`browser`/`dns`), at | 30-day default retention |
-| `screenshot` | id, device_id, requested_by, taken_at, file_path | 30-day default retention |
+| `screenshot` | id, device_id (cascade), command_id (→ device_command, set null), requested_by (→ guardian, set null), taken_at, content_type, size | Image in `media/screenshots/<id>`; rows and files older than 30 days are pruned hourly |
 | `question_attempt` | id, child_id, device_id, type, grade, strand, seed, correct, skipped, duration_ms, at | Seed lets a disputed question be replayed exactly |
 | `audit_log` | id, actor (guardian/device), action, target, at, details_json | Overrides, PIN views, tier changes, tamper alerts |
 
