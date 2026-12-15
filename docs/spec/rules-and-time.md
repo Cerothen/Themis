@@ -66,6 +66,7 @@ Entering the device's override PIN pauses all restrictions for a chosen time (15
 - A permanent notification says the device is managed and the screen can be viewed (non-dismissible under Device Owner on Android 14+, re-posted otherwise).
 - Warnings at 10, 5 and 1 minutes remaining.
 - A clear notice whenever a screenshot is taken or live share is running.
+- Tapping the permanent notification opens "My time today": time left (or why apps are off), when the window ends or the next change, today's screen time with the top five apps, minutes earned and extra or taken by a parent, and buttons for earning, chores and asking for time. Built offline from the cached rules and ledger (`TodaySummary` in the domain module). Tablet settings and admin mode are one tap further.
 
 ## DNS filter
 

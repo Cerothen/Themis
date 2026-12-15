@@ -102,6 +102,24 @@ features:
       support: full
       notes: Screen lock and sleep notifications from the agent
 
+  - id: usage.my_time_today
+    category: usage
+    name: '"My time today" screen for the child'
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: App screen opened from the permanent notification; works offline
+    ios:
+      support: partial
+      notes: DeviceActivity report extension inside the app.
+    windows:
+      support: full
+      notes: Tray window from the per-user agent
+    macos:
+      support: full
+      notes: Menu bar window from the agent
+
   - id: usage.per_app_time
     category: usage
     name: Time in each app

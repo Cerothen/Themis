@@ -178,6 +178,9 @@ class MainActivity : ComponentActivity() {
         if (p?.occurrence?.window?.earns == true && p.child?.earning != null) {
             Button(onClick = { startActivity(EarningActivity.intent(this@MainActivity)) }) { Text("Earn more time") }
         }
+        if (p?.child != null) {
+            Button(onClick = { startActivity(TodayActivity.intent(this@MainActivity)) }) { Text("My time today") }
+        }
         if (ChoresActivity.dueToday(app, p?.childId).isNotEmpty()) {
             Button(onClick = { startActivity(ChoresActivity.intent(this@MainActivity)) }) { Text("Chores") }
         }

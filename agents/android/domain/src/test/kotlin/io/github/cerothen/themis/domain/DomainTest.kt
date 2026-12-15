@@ -176,6 +176,27 @@ class DomainTest {
     }
 
     @Test
+    fun todaySummary() {
+        val now = at(19, "10:00")
+        val occ = ScheduleEvaluator.active(child, now)!!
+        val day = now.toLocalDate().toString()
+        val es = listOf(
+            LedgerEntry(LedgerKind.EARNED, 300, occ.ref, "c1", "d1", 1, "${day}T09:00:00Z"),
+            LedgerEntry(LedgerKind.GRANTED, 600, occ.ref, "c1", "d1", 2, "${day}T09:10:00Z"),
+            LedgerEntry(LedgerKind.TAKEN, 120, occ.ref, "c1", "d1", 3, "${day}T09:20:00Z"),
+            LedgerEntry(LedgerKind.EARNED, 999, occ.ref, "c1", "d1", 4, "2020-01-01T09:00:00Z"),
+        )
+        val p = Policy(bundle, "c1", now, es, essential, usedToday = mapOf("game" to 1800L, "video" to 600L, "clock" to 30L))
+        val s = TodaySummary.of(p, es, java.time.ZoneOffset.UTC)!!
+        assertEquals(2430L, s.usedSeconds)
+        assertEquals(listOf("game" to 1800L, "video" to 600L), s.topApps)
+        assertEquals(300L, s.earnedSeconds)
+        assertEquals(480L, s.bonusSeconds)
+        assertEquals(occ.endsAt, s.windowEnds)
+        assertEquals(null, TodaySummary.of(Policy(bundle, null, now, es, essential), es, java.time.ZoneOffset.UTC))
+    }
+
+    @Test
     fun settingsGuard() {
         assertEquals(true, SettingsGuard.watches("com.android.settings", paused = false, hasRules = true))
         assertEquals(false, SettingsGuard.watches("com.android.settings", paused = true, hasRules = true))

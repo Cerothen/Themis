@@ -362,7 +362,7 @@ class AgentService : Service() {
     // --- Notifications ----------------------------------------------------------------------
 
     private fun notice(policy: Policy?): Notification {
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, 0, TodayActivity.intent(this), PendingIntent.FLAG_IMMUTABLE)
         val paused = System.currentTimeMillis() < app.store.pausedUntil
         val who = app.enforcer.childId()?.let { id -> app.store.rules?.child(id)?.name }
         val detail = when {
