@@ -43,12 +43,12 @@ themis/
     src/tree/           settings tree definition and renderer
     src/pages/          special pages (dashboard, wizards, live view)
     src/api/            generated client
-  android/              Gradle project
-    app/                Android app (UI, services, DPC receiver)
-    domain/             plain Kotlin: rules engine, time pools, questions (no android.* imports)
-    data/               cache, sync, API client
-  desktop/              Windows and macOS agent in Go (planned, see platforms.md)
-  ios/                  iOS app (planned)
+  agents/               one folder per device agent
+    android/            Gradle project
+      app/              Android app (UI, services, DPC receiver)
+      domain/           plain Kotlin: rules engine, time pools, questions (no android.* imports)
+    desktop/            Windows and macOS agent in Go (planned, see platforms.md)
+    ios/                iOS app (planned)
   deploy/
     docker/             Dockerfile, compose example
     systemd/            themis.service (hardened)

@@ -30,12 +30,12 @@ Time spent answering never draws from any pool.
 | Spelling | Graded word lists per grade (curated content), audio prompt via Android text-to-speech |
 | Word search | Grid built from the grade's word list |
 
-Grade bands follow the strands of the Ontario Mathematics curriculum (2020) and Language curriculum (2023). The mapping from grade to ranges lives in a data file in `android/domain/`, not in code, so it can be tuned.
+Grade bands follow the strands of the Ontario Mathematics curriculum (2020) and Language curriculum (2023). The mapping from grade to ranges lives in a data file in `agents/android/domain/`, not in code, so it can be tuned.
 
 ## Generation
 
 - Each question comes from `(type, grade, seed)`, so the same inputs always produce the same question. The seed is stored with the attempt so a disputed question can be replayed exactly in the console (`GET /api/v1/questions/preview`).
-- The generator is plain Kotlin in `android/domain/questions` with no Android imports, so it can move to Kotlin Multiplatform for an iPad app.
+- The generator is plain Kotlin in `agents/android/domain/questions` with no Android imports, so it can move to Kotlin Multiplatform for an iPad app.
 
 ## Anti-gaming
 

@@ -47,5 +47,5 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Domain tests
-        working-directory: android
+        working-directory: agents/android
         run: ./gradlew :domain:test --console=plain

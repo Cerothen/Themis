@@ -16,8 +16,8 @@ node_modules/
 
 # Android
 .gradle/
-/android/**/build/
-/android/local.properties
+/agents/android/**/build/
+/agents/android/local.properties
 *.apk
 *.aab
 *.keystore

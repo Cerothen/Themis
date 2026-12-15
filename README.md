@@ -8,7 +8,7 @@ Themis has three parts that live in this repository:
 | --- | --- | --- |
 | `server/` | Controller: API, WebSocket hub, auth, data storage | Go |
 | `web/` | Admin console: responsive React PWA | React, TypeScript, Mantine |
-| `android/` | Device agent installed on each tablet | Kotlin |
+| `agents/android/` | Device agent installed on each tablet | Kotlin |
 
 Shared, machine-readable definitions (such as the device capability matrix) live in `shared/`, and the design spec lives in `docs/spec/`.
 
