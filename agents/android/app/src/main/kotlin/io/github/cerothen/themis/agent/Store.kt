@@ -79,6 +79,14 @@ class Store(private val context: Context) {
     var lastOccurrence: String?
         get() = prefs.getString("lastOcc", null)
         set(v) = prefs.edit { putString("lastOcc", v) }
+    /** Banked time the child chose to use in a window: "child|ref|seconds". */
+    var bankChoice: String?
+        get() = prefs.getString("bankChoice", null)
+        set(v) = prefs.edit { putString("bankChoice", v) }
+    /** The window ("child|ref") the bank question was last shown for, so it is asked once. */
+    var bankAsked: String?
+        get() = prefs.getString("bankAsked", null)
+        set(v) = prefs.edit { putString("bankAsked", v) }
     var nextSeq: Long
         get() = prefs.getLong("seq", 1)
         set(v) = prefs.edit { putLong("seq", v) }

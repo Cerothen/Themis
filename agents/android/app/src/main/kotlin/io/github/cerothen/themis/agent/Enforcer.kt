@@ -301,13 +301,27 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             val today = policy.now.toLocalDate()
             val ended = io.github.cerothen.themis.domain.ScheduleEvaluator.occurrences(child, today.minusDays(2), today).firstOrNull { it.ref == last[1] }
             if (ended != null && !TimeAccount.bankedAlready(ended, child.id, mine)) {
-                val s = TimeAccount.toBankAtEnd(ended, child.earning, mine)
+                val earned = TimeAccount.toBankAtEnd(ended, child.earning, mine)
+                val s = earned + TimeAccount.unusedDraw(ended, mine, earned)
                 if (s > 0) { recordOne(LedgerKind.BANKED, s, ended.ref, child.id); changed = true }
             }
         }
         store.lastOccurrence = cur?.let { "${child.id}|${it.ref}" }
-        val spend = TimeAccount.bankToSpend(cur, child.id, store.ledger.filter { it.childId == child.id })
+        val spend = TimeAccount.bankToSpend(cur, child.id, store.ledger.filter { it.childId == child.id }, bankAllowance(child.id, cur?.ref))
         if (spend > 0) { recordOne(LedgerKind.BANK_SPENT, spend, cur!!.ref, child.id); changed = true }
         return changed
+    }
+
+    /** Seconds of banked time the child chose to use in window [ref]. */
+    fun bankAllowance(child: String, ref: String?): Long {
+        val p = store.bankChoice?.split('|') ?: return 0
+        return if (ref != null && p.size == 3 && p[0] == child && p[1] == ref) p[2].toLongOrNull() ?: 0 else 0
+    }
+
+    /** The child chooses to use [seconds] more banked time in window [ref]. */
+    @Synchronized
+    fun chooseBank(child: String, ref: String, seconds: Long) {
+        store.bankChoice = "$child|$ref|${bankAllowance(child, ref) + seconds}"
+        store.bankAsked = "$child|$ref"
     }
 }

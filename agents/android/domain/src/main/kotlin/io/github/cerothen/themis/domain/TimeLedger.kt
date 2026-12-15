@@ -84,14 +84,33 @@ object TimeAccount {
     /** [childId]'s bank balance in seconds, from a ledger that may hold several children. */
     fun bankOf(childId: String, entries: Iterable<LedgerEntry>): Long = bank(entries.filter { it.childId == childId })
 
+    /** Whether [occ] can draw on the bank: a flexible window with the bank option. */
+    fun usesBank(occ: Occurrence?): Boolean = occ != null && occ.window.allowBank && occ.window.mode == Mode.FLEXIBLE
+
     /**
-     * Seconds to move from the bank into [occ] now: when a flexible window that allows the bank
-     * has run out, up to [chunk] at a time, so the bank is spent only as the child keeps playing.
+     * Seconds to draw from the bank into [occ] now. The child chose to use up to [allowance]
+     * seconds of banked time in this window; it is drawn [chunk] at a time only once the window's
+     * own time has run out, so banked time is spent as it is used.
      */
-    fun bankToSpend(occ: Occurrence?, childId: String, entries: Iterable<LedgerEntry>, chunk: Long = 300): Long {
-        if (occ == null || !occ.window.allowBank || occ.window.mode != Mode.FLEXIBLE) return 0
+    fun bankToSpend(occ: Occurrence?, childId: String, entries: Iterable<LedgerEntry>, allowance: Long, chunk: Long = 60): Long {
+        if (occ == null || !usesBank(occ) || allowance <= 0) return 0
         if ((remaining(occ, entries) ?: return 0) > 0) return 0
-        return minOf(chunk, bankOf(childId, entries))
+        val left = allowance - entries.filter { it.childId == childId }.sum(LedgerKind.BANK_SPENT, occ.ref)
+        return minOf(chunk, left, bankOf(childId, entries)).coerceAtLeast(0)
+    }
+
+    /** Whether to ask the child how much banked time to use: under [soonSeconds] left (or none) and money in the bank. */
+    fun shouldOfferBank(occ: Occurrence?, childId: String, entries: Iterable<LedgerEntry>, soonSeconds: Long = 120): Boolean {
+        if (occ == null || !usesBank(occ)) return false
+        val r = remaining(occ, entries) ?: return false
+        return r <= soonSeconds && bankOf(childId, entries) > 0
+    }
+
+    /** Bank time drawn into [occ] but not used by its end, which goes back to the bank. */
+    fun unusedDraw(occ: Occurrence, entries: Iterable<LedgerEntry>, alsoBanking: Long): Long {
+        val drawn = entries.sum(LedgerKind.BANK_SPENT, occ.ref)
+        val left = (remaining(occ, entries) ?: 0) - alsoBanking
+        return minOf(drawn, left).coerceAtLeast(0)
     }
 
     /** Whether [occ] has already been banked (a `banked` entry carries its ref). */

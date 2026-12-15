@@ -42,6 +42,8 @@ class BlockedActivity : ComponentActivity() {
             else -> "$label has been blocked by a parent."
         }
         val turnedOff = reason == BlockReason.ALWAYS_BLOCKED.name || reason == BlockReason.APP_LIMIT.name
+        val bank = !turnedOff && policy?.child != null &&
+            io.github.cerothen.themis.domain.TimeAccount.shouldOfferBank(policy.occurrence, policy.child!!.id, app.store.ledger.filter { it.childId == policy.child!!.id })
         val earn = !turnedOff && policy?.occurrence?.window?.earns == true && policy.child?.earning != null
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
@@ -56,6 +58,7 @@ class BlockedActivity : ComponentActivity() {
                         if (reason == BlockReason.NO_CHILD.name) {
                             Button(onClick = { ChildPickerActivity.show(this@BlockedActivity); finish() }) { Text("Choose") }
                         }
+                        if (bank) Button(onClick = { startActivity(BankActivity.intent(this@BlockedActivity)); finish() }) { Text("Use banked time") }
                         if (earn) Button(onClick = { startActivity(EarningActivity.intent(this@BlockedActivity)); finish() }) { Text("Earn time") }
                         if (!turnedOff && ChoresActivity.dueToday(app, policy?.childId).isNotEmpty()) {
                             Button(onClick = { startActivity(ChoresActivity.intent(this@BlockedActivity)); finish() }) { Text("Do a chore") }

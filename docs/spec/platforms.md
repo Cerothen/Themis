@@ -59,3 +59,9 @@ The Android `domain` modules stay free of Android imports, so the rules engine a
 1. Windows agent (largest gain: full time limits and browsing history).
 2. macOS agent (same Go codebase).
 3. iOS app (depends on the Apple entitlement).
+
+
+## Rules every agent follows
+
+- Banked time is never spent automatically. Near the end of a window that allows the bank, ask the child how much to use (slider, 0 to all), then draw from the bank only as time is used. See rules-and-time.md.
+- Call restrictions never block emergency numbers.

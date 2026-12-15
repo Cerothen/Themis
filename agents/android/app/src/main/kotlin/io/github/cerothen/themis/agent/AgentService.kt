@@ -123,6 +123,7 @@ class AgentService : Service() {
         lastTier = tier
         var policy = e.policy()
         if (e.bankStep(policy)) policy = e.policy()
+        offerBank(policy)
         val fg = if (screenOn) e.foregroundPackage() else null
         val verdict = fg?.let { policy?.verdict(it) }
         val counted = verdict is io.github.cerothen.themis.domain.Verdict.Allow && verdict.counted
@@ -422,6 +423,9 @@ class AgentService : Service() {
             .apply {
                 if (earn) addAction(0, "Earn time", PendingIntent.getActivity(this@AgentService, 1, EarningActivity.intent(this@AgentService), PendingIntent.FLAG_IMMUTABLE))
                 val short = policy?.child != null && (policy.blockReason != null || (policy.remainingSeconds ?: Long.MAX_VALUE) < 15 * 60)
+                if (short && !paused && policy?.child != null &&
+                    io.github.cerothen.themis.domain.TimeAccount.shouldOfferBank(policy.occurrence, policy.child!!.id, app.store.ledger.filter { it.childId == policy.child!!.id }, 15 * 60)
+                ) addAction(0, "Use banked time", PendingIntent.getActivity(this@AgentService, 5, BankActivity.intent(this@AgentService), PendingIntent.FLAG_IMMUTABLE))
                 if (short && !paused) addAction(0, "Ask for more time", PendingIntent.getActivity(this@AgentService, 2, AskTimeActivity.intent(this@AgentService), PendingIntent.FLAG_IMMUTABLE))
             }
             .setOngoing(true)
@@ -550,6 +554,26 @@ class AgentService : Service() {
         if (seconds > 0) tellChild("You got $shown more minutes", why ?: "A parent gave you extra time.")
         else tellChild("$shown minutes taken away", why ?: "A parent took away some time.")
         return how to true
+    }
+
+    /** Asks the child once per window whether to use banked time, when the window is about to run out. */
+    private fun offerBank(policy: Policy?) {
+        val child = policy?.child ?: return
+        val occ = policy.occurrence ?: return
+        if (!screenOn || policy.paused) return
+        val key = "${child.id}|${occ.ref}"
+        if (app.store.bankAsked == key) return
+        if (!io.github.cerothen.themis.domain.TimeAccount.shouldOfferBank(occ, child.id, app.store.ledger.filter { it.childId == child.id })) return
+        app.store.bankAsked = key
+        runCatching { startActivity(BankActivity.intent(this)) }
+        val n = NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
+            .setSmallIcon(R.drawable.ic_shield)
+            .setContentTitle("Use banked time?")
+            .setContentText("Your time is almost up. Tap to choose how much banked time to use.")
+            .setContentIntent(PendingIntent.getActivity(this, 4, BankActivity.intent(this), PendingIntent.FLAG_IMMUTABLE))
+            .setAutoCancel(true)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(CAPTURE_ID, n)
     }
 
     /** A guardian adds to (positive) or removes from (negative) a child's bank on this tablet. */

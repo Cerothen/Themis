@@ -95,6 +95,11 @@
             android:taskAffinity=".chores" />
 
         <activity
+            android:name=".BankActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask" />
+        <activity
             android:name=".AskTimeActivity"
             android:excludeFromRecents="true"
             android:exported="false"
