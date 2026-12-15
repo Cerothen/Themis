@@ -54,7 +54,7 @@ export function AppRelease() {
           </KtField>
           <KtField label="Public download">
             <Group gap="xs">
-              <Anchor href={`${window.location.origin}/app`} size="sm" ff="monospace">
+              <Anchor href={`${window.location.origin}/app`} target="_blank" rel="noopener" size="sm" ff="monospace">
                 {window.location.origin}/app
               </Anchor>
               <CopyButton value={`${window.location.origin}/app`}>
