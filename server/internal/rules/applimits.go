@@ -13,10 +13,10 @@ type AppLimit struct {
 	Minutes int    `json:"minutes" minimum:"0" maximum:"1440" doc:"Minutes a day; 0 blocks it every day"`
 }
 
-// AppLimits lists a child's daily app limits.
+// AppLimits lists a child's own daily app limits, or everyone's when childID is empty.
 func (s *Service) AppLimits(ctx context.Context, childID string) ([]AppLimit, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT ifnull(package_name, ''), ifnull(group_id, ''), minutes FROM app_limit WHERE child_id = ?
-		ORDER BY package_name IS NULL, package_name, group_id`, childID)
+	rows, err := s.DB.QueryContext(ctx, `SELECT ifnull(package_name, ''), ifnull(group_id, ''), minutes FROM app_limit WHERE child_id IS ?
+		ORDER BY package_name IS NULL, package_name, group_id`, nullable(childID))
 	if err != nil {
 		return nil, err
 	}
@@ -32,14 +32,14 @@ func (s *Service) AppLimits(ctx context.Context, childID string) ([]AppLimit, er
 	return out, rows.Err()
 }
 
-// SetAppLimits replaces a child's daily app limits.
+// SetAppLimits replaces a child's daily app limits, or everyone's when childID is empty.
 func (s *Service) SetAppLimits(ctx context.Context, childID string, list []AppLimit) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM app_limit WHERE child_id = ?`, childID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM app_limit WHERE child_id IS ?`, nullable(childID)); err != nil {
 		return err
 	}
 	seen := map[string]bool{}
@@ -63,7 +63,7 @@ func (s *Service) SetAppLimits(ctx context.Context, childID string, list []AppLi
 			}
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO app_limit (child_id, package_name, group_id, minutes) VALUES (?, ?, ?, ?)`,
-			childID, nullable(pkg), nullable(group), l.Minutes); err != nil {
+			nullable(childID), nullable(pkg), nullable(group), l.Minutes); err != nil {
 			return err
 		}
 	}

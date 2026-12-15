@@ -108,6 +108,7 @@ type DeviceNetwork struct {
 	// WireGuardConfig is wg-quick text. Returned only to admins; empty in a PUT keeps the stored one.
 	WireGuardConfig string `json:"wireguardConfig,omitempty" maxLength:"16384" doc:"wg-quick configuration ([Interface] and [Peer] sections). Admins only; omit to keep the stored one"`
 	HasWireGuard    bool   `json:"hasWireguardConfig" required:"false" readOnly:"true" doc:"A tunnel configuration is stored"`
+	Inherited       bool   `json:"inherited,omitempty" required:"false" readOnly:"true" doc:"The device has no settings of its own: these are everyone's"`
 }
 
 // ErrNetwork reports settings that can't be applied together.
@@ -121,7 +122,11 @@ func (s *Service) Network(ctx context.Context, deviceID string, withSecret bool)
 	err := s.DB.QueryRowContext(ctx, `SELECT dns_filter, lockdown, wireguard, wireguard_sealed FROM device_network WHERE device_id = ?`, deviceID).
 		Scan(&n.DNSFilter, &n.Lockdown, &n.WireGuard, &sealed)
 	if errors.Is(err, sql.ErrNoRows) {
-		return n, nil
+		g, err := s.GlobalNetwork(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return &DeviceNetwork{DNSFilter: g.DNSFilter, Lockdown: g.Lockdown, Inherited: true}, nil
 	}
 	if err != nil {
 		return nil, err

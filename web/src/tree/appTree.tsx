@@ -1,4 +1,13 @@
-import { IconApps, IconChartBar, IconDeviceTablet, IconDeviceTabletPlus, IconLayoutDashboard, IconMoodKid, IconSettings } from '@tabler/icons-react';
+import {
+  IconApps,
+  IconUsersGroup,
+  IconChartBar,
+  IconDeviceTablet,
+  IconDeviceTabletPlus,
+  IconLayoutDashboard,
+  IconMoodKid,
+  IconSettings,
+} from '@tabler/icons-react';
 import type { AppTree } from './types';
 import { DashboardPage } from '../pages/DashboardPage';
 import { AllSchedules } from '../pages/rules/ScheduleEditor';
@@ -12,7 +21,9 @@ import { LearningReport } from '../pages/LearningReport';
 import { PushSettings } from '../pages/PushSettings';
 import { UsageReport } from '../pages/UsageReport';
 import { WebHistory } from '../pages/WebHistory';
-import { DomainReport, DomainRulesEditor } from '../pages/Dns';
+import { DomainReport, DomainRulesEditor, EveryoneNetworkPanel } from '../pages/Dns';
+import { EarningEditor } from '../pages/rules/EarningEditor';
+import { AppLimitsEditor } from '../pages/rules/AppLimitsEditor';
 import { ServerInfo } from '../pages/ServerInfo';
 import { AppearanceSettings } from '../pages/AppearanceSettings';
 import { comingSoon } from '../pages/ComingSoon';
@@ -152,19 +163,15 @@ export const appTree: AppTree = {
       ],
     },
     {
-      id: 'app-groups',
-      label: 'App groups',
-      icon: IconApps,
+      id: 'everyone',
+      label: 'Everyone',
+      description: "Settings for every child and every tablet. A child's or tablet's own settings replace these; lists add together.",
+      icon: IconUsersGroup,
       tabs: [
         {
-          id: 'groups',
-          label: 'Groups',
+          id: 'apps',
+          label: 'Apps',
           cards: [
-            {
-              id: 'groups',
-              label: 'App groups',
-              sections: [{ id: 'all', label: 'Groups', items: [{ kind: 'custom', id: 'groups', component: AppGroupsTable }] }],
-            },
             {
               id: 'always-allowed',
               label: 'Always allowed',
@@ -180,11 +187,76 @@ export const appTree: AppTree = {
               ],
             },
             {
+              id: 'app-limits',
+              label: 'Daily app limits',
+              sections: [
+                { id: 'everyone', label: 'For every child', items: [{ kind: 'custom', id: 'app-limits', component: () => <AppLimitsEditor /> }] },
+              ],
+            },
+          ],
+        },
+        {
+          id: 'websites',
+          label: 'Websites',
+          cards: [
+            {
               id: 'domains',
               label: 'Websites (DNS filter)',
               sections: [
                 { id: 'everyone', label: 'For every child', items: [{ kind: 'custom', id: 'domain-rules', component: () => <DomainRulesEditor /> }] },
               ],
+            },
+          ],
+        },
+        {
+          id: 'earning',
+          label: 'Earning',
+          cards: [
+            {
+              id: 'earning',
+              label: 'Earning time',
+              sections: [
+                {
+                  id: 'everyone',
+                  label: 'Every child without their own settings',
+                  items: [{ kind: 'custom', id: 'earning', component: () => <EarningEditor /> }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          id: 'network',
+          label: 'Network',
+          cards: [
+            {
+              id: 'network',
+              label: 'DNS filter',
+              sections: [
+                {
+                  id: 'everyone',
+                  label: 'Every tablet without its own settings',
+                  items: [{ kind: 'custom', id: 'network', component: EveryoneNetworkPanel }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'app-groups',
+      label: 'App groups',
+      icon: IconApps,
+      tabs: [
+        {
+          id: 'groups',
+          label: 'Groups',
+          cards: [
+            {
+              id: 'groups',
+              label: 'App groups',
+              sections: [{ id: 'all', label: 'Groups', items: [{ kind: 'custom', id: 'groups', component: AppGroupsTable }] }],
             },
           ],
         },

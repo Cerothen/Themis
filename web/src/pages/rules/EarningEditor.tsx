@@ -1,4 +1,4 @@
-import { Button, Checkbox, Group, NumberInput, SegmentedControl, Slider, Stack, Switch, Table, Text } from '@mantine/core';
+import { Alert, Button, Checkbox, Group, NumberInput, SegmentedControl, Slider, Stack, Switch, Table, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useEffect, useState } from 'react';
 import { api, unwrap, type Schemas } from '../../api/client';
@@ -115,13 +115,16 @@ export const TYPES: { type: QType; label: string; hint: string }[] = [
   },
 ];
 
-/** How a child earns minutes by answering questions in flexible windows that allow earning. */
-export function EarningEditor({ childId, grade }: { childId: string; grade?: string }) {
+/**
+ * How a child earns minutes by answering questions in flexible windows that allow earning.
+ * Without childId: the settings for every child without their own.
+ */
+export function EarningEditor({ childId, grade }: { childId?: string; grade?: string }) {
   const [e, setE] = useState<Earning | null>(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     setE(null);
-    unwrap(api.GET('/api/v1/children/{id}/earning', { params: { path: { id: childId } } }))
+    unwrap(childId ? api.GET('/api/v1/children/{id}/earning', { params: { path: { id: childId } } }) : api.GET('/api/v1/everyone/earning'))
       .then(setE)
       .catch(fail);
   }, [childId]);
@@ -135,8 +138,14 @@ export function EarningEditor({ childId, grade }: { childId: string; grade?: str
   async function save() {
     setSaving(true);
     try {
-      const { $schema: _, ...body } = e!;
-      setE(await unwrap(api.PUT('/api/v1/children/{id}/earning', { params: { path: { id: childId } }, body })));
+      const { $schema: _, inherited: __, ...body } = e!;
+      setE(
+        await unwrap(
+          childId
+            ? api.PUT('/api/v1/children/{id}/earning', { params: { path: { id: childId } }, body })
+            : api.PUT('/api/v1/everyone/earning', { body }),
+        ),
+      );
       notifications.show({ color: 'green', message: 'Earning settings saved. Tablets pick them up right away.' });
     } catch (err) {
       fail(err);
@@ -145,11 +154,36 @@ export function EarningEditor({ childId, grade }: { childId: string; grade?: str
     }
   }
 
+  async function useEveryones() {
+    try {
+      setE(await unwrap(api.DELETE('/api/v1/children/{id}/earning', { params: { path: { id: childId! } } })));
+      notifications.show({ color: 'green', message: "Back to everyone's earning settings." });
+    } catch (err) {
+      fail(err);
+    }
+  }
+
   return (
     <Stack>
+      {childId && (
+        <Alert variant="light" color={e.inherited ? 'blue' : 'gray'} p="xs">
+          <Group justify="space-between">
+            <Text size="sm">
+              {e.inherited
+                ? "Using everyone's settings (Everyone › Earning). Saving here gives this child their own."
+                : "This child has their own settings instead of everyone's."}
+            </Text>
+            {!e.inherited && (
+              <Button size="compact-sm" variant="default" onClick={useEveryones}>
+                Use everyone's
+              </Button>
+            )}
+          </Group>
+        </Alert>
+      )}
       <Text size="sm">
         In a flexible window with earning turned on, the child can open "Earn time" on the tablet and answer questions. Questions match the child's
-        grade{grade ? ` (${grade})` : ''}, which you set in Edit.
+        grade{grade ? ` (${grade})` : ''}, which you set in Manage › Profile.
       </Text>
       <Group grow align="flex-start">
         <NumberInput

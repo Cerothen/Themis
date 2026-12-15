@@ -27,6 +27,7 @@ type Earning struct {
 	Bankable              bool             `json:"bankable" doc:"Unused earned minutes are saved for later windows that allow the bank"`
 	QuestionTypes         []QuestionWeight `json:"questionTypes" minItems:"1"`
 	ReadAloud             *bool            `json:"readAloud,omitempty" required:"false" doc:"Show a read-aloud button on games that are not about reading. Unset: on for JK to grade 2, off for 3 to 8"`
+	Inherited             bool             `json:"inherited,omitempty" required:"false" readOnly:"true" doc:"The child has no settings of their own: these are everyone's"`
 }
 
 // secondsPerCorrect is the reward in seconds, rounded to 15 s steps.
@@ -48,13 +49,18 @@ func (s *Service) Earning(ctx context.Context, childID string) (*Earning, error)
 	if _, err := s.Child(ctx, childID); err != nil {
 		return nil, err
 	}
+	g, err := s.GlobalEarning(ctx)
+	if err != nil {
+		return nil, err
+	}
 	e := DefaultEarning()
 	var secs int
-	err := s.DB.QueryRowContext(ctx, `SELECT seconds_per_correct, max_minutes_per_block, skips_per_window, skip_window_minutes,
+	err = s.DB.QueryRowContext(ctx, `SELECT seconds_per_correct, max_minutes_per_block, skips_per_window, skip_window_minutes,
 		min_seconds_per_question, bankable, read_aloud FROM earning_config WHERE child_id = ?`, childID).
 		Scan(&secs, &e.MaxMinutesPerBlock, &e.SkipsPerWindow, &e.SkipWindowMinutes, &e.MinSecondsPerQuestion, &e.Bankable, &e.ReadAloud)
 	if errors.Is(err, sql.ErrNoRows) {
-		return &e, nil
+		g.Inherited = true
+		return g, nil
 	}
 	if err != nil {
 		return nil, err
@@ -81,18 +87,8 @@ func (s *Service) SetEarning(ctx context.Context, childID string, e *Earning) er
 	if _, err := s.Child(ctx, childID); err != nil {
 		return err
 	}
-	if len(e.QuestionTypes) == 0 {
-		return invalid("choose at least one question type")
-	}
-	seen := map[string]bool{}
-	for _, q := range e.QuestionTypes {
-		if !slices.Contains(QuestionTypes, q.Type) {
-			return invalid("unknown question type %q", q.Type)
-		}
-		if seen[q.Type] {
-			return invalid("question type %q listed twice", q.Type)
-		}
-		seen[q.Type] = true
+	if err := checkEarning(e); err != nil {
+		return err
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -120,6 +116,23 @@ func (s *Service) SetEarning(ctx context.Context, childID string, e *Earning) er
 		return err
 	}
 	return s.bump(ctx)
+}
+
+func checkEarning(e *Earning) error {
+	if len(e.QuestionTypes) == 0 {
+		return invalid("choose at least one question type")
+	}
+	seen := map[string]bool{}
+	for _, q := range e.QuestionTypes {
+		if !slices.Contains(QuestionTypes, q.Type) {
+			return invalid("unknown question type %q", q.Type)
+		}
+		if seen[q.Type] {
+			return invalid("question type %q listed twice", q.Type)
+		}
+		seen[q.Type] = true
+	}
+	return nil
 }
 
 // bundleEarning mirrors EarningConfig in agents/android/domain Rules.kt.

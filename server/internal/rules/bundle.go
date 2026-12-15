@@ -197,7 +197,7 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		for i, e := range exs {
 			bex[i] = bundleDayEx{Start: e.Start, End: e.End, Kind: e.Kind, Weekday: e.Weekday, Name: e.Name}
 		}
-		limits, err := s.AppLimits(ctx, c.ID)
+		limits, err := s.EffectiveAppLimits(ctx, c.ID)
 		if err != nil {
 			return nil, err
 		}

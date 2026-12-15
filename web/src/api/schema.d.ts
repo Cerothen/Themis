@@ -936,7 +936,11 @@ export interface paths {
         /** Set how a child earns minutes */
         put: operations["set-child-earning"];
         post?: never;
-        delete?: never;
+        /**
+         * Drop a child's own earning settings
+         * @description The child follows everyone's settings again.
+         */
+        delete: operations["clear-child-earning"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1264,7 +1268,11 @@ export interface paths {
          */
         put: operations["set-device-network"];
         post?: never;
-        delete?: never;
+        /**
+         * Drop a device's own network settings
+         * @description The device follows everyone's network settings again. Its stored WireGuard configuration is deleted.
+         */
+        delete: operations["clear-device-network"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1397,6 +1405,63 @@ export interface paths {
         put?: never;
         /** Create a single-use enrollment token and QR payload */
         post: operations["create-enrollment-token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/everyone/app-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daily app limits for every child
+         * @description A child's own limit on the same app or group replaces one of these.
+         */
+        get: operations["get-global-app-limits"];
+        /** Replace the daily app limits for every child */
+        put: operations["set-global-app-limits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/everyone/earning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How every child earns minutes unless they have their own settings */
+        get: operations["get-global-earning"];
+        /** Set how every child without their own settings earns minutes */
+        put: operations["set-global-earning"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/everyone/network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** DNS filter settings for every device without its own */
+        get: operations["get-global-network"];
+        /** Set the DNS filter for every device without its own network settings */
+        put: operations["set-global-network"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2651,6 +2716,8 @@ export interface components {
             dnsFilter: boolean;
             /** @description A tunnel configuration is stored */
             readonly hasWireguardConfig?: boolean;
+            /** @description The device has no settings of its own: these are everyone's */
+            readonly inherited?: boolean;
             /** @description Device Owner: always-on with lockdown, so no traffic leaves while the VPN is down */
             lockdown: boolean;
             /** @description Run the WireGuard tunnel instead of the DNS filter (Android runs one VPN at a time) */
@@ -2730,6 +2797,8 @@ export interface components {
             readonly $schema?: string;
             /** @description Unused earned minutes are saved for later windows that allow the bank */
             bankable: boolean;
+            /** @description The child has no settings of their own: these are everyone's */
+            readonly inherited?: boolean;
             /**
              * Format: int64
              * @description Most minutes earned in one window
@@ -3273,6 +3342,18 @@ export interface components {
             minSdk: number;
             notes?: string;
             tier: string;
+        };
+        NetworkDefaults: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/NetworkDefaults.json
+             */
+            readonly $schema?: string;
+            /** @description Run the on-device DNS filter on every device without its own network settings */
+            dnsFilter: boolean;
+            /** @description Device Owner: always-on with lockdown */
+            lockdown: boolean;
         };
         NowReport: {
             /**
@@ -6025,6 +6106,37 @@ export interface operations {
             };
         };
     };
+    "clear-child-earning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Earning"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-question-attempts": {
         parameters: {
             query?: {
@@ -6862,6 +6974,37 @@ export interface operations {
             };
         };
     };
+    "clear-device-network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceNetwork"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-device-pin": {
         parameters: {
             query?: never;
@@ -7132,6 +7275,192 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnrollmentOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-global-app-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLimitsBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-global-app-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppLimitsBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLimitsBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-global-earning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Earning"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-global-earning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Earning"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Earning"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-global-network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkDefaults"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-global-network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NetworkDefaults"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkDefaults"];
                 };
             };
             /** @description Error */

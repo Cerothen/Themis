@@ -375,6 +375,105 @@ func (s *Server) registerRules(a huma.API) {
 			return &struct{ Body rules.Earning }{Body: *e}, nil
 		})
 
+	// Settings for everyone, which a child overrides with their own.
+	tagE := []string{"Everyone"}
+	huma.Register(a, secured(huma.Operation{OperationID: "get-global-earning", Method: http.MethodGet, Path: "/api/v1/everyone/earning",
+		Summary: "How every child earns minutes unless they have their own settings", Tags: tagE}, auth.RoleViewer),
+		func(ctx context.Context, _ *struct{}) (*struct{ Body rules.Earning }, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			e, err := r.GlobalEarning(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body rules.Earning }{Body: *e}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "set-global-earning", Method: http.MethodPut, Path: "/api/v1/everyone/earning",
+		Summary: "Set how every child without their own settings earns minutes", Tags: tagE}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct{ Body rules.Earning }) (*struct{ Body rules.Earning }, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if err := r.SetGlobalEarning(ctx, &in.Body); err != nil {
+				return nil, rulesErr(err)
+			}
+			s.audit(ctx, "everyone.earning.set", "")
+			e, err := r.GlobalEarning(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body rules.Earning }{Body: *e}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "clear-child-earning", Method: http.MethodDelete, Path: "/api/v1/children/{id}/earning",
+		Summary: "Drop a child's own earning settings", Description: "The child follows everyone's settings again.", Tags: tagC}, auth.RoleAdmin),
+		func(ctx context.Context, in *IDPath) (*struct{ Body rules.Earning }, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if err := r.ClearEarning(ctx, in.ID); err != nil {
+				return nil, rulesErr(err)
+			}
+			e, err := r.Earning(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body rules.Earning }{Body: *e}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "get-global-app-limits", Method: http.MethodGet, Path: "/api/v1/everyone/app-limits",
+		Summary: "Daily app limits for every child", Description: "A child's own limit on the same app or group replaces one of these.", Tags: tagE}, auth.RoleViewer),
+		func(ctx context.Context, _ *struct{}) (*struct{ Body appLimitsBody }, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			l, err := r.AppLimits(ctx, "")
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body appLimitsBody }{Body: appLimitsBody{Items: l}}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "set-global-app-limits", Method: http.MethodPut, Path: "/api/v1/everyone/app-limits",
+		Summary: "Replace the daily app limits for every child", Tags: tagE}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct{ Body appLimitsBody }) (*struct{ Body appLimitsBody }, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if err := r.SetAppLimits(ctx, "", in.Body.Items); err != nil {
+				return nil, rulesErr(err)
+			}
+			s.audit(ctx, "everyone.app_limits.set", "")
+			l, err := r.AppLimits(ctx, "")
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body appLimitsBody }{Body: appLimitsBody{Items: l}}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "get-global-network", Method: http.MethodGet, Path: "/api/v1/everyone/network",
+		Summary: "DNS filter settings for every device without its own", Tags: tagE}, auth.RoleViewer),
+		func(ctx context.Context, _ *struct{}) (*struct{ Body rules.NetworkDefaults }, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			n, err := r.GlobalNetwork(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body rules.NetworkDefaults }{Body: *n}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "set-global-network", Method: http.MethodPut, Path: "/api/v1/everyone/network",
+		Summary: "Set the DNS filter for every device without its own network settings", Tags: tagE}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct{ Body rules.NetworkDefaults }) (*struct{ Body rules.NetworkDefaults }, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if err := r.SetGlobalNetwork(ctx, in.Body); err != nil {
+				return nil, err
+			}
+			s.audit(ctx, "everyone.network.set", "")
+			s.d.Hub.NotifyDevices("rules.updated")
+			return &struct{ Body rules.NetworkDefaults }{Body: in.Body}, nil
+		})
+
 	// Earning controls per game and grade
 	type gameGradesBody struct {
 		Items []rules.GameGrade `json:"items" maxItems:"1000"`

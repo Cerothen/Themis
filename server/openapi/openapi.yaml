@@ -1756,6 +1756,10 @@ components:
           description: A tunnel configuration is stored
           readOnly: true
           type: boolean
+        inherited:
+          description: "The device has no settings of its own: these are everyone's"
+          readOnly: true
+          type: boolean
         lockdown:
           description: "Device Owner: always-on with lockdown, so no traffic leaves while the VPN is down"
           type: boolean
@@ -1919,6 +1923,10 @@ components:
           type: string
         bankable:
           description: Unused earned minutes are saved for later windows that allow the bank
+          type: boolean
+        inherited:
+          description: "The child has no settings of their own: these are everyone's"
+          readOnly: true
           type: boolean
         maxMinutesPerBlock:
           description: Most minutes earned in one window
@@ -3056,6 +3064,26 @@ components:
         - tier
         - minSdk
         - api
+      type: object
+    NetworkDefaults:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/NetworkDefaults.json
+          format: uri
+          readOnly: true
+          type: string
+        dnsFilter:
+          description: Run the on-device DNS filter on every device without its own network settings
+          type: boolean
+        lockdown:
+          description: "Device Owner: always-on with lockdown"
+          type: boolean
+      required:
+        - dnsFilter
+        - lockdown
       type: object
     NowReport:
       additionalProperties: false
@@ -6121,6 +6149,34 @@ paths:
         - DNS filter
       x-themis-role: admin
   /api/v1/children/{id}/earning:
+    delete:
+      description: The child follows everyone's settings again.
+      operationId: clear-child-earning
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Earning"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Drop a child's own earning settings
+      tags:
+        - Children
+      x-themis-role: admin
     get:
       description: Defaults apply until settings are saved.
       operationId: get-child-earning
@@ -6916,6 +6972,34 @@ paths:
         - Devices
       x-themis-role: approver
   /api/v1/devices/{id}/network:
+    delete:
+      description: The device follows everyone's network settings again. Its stored WireGuard configuration is deleted.
+      operationId: clear-device-network
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceNetwork"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Drop a device's own network settings
+      tags:
+        - DNS filter
+      x-themis-role: admin
     get:
       description: The tunnel configuration is returned to admins only.
       operationId: get-device-network
@@ -7223,6 +7307,154 @@ paths:
       tags:
         - Devices
       x-themis-role: approver
+  /api/v1/everyone/app-limits:
+    get:
+      description: A child's own limit on the same app or group replaces one of these.
+      operationId: get-global-app-limits
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppLimitsBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Daily app limits for every child
+      tags:
+        - Everyone
+      x-themis-role: viewer
+    put:
+      operationId: set-global-app-limits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppLimitsBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppLimitsBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace the daily app limits for every child
+      tags:
+        - Everyone
+      x-themis-role: admin
+  /api/v1/everyone/earning:
+    get:
+      operationId: get-global-earning
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Earning"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: How every child earns minutes unless they have their own settings
+      tags:
+        - Everyone
+      x-themis-role: viewer
+    put:
+      operationId: set-global-earning
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Earning"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Earning"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Set how every child without their own settings earns minutes
+      tags:
+        - Everyone
+      x-themis-role: admin
+  /api/v1/everyone/network:
+    get:
+      operationId: get-global-network
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NetworkDefaults"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: DNS filter settings for every device without its own
+      tags:
+        - Everyone
+      x-themis-role: viewer
+    put:
+      operationId: set-global-network
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NetworkDefaults"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NetworkDefaults"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Set the DNS filter for every device without its own network settings
+      tags:
+        - Everyone
+      x-themis-role: admin
   /api/v1/game-grades:
     get:
       description: The full matrix, defaults included (on, weight 1, no level shift).

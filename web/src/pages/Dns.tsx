@@ -96,8 +96,31 @@ export function DeviceNetworkPanel({ deviceId, controlTier }: { deviceId: string
   const wg = !!data.wireguard;
   const anyVpn = data.dnsFilter || wg;
   const text = cfg ?? data.wireguardConfig ?? '';
+  async function useEveryones() {
+    try {
+      await unwrap(api.DELETE('/api/v1/devices/{id}/network', { params: { path: { id: deviceId } } }));
+      qc.invalidateQueries({ queryKey: ['device-network', deviceId] });
+      notifications.show({ color: 'green', message: "Back to everyone's network settings." });
+    } catch (e) {
+      fail(e);
+    }
+  }
   return (
     <Stack>
+      <Alert variant="light" color={data.inherited ? 'blue' : 'gray'} p="xs">
+        <Group justify="space-between">
+          <Text size="sm">
+            {data.inherited
+              ? "Using everyone's settings (Everyone › Network). Changing anything here gives this tablet its own."
+              : "This tablet has its own network settings instead of everyone's."}
+          </Text>
+          {!data.inherited && admin && (
+            <Button size="compact-sm" variant="default" onClick={useEveryones} title="Also deletes this tablet's WireGuard configuration">
+              Use everyone's
+            </Button>
+          )}
+        </Group>
+      </Alert>
       <Switch
         label="DNS filter"
         description="Runs a local VPN on the tablet that sees every domain looked up, blocks the ones on your lists and reports them under Reports › Domains."
@@ -327,6 +350,45 @@ function HiddenDomainsEditor({ onClose }: { onClose: () => void }) {
           Close
         </Button>
       </Group>
+    </Stack>
+  );
+}
+
+/** The DNS filter for every tablet without network settings of its own. */
+export function EveryoneNetworkPanel() {
+  const admin = useMe().data?.role === 'admin';
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ['everyone-network'], queryFn: () => unwrap(api.GET('/api/v1/everyone/network')) });
+  if (!data) return null;
+  async function set(body: { dnsFilter: boolean; lockdown: boolean }) {
+    try {
+      await unwrap(api.PUT('/api/v1/everyone/network', { body }));
+      qc.invalidateQueries({ queryKey: ['everyone-network'] });
+      notifications.show({ color: 'green', message: 'Saved. Tablets without their own settings apply it at their next sync.' });
+    } catch (e) {
+      fail(e);
+    }
+  }
+  return (
+    <Stack>
+      <Text size="sm" c="dimmed">
+        For every tablet that has no network settings of its own (device window › Network). WireGuard tunnels are always set per tablet, since each
+        needs its own keys.
+      </Text>
+      <Switch
+        label="DNS filter"
+        description="A local VPN on each tablet that blocks domains on your lists and reports lookups under Reports › Domains."
+        checked={data.dnsFilter}
+        disabled={!admin}
+        onChange={(e) => set({ dnsFilter: e.currentTarget.checked, lockdown: data.lockdown && e.currentTarget.checked })}
+      />
+      <Switch
+        label="Lockdown"
+        description="Device Owner tablets only: no traffic leaves while the filter is down."
+        checked={data.lockdown}
+        disabled={!admin || !data.dnsFilter}
+        onChange={(e) => set({ dnsFilter: data.dnsFilter, lockdown: e.currentTarget.checked })}
+      />
     </Stack>
   );
 }

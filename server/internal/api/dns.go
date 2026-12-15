@@ -119,6 +119,26 @@ func (s *Server) registerDNS(a huma.API) {
 			return &struct{ Body rules.DeviceNetwork }{Body: *n}, nil
 		})
 
+	huma.Register(a, secured(huma.Operation{OperationID: "clear-device-network", Method: http.MethodDelete, Path: "/api/v1/devices/{id}/network",
+		Summary: "Drop a device's own network settings", Description: "The device follows everyone's network settings again. Its stored WireGuard configuration is deleted.", Tags: tags}, auth.RoleAdmin),
+		func(ctx context.Context, in *IDPath) (*struct{ Body rules.DeviceNetwork }, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if _, err := s.d.Devices.Get(ctx, in.ID); err != nil {
+				return nil, deviceErr(err)
+			}
+			if err := r.ClearNetwork(ctx, in.ID); err != nil {
+				return nil, err
+			}
+			s.audit(ctx, "device.network.clear", in.ID)
+			n, err := r.Network(ctx, in.ID, true)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body rules.DeviceNetwork }{Body: *n}, nil
+		})
+
 	huma.Register(a, secured(huma.Operation{OperationID: "domain-report", Method: http.MethodGet, Path: "/api/v1/reports/domains",
 		Summary: "Domains children's tablets looked up", Description: "From tablets with the DNS filter on, one row per domain and app (the app is known on Android 10 and later). Domains matching a hidden pattern are left out unless all is set. Kept 30 days.", Tags: []string{"Reports"}}, auth.RoleViewer),
 		func(ctx context.Context, in *struct {
