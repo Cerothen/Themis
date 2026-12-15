@@ -13,6 +13,7 @@ import { CapabilityMatrix } from '../pages/CapabilityMatrix';
 import { GuardiansTable } from '../pages/GuardiansTable';
 import { AppRelease } from '../pages/AppRelease';
 import { LearningReport } from '../pages/LearningReport';
+import { PushSettings } from '../pages/PushSettings';
 import { UsageReport } from '../pages/UsageReport';
 import { ServerInfo } from '../pages/ServerInfo';
 import { AppearanceSettings } from '../pages/AppearanceSettings';
@@ -209,6 +210,17 @@ export const appTree: AppTree = {
               label: 'Parents and admins',
               description: 'Who can sign in and what they can do. People who sign in with single sign-on appear here after their first login.',
               sections: [{ id: 'list', label: 'Accounts', items: [{ kind: 'custom', id: 'guardians', component: GuardiansTable }] }],
+            },
+          ],
+        },
+        {
+          id: 'notifications',
+          label: 'Notifications',
+          cards: [
+            {
+              id: 'push',
+              label: 'Notifications',
+              sections: [{ id: 'push', label: 'This browser', items: [{ kind: 'custom', id: 'push', component: PushSettings }] }],
             },
           ],
         },

@@ -50,6 +50,7 @@ Forms and tables are tree-driven. Interactive views (dashboard, enrollment and W
 | Device menu › Offboard / Erase tablet | Admin only, after typing the tablet's name. Offboard lifts all rules, drops Device Owner and removes the app (unattended over the tablet's own wireless debugging when the secure-settings grant succeeded and the adb pairing is still trusted, otherwise one tap on the tablet). Erase is a factory reset. The server deletes the device once it acknowledges |
 | Device menu › Watch screen live | Starts sharing (`start_live_share`), shows about one frame a second, sends `stop_live_share` on close. Frames live only in server memory |
 | Device menu › Screenshots | Take a screenshot now (Android 11+ with the accessibility service), browse the last 30 days of that tablet's shots |
+| Settings › Notifications | Turn Web Push on or off for this browser (service worker `push-sw.js`); iOS needs the site added to the Home Screen first |
 | Add a device (special) | Download preconfigured APK, enrollment QR, guides, WebUSB wizard |
 | Settings | Server, authentication, branding, retention, guardians, audit log |
 
