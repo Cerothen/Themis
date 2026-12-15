@@ -41,6 +41,8 @@ data class Question(
     /** Word search: rows of letters, and the words hidden in them. */
     val grid: List<String> = emptyList(),
     val hidden: List<String> = emptyList(),
+    /** Scale Balancer: the equation and the weights to drag. */
+    val balance: BalancePuzzle? = null,
 ) {
     /** Whether [input] is right. Numbers compare by value, so "07" matches "7". */
     fun check(input: String): Boolean {
@@ -66,7 +68,8 @@ object Questions {
     const val SHAPES = "shapes"
     const val MATCHING = "matching"
     const val WORD_SEARCH = "word_search"
-    val TYPES = listOf(ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES, MATCHING, WORD_SEARCH)
+    const val BALANCE = "balance"
+    val TYPES = listOf(ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES, MATCHING, WORD_SEARCH, BALANCE)
 
     val grades: Map<String, GradeBand> by lazy {
         val text = Questions::class.java.getResourceAsStream("/io/github/cerothen/themis/domain/questions/grades.json")!!.bufferedReader().use { it.readText() }
@@ -99,6 +102,10 @@ object Questions {
         if (type == SPELLING) return spelling(grade, seed, r)
         if (type == MATCHING) return matching(grade, g, seed, r)
         if (type == WORD_SEARCH) return wordSearch(grade, seed, r)
+        if (type == BALANCE) {
+            val b = BalanceTemplate.generate(grade, r)
+            return Question(type, grade, seed, b.text, b.answer.toString(), emptyList(), balance = b)
+        }
         val (prompt, answer, kind) = when (type) {
             MEASUREMENT -> measurement(grade, g, r)
             SHAPES -> shape(grade, r)

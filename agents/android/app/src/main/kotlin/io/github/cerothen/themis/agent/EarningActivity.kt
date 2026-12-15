@@ -64,6 +64,7 @@ class EarningActivity : ComponentActivity() {
     private var feedback by mutableStateOf<Pair<Boolean, String>?>(null)
     private var earnedHere by mutableStateOf(0L)
     private var earnable by mutableStateOf(0L)
+    private var blockCap by mutableStateOf(0L)
     private var skipsLeft by mutableStateOf(0)
     private var closedReason by mutableStateOf<String?>(null)
 
@@ -121,6 +122,7 @@ class EarningActivity : ComponentActivity() {
         }
         if (closedReason != null || cfg == null || occ == null) return null
         earnable = TimeAccount.earnable(occ, cfg, app.store.ledger)
+        blockCap = cfg.maxMinutesPerBlock * 60L
         skipsLeft = EarningRules.skipsLeft(cfg, app.store.skips, Instant.now())
         if (earnable <= 0) closedReason = "You've earned all the time you can in this window."
         return cfg
@@ -192,20 +194,20 @@ class EarningActivity : ComponentActivity() {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("Earn time", style = MaterialTheme.typography.headlineMedium)
-            if (earnedHere > 0) Text("Earned so far: ${minutes(earnedHere)}", color = Color(0xFF8BD17C))
             val reason = closedReason
             if (reason != null && (question == null || feedback != null)) {
                 Text(reason, textAlign = TextAlign.Center)
                 Button(onClick = { finish() }) { Text("Done") }
                 return@Column
             }
-            Text("Up to ${minutes(earnable)} more in this window", style = MaterialTheme.typography.bodyMedium)
+            EarnTank(blockCap - earnable, blockCap, skipsLeft)
             val q = question ?: return@Column
-            Text(q.prompt, fontSize = if (q.prompt.length > 40) 26.sp else 44.sp, textAlign = TextAlign.Center, lineHeight = 52.sp)
+            if (q.balance != null) Text("Balance the scale!", fontSize = 30.sp) else Text(q.prompt, fontSize = if (q.prompt.length > 40) 26.sp else 44.sp, textAlign = TextAlign.Center, lineHeight = 52.sp)
             if (q.speak != null) OutlinedButton(onClick = { speak() }, enabled = ttsReady) { Text(if (ttsReady) "🔊 Hear the word" else "Sound isn't available") }
             val fb = feedback
             if (fb == null) {
                 when {
+                    q.balance != null -> BalanceGame(q) { answer(it) }
                     q.pairs.isNotEmpty() -> Matching(q)
                     q.grid.isNotEmpty() -> WordSearch(q)
                     q.choices.isNotEmpty() -> Choices(q.choices)

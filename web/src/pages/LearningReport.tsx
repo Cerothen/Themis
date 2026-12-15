@@ -17,6 +17,7 @@ const TYPE_LABELS: Record<string, string> = {
   shapes: 'Shapes',
   matching: 'Matching',
   word_search: 'Word search',
+  balance: 'Scale balancer',
 };
 const label = (t: string) => TYPE_LABELS[t] ?? t;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -134,7 +135,8 @@ export function LearningReport() {
                   {a.prompt}
                 </Text>
                 <Text size="xs" c="dimmed">
-                  {label(a.type)}, grade {a.grade}
+                  {label(a.type)}, grade {a.grade} ·{' '}
+                  <span title="Replay key: the tablet rebuilds exactly this question from type, grade and seed">seed {a.seed}</span>
                 </Text>
               </Table.Td>
               <Table.Td>

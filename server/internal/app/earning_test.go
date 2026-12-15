@@ -16,7 +16,7 @@ func TestEarningSettings(t *testing.T) {
 	url := srv.URL + "/api/v1/children/" + kid["id"].(string) + "/earning"
 
 	code, e := do(t, admin, "GET", url, nil, nil)
-	if code != 200 || e["minutesPerCorrect"].(float64) != 1 || len(e["questionTypes"].([]any)) != 10 {
+	if code != 200 || e["minutesPerCorrect"].(float64) != 1 || len(e["questionTypes"].([]any)) != 11 {
 		t.Fatalf("defaults: %d %v", code, e)
 	}
 	bad := map[string]any{"minutesPerCorrect": 2, "maxMinutesPerBlock": 20, "skipsPerWindow": 1, "skipWindowMinutes": 30,

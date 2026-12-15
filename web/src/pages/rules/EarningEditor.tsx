@@ -18,6 +18,11 @@ const TYPES: { type: QType; label: string; hint: string }[] = [
   { type: 'shapes', label: 'Shapes', hint: 'Sides and corners, then perimeter, area and volume' },
   { type: 'matching', label: 'Matching', hint: 'Connect four pairs: number words, sums and products, fractions and decimals' },
   { type: 'word_search', label: 'Word search', hint: 'Find grade words in a letter grid; diagonals from grade 3, backwards from 6' },
+  {
+    type: 'balance',
+    label: 'Scale balancer',
+    hint: 'Drag a number weight to balance ? + 3 = 8 (JK to 1) up to 7 × ? − 4 = 31 with negatives (7 to 8)',
+  },
 ];
 
 /** How a child earns minutes by answering questions in flexible windows that allow earning. */

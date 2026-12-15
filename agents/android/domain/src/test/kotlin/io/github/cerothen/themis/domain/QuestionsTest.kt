@@ -1,5 +1,8 @@
 package io.github.cerothen.themis.domain
 
+import io.github.cerothen.themis.domain.questions.BalanceRound
+import io.github.cerothen.themis.domain.questions.BalanceTemplate
+import io.github.cerothen.themis.domain.questions.CurriculumBand
 import io.github.cerothen.themis.domain.questions.Questions
 import java.time.Instant
 import kotlin.test.Test
@@ -36,6 +39,45 @@ class QuestionsTest {
         val x = a.toLong(); val y = b.toLong()
         val want = when (op) { "+" -> x + y; "−" -> x - y; "×" -> x * y; else -> x / y.also { assertEquals(0, x % y) } }
         assertEquals(want, answer, prompt)
+    }
+
+    @Test
+    fun balancePuzzles() {
+        for (g in grades) for (seed in 0L until 300L) {
+            val b = Questions.generate(Questions.BALANCE, g, seed).balance!!
+            assertEquals(b.total, b.left(b.answer), "$b")
+            assertEquals(0f, b.tilt(b.answer))
+            assertTrue(b.tilt(null) != 0f, "empty box must not balance: $b")
+            assertEquals(1, b.tray.count { it == b.answer })
+            assertEquals(b.tray.size, b.tray.toSet().size)
+            if (CurriculumBand.of(g) != CurriculumBand.INTERMEDIATE_7_8) assertTrue(b.tray.all { it >= 0 } && b.constant >= 0, "$b")
+            b.tray.filter { it != b.answer }.forEach { assertTrue(b.tilt(it) != 0f, "wrong weight balances: $b") }
+        }
+        assertEquals(CurriculumBand.JUNIOR_4_6, CurriculumBand.of("5"))
+    }
+
+    @Test
+    fun seed42IsPinned() {
+        // Replays in the parent console depend on this never changing for a given (template, grade, seed).
+        val b = BalanceTemplate.generate("5", 42L)
+        assertEquals(PINNED_42, b.toString())
+        assertEquals(b, BalanceTemplate.generate("5", 42L))
+    }
+
+    @Test
+    fun balanceRoundStopsBruteForce() {
+        val b = BalanceTemplate.generate("4", 7L)
+        val wrong = b.tray.first { it != b.answer }
+        val r = BalanceRound(b)
+        assertEquals(BalanceRound.Outcome.TRY_AGAIN, r.drop(wrong, 1_000))
+        assertEquals(BalanceRound.Outcome.FAILED, r.drop(wrong, 5_000))
+        val fast = BalanceRound(b)
+        fast.drop(wrong, 1_000)
+        val r2 = BalanceRound(b, maxWrong = 5)
+        r2.drop(wrong, 1_000)
+        assertEquals(BalanceRound.Outcome.TRY_AGAIN, r2.drop(wrong, 1_200))
+        assertEquals(BalanceRound.Outcome.LOCKED, r2.drop(b.answer, 2_000))
+        assertEquals(BalanceRound.Outcome.SOLVED, r2.drop(b.answer, 4_500))
     }
 
     @Test
@@ -130,3 +172,5 @@ class QuestionsTest {
         assertEquals(1, EarningRules.skipsLeft(c, skips, t0))
     }
 }
+
+private const val PINNED_42 = "BalancePuzzle(coefficient=10, constant=16, total=26, answer=1, tray=[4, 1, 3, 5, 6])"

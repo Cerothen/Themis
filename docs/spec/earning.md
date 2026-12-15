@@ -45,9 +45,65 @@ Grade bands follow the strands of the Ontario Mathematics curriculum (2020) and 
 - Repeated wrong guesses on the same question earn nothing.
 - Adaptive difficulty: accuracy by strand nudges the mix toward weak areas, within the chosen grade.
 
+## Game engine (plan, 2026-12-15)
+
+Every question type becomes a small tactile game. Everything stays offline, generated from templates and a seed, and drawn with Compose `Canvas` (no image or audio assets), so the module can move to Kotlin Multiplatform for iOS, Windows and macOS.
+
+### Data model (`agents/android/domain/.../questions`, plain Kotlin)
+
+```kotlin
+enum class CurriculumBand { EARLY_JK_1, PRIMARY_2_3, JUNIOR_4_6, INTERMEDIATE_7_8 }   // CurriculumBand.of(grade)
+
+@Serializable
+data class SeededChallenge(val templateId: String, val grade: String, val seed: Long)   // the replay key
+
+interface ChallengeTemplate<P> {           // one per mechanic, e.g. BalanceTemplate ("math.balance")
+    val id: String
+    val bands: Set<CurriculumBand>         // where it is offered
+    fun generate(grade: String, seed: Long): P   // pure: draws only from kotlin.random.Random(seed)
+}
+
+class BalanceRound(puzzle) { fun drop(x, nowMs): Outcome }   // per-template round rules: SOLVED, TRY_AGAIN, FAILED, LOCKED
+```
+
+- `Questions.next(grade, weights, seed)` picks a type by the parent's weights, then calls the template with a seed drawn from the same `Random`. The question carries `(type, grade, seed)`; each `Attempt` uploads them with the prompt, the expected and the given answer.
+- Replay: `kotlin.random.Random(seed)` has a fixed algorithm on every Kotlin platform, so `generate(grade, seed)` rebuilds the exact numbers, names, objects, tray order and layout. A unit test pins the `seed = 42` output, so a change to a template that would break old replays fails the build; such a change gets a new template id instead. The learning report shows the seed of each answer. Next: compile the domain module's JS target into the web UI so the console can render a disputed puzzle from its seed (today it shows the stored prompt and answers).
+- `grade` stays the input (ranges per grade come from `grades.json`); the band only picks templates and mechanics.
+
+### Ontario JK–8 band matrix
+
+JK and SK follow the Kindergarten Program (2016), which has frames rather than strands; their content is matched to Grade 1 strands at a lower range. Math strands are from the 2020 curriculum (B Number, C Algebra incl. coding, D Data, E Spatial Sense, F Financial Literacy), Language from 2023 (B Foundations, C Comprehension), Science and Technology from 2022, Geography from Social Studies (1–6) and History and Geography (7–8). **Built** = on tablets now.
+
+| Band | Grades | Templates (mechanic) | Strands |
+| --- | --- | --- | --- |
+| `EARLY_JK_1` | JK, SK, 1 | **balance** `? + b = c` to 10 (Scale Balancer), **arithmetic / missing_number** to 20, **patterns**, **shapes**, **matching** number words, **spelling** and **word_search** with phonics lists; planned: `money.count` (Market & Vault, coins), `code.route` (Bot Router, Forward and Turn only), `spatial.mirror` (Laser Mirror), `map.position` (left, right, above, below) | Math B, C1 patterns, C3 coding (Gr 1), E, F1 money (Gr 1); Language B1–B3; Social Studies Gr 1 places |
+| `PRIMARY_2_3` | 2, 3 | **balance** `? + b = c` to 50 and `a × ? = c` (Gr 3), **fractions** equal parts, **measurement** time and length, **word_problems**; planned: `data.bars` (drag bar heights), `money.change`, `code.route` with `Repeat(N)`, `spatial.tangram`, `map.compass` N/S/E/W | Math B, C2 equality, C3 coding with repetition, D1 data, E, F1; Language B, C; Social Studies Gr 2–3 maps |
+| `JUNIOR_4_6` | 4, 5, 6 | **balance** `a × ? + b = c`, **fractions** and decimals, **measurement** area and perimeter, **matching** fraction to decimal; planned: `code.route` with `If-Color` and nested loops, `data.bars` with mean, `money.budget`, `spatial.matrix` (3×3 rotation lock), `science.foodchain` (Gr 4 habitats), `science.circuit` (Gr 6 electricity), `map.grid` (Cartesian, Gr 5) | Math B, C2 equations, C3 conditionals, D1–D2, E (Cartesian plane), F1 budgets; Language B, C; Science Gr 4 Life Systems, Gr 6 Matter and Energy |
+| `INTERMEDIATE_7_8` | 7, 8 | **balance** with negatives `a × ? ± b = c`; planned: `money.unitprice` (discount and tax dial, better deal), `data.bars` with median and spread, `code.route` with efficiency goals (fewest blocks), `spatial.matrix` with transformations, `science.circuit` series and parallel, `map.grid` with scale and resources | Math B integers, C2 equations, C3 efficient code, D1–D2, E transformations, F1 unit price, interest and budgets; Language B, C; Geography Gr 7–8 |
+
+### Game wrappers (one mechanic per category)
+
+| Category | Wrapper | Interaction |
+| --- | --- | --- |
+| Math: arithmetic, fractions, algebra, measurement, word problems | Scale Balancer (built), Bridge Builder, fraction laser, ruler and beaker sliders, "solver machine" comic panels | Drag weights onto a tilting beam; slice a shape; drag a slider to a target; drag the matching expression into the machine |
+| Language: spelling, fill in the blank, word search, matching | Word Forge, Constellation Grid, bridge-the-gap track | Magnetic letter tiles snap into slots; swipe to connect letters; drop a word block into a sentence so a runner crosses |
+| Coding (Math C3) | Bot Router | Drag `Forward`, `Turn`, `Repeat(N)`, `If-Color` blocks; swap a bugged block |
+| Financial literacy and data (Math D, F) | Market & Vault | Drag coins and bills to a total or change; drag bar heights to match a table; slide a discount or tax dial |
+| Spatial and patterns (Math E) | Laser Mirror, Matrix Lock | Tap squares to mirror across a line; rotate tangram pieces into a silhouette; complete a 3×3 rotation matrix |
+| Science and geography | Circuit & Map Pin | Rotate wire tiles to close a circuit; link food-chain nodes; follow compass clues and drop a pin |
+
+### Game feel
+
+- No radio buttons in new games: drag, fling, slice, rotate or swipe. Older types (four-choice taps for JK–1, keypad from grade 2) move to wrappers one at a time.
+- `spring(dampingRatio = Spring.DampingRatioMediumBouncy)` on tiles, beams and the tank; Canvas confetti burst on a solve; a short shake and spring-back on a wrong move, never a red error screen.
+- The Screen Time Tank on the earning screen fills toward this block's cap and shows the skips left. Proposed, not built: a streak multiplier that fills the tank faster. It changes how many minutes a child earns, so it needs a parent setting (off by default) before it ships.
+- Anti-cheese per template: Scale Balancer ends the round with no credit at the second wrong weight (trying every weight never pays), and two drops less than 0.7 s apart lock the tray for 3 s. The existing rules still apply: minimum seconds per question, no credit after leaving the screen.
+- Zero pool drain is unchanged: the earning screen is part of the agent, which is always allowed, so its time is never counted.
+
 ## Built so far (2026-12-15)
 
 - Types on the tablet: `arithmetic`, `missing_number`, `patterns`, `fractions` (compare; whole numbers before grade 2) `word_problems`, `spelling` (pick the right spelling of a word the tablet reads aloud; graded Canadian-spelling lists in `questions/words.json`), `measurement` (time facts, coins, elapsed time from grade 2, unit conversion and making change from grade 3) and `shapes` (sides, vertices from grade 2, perimeter from 3, area from 4, triangle area from 6, box volume at 8),, `matching` (connect four pairs: number words to digits in JK, sums and products, fractions to decimals from grade 5) and `word_search` (find 3 or 4 words in a 6×6 to 10×10 grid: across and down, diagonals from grade 3, backwards from grade 6; this grade's words first, then earlier grades'), generated in `agents/android/domain/.../questions/Questions.kt` from the ranges in `questions/grades.json`. A matching board or word search counts as one correct answer when finished; wrong taps cost nothing.
+- `balance` (Scale Balancer, template `math.balance`): drag a number weight into the box on the left pan of a tilting beam (`BalanceGame.kt`, `questions/Balance.kt`). Bands as in the matrix above; 4 weights in JK–1, 5 after; negatives only in 7–8.
 - JK to grade 1 tap one of four answers; grade 2 and up type the number on a keypad. Comparisons always tap `<`, `=` or `>`.
 - One try per question: a wrong answer shows the right one and earns nothing. Answers faster than `minSecondsPerQuestion` (default 3 s) or after leaving the screen earn nothing.
 - Skips are counted on the tablet over the last `skipWindowMinutes`.

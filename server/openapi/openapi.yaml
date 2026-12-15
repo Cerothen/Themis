@@ -2767,6 +2767,7 @@ components:
             - shapes
             - matching
             - word_search
+            - balance
           type: string
         weight:
           format: int64
