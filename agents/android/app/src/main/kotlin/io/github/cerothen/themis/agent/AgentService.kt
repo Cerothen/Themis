@@ -214,6 +214,7 @@ class AgentService : Service() {
         val s = app.store
         val p = cmd.payload as? JsonObject
         fun str(k: String) = p?.get(k)?.jsonPrimitive?.content
+        var extra: JsonObject? = null
         val result: Pair<Boolean, String?> = try {
             when (cmd.kind) {
                 "lock" -> { app.enforcer.lockNow(); true to null }
@@ -226,18 +227,29 @@ class AgentService : Service() {
                 "suspend_app" -> { s.manualSuspended = s.manualSuspended + str("package")!!; true to null }
                 "unsuspend_app" -> { s.manualSuspended = s.manualSuspended - str("package")!!; true to null }
                 "rotate_pin" -> { syncRules(); true to null }
+                "screenshot" -> {
+                    val why = BlockerAccessibilityService.captureUnavailable()
+                    if (why != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) false to (why ?: "Screenshots need Android 11 or newer") else {
+                        val jpeg = BlockerAccessibilityService.capture()
+                        tellChild("Your screen was captured", "A parent asked for a screenshot of this tablet.")
+                        val id = app.client.uploadScreenshot(cmd.id, jpeg)
+                        extra = buildJsonObject { put("screenshotId", id) }
+                        true to null
+                    }
+                }
                 else -> false to "not supported by this app version yet"
             }
         } catch (e: Exception) {
             false to (e.message ?: e.javaClass.simpleName)
         }
         wake.trySend(Unit)
+        val res: JsonObject? = result.second?.let { buildJsonObject { put("error", it) } } ?: extra
         val data: JsonElement = buildJsonObject {
             put("ok", result.first)
-            result.second?.let { put("result", buildJsonObject { put("error", it) }) }
+            res?.let { put("result", it) }
         }
         if (viaSocket && socket != null) send(Envelope("ack", cmd.id, data))
-        else runCatching { app.client.ack(cmd.id, result.first, result.second?.let { buildJsonObject { put("error", it) } }) }
+        else runCatching { app.client.ack(cmd.id, result.first, res) }
     }
 
     // --- Notifications ----------------------------------------------------------------------
@@ -265,6 +277,17 @@ class AgentService : Service() {
             .build()
     }
 
+    /** A one-off notice to whoever holds the tablet, such as when their screen was captured. */
+    private fun tellChild(title: String, text: String) {
+        val n = NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
+            .setSmallIcon(R.drawable.ic_shield)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(CAPTURE_ID, n)
+    }
+
     private fun warn(minutes: Int) {
         val n = NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
             .setSmallIcon(R.drawable.ic_shield)
@@ -278,6 +301,7 @@ class AgentService : Service() {
         private const val TAG = "AgentService"
         private const val NOTIFY_ID = 1
         private const val WARN_ID = 2
+        private const val CAPTURE_ID = 3
         private const val ACTION_CHECKIN = "checkin"
 
         fun start(ctx: Context) = ctx.startForegroundService(Intent(ctx, AgentService::class.java))

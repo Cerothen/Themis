@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -77,9 +78,12 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     private fun base(): String = store.serverUrl!!.trimEnd('/') + "/api/device/v1"
 
     private suspend fun call(method: String, path: String, body: String?, auth: Boolean): String =
+        callRaw(method, path, body?.toRequestBody(jsonType), auth)
+
+    private suspend fun callRaw(method: String, path: String, body: RequestBody?, auth: Boolean): String =
         withContext(Dispatchers.IO) {
             fun req(): Request = Request.Builder().url(base() + path)
-                .method(method, body?.toRequestBody(jsonType))
+                .method(method, body)
                 .apply { if (auth) header("Authorization", "Bearer ${bearer()}") }
                 .build()
             var resp = http.newCall(req()).execute()
@@ -169,6 +173,16 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     /** Uploads ledger entries; the server ignores ones it already has (same device_seq). */
     suspend fun uploadLedger(entries: List<LedgerEntry>) {
         call("POST", "/events", json.encodeToString(Events.serializer(), Events(entries)), auth = true)
+    }
+
+    @Serializable
+    data class UploadedScreenshot(val id: String)
+
+    /** Uploads a JPEG answering screenshot command [commandId]; returns the server's id for it. */
+    suspend fun uploadScreenshot(commandId: String, jpeg: ByteArray): String {
+        val path = "/screenshots?command=" + java.net.URLEncoder.encode(commandId, "UTF-8")
+        val text = callRaw("POST", path, jpeg.toRequestBody("image/jpeg".toMediaType()), auth = true)
+        return json.decodeFromString<UploadedScreenshot>(text).id
     }
 
     suspend fun openSocket(listener: WebSocketListener): WebSocket = withContext(Dispatchers.IO) {
