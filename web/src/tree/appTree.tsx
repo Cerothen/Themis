@@ -6,6 +6,7 @@ import { DayExceptions } from '../pages/rules/DayExceptions';
 import { CapabilityMatrix } from '../pages/CapabilityMatrix';
 import { GuardiansTable } from '../pages/GuardiansTable';
 import { ActivityLog } from '../pages/ActivityLog';
+import { BackupSettings } from '../pages/BackupSettings';
 import { AppRelease } from '../pages/AppRelease';
 import { LearningReport } from '../pages/LearningReport';
 import { PushSettings } from '../pages/PushSettings';
@@ -265,6 +266,11 @@ export const appTree: AppTree = {
               sections: [
                 { id: 'release', label: 'Current release', items: [{ kind: 'custom', id: 'app-release', component: AppRelease, role: 'admin' }] },
               ],
+            },
+            {
+              id: 'backup',
+              label: 'Backup and restore',
+              sections: [{ id: 'backup', label: 'Backup', items: [{ kind: 'custom', id: 'backup', component: BackupSettings, role: 'admin' }] }],
             },
           ],
         },

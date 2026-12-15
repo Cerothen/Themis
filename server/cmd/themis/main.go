@@ -4,12 +4,14 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/spf13/cobra"
@@ -17,6 +19,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/api"
 	"github.com/Cerothen/themis/server/internal/app"
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/backup"
 	"github.com/Cerothen/themis/server/internal/config"
 	"github.com/Cerothen/themis/server/internal/db"
 	"github.com/Cerothen/themis/server/internal/version"
@@ -37,7 +40,7 @@ func root() *cobra.Command {
 		SilenceErrors: true,
 	}
 	config.RegisterFlags(cmd.PersistentFlags())
-	cmd.AddCommand(serveCmd(), migrateCmd(), userCmd(), versionCmd(), openapiCmd())
+	cmd.AddCommand(serveCmd(), migrateCmd(), userCmd(), versionCmd(), openapiCmd(), backupCmd(), restoreCmd())
 	return cmd
 }
 
@@ -166,6 +169,73 @@ func userCmd() *cobra.Command {
 }
 
 // openForCLI opens storage without OIDC discovery or TLS, which the CLI doesn't need.
+func backupCmd() *cobra.Command {
+	var out string
+	var media bool
+	cmd := &cobra.Command{
+		Use:   "backup",
+		Short: "Write the data directory to a .tar.gz archive (safe while the server runs)",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cfg, err := load(cmd)
+			if err != nil {
+				return err
+			}
+			d, err := db.Open(cfg.DataDir)
+			if err != nil {
+				return err
+			}
+			defer d.Close()
+			if out == "" {
+				out = "themis-backup-" + time.Now().UTC().Format("20060102-150405") + ".tar.gz"
+			}
+			f, err := os.OpenFile(out, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+			if err != nil {
+				return err
+			}
+			if err := errors.Join(backup.Write(cmd.Context(), d, cfg.DataDir, f, media), f.Close()); err != nil {
+				os.Remove(out)
+				return err
+			}
+			fmt.Fprintln(os.Stderr, "Backup written to", out)
+			return nil
+		},
+	}
+	cmd.Flags().StringVarP(&out, "output", "o", "", "archive to write (default themis-backup-<time>.tar.gz)")
+	cmd.Flags().BoolVar(&media, "media", false, "include screenshots")
+	return cmd
+}
+
+func restoreCmd() *cobra.Command {
+	var force bool
+	cmd := &cobra.Command{
+		Use:   "restore <archive>",
+		Short: "Restore a backup archive into the data directory (stop the server first)",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cfg, err := load(cmd)
+			if err != nil {
+				return err
+			}
+			f, err := os.Open(args[0])
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			moved, err := backup.Restore(f, cfg.DataDir, force)
+			if err != nil {
+				return err
+			}
+			if moved != "" {
+				fmt.Fprintln(os.Stderr, "Previous data moved to", moved)
+			}
+			fmt.Fprintln(os.Stderr, "Restored into", cfg.DataDir+". Start the server; it updates the database if the backup is older.")
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&force, "force", false, "move an existing data directory aside instead of refusing")
+	return cmd
+}
+
 func openForCLI(cmd *cobra.Command) (*app.App, error) {
 	cfg, err := load(cmd)
 	if err != nil {
@@ -213,4 +283,3 @@ func openapiCmd() *cobra.Command {
 		},
 	}
 }
-

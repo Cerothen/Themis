@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/backup"
 	"github.com/Cerothen/themis/server/internal/ids"
 )
 
@@ -115,4 +117,28 @@ func (s *Server) registerAudit(a huma.API) {
 			}
 			return out, rows.Err()
 		})
+}
+
+func (s *Server) registerBackup(a huma.API) {
+	huma.Register(a, secured(huma.Operation{OperationID: "download-backup", Method: http.MethodGet, Path: "/api/v1/system/backup",
+		Summary: "Download a backup", Description: "A .tar.gz of the data directory with a consistent copy of the database. It holds the server's secret key, so keep it safe. " +
+			"Screenshots only with media=true. Restore with `themis restore <archive>` while the server is stopped.",
+		Tags:      []string{"System"},
+		Responses: map[string]*huma.Response{"200": {Description: "The archive", Content: map[string]*huma.MediaType{"application/gzip": {}}}},
+	}, auth.RoleAdmin), func(ctx context.Context, in *struct {
+		Media bool `query:"media" doc:"Include screenshots"`
+	}) (*huma.StreamResponse, error) {
+		if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+			return nil, err
+		}
+		s.audit(ctx, "system.backup", "")
+		name := "themis-backup-" + time.Now().UTC().Format("20060102-150405") + ".tar.gz"
+		return &huma.StreamResponse{Body: func(hc huma.Context) {
+			hc.SetHeader("Content-Type", "application/gzip")
+			hc.SetHeader("Content-Disposition", `attachment; filename="`+name+`"`)
+			if err := backup.Write(ctx, s.d.DB, s.d.DataDir, hc.BodyWriter(), in.Media); err != nil {
+				slog.Warn("backup", "err", err)
+			}
+		}}, nil
+	})
 }

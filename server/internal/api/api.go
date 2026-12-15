@@ -70,6 +70,7 @@ func New(r chi.Router, d Deps) huma.API {
 	a.UseMiddleware(s.auditMiddleware)
 	s.registerSystem(a)
 	s.registerAudit(a)
+	s.registerBackup(a)
 	s.registerAuth(a)
 	s.registerGuardians(a)
 	s.registerDevices(a)

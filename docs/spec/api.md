@@ -16,7 +16,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | Area | Endpoints |
 | --- | --- |
 | Session | `GET /auth/providers`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/oidc/start`, `GET /auth/oidc/callback`, `GET /me` |
-| System | `GET /system/version`, `GET /system/capabilities` (the matrix), `GET/PATCH /settings`, `GET/PATCH /branding` |
+| System | `GET /system/version`, `GET /system/capabilities` (the matrix), `GET /system/backup?media=` (admin; .tar.gz, see server-config.md), `GET/PATCH /settings`, `GET/PATCH /branding` |
 | Guardians | `GET/POST /guardians`, `GET/PATCH/DELETE /guardians/{id}` (PATCH also sets `color`), `PUT /guardians/{id}/children` (which children a non-admin looks after) |
 | Children | `GET/POST /children`, `GET/PUT/DELETE /children/{id}`, `GET /children/{id}/balance` (planned) |
 | Schedules | `GET/POST /schedules` (every schedule; `childIds` on each), `GET/POST /children/{id}/schedules`, `GET/PUT/DELETE /schedules/{id}` |

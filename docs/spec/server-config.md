@@ -56,7 +56,7 @@ metrics:
 
 Every key has a flag and an environment variable: `dataDir` is `--data-dir` and `THEMIS_DATA_DIR`; `auth.oidc.issuer` is `--auth-oidc-issuer` and `THEMIS_AUTH_OIDC_ISSUER`. `--config` points at the YAML file (default `/etc/themis/themis.yaml`, then `./themis.yaml`). Secrets can always be given as `...File` paths so they stay out of the process list.
 
-Subcommands: `themis serve`, `themis migrate`, `themis user create|reset-password`, `themis backup`, `themis version`.
+Subcommands: `themis serve`, `themis migrate`, `themis user create|reset-password`, `themis backup [-o file] [--media]`, `themis restore [--force] <archive>`, `themis version`.
 
 ## Data directory
 
@@ -64,11 +64,18 @@ Subcommands: `themis serve`, `themis migrate`, `themis user create|reset-passwor
 dataDir/
   themis.db            SQLite (WAL mode)
   tls/                 generated CA + server certificate (self-signed mode)
-  keys/                VAPID keys, session secret, device-signing key
+  secret.key           key that seals stored secrets (override PINs, WireGuard configs)
+  vapid.json           Web Push keys
   apk/                 release APKs and stamped copies
-  media/screenshots/   on-demand screenshots (30-day default retention)
-  backups/             scheduled snapshots
+  media/apks/          app library for installing on tablets
+  media/screenshots/   on-demand screenshots (30-day retention)
 ```
+
+## Backup and restore
+
+A backup is one `.tar.gz`: `manifest.json` (format, server version, time), a consistent copy of the database made with `VACUUM INTO`, and every other file in the data directory. Screenshots are left out unless asked for (`--media`, or `media=true` on `GET /api/v1/system/backup`, admin only, also in Settings › Server). Backups can be taken while the server runs; schedule `themis backup` with cron or a systemd timer.
+
+`themis restore` needs the server stopped. It refuses a data directory that already has a database unless `--force`, which moves the files already there into `<dataDir>/.before-restore-<time>/` instead of deleting them (inside the data directory, so it works when that is a Docker volume; backups skip it). A failed restore puts them back. Archive paths are checked (no absolute paths or `..`). Migrations bring an older backup up to date on the next start. Tablets keep their identity keys, so they reconnect without re-enrolling.
 
 ## Self-signed mode
 

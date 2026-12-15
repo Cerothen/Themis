@@ -6160,6 +6160,35 @@ paths:
       tags:
         - Devices
       x-themis-role: approver
+  /api/v1/system/backup:
+    get:
+      description: A .tar.gz of the data directory with a consistent copy of the database. It holds the server's secret key, so keep it safe. Screenshots only with media=true. Restore with `themis restore <archive>` while the server is stopped.
+      operationId: download-backup
+      parameters:
+        - description: Include screenshots
+          explode: false
+          in: query
+          name: media
+          schema:
+            description: Include screenshots
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/gzip: {}
+          description: The archive
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Download a backup
+      tags:
+        - System
+      x-themis-role: admin
   /api/v1/system/capabilities:
     get:
       description: What each feature supports per control tier, Android version and iPadOS.
