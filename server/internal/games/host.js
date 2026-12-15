@@ -87,11 +87,13 @@
       bridge.reportError({ code: 'HOST_CALL', message: name + ': ' + String(err && err.message || err), fatal: cmd.type === 'MDM_INIT' });
     }
   }
-  // MDM_INIT waits until the game has defined window.MDM (scripts may still be loading), for up to 5 s.
+  // MDM_INIT waits until the game has defined window.MDM (scripts may still be loading) and the
+  // page has a size (a WebView can finish loading before it is laid out), for up to 5 s.
   function start(config) {
     var tries = 0;
     (function go() {
-      if (window.MDM && typeof window.MDM.init === 'function') send({ type: 'MDM_INIT', payload: config });
+      var sized = window.innerWidth > 0 && window.innerHeight > 0;
+      if (window.MDM && typeof window.MDM.init === 'function' && sized) send({ type: 'MDM_INIT', payload: config });
       else if (++tries < 100) setTimeout(go, 50);
       else send({ type: 'MDM_INIT', payload: config }); // no MDM.init: the game may listen for the message
     })();

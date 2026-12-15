@@ -197,7 +197,7 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
                         val url = request.url
                         if (url.scheme != "https" || url.host != HOST || url.path?.startsWith(prefix) != true) {
-                            DebugLog.w(TAG, "blocked (not in the package): $url")
+                            if (url.path != "/favicon.ico") DebugLog.w(TAG, "blocked (not in the package): $url")
                             return blocked(403)
                         }
                         val rel = url.path!!.removePrefix(prefix)
@@ -228,7 +228,7 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                     }
 
                     override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-                        DebugLog.w(TAG, "HTTP ${response.statusCode} for ${request.url}")
+                        if (request.url.path != "/favicon.ico") DebugLog.w(TAG, "HTTP ${response.statusCode} for ${request.url}")
                     }
 
                     override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
@@ -242,6 +242,7 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
 
                     override fun onPageFinished(view: WebView, url: String) {
                         DebugLog.i(TAG, "page finished $url, starting the game")
+                        DebugLog.i(TAG, "view ${view.width}x${view.height} px")
                         view.evaluateJavascript("window.__themisHost&&window.__themisHost.start($config)", null)
                         if (controller.muted) controller.muted = true
                     }
