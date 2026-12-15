@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { notifications } from '@mantine/notifications';
 import { useEffect } from 'react';
 
 /** Opens the guardian event socket and refreshes affected queries. Reconnects with backoff. */
@@ -15,8 +16,13 @@ export function useLiveEvents(enabled: boolean) {
       ws = new WebSocket(`${proto}://${location.host}/api/v1/ws`);
       ws.onopen = () => (delay = 1000);
       ws.onmessage = (e) => {
-        const msg = JSON.parse(e.data) as { type: string; data?: { id?: string; deviceId?: string } };
+        const msg = JSON.parse(e.data) as { type: string; data?: { id?: string; deviceId?: string; childName?: string; minutes?: number } };
         if (msg.type.startsWith('device.')) qc.invalidateQueries({ queryKey: ['devices'] });
+        if (msg.type.startsWith('time_request.')) qc.invalidateQueries({ queryKey: ['time-requests'] });
+        if (msg.type === 'time_request.created') {
+          const r = msg.data as { childName?: string; minutes?: number };
+          notifications.show({ title: 'Request for more time', message: `${r.childName ?? 'A child'} asks for ${r.minutes ?? '?'} min. Answer on the dashboard.`, autoClose: 15_000 });
+        }
         if (msg.type === 'screenshot.created') qc.invalidateQueries({ queryKey: ['screenshots', msg.data?.deviceId] });
         if (msg.type === 'command.updated') qc.invalidateQueries({ queryKey: ['commands', msg.data?.deviceId] });
       };

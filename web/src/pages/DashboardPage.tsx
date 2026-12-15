@@ -1,6 +1,7 @@
 import { SimpleGrid, Text } from '@mantine/core';
 import { useCapabilities, useMe, useVersion } from '../api/hooks';
 import { KtCard } from '../kit';
+import { TimeRequests } from './TimeRequests';
 
 export function DashboardPage() {
   const me = useMe();
@@ -8,6 +9,9 @@ export function DashboardPage() {
   const caps = useCapabilities();
   return (
     <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
+      <KtCard title="Requests for more time">
+        <TimeRequests />
+      </KtCard>
       <KtCard title="Welcome" description="Devices, children and schedules will show here as they are added.">
         <Text>Signed in as {me.data?.displayName}.</Text>
       </KtCard>
