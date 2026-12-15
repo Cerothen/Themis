@@ -6,7 +6,7 @@ import { useAppRelease, useCapabilities, useDevices } from '../api/hooks';
 import { MessageTablets } from '../components/MessageTablets';
 import { KtTable, KtTierBadge, minAndroid } from '../kit';
 import { DeviceEndModal, type EndKind } from './DeviceEndModal';
-import { DevicePanel } from './DevicePanel';
+import { CONNECTION_HELP, DevicePanel } from './DevicePanel';
 
 type Device = Schemas['Device'];
 
@@ -73,6 +73,12 @@ export function DevicesTable() {
                 <Tooltip label="Not heard from for a while. It may be off, out of battery, offline, or the app was stopped.">
                   <Badge color="red" variant="light">
                     Quiet, {ago(d.lastSeenAt)}
+                  </Badge>
+                </Tooltip>
+              ) : d.connection === 'asleep' ? (
+                <Tooltip label={CONNECTION_HELP.asleep} multiline w={260}>
+                  <Badge color="yellow" variant="light">
+                    Asleep, {ago(d.lastSeenAt)}
                   </Badge>
                 </Tooltip>
               ) : (

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
+	"github.com/Cerothen/themis/server/internal/wake"
 )
 
 type DeviceListOutput struct {
@@ -104,7 +105,7 @@ func (s *Server) registerDevices(a huma.API) {
 					continue
 				}
 			}
-			d.Online = s.d.Hub.Online(d.ID)
+			d.SetConnection(s.d.Hub.Online(d.ID), time.Now())
 			out.Body.Items = append(out.Body.Items, d)
 		}
 		return out, nil
@@ -124,7 +125,7 @@ func (s *Server) registerDevices(a huma.API) {
 		if err != nil {
 			return nil, deviceErr(err)
 		}
-		d.Online = s.d.Hub.Online(d.ID)
+		d.SetConnection(s.d.Hub.Online(d.ID), time.Now())
 		return &DeviceOutput{Body: *d}, nil
 	})
 
@@ -174,6 +175,30 @@ func (s *Server) registerDevices(a huma.API) {
 		b, _ := json.Marshal(out.Body.QR)
 		out.Body.QRText = string(b)
 		return out, nil
+	})
+
+	huma.Register(a, secured(huma.Operation{
+		OperationID: "wake-device", Method: http.MethodPost, Path: "/api/v1/devices/{id}/wake",
+		Summary: "Wake a sleeping tablet so it checks in now", Description: "Needs a wake target (device field wake). 409 when the tablet has none; 502 when the push service refused.",
+		Tags: []string{"Devices"}, DefaultStatus: http.StatusNoContent,
+	}, auth.RoleApprover), func(ctx context.Context, in *DeviceIDInput) (*struct{}, error) {
+		if _, err := requireRole(ctx, auth.RoleApprover); err != nil {
+			return nil, err
+		}
+		if err := s.requireDeviceScope(ctx, in.ID); err != nil {
+			return nil, err
+		}
+		if s.d.Wake == nil {
+			return nil, huma.Error409Conflict(wake.ErrNoTarget.Error())
+		}
+		err := s.d.Wake.WakeNow(ctx, in.ID)
+		if errors.Is(err, wake.ErrNoTarget) {
+			return nil, huma.Error409Conflict(err.Error())
+		}
+		if err != nil {
+			return nil, huma.Error502BadGateway(err.Error())
+		}
+		return nil, nil
 	})
 
 	huma.Register(a, secured(huma.Operation{

@@ -52,9 +52,19 @@ metrics:
   address: ":9090"
 alerts:
   silentMinutes: 60      # tell admins when a tablet is not heard from this long; 0 = off
+wake:                    # wake sleeping tablets between check-ins (check-ins stay the fallback)
+  unifiedPush: true      # accept UnifiedPush endpoints from tablets that have a distributor app (e.g. ntfy)
+  fcm:                   # your own Firebase project; off until every field is set
+    credentialsFile: ""  # service-account JSON key (Firebase > Project settings > Service accounts)
+    projectId: ""        # from google-services.json: project_info.project_id
+    appId: ""            # client[].client_info.mobilesdk_app_id (the Android app registered with the agent's package name)
+    apiKey: ""           # client[].api_key[].current_key
+    senderId: ""         # project_info.project_number
 ```
 
 Silent tablets: every minute the server looks for tablets with no check-in or live connection for `alerts.silentMinutes`. Each one is marked (`silentSince` on the device), logged as `device.silent`, sent to the web app as an event and to admins as a Web Push, once. When it is heard from again the mark is cleared and `device.back` follows the same way. Tablets check in at least every 20 minutes, so the default leaves room for two missed check-ins.
+
+Wake-ups: a tablet whose screen is off may hold no live connection, so a queued command (ring, locate, screenshot, message, unlock…) would wait for its next check-in. When `wake` is set up the tablet registers a wake target with `PUT /api/device/v1/wake`: a UnifiedPush endpoint if a distributor app is installed, else an FCM token if `wake.fcm` is filled in and Google Play services are present. When a command is queued for a tablet with no live connection, the server sends one small high-priority message (`{"wake":1}`, no other data, TTL 5 minutes, at most one every 30 seconds per tablet) and the tablet checks in at once. UnifiedPush messages are Web Push encrypted and signed with the server's VAPID key; FCM messages are data-only. Nothing about children or rules goes through Google or the push provider. A target the push service rejects as gone is deleted. In the web app a tablet that missed at most two check-ins shows as **asleep**, not offline (`connection` on the device).
 
 ## Flags and environment
 

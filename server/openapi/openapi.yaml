@@ -804,6 +804,9 @@ components:
         serverTime:
           format: date-time
           type: string
+        wake:
+          $ref: "#/components/schemas/Offer"
+          description: Wake-up methods the server can use; register one with PUT /api/device/v1/wake
       required:
         - serverTime
         - pendingCommands
@@ -1302,6 +1305,13 @@ components:
           type:
             - array
             - "null"
+        connection:
+          description: "online: live connection; asleep: missed at most two check-ins (normal when the screen is off); offline: longer"
+          enum:
+            - online
+            - asleep
+            - offline
+          type: string
         controlTier:
           type: string
         enrolledAt:
@@ -1352,6 +1362,12 @@ components:
           type: string
         timezone:
           type: string
+        wake:
+          description: How the server can wake it between check-ins, if at all
+          enum:
+            - fcm
+            - unifiedpush
+          type: string
       required:
         - id
         - name
@@ -1365,6 +1381,7 @@ components:
         - timezone
         - enrolledAt
         - online
+        - connection
       type: object
     Device-ask-timeRequest:
       additionalProperties: false
@@ -1968,6 +1985,23 @@ components:
             - https://example.com/errors/example
           format: uri
           type: string
+      type: object
+    FCMOffer:
+      additionalProperties: false
+      properties:
+        apiKey:
+          type: string
+        appId:
+          type: string
+        projectId:
+          type: string
+        senderId:
+          type: string
+      required:
+        - projectId
+        - appId
+        - apiKey
+        - senderId
       type: object
     Feature:
       additionalProperties: false
@@ -2770,6 +2804,22 @@ components:
       required:
         - state
       type: object
+    Offer:
+      additionalProperties: false
+      properties:
+        fcm:
+          $ref: "#/components/schemas/FCMOffer"
+          description: Firebase app values for initialising FCM at runtime; set when FCM is configured
+        registered:
+          description: The kind of wake target the server holds for this tablet, if any
+          enum:
+            - fcm
+            - unifiedpush
+          type: string
+        unifiedPushVapid:
+          description: Server VAPID public key; set when UnifiedPush is accepted
+          type: string
+      type: object
     PackagesBody:
       additionalProperties: false
       properties:
@@ -3287,6 +3337,38 @@ components:
           type: string
       required:
         - mode
+      type: object
+    Target:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Target.json
+          format: uri
+          readOnly: true
+          type: string
+        auth:
+          description: "UnifiedPush only: the Web Push auth secret"
+          maxLength: 100
+          type: string
+        kind:
+          enum:
+            - fcm
+            - unifiedpush
+          type: string
+        p256dh:
+          description: "UnifiedPush only: the Web Push public key"
+          maxLength: 200
+          type: string
+        target:
+          description: FCM registration token, or the UnifiedPush endpoint URL
+          maxLength: 4096
+          minLength: 1
+          type: string
+      required:
+        - kind
+        - target
       type: object
     Tier:
       additionalProperties: false
@@ -4278,6 +4360,45 @@ paths:
       security:
         - device: []
       summary: A child asks for more time
+      tags:
+        - Device API
+  /api/device/v1/wake:
+    delete:
+      operationId: device-delete-wake
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Stop waking this tablet
+      tags:
+        - Device API
+    put:
+      operationId: device-set-wake
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Target"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Register how the server can wake this tablet (UnifiedPush endpoint or FCM token)
       tags:
         - Device API
   /api/v1/always-allowed:
@@ -6131,6 +6252,31 @@ paths:
       tags:
         - Devices
       x-themis-role: admin
+  /api/v1/devices/{id}/wake:
+    post:
+      description: Needs a wake target (device field wake). 409 when the tablet has none; 502 when the push service refused.
+      operationId: wake-device
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Wake a sleeping tablet so it checks in now
+      tags:
+        - Devices
+      x-themis-role: approver
   /api/v1/domain-rules:
     get:
       operationId: get-domain-rules

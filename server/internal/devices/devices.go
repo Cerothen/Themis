@@ -306,15 +306,17 @@ type Device struct {
 	SilentSince  *string      `json:"silentSince,omitempty" format:"date-time" doc:"Set when admins were told the tablet went quiet; cleared when it is heard from"`
 	Location     *Location    `json:"location,omitempty" doc:"Latest location the tablet reported"`
 	Online       bool         `json:"online" doc:"Has an open live connection right now"`
+	Connection   string       `json:"connection" enum:"online,asleep,offline" doc:"online: live connection; asleep: missed at most two check-ins (normal when the screen is off); offline: longer"`
+	Wake         string       `json:"wake,omitempty" enum:"fcm,unifiedpush" doc:"How the server can wake it between check-ins, if at all"`
 	Capabilities []Capability `json:"capabilities,omitempty"`
 	Now          *DeviceNow   `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
 }
 
 const deviceCols = `id, name, platform, model, manufacturer, os_version, sdk, app_version, control_tier, timezone, battery, last_seen_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
-	device_location.lat, device_location.lon, device_location.accuracy_m, device_location.provider, device_location.located_at`
+	device_location.lat, device_location.lon, device_location.accuracy_m, device_location.provider, device_location.located_at, coalesce(device_wake.kind, '')`
 
 // deviceFrom joins each device to its latest location.
-const deviceFrom = ` FROM device LEFT JOIN device_location ON device_location.device_id = device.id`
+const deviceFrom = ` FROM device LEFT JOIN device_location ON device_location.device_id = device.id LEFT JOIN device_wake ON device_wake.device_id = device.id`
 
 func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var d Device
@@ -324,7 +326,7 @@ func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var lat, lon, acc sql.NullFloat64
 	var provider, locAt sql.NullString
 	err := r.Scan(&d.ID, &d.Name, &d.Platform, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AppVersion, &d.ControlTier, &d.Timezone, &bat, &seen, &d.EnrolledAt,
-		&rulesAt, &rev, &uploadAt, &silent, &lat, &lon, &acc, &provider, &locAt)
+		&rulesAt, &rev, &uploadAt, &silent, &lat, &lon, &acc, &provider, &locAt, &d.Wake)
 	d.Location = scanLocation(lat, lon, acc, provider, locAt)
 	if silent.Valid {
 		d.SilentSince = &silent.String
@@ -429,4 +431,26 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// AsleepFor is how long after its last contact a tablet counts as asleep rather than offline:
+// two missed screen-off check-ins plus some slack.
+const AsleepFor = 3*CheckinScreenOff + 5*time.Minute
+
+// SetConnection fills Online and Connection from whether the device has a live socket now.
+func (d *Device) SetConnection(online bool, now time.Time) {
+	d.Online = online
+	switch {
+	case online:
+		d.Connection = "online"
+	case d.LastSeenAt != nil && seenWithin(*d.LastSeenAt, now, AsleepFor):
+		d.Connection = "asleep"
+	default:
+		d.Connection = "offline"
+	}
+}
+
+func seenWithin(iso string, now time.Time, d time.Duration) bool {
+	t, err := time.Parse(time.RFC3339Nano, iso)
+	return err == nil && now.Sub(t) <= d
 }

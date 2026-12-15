@@ -175,6 +175,23 @@ function StatusTab({ d, onEnd }: { d: Device; onEnd: (k: EndKind) => void }) {
       <Divider label="Syncs" labelPosition="left" />
       <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="md">
         <Fact label="Last contact">{d.online ? <Text size="sm">now</Text> : <When iso={d.lastSeenAt} />}</Fact>
+        <Fact label="Connection">
+          <Group gap={6}>
+            <Tooltip label={CONNECTION_HELP[d.connection]} multiline w={260}>
+              <Badge color={d.connection === 'online' ? 'green' : d.connection === 'asleep' ? 'yellow' : 'gray'} variant="light">
+                {d.connection}
+              </Badge>
+            </Tooltip>
+            {d.wake && d.connection !== 'online' && (
+              <Button size="compact-xs" variant="subtle" onClick={() => void wakeNow(d.id)}>
+                Wake now
+              </Button>
+            )}
+          </Group>
+        </Fact>
+        <Fact label="Wake-ups">
+          <Text size="sm">{d.wake === 'fcm' ? 'Firebase (FCM)' : d.wake === 'unifiedpush' ? 'UnifiedPush' : 'Not set up (check-ins only)'}</Text>
+        </Fact>
         <Fact label="Rules fetched">
           <When iso={d.lastRulesAt} />
         </Fact>
@@ -322,6 +339,21 @@ function RulesTab({ d }: { d: Device }) {
  * screen. Tabs mount only while shown, so the PIN is fetched (and audited) and live sharing runs
  * only while their tab is open; the PIN only on request.
  */
+export const CONNECTION_HELP: Record<string, string> = {
+  online: 'Has a live connection now: commands arrive at once.',
+  asleep: 'Missed at most two check-ins. Normal when the screen is off; it checks in about every 20 minutes, or sooner if it can be woken.',
+  offline: 'Not heard from for over an hour. It may be off, out of battery, without network, or the app was stopped.',
+};
+
+async function wakeNow(id: string) {
+  try {
+    await unwrap(api.POST('/api/v1/devices/{id}/wake', { params: { path: { id } } }));
+    notifications.show({ message: 'Wake-up sent. It should check in within a minute.', color: 'green' });
+  } catch (e) {
+    notifications.show({ message: (e as Error).message, color: 'red' });
+  }
+}
+
 export function DevicePanel({ deviceId, onClose, onEnd }: { deviceId: string | null; onClose: () => void; onEnd: (d: Device, k: EndKind) => void }) {
   const { data: d } = useDevice(deviceId);
   const [tab, setTab] = useState<string | null>('status');

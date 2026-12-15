@@ -536,6 +536,24 @@ features:
       notes: Daemon installs a signed .pkg
 
   # --------------------------------------------------------------- device
+  - id: device.wake
+    category: device
+    name: Wake a sleeping tablet for a command
+    verify: true
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: UnifiedPush (any distributor app, e.g. ntfy; Web Push encrypted) or Firebase Cloud Messaging high-priority data message (server's own Firebase project, needs Google Play services); the tablet then checks in. Check-ins every 20 minutes stay the fallback
+    ios:
+      support: partial
+      notes: APNs MDM push wakes the device for MDM commands
+    windows:
+      support: full
+      notes: Desktop agent keeps a live connection while the computer is awake
+    macos:
+      support: full
+      notes: Desktop agent keeps a live connection while the computer is awake
   - id: device.find_ring
     category: device
     name: Ring a missing tablet

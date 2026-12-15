@@ -135,3 +135,19 @@ func (s *Service) SendAboutChild(ctx context.Context, childID string, msg Messag
 		}
 	}
 }
+
+// SendRaw sends one encrypted Web Push message (RFC 8291) signed with this server's VAPID key and
+// returns the push service's status code. UnifiedPush endpoints use this too.
+func (s *Service) SendRaw(ctx context.Context, endpoint, p256dh, auth string, body []byte, ttl int) (int, error) {
+	sub := &webpush.Subscription{Endpoint: endpoint}
+	sub.Keys.P256dh, sub.Keys.Auth = p256dh, auth
+	res, err := webpush.SendNotificationWithContext(ctx, body, sub, &webpush.Options{
+		HTTPClient: s.Client, Subscriber: s.subscriber, TTL: ttl, Urgency: webpush.UrgencyHigh,
+		VAPIDPublicKey: s.PublicKey, VAPIDPrivateKey: s.privateKey,
+	})
+	if err != nil {
+		return 0, err
+	}
+	res.Body.Close()
+	return res.StatusCode, nil
+}

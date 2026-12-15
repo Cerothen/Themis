@@ -191,6 +191,7 @@ class AgentService : Service() {
             reportApps()
             location.start()
             location.flush()
+            runCatching { WakePush.sync(this, r.wake) }.onFailure { Log.w(TAG, "wake-up setup", it) }
             Updater.check(this, force = false).also { Log.i(TAG, "update check: ${it.message}") }
         } catch (e: Exception) {
             Log.w(TAG, "check-in failed", e)

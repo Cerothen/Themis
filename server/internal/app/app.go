@@ -30,6 +30,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/push"
 	"github.com/Cerothen/themis/server/internal/rules"
 	"github.com/Cerothen/themis/server/internal/tlsutil"
+	"github.com/Cerothen/themis/server/internal/wake"
 	"github.com/Cerothen/themis/server/internal/webui"
 )
 
@@ -44,6 +45,7 @@ type App struct {
 	push    *push.Service
 	hub     *hub.Hub
 	devices *devices.Service
+	wake    *wake.Service
 }
 
 // Open prepares the data directory, database and services.
@@ -82,7 +84,14 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 		d.Close()
 		return nil, err
 	}
-	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, Devices: devSvc, Hub: h, Rules: rulesSvc, Push: pushSvc}
+	wakeSvc, err := wake.New(ctx, d, pushSvc, cfg.Wake)
+	if err != nil {
+		d.Close()
+		return nil, err
+	}
+	h.Waker = wakeSvc
+	a.wake = wakeSvc
+	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, Devices: devSvc, Hub: h, Rules: rulesSvc, Push: pushSvc, Wake: wakeSvc}
 	switch cfg.Listen.TLS {
 	case config.TLSSelfSigned:
 		ss, err := tlsutil.EnsureSelfSigned(filepath.Join(cfg.DataDir, "tls"), selfSignedHosts(cfg))

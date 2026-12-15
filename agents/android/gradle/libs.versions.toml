@@ -13,6 +13,9 @@ libadb = "3.1.1"
 conscrypt = "2.5.3"
 bouncycastle = "1.81"
 wireguard = "1.0.20260102"
+firebaseMessaging = "26.0.3"
+unifiedpush = "3.3.6"
+fragment = "1.9.1"
 
 [libraries]
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -32,6 +35,9 @@ libadb = { module = "com.github.MuntashirAkon:libadb-android", version.ref = "li
 conscrypt-android = { module = "org.conscrypt:conscrypt-android", version.ref = "conscrypt" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk15to18", version.ref = "bouncycastle" }
 wireguard-tunnel = { module = "com.wireguard.android:tunnel", version.ref = "wireguard" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
+androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
+unifiedpush-connector = { module = "org.unifiedpush.android:connector", version.ref = "unifiedpush" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

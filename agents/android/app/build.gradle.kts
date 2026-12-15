@@ -91,4 +91,8 @@ dependencies {
     implementation(libs.conscrypt.android)
     implementation(libs.bouncycastle.pkix)
     implementation(libs.wireguard.tunnel)
+    implementation(libs.firebase.messaging)
+    implementation(libs.unifiedpush.connector)
+    // Firebase pulls an old Fragment; ActivityResult APIs need 1.3+.
+    implementation(libs.androidx.fragment)
 }

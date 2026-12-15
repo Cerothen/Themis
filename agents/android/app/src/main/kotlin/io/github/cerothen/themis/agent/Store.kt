@@ -20,6 +20,14 @@ class Store(private val context: Context) {
     var lockResetToken: String?
         get() = prefs.getString("lockResetToken", null)
         set(v) = prefs.edit { putString("lockResetToken", v) }
+    /** What wake method was last registered with the server ("fcm:<project>", "unifiedpush:<distributor>"), or null. */
+    var wakeRegistered: String?
+        get() = prefs.getString("wakeRegistered", null)
+        set(v) = prefs.edit { putString("wakeRegistered", v) }
+    /** The Firebase app values from the server (JSON), so FCM can start before the first check-in. */
+    var wakeFcm: String?
+        get() = prefs.getString("wakeFcm", null)
+        set(v) = prefs.edit { putString("wakeFcm", v) }
     var caFingerprint: String?
         get() = prefs.getString("ca", null)
         set(v) = prefs.edit { putString("ca", v) }

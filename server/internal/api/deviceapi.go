@@ -14,6 +14,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/ids"
 	"github.com/Cerothen/themis/server/internal/push"
+	"github.com/Cerothen/themis/server/internal/wake"
 )
 
 type EnrollInput struct {
@@ -66,11 +67,16 @@ type CheckinInput struct {
 
 type CheckinOutput struct {
 	Body struct {
-		ServerTime         time.Time `json:"serverTime"`
-		PendingCommands    int       `json:"pendingCommands"`
-		CheckinScreenOnSec int       `json:"checkinScreenOnSec"`
-		CheckinScreenOff   int       `json:"checkinScreenOffSec"`
+		ServerTime         time.Time   `json:"serverTime"`
+		PendingCommands    int         `json:"pendingCommands"`
+		CheckinScreenOnSec int         `json:"checkinScreenOnSec"`
+		CheckinScreenOff   int         `json:"checkinScreenOffSec"`
+		Wake               *wake.Offer `json:"wake,omitempty" doc:"Wake-up methods the server can use; register one with PUT /api/device/v1/wake"`
 	}
+}
+
+type WakeTargetInput struct {
+	Body wake.Target
 }
 
 type PendingCommandsOutput struct {
@@ -181,7 +187,40 @@ func (s *Server) registerDeviceAPI(a huma.API) {
 		out.Body.ServerTime, out.Body.PendingCommands = time.Now().UTC(), n
 		out.Body.CheckinScreenOnSec = int(devices.CheckinScreenOn.Seconds())
 		out.Body.CheckinScreenOff = int(devices.CheckinScreenOff.Seconds())
+		out.Body.Wake = s.d.Wake.Offer(ctx, id)
 		return out, nil
+	})
+
+	huma.Register(a, deviceOp(huma.Operation{
+		OperationID: "device-set-wake", Method: http.MethodPut, Path: "/api/device/v1/wake", DefaultStatus: http.StatusNoContent,
+		Summary: "Register how the server can wake this tablet (UnifiedPush endpoint or FCM token)",
+	}), func(ctx context.Context, in *WakeTargetInput) (*struct{}, error) {
+		id, err := requireDevice(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.d.Wake.Register(ctx, id, in.Body); errors.Is(err, wake.ErrInvalid) {
+			return nil, huma.Error422UnprocessableEntity(err.Error())
+		} else if err != nil {
+			return nil, err
+		}
+		s.d.Hub.Event("device.updated", map[string]string{"id": id})
+		return nil, nil
+	})
+
+	huma.Register(a, deviceOp(huma.Operation{
+		OperationID: "device-delete-wake", Method: http.MethodDelete, Path: "/api/device/v1/wake", DefaultStatus: http.StatusNoContent,
+		Summary: "Stop waking this tablet",
+	}), func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+		id, err := requireDevice(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.d.Wake.Forget(ctx, id); err != nil {
+			return nil, err
+		}
+		s.d.Hub.Event("device.updated", map[string]string{"id": id})
+		return nil, nil
 	})
 
 	huma.Register(a, deviceOp(huma.Operation{

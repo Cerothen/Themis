@@ -1,0 +1,224 @@
+// Package wake wakes sleeping tablets between check-ins with UnifiedPush (Web Push) or FCM.
+// The message carries no data beyond {"wake":1}; the tablet then checks in as usual.
+package wake
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/google"
+
+	"github.com/Cerothen/themis/server/internal/config"
+	"github.com/Cerothen/themis/server/internal/push"
+)
+
+// Kinds of wake target.
+const (
+	FCM         = "fcm"
+	UnifiedPush = "unifiedpush"
+)
+
+// MinGap is the shortest time between two wake-ups of one tablet.
+const MinGap = 30 * time.Second
+
+// Target is what a tablet registers.
+type Target struct {
+	Kind   string `json:"kind" enum:"fcm,unifiedpush"`
+	Target string `json:"target" minLength:"1" maxLength:"4096" doc:"FCM registration token, or the UnifiedPush endpoint URL"`
+	P256dh string `json:"p256dh,omitempty" required:"false" maxLength:"200" doc:"UnifiedPush only: the Web Push public key"`
+	Auth   string `json:"auth,omitempty" required:"false" maxLength:"100" doc:"UnifiedPush only: the Web Push auth secret"`
+}
+
+// Offer tells a tablet which wake methods this server can use.
+type Offer struct {
+	UnifiedPushVapid string    `json:"unifiedPushVapid,omitempty" doc:"Server VAPID public key; set when UnifiedPush is accepted"`
+	FCM              *FCMOffer `json:"fcm,omitempty" doc:"Firebase app values for initialising FCM at runtime; set when FCM is configured"`
+	Registered       string    `json:"registered,omitempty" enum:"fcm,unifiedpush" doc:"The kind of wake target the server holds for this tablet, if any"`
+}
+
+// FCMOffer holds the public Firebase app values a tablet needs (no secrets).
+type FCMOffer struct {
+	ProjectID string `json:"projectId"`
+	AppID     string `json:"appId"`
+	APIKey    string `json:"apiKey"`
+	SenderID  string `json:"senderId"`
+}
+
+// ErrInvalid is returned for a target this server won't use.
+var ErrInvalid = errors.New("wake target not accepted by this server")
+
+// Service is safe for concurrent use. A nil *Service does nothing.
+type Service struct {
+	DB   *sql.DB
+	Push *push.Service
+
+	unifiedPush bool
+	fcm         *config.FCM
+	fcmClient   *http.Client
+	// Endpoint overrides the FCM send URL (tests).
+	Endpoint string
+
+	mu   sync.Mutex
+	last map[string]time.Time
+}
+
+// New returns a service. FCM credentials are read once here.
+func New(ctx context.Context, db *sql.DB, p *push.Service, cfg config.Wake) (*Service, error) {
+	s := &Service{DB: db, Push: p, unifiedPush: cfg.UnifiedPush && p != nil, last: map[string]time.Time{}}
+	if cfg.FCM.Enabled() {
+		b, err := os.ReadFile(cfg.FCM.CredentialsFile)
+		if err != nil {
+			return nil, fmt.Errorf("wake.fcm.credentialsFile: %w", err)
+		}
+		creds, err := google.CredentialsFromJSON(ctx, b, "https://www.googleapis.com/auth/firebase.messaging")
+		if err != nil {
+			return nil, fmt.Errorf("wake.fcm.credentialsFile: %w", err)
+		}
+		f := cfg.FCM
+		s.fcm = &f
+		s.fcmClient = oauth2.NewClient(context.WithoutCancel(ctx), creds.TokenSource)
+		s.fcmClient.Timeout = 15 * time.Second
+		s.Endpoint = "https://fcm.googleapis.com/v1/projects/" + f.ProjectID + "/messages:send"
+	}
+	return s, nil
+}
+
+// Offer is what to tell a tablet at check-in.
+func (s *Service) Offer(ctx context.Context, deviceID string) *Offer {
+	if s == nil || (!s.unifiedPush && s.fcm == nil) {
+		return nil
+	}
+	o := &Offer{}
+	_ = s.DB.QueryRowContext(ctx, `SELECT kind FROM device_wake WHERE device_id = ?`, deviceID).Scan(&o.Registered)
+	if s.unifiedPush {
+		o.UnifiedPushVapid = s.Push.PublicKey
+	}
+	if s.fcm != nil {
+		o.FCM = &FCMOffer{ProjectID: s.fcm.ProjectID, AppID: s.fcm.AppID, APIKey: s.fcm.APIKey, SenderID: s.fcm.SenderID}
+	}
+	return o
+}
+
+// Register stores a tablet's wake target, replacing any earlier one.
+func (s *Service) Register(ctx context.Context, deviceID string, t Target) error {
+	switch {
+	case s == nil:
+		return ErrInvalid
+	case t.Kind == UnifiedPush && s.unifiedPush && strings.HasPrefix(t.Target, "https://") && t.P256dh != "" && t.Auth != "":
+	case t.Kind == FCM && s.fcm != nil && !strings.ContainsAny(t.Target, " /\n"):
+		t.P256dh, t.Auth = "", ""
+	default:
+		return ErrInvalid
+	}
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO device_wake (device_id, kind, target, p256dh, auth, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (device_id) DO UPDATE SET kind = excluded.kind, target = excluded.target, p256dh = excluded.p256dh, auth = excluded.auth,
+		updated_at = excluded.updated_at, last_error = ''`,
+		deviceID, t.Kind, t.Target, t.P256dh, t.Auth, now())
+	return err
+}
+
+// Forget removes a tablet's wake target.
+func (s *Service) Forget(ctx context.Context, deviceID string) error {
+	if s == nil {
+		return nil
+	}
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM device_wake WHERE device_id = ?`, deviceID)
+	return err
+}
+
+// Wake asks a tablet to check in now, in the background. Calls closer than MinGap are dropped.
+func (s *Service) Wake(deviceID string) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	if time.Since(s.last[deviceID]) < MinGap {
+		s.mu.Unlock()
+		return
+	}
+	s.last[deviceID] = time.Now()
+	s.mu.Unlock()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := s.WakeNow(ctx, deviceID); err != nil {
+			slog.Warn("wake", "device", deviceID, "err", err)
+		}
+	}()
+}
+
+// ErrNoTarget means the tablet has not registered a usable wake target.
+var ErrNoTarget = errors.New("tablet has no wake target")
+
+// WakeNow sends one wake message and waits for the push service's answer.
+func (s *Service) WakeNow(ctx context.Context, deviceID string) error {
+	var kind, target, p256dh, auth string
+	err := s.DB.QueryRowContext(ctx, `SELECT kind, target, p256dh, auth FROM device_wake WHERE device_id = ?`, deviceID).Scan(&kind, &target, &p256dh, &auth)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNoTarget
+	}
+	if err != nil {
+		return err
+	}
+	var status int
+	switch {
+	case kind == UnifiedPush && s.unifiedPush:
+		status, err = s.Push.SendRaw(ctx, target, p256dh, auth, []byte(`{"wake":1}`), 300)
+	case kind == FCM && s.fcm != nil:
+		status, err = s.sendFCM(ctx, target)
+	default:
+		return ErrNoTarget
+	}
+	if err == nil && status >= 300 {
+		err = fmt.Errorf("push service answered %d", status)
+	}
+	if status == http.StatusNotFound || status == http.StatusGone {
+		_ = s.Forget(ctx, deviceID) // the token or endpoint no longer exists
+		return err
+	}
+	if err != nil {
+		_, _ = s.DB.ExecContext(ctx, `UPDATE device_wake SET last_error = ? WHERE device_id = ?`, err.Error(), deviceID)
+		return err
+	}
+	_, err = s.DB.ExecContext(ctx, `UPDATE device_wake SET last_ok_at = ?, last_error = '' WHERE device_id = ?`, now(), deviceID)
+	return err
+}
+
+func (s *Service) sendFCM(ctx context.Context, token string) (int, error) {
+	msg := map[string]any{"message": map[string]any{
+		"token":   token,
+		"data":    map[string]string{"wake": "1"},
+		"android": map[string]any{"priority": "HIGH", "ttl": "300s", "collapse_key": "wake"},
+	}}
+	b, _ := json.Marshal(msg)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.Endpoint, bytes.NewReader(b))
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	res, err := s.fcmClient.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
+	// FCM answers 404 UNREGISTERED, or 400 for a malformed token, when a token is gone.
+	if res.StatusCode == http.StatusBadRequest && bytes.Contains(body, []byte("registration token is not a valid")) {
+		return http.StatusNotFound, nil
+	}
+	return res.StatusCode, nil
+}
+
+func now() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000Z") }

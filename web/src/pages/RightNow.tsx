@@ -142,14 +142,24 @@ export function RightNow() {
             <Table.Tr key={d.id}>
               <Table.Td>
                 <Group gap="xs" wrap="nowrap">
-                  <Indicator color={d.online ? 'green' : 'gray'} size={9} position="middle-start" offset={-10} processing={d.online}>
+                  <Indicator
+                    color={d.online ? 'green' : d.connection === 'asleep' ? 'yellow' : 'gray'}
+                    size={9}
+                    position="middle-start"
+                    offset={-10}
+                    processing={d.online}
+                  >
                     <Text size="sm" ml={6}>
                       {d.name}
                     </Text>
                   </Indicator>
                 </Group>
                 <Text size="xs" c="dimmed" ml={6}>
-                  {d.online ? 'Online' : d.lastSeenAt ? `Last seen ${ago(d.lastSeenAt, now)}` : 'Never seen'}
+                  {d.online
+                    ? 'Online'
+                    : d.lastSeenAt
+                      ? `${d.connection === 'asleep' ? 'Asleep, last' : 'Last'} seen ${ago(d.lastSeenAt, now)}`
+                      : 'Never seen'}
                   {d.battery != null && ` · ${d.battery}% battery`}
                 </Text>
               </Table.Td>

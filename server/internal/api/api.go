@@ -18,6 +18,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/release"
 	"github.com/Cerothen/themis/server/internal/rules"
 	"github.com/Cerothen/themis/server/internal/version"
+	"github.com/Cerothen/themis/server/internal/wake"
 )
 
 // Deps are the services handlers use. They may be nil when the API is built
@@ -36,6 +37,7 @@ type Deps struct {
 	Release       *release.Store   // defaults to the APK in DataDir
 	Push          *push.Service    // nil turns push off
 	Library       *release.Library // APKs to install on tablets; defaults to DataDir
+	Wake          *wake.Service    // nil turns wake-ups off
 }
 
 // Server holds the handlers.

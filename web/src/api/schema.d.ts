@@ -392,6 +392,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Register how the server can wake this tablet (UnifiedPush endpoint or FCM token) */
+        put: operations["device-set-wake"];
+        post?: never;
+        /** Stop waking this tablet */
+        delete: operations["device-delete-wake"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/always-allowed": {
         parameters: {
             query?: never;
@@ -1147,6 +1165,26 @@ export interface paths {
         put?: never;
         /** Set a new random override PIN */
         post: operations["rotate-device-pin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{id}/wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wake a sleeping tablet so it checks in now
+         * @description Needs a wake target (device field wake). 409 when the tablet has none; 502 when the push service refused.
+         */
+        post: operations["wake-device"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1974,6 +2012,8 @@ export interface components {
             pendingCommands: number;
             /** Format: date-time */
             serverTime: string;
+            /** @description Wake-up methods the server can use; register one with PUT /api/device/v1/wake */
+            wake?: components["schemas"]["Offer"];
         };
         ChecksBody: {
             /**
@@ -2210,6 +2250,11 @@ export interface components {
             /** Format: int64 */
             battery?: number;
             capabilities?: components["schemas"]["Capability"][] | null;
+            /**
+             * @description online: live connection; asleep: missed at most two check-ins (normal when the screen is off); offline: longer
+             * @enum {string}
+             */
+            connection: "online" | "asleep" | "offline";
             controlTier: string;
             /** Format: date-time */
             enrolledAt: string;
@@ -2250,6 +2295,11 @@ export interface components {
              */
             silentSince?: string;
             timezone: string;
+            /**
+             * @description How the server can wake it between check-ins, if at all
+             * @enum {string}
+             */
+            wake?: "fcm" | "unifiedpush";
         };
         "Device-ask-timeRequest": {
             /**
@@ -2569,6 +2619,12 @@ export interface components {
              * @example https://example.com/errors/example
              */
             type: string;
+        };
+        FCMOffer: {
+            apiKey: string;
+            appId: string;
+            projectId: string;
+            senderId: string;
         };
         Feature: {
             android: components["schemas"]["Android"];
@@ -2940,6 +2996,17 @@ export interface components {
             /** @enum {string} */
             state: "screen_off" | "choose_child" | "no_rules" | "paused" | "locked" | "limited" | "unlimited";
         };
+        Offer: {
+            /** @description Firebase app values for initialising FCM at runtime; set when FCM is configured */
+            fcm?: components["schemas"]["FCMOffer"];
+            /**
+             * @description The kind of wake target the server holds for this tablet, if any
+             * @enum {string}
+             */
+            registered?: "fcm" | "unifiedpush";
+            /** @description Server VAPID public key; set when UnifiedPush is accepted */
+            unifiedPushVapid?: string;
+        };
         PackagesBody: {
             /**
              * Format: uri
@@ -3176,6 +3243,22 @@ export interface components {
             caFingerprint?: string;
             /** @enum {string} */
             mode: "proxy" | "self-signed" | "files";
+        };
+        Target: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Target.json
+             */
+            readonly $schema?: string;
+            /** @description UnifiedPush only: the Web Push auth secret */
+            auth?: string;
+            /** @enum {string} */
+            kind: "fcm" | "unifiedpush";
+            /** @description UnifiedPush only: the Web Push public key */
+            p256dh?: string;
+            /** @description FCM registration token, or the UnifiedPush endpoint URL */
+            target: string;
         };
         Tier: {
             factoryReset: boolean;
@@ -4047,6 +4130,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TimeRequest"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-set-wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Target"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-delete-wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -6093,6 +6234,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PinOutputBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "wake-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

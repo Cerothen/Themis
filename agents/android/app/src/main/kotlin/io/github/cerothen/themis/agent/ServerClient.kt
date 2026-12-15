@@ -144,7 +144,25 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     }
 
     @Serializable
-    data class CheckinResult(val pendingCommands: Int = 0, val checkinScreenOnSec: Int = 300, val checkinScreenOffSec: Int = 1200)
+    data class FcmOffer(val projectId: String, val appId: String, val apiKey: String, val senderId: String)
+
+    @Serializable
+    data class WakeOffer(val unifiedPushVapid: String? = null, val fcm: FcmOffer? = null, val registered: String? = null)
+
+    @Serializable
+    data class CheckinResult(
+        val pendingCommands: Int = 0,
+        val checkinScreenOnSec: Int = 300,
+        val checkinScreenOffSec: Int = 1200,
+        val wake: WakeOffer? = null,
+    )
+
+    @Serializable
+    data class WakeTarget(val kind: String, val target: String, val p256dh: String? = null, val auth: String? = null)
+
+    suspend fun putWake(t: WakeTarget) { call("PUT", "/wake", json.encodeToString(WakeTarget.serializer(), t), auth = true) }
+
+    suspend fun deleteWake() { call("DELETE", "/wake", null, auth = true) }
 
     suspend fun checkin(status: DeviceStatus): CheckinResult =
         json.decodeFromString(call("POST", "/checkin", json.encodeToString(DeviceStatus.serializer(), status), auth = true))

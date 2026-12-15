@@ -23,6 +23,7 @@ class AgentApp : Application() {
                 NotificationChannel(CH_SETUP, "Setup", NotificationManager.IMPORTANCE_HIGH),
             ),
         )
+        WakePush.initFirebase(this)
         if (store.enrolled) AgentService.start(this)
     }
 

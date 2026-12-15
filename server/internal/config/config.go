@@ -36,6 +36,31 @@ type Config struct {
 	Log            Log      `koanf:"log"`
 	Metrics        Metrics  `koanf:"metrics"`
 	Alerts         Alerts   `koanf:"alerts"`
+	Wake           Wake     `koanf:"wake"`
+}
+
+// Wake lets the server wake sleeping tablets between check-ins. Check-ins stay the fallback.
+type Wake struct {
+	// UnifiedPush accepts endpoints from tablets that have a UnifiedPush distributor (e.g. ntfy).
+	UnifiedPush bool `koanf:"unifiedPush"`
+	FCM         FCM  `koanf:"fcm"`
+}
+
+// FCM uses your own Firebase project. It is off until CredentialsFile and the app fields are set.
+type FCM struct {
+	// CredentialsFile is a Firebase service-account JSON key (Project settings > Service accounts).
+	CredentialsFile string `koanf:"credentialsFile"`
+	// The Android app's values from google-services.json: project_info.project_id,
+	// client.client_info.mobilesdk_app_id, client.api_key.current_key, project_info.project_number.
+	ProjectID string `koanf:"projectId"`
+	AppID     string `koanf:"appId"`
+	APIKey    string `koanf:"apiKey"`
+	SenderID  string `koanf:"senderId"`
+}
+
+// Enabled reports whether every FCM setting is filled in.
+func (f FCM) Enabled() bool {
+	return f.CredentialsFile != "" && f.ProjectID != "" && f.AppID != "" && f.APIKey != "" && f.SenderID != ""
 }
 
 // Alerts tunes the alerts the server raises about tablets.
@@ -118,6 +143,7 @@ func Defaults() Config {
 		Log:     Log{Level: "info", Format: "text"},
 		Metrics: Metrics{Address: ":9090"},
 		Alerts:  Alerts{SilentMinutes: 60},
+		Wake:    Wake{UnifiedPush: true},
 	}
 }
 

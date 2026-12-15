@@ -43,6 +43,8 @@ type Hub struct {
 	Devices *devices.Service
 	// OriginPatterns lists extra hosts allowed to open the guardian socket.
 	OriginPatterns []string
+	// Waker, if set, is asked to wake a device that has a command but no live connection.
+	Waker interface{ Wake(deviceID string) }
 
 	mu      sync.Mutex
 	devConn map[string]*conn
@@ -100,6 +102,9 @@ func (h *Hub) Deliver(ctx context.Context, cmd *devices.Command) {
 	c := h.devConn[cmd.DeviceID]
 	h.mu.Unlock()
 	if c == nil {
+		if h.Waker != nil {
+			h.Waker.Wake(cmd.DeviceID)
+		}
 		return
 	}
 	b, _ := json.Marshal(cmd)

@@ -117,6 +117,23 @@
                 android:value="Parental controls agent that enforces screen time and keeps the managed-device notice visible" />
         </service>
 
+        <!-- Wake-ups between check-ins: FCM (own Firebase project, set up at runtime) or UnifiedPush. -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_deactivated" android:value="true" />
+        <service
+            android:name=".FcmWakeService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".UnifiedPushWakeService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
         <service
             android:name=".ScreenProjection"
             android:exported="false"
