@@ -40,6 +40,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | `POST /enroll` | Enrollment token + public key in, device id + server info out |
 | `POST /auth/challenge`, `POST /auth/token` | Short-lived access token from a signed challenge |
 | `POST /checkin` | Status, tier, capabilities, battery, time zone; returns pending command count and rules version |
+| `PUT /now` | Who uses the tablet, state (`screen_off`, `choose_child`, `no_rules`, `paused`, `locked`, `limited`, `unlimited`), time left and app in front. Sent on change, time left at most once a minute, and every 10 minutes regardless. Shown as `now` on `GET /devices`; event `device.now` |
 | `GET /rules?since=` | Rules bundle for the assigned children (schedules, groups, allowed apps, earning config, PIN hash); 304 when `since` is the current revision |
 | `POST /events` | Batch upload with device sequence numbers. `ledger` (time entries), `attempts` (earning questions) and `usage` (per-app day totals) and `web` (pages seen in a browser address bar); all resend-safe. Planned: audit events |
 | `POST /commands/{id}/ack` | Command result |

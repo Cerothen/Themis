@@ -1,0 +1,62 @@
+package devices
+
+import "context"
+
+// NowReport is what a tablet sends when its state changes.
+type NowReport struct {
+	ChildID          string `json:"childId,omitempty" doc:"Who is using the tablet; empty when no one is"`
+	State            string `json:"state" enum:"screen_off,choose_child,no_rules,paused,locked,limited,unlimited"`
+	RemainingSeconds *int64 `json:"remainingSeconds,omitempty" minimum:"0" doc:"Time left in the current limited window"`
+	Package          string `json:"package,omitempty" maxLength:"255" doc:"App in front"`
+}
+
+// DeviceNow is a tablet's latest report, as guardians see it.
+type DeviceNow struct {
+	ChildID          string `json:"childId,omitempty"`
+	State            string `json:"state"`
+	RemainingSeconds *int64 `json:"remainingSeconds,omitempty"`
+	Package          string `json:"package,omitempty"`
+	AppLabel         string `json:"appLabel,omitempty"`
+	ReportedAt       string `json:"reportedAt" format:"date-time"`
+}
+
+// SetNow replaces a device's current state. A child that no longer exists is stored as none.
+func (s *Service) SetNow(ctx context.Context, deviceID string, r NowReport) error {
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO device_now (device_id, child_id, state, remaining_seconds, package_name, reported_at)
+		VALUES (?, (SELECT id FROM child WHERE id = ?), ?, ?, ?, ?)
+		ON CONFLICT (device_id) DO UPDATE SET child_id = excluded.child_id, state = excluded.state,
+		remaining_seconds = excluded.remaining_seconds, package_name = excluded.package_name, reported_at = excluded.reported_at`,
+		deviceID, r.ChildID, r.State, r.RemainingSeconds, r.Package, ts(s.now()))
+	return err
+}
+
+// nowByDevice returns every device's latest report.
+func (s *Service) nowByDevice(ctx context.Context) (map[string]*DeviceNow, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT n.device_id, coalesce(n.child_id, ''), n.state, n.remaining_seconds, n.package_name,
+		coalesce(nullif(a.label, ''), n.package_name), n.reported_at FROM device_now n LEFT JOIN app a ON a.package_name = n.package_name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]*DeviceNow{}
+	for rows.Next() {
+		var id string
+		n := &DeviceNow{}
+		if err := rows.Scan(&id, &n.ChildID, &n.State, &n.RemainingSeconds, &n.Package, &n.AppLabel, &n.ReportedAt); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) attachNow(ctx context.Context, list []Device) error {
+	now, err := s.nowByDevice(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		list[i].Now = now[list[i].ID]
+	}
+	return nil
+}

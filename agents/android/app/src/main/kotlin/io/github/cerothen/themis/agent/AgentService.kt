@@ -119,6 +119,37 @@ class AgentService : Service() {
         Policy.warningsCrossed(lastRemaining, remaining).forEach(::warn)
         lastRemaining = remaining
         getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, notice(policy))
+        reportNow(policy, fg)
+    }
+
+    private var lastNow: NowReport? = null
+    private var lastNowAt = 0L
+
+    /** Tells the dashboard who is using the tablet and the time left, when that changes. */
+    private fun reportNow(policy: Policy?, fg: String?) {
+        val e = app.enforcer
+        val child = e.childId()
+        val state = when {
+            !screenOn -> "screen_off"
+            System.currentTimeMillis() < app.store.pausedUntil -> "paused"
+            e.asksForChild && child == null -> "choose_child"
+            policy == null -> "no_rules"
+            policy.blockReason != null -> "locked"
+            policy.remainingSeconds != null -> "limited"
+            else -> "unlimited"
+        }
+        val remaining = policy?.remainingSeconds?.takeIf { state == "limited" }?.coerceAtLeast(0)
+        val now = NowReport(child, state, remaining, fg?.takeIf { screenOn && it != packageName })
+        val last = lastNow
+        val elapsed = SystemClock.elapsedRealtime() - lastNowAt
+        val changed = last == null || last.copy(remainingSeconds = null) != now.copy(remainingSeconds = null)
+        val minuteTick = last?.remainingSeconds != null && remaining != null && last.remainingSeconds / 60 != remaining / 60 && elapsed >= 55_000
+        if (!changed && !minuteTick && elapsed < 10 * 60_000L) return
+        lastNow = now
+        lastNowAt = SystemClock.elapsedRealtime()
+        scope.launch {
+            try { app.client.putNow(now) } catch (ex: Exception) { lastNow = null; Log.w(TAG, "now report failed", ex) }
+        }
     }
 
     private val appUsage = io.github.cerothen.themis.domain.AppUsageMeter()

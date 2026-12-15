@@ -282,6 +282,7 @@ type Device struct {
 	EnrolledAt   string       `json:"enrolledAt" format:"date-time"`
 	Online       bool         `json:"online" doc:"Has an open live connection right now"`
 	Capabilities []Capability `json:"capabilities,omitempty"`
+	Now          *DeviceNow   `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
 }
 
 const deviceCols = `id, name, platform, model, manufacturer, os_version, sdk, app_version, control_tier, timezone, battery, last_seen_at, enrolled_at`
@@ -316,7 +317,11 @@ func (s *Service) List(ctx context.Context) ([]Device, error) {
 		}
 		out = append(out, d)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	return out, s.attachNow(ctx, out)
 }
 
 // Get returns one device with its capability snapshot.

@@ -133,6 +133,22 @@ func (s *Server) registerDeviceAPI(a huma.API) {
 	})
 
 	huma.Register(a, deviceOp(huma.Operation{
+		OperationID: "device-now", Method: http.MethodPut, Path: "/api/device/v1/now",
+		Summary: "Report who uses the tablet, the rules state and time left", Description: "Sent when any of them changes (time left at most once a minute).",
+		DefaultStatus: http.StatusNoContent,
+	}), func(ctx context.Context, in *struct{ Body devices.NowReport }) (*struct{}, error) {
+		id, err := requireDevice(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.d.Devices.SetNow(ctx, id, in.Body); err != nil {
+			return nil, err
+		}
+		s.d.Hub.Event("device.now", map[string]any{"id": id})
+		return nil, nil
+	})
+
+	huma.Register(a, deviceOp(huma.Operation{
 		OperationID: "device-checkin", Method: http.MethodPost, Path: "/api/device/v1/checkin",
 		Summary: "Report status and capabilities",
 	}), func(ctx context.Context, in *CheckinInput) (*CheckinOutput, error) {

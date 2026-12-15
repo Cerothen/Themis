@@ -41,7 +41,7 @@ Forms and tables are tree-driven. Interactive views (dashboard, enrollment and W
 
 | Sidebar | Content |
 | --- | --- |
-| Dashboard (special) | Requests for more time (approve with a chosen number of minutes, or deny; a toast pops up live when a child asks), who is online, time left per child, alerts |
+| Dashboard (special) | Right now: each child's time left (counted down between reports), state and tablet; each tablet's online dot, battery, who uses it and the app in front, updated live from `device.now` events. Requests for more time (approve with a chosen number of minutes, or deny; a toast pops up live when a child asks), alerts |
 | Children | Per child: profile, schedules, earning settings, always-allowed apps, credentials, reports |
 | Devices | List with status and tier; per device: assignment, restrictions, apps, commands, capability popup, override PIN |
 | App groups | Groups and members |

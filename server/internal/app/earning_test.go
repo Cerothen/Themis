@@ -131,3 +131,32 @@ func TestWebHistory(t *testing.T) {
 		t.Fatalf("host filter: %v", h)
 	}
 }
+
+func TestDeviceNow(t *testing.T) {
+	srv, _ := newTestApp(t, nil)
+	admin := client(t)
+	if code, _ := do(t, admin, "POST", srv.URL+"/api/v1/system/setup", map[string]any{"username": "p", "password": "correct horse battery"}, nil); code != 201 {
+		t.Fatal("setup")
+	}
+	deviceID, bearer := enroll(t, srv, admin)
+	_, kid := do(t, admin, "POST", srv.URL+"/api/v1/children", map[string]any{"name": "Ada"}, nil)
+	do(t, client(t), "PUT", srv.URL+"/api/device/v1/apps", map[string]any{"apps": []map[string]any{{"package": "com.game", "label": "Game", "launchable": true}}}, bearer)
+	if code, out := do(t, client(t), "PUT", srv.URL+"/api/device/v1/now", map[string]any{"childId": kid["id"], "state": "limited", "remainingSeconds": 1200, "package": "com.game"}, bearer); code != 204 {
+		t.Fatalf("now: %d %v", code, out)
+	}
+	if code, _ := do(t, client(t), "PUT", srv.URL+"/api/device/v1/now", map[string]any{"state": "sleeping"}, bearer); code != 422 {
+		t.Fatal("bad state must fail")
+	}
+	_, list := do(t, admin, "GET", srv.URL+"/api/v1/devices", nil, nil)
+	d := list["items"].([]any)[0].(map[string]any)
+	now := d["now"].(map[string]any)
+	if d["id"] != deviceID || now["childId"] != kid["id"] || now["remainingSeconds"].(float64) != 1200 || now["appLabel"] != "Game" {
+		t.Fatalf("device now: %v", d)
+	}
+	// Removing the child keeps the report without a child.
+	do(t, admin, "DELETE", srv.URL+"/api/v1/children/"+kid["id"].(string), nil, nil)
+	_, list = do(t, admin, "GET", srv.URL+"/api/v1/devices", nil, nil)
+	if now := list["items"].([]any)[0].(map[string]any)["now"].(map[string]any); now["childId"] != nil {
+		t.Fatalf("child kept: %v", now)
+	}
+}

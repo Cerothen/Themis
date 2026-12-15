@@ -44,6 +44,16 @@ data class DeviceStatus(
     val capabilities: List<Capability> = emptyList(),
 )
 
+/** Who uses the tablet, the rules state and time left, for the live dashboard. */
+@Serializable
+data class NowReport(
+    val childId: String? = null,
+    /** screen_off, choose_child, no_rules, paused, locked, limited or unlimited. */
+    val state: String,
+    val remainingSeconds: Long? = null,
+    val `package`: String? = null,
+)
+
 @Serializable
 data class Command(val id: String, val kind: String, val payload: JsonElement? = null)
 
@@ -170,6 +180,10 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     suspend fun putApps(apps: List<InstalledApp>): List<String> {
         val text = call("PUT", "/apps", json.encodeToString(Apps.serializer(), Apps(apps)), auth = true)
         return runCatching { json.decodeFromString<AppsAnswer>(text).missingIcons }.getOrDefault(emptyList())
+    }
+
+    suspend fun putNow(now: NowReport) {
+        call("PUT", "/now", json.encodeToString(NowReport.serializer(), now), auth = true)
     }
 
     suspend fun putIcon(pkg: String, png: ByteArray) {

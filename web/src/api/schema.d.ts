@@ -224,6 +224,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Report who uses the tablet, the rules state and time left
+         * @description Sent when any of them changes (time left at most once a minute).
+         */
+        put: operations["device-now"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/rules": {
         parameters: {
             query?: never;
@@ -1457,6 +1477,8 @@ export interface components {
             manufacturer: string;
             model: string;
             name: string;
+            /** @description Latest report of who uses it and the time left */
+            now?: components["schemas"]["DeviceNow"];
             /** @description Has an open live connection right now */
             online: boolean;
             osVersion: string;
@@ -1537,6 +1559,16 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["Device"][] | null;
+        };
+        DeviceNow: {
+            appLabel?: string;
+            childId?: string;
+            package?: string;
+            /** Format: int64 */
+            remainingSeconds?: number;
+            /** Format: date-time */
+            reportedAt: string;
+            state: string;
         };
         DevicePatchInputBody: {
             /**
@@ -1933,6 +1965,25 @@ export interface components {
             minSdk: number;
             notes?: string;
             tier: string;
+        };
+        NowReport: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/NowReport.json
+             */
+            readonly $schema?: string;
+            /** @description Who is using the tablet; empty when no one is */
+            childId?: string;
+            /** @description App in front */
+            package?: string;
+            /**
+             * Format: int64
+             * @description Time left in the current limited window
+             */
+            remainingSeconds?: number;
+            /** @enum {string} */
+            state: "screen_off" | "choose_child" | "no_rules" | "paused" | "locked" | "limited" | "unlimited";
         };
         PackagesBody: {
             /**
@@ -2716,6 +2767,37 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NowReport"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

@@ -810,6 +810,9 @@ components:
           type: string
         name:
           type: string
+        now:
+          $ref: "#/components/schemas/DeviceNow"
+          description: Latest report of who uses it and the time left
         online:
           description: Has an open live connection right now
           type: boolean
@@ -992,6 +995,27 @@ components:
             - "null"
       required:
         - items
+      type: object
+    DeviceNow:
+      additionalProperties: false
+      properties:
+        appLabel:
+          type: string
+        childId:
+          type: string
+        package:
+          type: string
+        remainingSeconds:
+          format: int64
+          type: integer
+        reportedAt:
+          format: date-time
+          type: string
+        state:
+          type: string
+      required:
+        - state
+        - reportedAt
       type: object
     DevicePatchInputBody:
       additionalProperties: false
@@ -1785,6 +1809,41 @@ components:
         - tier
         - minSdk
         - api
+      type: object
+    NowReport:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/NowReport.json
+          format: uri
+          readOnly: true
+          type: string
+        childId:
+          description: Who is using the tablet; empty when no one is
+          type: string
+        package:
+          description: App in front
+          maxLength: 255
+          type: string
+        remainingSeconds:
+          description: Time left in the current limited window
+          format: int64
+          minimum: 0
+          type: integer
+        state:
+          enum:
+            - screen_off
+            - choose_child
+            - no_rules
+            - paused
+            - locked
+            - limited
+            - unlimited
+          type: string
+      required:
+        - state
       type: object
     PackagesBody:
       additionalProperties: false
@@ -2956,6 +3015,30 @@ paths:
       security:
         - device: []
       summary: Send one live-share frame
+      tags:
+        - Device API
+  /api/device/v1/now:
+    put:
+      description: Sent when any of them changes (time left at most once a minute).
+      operationId: device-now
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NowReport"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - device: []
+      summary: Report who uses the tablet, the rules state and time left
       tags:
         - Device API
   /api/device/v1/rules:
