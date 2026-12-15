@@ -263,6 +263,25 @@ features:
     macos:
       support: full
 
+  - id: blocking.app_daily_limit
+    category: blocking
+    name: Daily time limit per app or app group
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: Rules engine with the per-app foreground meter (sent home, Locked screen)
+        - tier: device_owner
+          minSdk: 26
+          api: Rules engine with the per-app foreground meter (DevicePolicyManager.setPackagesSuspended)
+    ios:
+      support: full
+      notes: Screen Time API app limits
+    windows:
+      support: full
+    macos:
+      support: full
+
   - id: blocking.lock_now
     category: blocking
     name: Lock the screen now

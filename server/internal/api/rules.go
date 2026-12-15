@@ -300,6 +300,50 @@ func (s *Server) registerRules(a huma.API) {
 			return &struct{ Body rules.WebHistory }{Body: *h}, nil
 		})
 
+	// Daily app limits
+	type appLimitsBody struct {
+		Items []rules.AppLimit `json:"items" maxItems:"500"`
+	}
+	huma.Register(a, secured(huma.Operation{OperationID: "get-child-app-limits", Method: http.MethodGet, Path: "/api/v1/children/{id}/app-limits",
+		Summary: "A child's daily time limits per app or app group", Tags: tagC}, auth.RoleViewer),
+		func(ctx context.Context, in *IDPath) (*struct{ Body appLimitsBody }, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			if err := s.requireChild(ctx, in.ID); err != nil {
+				return nil, err
+			}
+			if _, err := r.Child(ctx, in.ID); err != nil {
+				return nil, rulesErr(err)
+			}
+			l, err := r.AppLimits(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body appLimitsBody }{Body: appLimitsBody{Items: l}}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "set-child-app-limits", Method: http.MethodPut, Path: "/api/v1/children/{id}/app-limits",
+		Summary: "Replace a child's daily app limits", Description: "Each limit names an app or an app group (its apps count together). Always-allowed apps are never limited.", Tags: tagC}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct {
+			IDPath
+			Body appLimitsBody
+		}) (*struct{ Body appLimitsBody }, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if _, err := r.Child(ctx, in.ID); err != nil {
+				return nil, rulesErr(err)
+			}
+			if err := r.SetAppLimits(ctx, in.ID, in.Body.Items); err != nil {
+				return nil, rulesErr(err)
+			}
+			l, err := r.AppLimits(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body appLimitsBody }{Body: appLimitsBody{Items: l}}, nil
+		})
+
 	// Earning
 	huma.Register(a, secured(huma.Operation{OperationID: "get-child-earning", Method: http.MethodGet, Path: "/api/v1/children/{id}/earning",
 		Summary: "How a child earns minutes", Description: "Defaults apply until settings are saved.", Tags: tagC}, auth.RoleViewer),

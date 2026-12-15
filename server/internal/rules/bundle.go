@@ -61,9 +61,16 @@ type bundleChild struct {
 	AlwaysBlocked  []string         `json:"always_blocked" doc:"Never allowed for this child; essential apps still run"`
 	BlockedDomains []string         `json:"blocked_domains"`
 	AllowedDomains []string         `json:"allowed_domains"`
+	AppLimits      []bundleAppLimit `json:"app_limits"`
 	CredentialKind string           `json:"credential_kind"`
 	CredentialHash string           `json:"credential_hash,omitempty"`
 	Earning        *bundleEarning   `json:"earning"`
+}
+
+type bundleAppLimit struct {
+	Package string `json:"package,omitempty"`
+	GroupID string `json:"group_id,omitempty"`
+	Minutes int    `json:"minutes"`
 }
 
 type bundleNetwork struct {
@@ -155,11 +162,19 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		if err != nil {
 			return nil, err
 		}
+		limits, err := s.AppLimits(ctx, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		bl := make([]bundleAppLimit, len(limits))
+		for i, l := range limits {
+			bl[i] = bundleAppLimit{Package: l.Package, GroupID: l.GroupID, Minutes: l.Minutes}
+		}
 		earn, err := s.Earning(ctx, c.ID)
 		if err != nil {
 			return nil, err
 		}
-		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, AlwaysBlocked: ab, BlockedDomains: cd.Blocked, AllowedDomains: cd.Allowed, CredentialKind: c.CredentialKind,
+		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, AlwaysBlocked: ab, BlockedDomains: cd.Blocked, AllowedDomains: cd.Allowed, AppLimits: bl, CredentialKind: c.CredentialKind,
 			CredentialHash: creds[c.ID], Earning: toBundleEarning(c.Grade, earn)}
 		for _, sc := range schedules {
 			if !slices.Contains(sc.ChildIDs, c.ID) {

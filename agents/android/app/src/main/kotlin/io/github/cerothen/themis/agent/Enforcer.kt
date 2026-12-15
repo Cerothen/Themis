@@ -144,13 +144,18 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     fun policy(now: LocalDateTime = LocalDateTime.now()): Policy? {
         val bundle = store.rules ?: return null
         val cutoff = Instant.now().minus(30, ChronoUnit.DAYS).toString()
+        val child = childId()
+        val today = now.toLocalDate().toString()
+        val used = if (child == null || bundle.child(child)?.appLimits.isNullOrEmpty()) emptyMap()
+        else store.usage.filter { it.day == today && it.childId == child }.associate { it.packageName to it.seconds }
         return Policy(
             bundle = bundle,
-            childId = childId(),
+            childId = child,
             now = now,
             entries = store.ledger.filter { it.occurredAt >= cutoff },
             essential = essentialPackages(),
             paused = System.currentTimeMillis() < store.pausedUntil,
+            usedToday = used,
         )
     }
 

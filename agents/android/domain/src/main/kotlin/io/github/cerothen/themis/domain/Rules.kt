@@ -107,11 +107,21 @@ data class ChildRules(
     /** DNS filter: domains blocked or allowed (with subdomains) for this child. */
     @SerialName("blocked_domains") val blockedDomains: Set<String> = emptySet(),
     @SerialName("allowed_domains") val allowedDomains: Set<String> = emptySet(),
+    /** Daily time limits per app or app group, on top of the schedule. */
+    @SerialName("app_limits") val appLimits: List<AppLimit> = emptyList(),
     val earning: EarningConfig? = null,
     /** What the child enters on a shared tablet: `none`, `pin` or `password`. */
     @SerialName("credential_kind") val credentialKind: String = "none",
     /** [PinHash.encode] of the PIN or password, when [credentialKind] isn't `none`. */
     @SerialName("credential_hash") val credentialHash: String? = null,
+)
+
+/** A daily limit on one app or one app group (whose apps count together). */
+@Serializable
+data class AppLimit(
+    @SerialName("package") val packageName: String? = null,
+    @SerialName("group_id") val groupId: String? = null,
+    val minutes: Int,
 )
 
 /** Per-device network settings: the DNS filter and Android's always-on lockdown for it. */

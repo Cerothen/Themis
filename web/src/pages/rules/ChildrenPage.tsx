@@ -1,3 +1,4 @@
+import { AppLimitsEditor } from './AppLimitsEditor';
 import { DomainRulesEditor } from '../Dns';
 import {
   ActionIcon,
@@ -180,6 +181,7 @@ function ChildRules({ child }: { child: Child }) {
         <Tabs.Tab value="schedules">Schedules</Tabs.Tab>
         <Tabs.Tab value="allowed">Always allowed</Tabs.Tab>
         <Tabs.Tab value="blocked">Always blocked</Tabs.Tab>
+        <Tabs.Tab value="limits">App limits</Tabs.Tab>
         <Tabs.Tab value="websites">Websites</Tabs.Tab>
         <Tabs.Tab value="earning">Earning</Tabs.Tab>
       </Tabs.List>
@@ -194,6 +196,9 @@ function ChildRules({ child }: { child: Child }) {
       </Tabs.Panel>
       <Tabs.Panel value="blocked">
         <ChildPackages child={child} list="always-blocked" />
+      </Tabs.Panel>
+      <Tabs.Panel value="limits">
+        <AppLimitsEditor childId={child.id} childName={child.name} />
       </Tabs.Panel>
       <Tabs.Panel value="websites">
         <DomainRulesEditor childId={child.id} />

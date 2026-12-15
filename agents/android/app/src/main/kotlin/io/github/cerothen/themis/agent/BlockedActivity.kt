@@ -38,9 +38,10 @@ class BlockedActivity : ComponentActivity() {
             BlockReason.NO_ACCESS.name, BlockReason.OUTSIDE_WINDOWS.name -> "$label can't be used right now."
             BlockReason.NO_CHILD.name -> "Choose who is using this tablet first."
             BlockReason.ALWAYS_BLOCKED.name -> "$label has been turned off by a parent."
+            BlockReason.APP_LIMIT.name -> "$label's time for today is used up. Try again tomorrow."
             else -> "$label has been blocked by a parent."
         }
-        val turnedOff = reason == BlockReason.ALWAYS_BLOCKED.name
+        val turnedOff = reason == BlockReason.ALWAYS_BLOCKED.name || reason == BlockReason.APP_LIMIT.name
         val earn = !turnedOff && policy?.occurrence?.window?.earns == true && policy.child?.earning != null
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {

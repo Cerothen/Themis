@@ -626,6 +626,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{id}/app-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A child's daily time limits per app or app group */
+        get: operations["get-child-app-limits"];
+        /**
+         * Replace a child's daily app limits
+         * @description Each limit names an app or an app group (its apps count together). Always-allowed apps are never limited.
+         */
+        put: operations["set-child-app-limits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/children/{id}/credential": {
         parameters: {
             query?: never;
@@ -1375,6 +1396,26 @@ export interface components {
             name: string;
             packages: string[] | null;
         };
+        AppLimit: {
+            /** @description An app group, whose apps count together; give this or package */
+            groupId?: string;
+            /**
+             * Format: int64
+             * @description Minutes a day; 0 blocks it every day
+             */
+            minutes: number;
+            /** @description The app; give this or groupId */
+            package?: string;
+        };
+        AppLimitsBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/AppLimitsBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["AppLimit"][] | null;
+        };
         Assignment: {
             /**
              * Format: uri
@@ -1449,11 +1490,18 @@ export interface components {
             /** Format: int64 */
             revision: number;
         };
+        BundleAppLimit: {
+            group_id?: string;
+            /** Format: int64 */
+            minutes: number;
+            package?: string;
+        };
         BundleChild: {
             allowed_domains: string[] | null;
             always_allowed: string[] | null;
             /** @description Never allowed for this child; essential apps still run */
             always_blocked: string[] | null;
+            app_limits: components["schemas"]["BundleAppLimit"][] | null;
             blocked_domains: string[] | null;
             credential_hash?: string;
             credential_kind: string;
@@ -4149,6 +4197,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackagesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-child-app-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLimitsBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-child-app-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppLimitsBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLimitsBody"];
                 };
             };
             /** @description Error */

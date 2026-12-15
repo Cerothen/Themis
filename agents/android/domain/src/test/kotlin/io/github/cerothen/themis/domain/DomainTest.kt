@@ -96,6 +96,25 @@ class DomainTest {
     }
 
     @Test
+    fun dailyAppLimits() {
+        val b = bundle.copy(children = listOf(child.copy(appLimits = listOf(AppLimit(packageName = "video", minutes = 30), AppLimit(groupId = "g1", minutes = 20), AppLimit(packageName = "reader", minutes = 0)))))
+        val now = at(14, "17:00")
+        val fresh = Policy(b, "c1", now, emptyList(), essential, usedToday = mapOf("video" to 600L))
+        assertEquals(1200L, fresh.appSecondsLeft("video"))
+        assertEquals(1200L, fresh.appSecondsLeft("game"))
+        assertEquals(null, fresh.appSecondsLeft("chat"))
+        assertEquals(Verdict.Allow(true), fresh.verdict("video"))
+        // Always allowed beats a limit, even a zero one.
+        assertEquals(Verdict.Allow(false), fresh.verdict("reader"))
+        val spent = Policy(b, "c1", now, emptyList(), essential, usedToday = mapOf("video" to 1800L, "game" to 1200L))
+        assertEquals(Verdict.Block(BlockReason.APP_LIMIT), spent.verdict("video"))
+        assertEquals(Verdict.Block(BlockReason.APP_LIMIT), spent.verdict("game"))
+        assertEquals(Verdict.Allow(true), spent.verdict("chat"))
+        assertEquals(null, spent.blockReason)
+        assertEquals(setOf("video", "game"), spent.suspendSet(listOf("video", "game", "chat", "reader")))
+    }
+
+    @Test
     fun outsideWindowsAndNoChild() {
         val p = Policy(bundle, "c1", at(14, "12:00"), emptyList(), essential)
         assertEquals(Verdict.Block(BlockReason.OUTSIDE_WINDOWS), p.verdict("game"))

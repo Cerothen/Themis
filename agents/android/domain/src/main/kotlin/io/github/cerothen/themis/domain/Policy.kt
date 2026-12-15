@@ -13,6 +13,8 @@ enum class BlockReason {
     TIME_UP,
     /** A parent turned this app off for the child (always blocked). */
     ALWAYS_BLOCKED,
+    /** The app's (or its group's) daily limit is used up. */
+    APP_LIMIT,
 }
 
 sealed interface Verdict {
@@ -36,6 +38,8 @@ class Policy(
     entries: Iterable<LedgerEntry>,
     val essential: Set<String>,
     val paused: Boolean = false,
+    /** The child's foreground seconds per package on the current local day (for daily app limits). */
+    val usedToday: Map<String, Long> = emptyMap(),
 ) {
     val child: ChildRules? = childId?.let(bundle::child)
     val occurrence: Occurrence? = child?.let { ScheduleEvaluator.active(it, now) }
@@ -66,12 +70,21 @@ class Policy(
     val lockStatusBar: Boolean =
         !paused && occurrence?.window?.let { it.lockStatusBar && it.mode == Mode.NO_ACCESS } == true
 
+    private fun limitPackages(l: AppLimit): Set<String> =
+        l.packageName?.let { setOf(it) } ?: l.groupId?.let { bundle.group(it)?.packages } ?: emptySet()
+
+    /** Seconds left today under the tightest daily limit covering [pkg], or null when none does. */
+    fun appSecondsLeft(pkg: String): Long? = child?.appLimits
+        ?.filter { pkg in limitPackages(it) }
+        ?.minOfOrNull { l -> (l.minutes * 60L - limitPackages(l).sumOf { usedToday[it] ?: 0L }).coerceAtLeast(0) }
+
     private fun inScope(pkg: String): Boolean = scopePackages?.contains(pkg) ?: true
 
     fun verdict(pkg: String): Verdict {
         if (paused) return Verdict.Allow(counted = false)
         if (pkg in blocked) return Verdict.Block(BlockReason.ALWAYS_BLOCKED)
         if (pkg in allowed) return Verdict.Allow(counted = false)
+        if (appSecondsLeft(pkg) == 0L) return Verdict.Block(BlockReason.APP_LIMIT)
         val reason = blockReason
         // A group-scoped limit only restricts the group; other apps run uncounted.
         val timeLimited = reason == BlockReason.TIME_UP || reason == null

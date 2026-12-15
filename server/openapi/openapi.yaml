@@ -86,6 +86,45 @@ components:
         - name
         - packages
       type: object
+    AppLimit:
+      additionalProperties: false
+      properties:
+        groupId:
+          description: An app group, whose apps count together; give this or package
+          type: string
+        minutes:
+          description: Minutes a day; 0 blocks it every day
+          format: int64
+          maximum: 1440
+          minimum: 0
+          type: integer
+        package:
+          description: The app; give this or groupId
+          maxLength: 255
+          type: string
+      required:
+        - minutes
+      type: object
+    AppLimitsBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/AppLimitsBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/AppLimit"
+          maxItems: 500
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     Assignment:
       additionalProperties: false
       properties:
@@ -284,6 +323,19 @@ components:
         - login_mode
         - override_pin_hash
       type: object
+    BundleAppLimit:
+      additionalProperties: false
+      properties:
+        group_id:
+          type: string
+        minutes:
+          format: int64
+          type: integer
+        package:
+          type: string
+      required:
+        - minutes
+      type: object
     BundleChild:
       additionalProperties: false
       properties:
@@ -303,6 +355,12 @@ components:
           description: Never allowed for this child; essential apps still run
           items:
             type: string
+          type:
+            - array
+            - "null"
+        app_limits:
+          items:
+            $ref: "#/components/schemas/BundleAppLimit"
           type:
             - array
             - "null"
@@ -336,6 +394,7 @@ components:
         - always_blocked
         - blocked_domains
         - allowed_domains
+        - app_limits
         - credential_kind
         - earning
       type: object
@@ -4227,6 +4286,68 @@ paths:
       summary: Replace one child's blocked apps
       tags:
         - App groups
+      x-themis-role: admin
+  /api/v1/children/{id}/app-limits:
+    get:
+      operationId: get-child-app-limits
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppLimitsBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: A child's daily time limits per app or app group
+      tags:
+        - Children
+      x-themis-role: viewer
+    put:
+      description: Each limit names an app or an app group (its apps count together). Always-allowed apps are never limited.
+      operationId: set-child-app-limits
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppLimitsBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppLimitsBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace a child's daily app limits
+      tags:
+        - Children
       x-themis-role: admin
   /api/v1/children/{id}/credential:
     put:
