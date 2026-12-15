@@ -1,0 +1,87 @@
+package devices
+
+import (
+	"context"
+)
+
+// InstalledApp is one app a device reports.
+type InstalledApp struct {
+	Package    string `json:"package" minLength:"1" maxLength:"255"`
+	Label      string `json:"label" maxLength:"200"`
+	Version    string `json:"version,omitempty" maxLength:"100"`
+	System     bool   `json:"system,omitempty" doc:"Preinstalled by the manufacturer"`
+	Launchable bool   `json:"launchable" doc:"Has a launcher icon, so a child can open it"`
+}
+
+// CatalogApp is an app seen on any device, for pickers.
+type CatalogApp struct {
+	Package string `json:"package"`
+	Label   string `json:"label"`
+	System  bool   `json:"system"`
+	Devices int    `json:"devices" doc:"How many devices have it installed"`
+}
+
+// SetApps replaces a device's installed-app list and updates the catalogue.
+func (s *Service) SetApps(ctx context.Context, deviceID string, apps []InstalledApp) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM device_app WHERE device_id = ?`, deviceID); err != nil {
+		return err
+	}
+	now := ts(s.now())
+	for _, a := range apps {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO app (package_name, label, is_system, updated_at) VALUES (?, ?, ?, ?)
+			ON CONFLICT (package_name) DO UPDATE SET label = CASE WHEN excluded.label <> '' THEN excluded.label ELSE app.label END,
+			is_system = excluded.is_system, updated_at = excluded.updated_at`, a.Package, a.Label, a.System, now); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO device_app (device_id, package_name, version, launchable) VALUES (?, ?, ?, ?)`,
+			deviceID, a.Package, a.Version, a.Launchable); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// Apps lists what a device has installed, launchable apps first.
+func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, d.launchable
+		FROM device_app d JOIN app a ON a.package_name = d.package_name
+		WHERE d.device_id = ? ORDER BY d.launchable DESC, lower(a.label), d.package_name`, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []InstalledApp{}
+	for rows.Next() {
+		var a InstalledApp
+		if err := rows.Scan(&a.Package, &a.Label, &a.Version, &a.System, &a.Launchable); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// Catalog lists every app seen on any device.
+func (s *Service) Catalog(ctx context.Context) ([]CatalogApp, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT a.package_name, a.label, a.is_system, count(d.device_id)
+		FROM app a LEFT JOIN device_app d ON d.package_name = a.package_name
+		GROUP BY a.package_name ORDER BY lower(a.label), a.package_name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []CatalogApp{}
+	for rows.Next() {
+		var a CatalogApp
+		if err := rows.Scan(&a.Package, &a.Label, &a.System, &a.Devices); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}

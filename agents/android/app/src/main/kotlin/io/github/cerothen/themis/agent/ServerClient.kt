@@ -154,6 +154,16 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     }
 
     @Serializable
+    data class InstalledApp(val `package`: String, val label: String, val version: String? = null, val system: Boolean = false, val launchable: Boolean)
+
+    @Serializable
+    private data class Apps(val apps: List<InstalledApp>)
+
+    suspend fun putApps(apps: List<InstalledApp>) {
+        call("PUT", "/apps", json.encodeToString(Apps.serializer(), Apps(apps)), auth = true)
+    }
+
+    @Serializable
     private data class Events(val ledger: List<LedgerEntry>)
 
     /** Uploads ledger entries; the server ignores ones it already has (same device_seq). */

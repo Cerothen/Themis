@@ -60,6 +60,7 @@ func New(r chi.Router, d Deps) huma.API {
 	s.registerDeviceAPI(a)
 	s.registerDownloads(a)
 	s.registerRules(a)
+	s.registerApps(a)
 	return a
 }
 

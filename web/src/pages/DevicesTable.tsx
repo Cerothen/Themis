@@ -7,6 +7,7 @@ import { useCapabilities, useDevices } from '../api/hooks';
 import { KtTable, KtTierBadge, minAndroid } from '../kit';
 import { DeviceCapabilitiesModal } from './DeviceCapabilitiesModal';
 import { DevicePinModal } from './DevicePinModal';
+import { DeviceAppsModal } from './DeviceAppsModal';
 import { DeviceAssignmentModal } from './rules/DeviceAssignmentModal';
 
 type Device = Schemas['Device'];
@@ -28,6 +29,7 @@ export function DevicesTable() {
 
   const [pinFor, setPinFor] = useState<string | null>(null);
   const [assignFor, setAssignFor] = useState<string | null>(null);
+  const [appsFor, setAppsFor] = useState<string | null>(null);
 
   async function send(d: Device, kind: string, label: string, payload?: Record<string, unknown>) {
     try {
@@ -94,6 +96,7 @@ export function DevicesTable() {
                     <Menu.Item onClick={() => send(d, 'lock', 'Lock screen')}>Lock screen now</Menu.Item>
                     <Menu.Item onClick={() => send(d, 'sync', 'Sync')}>Sync now</Menu.Item>
                     <Menu.Item onClick={() => setAssignFor(d.id)}>Who uses this tablet</Menu.Item>
+                    <Menu.Item onClick={() => setAppsFor(d.id)}>Installed apps</Menu.Item>
                     <Menu.Item onClick={() => setPinFor(d.id)}>Show override PIN</Menu.Item>
                   </Menu.Dropdown>
                 </Menu>
@@ -105,6 +108,7 @@ export function DevicesTable() {
       <DeviceCapabilitiesModal deviceId={open} onClose={() => setOpen(null)} />
       <DevicePinModal deviceId={pinFor} onClose={() => setPinFor(null)} />
       <DeviceAssignmentModal deviceId={assignFor} onClose={() => setAssignFor(null)} />
+      <DeviceAppsModal deviceId={appsFor} onClose={() => setAppsFor(null)} />
     </>
   );
 }

@@ -107,11 +107,21 @@ class AgentService : Service() {
             if (r.pendingCommands > 0 && socket == null) app.client.pendingCommands().forEach { handle(it, viaSocket = false) }
             syncRules()
             uploadLedger()
+            reportApps()
         } catch (e: Exception) {
             Log.w(TAG, "check-in failed", e)
         }
         val sec = if (screenOn) s.checkinScreenOnSec else s.checkinScreenOffSec
         nextCheckinAt = SystemClock.elapsedRealtime() + sec * 1000L
+    }
+
+    /** Sends the installed-app list when it has changed since the last report. */
+    private suspend fun reportApps() {
+        val apps = app.enforcer.installedApps()
+        val hash = apps.hashCode()
+        if (hash == app.store.appsHash) return
+        app.client.putApps(apps)
+        app.store.appsHash = hash
     }
 
     private suspend fun uploadLedger() {

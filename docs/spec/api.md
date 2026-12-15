@@ -21,7 +21,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | Children | `GET/POST /children`, `GET/PUT/DELETE /children/{id}`, `GET /children/{id}/balance` (planned) |
 | Schedules | `GET/POST /children/{id}/schedules`, `GET/PUT/DELETE /schedules/{id}` |
 | Earning | `GET/PUT /children/{id}/earning`, `GET /children/{id}/questions/attempts`, `GET /questions/preview?type=&grade=&seed=` |
-| App groups | `GET/POST /app-groups`, `PUT/DELETE /app-groups/{id}`, `GET/PUT /always-allowed` (every child), `GET/PUT /children/{id}/always-allowed` |
+| App groups | `GET /apps` (every app seen on any device, for pickers), `GET/POST /app-groups`, `PUT/DELETE /app-groups/{id}`, `GET/PUT /always-allowed` (every child), `GET/PUT /children/{id}/always-allowed` |
 | Devices | `GET /devices`, `GET/PATCH/DELETE /devices/{id}`, `GET /devices/{id}/capabilities`, `GET /devices/{id}/apps`, `GET/PUT /devices/{id}/assignment`, `GET /devices/{id}/pin` (audited), `POST /devices/{id}/pin/rotate` |
 | Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now), `GET /devices/{id}/commands` |
 | Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (latest), `POST /downloads/apk/stamped`, `GET /guides/{id}` (onboarding text + filled-in commands) |
@@ -43,6 +43,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | `POST /commands/{id}/ack` | Command result |
 | `POST /screenshots` | Upload |
 | `POST /time-requests` | "Ask for more time" |
+| `PUT /apps` | Installed-app list (package, label, version, system, launchable); sent at check-in when it changes |
 | `GET /app/latest` | Latest APK metadata for self-update |
 | `GET /ws` | WebSocket |
 

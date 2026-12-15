@@ -29,8 +29,8 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| `app` | package_name, label, icon_blob, category, is_system | Global catalogue built from device reports |
-| `device_app` | device_id, package_name, version, installed_at, suspended | |
+| `app` | package_name, label, is_system, updated_at (icon and category planned) | Global catalogue built from device reports |
+| `device_app` | device_id, package_name, version, launchable | Replaced on every report |
 | `app_group` | id, child_id (nullable = shared), name | e.g. "Games", "Video" |
 | `app_group_member` | group_id, package_name | |
 | `always_allowed` | child_id (NULL = everyone), package_name | Never blocked, never counted. Unique on (child, package) |

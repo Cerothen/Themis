@@ -38,6 +38,10 @@ class Store(private val context: Context) {
     var pinFailures: Int
         get() = prefs.getInt("pinFailures", 0)
         set(v) = prefs.edit { putInt("pinFailures", v) }
+    /** Hash of the installed-app list last sent to the server. */
+    var appsHash: Int
+        get() = prefs.getInt("appsHash", 0)
+        set(v) = prefs.edit { putInt("appsHash", v) }
     /** Highest ledger device_seq the server has accepted. */
     var uploadedSeq: Long
         get() = prefs.getLong("uploadedSeq", 0)

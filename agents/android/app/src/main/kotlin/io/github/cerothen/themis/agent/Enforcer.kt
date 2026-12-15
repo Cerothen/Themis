@@ -90,6 +90,22 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .mapTo(mutableSetOf()) { it.activityInfo.packageName }
 
+    /** Every installed app with its label, for the server's app picker. */
+    @Suppress("DEPRECATION")
+    fun installedApps(): List<ServerClient.InstalledApp> {
+        val launchable = launchablePackages()
+        return pm.getInstalledPackages(0).mapNotNull { p ->
+            val ai = p.applicationInfo ?: return@mapNotNull null
+            ServerClient.InstalledApp(
+                `package` = p.packageName,
+                label = ai.loadLabel(pm).toString().take(200),
+                version = p.versionName?.take(100),
+                system = ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0,
+                launchable = p.packageName in launchable,
+            )
+        }.sortedBy { it.`package` }
+    }
+
     /** The current child: the stored choice, the device's default child, or the only child in the bundle. */
     fun childId(): String? {
         val r = store.rules

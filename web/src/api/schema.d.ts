@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/device/v1/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace this device's installed-app list */
+        put: operations["device-set-apps"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/auth/challenge": {
         parameters: {
             query?: never;
@@ -195,6 +212,23 @@ export interface paths {
         post?: never;
         /** Remove an app group not used by any schedule */
         delete: operations["delete-app-group"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every app seen on any device */
+        get: operations["list-apps"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -395,6 +429,23 @@ export interface paths {
         head?: never;
         /** Rename a device */
         patch: operations["update-device"];
+        trace?: never;
+    };
+    "/api/v1/devices/{id}/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apps installed on a device */
+        get: operations["list-device-apps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/devices/{id}/assignment": {
@@ -764,6 +815,25 @@ export interface components {
             /** @description Why it isn't available, e.g. needs Device Owner or Android 11 */
             reason?: string;
         };
+        CatalogApp: {
+            /**
+             * Format: int64
+             * @description How many devices have it installed
+             */
+            devices: number;
+            label: string;
+            package: string;
+            system: boolean;
+        };
+        CatalogOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/CatalogOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["CatalogApp"][] | null;
+        };
         Category: {
             id: string;
             name: string;
@@ -945,6 +1015,15 @@ export interface components {
             readonly $schema?: string;
             /** Format: int64 */
             accepted: number;
+        };
+        "Device-set-appsRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-set-appsRequest.json
+             */
+            readonly $schema?: string;
+            apps: components["schemas"]["InstalledApp"][] | null;
         };
         DeviceListOutputBody: {
             /**
@@ -1166,6 +1245,24 @@ export interface components {
             displayName?: string;
             /** @enum {string} */
             role?: "admin" | "approver" | "viewer" | "none";
+        };
+        InstalledApp: {
+            label: string;
+            /** @description Has a launcher icon, so a child can open it */
+            launchable: boolean;
+            package: string;
+            /** @description Preinstalled by the manufacturer */
+            system?: boolean;
+            version?: string;
+        };
+        InstalledAppsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/InstalledAppsOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["InstalledApp"][] | null;
         };
         LedgerEntry: {
             child_id: string;
@@ -1473,6 +1570,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "device-set-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-set-appsRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "device-auth-challenge": {
         parameters: {
             query?: never;
@@ -1910,6 +2038,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogOutputBody"];
+                };
             };
             /** @description Error */
             default: {
@@ -2470,6 +2627,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Device"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-device-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstalledAppsOutputBody"];
                 };
             };
             /** @description Error */

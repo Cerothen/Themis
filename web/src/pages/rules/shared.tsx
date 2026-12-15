@@ -1,6 +1,7 @@
-import { Button, Group, Stack, Textarea } from '@mantine/core';
+import { Button, Checkbox, Group, MultiSelect, Stack, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
+import { useAppCatalog } from '../../api/hooks';
 
 /** Shows an error from a failed request. */
 export function fail(e: unknown) {
@@ -13,7 +14,7 @@ export const splitPackages = (text: string) =>
     .map((p) => p.trim())
     .filter(Boolean);
 
-/** Edits a list of Android package names, one per line. */
+/** Picks apps from those the tablets reported, or by typing a package name. */
 export function PackagesEditor({
   initial,
   onSave,
@@ -23,19 +24,51 @@ export function PackagesEditor({
   onSave: (packages: string[]) => Promise<void>;
   saveLabel?: string;
 }) {
-  const [text, setText] = useState(initial.join('\n'));
+  const catalog = useAppCatalog();
+  const [value, setValue] = useState<string[]>(initial);
+  const [manual, setManual] = useState('');
+  const [showSystem, setShowSystem] = useState(false);
   const [busy, setBusy] = useState(false);
+  const known = new Map((catalog.data?.items ?? []).map((a) => [a.package, a]));
+  const data = [
+    ...(catalog.data?.items ?? [])
+      .filter((a) => showSystem || !a.system || value.includes(a.package))
+      .map((a) => ({ value: a.package, label: a.label ? `${a.label} (${a.package})` : a.package })),
+    ...value.filter((p) => !known.has(p)).map((p) => ({ value: p, label: p })),
+  ];
+  const add = () => {
+    const extra = splitPackages(manual).filter((p) => !value.includes(p));
+    if (extra.length) setValue([...value, ...extra]);
+    setManual('');
+  };
   return (
     <Stack gap="xs">
-      <Textarea
-        autosize
-        minRows={3}
-        value={text}
-        onChange={(e) => setText(e.currentTarget.value)}
-        placeholder={'com.example.reader\norg.example.homework'}
-        description="Android package names, one per line (for example com.google.android.apps.classroom)."
-        styles={{ input: { fontFamily: 'monospace' } }}
+      <MultiSelect
+        searchable
+        clearable
+        data={data}
+        value={value}
+        onChange={setValue}
+        placeholder={known.size ? 'Search apps' : 'No apps reported by tablets yet'}
+        nothingFoundMessage="Not on any tablet yet. Add it by package name below."
+        maxDropdownHeight={320}
       />
+      <Group gap="xs" align="flex-end">
+        <TextInput
+          size="xs"
+          label="Add by package name"
+          placeholder="com.example.reader"
+          value={manual}
+          onChange={(e) => setManual(e.currentTarget.value)}
+          onKeyDown={(e) => e.key === 'Enter' && add()}
+          styles={{ input: { fontFamily: 'monospace' } }}
+          style={{ flex: 1 }}
+        />
+        <Button size="xs" variant="default" onClick={add} disabled={!manual.trim()}>
+          Add
+        </Button>
+        <Checkbox size="xs" label="Show system apps" checked={showSystem} onChange={(e) => setShowSystem(e.currentTarget.checked)} mb={6} />
+      </Group>
       <Group>
         <Button
           size="xs"
@@ -43,7 +76,7 @@ export function PackagesEditor({
           onClick={async () => {
             setBusy(true);
             try {
-              await onSave(splitPackages(text));
+              await onSave(value);
               notifications.show({ message: 'Saved', color: 'green' });
             } catch (e) {
               fail(e);

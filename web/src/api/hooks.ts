@@ -55,3 +55,5 @@ export const useSchedules = (childId: string | null) =>
     queryFn: () => unwrap(api.GET('/api/v1/children/{id}/schedules', { params: { path: { id: childId! } } })),
     enabled: !!childId,
   });
+
+export const useAppCatalog = () => useQuery({ queryKey: ['apps'], queryFn: () => unwrap(api.GET('/api/v1/apps')), staleTime: 60_000 });

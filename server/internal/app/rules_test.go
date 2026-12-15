@@ -130,3 +130,29 @@ func TestRulesBundle(t *testing.T) {
 		t.Fatalf("schedule should be gone: %d", code)
 	}
 }
+
+func TestInstalledApps(t *testing.T) {
+	srv, _ := newTestApp(t, nil)
+	admin := client(t)
+	do(t, admin, "POST", srv.URL+"/api/v1/system/setup", map[string]any{"username": "p", "password": "correct horse battery"}, nil)
+	deviceID, bearer := enroll(t, srv, admin)
+	dev := client(t)
+	apps := []map[string]any{
+		{"package": "com.game", "label": "Game", "version": "1.2", "launchable": true},
+		{"package": "com.android.settings", "label": "Settings", "system": true, "launchable": true},
+		{"package": "com.android.providers", "label": "", "system": true, "launchable": false},
+	}
+	if code, out := do(t, dev, "PUT", srv.URL+"/api/device/v1/apps", map[string]any{"apps": apps}, bearer); code != 204 {
+		t.Fatalf("set apps: %d %v", code, out)
+	}
+	// A second report replaces the list.
+	do(t, dev, "PUT", srv.URL+"/api/device/v1/apps", map[string]any{"apps": apps[:2]}, bearer)
+	_, list := do(t, admin, "GET", srv.URL+"/api/v1/devices/"+deviceID+"/apps", nil, nil)
+	if items := list["items"].([]any); len(items) != 2 || items[0].(map[string]any)["package"] != "com.game" {
+		t.Fatalf("device apps: %v", list)
+	}
+	_, cat := do(t, admin, "GET", srv.URL+"/api/v1/apps", nil, nil)
+	if items := cat["items"].([]any); len(items) != 3 {
+		t.Fatalf("catalog: %v", cat)
+	}
+}
