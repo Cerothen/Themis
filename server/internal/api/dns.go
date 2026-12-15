@@ -1,0 +1,142 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/rules"
+	"github.com/danielgtaylor/huma/v2"
+)
+
+// registerDNS adds the DNS filter's settings, domain lists and report.
+func (s *Server) registerDNS(a huma.API) {
+	r := s.d.Rules
+	tags := []string{"DNS filter"}
+
+	getRules := func(ctx context.Context, child string) (*struct{ Body rules.DomainRules }, error) {
+		if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+			return nil, err
+		}
+		if child != "" {
+			if err := s.requireChild(ctx, child); err != nil {
+				return nil, err
+			}
+			if _, err := r.Child(ctx, child); err != nil {
+				return nil, rulesErr(err)
+			}
+		}
+		d, err := r.DomainRulesFor(ctx, child)
+		if err != nil {
+			return nil, err
+		}
+		return &struct{ Body rules.DomainRules }{Body: *d}, nil
+	}
+	putRules := func(ctx context.Context, child string, body rules.DomainRules) (*struct{ Body rules.DomainRules }, error) {
+		if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+			return nil, err
+		}
+		if child != "" {
+			if _, err := r.Child(ctx, child); err != nil {
+				return nil, rulesErr(err)
+			}
+		}
+		if err := r.SetDomainRules(ctx, child, body); err != nil {
+			return nil, err
+		}
+		s.audit(ctx, "domains.set", child)
+		return getRules(ctx, child)
+	}
+	huma.Register(a, secured(huma.Operation{OperationID: "get-domain-rules", Method: http.MethodGet, Path: "/api/v1/domain-rules",
+		Summary: "Domains blocked or allowed for every child", Tags: tags}, auth.RoleViewer),
+		func(ctx context.Context, _ *struct{}) (*struct{ Body rules.DomainRules }, error) { return getRules(ctx, "") })
+	huma.Register(a, secured(huma.Operation{OperationID: "set-domain-rules", Method: http.MethodPut, Path: "/api/v1/domain-rules",
+		Summary: "Replace the domains blocked or allowed for every child",
+		Description: "Entries are cleaned (scheme, path, port and a leading `*.` removed); invalid ones are dropped. A domain covers its subdomains.",
+		Tags: tags}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct{ Body rules.DomainRules }) (*struct{ Body rules.DomainRules }, error) {
+			return putRules(ctx, "", in.Body)
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "get-child-domain-rules", Method: http.MethodGet, Path: "/api/v1/children/{id}/domain-rules",
+		Summary: "Domains blocked or allowed for one child", Tags: tags}, auth.RoleViewer),
+		func(ctx context.Context, in *IDPath) (*struct{ Body rules.DomainRules }, error) { return getRules(ctx, in.ID) })
+	huma.Register(a, secured(huma.Operation{OperationID: "set-child-domain-rules", Method: http.MethodPut, Path: "/api/v1/children/{id}/domain-rules",
+		Summary: "Replace the domains blocked or allowed for one child", Tags: tags}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct {
+			IDPath
+			Body rules.DomainRules
+		}) (*struct{ Body rules.DomainRules }, error) {
+			return putRules(ctx, in.ID, in.Body)
+		})
+
+	huma.Register(a, secured(huma.Operation{OperationID: "get-device-network", Method: http.MethodGet, Path: "/api/v1/devices/{id}/network",
+		Summary: "A device's DNS filter settings", Tags: tags}, auth.RoleViewer),
+		func(ctx context.Context, in *IDPath) (*struct{ Body rules.DeviceNetwork }, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			if err := s.requireDeviceScope(ctx, in.ID); err != nil {
+				return nil, err
+			}
+			if _, err := s.d.Devices.Get(ctx, in.ID); err != nil {
+				return nil, deviceErr(err)
+			}
+			n, err := r.Network(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body rules.DeviceNetwork }{Body: *n}, nil
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "set-device-network", Method: http.MethodPut, Path: "/api/v1/devices/{id}/network",
+		Summary: "Turn a device's DNS filter on or off", Description: "The device applies it at its next rules fetch (at once when connected).", Tags: tags}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct {
+			IDPath
+			Body rules.DeviceNetwork
+		}) (*struct{ Body rules.DeviceNetwork }, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if _, err := s.d.Devices.Get(ctx, in.ID); err != nil {
+				return nil, deviceErr(err)
+			}
+			if err := r.SetNetwork(ctx, in.ID, in.Body); err != nil {
+				return nil, err
+			}
+			s.audit(ctx, "device.network.set", in.ID)
+			return &struct{ Body rules.DeviceNetwork }{Body: in.Body}, nil
+		})
+
+	huma.Register(a, secured(huma.Operation{OperationID: "domain-report", Method: http.MethodGet, Path: "/api/v1/reports/domains",
+		Summary: "Domains children's tablets looked up", Description: "From tablets with the DNS filter on. Kept 30 days.", Tags: []string{"Reports"}}, auth.RoleViewer),
+		func(ctx context.Context, in *struct {
+			Child   string `query:"child"`
+			Q       string `query:"q" doc:"Only domains containing this text"`
+			Blocked bool   `query:"blocked" doc:"Only domains with blocked lookups"`
+			Days    int    `query:"days" minimum:"1" maximum:"30" default:"7"`
+			Limit   int    `query:"limit" minimum:"1" maximum:"1000" default:"300"`
+		}) (*struct {
+			Body struct {
+				Items []rules.DomainTotal `json:"items"`
+			}
+		}, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			kids, err := s.kids(ctx, in.Child)
+			if err != nil {
+				return nil, err
+			}
+			list, err := r.Domains(ctx, kids, time.Now().AddDate(0, 0, -in.Days).Format("2006-01-02"), in.Q, in.Blocked, in.Limit)
+			if err != nil {
+				return nil, err
+			}
+			out := &struct {
+				Body struct {
+					Items []rules.DomainTotal `json:"items"`
+				}
+			}{}
+			out.Body.Items = list
+			return out, nil
+		})
+}

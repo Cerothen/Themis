@@ -223,6 +223,13 @@ components:
           format: uri
           readOnly: true
           type: string
+        allowed_domains:
+          description: "DNS filter: allowed for every child; wins over blocked"
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         always_allowed:
           items:
             type: string
@@ -241,6 +248,13 @@ components:
           type:
             - array
             - "null"
+        blocked_domains:
+          description: "DNS filter: blocked for every child, with subdomains"
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         children:
           items:
             $ref: "#/components/schemas/BundleChild"
@@ -251,6 +265,8 @@ components:
           type: string
         login_mode:
           type: string
+        network:
+          $ref: "#/components/schemas/BundleNetwork"
         override_pin_hash:
           type: string
         revision:
@@ -260,6 +276,9 @@ components:
         - revision
         - always_allowed
         - always_blocked
+        - blocked_domains
+        - allowed_domains
+        - network
         - app_groups
         - children
         - login_mode
@@ -268,6 +287,12 @@ components:
     BundleChild:
       additionalProperties: false
       properties:
+        allowed_domains:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         always_allowed:
           items:
             type: string
@@ -275,7 +300,13 @@ components:
             - array
             - "null"
         always_blocked:
-          description: Never allowed for any child; essential apps still run
+          description: Never allowed for this child; essential apps still run
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        blocked_domains:
           items:
             type: string
           type:
@@ -303,6 +334,8 @@ components:
         - schedules
         - always_allowed
         - always_blocked
+        - blocked_domains
+        - allowed_domains
         - credential_kind
         - earning
       type: object
@@ -364,6 +397,17 @@ components:
         - id
         - name
         - packages
+      type: object
+    BundleNetwork:
+      additionalProperties: false
+      properties:
+        dns_filter:
+          type: boolean
+        lockdown:
+          type: boolean
+      required:
+        - dns_filter
+        - lockdown
       type: object
     BundleSchedule:
       additionalProperties: false
@@ -783,6 +827,33 @@ components:
       required:
         - items
       type: object
+    DNSDay:
+      additionalProperties: false
+      properties:
+        blocked:
+          format: int64
+          minimum: 0
+          type: integer
+        child_id:
+          type: string
+        day:
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+          type: string
+        domain:
+          maxLength: 253
+          minLength: 1
+          type: string
+        queries:
+          format: int64
+          minimum: 0
+          type: integer
+      required:
+        - day
+        - child_id
+        - domain
+        - queries
+        - blocked
+      type: object
     Decide-time-requestRequest:
       additionalProperties: false
       properties:
@@ -924,6 +995,14 @@ components:
           type:
             - array
             - "null"
+        dns:
+          description: Domains looked up through the DNS filter per child and local day (absolute totals)
+          items:
+            $ref: "#/components/schemas/DNSDay"
+          maxItems: 5000
+          type:
+            - array
+            - "null"
         ledger:
           items:
             $ref: "#/components/schemas/LedgerEntry"
@@ -1039,6 +1118,26 @@ components:
       required:
         - items
       type: object
+    DeviceNetwork:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/DeviceNetwork.json
+          format: uri
+          readOnly: true
+          type: string
+        dnsFilter:
+          description: "Run the on-device DNS filter (a local VPN): logs looked-up domains and applies domain rules"
+          type: boolean
+        lockdown:
+          description: "Device Owner: always-on with lockdown, so no traffic leaves while the filter is down"
+          type: boolean
+      required:
+        - dnsFilter
+        - lockdown
+      type: object
     DeviceNow:
       additionalProperties: false
       properties:
@@ -1076,6 +1175,82 @@ components:
           type: string
       required:
         - name
+      type: object
+    Domain-reportResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Domain-reportResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/DomainTotal"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    DomainRules:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/DomainRules.json
+          format: uri
+          readOnly: true
+          type: string
+        allowed:
+          description: Domains always allowed with their subdomains; wins over blocked
+          items:
+            type: string
+          maxItems: 5000
+          type:
+            - array
+            - "null"
+        blocked:
+          description: Domains blocked with their subdomains
+          items:
+            type: string
+          maxItems: 5000
+          type:
+            - array
+            - "null"
+      required:
+        - blocked
+        - allowed
+      type: object
+    DomainTotal:
+      additionalProperties: false
+      properties:
+        blocked:
+          format: int64
+          type: integer
+        childId:
+          type: string
+        days:
+          description: Days it was looked up on
+          format: int64
+          type: integer
+        domain:
+          type: string
+        lastDay:
+          type: string
+        queries:
+          format: int64
+          type: integer
+      required:
+        - childId
+        - domain
+        - queries
+        - blocked
+        - days
+        - lastDay
       type: object
     Earning:
       additionalProperties: false
@@ -4068,6 +4243,67 @@ paths:
       tags:
         - Children
       x-themis-role: admin
+  /api/v1/children/{id}/domain-rules:
+    get:
+      operationId: get-child-domain-rules
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DomainRules"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Domains blocked or allowed for one child
+      tags:
+        - DNS filter
+      x-themis-role: viewer
+    put:
+      operationId: set-child-domain-rules
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DomainRules"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DomainRules"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace the domains blocked or allowed for one child
+      tags:
+        - DNS filter
+      x-themis-role: admin
   /api/v1/children/{id}/earning:
     get:
       description: Defaults apply until settings are saved.
@@ -4520,6 +4756,68 @@ paths:
       tags:
         - Devices
       x-themis-role: approver
+  /api/v1/devices/{id}/network:
+    get:
+      operationId: get-device-network
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceNetwork"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: A device's DNS filter settings
+      tags:
+        - DNS filter
+      x-themis-role: viewer
+    put:
+      description: The device applies it at its next rules fetch (at once when connected).
+      operationId: set-device-network
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceNetwork"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceNetwork"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Turn a device's DNS filter on or off
+      tags:
+        - DNS filter
+      x-themis-role: admin
   /api/v1/devices/{id}/pin:
     get:
       operationId: get-device-pin
@@ -4575,6 +4873,56 @@ paths:
       summary: Set a new random override PIN
       tags:
         - Devices
+      x-themis-role: admin
+  /api/v1/domain-rules:
+    get:
+      operationId: get-domain-rules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DomainRules"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Domains blocked or allowed for every child
+      tags:
+        - DNS filter
+      x-themis-role: viewer
+    put:
+      description: Entries are cleaned (scheme, path, port and a leading `*.` removed); invalid ones are dropped. A domain covers its subdomains.
+      operationId: set-domain-rules
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DomainRules"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DomainRules"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace the domains blocked or allowed for every child
+      tags:
+        - DNS filter
       x-themis-role: admin
   /api/v1/downloads/apk:
     get:
@@ -4900,6 +5248,67 @@ paths:
       summary: Send notifications to this browser
       tags:
         - Notifications
+      x-themis-role: viewer
+  /api/v1/reports/domains:
+    get:
+      description: From tablets with the DNS filter on. Kept 30 days.
+      operationId: domain-report
+      parameters:
+        - explode: false
+          in: query
+          name: child
+          schema:
+            type: string
+        - description: Only domains containing this text
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Only domains containing this text
+            type: string
+        - description: Only domains with blocked lookups
+          explode: false
+          in: query
+          name: blocked
+          schema:
+            description: Only domains with blocked lookups
+            type: boolean
+        - explode: false
+          in: query
+          name: days
+          schema:
+            default: 7
+            format: int64
+            maximum: 30
+            minimum: 1
+            type: integer
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 300
+            format: int64
+            maximum: 1000
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Domain-reportResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Domains children's tablets looked up
+      tags:
+        - Reports
       x-themis-role: viewer
   /api/v1/reports/learning:
     get:

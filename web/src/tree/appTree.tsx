@@ -9,6 +9,7 @@ import { LearningReport } from '../pages/LearningReport';
 import { PushSettings } from '../pages/PushSettings';
 import { UsageReport } from '../pages/UsageReport';
 import { WebHistory } from '../pages/WebHistory';
+import { DomainReport, DomainRulesEditor } from '../pages/Dns';
 import { ServerInfo } from '../pages/ServerInfo';
 import { AppearanceSettings } from '../pages/AppearanceSettings';
 import { comingSoon } from '../pages/ComingSoon';
@@ -126,6 +127,13 @@ export const appTree: AppTree = {
                 { id: 'everyone', label: 'For every child', items: [{ kind: 'custom', id: 'always-blocked', component: AlwaysBlockedEveryone }] },
               ],
             },
+            {
+              id: 'domains',
+              label: 'Websites (DNS filter)',
+              sections: [
+                { id: 'everyone', label: 'For every child', items: [{ kind: 'custom', id: 'domain-rules', component: () => <DomainRulesEditor /> }] },
+              ],
+            },
           ],
         },
       ],
@@ -154,6 +162,18 @@ export const appTree: AppTree = {
               id: 'web',
               label: 'Web history',
               sections: [{ id: 'web', label: 'Sites and pages', items: [{ kind: 'custom', id: 'web', component: WebHistory }] }],
+            },
+          ],
+        },
+        {
+          id: 'domains',
+          label: 'Domains',
+          cards: [
+            {
+              id: 'domains',
+              label: 'Domains looked up',
+              description: 'From tablets with the DNS filter on. Kept for 30 days.',
+              sections: [{ id: 'domains', label: 'Domains', items: [{ kind: 'custom', id: 'domain-report', component: DomainReport }] }],
             },
           ],
         },

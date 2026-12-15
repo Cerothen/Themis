@@ -60,6 +60,12 @@ class MainActivity : ComponentActivity() {
     private var message by mutableStateOf<String?>(null)
     private var licenseText by mutableStateOf<String?>(null)
 
+    /** Android's VPN consent for the DNS filter (tablets without Device Owner always-on). */
+    private val vpnConsent = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
+        app.store.rules?.network?.let { DnsFilterService.apply(this, it) }
+        screen = Screen.STATUS
+    }
+
     private val scan = registerForActivityResult(ScanContract()) { r ->
         r.contents?.let { text ->
             ticket = EnrollmentTicket.parse(text)
@@ -162,6 +168,12 @@ class MainActivity : ComponentActivity() {
                 "This tablet can't block apps yet (control level: ${e.tier.wire.replace('_', ' ')}). A guardian can fix this in Admin mode: set up Device Owner, or turn on the accessibility service.",
                 color = MaterialTheme.colorScheme.error,
             )
+        }
+        if (app.store.rules?.network?.dnsFilter == true && DnsFilterService.needsConsent(this@MainActivity)) {
+            Text("A guardian turned on the DNS filter. Android needs permission to start it.", color = MaterialTheme.colorScheme.error)
+            Button(onClick = {
+                android.net.VpnService.prepare(this@MainActivity)?.let { vpnConsent.launch(it) }
+            }) { Text("Allow the DNS filter") }
         }
         if (p?.occurrence?.window?.earns == true && p.child?.earning != null) {
             Button(onClick = { startActivity(EarningActivity.intent(this@MainActivity)) }) { Text("Earn more time") }

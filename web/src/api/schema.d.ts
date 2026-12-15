@@ -646,6 +646,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{id}/domain-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Domains blocked or allowed for one child */
+        get: operations["get-child-domain-rules"];
+        /** Replace the domains blocked or allowed for one child */
+        put: operations["set-child-domain-rules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/children/{id}/earning": {
         parameters: {
             query?: never;
@@ -817,6 +835,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/{id}/network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A device's DNS filter settings */
+        get: operations["get-device-network"];
+        /**
+         * Turn a device's DNS filter on or off
+         * @description The device applies it at its next rules fetch (at once when connected).
+         */
+        put: operations["set-device-network"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{id}/pin": {
         parameters: {
             query?: never;
@@ -845,6 +884,27 @@ export interface paths {
         put?: never;
         /** Set a new random override PIN */
         post: operations["rotate-device-pin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/domain-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Domains blocked or allowed for every child */
+        get: operations["get-domain-rules"];
+        /**
+         * Replace the domains blocked or allowed for every child
+         * @description Entries are cleaned (scheme, path, port and a leading `*.` removed); invalid ones are dropped. A domain covers its subdomains.
+         */
+        put: operations["set-domain-rules"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1014,6 +1074,26 @@ export interface paths {
         post?: never;
         /** Stop notifications to a browser */
         delete: operations["remove-push-subscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Domains children's tablets looked up
+         * @description From tablets with the DNS filter on. Kept 30 days.
+         */
+        get: operations["domain-report"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1351,20 +1431,27 @@ export interface components {
              * @example https://example.com/api/schemas/Bundle.json
              */
             readonly $schema?: string;
+            /** @description DNS filter: allowed for every child; wins over blocked */
+            allowed_domains: string[] | null;
             always_allowed: string[] | null;
             always_blocked: string[] | null;
             app_groups: components["schemas"]["BundleGroup"][] | null;
+            /** @description DNS filter: blocked for every child, with subdomains */
+            blocked_domains: string[] | null;
             children: components["schemas"]["BundleChild"][] | null;
             default_child_id?: string;
             login_mode: string;
+            network: components["schemas"]["BundleNetwork"];
             override_pin_hash: string;
             /** Format: int64 */
             revision: number;
         };
         BundleChild: {
+            allowed_domains: string[] | null;
             always_allowed: string[] | null;
-            /** @description Never allowed for any child; essential apps still run */
+            /** @description Never allowed for this child; essential apps still run */
             always_blocked: string[] | null;
+            blocked_domains: string[] | null;
             credential_hash?: string;
             credential_kind: string;
             earning: components["schemas"]["BundleEarning"];
@@ -1395,6 +1482,10 @@ export interface components {
             id: string;
             name: string;
             packages: string[] | null;
+        };
+        BundleNetwork: {
+            dns_filter: boolean;
+            lockdown: boolean;
         };
         BundleSchedule: {
             enabled: boolean;
@@ -1586,6 +1677,15 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["Command"][] | null;
         };
+        DNSDay: {
+            /** Format: int64 */
+            blocked: number;
+            child_id: string;
+            day: string;
+            domain: string;
+            /** Format: int64 */
+            queries: number;
+        };
         "Decide-time-requestRequest": {
             /**
              * Format: uri
@@ -1666,6 +1766,8 @@ export interface components {
             readonly $schema?: string;
             /** @description Earning questions answered or skipped */
             attempts?: components["schemas"]["Attempt"][] | null;
+            /** @description Domains looked up through the DNS filter per child and local day (absolute totals) */
+            dns?: components["schemas"]["DNSDay"][] | null;
             ledger: components["schemas"]["LedgerEntry"][] | null;
             /** @description Foreground time per app, child and local day (absolute totals) */
             usage?: components["schemas"]["UsageDay"][] | null;
@@ -1718,6 +1820,18 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["Device"][] | null;
         };
+        DeviceNetwork: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/DeviceNetwork.json
+             */
+            readonly $schema?: string;
+            /** @description Run the on-device DNS filter (a local VPN): logs looked-up domains and applies domain rules */
+            dnsFilter: boolean;
+            /** @description Device Owner: always-on with lockdown, so no traffic leaves while the filter is down */
+            lockdown: boolean;
+        };
         DeviceNow: {
             appLabel?: string;
             childId?: string;
@@ -1736,6 +1850,41 @@ export interface components {
              */
             readonly $schema?: string;
             name: string;
+        };
+        "Domain-reportResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Domain-reportResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["DomainTotal"][] | null;
+        };
+        DomainRules: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/DomainRules.json
+             */
+            readonly $schema?: string;
+            /** @description Domains always allowed with their subdomains; wins over blocked */
+            allowed: string[] | null;
+            /** @description Domains blocked with their subdomains */
+            blocked: string[] | null;
+        };
+        DomainTotal: {
+            /** Format: int64 */
+            blocked: number;
+            childId: string;
+            /**
+             * Format: int64
+             * @description Days it was looked up on
+             */
+            days: number;
+            domain: string;
+            lastDay: string;
+            /** Format: int64 */
+            queries: number;
         };
         Earning: {
             /**
@@ -4035,6 +4184,72 @@ export interface operations {
             };
         };
     };
+    "get-child-domain-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainRules"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-child-domain-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainRules"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainRules"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-child-earning": {
         parameters: {
             query?: never;
@@ -4520,6 +4735,72 @@ export interface operations {
             };
         };
     };
+    "get-device-network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceNetwork"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-device-network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceNetwork"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceNetwork"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-device-pin": {
         parameters: {
             query?: never;
@@ -4569,6 +4850,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PinOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-domain-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainRules"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-domain-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainRules"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainRules"];
                 };
             };
             /** @description Error */
@@ -4950,6 +5293,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "domain-report": {
+        parameters: {
+            query?: {
+                child?: string;
+                /** @description Only domains containing this text */
+                q?: string;
+                /** @description Only domains with blocked lookups */
+                blocked?: boolean;
+                days?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Domain-reportResponse"];
+                };
             };
             /** @description Error */
             default: {

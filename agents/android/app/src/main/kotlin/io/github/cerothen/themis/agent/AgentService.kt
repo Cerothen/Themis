@@ -70,6 +70,7 @@ class AgentService : Service() {
             addAction(Intent.ACTION_USER_PRESENT)
         })
         scope.launch { runCatching { LockPassword.ensureToken(this@AgentService) } }
+        app.store.rules?.let { r -> runCatching { DnsFilterService.apply(this, r.network) } }
         scope.launch { enforceLoop() }
         scope.launch { socketLoop() }
     }
@@ -210,8 +211,11 @@ class AgentService : Service() {
         val attempts = s.attempts.take(500)
         val usage = s.usage
         val web = s.web.take(1000)
-        if (pending.isEmpty() && attempts.isEmpty() && usage.isEmpty() && web.isEmpty()) return
-        app.client.uploadLedger(pending, attempts, usage, web)
+        val today = LocalDate.now()
+        val dns = app.dnsLog.drainInto(s.dns, (0L..2L).map { today.minusDays(it).toString() }.toSet()).also { s.dns = it }
+            .sortedByDescending { it.day }.take(5000)
+        if (pending.isEmpty() && attempts.isEmpty() && usage.isEmpty() && web.isEmpty() && dns.isEmpty()) return
+        app.client.uploadLedger(pending, attempts, usage, web, dns)
         if (web.isNotEmpty()) app.enforcer.dropWebVisits(web.map { it.deviceSeq }.toSet())
         if (pending.isNotEmpty()) s.uploadedSeq = pending.maxOf { it.deviceSeq }
         if (attempts.isNotEmpty()) app.enforcer.dropAttempts(attempts.map { it.deviceSeq }.toSet())
@@ -221,6 +225,7 @@ class AgentService : Service() {
         val s = app.store
         app.client.rules(s.rules?.revision)?.let {
             s.rules = it
+            DnsFilterService.apply(this, it.network)
             wake.trySend(Unit)
             if (screenOn && app.enforcer.asksForChild && app.enforcer.childId() == null) ChildPickerActivity.show(this)
         }

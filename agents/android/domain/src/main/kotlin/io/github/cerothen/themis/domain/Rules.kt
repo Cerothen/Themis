@@ -104,11 +104,21 @@ data class ChildRules(
     @SerialName("always_allowed") val alwaysAllowed: Set<String> = emptySet(),
     /** Apps this child may never use, whatever the schedule. */
     @SerialName("always_blocked") val alwaysBlocked: Set<String> = emptySet(),
+    /** DNS filter: domains blocked or allowed (with subdomains) for this child. */
+    @SerialName("blocked_domains") val blockedDomains: Set<String> = emptySet(),
+    @SerialName("allowed_domains") val allowedDomains: Set<String> = emptySet(),
     val earning: EarningConfig? = null,
     /** What the child enters on a shared tablet: `none`, `pin` or `password`. */
     @SerialName("credential_kind") val credentialKind: String = "none",
     /** [PinHash.encode] of the PIN or password, when [credentialKind] isn't `none`. */
     @SerialName("credential_hash") val credentialHash: String? = null,
+)
+
+/** Per-device network settings: the DNS filter and Android's always-on lockdown for it. */
+@Serializable
+data class NetworkSettings(
+    @SerialName("dns_filter") val dnsFilter: Boolean = false,
+    val lockdown: Boolean = false,
 )
 
 /**
@@ -121,6 +131,11 @@ data class RulesBundle(
     @SerialName("always_allowed") val alwaysAllowed: Set<String> = emptySet(),
     /** Apps no child may ever use. */
     @SerialName("always_blocked") val alwaysBlocked: Set<String> = emptySet(),
+    /** DNS filter: domains blocked or allowed (with subdomains) for every child. */
+    @SerialName("blocked_domains") val blockedDomains: Set<String> = emptySet(),
+    @SerialName("allowed_domains") val allowedDomains: Set<String> = emptySet(),
+    /** This device's network settings. */
+    val network: NetworkSettings = NetworkSettings(),
     @SerialName("app_groups") val appGroups: List<AppGroup> = emptyList(),
     val children: List<ChildRules> = emptyList(),
     /** This device's override PIN as [PinHash.encode] output. */

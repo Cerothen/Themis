@@ -13,6 +13,7 @@ import type { EndKind } from './DeviceEndModal';
 import { DeviceLivePanel } from './DeviceLivePanel';
 import { DevicePinPanel } from './DevicePinPanel';
 import { DeviceScreenshotsPanel } from './DeviceScreenshotsPanel';
+import { DeviceNetworkPanel } from './Dns';
 import { describe, STATE } from './RightNow';
 import { DeviceAssignmentPanel } from './rules/DeviceAssignmentPanel';
 
@@ -272,6 +273,7 @@ export function DevicePanel({ deviceId, onClose, onEnd }: { deviceId: string | n
             <Tabs.Tab value="rules">Rules and pauses</Tabs.Tab>
             <Tabs.Tab value="apps">Apps</Tabs.Tab>
             <Tabs.Tab value="caps">Capabilities</Tabs.Tab>
+            <Tabs.Tab value="network">Network</Tabs.Tab>
             <Tabs.Tab value="shots">Screenshots</Tabs.Tab>
             <Tabs.Tab value="live">Live screen</Tabs.Tab>
           </Tabs.List>
@@ -286,6 +288,9 @@ export function DevicePanel({ deviceId, onClose, onEnd }: { deviceId: string | n
           </Tabs.Panel>
           <Tabs.Panel value="caps">
             <DeviceCapabilitiesPanel deviceId={d.id} />
+          </Tabs.Panel>
+          <Tabs.Panel value="network">
+            <DeviceNetworkPanel deviceId={d.id} controlTier={d.controlTier} />
           </Tabs.Panel>
           <Tabs.Panel value="shots">
             <DeviceScreenshotsPanel deviceId={d.id} />

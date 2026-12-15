@@ -104,6 +104,7 @@ func (s *Server) audit(ctx context.Context, action, target string) {
 }
 
 func (s *Server) registerRules(a huma.API) {
+	s.registerDNS(a)
 	r := s.d.Rules
 	tagC, tagS, tagG := []string{"Children"}, []string{"Schedules"}, []string{"App groups"}
 
@@ -632,6 +633,7 @@ func (s *Server) registerRules(a huma.API) {
 				Attempts []rules.Attempt     `json:"attempts,omitempty" maxItems:"5000" doc:"Earning questions answered or skipped"`
 				Usage    []rules.UsageDay    `json:"usage,omitempty" maxItems:"5000" doc:"Foreground time per app, child and local day (absolute totals)"`
 				Web      []rules.WebVisit    `json:"web,omitempty" maxItems:"5000" doc:"Pages seen open in a browser"`
+				DNS      []rules.DNSDay      `json:"dns,omitempty" maxItems:"5000" doc:"Domains looked up through the DNS filter per child and local day (absolute totals)"`
 			}
 		}) (*struct {
 			Body struct {
@@ -653,6 +655,9 @@ func (s *Server) registerRules(a huma.API) {
 				return nil, rulesErr(err)
 			}
 			if err := r.AddWebVisits(ctx, id, in.Body.Web); err != nil {
+				return nil, rulesErr(err)
+			}
+			if err := r.SetDNS(ctx, id, in.Body.DNS); err != nil {
 				return nil, rulesErr(err)
 			}
 			s.d.Devices.Uploaded(ctx, id)

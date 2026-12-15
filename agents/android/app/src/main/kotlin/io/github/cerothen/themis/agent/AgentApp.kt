@@ -9,6 +9,8 @@ class AgentApp : Application() {
     val store by lazy { Store(this) }
     val client by lazy { ServerClient(store, packageManager.getPackageInfo(packageName, 0).versionName ?: "") }
     val enforcer by lazy { Enforcer(this, store) }
+    /** DNS filter lookups not yet merged into [Store.dns]. */
+    val dnsLog = io.github.cerothen.themis.domain.DnsLog()
 
     override fun onCreate() {
         super.onCreate()

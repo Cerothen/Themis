@@ -92,6 +92,14 @@
         </service>
 
         <service
+            android:name=".DnsFilterService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+        <service
             android:name=".BlockerAccessibilityService"
             android:exported="true"
             android:label="@string/app_name"

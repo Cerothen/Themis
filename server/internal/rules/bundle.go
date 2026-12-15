@@ -58,10 +58,17 @@ type bundleChild struct {
 	Name           string           `json:"name"`
 	Schedules      []bundleSchedule `json:"schedules"`
 	AlwaysAllowed  []string         `json:"always_allowed"`
-	AlwaysBlocked  []string         `json:"always_blocked" doc:"Never allowed for any child; essential apps still run"`
+	AlwaysBlocked  []string         `json:"always_blocked" doc:"Never allowed for this child; essential apps still run"`
+	BlockedDomains []string         `json:"blocked_domains"`
+	AllowedDomains []string         `json:"allowed_domains"`
 	CredentialKind string           `json:"credential_kind"`
 	CredentialHash string           `json:"credential_hash,omitempty"`
 	Earning        *bundleEarning   `json:"earning"`
+}
+
+type bundleNetwork struct {
+	DNSFilter bool `json:"dns_filter"`
+	Lockdown  bool `json:"lockdown"`
 }
 
 // Bundle is everything a device needs to enforce offline.
@@ -69,6 +76,9 @@ type Bundle struct {
 	Revision        int64         `json:"revision"`
 	AlwaysAllowed   []string      `json:"always_allowed"`
 	AlwaysBlocked   []string      `json:"always_blocked"`
+	BlockedDomains  []string      `json:"blocked_domains" doc:"DNS filter: blocked for every child, with subdomains"`
+	AllowedDomains  []string      `json:"allowed_domains" doc:"DNS filter: allowed for every child; wins over blocked"`
+	Network         bundleNetwork `json:"network"`
 	AppGroups       []bundleGroup `json:"app_groups"`
 	Children        []bundleChild `json:"children"`
 	DefaultChildID  string        `json:"default_child_id,omitempty"`
@@ -111,11 +121,20 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 	if err != nil {
 		return nil, err
 	}
+	domains, err := s.DomainRulesFor(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	network, err := s.Network(ctx, deviceID)
+	if err != nil {
+		return nil, err
+	}
 	creds, err := s.credentialHashes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	b := &Bundle{Revision: rev, AlwaysAllowed: global, AlwaysBlocked: globalBlocked, AppGroups: []bundleGroup{}, Children: []bundleChild{},
+	b := &Bundle{Revision: rev, AlwaysAllowed: global, AlwaysBlocked: globalBlocked, BlockedDomains: domains.Blocked, AllowedDomains: domains.Allowed,
+		Network: bundleNetwork{DNSFilter: network.DNSFilter, Lockdown: network.Lockdown}, AppGroups: []bundleGroup{}, Children: []bundleChild{},
 		DefaultChildID: asg.DefaultChildID, LoginMode: asg.LoginMode, OverridePinHash: pinHash}
 	included := map[string]bool{}
 	for _, c := range children {
@@ -131,11 +150,15 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		if err != nil {
 			return nil, err
 		}
+		cd, err := s.DomainRulesFor(ctx, c.ID)
+		if err != nil {
+			return nil, err
+		}
 		earn, err := s.Earning(ctx, c.ID)
 		if err != nil {
 			return nil, err
 		}
-		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, AlwaysBlocked: ab, CredentialKind: c.CredentialKind,
+		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, AlwaysBlocked: ab, BlockedDomains: cd.Blocked, AllowedDomains: cd.Allowed, CredentialKind: c.CredentialKind,
 			CredentialHash: creds[c.ID], Earning: toBundleEarning(c.Grade, earn)}
 		for _, sc := range schedules {
 			if !slices.Contains(sc.ChildIDs, c.ID) {

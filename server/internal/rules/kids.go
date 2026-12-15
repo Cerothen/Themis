@@ -21,4 +21,3 @@ func (k Kids) arg() any {
 	b, _ := json.Marshal([]string(k))
 	return string(b)
 }
-

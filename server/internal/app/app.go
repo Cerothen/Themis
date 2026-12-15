@@ -208,6 +208,9 @@ func (a *App) housekeeping(ctx context.Context) {
 		if _, err := a.rules.PruneUsage(ctx, devices.Retention); err != nil {
 			slog.Warn("pruning usage", "err", err)
 		}
+		if _, err := a.rules.PruneDNS(ctx, devices.Retention); err != nil {
+			slog.Warn("pruning dns lookups", "err", err)
+		}
 		if _, err := a.rules.PruneWebVisits(ctx, devices.Retention); err != nil {
 			slog.Warn("pruning web history", "err", err)
 		}

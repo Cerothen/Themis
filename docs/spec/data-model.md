@@ -55,11 +55,19 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `push_subscription` | endpoint (PK), guardian_id (cascade), p256dh, auth, created_at | Web Push; removed when the push service answers 404/410. VAPID keys in `<dataDir>/vapid.json` |
 | `time_request` | id, child_id (cascade), device_id (cascade), minutes, reason, status (`pending`/`approved`/`denied`), granted_minutes, decided_by (→ guardian, set null), decided_at, created_at | "Ask for more time". Pending requests go stale after 30 minutes. A decision queues an `answer_time_request` command to the tablet |
 
+## Network
+
+| Table | Columns | Notes |
+|---|---|---|
+| `device_network` | device_id (PK, cascade), dns_filter, lockdown | Missing row = all off. Sent in the bundle as `network` |
+| `domain_rule` | child_id (NULL = everyone, cascade), domain, action (`block`/`allow`) | Unique on (child, domain). Sent as `blocked_domains` / `allowed_domains`, globally and per child |
+
 ## Activity
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
 | `usage_daily` | device_id (cascade), child_id (cascade), day (tablet's local date), package_name, seconds | PK (device_id, child_id, day, package_name). The tablet sums foreground time per app from its enforcement ticks and re-sends absolute totals for the last 3 days with each upload; the server keeps the larger value. Pruned after 30 days |
+| `dns_daily` | device_id (cascade), child_id (cascade), day, domain, queries, blocked | PK (device, child, day, domain); absolute totals from the DNS filter, only ever raised. Pruned after 30 days |
 | `web_visit` | id, child_id (cascade), device_id (set null), device_seq, url (as the address bar shows it, without scheme), host, browser (package), visited_at | UNIQUE (device_id, device_seq). Recorded by the accessibility service when a supported browser's address bar changes, not while the child is typing in it; the same page again only after 30 minutes. Pruned after 30 days |
 | `screenshot` | id, device_id (cascade), command_id (→ device_command, set null), requested_by (→ guardian, set null), taken_at, content_type, size | Image in `media/screenshots/<id>`; rows and files older than 30 days are pruned hourly |
 | `question_attempt` | id, child_id, device_id, type, grade, strand, seed, correct, skipped, duration_ms, at | Seed lets a disputed question be replayed exactly |

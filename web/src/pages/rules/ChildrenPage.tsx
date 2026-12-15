@@ -1,3 +1,4 @@
+import { DomainRulesEditor } from '../Dns';
 import {
   ActionIcon,
   Button,
@@ -179,6 +180,7 @@ function ChildRules({ child }: { child: Child }) {
         <Tabs.Tab value="schedules">Schedules</Tabs.Tab>
         <Tabs.Tab value="allowed">Always allowed</Tabs.Tab>
         <Tabs.Tab value="blocked">Always blocked</Tabs.Tab>
+        <Tabs.Tab value="websites">Websites</Tabs.Tab>
         <Tabs.Tab value="earning">Earning</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="earning">
@@ -192,6 +194,9 @@ function ChildRules({ child }: { child: Child }) {
       </Tabs.Panel>
       <Tabs.Panel value="blocked">
         <ChildPackages child={child} list="always-blocked" />
+      </Tabs.Panel>
+      <Tabs.Panel value="websites">
+        <DomainRulesEditor childId={child.id} />
       </Tabs.Panel>
     </Tabs>
   );

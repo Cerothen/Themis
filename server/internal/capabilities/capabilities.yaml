@@ -597,6 +597,30 @@ features:
     macos:
       support: none
 
+  - id: connectivity.dns_filter
+    category: connectivity
+    name: DNS filter (domain log and blocking)
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: VpnService (local, DNS only; the agent itself is excluded)
+          notes: The child allows the VPN once and can turn it off in Settings. Apps with their own encrypted DNS (DoH/DoT) bypass it.
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.setAlwaysOnVpnPackage (optional lockdown) + Chrome DnsOverHttpsMode=off managed setting
+          notes: Android 10+ also forces Private DNS to automatic and blocks changing it (setGlobalPrivateDnsModeOpportunistic, DISALLOW_CONFIG_PRIVATE_DNS). Only one VPN can run at a time.
+    ios:
+      support: partial
+      notes: NEDNSProxyProvider or a DNS settings profile on supervised devices
+    windows:
+      support: full
+      notes: Local DNS resolver run by the agent service
+    macos:
+      support: full
+      notes: Network extension DNS proxy
+    verify: true
+
   - id: connectivity.battery_exemption
     category: connectivity
     name: Exempt from battery optimisation

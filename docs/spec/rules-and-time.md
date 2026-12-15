@@ -27,7 +27,7 @@ Windows are evaluated in the device's current time zone, so a trip or DST change
 
 ## Rules bundle
 
-The device enforces from a JSON rules bundle the server sends on change: `revision`, global `always_allowed` and `always_blocked`, `app_groups`, and per child `schedules` (with `windows`), `always_allowed`, `always_blocked` and `earning`, plus the device's `override_pin_hash` (PBKDF2, `PinHash.encode` format), `default_child_id` and `login_mode`. The server sends `rules.changed` over the device WebSocket after every change; the device then fetches `GET /rules?since=<revision>`. Field names match the tables in data-model.md. The engine is `agents/android/domain` (`ScheduleEvaluator`, `TimeAccount`, `Policy`, `UsageMeter`, `PinGuard`); the server will reuse the same rules for reconciliation.
+The device enforces from a JSON rules bundle the server sends on change: `revision`, global `always_allowed` and `always_blocked`, `app_groups`, and per child `schedules` (with `windows`), `always_allowed`, `always_blocked`, `blocked_domains`, `allowed_domains` and `earning`, plus the device's `network` (`dns_filter`, `lockdown`), plus the device's `override_pin_hash` (PBKDF2, `PinHash.encode` format), `default_child_id` and `login_mode`. The server sends `rules.changed` over the device WebSocket after every change; the device then fetches `GET /rules?since=<revision>`. Field names match the tables in data-model.md. The engine is `agents/android/domain` (`ScheduleEvaluator`, `TimeAccount`, `Policy`, `UsageMeter`, `PinGuard`); the server will reuse the same rules for reconciliation.
 
 When a flexible window with `allow_bank` ends and the child's config is bankable, the smaller of earned and unused time moves to the bank (`banked`). Override PIN entry locks for 30 s after every fifth wrong try, doubling each round up to 1 h.
 
@@ -53,3 +53,9 @@ Entering the device's override PIN pauses all restrictions for a chosen time (15
 - A permanent notification says the device is managed and the screen can be viewed (non-dismissible under Device Owner on Android 14+, re-posted otherwise).
 - Warnings at 10, 5 and 1 minutes remaining.
 - A clear notice whenever a screenshot is taken or live share is running.
+
+## DNS filter
+
+Per device, off by default (device window › Network). The tablet runs a local `VpnService` that carries only DNS: it owns 10.111.222.2/32 and fd00:7e:5::2/128, routes only the filter addresses 10.111.222.1 and fd00:7e:5::1, and sets them as the DNS servers. The agent itself is excluded from the VPN, so its HTTPS and WebSocket connections to the server never go through it, and it forwards allowed queries to the underlying network's own DNS servers. Blocked names (on a block list, with subdomains, and on no allow list; lists for every child plus the current child's) get 0.0.0.0 or :: for A/AAAA and NXDOMAIN otherwise. A rules pause lifts blocking. Every lookup with a current child is counted per (day, child, domain) and uploaded with the events. The packet and DNS handling is in `agents/android/domain/Dns.kt` (only the question is read; no DNS library is needed for that).
+
+As Device Owner the app makes the filter always-on (optional lockdown), and on Android 10+ forces Private DNS to automatic and blocks changing it, and sets Chrome, Edge and Brave's `DnsOverHttpsMode` managed setting to `off`. Without Device Owner the child must accept Android's VPN prompt once (the app shows "Allow the DNS filter") and can turn it off. Android runs one VPN at a time, so the filter and a WireGuard tunnel can't run together.

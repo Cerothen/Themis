@@ -85,6 +85,14 @@ class Store(private val context: Context) {
         get() = runCatching { json.decodeFromString(usageSer, usageFile.readText()) }.getOrDefault(emptyList())
         set(v) = usageFile.writeText(json.encodeToString(usageSer, v))
 
+    private val dnsFile get() = File(context.filesDir, "dns.json")
+    private val dnsSer = ListSerializer(io.github.cerothen.themis.domain.DnsDay.serializer())
+
+    /** DNS filter lookups per domain, child and day for the last few days (absolute totals). */
+    var dns: List<io.github.cerothen.themis.domain.DnsDay>
+        get() = runCatching { json.decodeFromString(dnsSer, dnsFile.readText()) }.getOrDefault(emptyList())
+        set(v) = dnsFile.writeText(json.encodeToString(dnsSer, v))
+
     private val attemptsFile get() = File(context.filesDir, "attempts.json")
     private val attemptsSer = ListSerializer(io.github.cerothen.themis.domain.questions.Attempt.serializer())
 
@@ -119,6 +127,7 @@ class Store(private val context: Context) {
         ledgerFile.delete()
         attemptsFile.delete()
         usageFile.delete()
+        dnsFile.delete()
         webFile.delete()
     }
 }
