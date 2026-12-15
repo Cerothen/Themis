@@ -68,9 +68,11 @@ Themis loads a host script ([shared/games/host.js](../../shared/games/host.js)) 
   `score`, `maxScore`, `stars`, `durationMs` and `telemetry` are stored with the session and shown to parents, but they never change the reward. Call `submitAnswer` once per round.
 - **Saved state:** at most 64 KB of JSON per child and game. It is shared by all of the child's devices, and the newest save wins. Parents can reset it.
 - **Errors:** a `reportError` with `fatal: true`, an uncaught error before the round ends, or a crashed WebView shows "This game ran into a problem" with **Try again** and **Skip it**. Skipping this way costs no skip.
-- **Blocked by the host:** `alert`, `confirm`, `prompt` and `window.open` do nothing, and there is no network (`connect-src 'none'`). The CSP also blocks `eval` and `new Function`.
+- **Blocked by the host:** `alert`, `confirm`, `prompt` and `window.open` do nothing, and there is no network (`connect-src 'none'`). The CSP also blocks `eval`, `new Function` and inline `<script>` blocks or `onclick=` attributes: put all code in `.js` files. `localStorage` is not available on tablets; use saved state instead.
 - **Audio:** audio is allowed. Start it on the child's first tap.
 
 ## Testing
+
+On a tablet with a debug build, open the app's admin menu and tap **Debug log**. It shows each download and unpack step, every file the game asked for that was blocked or missing, the game's console messages and errors, and why a game was left out of the earning mix. **Share** sends the whole log.
 
 Open `index.html` straight in a browser: the example starts itself with a sample config when there is no host. Then upload the package under **Children › Custom games** and use **Try**, which runs it in the sandboxed viewer with Pause, Mute and accessibility switches. Learning games reach tablets at the next sync once they have a weight in a child's earning mix. Arcade games appear under **Games** on the tablet.

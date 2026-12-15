@@ -25,6 +25,19 @@ object SyncStatus {
     inline fun step(name: String, block: () -> Unit) {
         val e = try { block(); null } catch (t: Throwable) { if (t is kotlinx.coroutines.CancellationException) throw t; t }
         record(name, e)
-        if (e != null) android.util.Log.w("SyncStatus", name, e)
+        if (e != null) DebugLog.w("Sync", "$name failed", e)
+    }
+
+    /** A text dump for the debug log screen. */
+    fun report(): String = buildString {
+        fun t(ms: Long) = if (ms == 0L) "never" else java.time.Instant.ofEpochMilli(ms).toString()
+        append("Socket connected: ").append(socketConnected).append('\n')
+        append("Last check-in: ").append(t(lastCheckinAt)).append('\n')
+        append("Last rules change: ").append(t(lastRulesChangeAt)).append('\n')
+        append("--- steps ---\n")
+        synchronized(steps) { steps.toMap() }.forEach { (k, s) -> append(t(s.at)).append(' ').append(if (s.ok) "OK " else "FAIL ").append(k).append(s.message?.let { ": $it" } ?: "").append('\n') }
+        append("--- custom game downloads ---\n")
+        if (downloads.isEmpty()) append("(none listed in the rules)\n")
+        downloads.forEach { (k, v) -> append(k).append(": ").append(v).append('\n') }
     }
 }

@@ -39,17 +39,19 @@ object CustomGameFiles {
     /** Downloads missing packages, checks and unpacks them, and removes versions no longer listed. */
     suspend fun sync(ctx: Context, client: ServerClient, pkgs: List<CustomPackage>) = withContext(Dispatchers.IO) {
         var failed: Throwable? = null
+        DebugLog.i(TAG, "sync: ${pkgs.size} package(s) in rules: ${pkgs.joinToString { "${it.gameId} ${it.version}" }}")
         for (p in pkgs) {
             val key = "${p.gameId} ${p.version}"
-            if (!safe(p)) { SyncStatus.downloads[key] = "Failed: unsafe id or version"; continue }
+            if (!safe(p)) { SyncStatus.downloads[key] = "Failed: unsafe id or version"; DebugLog.w(TAG, "$key: unsafe id or version"); continue }
             if (ready(ctx, p)) { SyncStatus.downloads[key] = "Ready"; continue }
             SyncStatus.downloads[key] = "Downloading"
+            DebugLog.i(TAG, "$key: downloading, expect hash ${p.packageHash}")
             runCatching { install(ctx, client, p) }
-                .onSuccess { SyncStatus.downloads[key] = "Ready" }
+                .onSuccess { SyncStatus.downloads[key] = "Ready"; DebugLog.i(TAG, "$key: installed") }
                 .onFailure { e ->
                     failed = e
                     SyncStatus.downloads[key] = "Failed: ${e.message ?: e.javaClass.simpleName}"
-                    android.util.Log.w("CustomGames", "install $key", e)
+                    DebugLog.e(TAG, "$key: install failed", e)
                 }
         }
         SyncStatus.downloads.keys.retainAll(pkgs.map { "${it.gameId} ${it.version}" }.toSet())
@@ -65,8 +67,12 @@ object CustomGameFiles {
         val tmp = File(ctx.cacheDir, "custom_game.tar")
         client.downloadCustomGame(p.gameId, p.version, tmp)
         val bytes = tmp.readBytes().also { tmp.delete() }
-        if (TarPackage.sha256(bytes) != p.packageHash) throw PackageException("hash mismatch for ${p.gameId} ${p.version}")
+        val got = TarPackage.sha256(bytes)
+        DebugLog.i(TAG, "${p.gameId} ${p.version}: downloaded ${bytes.size} bytes, hash $got")
+        if (got != p.packageHash) throw PackageException("hash mismatch for ${p.gameId} ${p.version}: got $got")
         val files = TarPackage.unpack(bytes)
+        DebugLog.i(TAG, "${p.gameId} ${p.version}: ${files.size} file(s): ${files.take(30).map { it.first }.joinToString()}")
+        if (files.none { it.first == "index.html" }) DebugLog.w(TAG, "${p.gameId} ${p.version}: no index.html at the package root")
         val staging = File(root(ctx), ".staging").apply { deleteRecursively(); mkdirs() }
         val base = staging.canonicalPath + File.separator
         for ((name, data) in files) {
@@ -103,7 +109,10 @@ class GameBridge(private val host: GameHost) {
     private val main = Handler(Looper.getMainLooper())
 
     @JavascriptInterface fun post(json: String?) {
-        val m = runCatching { kotlinx.serialization.json.Json.parseToJsonElement((json ?: "").take(200_000)) as? kotlinx.serialization.json.JsonObject }.getOrNull() ?: return
+        val m = runCatching { kotlinx.serialization.json.Json.parseToJsonElement((json ?: "").take(200_000)) as? kotlinx.serialization.json.JsonObject }.getOrNull()
+        if (m == null) { DebugLog.w(TAG, "bridge: unreadable message ${(json ?: "null").take(300)}"); return }
+        val type = (m["type"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+        if (type != "progress" && type != "save") DebugLog.i(TAG, "bridge: ${(json ?: "").take(500)}")
         fun str(k: String) = (m[k] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: ""
         fun bool(k: String) = str(k) == "true"
         main.post {
@@ -133,6 +142,7 @@ class GameController {
     private fun send(cmd: String) { view?.evaluateJavascript("window.__themisHost&&window.__themisHost.send($cmd)", null) }
 }
 
+private const val TAG = "CustomGames"
 private const val HOST_SCRIPT = "__themis_host.js"
 private val headRe = Regex("<head[^>]*>", RegexOption.IGNORE_CASE)
 
@@ -175,23 +185,36 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                     builtInZoomControls = false
                 }
                 isVerticalScrollBarEnabled = pkg.viewportPolicy != "SINGLE_SCREEN_LOCKED"
-                webChromeClient = WebChromeClient() // denies permission and location prompts, and dialogs, by default
+                // Denies permission and location prompts, and dialogs, by default.
+                webChromeClient = object : WebChromeClient() {
+                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                        val line = "console ${m.messageLevel()}: ${m.message()} (${m.sourceId()?.substringAfterLast('/')}:${m.lineNumber()})"
+                        if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) DebugLog.e(TAG, line) else DebugLog.i(TAG, line)
+                        return true
+                    }
+                }
                 webViewClient = object : WebViewClientCompat() {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
                         val url = request.url
-                        if (url.scheme != "https" || url.host != HOST || url.path?.startsWith(prefix) != true) return blocked(403)
+                        if (url.scheme != "https" || url.host != HOST || url.path?.startsWith(prefix) != true) {
+                            DebugLog.w(TAG, "blocked (not in the package): $url")
+                            return blocked(403)
+                        }
                         val rel = url.path!!.removePrefix(prefix)
                         val headers = mapOf("Content-Security-Policy" to CSP, "X-Content-Type-Options" to "nosniff")
                         if (rel == HOST_SCRIPT) return WebResourceResponse("text/javascript", "utf-8", 200, "OK", headers, ByteArrayInputStream(hostJs))
                         if (rel == "index.html") {
                             val f = File(dir, "index.html")
-                            if (!f.isFile) return blocked(404)
+                            if (!f.isFile) { DebugLog.e(TAG, "index.html missing in ${dir.path}: ${dir.list()?.joinToString()}"); return blocked(404) }
                             val html = f.readText()
                             val tag = "<script src=\"$HOST_SCRIPT\"></script>"
                             val out = headRe.find(html)?.let { html.substring(0, it.range.last + 1) + tag + html.substring(it.range.last + 1) } ?: (tag + html)
                             return WebResourceResponse("text/html", "utf-8", 200, "OK", headers, ByteArrayInputStream(out.toByteArray()))
                         }
-                        val r = loader.shouldInterceptRequest(url) ?: return blocked(404)
+                        val r = loader.shouldInterceptRequest(url) ?: run {
+                            DebugLog.w(TAG, "not found in the package: $rel")
+                            return blocked(404)
+                        }
                         r.responseHeaders = (r.responseHeaders ?: emptyMap()) + headers
                         return r
                     }
@@ -199,7 +222,17 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
                     // A crashed or killed renderer must not take the app down; the child can skip or retry.
+                    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: androidx.webkit.WebResourceErrorCompat) {
+                        val what = if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_RESOURCE_ERROR_GET_DESCRIPTION)) error.description else "?"
+                        DebugLog.e(TAG, "load error ${request.url}: $what")
+                    }
+
+                    override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                        DebugLog.w(TAG, "HTTP ${response.statusCode} for ${request.url}")
+                    }
+
                     override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                        DebugLog.e(TAG, "renderer gone, crashed=${detail.didCrash()}")
                         (view.parent as? android.view.ViewGroup)?.removeView(view)
                         if (controller.view === view) controller.view = null
                         view.destroy()
@@ -208,12 +241,14 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                     }
 
                     override fun onPageFinished(view: WebView, url: String) {
+                        DebugLog.i(TAG, "page finished $url, starting the game")
                         view.evaluateJavascript("window.__themisHost&&window.__themisHost.start($config)", null)
                         if (controller.muted) controller.muted = true
                     }
                 }
                 addJavascriptInterface(bridge, "__themisNative")
                 controller.view = this
+                DebugLog.i(TAG, "loading ${pkg.gameId} ${pkg.version} from ${dir.path} (WebView ${androidx.webkit.WebViewCompat.getCurrentWebViewPackage(ctx)?.versionName})")
                 loadUrl("$ORIGIN${prefix}index.html")
             }
         },

@@ -227,6 +227,20 @@ class EarningActivity : ComponentActivity() {
                 ?.let { it to g.copy(weight = g.weight * (cell?.weight ?: 1)) to level }
         }
         val builtIn = mix.values.sum()
+        if (DebugLog.enabled && customs.size < child.customGames.size) child.customGames.forEach { g ->
+            val p = pkgs[g.gameId]
+            val type = CUSTOM_PREFIX + g.gameId
+            val why = when {
+                p == null -> "not in the rules bundle (arcade, or not sent to this device)"
+                g.weight <= 0 -> "weight 0"
+                cells.firstOrNull { it.type == type && it.grade == cfg.grade }?.enabled == false -> "off on the Grades page for ${cfg.grade}"
+                !p.supports(io.github.cerothen.themis.domain.EarningMix.level(type, cfg.grade, cells)) -> "does not support grade ${cfg.grade} (supports ${p.supportedGrades})"
+                !CustomGameFiles.ready(this, p) -> "not downloaded yet (see Sync and status)"
+                else -> null
+            }
+            if (why != null) DebugLog.i("Earning", "custom game ${g.gameId} skipped: $why")
+        }
+        if (child.customGames.isEmpty()) DebugLog.i("Earning", "child has no custom games turned on")
         val total = builtIn + customs.sumOf { it.first.second.weight }
         if (total <= 0) { closedReason = "No games are turned on for grade ${cfg.grade}. Ask a parent."; question = null; custom = null; return }
         typed = ""

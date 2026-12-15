@@ -14,6 +14,7 @@ class AgentApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        DebugLog.init(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(
             listOf(

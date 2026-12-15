@@ -130,6 +130,9 @@
             android:taskAffinity=".asktime" />
 
         <activity
+            android:name=".DebugLogActivity"
+            android:exported="false" />
+        <activity
             android:name=".GameLabActivity"
             android:exported="false" />
         <!-- Arcade custom games: played during screen time, never earning it. -->

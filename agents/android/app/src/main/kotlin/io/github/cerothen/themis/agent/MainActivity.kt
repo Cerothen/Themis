@@ -367,6 +367,8 @@ class MainActivity : ComponentActivity() {
             Button(onClick = { pause(AgentService.tomorrowMillis()) }) { Text("Pause until tomorrow") }
             if (child != null) TempWindowForm(child)
             OutlinedButton(onClick = { screen = Screen.SYNC }) { Text("Sync and status") }
+        if (BuildConfig.DEBUG) OutlinedButton(onClick = { startActivity(DebugLogActivity.intent(this@MainActivity)) }) { Text("Debug log") }
+            if (BuildConfig.DEBUG) OutlinedButton(onClick = { startActivity(DebugLogActivity.intent(this@MainActivity)) }) { Text("Debug log") }
             OutlinedButton(onClick = { screen = Screen.ADMIN }) { Text("Admin mode") }
             TextButton(onClick = { screen = Screen.STATUS }) { Text("Back") }
             return
