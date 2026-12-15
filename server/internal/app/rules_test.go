@@ -70,6 +70,21 @@ func TestRulesBundle(t *testing.T) {
 	do(t, admin, "PUT", url+"/always-allowed", map[string]any{"packages": []string{"com.school"}}, nil)
 	do(t, admin, "PUT", url+"/children/"+kid["id"].(string)+"/always-allowed", map[string]any{"packages": []string{"com.reader"}}, nil)
 	do(t, admin, "PUT", url+"/always-blocked", map[string]any{"packages": []string{"com.casino"}}, nil)
+	// Exception days: every child's first, then the child's own.
+	if code, _ := do(t, admin, "POST", url+"/day-exceptions", map[string]any{"name": "x", "start": "2099-01-02", "end": "2099-01-01", "kind": "unlimited"}, nil); code != 422 {
+		t.Fatalf("backwards dates: %d", code)
+	}
+	if code, _ := do(t, admin, "POST", url+"/day-exceptions", map[string]any{"name": "x", "start": "2099-01-01", "end": "2099-01-01", "kind": "as_day"}, nil); code != 422 {
+		t.Fatalf("as_day needs a weekday: %d", code)
+	}
+	do(t, admin, "POST", url+"/day-exceptions", map[string]any{"childId": kid["id"], "name": "Ada's day", "start": "2099-01-01", "end": "2099-01-01", "kind": "unlimited"}, nil)
+	code, hol := do(t, admin, "POST", url+"/day-exceptions", map[string]any{"name": "Winter break", "start": "2099-01-01", "end": "2099-01-05", "kind": "as_day", "weekday": 6}, nil)
+	if code != 201 || hol["id"] == "" {
+		t.Fatalf("exception: %d %v", code, hol)
+	}
+	if _, l := do(t, admin, "GET", url+"/day-exceptions", nil, nil); len(l["items"].([]any)) != 2 {
+		t.Fatalf("exceptions: %v", l)
+	}
 	if code, r := do(t, admin, "PUT", url+"/children/"+kid["id"].(string)+"/app-limits", map[string]any{"items": []map[string]any{{"package": "com.video", "minutes": 30}, {"groupId": "nope", "minutes": 5}}}, nil); code != 422 {
 		t.Fatalf("unknown group: %d %v", code, r)
 	}
@@ -96,6 +111,9 @@ func TestRulesBundle(t *testing.T) {
 	w := ada["schedules"].([]any)[0].(map[string]any)["windows"].([]any)[0].(map[string]any)
 	if w["limit_minutes"].(float64) != 60 || w["group_id"] != games["id"] || ada["always_allowed"].([]any)[0] != "com.reader" {
 		t.Fatalf("bundle child: %v", ada)
+	}
+	if ex := ada["day_exceptions"].([]any); len(ex) != 2 || ex[0].(map[string]any)["name"] != "Winter break" || ex[1].(map[string]any)["kind"] != "unlimited" {
+		t.Fatalf("bundle exceptions: %v", ada["day_exceptions"])
 	}
 	if fmt.Sprint(ada["app_limits"]) != fmt.Sprintf("[map[minutes:30 package:com.video] map[group_id:%s minutes:45]]", games["id"]) {
 		t.Fatalf("bundle app limits: %v", ada["app_limits"])

@@ -741,6 +741,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/day-exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Holidays and exception days
+         * @description Every-child ones plus those of the children the caller looks after. Past ones are left out unless `past` is set.
+         */
+        get: operations["list-day-exceptions"];
+        put?: never;
+        /** Add a holiday or exception day */
+        post: operations["create-day-exception"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/day-exceptions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a holiday or exception day */
+        put: operations["update-day-exception"];
+        post?: never;
+        /** Remove a holiday or exception day */
+        delete: operations["delete-day-exception"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices": {
         parameters: {
             query?: never;
@@ -1505,10 +1544,20 @@ export interface components {
             blocked_domains: string[] | null;
             credential_hash?: string;
             credential_kind: string;
+            /** @description Every child's, then this child's (a later one wins) */
+            day_exceptions: components["schemas"]["BundleDayEx"][] | null;
             earning: components["schemas"]["BundleEarning"];
             id: string;
             name: string;
             schedules: components["schemas"]["BundleSchedule"][] | null;
+        };
+        BundleDayEx: {
+            end: string;
+            kind: string;
+            name?: string;
+            start: string;
+            /** Format: int64 */
+            weekday?: number;
         };
         BundleEarning: {
             bankable: boolean;
@@ -1738,6 +1787,38 @@ export interface components {
             domain: string;
             /** Format: int64 */
             queries: number;
+        };
+        DayException: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/DayException.json
+             */
+            readonly $schema?: string;
+            /** @description Empty for every child */
+            childId?: string;
+            /**
+             * Format: date
+             * @description Last local date (inclusive)
+             */
+            end: string;
+            readonly id: string;
+            /**
+             * @description as_day runs another weekday's windows; unlimited or no_access apply all day
+             * @enum {string}
+             */
+            kind: "as_day" | "unlimited" | "no_access";
+            name: string;
+            /**
+             * Format: date
+             * @description First local date
+             */
+            start: string;
+            /**
+             * Format: int64
+             * @description For as_day: 1 = Monday … 7 = Sunday
+             */
+            weekday?: number;
         };
         "Decide-time-requestRequest": {
             /**
@@ -2301,6 +2382,15 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["LibraryAPK"][] | null;
+        };
+        List: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/List.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["DayException"][] | null;
         };
         "List-question-attemptsResponse": {
             /**
@@ -4528,6 +4618,135 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Schedule"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-day-exceptions": {
+        parameters: {
+            query?: {
+                child?: string;
+                past?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["List"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-day-exception": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DayException"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayException"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-day-exception": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DayException"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayException"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-day-exception": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

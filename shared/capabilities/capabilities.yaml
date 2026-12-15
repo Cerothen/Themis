@@ -282,6 +282,24 @@ features:
     macos:
       support: full
 
+  - id: blocking.day_exceptions
+    category: blocking
+    name: Holidays and exception days
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: Rules engine (another weekday's windows, or no limit / no access all day)
+        - tier: device_owner
+          minSdk: 26
+          api: Rules engine
+    ios:
+      support: full
+    windows:
+      support: full
+    macos:
+      support: full
+
   - id: blocking.lock_now
     category: blocking
     name: Lock the screen now

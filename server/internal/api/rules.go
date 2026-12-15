@@ -105,6 +105,7 @@ func (s *Server) audit(ctx context.Context, action, target string) {
 
 func (s *Server) registerRules(a huma.API) {
 	s.registerDNS(a)
+	s.registerExceptions(a)
 	r := s.d.Rules
 	tagC, tagS, tagG := []string{"Children"}, []string{"Schedules"}, []string{"App groups"}
 

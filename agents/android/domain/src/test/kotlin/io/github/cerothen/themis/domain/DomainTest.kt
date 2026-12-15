@@ -96,6 +96,30 @@ class DomainTest {
     }
 
     @Test
+    fun exceptionDays() {
+        val c = child.copy(
+            dayExceptions = listOf(
+                DayException("2026-12-14", "2026-12-15", DayException.KIND_AS_DAY, weekday = 6, name = "Break"),
+                DayException("2026-12-16", "2026-12-16", DayException.KIND_UNLIMITED),
+                DayException("2026-12-17", "2026-12-18", DayException.KIND_NO_ACCESS),
+                DayException("2026-12-18", "2026-12-18", DayException.KIND_UNLIMITED, name = "child's own wins"),
+            ),
+        )
+        // Monday run as a Saturday: the weekend window, from 08:00.
+        val mon = ScheduleEvaluator.active(c, at(14, "10:00"))!!
+        assertEquals(Mode.FLEXIBLE, mon.window.mode)
+        assertEquals(null, ScheduleEvaluator.active(child, at(14, "10:00")))
+        // Unlimited all day, above bedtime.
+        val wed = Policy(bundle.copy(children = listOf(c)), "c1", at(16, "22:00"), emptyList(), essential)
+        assertEquals(Mode.UNLIMITED, wed.occurrence!!.window.mode)
+        assertEquals(Verdict.Allow(false), wed.verdict("game"))
+        assertEquals(BlockReason.NO_ACCESS, Policy(bundle.copy(children = listOf(c)), "c1", at(17, "17:00"), emptyList(), essential).blockReason)
+        assertEquals(Mode.UNLIMITED, ScheduleEvaluator.active(c, at(18, "12:00"))!!.window.mode)
+        // The day boundary is a change point.
+        assertEquals(at(17, "00:00"), ScheduleEvaluator.nextChange(c, at(16, "22:00")))
+    }
+
+    @Test
     fun dailyAppLimits() {
         val b = bundle.copy(children = listOf(child.copy(appLimits = listOf(AppLimit(packageName = "video", minutes = 30), AppLimit(groupId = "g1", minutes = 20), AppLimit(packageName = "reader", minutes = 0)))))
         val now = at(14, "17:00")

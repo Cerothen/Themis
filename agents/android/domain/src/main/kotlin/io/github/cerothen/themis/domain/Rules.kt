@@ -107,6 +107,8 @@ data class ChildRules(
     /** DNS filter: domains blocked or allowed (with subdomains) for this child. */
     @SerialName("blocked_domains") val blockedDomains: Set<String> = emptySet(),
     @SerialName("allowed_domains") val allowedDomains: Set<String> = emptySet(),
+    /** Holidays and other exception days (every child's, then this child's; a later one wins). */
+    @SerialName("day_exceptions") val dayExceptions: List<DayException> = emptyList(),
     /** Daily time limits per app or app group, on top of the schedule. */
     @SerialName("app_limits") val appLimits: List<AppLimit> = emptyList(),
     val earning: EarningConfig? = null,
@@ -115,6 +117,28 @@ data class ChildRules(
     /** [PinHash.encode] of the PIN or password, when [credentialKind] isn't `none`. */
     @SerialName("credential_hash") val credentialHash: String? = null,
 )
+
+/**
+ * A holiday or other exception from [start] to [end] (local dates, inclusive): run another
+ * weekday's windows ([KIND_AS_DAY] with [weekday] 1 = Monday … 7 = Sunday), or no limit or no
+ * access all day.
+ */
+@Serializable
+data class DayException(
+    val start: String,
+    val end: String,
+    val kind: String,
+    val weekday: Int = 0,
+    val name: String = "",
+) {
+    fun covers(day: java.time.LocalDate): Boolean = day.toString() in start..end
+
+    companion object {
+        const val KIND_AS_DAY = "as_day"
+        const val KIND_UNLIMITED = "unlimited"
+        const val KIND_NO_ACCESS = "no_access"
+    }
+}
 
 /** A daily limit on one app or one app group (whose apps count together). */
 @Serializable

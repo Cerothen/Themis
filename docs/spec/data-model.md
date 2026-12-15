@@ -38,6 +38,7 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `app_group` | id, child_id (nullable = shared), name | e.g. "Games", "Video" |
 | `app_group_member` | group_id, package_name | |
 | `always_allowed` | child_id (NULL = everyone), package_name | Never blocked, never counted. Unique on (child, package) |
+| `day_exception` | id, child_id (NULL = everyone, cascade), name, start_date, end_date, kind (`as_day`, `unlimited`, `no_access`), weekday (1–7 for `as_day`) | Holidays and exception day ranges, local dates. Sent per child as `day_exceptions` (every child's first, then the child's, ending no earlier than two days ago) |
 | `app_limit` | child_id (cascade), package_name or group_id (cascade, exactly one), minutes (0–1440) | Daily limit on an app or an app group (its apps count together), on the device's local day. Unique on (child, package, group) |
 | `always_blocked` | child_id (NULL = everyone), package_name | Never allowed, even inside a window; wins over `always_allowed`, never applies to essential apps. Unique on (child, package) |
 

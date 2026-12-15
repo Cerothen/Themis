@@ -374,6 +374,13 @@ components:
           type: string
         credential_kind:
           type: string
+        day_exceptions:
+          description: Every child's, then this child's (a later one wins)
+          items:
+            $ref: "#/components/schemas/BundleDayEx"
+          type:
+            - array
+            - "null"
         earning:
           $ref: "#/components/schemas/BundleEarning"
         id:
@@ -395,8 +402,28 @@ components:
         - blocked_domains
         - allowed_domains
         - app_limits
+        - day_exceptions
         - credential_kind
         - earning
+      type: object
+    BundleDayEx:
+      additionalProperties: false
+      properties:
+        end:
+          type: string
+        kind:
+          type: string
+        name:
+          type: string
+        start:
+          type: string
+        weekday:
+          format: int64
+          type: integer
+      required:
+        - start
+        - end
+        - kind
       type: object
     BundleEarning:
       additionalProperties: false
@@ -915,6 +942,53 @@ components:
         - domain
         - queries
         - blocked
+      type: object
+    DayException:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/DayException.json
+          format: uri
+          readOnly: true
+          type: string
+        childId:
+          description: Empty for every child
+          type: string
+        end:
+          description: Last local date (inclusive)
+          format: date
+          type: string
+        id:
+          readOnly: true
+          type: string
+        kind:
+          description: as_day runs another weekday's windows; unlimited or no_access apply all day
+          enum:
+            - as_day
+            - unlimited
+            - no_access
+          type: string
+        name:
+          maxLength: 100
+          type: string
+        start:
+          description: First local date
+          format: date
+          type: string
+        weekday:
+          description: "For as_day: 1 = Monday … 7 = Sunday"
+          format: int64
+          maximum: 7
+          minimum: 0
+          type: integer
+      required:
+        - id
+        - name
+        - start
+        - end
+        - kind
       type: object
     Decide-time-requestRequest:
       additionalProperties: false
@@ -2017,6 +2091,25 @@ components:
         items:
           items:
             $ref: "#/components/schemas/LibraryAPK"
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
+    List:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/List.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/DayException"
           type:
             - array
             - "null"
@@ -4598,6 +4691,124 @@ paths:
       security:
         - session: []
       summary: Add a schedule for a child
+      tags:
+        - Schedules
+      x-themis-role: admin
+  /api/v1/day-exceptions:
+    get:
+      description: Every-child ones plus those of the children the caller looks after. Past ones are left out unless `past` is set.
+      operationId: list-day-exceptions
+      parameters:
+        - explode: false
+          in: query
+          name: child
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: past
+          schema:
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/List"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Holidays and exception days
+      tags:
+        - Schedules
+      x-themis-role: viewer
+    post:
+      operationId: create-day-exception
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DayException"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayException"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Add a holiday or exception day
+      tags:
+        - Schedules
+      x-themis-role: admin
+  /api/v1/day-exceptions/{id}:
+    delete:
+      operationId: delete-day-exception
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Remove a holiday or exception day
+      tags:
+        - Schedules
+      x-themis-role: admin
+    put:
+      operationId: update-day-exception
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DayException"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayException"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Change a holiday or exception day
       tags:
         - Schedules
       x-themis-role: admin

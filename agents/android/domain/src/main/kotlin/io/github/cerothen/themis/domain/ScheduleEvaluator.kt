@@ -1,5 +1,6 @@
 package io.github.cerothen.themis.domain
 
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -23,9 +24,12 @@ data class Occurrence(
  */
 object ScheduleEvaluator {
 
-    /** Occurrences of [window] that start on [day]. */
-    private fun occurrenceOn(schedule: Schedule, index: Int, window: Window, day: LocalDate): Occurrence? {
-        if (!window.runsOn(day.dayOfWeek)) return null
+    /** The exception for [day], if any (the last listed wins, so a child's beats everyone's). */
+    fun exceptionOn(child: ChildRules, day: LocalDate): DayException? = child.dayExceptions.lastOrNull { it.covers(day) }
+
+    /** Occurrences of [window] that start on [day], run as [weekday]. */
+    private fun occurrenceOn(schedule: Schedule, index: Int, window: Window, day: LocalDate, weekday: DayOfWeek): Occurrence? {
+        if (!window.runsOn(weekday)) return null
         val start = day.atTime(window.startTime)
         val endDay = if (window.endTime.isAfter(window.startTime)) day else day.plusDays(1)
         return Occurrence(schedule, index, window, start, endDay.atTime(window.endTime))
@@ -36,9 +40,22 @@ object ScheduleEvaluator {
         val out = mutableListOf<Occurrence>()
         var d = from
         while (!d.isAfter(to)) {
-            for (s in child.schedules) {
-                if (!s.enabled) continue
-                s.windows.forEachIndexed { i, w -> occurrenceOn(s, i, w, d)?.let(out::add) }
+            val ex = exceptionOn(child, d)
+            val mode = when (ex?.kind) {
+                DayException.KIND_UNLIMITED -> Mode.UNLIMITED
+                DayException.KIND_NO_ACCESS -> Mode.NO_ACCESS
+                else -> null
+            }
+            if (mode != null) {
+                // The whole day, above every schedule.
+                val s = Schedule(id = "exception-${ex!!.start}", name = ex.name, priority = Int.MAX_VALUE, windows = listOf(Window(0x7f, "00:00", "00:00", mode)))
+                out += Occurrence(s, 0, s.windows[0], d.atStartOfDay(), d.plusDays(1).atStartOfDay())
+            } else {
+                val weekday = if (ex?.kind == DayException.KIND_AS_DAY && ex.weekday in 1..7) DayOfWeek.of(ex.weekday) else d.dayOfWeek
+                for (s in child.schedules) {
+                    if (!s.enabled) continue
+                    s.windows.forEachIndexed { i, w -> occurrenceOn(s, i, w, d, weekday)?.let(out::add) }
+                }
             }
             d = d.plusDays(1)
         }

@@ -62,9 +62,18 @@ type bundleChild struct {
 	BlockedDomains []string         `json:"blocked_domains"`
 	AllowedDomains []string         `json:"allowed_domains"`
 	AppLimits      []bundleAppLimit `json:"app_limits"`
+	DayExceptions  []bundleDayEx    `json:"day_exceptions" doc:"Every child's, then this child's (a later one wins)"`
 	CredentialKind string           `json:"credential_kind"`
 	CredentialHash string           `json:"credential_hash,omitempty"`
 	Earning        *bundleEarning   `json:"earning"`
+}
+
+type bundleDayEx struct {
+	Start   string `json:"start"`
+	End     string `json:"end"`
+	Kind    string `json:"kind"`
+	Weekday int    `json:"weekday,omitempty"`
+	Name    string `json:"name,omitempty"`
 }
 
 type bundleAppLimit struct {
@@ -162,6 +171,15 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		if err != nil {
 			return nil, err
 		}
+		exs, err := s.DayExceptions(ctx, One(c.ID), time.Now().AddDate(0, 0, -2).Format("2006-01-02"))
+		if err != nil {
+			return nil, err
+		}
+		slices.SortStableFunc(exs, func(a, b DayException) int { return cmpBool(a.ChildID != "", b.ChildID != "") })
+		bex := make([]bundleDayEx, len(exs))
+		for i, e := range exs {
+			bex[i] = bundleDayEx{Start: e.Start, End: e.End, Kind: e.Kind, Weekday: e.Weekday, Name: e.Name}
+		}
 		limits, err := s.AppLimits(ctx, c.ID)
 		if err != nil {
 			return nil, err
@@ -174,7 +192,7 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 		if err != nil {
 			return nil, err
 		}
-		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, AlwaysBlocked: ab, BlockedDomains: cd.Blocked, AllowedDomains: cd.Allowed, AppLimits: bl, CredentialKind: c.CredentialKind,
+		bc := bundleChild{ID: c.ID, Name: c.Name, Schedules: []bundleSchedule{}, AlwaysAllowed: aa, AlwaysBlocked: ab, BlockedDomains: cd.Blocked, AllowedDomains: cd.Allowed, AppLimits: bl, DayExceptions: bex, CredentialKind: c.CredentialKind,
 			CredentialHash: creds[c.ID], Earning: toBundleEarning(c.Grade, earn)}
 		for _, sc := range schedules {
 			if !slices.Contains(sc.ChildIDs, c.ID) {
@@ -241,4 +259,14 @@ func wgIf(n *DeviceNetwork) string {
 		return ""
 	}
 	return n.WireGuardConfig
+}
+
+func cmpBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case !a:
+		return -1
+	}
+	return 1
 }

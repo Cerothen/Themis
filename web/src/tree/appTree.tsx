@@ -2,6 +2,7 @@ import { IconApps, IconChartBar, IconDeviceTablet, IconDeviceTabletPlus, IconLay
 import type { AppTree } from './types';
 import { DashboardPage } from '../pages/DashboardPage';
 import { AllSchedules } from '../pages/rules/ScheduleEditor';
+import { DayExceptions } from '../pages/rules/DayExceptions';
 import { CapabilityMatrix } from '../pages/CapabilityMatrix';
 import { GuardiansTable } from '../pages/GuardiansTable';
 import { AppRelease } from '../pages/AppRelease';
@@ -57,6 +58,11 @@ export const appTree: AppTree = {
               id: 'all-schedules',
               label: 'All schedules',
               sections: [{ id: 'all', label: 'Every schedule', items: [{ kind: 'custom', id: 'all-schedules', component: AllSchedules }] }],
+            },
+            {
+              id: 'holidays',
+              label: 'Holidays and exception days',
+              sections: [{ id: 'days', label: 'Days', items: [{ kind: 'custom', id: 'day-exceptions', component: DayExceptions }] }],
             },
           ],
         },
