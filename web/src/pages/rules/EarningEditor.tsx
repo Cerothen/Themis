@@ -13,6 +13,9 @@ const TYPES: { type: QType; label: string; hint: string }[] = [
   { type: 'patterns', label: 'Number patterns', hint: '3, 7, 11, ?' },
   { type: 'fractions', label: 'Compare', hint: 'Bigger or smaller: whole numbers, then fractions from grade 2' },
   { type: 'word_problems', label: 'Word problems', hint: 'Short stories with numbers' },
+  { type: 'spelling', label: 'Spelling', hint: 'Pick the right spelling of a word read aloud (Canadian spelling)' },
+  { type: 'measurement', label: 'Measurement', hint: 'Time, money, units, then conversions and change' },
+  { type: 'shapes', label: 'Shapes', hint: 'Sides and corners, then perimeter, area and volume' },
 ];
 
 /** How a child earns minutes by answering questions in flexible windows that allow earning. */

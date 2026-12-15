@@ -39,6 +39,27 @@ class QuestionsTest {
     }
 
     @Test
+    fun spellingOffersOneRightSpelling() {
+        for (g in grades) for (seed in 0L until 200L) {
+            val q = Questions.generate(Questions.SPELLING, g, seed)
+            assertEquals(4, q.choices.toSet().size, "$q")
+            assertEquals(1, q.choices.count { it == q.answer })
+            assertEquals(q.answer, q.speak)
+            assertTrue(q.answer in Questions.words.getValue(g))
+        }
+    }
+
+    @Test
+    fun measurementAndShapesKnownAnswers() {
+        val texts = (0L until 400L).map { Questions.generate(Questions.SHAPES, "8", it) }
+        val box = texts.first { it.prompt.startsWith("A box") }
+        val (a, b, c) = Regex("(\\d+) cm by (\\d+) cm by (\\d+) cm").find(box.prompt)!!.destructured
+        assertEquals(a.toLong() * b.toLong() * c.toLong(), box.answer.toLong())
+        val money = (0L until 400L).map { Questions.generate(Questions.MEASUREMENT, "3", it) }.first { it.prompt.contains("change") }
+        assertTrue(money.answer.toLong() in 5..500, money.toString())
+    }
+
+    @Test
     fun youngGradesTapAndOlderType() {
         assertTrue(Questions.generate(Questions.ARITHMETIC, "JK", 1).choices.isNotEmpty())
         assertTrue(Questions.generate(Questions.ARITHMETIC, "5", 1).choices.isEmpty())

@@ -46,7 +46,7 @@ Grade bands follow the strands of the Ontario Mathematics curriculum (2020) and 
 
 ## Built so far (2026-12-15)
 
-- Types on the tablet: `arithmetic`, `missing_number`, `patterns`, `fractions` (compare; whole numbers before grade 2) and `word_problems`, generated in `agents/android/domain/.../questions/Questions.kt` from the ranges in `questions/grades.json`. Spelling, measurement, shapes, matching and word search come later.
+- Types on the tablet: `arithmetic`, `missing_number`, `patterns`, `fractions` (compare; whole numbers before grade 2) `word_problems`, `spelling` (pick the right spelling of a word the tablet reads aloud; graded Canadian-spelling lists in `questions/words.json`), `measurement` (time facts, coins, elapsed time from grade 2, unit conversion and making change from grade 3) and `shapes` (sides, vertices from grade 2, perimeter from 3, area from 4, triangle area from 6, box volume at 8), generated in `agents/android/domain/.../questions/Questions.kt` from the ranges in `questions/grades.json`. Matching and word search come later.
 - JK to grade 1 tap one of four answers; grade 2 and up type the number on a keypad. Comparisons always tap `<`, `=` or `>`.
 - One try per question: a wrong answer shows the right one and earns nothing. Answers faster than `minSecondsPerQuestion` (default 3 s) or after leaving the screen earn nothing.
 - Skips are counted on the tablet over the last `skipWindowMinutes`.

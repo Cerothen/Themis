@@ -1922,7 +1922,7 @@ export interface components {
         };
         QuestionWeight: {
             /** @enum {string} */
-            type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems";
+            type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems" | "spelling" | "measurement" | "shapes";
             /** Format: int64 */
             weight: number;
         };

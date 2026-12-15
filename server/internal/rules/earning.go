@@ -8,11 +8,11 @@ import (
 )
 
 // QuestionTypes are the generators the device has (agents/android/domain questions).
-var QuestionTypes = []string{"arithmetic", "missing_number", "patterns", "fractions", "word_problems"}
+var QuestionTypes = []string{"arithmetic", "missing_number", "patterns", "fractions", "word_problems", "spelling", "measurement", "shapes"}
 
 // QuestionWeight is how often one question type comes up relative to the others.
 type QuestionWeight struct {
-	Type   string `json:"type" enum:"arithmetic,missing_number,patterns,fractions,word_problems"`
+	Type   string `json:"type" enum:"arithmetic,missing_number,patterns,fractions,word_problems,spelling,measurement,shapes"`
 	Weight int    `json:"weight" minimum:"1" maximum:"100"`
 }
 

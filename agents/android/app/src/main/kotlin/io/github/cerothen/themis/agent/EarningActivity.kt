@@ -3,6 +3,7 @@ package io.github.cerothen.themis.agent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -60,10 +61,19 @@ class EarningActivity : ComponentActivity() {
     private var closedReason by mutableStateOf<String?>(null)
 
     private var shownAt = Instant.now()
+    private var tts: TextToSpeech? = null
+    private var ttsReady by mutableStateOf(false)
     private var leftScreen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        tts = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                tts?.language = java.util.Locale.CANADA
+                speak()
+            }
+        }
         refresh()
         if (closedReason == null) nextQuestion()
         setContent {
@@ -71,6 +81,18 @@ class EarningActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) { Screen() }
             }
         }
+    }
+
+    override fun onDestroy() {
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
+    }
+
+    /** Reads the word aloud for spelling questions. */
+    private fun speak() {
+        val word = question?.speak ?: return
+        if (ttsReady) tts?.speak(word, TextToSpeech.QUEUE_FLUSH, null, "q")
     }
 
     override fun onPause() {
@@ -104,6 +126,7 @@ class EarningActivity : ComponentActivity() {
         feedback = null
         leftScreen = false
         shownAt = Instant.now()
+        speak()
     }
 
     private fun answer(input: String) {
@@ -169,6 +192,7 @@ class EarningActivity : ComponentActivity() {
             Text("Up to ${minutes(earnable)} more in this window", style = MaterialTheme.typography.bodyMedium)
             val q = question ?: return@Column
             Text(q.prompt, fontSize = if (q.prompt.length > 40) 26.sp else 44.sp, textAlign = TextAlign.Center, lineHeight = 52.sp)
+            if (q.speak != null) OutlinedButton(onClick = { speak() }, enabled = ttsReady) { Text(if (ttsReady) "🔊 Hear the word" else "Sound isn't available") }
             val fb = feedback
             if (fb == null) {
                 if (q.choices.isNotEmpty()) Choices(q.choices) else Keypad()
@@ -187,6 +211,15 @@ class EarningActivity : ComponentActivity() {
 
     @Composable
     private fun Choices(choices: List<String>) {
+        if (choices.any { it.length > 3 }) {
+            // Words and longer answers: one wide button per row.
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                choices.forEach { c ->
+                    FilledTonalButton(onClick = { answer(c) }, modifier = Modifier.fillMaxWidth(0.7f).height(72.dp)) { Text(c, fontSize = 28.sp) }
+                }
+            }
+            return
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             choices.forEach { c ->
                 FilledTonalButton(onClick = { answer(c) }, modifier = Modifier.size(96.dp)) { Text(c, fontSize = 32.sp) }

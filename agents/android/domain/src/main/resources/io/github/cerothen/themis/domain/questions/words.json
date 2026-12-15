@@ -1,0 +1,15 @@
+{
+  "$comment": "Spelling words per grade (Canadian spelling), loosely following Ontario Language (2023) expectations. Curated content: add words here, not in code. JK and SK use short sight words.",
+  "grades": {
+    "JK": ["cat", "dog", "sun", "mom", "dad", "red", "big", "up", "go", "me", "hat", "pig", "bus", "cup", "bed"],
+    "SK": ["the", "and", "see", "can", "like", "look", "play", "come", "here", "said", "fish", "frog", "milk", "jump", "tree"],
+    "1": ["have", "with", "they", "what", "were", "when", "your", "said", "could", "there", "friend", "house", "school", "water", "little"],
+    "2": ["because", "people", "would", "write", "again", "around", "before", "laugh", "favourite", "colour", "pretty", "always", "first", "night", "together"],
+    "3": ["beautiful", "different", "enough", "through", "thought", "special", "answer", "neighbour", "minute", "surprise", "breakfast", "children", "important", "question", "remember"],
+    "4": ["believe", "caught", "certain", "describe", "experience", "familiar", "guess", "knowledge", "library", "machine", "measure", "necessary", "probably", "straight", "weight"],
+    "5": ["accident", "although", "argument", "business", "calendar", "chocolate", "definitely", "environment", "February", "government", "language", "opposite", "recognize", "separate", "temperature"],
+    "6": ["accommodate", "achieve", "apparent", "conscience", "curiosity", "embarrass", "exaggerate", "guarantee", "immediately", "interrupt", "lightning", "mischievous", "occasion", "parallel", "rhythm"],
+    "7": ["acquire", "amateur", "boundary", "committee", "conscientious", "disappear", "existence", "fluorescent", "harass", "independent", "millennium", "occurrence", "persistent", "privilege", "recommend"],
+    "8": ["acknowledgement", "bureaucracy", "camouflage", "connoisseur", "entrepreneur", "hierarchy", "liaison", "manoeuvre", "miniature", "onomatopoeia", "perseverance", "questionnaire", "reconnaissance", "silhouette", "vacuum"]
+  }
+}

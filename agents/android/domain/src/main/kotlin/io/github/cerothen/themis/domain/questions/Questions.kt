@@ -34,6 +34,8 @@ data class Question(
     val prompt: String,
     val answer: String,
     val choices: List<String>,
+    /** Text the device reads aloud (spelling), or null. */
+    val speak: String? = null,
 ) {
     /** Whether [input] is right. Numbers compare by value, so "07" matches "7". */
     fun check(input: String): Boolean {
@@ -54,11 +56,22 @@ object Questions {
     const val PATTERNS = "patterns"
     const val FRACTIONS = "fractions"
     const val WORD_PROBLEMS = "word_problems"
-    val TYPES = listOf(ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS)
+    const val SPELLING = "spelling"
+    const val MEASUREMENT = "measurement"
+    const val SHAPES = "shapes"
+    val TYPES = listOf(ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES)
 
     val grades: Map<String, GradeBand> by lazy {
         val text = Questions::class.java.getResourceAsStream("/io/github/cerothen/themis/domain/questions/grades.json")!!.bufferedReader().use { it.readText() }
         Json { ignoreUnknownKeys = true }.decodeFromString(GradeFile.serializer(), text).grades
+    }
+
+    @Serializable
+    private data class WordFile(val grades: Map<String, List<String>>)
+
+    val words: Map<String, List<String>> by lazy {
+        val text = Questions::class.java.getResourceAsStream("/io/github/cerothen/themis/domain/questions/words.json")!!.bufferedReader().use { it.readText() }
+        Json { ignoreUnknownKeys = true }.decodeFromString(WordFile.serializer(), text).grades
     }
 
     fun band(grade: String): GradeBand = grades[grade] ?: grades.getValue("1")
@@ -76,7 +89,10 @@ object Questions {
     fun generate(type: String, grade: String, seed: Long): Question {
         val g = band(grade)
         val r = Random(seed)
+        if (type == SPELLING) return spelling(grade, seed, r)
         val (prompt, answer, kind) = when (type) {
+            MEASUREMENT -> measurement(grade, g, r)
+            SHAPES -> shape(grade, r)
             MISSING_NUMBER -> missing(g, r)
             PATTERNS -> pattern(g, r)
             FRACTIONS -> fraction(g, r)
@@ -202,6 +218,132 @@ object Questions {
                 val (a, b, c) = operands('+', g, r)
                 Made("$name has $a $thing. $friend gives $name $b more. How many $thing does $name have now?", c.toString())
             }
+        }
+    }
+
+    // --- Spelling --------------------------------------------------------------------------
+
+    /** "Which spelling is right?" with three plausible misspellings; the word is read aloud. */
+    private fun spelling(grade: String, seed: Long, r: Random): Question {
+        val list = words[grade] ?: words.getValue("1")
+        val word = list.random(r)
+        val wrong = linkedSetOf<String>()
+        var tries = 0
+        while (wrong.size < 3 && tries++ < 200) {
+            val w = misspell(word, r)
+            if (!w.equals(word, ignoreCase = true) && w.isNotEmpty()) wrong += w
+        }
+        var pad = 1
+        while (wrong.size < 3) wrong += word + word.last().toString().repeat(pad++)
+        val choices = (wrong.toList() + word).shuffled(r)
+        return Question(SPELLING, grade, seed, "Which spelling is right?", word, choices, speak = word)
+    }
+
+    private const val VOWELS = "aeiou"
+
+    private fun misspell(word: String, r: Random): String {
+        val w = word
+        return when (r.nextInt(6)) {
+            0 -> if (w.length >= 3) { // swap two neighbours
+                val i = r.nextInt(w.length - 1)
+                w.substring(0, i) + w[i + 1] + w[i] + w.substring(i + 2)
+            } else w + w.last()
+            1 -> { // double or undouble a letter
+                val dbl = (0 until w.length - 1).firstOrNull { w[it] == w[it + 1] }
+                if (dbl != null) w.removeRange(dbl, dbl + 1) else { val i = r.nextInt(w.length); w.substring(0, i + 1) + w[i] + w.substring(i + 1) }
+            }
+            2 -> { // change a vowel
+                val idx = w.indices.filter { w[it].lowercaseChar() in VOWELS }
+                if (idx.isEmpty()) w + "e" else { val i = idx.random(r); w.substring(0, i) + VOWELS.filter { it != w[i].lowercaseChar() }.random(r) + w.substring(i + 1) }
+            }
+            3 -> if (w.length > 3) { val i = r.nextInt(1, w.length); w.removeRange(i, i + 1) } else w + "e"
+            4 -> when { // common confusions
+                "ie" in w -> w.replaceFirst("ie", "ei")
+                "ei" in w -> w.replaceFirst("ei", "ie")
+                "our" in w -> w.replaceFirst("our", "or")
+                "ph" in w -> w.replaceFirst("ph", "f")
+                "c" in w -> w.replaceFirst("c", "k")
+                else -> w + "e"
+            }
+            else -> if (w.endsWith("e")) w.dropLast(1) else w + "e"
+        }
+    }
+
+    // --- Measurement -------------------------------------------------------------------------
+
+    private val facts = listOf(
+        "How many days are in a week?" to 7, "How many hours are in a day?" to 24, "How many minutes are in an hour?" to 60,
+        "How many months are in a year?" to 12, "How many seconds are in a minute?" to 60,
+    )
+    private val coins = listOf("nickel" to 5, "dime" to 10, "quarter" to 25)
+    private val bigCoins = listOf("loonie" to 100, "toonie" to 200)
+    private val units = listOf( // big unit, small unit, factor
+        Triple("m", "cm", 100), Triple("km", "m", 1000), Triple("kg", "g", 1000), Triple("L", "mL", 1000),
+        Triple("hours", "minutes", 60), Triple("minutes", "seconds", 60), Triple("cm", "mm", 10),
+    )
+
+    private fun gradeNum(grade: String) = grade.toIntOrNull() ?: 0
+
+    private fun measurement(grade: String, g: GradeBand, r: Random): Made {
+        val n = gradeNum(grade)
+        val kinds = buildList {
+            add("fact")
+            if (n >= 1) add("money")
+            if (n >= 2) add("elapsed")
+            if (n >= 3) { add("convert"); add("change") }
+        }
+        return when (kinds.random(r)) {
+            "money" -> {
+                val pool = if (n >= 2) coins + bigCoins else coins
+                val picked = (1..r.upTo(if (n >= 2) 5 else 3, 2)).map { pool.random(r) }
+                val text = picked.groupBy { it.first }.entries.joinToString(", ") { (c, l) -> "${l.size} ${c}${if (l.size > 1) "s" else ""}" }
+                Made("You have $text. How many cents is that?", picked.sumOf { it.second }.toString())
+            }
+            "elapsed" -> {
+                val h = r.upTo(11, 1)
+                val m = listOf(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55).random(r)
+                val add = if (n >= 4) r.upTo(150, 5) / 5 * 5 else listOf(15, 30, 45, 60).random(r)
+                val endTotal = h * 60 + m + add
+                val eh = ((endTotal / 60 - 1) % 12) + 1
+                val em = endTotal % 60
+                Made("It is $h:${"%02d".format(m)}. How many minutes until $eh:${"%02d".format(em)}?", add.toString())
+            }
+            "convert" -> {
+                val (big, small, f) = units.random(r)
+                val k = r.upTo(if (n >= 5) 12 else 9, 1)
+                if (n >= 6 && r.nextBoolean()) Made("${k * f} $small = ? $big", k.toString())
+                else Made("$k $big = ? $small", (k * f).toString())
+            }
+            "change" -> {
+                val price = r.upTo(if (n >= 5) 1995 else 495, 25) / 5 * 5
+                val paid = ((price / 500) + 1) * 500
+                Made("Something costs \$${price / 100}.${"%02d".format(price % 100)}. You pay with \$${paid / 100}. How many cents of change do you get?", (paid - price).toString())
+            }
+            else -> facts.random(r).let { (q, a) -> Made(q, a.toString()) }
+        }
+    }
+
+    // --- Shapes ------------------------------------------------------------------------------
+
+    private val polygons = listOf("triangle" to 3, "square" to 4, "rectangle" to 4, "pentagon" to 5, "hexagon" to 6, "octagon" to 8)
+
+    private fun shape(grade: String, r: Random): Made {
+        val n = gradeNum(grade)
+        val kinds = buildList {
+            add("sides")
+            if (n >= 2) add("vertices")
+            if (n >= 3) add("perimeter")
+            if (n >= 4) add("area")
+            if (n >= 6) add("triangle")
+            if (n >= 8) add("volume")
+        }
+        return when (kinds.random(r)) {
+            "vertices" -> polygons.random(r).let { (s, k) -> Made("How many corners (vertices) does a $s have?", k.toString()) }
+            "perimeter" -> { val a = r.upTo(12, 2); val b = r.upTo(12, 2); Made("A rectangle is $a cm long and $b cm wide. What is its perimeter in cm?", (2 * (a + b)).toString()) }
+            "area" -> { val a = r.upTo(12, 2); val b = r.upTo(12, 2); Made("A rectangle is $a m long and $b m wide. What is its area in square metres?", (a * b).toString()) }
+            "triangle" -> { val b = r.upTo(10, 1) * 2; val h = r.upTo(12, 2); Made("A triangle has a base of $b cm and a height of $h cm. What is its area in square cm?", (b * h / 2).toString()) }
+            "volume" -> { val a = r.upTo(8, 2); val b = r.upTo(8, 2); val c = r.upTo(8, 2); Made("A box is $a cm by $b cm by $c cm. What is its volume in cubic cm?", (a * b * c).toString()) }
+            else -> polygons.random(r).let { (s, k) -> Made("How many sides does a $s have?", k.toString()) }
         }
     }
 
