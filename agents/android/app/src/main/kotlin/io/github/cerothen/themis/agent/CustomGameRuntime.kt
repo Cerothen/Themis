@@ -182,6 +182,8 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                     cacheMode = WebSettings.LOAD_NO_CACHE
                     mediaPlaybackRequiresUserGesture = false
                     setSupportZoom(false)
+                    // Games lay themselves out for one screen; the system font size would push them off it.
+                    textZoom = 100
                     builtInZoomControls = false
                 }
                 isVerticalScrollBarEnabled = pkg.viewportPolicy != "SINGLE_SCREEN_LOCKED"

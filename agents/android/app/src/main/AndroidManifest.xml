@@ -138,6 +138,7 @@
         <!-- Arcade custom games: played during screen time, never earning it. -->
         <activity
             android:name=".ArcadeActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|fontScale|uiMode"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
@@ -145,6 +146,7 @@
 
         <activity
             android:name=".EarningActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|fontScale|uiMode"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"

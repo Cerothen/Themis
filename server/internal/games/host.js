@@ -92,12 +92,22 @@
   function start(config) {
     var tries = 0;
     (function go() {
-      var sized = window.innerWidth > 0 && window.innerHeight > 0;
-      if (window.MDM && typeof window.MDM.init === 'function' && sized) send({ type: 'MDM_INIT', payload: config });
+      var sized = window.innerWidth >= 100 && window.innerHeight >= 100;
+      if (window.MDM && typeof window.MDM.init === 'function' && sized) init();
       else if (++tries < 100) setTimeout(go, 50);
-      else send({ type: 'MDM_INIT', payload: config }); // no MDM.init: the game may listen for the message
+      else init(); // no MDM.init: the game may listen for the message
     })();
+    function init() {
+      size('init');
+      send({ type: 'MDM_INIT', payload: config });
+    }
   }
+  // The page size, for the host's debug log: a game laid out at a tiny size draws nothing.
+  var sizes = 0;
+  function size(why) {
+    out({ type: 'host', event: why, width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1 });
+  }
+  window.addEventListener('resize', function () { if (++sizes <= 5) size('resize'); });
   window.__themisHost = { send: send, start: start };
   // In the console: commands from the parent window.
   var started = false;
