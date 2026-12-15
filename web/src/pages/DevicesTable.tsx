@@ -6,6 +6,7 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { useCapabilities, useDevices } from '../api/hooks';
 import { KtTable, KtTierBadge, minAndroid } from '../kit';
 import { DeviceCapabilitiesModal } from './DeviceCapabilitiesModal';
+import { DevicePinModal } from './DevicePinModal';
 
 type Device = Schemas['Device'];
 
@@ -24,10 +25,12 @@ export function DevicesTable() {
   const [open, setOpen] = useState<string | null>(null);
   const tierName = (id: string) => caps.data?.tiers?.find((t) => t.id === id)?.name ?? id;
 
-  async function send(d: Device, kind: string) {
+  const [pinFor, setPinFor] = useState<string | null>(null);
+
+  async function send(d: Device, kind: string, label: string, payload?: Record<string, unknown>) {
     try {
-      const cmd = await unwrap(api.POST('/api/v1/devices/{id}/commands', { params: { path: { id: d.id } }, body: { kind } }));
-      notifications.show({ message: `${kind} ${cmd.status === 'delivered' ? 'sent' : 'queued until the device connects'}`, color: 'green' });
+      const cmd = await unwrap(api.POST('/api/v1/devices/{id}/commands', { params: { path: { id: d.id } }, body: { kind, payload } }));
+      notifications.show({ message: `${label}: ${cmd.status === 'delivered' ? 'sent' : 'queued until the device connects'}`, color: 'green' });
     } catch (e) {
       notifications.show({ message: (e as Error).message, color: 'red' });
     }
@@ -81,8 +84,14 @@ export function DevicesTable() {
                     </ActionIcon>
                   </Menu.Target>
                   <Menu.Dropdown>
-                    <Menu.Item onClick={() => send(d, 'lock')}>Lock now</Menu.Item>
-                    <Menu.Item onClick={() => send(d, 'sync')}>Sync now</Menu.Item>
+                    <Menu.Label>Rules</Menu.Label>
+                    <Menu.Item onClick={() => send(d, 'pause_restrictions', 'Unlock for 15 minutes', { minutes: 15 })}>Unlock apps for 15 minutes</Menu.Item>
+                    <Menu.Item onClick={() => send(d, 'pause_restrictions', 'Unlock for 1 hour', { minutes: 60 })}>Unlock apps for 1 hour</Menu.Item>
+                    <Menu.Item onClick={() => send(d, 'resume_restrictions', 'Rules back on')}>Turn rules back on</Menu.Item>
+                    <Menu.Label>Device</Menu.Label>
+                    <Menu.Item onClick={() => send(d, 'lock', 'Lock screen')}>Lock screen now</Menu.Item>
+                    <Menu.Item onClick={() => send(d, 'sync', 'Sync')}>Sync now</Menu.Item>
+                    <Menu.Item onClick={() => setPinFor(d.id)}>Show override PIN</Menu.Item>
                   </Menu.Dropdown>
                 </Menu>
               </Group>
@@ -91,6 +100,7 @@ export function DevicesTable() {
         ]}
       />
       <DeviceCapabilitiesModal deviceId={open} onClose={() => setOpen(null)} />
+      <DevicePinModal deviceId={pinFor} onClose={() => setPinFor(null)} />
     </>
   );
 }

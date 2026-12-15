@@ -14,7 +14,6 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
@@ -187,9 +186,6 @@ func (s *Service) DeleteChild(ctx context.Context, id string) error {
 	if err := affected(s.DB.ExecContext(ctx, `DELETE FROM child WHERE id = ?`, id)); err != nil {
 		return err
 	}
-	if _, err := s.DB.ExecContext(ctx, `DELETE FROM always_allowed WHERE child_id = ?`, id); err != nil {
-		return err
-	}
 	return s.bump(ctx)
 }
 
@@ -231,32 +227,48 @@ func (s *Service) groupIDs(ctx context.Context) (map[string]bool, error) {
 	return m, nil
 }
 
-// Schedules lists schedules, all of them when childID is empty.
+// Schedules lists schedules with their windows, all of them when childID is empty.
 func (s *Service) Schedules(ctx context.Context, childID string) ([]Schedule, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, child_id, name, priority, enabled, windows_json FROM schedule
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, child_id, name, priority, enabled FROM schedule
 		WHERE ? = '' OR child_id = ? ORDER BY child_id, priority DESC, name, id`, childID, childID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []Schedule{}
+	index := map[string]int{}
 	for rows.Next() {
-		var sc Schedule
-		var wj string
-		if err := rows.Scan(&sc.ID, &sc.ChildID, &sc.Name, &sc.Priority, &sc.Enabled, &wj); err != nil {
+		sc := Schedule{Windows: []Window{}}
+		if err := rows.Scan(&sc.ID, &sc.ChildID, &sc.Name, &sc.Priority, &sc.Enabled); err != nil {
+			rows.Close()
 			return nil, err
 		}
-		var bw []bundleWindow
-		if err := json.Unmarshal([]byte(wj), &bw); err != nil {
-			return nil, err
-		}
-		sc.Windows = make([]Window, len(bw))
-		for i, w := range bw {
-			sc.Windows[i] = w.api()
-		}
+		index[sc.ID] = len(out)
 		out = append(out, sc)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// One connection: read the windows after the schedule rows are closed.
+	wrows, err := s.DB.QueryContext(ctx, `SELECT w.schedule_id, w.days_mask, w.start_local, w.end_local, w.mode, w.limit_minutes, w.scope,
+		coalesce(w.group_id, ''), w.allow_earning, w.allow_bank, w.lock_status_bar
+		FROM schedule_window w JOIN schedule s ON s.id = w.schedule_id
+		WHERE ? = '' OR s.child_id = ? ORDER BY w.schedule_id, w.position`, childID, childID)
+	if err != nil {
+		return nil, err
+	}
+	defer wrows.Close()
+	for wrows.Next() {
+		var id string
+		var w Window
+		if err := wrows.Scan(&id, &w.Days, &w.Start, &w.End, &w.Mode, &w.LimitMinutes, &w.Scope, &w.GroupID, &w.AllowEarning, &w.AllowBank, &w.LockStatusBar); err != nil {
+			return nil, err
+		}
+		if i, ok := index[id]; ok {
+			out[i].Windows = append(out[i].Windows, w)
+		}
+	}
+	return out, wrows.Err()
 }
 
 func (s *Service) Schedule(ctx context.Context, id string) (*Schedule, error) {
@@ -283,20 +295,33 @@ func (s *Service) SaveSchedule(ctx context.Context, sc *Schedule) error {
 	if _, err := s.Child(ctx, sc.ChildID); err != nil {
 		return invalid("unknown child")
 	}
-	bw := make([]bundleWindow, len(sc.Windows))
-	for i, w := range sc.Windows {
-		bw[i] = fromAPI(w)
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
 	}
-	wj, _ := json.Marshal(bw)
+	defer tx.Rollback()
 	if sc.ID == "" {
 		sc.ID = ids.New()
-		_, err = s.DB.ExecContext(ctx, `INSERT INTO schedule (id, child_id, name, priority, enabled, windows_json) VALUES (?, ?, ?, ?, ?, ?)`,
-			sc.ID, sc.ChildID, sc.Name, sc.Priority, sc.Enabled, string(wj))
+		_, err = tx.ExecContext(ctx, `INSERT INTO schedule (id, child_id, name, priority, enabled) VALUES (?, ?, ?, ?, ?)`,
+			sc.ID, sc.ChildID, sc.Name, sc.Priority, sc.Enabled)
 	} else {
-		err = affected(s.DB.ExecContext(ctx, `UPDATE schedule SET name = ?, priority = ?, enabled = ?, windows_json = ? WHERE id = ?`,
-			sc.Name, sc.Priority, sc.Enabled, string(wj), sc.ID))
+		err = affected(tx.ExecContext(ctx, `UPDATE schedule SET name = ?, priority = ?, enabled = ? WHERE id = ?`, sc.Name, sc.Priority, sc.Enabled, sc.ID))
 	}
 	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM schedule_window WHERE schedule_id = ?`, sc.ID); err != nil {
+		return err
+	}
+	for i, w := range sc.Windows {
+		b := fromAPI(w)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO schedule_window (schedule_id, position, days_mask, start_local, end_local, mode,
+			limit_minutes, scope, group_id, allow_earning, allow_bank, lock_status_bar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			sc.ID, i, b.Days, b.Start, b.End, b.Mode, b.LimitMinutes, b.Scope, nullable(b.GroupID), b.AllowEarning, b.AllowBank, b.LockStatusBar); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	return s.bump(ctx)
@@ -312,22 +337,40 @@ func (s *Service) DeleteSchedule(ctx context.Context, id string) error {
 // --- App groups and always-allowed ------------------------------------------------------------
 
 func (s *Service) Groups(ctx context.Context) ([]AppGroup, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, coalesce(child_id, ''), name, packages_json FROM app_group ORDER BY name, id`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, coalesce(child_id, ''), name FROM app_group ORDER BY name, id`)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []AppGroup{}
+	index := map[string]int{}
 	for rows.Next() {
-		var g AppGroup
-		var pj string
-		if err := rows.Scan(&g.ID, &g.ChildID, &g.Name, &pj); err != nil {
+		g := AppGroup{Packages: []string{}}
+		if err := rows.Scan(&g.ID, &g.ChildID, &g.Name); err != nil {
+			rows.Close()
 			return nil, err
 		}
-		_ = json.Unmarshal([]byte(pj), &g.Packages)
+		index[g.ID] = len(out)
 		out = append(out, g)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	mrows, err := s.DB.QueryContext(ctx, `SELECT group_id, package_name FROM app_group_member ORDER BY group_id, package_name`)
+	if err != nil {
+		return nil, err
+	}
+	defer mrows.Close()
+	for mrows.Next() {
+		var id, p string
+		if err := mrows.Scan(&id, &p); err != nil {
+			return nil, err
+		}
+		if i, ok := index[id]; ok {
+			out[i].Packages = append(out[i].Packages, p)
+		}
+	}
+	return out, mrows.Err()
 }
 
 func cleanPackages(p []string) []string {
@@ -350,15 +393,29 @@ func nullable(s string) any {
 
 func (s *Service) SaveGroup(ctx context.Context, g *AppGroup) error {
 	g.Packages = cleanPackages(g.Packages)
-	pj, _ := json.Marshal(g.Packages)
-	var err error
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	if g.ID == "" {
 		g.ID = ids.New()
-		_, err = s.DB.ExecContext(ctx, `INSERT INTO app_group (id, child_id, name, packages_json) VALUES (?, ?, ?, ?)`, g.ID, nullable(g.ChildID), g.Name, string(pj))
+		_, err = tx.ExecContext(ctx, `INSERT INTO app_group (id, child_id, name) VALUES (?, ?, ?)`, g.ID, nullable(g.ChildID), g.Name)
 	} else {
-		err = affected(s.DB.ExecContext(ctx, `UPDATE app_group SET child_id = ?, name = ?, packages_json = ? WHERE id = ?`, nullable(g.ChildID), g.Name, string(pj), g.ID))
+		err = affected(tx.ExecContext(ctx, `UPDATE app_group SET child_id = ?, name = ? WHERE id = ?`, nullable(g.ChildID), g.Name, g.ID))
 	}
 	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM app_group_member WHERE group_id = ?`, g.ID); err != nil {
+		return err
+	}
+	for _, p := range g.Packages {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO app_group_member (group_id, package_name) VALUES (?, ?)`, g.ID, p); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	return s.bump(ctx)
@@ -382,9 +439,9 @@ func (s *Service) DeleteGroup(ctx context.Context, id string) error {
 	return s.bump(ctx)
 }
 
-// AlwaysAllowed lists packages never blocked for childID ("" = every child).
+// AlwaysAllowed lists packages never blocked for childID ("" = every child, stored as NULL).
 func (s *Service) AlwaysAllowed(ctx context.Context, childID string) ([]string, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT package_name FROM always_allowed WHERE child_id = ? ORDER BY package_name`, childID)
+	rows, err := s.DB.QueryContext(ctx, `SELECT package_name FROM always_allowed WHERE child_id IS ? ORDER BY package_name`, nullable(childID))
 	if err != nil {
 		return nil, err
 	}
@@ -406,11 +463,11 @@ func (s *Service) SetAlwaysAllowed(ctx context.Context, childID string, pkgs []s
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM always_allowed WHERE child_id = ?`, childID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM always_allowed WHERE child_id IS ?`, nullable(childID)); err != nil {
 		return err
 	}
 	for _, p := range cleanPackages(pkgs) {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO always_allowed (child_id, package_name) VALUES (?, ?)`, childID, p); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO always_allowed (child_id, package_name) VALUES (?, ?)`, nullable(childID), p); err != nil {
 			return err
 		}
 	}
@@ -425,9 +482,7 @@ func (s *Service) SetAlwaysAllowed(ctx context.Context, childID string, pkgs []s
 func (s *Service) Assignment(ctx context.Context, deviceID string) (*Assignment, error) {
 	a := &Assignment{LoginMode: "default_child", ChildIDs: []string{}}
 	var def sql.NullString
-	var cj string
-	err := s.DB.QueryRowContext(ctx, `SELECT login_mode, default_child_id, child_ids_json FROM device_assignment WHERE device_id = ?`, deviceID).
-		Scan(&a.LoginMode, &def, &cj)
+	err := s.DB.QueryRowContext(ctx, `SELECT login_mode, default_child_id FROM device_assignment WHERE device_id = ?`, deviceID).Scan(&a.LoginMode, &def)
 	if errors.Is(err, sql.ErrNoRows) {
 		return a, nil
 	}
@@ -435,8 +490,19 @@ func (s *Service) Assignment(ctx context.Context, deviceID string) (*Assignment,
 		return nil, err
 	}
 	a.DefaultChildID = def.String
-	_ = json.Unmarshal([]byte(cj), &a.ChildIDs)
-	return a, nil
+	rows, err := s.DB.QueryContext(ctx, `SELECT child_id FROM device_assignment_child WHERE device_id = ? ORDER BY child_id`, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		a.ChildIDs = append(a.ChildIDs, id)
+	}
+	return a, rows.Err()
 }
 
 func (s *Service) SetAssignment(ctx context.Context, deviceID string, a *Assignment) error {
@@ -456,11 +522,25 @@ func (s *Service) SetAssignment(ctx context.Context, deviceID string, a *Assignm
 	if a.ChildIDs == nil {
 		a.ChildIDs = []string{}
 	}
-	cj, _ := json.Marshal(a.ChildIDs)
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO device_assignment (device_id, login_mode, default_child_id, child_ids_json) VALUES (?, ?, ?, ?)
-		ON CONFLICT (device_id) DO UPDATE SET login_mode = excluded.login_mode, default_child_id = excluded.default_child_id, child_ids_json = excluded.child_ids_json`,
-		deviceID, a.LoginMode, nullable(a.DefaultChildID), string(cj))
+	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO device_assignment (device_id, login_mode, default_child_id) VALUES (?, ?, ?)
+		ON CONFLICT (device_id) DO UPDATE SET login_mode = excluded.login_mode, default_child_id = excluded.default_child_id`,
+		deviceID, a.LoginMode, nullable(a.DefaultChildID)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM device_assignment_child WHERE device_id = ?`, deviceID); err != nil {
+		return err
+	}
+	for _, id := range a.ChildIDs {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO device_assignment_child (device_id, child_id) VALUES (?, ?)`, deviceID, id); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	return s.bump(ctx)

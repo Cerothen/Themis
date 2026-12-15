@@ -160,9 +160,11 @@ func (s *Service) AddLedger(ctx context.Context, deviceID string, entries []Ledg
 		if err != nil {
 			return 0, invalid("occurred_at %q", e.OccurredAt)
 		}
+		// Entries for a child that has since been deleted are dropped.
 		res, err := tx.ExecContext(ctx, `INSERT INTO time_ledger (id, child_id, device_id, kind, seconds, window_ref, occurred_at, device_seq)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (device_id, device_seq) DO NOTHING`,
-			ids.New(), e.ChildID, deviceID, e.Kind, e.Seconds, e.Ref, t.UTC().Format("2006-01-02T15:04:05.000Z"), e.DeviceSeq)
+			SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM child WHERE id = ?)
+			ON CONFLICT (device_id, device_seq) DO NOTHING`,
+			ids.New(), e.ChildID, deviceID, e.Kind, e.Seconds, e.Ref, t.UTC().Format("2006-01-02T15:04:05.000Z"), e.DeviceSeq, e.ChildID)
 		if err != nil {
 			return 0, err
 		}

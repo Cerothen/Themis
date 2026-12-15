@@ -25,7 +25,7 @@ type Command struct {
 	Result      json.RawMessage `json:"result"`
 }
 
-const cmdCols = `id, device_id, kind, payload_json, created_by, created_at, delivered_at, acked_at, status, result_json`
+const cmdCols = `id, device_id, kind, payload_json, coalesce(created_by, ''), created_at, delivered_at, acked_at, status, result_json`
 
 func scanCommand(r interface{ Scan(...any) error }) (Command, error) {
 	var c Command

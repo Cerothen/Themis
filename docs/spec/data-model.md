@@ -1,6 +1,6 @@
 # Data model
 
-SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generated offline by devices too). Times are UTC instants; local wall-clock times in schedules are stored as `HH:MM` and evaluated in the device's current time zone.
+SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generated offline by devices too). Relationships are foreign keys with `PRAGMA foreign_keys` on: owned rows cascade with their owner (a child's schedules, windows, groups and time; a device's tokens, commands and capabilities), while history keeps its rows and loses only the link (`created_by` of commands and enrollment tokens, `device_id` of ledger entries are set to NULL). `audit_log.actor_id` is deliberately not a foreign key: the log must outlive the guardian or device it names. Times are UTC instants; local wall-clock times in schedules are stored as `HH:MM` and evaluated in the device's current time zone.
 
 ## People
 
@@ -18,7 +18,8 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | --- | --- | --- |
 | `device` | id, name, model, manufacturer, android_sdk, app_version, control_tier, public_key, last_seen_at, online, battery, timezone | `control_tier` is the tier reached, from the capability matrix |
 | `device_capability` | device_id, feature_id, available, reason | Snapshot reported by the device: supported at all, and active in the current state |
-| `device_assignment` | device_id, login_mode (`default_child`/`ask`), default_child_id, child_ids_json, require_child_credential (planned) | Shared devices. Empty `child_ids_json` means every child |
+| `device_assignment` | device_id, login_mode (`default_child`/`ask`), default_child_id, require_child_credential (planned) | Shared devices |
+| `device_assignment_child` | device_id, child_id | Children who may use the device; none listed means every child |
 | `device_session` | id, device_id, child_id, started_at, ended_at | Which child is using it now |
 | `device_override_pin` | device_id, pin_encrypted, pin_hash, rotated_at | AES-256-GCM with the key in `<dataDir>/secret.key`, so guardians can view it; `pin_hash` (PBKDF2) goes in the bundle. Created on first use |
 | `enrollment_token` | id, token_hash, expires_at, used_at, preset_json | preset = settings baked into a stamped APK |
@@ -30,14 +31,16 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | --- | --- | --- |
 | `app` | package_name, label, icon_blob, category, is_system | Global catalogue built from device reports |
 | `device_app` | device_id, package_name, version, installed_at, suspended | |
-| `app_group` | id, child_id (nullable = shared), name, packages_json | e.g. "Games", "Video" |
-| `always_allowed` | child_id (nullable = everyone), package_name | Never blocked, never counted |
+| `app_group` | id, child_id (nullable = shared), name | e.g. "Games", "Video" |
+| `app_group_member` | group_id, package_name | |
+| `always_allowed` | child_id (NULL = everyone), package_name | Never blocked, never counted. Unique on (child, package) |
 
 ## Rules and time
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| `schedule` | id, child_id, name, priority, enabled, windows_json | Windows are edited and sent with their schedule, so they are stored as JSON: days (mask), start, end (`HH:MM`), mode (`unlimited`, `fixed`, `flexible`, `no_access`), limit_minutes, scope (`device`/`group`), group_id, allow_earning, allow_bank, lock_status_bar |
+| `schedule` | id, child_id, name, priority, enabled | |
+| `schedule_window` | schedule_id, position, days_mask, start_local, end_local, mode, limit_minutes, scope (`device`/`group`), group_id, allow_earning, allow_bank, lock_status_bar | mode: `unlimited`, `fixed`, `flexible`, `no_access`. A group in use by a window can't be deleted |
 | `rules_revision` | revision | One counter, bumped by every rules change; the bundle carries it |
 | `earning_config` | child_id, grade, minutes_per_correct, max_minutes_per_block, skips_per_window, skip_window_minutes, bankable, question_types_json, strand_weights_json | |
 | `time_ledger` | id, child_id, device_id, kind, seconds, window_ref, occurred_at, device_seq | kind: `used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`. Balances are sums over the ledger. Amounts are seconds so usage needs no rounding. `window_ref` is `<schedule_id>/<window_index>/<start_date>` |
