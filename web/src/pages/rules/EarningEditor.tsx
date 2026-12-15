@@ -38,6 +38,21 @@ const TYPES: { type: QType; label: string; hint: string }[] = [
     label: 'Laser Mirror (symmetry)',
     hint: 'Tap squares to mirror a glowing pattern across a laser line; diagonal lines from grade 4, two lines in 7 and 8',
   },
+  {
+    type: 'word_forge',
+    label: 'Word Forge (spelling)',
+    hint: 'Hear a word and drag letter tiles into the slots; extra decoy letters from grade 1',
+  },
+  {
+    type: 'rotation',
+    label: 'Matrix Lock (turns and flips)',
+    hint: 'Turn and flip a pattern to match the lock in few moves; flips only in JK to 1, all moves and a 4×4 grid in 7 and 8',
+  },
+  {
+    type: 'map_grid',
+    label: 'Map Pin (grids and coordinates)',
+    hint: 'Drop a pin on a map square like B3 (JK to 3), a point (x, y) from grade 4, all four quadrants from grade 6',
+  },
 ];
 
 /** How a child earns minutes by answering questions in flexible windows that allow earning. */

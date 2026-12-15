@@ -21,6 +21,8 @@ import kotlin.test.assertTrue
 class QuestionsTest {
     private val grades = listOf("JK", "SK", "1", "2", "3", "4", "5", "6", "7", "8")
 
+    private val PINNED_MATRIX_42 = "MatrixPuzzle(size=3, start=[Cell(x=2, y=0), Cell(x=0, y=2), Cell(x=1, y=0)], target=[Cell(x=2, y=0), Cell(x=0, y=2), Cell(x=2, y=1)], ops=[ROTATE, FLIP_H, FLIP_V], minMoves=2)"
+
     @Test
     fun sameSeedSameQuestion() {
         for (t in Questions.TYPES) for (g in grades) {
@@ -117,6 +119,25 @@ class QuestionsTest {
         assertEquals(setOf(io.github.cerothen.themis.domain.questions.Cell(1, 0)), MirrorPuzzle(4, MirrorLine.DIAGONAL, setOf(c)).target)
         assertEquals(3, MirrorPuzzle(4, MirrorLine.BOTH, setOf(c)).target.size)
         assertEquals(PINNED_MIRROR_42, MirrorTemplate.generate("5", 42L).toString())
+    }
+
+    @Test
+    fun forgeMatrixAndMapPuzzles() {
+        for (g in grades) for (seed in 0L until 300L) {
+            val f = io.github.cerothen.themis.domain.questions.WordForgeTemplate.generate(g, seed)
+            val left = f.tiles.toMutableList()
+            assertTrue(f.word.all { left.remove(it) }, "tiles spell the word: $f")
+            val m = io.github.cerothen.themis.domain.questions.MatrixLockTemplate.generate(g, seed)
+            assertTrue(m.minMoves >= 1 && !m.check(m.start), "$m")
+            assertEquals(m.minMoves, io.github.cerothen.themis.domain.questions.MatrixPuzzle.fewest(m.size, m.start, m.target, m.ops))
+            val p = io.github.cerothen.themis.domain.questions.MapPinTemplate.generate(g, seed)
+            assertTrue(p.target.x in 0 until p.size && p.target.y in 0 until p.size, "$p")
+        }
+        val m = io.github.cerothen.themis.domain.questions.MapPuzzle(9, io.github.cerothen.themis.domain.questions.MapStyle.FOUR_QUADRANTS, io.github.cerothen.themis.domain.questions.Cell(0, 0))
+        assertEquals("(-4, 4)", m.label(m.target))
+        assertEquals("(0, 3)", io.github.cerothen.themis.domain.questions.MapPuzzle(4, io.github.cerothen.themis.domain.questions.MapStyle.QUADRANT_ONE, io.github.cerothen.themis.domain.questions.Cell(0, 0)).let { it.label(it.target) })
+        assertEquals("B3", io.github.cerothen.themis.domain.questions.MapPuzzle(4, io.github.cerothen.themis.domain.questions.MapStyle.LETTER_NUMBER, io.github.cerothen.themis.domain.questions.Cell(1, 2)).let { it.label(it.target) })
+        assertEquals(PINNED_MATRIX_42, io.github.cerothen.themis.domain.questions.MatrixLockTemplate.generate("5", 42L).toString())
     }
 
     @Test

@@ -2941,7 +2941,7 @@ export interface components {
         };
         QuestionWeight: {
             /** @enum {string} */
-            type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems" | "spelling" | "measurement" | "shapes" | "matching" | "word_search" | "balance" | "coding" | "money" | "symmetry";
+            type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems" | "spelling" | "measurement" | "shapes" | "matching" | "word_search" | "balance" | "coding" | "money" | "symmetry" | "word_forge" | "rotation" | "map_grid";
             /** Format: int64 */
             weight: number;
         };

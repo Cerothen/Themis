@@ -49,6 +49,12 @@ data class Question(
     val market: MarketPuzzle? = null,
     /** Laser Mirror: the pattern and the mirror line. */
     val mirror: MirrorPuzzle? = null,
+    /** Word Forge: the word (also in [speak]) and the letter tiles. */
+    val forge: ForgePuzzle? = null,
+    /** Matrix Lock: the pattern, the target and the moves allowed. */
+    val matrix: MatrixPuzzle? = null,
+    /** Map Pin: the grid and where the pin goes. */
+    val map: MapPuzzle? = null,
 ) {
     /** Whether [input] is right. Numbers compare by value, so "07" matches "7". */
     fun check(input: String): Boolean {
@@ -78,7 +84,13 @@ object Questions {
     const val CODING = "coding"
     const val MONEY = "money"
     const val SYMMETRY = "symmetry"
-    val TYPES = listOf(ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES, MATCHING, WORD_SEARCH, BALANCE, CODING, MONEY, SYMMETRY)
+    const val WORD_FORGE = "word_forge"
+    const val ROTATION = "rotation"
+    const val MAP_GRID = "map_grid"
+    val TYPES = listOf(
+        ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES, MATCHING, WORD_SEARCH, BALANCE, CODING, MONEY, SYMMETRY,
+        WORD_FORGE, ROTATION, MAP_GRID,
+    )
 
     val grades: Map<String, GradeBand> by lazy {
         val text = Questions::class.java.getResourceAsStream("/io/github/cerothen/themis/domain/questions/grades.json")!!.bufferedReader().use { it.readText() }
@@ -122,6 +134,18 @@ object Questions {
         if (type == SYMMETRY) {
             val m = MirrorTemplate.generate(grade, r)
             return Question(type, grade, seed, "Mirror ${m.pattern.size} squares across a ${m.line.name.lowercase()} line on a ${m.size}×${m.size} grid", "solved", emptyList(), mirror = m)
+        }
+        if (type == WORD_FORGE) {
+            val f = WordForgeTemplate.generate(grade, r)
+            return Question(type, grade, seed, "Build the word you hear", f.word, emptyList(), speak = f.word, forge = f)
+        }
+        if (type == ROTATION) {
+            val m = MatrixLockTemplate.generate(grade, r)
+            return Question(type, grade, seed, "Turn and flip the pattern to match the lock (${m.minMoves} move${if (m.minMoves == 1) "" else "s"})", "solved", emptyList(), matrix = m)
+        }
+        if (type == MAP_GRID) {
+            val m = MapPinTemplate.generate(grade, r)
+            return Question(type, grade, seed, "Drop the pin on ${m.label(m.target)}", m.label(m.target), emptyList(), map = m)
         }
         if (type == MONEY) {
             val m = MarketTemplate.generate(grade, r)

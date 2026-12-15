@@ -226,6 +226,9 @@ class EarningActivity : ComponentActivity() {
                     q.balance != null -> "Balance the scale!"
                     q.bot != null -> "Get the robot to the battery!"
                     q.mirror != null -> "Mirror the pattern across the laser!"
+                    q.forge != null -> "Build the word you hear!"
+                    q.matrix != null -> "Turn and flip to open the lock!"
+                    q.map != null -> "Drop the pin on the map!"
                     q.market != null -> q.market!!.let { if (it.price > 0) "Give ${io.github.cerothen.themis.domain.questions.MarketPuzzle.cents(it.target)} change" else it.text }
                     else -> null
                 }
@@ -242,6 +245,9 @@ class EarningActivity : ComponentActivity() {
                         q.bot != null -> BotRouterGame(q) { answer(it) }
                         q.market != null -> MarketGame(q) { answer(it) }
                         q.mirror != null -> MirrorGame(q) { answer(it) }
+                        q.forge != null -> WordForgeGame(q) { answer(it) }
+                        q.matrix != null -> MatrixLockGame(q) { answer(it) }
+                        q.map != null -> MapPinGame(q) { answer(it) }
                         q.pairs.isNotEmpty() -> MatchingGame(q) { answer(it) }
                         else -> Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                             when {
