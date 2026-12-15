@@ -1,5 +1,28 @@
 components:
   schemas:
+    APKStatusOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/APKStatusOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        available:
+          description: A release APK is present in the data directory
+          type: boolean
+        path:
+          description: Where the server looks for it
+          type: string
+        size:
+          format: int64
+          type: integer
+      required:
+        - available
+        - path
+      type: object
     AckInputBody:
       additionalProperties: false
       properties:
@@ -876,6 +899,19 @@ components:
       required:
         - needsSetup
       type: object
+    StampInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/StampInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        preset:
+          description: Settings for the device, e.g. child assignment and control type
+      type: object
     Status:
       additionalProperties: false
       properties:
@@ -1484,6 +1520,62 @@ paths:
       summary: Queue a command for a device
       tags:
         - Devices
+      x-themis-role: approver
+  /api/v1/downloads/apk:
+    get:
+      operationId: get-apk-status
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APKStatusOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Whether a release APK is available to hand out
+      tags:
+        - Downloads
+      x-themis-role: approver
+  /api/v1/downloads/apk/stamped:
+    post:
+      description: Creates a single-use enrollment token and writes it, the server URL, the CA pin and the preset into the APK's signing block. The APK signature stays valid.
+      operationId: download-stamped-apk
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StampInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/vnd.android.package-archive: {}
+          description: The stamped APK
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Download the app preconfigured for this server
+      tags:
+        - Downloads
       x-themis-role: approver
   /api/v1/enrollment-tokens:
     post:

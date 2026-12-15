@@ -26,6 +26,7 @@ type Deps struct {
 	CAFingerprint string
 	ProductName   string
 	PublicURL     string
+	DataDir       string
 	Devices       *devices.Service
 	Hub           *hub.Hub
 }
@@ -55,6 +56,7 @@ func New(r chi.Router, d Deps) huma.API {
 	s.registerGuardians(a)
 	s.registerDevices(a)
 	s.registerDeviceAPI(a)
+	s.registerDownloads(a)
 	return a
 }
 

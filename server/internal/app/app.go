@@ -40,8 +40,10 @@ type App struct {
 
 // Open prepares the data directory, database and services.
 func Open(ctx context.Context, cfg config.Config) (*App, error) {
-	if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
-		return nil, fmt.Errorf("data dir: %w", err)
+	for _, dir := range []string{cfg.DataDir, filepath.Join(cfg.DataDir, "apk")} {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			return nil, fmt.Errorf("data dir: %w", err)
+		}
 	}
 	d, err := db.Open(cfg.DataDir)
 	if err != nil {
@@ -58,7 +60,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	if p, err := url.Parse(cfg.PublicURL); err == nil && p.Host != "" {
 		h.OriginPatterns = []string{p.Host}
 	}
-	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, Devices: devSvc, Hub: h}
+	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, Devices: devSvc, Hub: h}
 	switch cfg.Listen.TLS {
 	case config.TLSSelfSigned:
 		ss, err := tlsutil.EnsureSelfSigned(filepath.Join(cfg.DataDir, "tls"), selfSignedHosts(cfg))
