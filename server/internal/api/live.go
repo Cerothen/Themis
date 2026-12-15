@@ -131,4 +131,42 @@ func (s *Server) registerLive(a huma.API) {
 			s.d.Hub.Event("live.stopped", map[string]string{"deviceId": id})
 			return nil, nil
 		})
+
+	huma.Register(a, secured(huma.Operation{OperationID: "live-input", Method: http.MethodPost, Path: "/api/v1/devices/{id}/live/input",
+		Summary: "Tap, swipe or press a button on a device during live sharing",
+		Description: "Only while the device shares its screen and was started with control (start_live_share with control: true); the device ignores input otherwise. " +
+			"Coordinates are fractions (0 to 1) of the shared frame. Sent straight over the device's live connection, never queued.",
+		Tags: []string{"Devices"}, DefaultStatus: http.StatusAccepted}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct {
+			IDPath
+			Body LiveInput
+		}) (*struct{}, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if err := s.requireDeviceScope(ctx, in.ID); err != nil {
+				return nil, err
+			}
+			s.live.mu.Lock()
+			f := s.live.frames[in.ID]
+			sharing := f != nil && f.img != nil && time.Since(f.at) < 15*time.Second
+			s.live.mu.Unlock()
+			if !sharing {
+				return nil, huma.Error409Conflict("the device is not sharing its screen; connect first")
+			}
+			if err := s.d.Hub.SendDevice(ctx, in.ID, "live_input", in.Body); err != nil {
+				return nil, huma.Error409Conflict(err.Error())
+			}
+			return nil, nil
+		})
+}
+
+// LiveInput is one remote-control action.
+type LiveInput struct {
+	Kind       string  `json:"kind" enum:"tap,long_press,swipe,back,home,recents,notifications"`
+	X          float64 `json:"x,omitempty" required:"false" minimum:"0" maximum:"1"`
+	Y          float64 `json:"y,omitempty" required:"false" minimum:"0" maximum:"1"`
+	X2         float64 `json:"x2,omitempty" required:"false" minimum:"0" maximum:"1"`
+	Y2         float64 `json:"y2,omitempty" required:"false" minimum:"0" maximum:"1"`
+	DurationMs int     `json:"durationMs,omitempty" required:"false" minimum:"0" maximum:"5000"`
 }

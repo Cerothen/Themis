@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
@@ -309,6 +310,9 @@ class AgentService : Service() {
         when (env.type) {
             "command" -> env.data?.let { handle(app.client.json.decodeFromJsonElement(Command.serializer(), it), viaSocket = true) }
             "rules.changed" -> runCatching { syncRules() }
+            "live_input" -> if (live?.isActive == true && liveControl) env.data?.let {
+                runCatching { RemoteControl.perform(this, app.client.json.decodeFromJsonElement(RemoteInput.serializer(), it)) }
+            }
             "app.updated" -> runCatching { Updater.check(this, force = false) }
             "ping" -> send(Envelope("pong", env.id))
         }
@@ -385,7 +389,13 @@ class AgentService : Service() {
                     else AlertActivity.notify(this, title, body)
                     true to null
                 }
-                "start_live_share" -> { startLive(); true to null }
+                "start_live_share" -> {
+                    val control = p?.get("control")?.jsonPrimitive?.booleanOrNull == true
+                    val canControl = control && RemoteControl.available()
+                    startLive(canControl)
+                    if (control && !canControl) extra = buildJsonObject { put("message", "View only: control needs the accessibility service on") }
+                    true to null
+                }
                 "stop_live_share" -> { live?.cancel(); true to null }
                 "screenshot" -> {
                     val jpeg = try {
@@ -475,24 +485,25 @@ class AgentService : Service() {
     // --- Live share --------------------------------------------------------------------------
 
     private var live: Job? = null
+    @Volatile private var liveControl = false
+
+    private fun liveNotice(control: Boolean) = NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
+        .setSmallIcon(R.drawable.ic_shield)
+        .setContentTitle(if (control) "A parent is controlling this screen" else "Your screen is being shared")
+        .setContentText(if (control) "A parent can see and tap this screen." else "A parent is watching this tablet's screen.")
+        .setOngoing(true)
+        .setOnlyAlertOnce(!control)
+        .build()
 
     /**
      * Sends about one frame a second until the server says nobody is watching, a stop command
      * arrives, or [LIVE_MAX_MS] passes. The child sees an ongoing notice the whole time.
      */
-    private fun startLive() {
-        if (live?.isActive == true) return
+    private fun startLive(control: Boolean = false) {
+        liveControl = control
         val nm = getSystemService(NotificationManager::class.java)
-        nm.notify(
-            LIVE_ID,
-            NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
-                .setSmallIcon(R.drawable.ic_shield)
-                .setContentTitle("Your screen is being shared")
-                .setContentText("A parent is watching this tablet's screen.")
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .build(),
-        )
+        if (live?.isActive == true) { nm.notify(LIVE_ID, liveNotice(control)); return }
+        nm.notify(LIVE_ID, liveNotice(control))
         live = scope.launch {
             val until = SystemClock.elapsedRealtime() + LIVE_MAX_MS
             try {
@@ -506,6 +517,7 @@ class AgentService : Service() {
                     delay((1000 - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(350))
                 }
             } finally {
+                liveControl = false
                 nm.cancel(LIVE_ID)
                 ScreenCapture.done(this@AgentService)
                 withContext(NonCancellable) { runCatching { app.client.stopLive() } }

@@ -1503,7 +1503,7 @@ components:
           readOnly: true
           type: string
         kind:
-          description: lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, set_lock_password, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same), ring (loud alarm until stopped on the tablet or with stop_ring), stop_ring, locate (one fresh location fix), message (payload title, body, fullScreen)
+          description: "lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share (payload control: true also allows remote control), stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, set_lock_password, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same), ring (loud alarm until stopped on the tablet or with stop_ring), stop_ring, locate (one fresh location fix), message (payload title, body, fullScreen)"
           type: string
         payload: {}
       required:
@@ -3214,6 +3214,54 @@ components:
             - "null"
       required:
         - items
+      type: object
+    LiveInput:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/LiveInput.json
+          format: uri
+          readOnly: true
+          type: string
+        durationMs:
+          format: int64
+          maximum: 5000
+          minimum: 0
+          type: integer
+        kind:
+          enum:
+            - tap
+            - long_press
+            - swipe
+            - back
+            - home
+            - recents
+            - notifications
+          type: string
+        x:
+          format: double
+          maximum: 1
+          minimum: 0
+          type: number
+        x2:
+          format: double
+          maximum: 1
+          minimum: 0
+          type: number
+        "y":
+          format: double
+          maximum: 1
+          minimum: 0
+          type: number
+        y2:
+          format: double
+          maximum: 1
+          minimum: 0
+          type: number
+      required:
+        - kind
       type: object
     Location:
       additionalProperties: false
@@ -7587,6 +7635,37 @@ paths:
       tags:
         - Devices
       x-themis-role: approver
+  /api/v1/devices/{id}/live/input:
+    post:
+      description: "Only while the device shares its screen and was started with control (start_live_share with control: true); the device ignores input otherwise. Coordinates are fractions (0 to 1) of the shared frame. Sent straight over the device's live connection, never queued."
+      operationId: live-input
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveInput"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Tap, swipe or press a button on a device during live sharing
+      tags:
+        - Devices
+      x-themis-role: admin
   /api/v1/devices/{id}/network:
     delete:
       description: The device follows everyone's network settings again. Its stored WireGuard configuration is deleted.

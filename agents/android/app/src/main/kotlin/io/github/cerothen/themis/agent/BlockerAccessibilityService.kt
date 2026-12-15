@@ -100,6 +100,9 @@ class BlockerAccessibilityService : AccessibilityService() {
 
         fun goHome() { instance?.performGlobalAction(GLOBAL_ACTION_HOME) }
 
+        /** The running service, for remote control. */
+        fun service(): BlockerAccessibilityService? = instance
+
         /** Sends the child home from a blocked app and explains why. */
         fun block(reason: io.github.cerothen.themis.domain.BlockReason?, label: String?) {
             val s = instance ?: return

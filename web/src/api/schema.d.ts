@@ -1314,6 +1314,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/{id}/live/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tap, swipe or press a button on a device during live sharing
+         * @description Only while the device shares its screen and was started with control (start_live_share with control: true); the device ignores input otherwise. Coordinates are fractions (0 to 1) of the shared frame. Sent straight over the device's live connection, never queued.
+         */
+        post: operations["live-input"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{id}/network": {
         parameters: {
             query?: never;
@@ -2721,7 +2741,7 @@ export interface components {
              * @example https://example.com/api/schemas/CommandCreateInputBody.json
              */
             readonly $schema?: string;
-            /** @description lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share, stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, set_lock_password, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same), ring (loud alarm until stopped on the tablet or with stop_ring), stop_ring, locate (one fresh location fix), message (payload title, body, fullScreen) */
+            /** @description lock, sync, pause_restrictions, resume_restrictions, screenshot, start_live_share (payload control: true also allows remote control), stop_live_share, suspend_app, unsuspend_app, install_app, uninstall_app, update_app, rotate_pin, unlock_screen, set_lock_password, offboard (remove the app; the server forgets the device once it confirms), wipe (factory reset; same), ring (loud alarm until stopped on the tablet or with stop_ring), stop_ring, locate (one fresh location fix), message (payload title, body, fullScreen) */
             kind: string;
             payload?: unknown;
         };
@@ -3574,6 +3594,26 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["TimeRequest"][] | null;
+        };
+        LiveInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/LiveInput.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            /** @enum {string} */
+            kind: "tap" | "long_press" | "swipe" | "back" | "home" | "recents" | "notifications";
+            /** Format: double */
+            x?: number;
+            /** Format: double */
+            x2?: number;
+            /** Format: double */
+            y?: number;
+            /** Format: double */
+            y2?: number;
         };
         Location: {
             /**
@@ -7433,6 +7473,39 @@ export interface operations {
                 content: {
                     "image/jpeg": unknown;
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "live-input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveInput"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

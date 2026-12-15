@@ -62,3 +62,16 @@ func TestCalls(t *testing.T) {
 		t.Fatalf("report: %v", items)
 	}
 }
+
+func TestLiveInputNeedsSharing(t *testing.T) {
+	srv, _ := newTestApp(t, nil)
+	admin := client(t)
+	do(t, admin, "POST", srv.URL+"/api/v1/system/setup", map[string]any{"username": "p", "password": "correct horse battery"}, nil)
+	devID, _ := enroll(t, srv, admin)
+	if code, _ := do(t, admin, "POST", srv.URL+"/api/v1/devices/"+devID+"/live/input", map[string]any{"kind": "tap", "x": 0.5, "y": 0.5}, nil); code != 409 {
+		t.Fatalf("input without sharing: %d", code)
+	}
+	if code, _ := do(t, admin, "POST", srv.URL+"/api/v1/devices/"+devID+"/live/input", map[string]any{"kind": "tap", "x": 2}, nil); code != 422 {
+		t.Fatalf("out of range: %d", code)
+	}
+}

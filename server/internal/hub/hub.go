@@ -5,6 +5,7 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -94,6 +95,24 @@ func (h *Hub) NotifyDevices(typ string) {
 	for _, c := range targets {
 		_ = c.send(context.Background(), Message{Type: typ})
 	}
+}
+
+// ErrOffline means the device has no live connection.
+var ErrOffline = errors.New("the device is not connected")
+
+// SendDevice sends one message straight to a connected device (not queued, not stored).
+func (h *Hub) SendDevice(ctx context.Context, deviceID, typ string, data any) error {
+	h.mu.Lock()
+	c := h.devConn[deviceID]
+	h.mu.Unlock()
+	if c == nil {
+		return ErrOffline
+	}
+	b, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	return c.send(ctx, Message{Type: typ, Data: b})
 }
 
 // Deliver pushes a command to its device if connected.

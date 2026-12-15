@@ -450,6 +450,25 @@ features:
       notes: Same permission as screenshots
 
   # ----------------------------------------------------------------- apps
+  - id: screen.remote_control
+    category: screen
+    name: Remote control during live view (tap, swipe, back, home)
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: AccessibilityService.dispatchGesture and performGlobalAction, sent over the live WebSocket
+          notes: Unattended, no prompt; only while a guardian is connected with "View and control" (admins only). The child sees a notice the whole time. Without the accessibility service the session is view only.
+    ios:
+      support: none
+      notes: Not possible for third-party apps
+    windows:
+      support: full
+      notes: SendInput from the desktop agent
+    macos:
+      support: partial
+      notes: CGEvent posting needs the Accessibility permission
+    verify: true
   - id: apps.inventory
     category: apps
     name: Installed apps list
