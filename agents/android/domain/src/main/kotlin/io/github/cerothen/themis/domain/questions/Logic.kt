@@ -7,18 +7,22 @@ data class Performer(val kind: String, val color: String, val size: Int) {
     fun name(byColor: Boolean) = if (byColor) "the one in the $color hat" else "the $kind"
 }
 
-/** A rule about where performers stand. Positions count from 0 at the left. */
+/**
+ * A rule about where performers stand. Positions are podium slots counted from 0 at the left; the
+ * podiums are laid out like a real one, so each slot is also a place (see [LogicPuzzle.places]):
+ * 1st in the middle on the tallest, 2nd to its left, 3rd to its right, then 4th and 5th outside.
+ */
 sealed class Clue {
     abstract fun holds(pos: Map<Int, Int>): Boolean
     abstract fun text(p: List<Performer>, byColor: Boolean, n: Int): String
 
     data class At(val a: Int, val at: Int) : Clue() {
         override fun holds(pos: Map<Int, Int>) = pos[a] == at
-        override fun text(p: List<Performer>, byColor: Boolean, n: Int) = "${p[a].name(byColor).cap()} is ${place(at, n)}."
+        override fun text(p: List<Performer>, byColor: Boolean, n: Int) = "${p[a].name(byColor).cap()} wins ${place(at, n)}."
     }
     data class NotAt(val a: Int, val at: Int) : Clue() {
         override fun holds(pos: Map<Int, Int>) = pos[a] != at
-        override fun text(p: List<Performer>, byColor: Boolean, n: Int) = "${p[a].name(byColor).cap()} is not ${place(at, n)}."
+        override fun text(p: List<Performer>, byColor: Boolean, n: Int) = "${p[a].name(byColor).cap()} does not win ${place(at, n)}."
     }
     data class LeftOf(val a: Int, val b: Int) : Clue() {
         override fun holds(pos: Map<Int, Int>) = pos.getValue(a) < pos.getValue(b)
@@ -39,14 +43,14 @@ sealed class Clue {
         }
         override fun text(p: List<Performer>, byColor: Boolean, n: Int) = "${p[a].name(byColor).cap()} is between ${p[b].name(byColor)} and ${p[c].name(byColor)}."
     }
-    /** JK: smallest on the left, biggest on the right. */
-    data object SmallToBig : Clue() {
+    /** JK: the biggest wins 1st place, the next biggest 2nd, and so on. */
+    data object BiggestWins : Clue() {
         override fun holds(pos: Map<Int, Int>) = true // checked by LogicPuzzle against sizes
-        override fun text(p: List<Performer>, byColor: Boolean, n: Int) = "Line them up from smallest to biggest."
+        override fun text(p: List<Performer>, byColor: Boolean, n: Int) = "The biggest wins 1st place, the next biggest 2nd, the smallest ${LogicPuzzle.ordinal(n)}."
     }
 
     companion object {
-        fun place(at: Int, n: Int) = when (at) { 0 -> "first"; n - 1 -> "last"; else -> if (n == 3) "in the middle" else "on podium ${at + 1}" }
+        fun place(at: Int, n: Int) = LogicPuzzle.ordinal(LogicPuzzle.places(n)[at]) + " place"
         private fun String.cap() = replaceFirstChar { it.uppercase() }
     }
 }
@@ -65,7 +69,10 @@ data class LogicPuzzle(val performers: List<Performer>, val clues: List<Clue>, v
         val pos = lineup.withIndex().associate { (podium, perf) -> perf!! to podium }
         return clues.indices.filter { i ->
             val c = clues[i]
-            if (c is Clue.SmallToBig) lineup.zipWithNext().any { (a, b) -> performers[a!!].size > performers[b!!].size } else !c.holds(pos)
+            if (c is Clue.BiggestWins) {
+                val byPlace = lineup.indices.sortedBy { places(n)[it] }.map { performers[lineup[it]!!].size }
+                byPlace.zipWithNext().any { (a, b) -> a < b }
+            } else !c.holds(pos)
         }
     }
 
@@ -74,6 +81,11 @@ data class LogicPuzzle(val performers: List<Performer>, val clues: List<Clue>, v
     fun text(i: Int) = clues[i].text(performers, byColor, n)
 
     companion object {
+        /** The place each podium slot stands for, left to right: 2, 1, 3 for three; 4, 2, 1, 3 and 4, 2, 1, 3, 5 for more. */
+        fun places(n: Int): List<Int> = when (n) { 1 -> listOf(1); 2 -> listOf(2, 1); 3 -> listOf(2, 1, 3); 4 -> listOf(4, 2, 1, 3); else -> listOf(4, 2, 1, 3, 5) }
+
+        fun ordinal(k: Int) = when (k) { 1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; else -> "${k}th" }
+
         fun permutations(n: Int): List<List<Int>> =
             if (n == 0) listOf(emptyList()) else permutations(n - 1).flatMap { p -> (0..p.size).map { i -> p.toMutableList().apply { add(i, n - 1) } } }
     }
@@ -90,9 +102,9 @@ object LogicTemplate {
         val g = Grade.of(grade)
         val n = when (g) { Grade.JK, Grade.SK, Grade.G1, Grade.G2 -> 3; Grade.G3, Grade.G4, Grade.G5 -> 4; else -> 5 }
         val perf = KINDS.shuffled(r).take(n).zip(COLORS.shuffled(r).take(n)).mapIndexed { i, (k, c) -> Performer(k, c, i) }.shuffled(r)
-        if (g == Grade.JK) return LogicPuzzle(perf, listOf(Clue.SmallToBig), byColor = false)
+        if (g == Grade.JK) return LogicPuzzle(perf, listOf(Clue.BiggestWins), byColor = false)
         val kinds: List<(Random, List<Int>) -> Clue> = buildList {
-            add { rr, sol -> (if (g == Grade.SK) listOf(0, n - 1).random(rr) else rr.nextInt(n)).let { podium -> Clue.At(sol[podium], podium) } }
+            add { rr, sol -> rr.nextInt(n).let { podium -> Clue.At(sol[podium], podium) } }
             if (g >= Grade.G1) add { rr, sol -> pair(rr, n).let { (i, j) -> if (i < j) Clue.LeftOf(sol[i], sol[j]) else Clue.LeftOf(sol[j], sol[i]) } }
             if (g >= Grade.G3) add { rr, sol -> rr.nextInt(n - 1).let { Clue.NextTo(sol[it], sol[it + 1]) } }
             if (g >= Grade.G5) {

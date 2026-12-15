@@ -91,14 +91,26 @@ class EarningActivity : ComponentActivity() {
     private var readAloud by mutableStateOf(false)
     private var leftScreen = false
 
+    /** Debug game lab: one game type at a grade, first seed given or random; nothing earned or logged. */
+    private class Lab(val type: String, val grade: String, var seed: Long?)
+    private var lab: Lab? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TtsSpeaker(this) { speak() }
+        if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_LAB_TYPE)?.let { t ->
+            lab = Lab(t, intent.getStringExtra(EXTRA_LAB_GRADE) ?: "3", intent.getStringExtra(EXTRA_LAB_SEED)?.toLongOrNull())
+        }
         refresh()
         if (closedReason == null) nextQuestion()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(Modifier.fillMaxSize()) { Screen() }
+                Surface(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize()) {
+                        Screen()
+                        Marker(Modifier.align(Alignment.BottomStart).padding(6.dp))
+                    }
+                }
             }
         }
     }
@@ -125,6 +137,13 @@ class EarningActivity : ComponentActivity() {
 
     /** Reads the current window, the cap and the skip budget. */
     private fun refresh(): EarningConfig? {
+        lab?.let { l ->
+            closedReason = null
+            readAloud = true
+            skipsLeft = 99
+            blockCap = 0
+            return EarningConfig(grade = l.grade)
+        }
         val p = app.enforcer.policy()
         val occ = p?.occurrence
         val cfg = p?.child?.earning
@@ -144,6 +163,26 @@ class EarningActivity : ComponentActivity() {
     }
 
     private fun nextQuestion() {
+        lab?.let { l ->
+            val seed = l.seed ?: random.nextLong()
+            l.seed = null // later rounds get fresh seeds
+            typed = ""
+            feedback = null
+            leftScreen = false
+            shownAt = Instant.now()
+            if (l.type.startsWith(CUSTOM_PREFIX)) {
+                val id = l.type.removePrefix(CUSTOM_PREFIX)
+                val pkg = app.store.rules?.customGames?.firstOrNull { it.gameId == id } ?: return
+                val game = app.enforcer.policy()?.child?.customGames?.firstOrNull { it.gameId == id } ?: ChildCustomGame(id)
+                question = null
+                custom = newRound(pkg, game, l.grade, seed)
+            } else {
+                custom = null
+                question = Questions.generate(l.type, l.grade, seed)
+                speak()
+            }
+            return
+        }
         val child = app.enforcer.policy()?.child ?: return
         val cfg = child.earning ?: return
         val cells = app.store.rules?.gameGrades.orEmpty()
@@ -171,8 +210,8 @@ class EarningActivity : ComponentActivity() {
         custom = newRound(pkg, game, cfg.grade)
     }
 
-    private fun newRound(pkg: CustomPackage, game: ChildCustomGame, grade: String): CustomRound {
-        val seed = java.lang.Long.toUnsignedString(random.nextLong())
+    private fun newRound(pkg: CustomPackage, game: ChildCustomGame, grade: String, seedValue: Long = random.nextLong()): CustomRound {
+        val seed = java.lang.Long.toUnsignedString(seedValue)
         val pg = CustomPackage.packageGrade(grade)
         val dm = resources.displayMetrics
         val config = buildJsonObject {
@@ -190,6 +229,10 @@ class EarningActivity : ComponentActivity() {
     private fun customSubmit(round: CustomRound, passed: Boolean, state: String) {
         if (round.done || custom !== round) return
         round.done = true
+        if (lab != null) {
+            feedback = (passed to if (passed) "Solved! (game lab: no time earned)" else "Not passed.")
+            return
+        }
         val now = Instant.now()
         val cfg = refresh()
         val occ = app.enforcer.policy()?.occurrence
@@ -224,6 +267,11 @@ class EarningActivity : ComponentActivity() {
     private fun answer(input: String) {
         val q = question ?: return
         if (feedback != null) return
+        if (lab != null) {
+            val ok = q.check(input)
+            feedback = if (ok) true to "Right! (game lab: no time earned)" else false to "Not quite. The answer is ${q.answer}."
+            return
+        }
         val cfg = refresh() ?: return
         val p = app.enforcer.policy() ?: return
         val occ = p.occurrence ?: return
@@ -250,6 +298,7 @@ class EarningActivity : ComponentActivity() {
     }
 
     private fun skip() {
+        if (lab != null) { custom?.done = true; nextQuestion(); return }
         val cfg = refresh() ?: return
         if (EarningRules.skipsLeft(cfg, app.store.skips, Instant.now()) <= 0) return
         val cutoff = Instant.now().minusSeconds(cfg.skipWindowMinutes * 60L)
@@ -283,7 +332,7 @@ class EarningActivity : ComponentActivity() {
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Earn time", style = MaterialTheme.typography.titleLarge)
-                if (closedReason == null) EarnTank(blockCap - earnable, blockCap, skipsLeft, Modifier.weight(1f, fill = false).padding(start = 16.dp))
+                if (closedReason == null && lab == null) EarnTank(blockCap - earnable, blockCap, skipsLeft, Modifier.weight(1f, fill = false).padding(start = 16.dp))
             }
             val reason = closedReason
             if (reason != null && (question == null || feedback != null)) {
@@ -364,6 +413,19 @@ class EarningActivity : ComponentActivity() {
                 Spacer(Modifier.weight(1f))
             }
         }
+    }
+
+    /** Small game name and seed in the corner, so a puzzle can be reported and replayed. */
+    @Composable
+    private fun Marker(modifier: Modifier) {
+        val c = custom
+        val q = question
+        val label = when {
+            c != null -> "${c.pkg.name} ${c.pkg.version} · ${c.grade} · seed ${c.seed}"
+            q != null -> "${GameNames.of(q.type)} · ${q.grade} · seed ${q.seed}"
+            else -> return
+        }
+        Text((if (lab != null) "LAB · " else "") + label, fontSize = 11.sp, color = Color(0x99B0BEC5), modifier = modifier)
     }
 
     @Composable
@@ -490,5 +552,14 @@ class EarningActivity : ComponentActivity() {
 
     companion object {
         fun intent(ctx: Context) = Intent(ctx, EarningActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        const val CUSTOM_PREFIX = "custom:"
+        private const val EXTRA_LAB_TYPE = "lab_type"
+        private const val EXTRA_LAB_GRADE = "lab_grade"
+        private const val EXTRA_LAB_SEED = "lab_seed"
+
+        /** Debug builds: play one game type at [grade], starting with [seed] (null = random). */
+        fun labIntent(ctx: Context, type: String, grade: String, seed: String?) = Intent(ctx, EarningActivity::class.java)
+            .putExtra(EXTRA_LAB_TYPE, type).putExtra(EXTRA_LAB_GRADE, grade).apply { seed?.let { putExtra(EXTRA_LAB_SEED, it) } }
     }
 }

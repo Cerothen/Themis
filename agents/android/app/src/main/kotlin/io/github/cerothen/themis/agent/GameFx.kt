@@ -74,7 +74,12 @@ class DropZone {
  * springs back to the tray (supplies are endless), bouncing more when the drop was refused.
  */
 @Composable
-fun DragChip(zone: DropZone, enabled: Boolean, onDrop: () -> Boolean, content: @Composable () -> Unit) {
+fun DragChip(zone: DropZone, enabled: Boolean, onDrop: () -> Boolean, content: @Composable () -> Unit) =
+    DragChip(listOf(zone), enabled, { onDrop() }, content)
+
+/** A chip that can be dropped on any of [zones]; [onDrop] gets the index of the zone it landed on. */
+@Composable
+fun DragChip(zones: List<DropZone>, enabled: Boolean, onDrop: (Int) -> Boolean, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     var center by remember { mutableStateOf(Offset.Zero) }
@@ -84,12 +89,14 @@ fun DragChip(zone: DropZone, enabled: Boolean, onDrop: () -> Boolean, content: @
             .onGloballyPositioned { center = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
             .offset { IntOffset(offset.value.x.roundToInt(), offset.value.y.roundToInt()) }
             .alpha(if (enabled) 1f else 0.45f)
-            .pointerInput(enabled) {
+            .pointerInput(enabled, zones) {
                 if (!enabled) return@pointerInput
                 detectDragGestures(
                     onDragEnd = {
                         scope.launch {
-                            if (zone.bounds.contains(center + offset.value)) onDrop()
+                            val at = center + offset.value
+                            val hit = zones.indexOfFirst { it.bounds.contains(at) }
+                            if (hit >= 0) onDrop(hit)
                             offset.animateTo(Offset.Zero, bouncy)
                         }
                     },

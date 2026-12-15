@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
                 busy = false
             }
         }) { Text(if (busy) "Connecting…" else "Connect") }
+        if (BuildConfig.DEBUG) TextButton(onClick = { startActivity(GameLabActivity.intent(this@MainActivity)) }) { Text("Game lab (debug)") }
         TextButton(onClick = { screen = Screen.LICENSES }) { Text("Open-source licenses") }
     }
 
@@ -188,6 +189,7 @@ class MainActivity : ComponentActivity() {
             Button(onClick = { startActivity(AskTimeActivity.intent(this@MainActivity)) }) { Text("Ask for more time") }
         }
         OutlinedButton(onClick = { message = null; screen = Screen.PIN }) { Text("Enter override PIN") }
+        if (BuildConfig.DEBUG) TextButton(onClick = { startActivity(GameLabActivity.intent(this@MainActivity)) }) { Text("Game lab (debug)") }
         TextButton(onClick = { screen = Screen.LICENSES }) { Text("Open-source licenses") }
     }
 

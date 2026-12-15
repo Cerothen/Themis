@@ -216,7 +216,10 @@ fun TimingGame(q: Question, onResult: (String) -> Unit) {
     val gate = remember(q) { RunGate(maxFails = 3) }
     var start by remember(q) { mutableFloatStateOf(1f) }
     val leave = start.roundToInt().coerceIn(1, t.maxStart)
-    var tick by remember(q) { mutableIntStateOf(0) }
+    // Time runs smoothly: the car glides and the lights turn amber just before red.
+    val clockT = remember(q) { Animatable(0f) }
+    val tf = clockT.value
+    val tick = tf.toInt()
     var running by remember(q) { mutableStateOf(false) }
     var done by remember(q) { mutableStateOf(false) }
     var stoppedAt by remember(q) { mutableStateOf<Int?>(null) }
@@ -225,20 +228,20 @@ fun TimingGame(q: Question, onResult: (String) -> Unit) {
     val text = rememberTextMeasurer()
     val end = t.signals.maxOf { it.at } + 1
     fun time(k: Int) = if (t.style == TimingStyle.CLOCK) t.clock(k) else "$k"
-    // Where the car is at a tick: waiting, driving, or stopped at a red light.
-    fun carAt(k: Int): Float = (k - leave).coerceIn(0, stoppedAt ?: end).toFloat()
+    // Where the car is at time tf: waiting, driving at one unit per tick, or stopped at a red light.
+    fun carAt(at: Float): Float = (at - leave).coerceIn(0f, (stoppedAt ?: end).toFloat())
 
     fun go() {
         if (running || done) return
         if (!gate.mayRun(SystemClock.elapsedRealtime())) { hint = "Wait a moment, then try again."; return }
         running = true
-        stoppedAt = null
+        val red = t.firstRed(leave)
+        stoppedAt = red?.at
         scope.launch {
-            val red = t.firstRed(leave)
             val last = leave + (red?.at ?: end)
-            val perTick = (4000L / last.coerceAtLeast(1)).coerceIn(60, 320)
-            for (k in 0..last) { tick = k; delay(perTick) }
-            if (red != null) stoppedAt = red.at
+            val perTick = (4000L / last.coerceAtLeast(1)).coerceIn(120, 450)
+            clockT.snapTo(0f)
+            clockT.animateTo(last.toFloat(), tween((last * perTick).toInt(), easing = LinearEasing))
             val ok = red == null
             val lost = gate.record(SystemClock.elapsedRealtime(), ok)
             hint = if (ok) "All green! Smooth drive." else "Red light at ${if (t.style == TimingStyle.RATE) "${(red!!.distance).let { if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString() }} m" else "the light"} (the car got there at ${time(leave + red!!.at)})."
@@ -261,10 +264,14 @@ fun TimingGame(q: Question, onResult: (String) -> Unit) {
             t.signals.forEach { s ->
                 val x = x0 + s.at * px
                 val green = s.green(tick)
+                // Amber for the last part of a green that turns red next tick.
+                val amber = green && !s.green(tick + 1) && tf - tick > 0.55f
+                val off = Color(0xFF424242)
                 drawLine(Color(0xFF90A4AE), Offset(x, y - 22.dp.toPx()), Offset(x, y - 70.dp.toPx()), 4.dp.toPx())
-                drawRoundRect(Color(0xFF263238), Offset(x - 12.dp.toPx(), y - 120.dp.toPx()), Size(24.dp.toPx(), 52.dp.toPx()), CornerRadius(6.dp.toPx()))
-                drawCircle(if (green) Color(0xFF424242) else Color(0xFFFF5252), 8.dp.toPx(), Offset(x, y - 106.dp.toPx()))
-                drawCircle(if (green) Color(0xFF69F0AE) else Color(0xFF424242), 8.dp.toPx(), Offset(x, y - 82.dp.toPx()))
+                drawRoundRect(Color(0xFF263238), Offset(x - 12.dp.toPx(), y - 140.dp.toPx()), Size(24.dp.toPx(), 72.dp.toPx()), CornerRadius(6.dp.toPx()))
+                drawCircle(if (!green) Color(0xFFFF5252) else off, 8.dp.toPx(), Offset(x, y - 126.dp.toPx()))
+                drawCircle(if (amber) Color(0xFFFFC107) else off, 8.dp.toPx(), Offset(x, y - 104.dp.toPx()))
+                drawCircle(if (green && !amber) Color(0xFF69F0AE) else off, 8.dp.toPx(), Offset(x, y - 82.dp.toPx()))
                 val label = when (t.style) {
                     TimingStyle.BEATS -> "green on ${s.offset}"
                     TimingStyle.CLOCK -> "green ${t.clock(s.offset)}, every ${s.period * 5} min"
@@ -275,17 +282,24 @@ fun TimingGame(q: Question, onResult: (String) -> Unit) {
                 drawText(m, topLeft = Offset((x - m.size.width / 2).coerceIn(0f, size.width - m.size.width), y + 28.dp.toPx()))
             }
             // The car.
-            val cx = x0 + carAt(tick) * px
+            val dist = carAt(tf)
+            val cx = x0 + dist * px
             drawRoundRect(Color(0xFFFFC857), Offset(cx - 18.dp.toPx(), y - 12.dp.toPx()), Size(36.dp.toPx(), 22.dp.toPx()), CornerRadius(6.dp.toPx()))
-            drawCircle(Color(0xFF263238), 5.dp.toPx(), Offset(cx - 10.dp.toPx(), y + 10.dp.toPx()))
-            drawCircle(Color(0xFF263238), 5.dp.toPx(), Offset(cx + 10.dp.toPx(), y + 10.dp.toPx()))
+            drawRoundRect(Color(0xFF90CAF9), Offset(cx + 2.dp.toPx(), y - 9.dp.toPx()), Size(12.dp.toPx(), 8.dp.toPx()), CornerRadius(2.dp.toPx()))
+            // Wheels with a spoke so they visibly roll.
+            val spin = dist * px / 5.dp.toPx()
+            for (wx in listOf(cx - 10.dp.toPx(), cx + 10.dp.toPx())) {
+                val c = Offset(wx, y + 10.dp.toPx())
+                drawCircle(Color(0xFF263238), 5.dp.toPx(), c)
+                drawLine(Color(0xFFB0BEC5), c, c + Offset(kotlin.math.cos(spin) * 4.dp.toPx(), kotlin.math.sin(spin) * 4.dp.toPx()), 1.5.dp.toPx())
+            }
             val clock = text.measure((if (t.style == TimingStyle.CLOCK) "" else "tick ") + time(tick), TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold))
             drawText(clock, topLeft = Offset(size.width - clock.size.width - 8.dp.toPx(), 4.dp.toPx()))
             confetti(Offset(x1, y), burst.value)
         }
         Hint(hint, done && burst.value > 0f)
         Text(if (t.style == TimingStyle.CLOCK) "Leave at ${t.clock(leave)}" else "Leave on ${if (t.style == TimingStyle.BEATS) "beat" else "tick"} $leave", fontSize = 18.sp)
-        Slider(start, { start = it; tick = 0; stoppedAt = null }, Modifier.widthIn(max = 480.dp).fillMaxWidth(), enabled = !running && !done,
+        Slider(start, { start = it; scope.launch { clockT.snapTo(0f) }; stoppedAt = null }, Modifier.widthIn(max = 480.dp).fillMaxWidth(), enabled = !running && !done,
             valueRange = 1f..t.maxStart.toFloat(), steps = (t.maxStart - 2).coerceAtLeast(0))
         Button(onClick = { go() }, enabled = !running && !done) { Text("🚦 Go", fontSize = 18.sp) }
     }
@@ -296,7 +310,11 @@ fun TimingGame(q: Question, onResult: (String) -> Unit) {
 private val Animal = mapOf("seal" to "🦭", "lion" to "🦁", "elephant" to "🐘", "bear" to "🐻", "monkey" to "🐒")
 private val HatColor = mapOf("red" to Color(0xFFE53935), "blue" to Color(0xFF1E88E5), "yellow" to Color(0xFFFDD835), "green" to Color(0xFF43A047), "purple" to Color(0xFF8E24AA))
 
-/** Tap a performer, then a podium. Show time checks every clue and lights it green or red. */
+/**
+ * Drag a performer onto a podium (or tap it, then tap a podium). The podiums look like a real one:
+ * 1st on the tallest in the middle, 2nd on the left, 3rd on the right (4th and 5th further out).
+ * Show time checks every clue and lights it green or red.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LogicGame(q: Question, onResult: (String) -> Unit) {
@@ -307,10 +325,25 @@ fun LogicGame(q: Question, onResult: (String) -> Unit) {
     var picked by remember(q) { mutableStateOf<Int?>(null) }
     var checked by remember(q) { mutableStateOf<List<Int>?>(null) }
     var done by remember(q) { mutableStateOf(false) }
-    var hint by remember(q) { mutableStateOf("Tap a performer, then a podium") }
+    var hint by remember(q) { mutableStateOf("Drag each performer onto a podium") }
     val shake = remember(q) { Animatable(0f) }
     val burst = remember(q) { Animatable(0f) }
     val sizeScale = Grade(q.grade) == io.github.cerothen.themis.domain.questions.Grade.JK
+    val places = io.github.cerothen.themis.domain.questions.LogicPuzzle.places(l.n)
+    val podiumZones = remember(q) { List(l.n) { DropZone() } }
+    val trayZone = remember(q) { DropZone() }
+    val zones = remember(q) { podiumZones + trayZone }
+
+    /** Puts performer [i] on [podium], or back in the tray when [podium] is -1. */
+    fun put(i: Int, podium: Int): Boolean {
+        if (done) return false
+        val old = lineup.indexOf(i)
+        if (old >= 0) lineup[old] = null
+        if (podium >= 0) lineup[podium] = i // whoever stood there goes back to the tray
+        picked = null
+        checked = null
+        return true
+    }
 
     @Composable
     fun Token(i: Int, selected: Boolean) {
@@ -318,6 +351,13 @@ fun LogicGame(q: Question, onResult: (String) -> Unit) {
         val s = if (sizeScale) (36 + pf.size * 14).dp else 52.dp
         Box(Modifier.size(s).background(if (selected) Edge.copy(alpha = 0.35f) else Panel, RoundedCornerShape(50)).border(3.dp, HatColor[pf.color] ?: Edge, RoundedCornerShape(50)),
             contentAlignment = Alignment.Center) { Text(Animal[pf.kind] ?: "?", fontSize = (s.value * 0.5f).sp) }
+    }
+
+    @Composable
+    fun Draggable(i: Int) {
+        DragChip(zones, enabled = !done, onDrop = { z -> put(i, if (z < l.n) z else -1) }) {
+            Box(Modifier.clickable(enabled = !done) { picked = if (picked == i) null else i }) { Token(i, picked == i) }
+        }
     }
 
     fun show() {
@@ -340,26 +380,27 @@ fun LogicGame(q: Question, onResult: (String) -> Unit) {
             Text((if (state == null) "• " else if (state == Good) "✓ " else "✗ ") + l.text(i), fontSize = 17.sp, color = state ?: Color.White, textAlign = TextAlign.Center)
         }
         Box(contentAlignment = Alignment.Center) {
-            Row(Modifier.offset { IntOffset(shake.value.roundToInt(), 0) }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.offset { IntOffset(shake.value.roundToInt(), 0) }, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
                 for (podium in 0 until l.n) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(enabled = !done) {
+                    val place = places[podium]
+                    val height = (96f * listOf(1f, 0.72f, 0.5f, 0.36f, 0.26f)[place - 1]).dp
+                    val color = when (place) { 1 -> Color(0xFFFFC857); 2 -> Color(0xFFCFD8DC); 3 -> Color(0xFFD7965B); else -> Color(0xFF8FA3B8) }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = podiumZones[podium].modifier.clickable(enabled = !done) {
                         val pk = picked
-                        if (pk != null) { val old = lineup.indexOf(pk); if (old >= 0) lineup[old] = null; lineup[podium] = pk; picked = null; checked = null }
-                        else if (lineup[podium] != null) { lineup[podium] = null; checked = null }
+                        if (pk != null) put(pk, podium) else if (lineup[podium] != null) { lineup[podium] = null; checked = null }
                     }) {
-                        Box(Modifier.size(64.dp), contentAlignment = Alignment.BottomCenter) { lineup[podium]?.let { Token(it, false) } }
-                        Box(Modifier.size(60.dp, 34.dp).background(Color(0xFFFFC857), RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)), contentAlignment = Alignment.Center) {
-                            Text("${podium + 1}", color = Color(0xFF1B2333), fontWeight = FontWeight.Bold)
+                        Box(Modifier.size(72.dp, 68.dp), contentAlignment = Alignment.BottomCenter) { lineup[podium]?.let { Draggable(it) } }
+                        Box(Modifier.size(72.dp, height).background(color, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)), contentAlignment = Alignment.TopCenter) {
+                            Text(io.github.cerothen.themis.domain.questions.LogicPuzzle.ordinal(place), color = Color(0xFF1B2333), fontWeight = FontWeight.Bold,
+                                fontSize = if (place == 1) 22.sp else 18.sp, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
                 }
             }
             Canvas(Modifier.size(1.dp)) { confetti(Offset.Zero, burst.value) }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-            l.performers.indices.filter { it !in lineup }.forEach { i ->
-                Box(Modifier.clickable(enabled = !done) { picked = if (picked == i) null else i }) { Token(i, picked == i) }
-            }
+        FlowRow(trayZone.modifier.widthIn(min = 200.dp).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+            l.performers.indices.filter { it !in lineup }.forEach { i -> Draggable(i) }
         }
         Hint(hint, done && burst.value > 0f)
         Button(onClick = { show() }, enabled = !done && lineup.none { it == null }) { Text("🎪 Show time", fontSize = 18.sp) }

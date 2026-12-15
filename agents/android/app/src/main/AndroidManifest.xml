@@ -102,6 +102,9 @@
             android:taskAffinity=".asktime" />
 
         <activity
+            android:name=".GameLabActivity"
+            android:exported="false" />
+        <activity
             android:name=".EarningActivity"
             android:excludeFromRecents="true"
             android:exported="false"
