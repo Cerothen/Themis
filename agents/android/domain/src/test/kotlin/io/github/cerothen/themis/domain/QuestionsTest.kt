@@ -1,0 +1,75 @@
+package io.github.cerothen.themis.domain
+
+import io.github.cerothen.themis.domain.questions.Questions
+import java.time.Instant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class QuestionsTest {
+    private val grades = listOf("JK", "SK", "1", "2", "3", "4", "5", "6", "7", "8")
+
+    @Test
+    fun sameSeedSameQuestion() {
+        for (t in Questions.TYPES) for (g in grades) {
+            assertEquals(Questions.generate(t, g, 42), Questions.generate(t, g, 42))
+        }
+    }
+
+    @Test
+    fun answersAreRightAndInRange() {
+        for (t in Questions.TYPES) for (g in grades) for (seed in 0L until 300L) {
+            val q = Questions.generate(t, g, seed)
+            assertTrue(q.check(q.answer), "$q")
+            if (q.choices.isNotEmpty()) {
+                assertTrue(q.answer in q.choices, "answer among choices: $q")
+                assertEquals(q.choices.size, q.choices.toSet().size, "distinct choices: $q")
+            }
+            val band = Questions.band(g)
+            if (!band.negatives) assertTrue(q.answer.toLongOrNull()?.let { it >= 0 } ?: true, "no negatives: $q")
+            if (t == Questions.ARITHMETIC) verifyArithmetic(q.prompt, q.answer.toLong())
+        }
+    }
+
+    private fun verifyArithmetic(prompt: String, answer: Long) {
+        val (a, op, b) = prompt.removeSuffix(" = ?").split(" ")
+        val x = a.toLong(); val y = b.toLong()
+        val want = when (op) { "+" -> x + y; "−" -> x - y; "×" -> x * y; else -> x / y.also { assertEquals(0, x % y) } }
+        assertEquals(want, answer, prompt)
+    }
+
+    @Test
+    fun youngGradesTapAndOlderType() {
+        assertTrue(Questions.generate(Questions.ARITHMETIC, "JK", 1).choices.isNotEmpty())
+        assertTrue(Questions.generate(Questions.ARITHMETIC, "5", 1).choices.isEmpty())
+        assertEquals(listOf("<", "=", ">"), Questions.generate(Questions.FRACTIONS, "5", 1).choices)
+    }
+
+    @Test
+    fun weightsPickTypes() {
+        val only = (0L until 50L).map { Questions.next("3", mapOf("patterns" to 1), it).type }.toSet()
+        assertEquals(setOf("patterns"), only)
+        val all = (0L until 500L).map { Questions.next("3", emptyMap(), it).type }.toSet()
+        assertEquals(Questions.TYPES.toSet(), all)
+    }
+
+    @Test
+    fun checkComparesNumbers() {
+        val q = Questions.generate(Questions.ARITHMETIC, "3", 7)
+        assertTrue(q.check(" 0${q.answer} ") || q.answer.startsWith("-"))
+        assertTrue(!q.check("${q.answer.toLong() + 1}"))
+    }
+
+    @Test
+    fun earningRules() {
+        val c = EarningConfig(minutesPerCorrect = 2, minSecondsPerQuestion = 3, skipsPerWindow = 2, skipWindowMinutes = 30)
+        val t0 = Instant.parse("2026-12-15T10:00:00Z")
+        assertEquals(120, EarningRules.credit(c, true, t0, t0.plusSeconds(5), false, 1800))
+        assertEquals(0, EarningRules.credit(c, true, t0, t0.plusSeconds(1), false, 1800), "too fast")
+        assertEquals(0, EarningRules.credit(c, true, t0, t0.plusSeconds(5), true, 1800), "left the screen")
+        assertEquals(0, EarningRules.credit(c, false, t0, t0.plusSeconds(5), false, 1800), "wrong")
+        assertEquals(45, EarningRules.credit(c, true, t0, t0.plusSeconds(5), false, 45), "capped")
+        val skips = listOf(t0.minusSeconds(40 * 60), t0.minusSeconds(60))
+        assertEquals(1, EarningRules.skipsLeft(c, skips, t0))
+    }
+}

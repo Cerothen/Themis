@@ -86,7 +86,10 @@ data class EarningConfig(
     @SerialName("max_minutes_per_block") val maxMinutesPerBlock: Int = 30,
     @SerialName("skips_per_window") val skipsPerWindow: Int = 3,
     @SerialName("skip_window_minutes") val skipWindowMinutes: Int = 60,
+    @SerialName("min_seconds_per_question") val minSecondsPerQuestion: Int = 3,
     val bankable: Boolean = false,
+    /** Question type to relative weight; empty means every type equally. */
+    @SerialName("question_types") val questionTypes: Map<String, Int> = emptyMap(),
 )
 
 @Serializable

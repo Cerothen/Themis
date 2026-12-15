@@ -1,0 +1,15 @@
+{
+  "$comment": "Number ranges per grade for the earning questions, loosely following the Ontario Mathematics curriculum (2020). Tune here, not in code. 0 turns an operation off. choices: answer by tapping one of four options instead of typing.",
+  "grades": {
+    "JK": { "addMax": 5,      "subMax": 0,      "mulMax": 0,  "divMax": 0,  "fracDen": 0,  "negatives": false, "algebra": 0, "patternStep": 1,  "choices": true },
+    "SK": { "addMax": 10,     "subMax": 5,      "mulMax": 0,  "divMax": 0,  "fracDen": 0,  "negatives": false, "algebra": 0, "patternStep": 2,  "choices": true },
+    "1":  { "addMax": 20,     "subMax": 20,     "mulMax": 0,  "divMax": 0,  "fracDen": 0,  "negatives": false, "algebra": 0, "patternStep": 5,  "choices": true },
+    "2":  { "addMax": 100,    "subMax": 100,    "mulMax": 0,  "divMax": 0,  "fracDen": 4,  "negatives": false, "algebra": 0, "patternStep": 10, "choices": false },
+    "3":  { "addMax": 1000,   "subMax": 1000,   "mulMax": 5,  "divMax": 5,  "fracDen": 6,  "negatives": false, "algebra": 0, "patternStep": 25, "choices": false },
+    "4":  { "addMax": 10000,  "subMax": 10000,  "mulMax": 10, "divMax": 10, "fracDen": 8,  "negatives": false, "algebra": 0, "patternStep": 50, "choices": false },
+    "5":  { "addMax": 100000, "subMax": 100000, "mulMax": 12, "divMax": 12, "fracDen": 10, "negatives": false, "algebra": 1, "patternStep": 100, "choices": false },
+    "6":  { "addMax": 100000, "subMax": 100000, "mulMax": 12, "divMax": 12, "fracDen": 12, "negatives": false, "algebra": 1, "patternStep": 100, "choices": false },
+    "7":  { "addMax": 100000, "subMax": 100000, "mulMax": 15, "divMax": 15, "fracDen": 12, "negatives": true,  "algebra": 2, "patternStep": 100, "choices": false },
+    "8":  { "addMax": 1000000,"subMax": 1000000,"mulMax": 20, "divMax": 20, "fracDen": 12, "negatives": true,  "algebra": 2, "patternStep": 250, "choices": false }
+  }
+}
