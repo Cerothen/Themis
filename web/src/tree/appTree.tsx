@@ -20,6 +20,7 @@ import { DevicesTable } from '../pages/DevicesTable';
 import { ManualCommands, UsbSetup } from '../pages/UsbSetup';
 import { AddDevice } from '../pages/AddDevice';
 import { ChildrenPage } from '../pages/rules/ChildrenPage';
+import { GradesPage } from '../pages/rules/GradesPage';
 import { AlwaysAllowedEveryone, AlwaysBlockedEveryone, AppGroupsTable } from '../pages/rules/AppGroupsPage';
 
 /**
@@ -49,6 +50,17 @@ export const appTree: AppTree = {
                   items: [{ kind: 'custom', id: 'children-table', component: ChildrenPage }],
                 },
               ],
+            },
+          ],
+        },
+        {
+          id: 'grades',
+          label: 'Grades',
+          cards: [
+            {
+              id: 'games',
+              label: 'Earning games per grade',
+              sections: [{ id: 'matrix', label: 'Games and grades', items: [{ kind: 'custom', id: 'game-grades', component: GradesPage }] }],
             },
           ],
         },

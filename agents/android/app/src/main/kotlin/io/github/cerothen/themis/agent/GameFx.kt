@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -122,6 +126,32 @@ fun BoardAndControls(board: @Composable (side: Dp) -> Unit, controls: @Composabl
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { board(minOf(maxWidth, maxHeight)) }
                 controls()
             }
+        }
+    }
+}
+
+/**
+ * ViewportPolicy.SCROLL_WITH_SCRIM, for grade 4 to 8 reading passages only: the text scrolls,
+ * with a fade at the bottom and a "Scroll for more ↓" badge until the end is reached.
+ */
+@Composable
+fun ScrollWithScrim(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val state = androidx.compose.foundation.rememberScrollState()
+    // derivedStateOf: recompose only when the badge should appear or go, not on every scrolled pixel.
+    val more by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { state.value < state.maxValue } }
+    Box(modifier) {
+        Column(Modifier.fillMaxSize().verticalScroll(state), content = content)
+        if (more) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF121212)))),
+            )
+            androidx.compose.material3.Text(
+                "Scroll for more ↓",
+                Modifier.align(Alignment.BottomCenter).background(Color(0xFF263042), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                color = Color(0xFFB0BEC5),
+            )
         }
     }
 }

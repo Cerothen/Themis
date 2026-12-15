@@ -178,6 +178,40 @@ data class NetworkSettings(
  * Everything a device needs to enforce offline. The server sends a new bundle whenever rules
  * change; the device keeps the last one it received.
  */
+/**
+ * How one earning game behaves for every child in one grade, set on the server's Grades page.
+ * Off means never asked; [weight] multiplies the child's own weight; [levelShift] plays the game
+ * at an easier (-) or harder (+) grade's level.
+ */
+@Serializable
+data class GameGrade(
+    val type: String,
+    val grade: String,
+    val enabled: Boolean = true,
+    val weight: Int = 1,
+    @SerialName("level_shift") val levelShift: Int = 0,
+)
+
+/** Combines a child's question mix with the per grade controls. */
+object EarningMix {
+    private val order = listOf("JK", "SK", "1", "2", "3", "4", "5", "6", "7", "8")
+
+    /** The child's weights (empty = every type equally), with grade controls applied. */
+    fun weights(types: List<String>, child: Map<String, Int>, grade: String, cells: List<GameGrade>): Map<String, Int> =
+        types.associateWith { t ->
+            val base = if (child.isEmpty()) 1 else child[t] ?: 0
+            val cell = cells.firstOrNull { it.type == t && it.grade == grade }
+            if (cell != null && !cell.enabled) 0 else base * (cell?.weight ?: 1)
+        }.filterValues { it > 0 }
+
+    /** The grade a game is played at, after its level shift; clamped to JK and 8. */
+    fun level(type: String, grade: String, cells: List<GameGrade>): String {
+        val shift = cells.firstOrNull { it.type == type && it.grade == grade }?.levelShift ?: 0
+        val i = order.indexOf(grade).takeIf { it >= 0 } ?: return grade
+        return order[(i + shift).coerceIn(0, order.size - 1)]
+    }
+}
+
 @Serializable
 data class RulesBundle(
     val revision: Long,
@@ -197,6 +231,8 @@ data class RulesBundle(
     @SerialName("default_child_id") val defaultChildId: String? = null,
     /** `default_child` or `ask` (the child picks at unlock). */
     @SerialName("login_mode") val loginMode: String = "default_child",
+    /** Earning controls per game and grade that differ from the defaults (on, weight 1, no shift). */
+    @SerialName("game_grades") val gameGrades: List<GameGrade> = emptyList(),
 ) {
     fun child(id: String): ChildRules? = children.firstOrNull { it.id == id }
     fun group(id: String): AppGroup? = appGroups.firstOrNull { it.id == id }

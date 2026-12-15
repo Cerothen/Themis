@@ -3,7 +3,6 @@ package io.github.cerothen.themis.agent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -70,21 +69,17 @@ class EarningActivity : ComponentActivity() {
     private var closedReason by mutableStateOf<String?>(null)
 
     private var shownAt = Instant.now()
-    private var tts: TextToSpeech? = null
-    private var ttsReady by mutableStateOf(false)
+    private lateinit var tts: TtsSpeaker
+    private val ttsReady get() = tts.ready
+    /** Future answering out loud; off until an offline recogniser is added. */
+    private val speechInput: io.github.cerothen.themis.domain.questions.SpeechInputProvider = io.github.cerothen.themis.domain.questions.NoSpeechInput
     /** Whether non-reading questions get a "Read it" button (per child; default on for JK to 2). */
     private var readAloud by mutableStateOf(false)
     private var leftScreen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        tts = TextToSpeech(this) { status ->
-            ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) {
-                tts?.language = java.util.Locale.CANADA
-                speak()
-            }
-        }
+        tts = TtsSpeaker(this) { speak() }
         refresh()
         if (closedReason == null) nextQuestion()
         setContent {
@@ -95,23 +90,18 @@ class EarningActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        tts?.shutdown()
-        tts = null
+        tts.shutdown()
         super.onDestroy()
     }
 
     /** Reads the word aloud for spelling questions. */
     private fun speak() {
         val word = question?.speak ?: return
-        if (ttsReady) tts?.speak(word, TextToSpeech.QUEUE_FLUSH, null, "q")
+        tts.say(word)
     }
 
     /** Reads a question aloud; symbols become words so maths sounds right. */
-    private fun readOut(text: String) {
-        val spoken = text.replace("×", " times ").replace("÷", " divided by ").replace("−", " minus ").replace("+", " plus ")
-            .replace("=", " equals ").replace("?", " what number ").replace("¢", " cents")
-        if (ttsReady) tts?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "read")
-    }
+    private fun readOut(text: String) = tts.read(text)
 
     override fun onPause() {
         super.onPause()
@@ -141,7 +131,10 @@ class EarningActivity : ComponentActivity() {
 
     private fun nextQuestion() {
         val cfg = app.enforcer.policy()?.child?.earning ?: return
-        question = Questions.next(cfg.grade, cfg.questionTypes, random.nextLong())
+        val cells = app.store.rules?.gameGrades.orEmpty()
+        val mix = io.github.cerothen.themis.domain.EarningMix.weights(Questions.TYPES, cfg.questionTypes, cfg.grade, cells)
+        if (mix.isEmpty()) { closedReason = "No games are turned on for grade ${cfg.grade}. Ask a parent."; question = null; return }
+        question = Questions.next(cfg.grade, mix, random.nextLong()) { io.github.cerothen.themis.domain.EarningMix.level(it, cfg.grade, cells) }
         typed = ""
         feedback = null
         leftScreen = false
@@ -229,13 +222,14 @@ class EarningActivity : ComponentActivity() {
                     q.forge != null -> "Build the word you hear!"
                     q.matrix != null -> "Turn and flip to open the lock!"
                     q.map != null -> "Drop the pin on the map!"
+                    q.cannon != null -> "Launch the ball into the hoop!"
                     q.market != null -> q.market!!.let { if (it.price > 0) "Give ${io.github.cerothen.themis.domain.questions.MarketPuzzle.cents(it.target)} change" else it.text }
                     else -> null
                 }
                 if (title != null) Text(title, fontSize = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
                 else Text(q.prompt, fontSize = if (q.prompt.length > 40) 24.sp else 40.sp, textAlign = TextAlign.Center, lineHeight = 46.sp, modifier = Modifier.weight(1f, fill = false))
                 if (q.speak != null) OutlinedButton(onClick = { speak() }, enabled = ttsReady) { Text(if (ttsReady) "🔊 Hear the word" else "No sound") }
-                else if (readAloud) OutlinedButton(onClick = { readOut(title ?: q.prompt) }, enabled = ttsReady) { Text("🔊 Read it") }
+                else if (readAloud && q.tts?.enabled != false) OutlinedButton(onClick = { readOut(q.tts?.text ?: title ?: q.prompt) }, enabled = ttsReady) { Text("🔊 Read it") }
             }
             val fb = feedback
             if (fb == null) {
@@ -248,6 +242,7 @@ class EarningActivity : ComponentActivity() {
                         q.forge != null -> WordForgeGame(q) { answer(it) }
                         q.matrix != null -> MatrixLockGame(q) { answer(it) }
                         q.map != null -> MapPinGame(q) { answer(it) }
+                        q.cannon != null -> CannonGame(q) { answer(it) }
                         q.pairs.isNotEmpty() -> MatchingGame(q) { answer(it) }
                         else -> Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                             when {

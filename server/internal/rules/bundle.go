@@ -99,17 +99,18 @@ type bundleNetwork struct {
 
 // Bundle is everything a device needs to enforce offline.
 type Bundle struct {
-	Revision        int64         `json:"revision"`
-	AlwaysAllowed   []string      `json:"always_allowed"`
-	AlwaysBlocked   []string      `json:"always_blocked"`
-	BlockedDomains  []string      `json:"blocked_domains" doc:"DNS filter: blocked for every child, with subdomains"`
-	AllowedDomains  []string      `json:"allowed_domains" doc:"DNS filter: allowed for every child; wins over blocked"`
-	Network         bundleNetwork `json:"network"`
-	AppGroups       []bundleGroup `json:"app_groups"`
-	Children        []bundleChild `json:"children"`
-	DefaultChildID  string        `json:"default_child_id,omitempty"`
-	LoginMode       string        `json:"login_mode"`
-	OverridePinHash string        `json:"override_pin_hash"`
+	Revision        int64             `json:"revision"`
+	AlwaysAllowed   []string          `json:"always_allowed"`
+	AlwaysBlocked   []string          `json:"always_blocked"`
+	BlockedDomains  []string          `json:"blocked_domains" doc:"DNS filter: blocked for every child, with subdomains"`
+	AllowedDomains  []string          `json:"allowed_domains" doc:"DNS filter: allowed for every child; wins over blocked"`
+	Network         bundleNetwork     `json:"network"`
+	AppGroups       []bundleGroup     `json:"app_groups"`
+	Children        []bundleChild     `json:"children"`
+	DefaultChildID  string            `json:"default_child_id,omitempty"`
+	LoginMode       string            `json:"login_mode"`
+	OverridePinHash string            `json:"override_pin_hash"`
+	GameGrades      []bundleGameGrade `json:"game_grades" doc:"Earning controls per game and grade that differ from the defaults"`
 }
 
 // Bundle builds the rules bundle for one device.
@@ -162,6 +163,9 @@ func (s *Service) Bundle(ctx context.Context, deviceID string) (*Bundle, error) 
 	b := &Bundle{Revision: rev, AlwaysAllowed: global, AlwaysBlocked: globalBlocked, BlockedDomains: domains.Blocked, AllowedDomains: domains.Allowed,
 		Network: bundleNetwork{DNSFilter: network.DNSFilter, Lockdown: network.Lockdown, WireGuard: wgIf(network)}, AppGroups: []bundleGroup{}, Children: []bundleChild{},
 		DefaultChildID: asg.DefaultChildID, LoginMode: asg.LoginMode, OverridePinHash: pinHash}
+	if b.GameGrades, err = s.bundleGameGrades(ctx); err != nil {
+		return nil, err
+	}
 	included := map[string]bool{}
 	for _, c := range children {
 		if len(asg.ChildIDs) > 0 && !slices.Contains(asg.ChildIDs, c.ID) && c.ID != asg.DefaultChildID {

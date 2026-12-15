@@ -55,6 +55,10 @@ data class Question(
     val matrix: MatrixPuzzle? = null,
     /** Map Pin: the grid and where the pin goes. */
     val map: MapPuzzle? = null,
+    /** Cannon & Hoop: the field, the hoop and the controls. */
+    val cannon: CannonPuzzle? = null,
+    /** What the speaker button reads; null means the title or prompt. */
+    val tts: TtsPrompt? = null,
 ) {
     /** Whether [input] is right. Numbers compare by value, so "07" matches "7". */
     fun check(input: String): Boolean {
@@ -87,9 +91,10 @@ object Questions {
     const val WORD_FORGE = "word_forge"
     const val ROTATION = "rotation"
     const val MAP_GRID = "map_grid"
+    const val CANNON = "cannon"
     val TYPES = listOf(
         ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES, MATCHING, WORD_SEARCH, BALANCE, CODING, MONEY, SYMMETRY,
-        WORD_FORGE, ROTATION, MAP_GRID,
+        WORD_FORGE, ROTATION, MAP_GRID, CANNON,
     )
 
     val grades: Map<String, GradeBand> by lazy {
@@ -108,13 +113,14 @@ object Questions {
     fun band(grade: String): GradeBand = grades[grade] ?: grades.getValue("1")
 
     /** Picks a type by [weights] (type to weight; empty means all equal) and generates a question. */
-    fun next(grade: String, weights: Map<String, Int>, seed: Long): Question {
+    fun next(grade: String, weights: Map<String, Int>, seed: Long, levelOf: (String) -> String = { grade }): Question {
         val pool = TYPES.map { it to (if (weights.isEmpty()) 1 else weights[it] ?: 0) }.filter { it.second > 0 }
             .ifEmpty { listOf(ARITHMETIC to 1) }
         val r = Random(seed)
         var roll = r.nextInt(pool.sumOf { it.second })
         val type = pool.first { (_, w) -> (roll < w).also { roll -= w } }.first
-        return generate(type, grade, r.nextLong())
+        // The question records the level it was played at, so a replay rebuilds it exactly.
+        return generate(type, levelOf(type), r.nextLong())
     }
 
     fun generate(type: String, grade: String, seed: Long): Question {
@@ -146,6 +152,10 @@ object Questions {
         if (type == MAP_GRID) {
             val m = MapPinTemplate.generate(grade, r)
             return Question(type, grade, seed, "Drop the pin on ${m.label(m.target)}", m.label(m.target), emptyList(), map = m)
+        }
+        if (type == CANNON) {
+            val c = CannonTemplate.generate(grade, r)
+            return Question(type, grade, seed, cannonText(c), "solved", emptyList(), cannon = c, tts = TtsPrompt(cannonText(c)))
         }
         if (type == MONEY) {
             val m = MarketTemplate.generate(grade, r)
@@ -285,6 +295,17 @@ object Questions {
     // --- Spelling --------------------------------------------------------------------------
 
     /** "Which spelling is right?" with three plausible misspellings; the word is read aloud. */
+    /** The goal in words, read aloud by the speaker button. */
+    fun cannonText(c: CannonPuzzle): String = when {
+        c.coordinates -> "Launch from (${c.launch.x.toInt()}, ${c.launch.y.toInt()}) into the hoop at (${c.hoop.x.toInt()}, ${c.hoop.y.toInt()})" +
+            (if (c.wind != 0.0) ", wind ${if (c.wind > 0) "pushing forward" else "blowing back"}" else "")
+        c.unit > 0 -> "The basket is at ${fmt(c.hoop.x / c.unit)} on the number line. Pick the power that lands there."
+        else -> "The hoop is ${c.hoop.x.toInt()} metres away and ${c.hoop.y.toInt()} metres up" +
+            (if (c.wall != null) ", over the wall" else "") + (if (c.wind != 0.0) ", with wind ${if (c.wind > 0) "pushing forward" else "blowing back"}" else "")
+    }
+
+    private fun fmt(d: Double) = if (d == d.toLong().toDouble()) d.toLong().toString() else d.toString()
+
     private fun spelling(grade: String, seed: Long, r: Random): Question {
         val list = words[grade] ?: words.getValue("1")
         val word = list.random(r)

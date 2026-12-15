@@ -365,6 +365,13 @@ components:
             - "null"
         default_child_id:
           type: string
+        game_grades:
+          description: Earning controls per game and grade that differ from the defaults
+          items:
+            $ref: "#/components/schemas/BundleGameGrade"
+          type:
+            - array
+            - "null"
         login_mode:
           type: string
         network:
@@ -385,6 +392,7 @@ components:
         - children
         - login_mode
         - override_pin_hash
+        - game_grades
       type: object
     BundleAppLimit:
       additionalProperties: false
@@ -564,6 +572,28 @@ components:
         - min_seconds_per_question
         - bankable
         - question_types
+      type: object
+    BundleGameGrade:
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+        grade:
+          type: string
+        level_shift:
+          format: int64
+          type: integer
+        type:
+          type: string
+        weight:
+          format: int64
+          type: integer
+      required:
+        - type
+        - grade
+        - enabled
+        - weight
+        - level_shift
       type: object
     BundleGroup:
       additionalProperties: false
@@ -1965,6 +1995,66 @@ components:
         - android
         - ios
       type: object
+    GameGrade:
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+        grade:
+          enum:
+            - JK
+            - SK
+            - "1"
+            - "2"
+            - "3"
+            - "4"
+            - "5"
+            - "6"
+            - "7"
+            - "8"
+          type: string
+        levelShift:
+          description: Play at this many grades below (-) or above (+); clamped to JK and 8
+          format: int64
+          maximum: 2
+          minimum: -2
+          type: integer
+        type:
+          description: Question type, as in Earning.questionTypes
+          type: string
+        weight:
+          description: Multiplies the child's weight for this game
+          format: int64
+          maximum: 10
+          minimum: 1
+          type: integer
+      required:
+        - type
+        - grade
+        - enabled
+        - weight
+        - levelShift
+      type: object
+    GameGradesBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/GameGradesBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/GameGrade"
+          maxItems: 1000
+          type:
+            - array
+            - "null"
+      required:
+        - items
+      type: object
     Get-push-keyResponse:
       additionalProperties: false
       properties:
@@ -2827,6 +2917,7 @@ components:
             - word_forge
             - rotation
             - map_grid
+            - cannon
           type: string
         weight:
           format: int64
@@ -6197,6 +6288,57 @@ paths:
       tags:
         - Devices
       x-themis-role: approver
+  /api/v1/game-grades:
+    get:
+      description: The full matrix, defaults included (on, weight 1, no level shift).
+      operationId: get-game-grades
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameGradesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Earning controls for every game in every grade
+      tags:
+        - Children
+      x-themis-role: viewer
+    put:
+      description: Saves the cells given; others keep their value. Answers with the full matrix.
+      operationId: set-game-grades
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameGradesBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameGradesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Change earning controls per game and grade
+      tags:
+        - Children
+      x-themis-role: admin
   /api/v1/guardians:
     get:
       operationId: list-guardians

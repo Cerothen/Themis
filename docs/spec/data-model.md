@@ -52,6 +52,7 @@ SQLite tables, one per entity unless noted. All ids are ULIDs (sortable, generat
 | `rules_revision` | revision | One counter, bumped by every rules change; the bundle carries it |
 | `child_avatar` | child_id (PK, cascade), png, sha256, updated_at | 256 x 256 PNG; the hash goes in the child record and the rules bundle |
 | `device_location` | device_id (PK, cascade), lat, lon, accuracy_m, provider, located_at, received_at | Newest fix only, no history; an older fix never replaces a newer one |
+| `game_grade` | (type, grade) PK, enabled, weight (1 to 10), level_shift (−2 to 2) | Grades page; applies to every child in that grade. No row means on, weight 1, no shift |
 | `earning_config` | child_id (PK, cascade), seconds_per_correct (15 to 3600, 15 s steps; API shows minutes in 0.25 steps), max_minutes_per_block, skips_per_window, skip_window_minutes, min_seconds_per_question, bankable, read_aloud (NULL: by grade) | Grade comes from `child.grade`. No row means defaults (1, 30, 3 per 60, 3 s, not bankable, every type) |
 | `earning_question_type` | child_id (→ earning_config, cascade), type, weight | PK (child_id, type). Types: `arithmetic`, `missing_number`, `patterns`, `fractions`, `word_problems`, `spelling`, `measurement`, `shapes` |
 | `question_attempt` | id, child_id (cascade), device_id (set null), device_seq, type, grade, seed, prompt, expected, given, outcome (`correct`/`wrong`/`skipped`), credited_seconds, answer_ms, answered_at | Unique (device_id, device_seq). Uploaded with ledger entries; pruned after 30 days |

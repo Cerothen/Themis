@@ -375,6 +375,32 @@ func (s *Server) registerRules(a huma.API) {
 			return &struct{ Body rules.Earning }{Body: *e}, nil
 		})
 
+	// Earning controls per game and grade
+	type gameGradesBody struct {
+		Items []rules.GameGrade `json:"items" maxItems:"1000"`
+	}
+	huma.Register(a, secured(huma.Operation{OperationID: "get-game-grades", Method: http.MethodGet, Path: "/api/v1/game-grades",
+		Summary: "Earning controls for every game in every grade", Description: "The full matrix, defaults included (on, weight 1, no level shift).", Tags: tagC}, auth.RoleViewer),
+		func(ctx context.Context, _ *struct{}) (*struct{ Body gameGradesBody }, error) {
+			if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
+				return nil, err
+			}
+			l, err := r.GameGrades(ctx)
+			return &struct{ Body gameGradesBody }{Body: gameGradesBody{Items: l}}, err
+		})
+	huma.Register(a, secured(huma.Operation{OperationID: "set-game-grades", Method: http.MethodPut, Path: "/api/v1/game-grades",
+		Summary: "Change earning controls per game and grade", Description: "Saves the cells given; others keep their value. Answers with the full matrix.", Tags: tagC}, auth.RoleAdmin),
+		func(ctx context.Context, in *struct{ Body gameGradesBody }) (*struct{ Body gameGradesBody }, error) {
+			if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
+				return nil, err
+			}
+			if err := r.SetGameGrades(ctx, in.Body.Items); err != nil {
+				return nil, rulesErr(err)
+			}
+			l, err := r.GameGrades(ctx)
+			return &struct{ Body gameGradesBody }{Body: gameGradesBody{Items: l}}, err
+		})
+
 	// Schedules
 	huma.Register(a, secured(huma.Operation{OperationID: "list-schedules", Method: http.MethodGet, Path: "/api/v1/children/{id}/schedules", Summary: "A child's schedules", Tags: tagS}, auth.RoleViewer),
 		func(ctx context.Context, in *IDPath) (*ScheduleListOutput, error) {

@@ -7,7 +7,7 @@ import { fail } from './shared';
 type Earning = Schemas['Earning'];
 type QType = Schemas['QuestionWeight']['type'];
 
-const TYPES: { type: QType; label: string; hint: string }[] = [
+export const TYPES: { type: QType; label: string; hint: string }[] = [
   { type: 'arithmetic', label: 'Arithmetic', hint: 'Add, subtract, multiply, divide' },
   { type: 'missing_number', label: 'Missing numbers', hint: '? + 4 = 9, then equations from grade 5' },
   { type: 'patterns', label: 'Number patterns', hint: '3, 7, 11, ?' },
@@ -52,6 +52,11 @@ const TYPES: { type: QType; label: string; hint: string }[] = [
     type: 'map_grid',
     label: 'Map Pin (grids and coordinates)',
     hint: 'Drop a pin on a map square like B3 (JK to 3), a point (x, y) from grade 4, all four quadrants from grade 6',
+  },
+  {
+    type: 'cannon',
+    label: 'Cannon & Hoop (set, launch, watch)',
+    hint: 'Pick a power (and from grade 3 an angle), launch, and watch the ball fly; number line to grade 2, walls from 3, wind from 6, coordinates in 7 and 8',
   },
 ];
 

@@ -1232,6 +1232,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/game-grades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Earning controls for every game in every grade
+         * @description The full matrix, defaults included (on, weight 1, no level shift).
+         */
+        get: operations["get-game-grades"];
+        /**
+         * Change earning controls per game and grade
+         * @description Saves the cells given; others keep their value. Answers with the full matrix.
+         */
+        put: operations["set-game-grades"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/guardians": {
         parameters: {
             query?: never;
@@ -1776,6 +1800,8 @@ export interface components {
             blocked_domains: string[] | null;
             children: components["schemas"]["BundleChild"][] | null;
             default_child_id?: string;
+            /** @description Earning controls per game and grade that differ from the defaults */
+            game_grades: components["schemas"]["BundleGameGrade"][] | null;
             login_mode: string;
             network: components["schemas"]["BundleNetwork"];
             override_pin_hash: string;
@@ -1842,6 +1868,15 @@ export interface components {
             skip_window_minutes: number;
             /** Format: int64 */
             skips_per_window: number;
+        };
+        BundleGameGrade: {
+            enabled: boolean;
+            grade: string;
+            /** Format: int64 */
+            level_shift: number;
+            type: string;
+            /** Format: int64 */
+            weight: number;
         };
         BundleGroup: {
             id: string;
@@ -2545,6 +2580,32 @@ export interface components {
             verify?: boolean;
             windows?: components["schemas"]["PlatformSupport"];
         };
+        GameGrade: {
+            enabled: boolean;
+            /** @enum {string} */
+            grade: "JK" | "SK" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
+            /**
+             * Format: int64
+             * @description Play at this many grades below (-) or above (+); clamped to JK and 8
+             */
+            levelShift: number;
+            /** @description Question type, as in Earning.questionTypes */
+            type: string;
+            /**
+             * Format: int64
+             * @description Multiplies the child's weight for this game
+             */
+            weight: number;
+        };
+        GameGradesBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/GameGradesBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["GameGrade"][] | null;
+        };
         "Get-push-keyResponse": {
             /**
              * Format: uri
@@ -2941,7 +3002,7 @@ export interface components {
         };
         QuestionWeight: {
             /** @enum {string} */
-            type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems" | "spelling" | "measurement" | "shapes" | "matching" | "word_search" | "balance" | "coding" | "money" | "symmetry" | "word_forge" | "rotation" | "map_grid";
+            type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems" | "spelling" | "measurement" | "shapes" | "matching" | "word_search" | "balance" | "coding" | "money" | "symmetry" | "word_forge" | "rotation" | "map_grid" | "cannon";
             /** Format: int64 */
             weight: number;
         };
@@ -6223,6 +6284,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnrollmentOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-game-grades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameGradesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-game-grades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameGradesBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameGradesBody"];
                 };
             };
             /** @description Error */

@@ -21,6 +21,7 @@ import kotlin.test.assertTrue
 class QuestionsTest {
     private val grades = listOf("JK", "SK", "1", "2", "3", "4", "5", "6", "7", "8")
 
+    private val PINNED_CANNON_42 = "Pt(x=18.0, y=1.0) Pt(x=11.0, y=2.5) -0.5 (40, 10)"
     private val PINNED_MATRIX_42 = "MatrixPuzzle(size=3, start=[Cell(x=2, y=0), Cell(x=0, y=2), Cell(x=1, y=0)], target=[Cell(x=2, y=0), Cell(x=0, y=2), Cell(x=2, y=1)], ops=[ROTATE, FLIP_H, FLIP_V], minMoves=2)"
 
     @Test
@@ -138,6 +139,34 @@ class QuestionsTest {
         assertEquals("(0, 3)", io.github.cerothen.themis.domain.questions.MapPuzzle(4, io.github.cerothen.themis.domain.questions.MapStyle.QUADRANT_ONE, io.github.cerothen.themis.domain.questions.Cell(0, 0)).let { it.label(it.target) })
         assertEquals("B3", io.github.cerothen.themis.domain.questions.MapPuzzle(4, io.github.cerothen.themis.domain.questions.MapStyle.LETTER_NUMBER, io.github.cerothen.themis.domain.questions.Cell(1, 2)).let { it.label(it.target) })
         assertEquals(PINNED_MATRIX_42, io.github.cerothen.themis.domain.questions.MatrixLockTemplate.generate("5", 42L).toString())
+    }
+
+    @Test
+    fun gradeControls() {
+        val cells = listOf(GameGrade("cannon", "3", enabled = false), GameGrade("balance", "3", weight = 3, levelShift = -1), GameGrade("money", "8", levelShift = 2))
+        val w = EarningMix.weights(listOf("cannon", "balance", "money"), emptyMap(), "3", cells)
+        assertEquals(mapOf("balance" to 3, "money" to 1), w)
+        assertEquals("2", EarningMix.level("balance", "3", cells))
+        assertEquals("8", EarningMix.level("money", "8", cells))
+        assertEquals(emptyMap(), EarningMix.weights(listOf("cannon"), mapOf("cannon" to 2), "3", cells))
+        val q = Questions.next("3", w, 9L) { EarningMix.level(it, "3", cells) }
+        assertTrue(q.type != "cannon" && (q.type != "balance" || q.grade == "2"), "$q")
+    }
+
+    @Test
+    fun cannonPuzzles() {
+        for (g in grades) for (seed in 0L until 120L) {
+            val c = io.github.cerothen.themis.domain.questions.CannonTemplate.generate(g, seed)
+            val (a, p) = c.solution
+            assertTrue(a in c.angles && p in c.powers && c.scores(a, p), "proven solution scores: $c")
+            assertEquals(c, io.github.cerothen.themis.domain.questions.CannonTemplate.generate(g, seed))
+        }
+        // Counting grades: power n lands on n units at 45°.
+        val c = io.github.cerothen.themis.domain.questions.CannonTemplate.generate("1", 7L)
+        val shot = c.simulate(45, 4)
+        assertTrue(kotlin.math.abs(shot.landX - 4.0) < 0.3, "lands near 4: ${shot.landX}")
+        assertEquals(io.github.cerothen.themis.domain.questions.Grade.G5, io.github.cerothen.themis.domain.questions.Grade.of("5"))
+        assertEquals(PINNED_CANNON_42, io.github.cerothen.themis.domain.questions.CannonTemplate.generate("6", 42L).let { "${it.hoop} ${it.wall} ${it.wind} ${it.solution}" })
     }
 
     @Test

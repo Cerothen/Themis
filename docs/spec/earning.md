@@ -101,11 +101,75 @@ JK and SK follow the Kindergarten Program (2016), which has frames rather than s
 - Anti-cheese per template: Scale Balancer ends the round with no credit at the second wrong weight (trying every weight never pays), and two drops less than 0.7 s apart lock the tray for 3 s. Bot Router allows three failed runs, at least 1.5 s apart. Market & Vault allows two wrong locks, at least 1.5 s apart. Laser Mirror allows two wrong checks, at least 1.5 s apart, and at most the answer's size plus 3 lit squares. The existing rules still apply: minimum seconds per question, no credit after leaving the screen.
 - Zero pool drain is unchanged: the earning screen is part of the agent, which is always allowed, so its time is never counted.
 
+## Set → Run → Observe games (2026-12-15)
+
+The Themis team's direction: games become small simulations. The child sets variables, presses Run, Launch or Pour, and watches why the attempt scores or misses. Rules that hold for every one of them:
+
+- **Economy:** no streak multipliers. Each solved game pays exactly the child's minutes per correct answer, up to the block cap. Skips per window, bankable versus session-bound, and no time drain while answering stay as above.
+- **Grades:** `Grade` (JK, SK, G1 to G8, wire values `JK`, `SK`, `1` to `8`) drives each template one grade at a time. `CurriculumBand` only groups grades for the matrix above.
+- **Speech:** `TtsSpeaker` wraps Android's offline `TextToSpeech` (Canadian English, maths symbols read as words). The 🔊 button reads `Question.tts` (a `TtsPrompt`). Reading-comprehension passages set `enabled = false`. The child's read-aloud setting decides the rest. `SpeechInputProvider` is the hook for answering out loud later; the app uses `NoSpeechInput`.
+- **Viewport:** `ViewportPolicy.SINGLE_SCREEN` for every game, with nothing scrolling. Only grade 4 to 8 reading passages may use `SCROLL_WITH_SCRIM` (`ScrollWithScrim` in GameFx.kt: a bottom fade and a "Scroll for more ↓" badge that hides at the end).
+- **Replay:** `ReplayRequest(templateId, grade, seed)` rebuilds the question exactly. The recorded grade is the level the game was played at, after any shift from the Grades page.
+
+### Grades page (per game and grade)
+
+Children › Grades shows every game (rows) against every grade (columns). Each cell is on or off, has a weight from 1 to 10 that multiplies the child's own weight, and has a level from −2 to +2 that plays the game as an easier or harder grade. These controls apply to every child in that grade, on top of each child's question mix. They are stored in `game_grade` (no row means on, weight 1, level 0) and served by `GET/PUT /api/v1/game-grades`. The rules bundle carries only the changed cells (`game_grades`). On the tablet, `EarningMix.weights` and `EarningMix.level` apply them.
+
+### Per-grade parameters
+
+**Cannon & Hoop** (`cannon`, `physics.cannon`, built). The hoop is placed first. A search over every (angle, power) pair then proves that some setting scores and that at most a sixth of the settings do. One proven pair is kept as `solution` for the parent console. Unit means that power n lands at n on a number line (at 45°, range = v²/g).
+
+| Grade | Angles | Power | Field | Hoop | Extras |
+|---|---|---|---|---|---|
+| JK | 45 only | 1–3 | number line, 3 m per step | basket on the ground at 1–3 | 5 tries, wide basket |
+| SK | 45 only | 1–5 | number line, 2 m per step | basket at 2–5 | 5 tries |
+| G1 | 45 only | 1–10 | number line, 1 m per step | basket at 3–10 | 5 tries, narrow basket |
+| G2 | 45 only | 1–10 | number line, 2 m per step | basket at 2–10 | skip counting |
+| G3 | 30, 45, 60 | 1–12 | metre ruler | 8–16 m, 1–2 m up | wall from 6 m |
+| G4 | 20 to 70, step 10 | 1–14 | metre ruler | 8–18 m, 1–3 m up | wall |
+| G5 | 15 to 75, step 5 | 1–16 | metre ruler | 10–20 m, 2–5 m up | wall |
+| G6 | 15 to 75, step 5 | 1–16 | metre ruler | 10–20 m, 1–5 m up | wall, wind ±0.5 or ±1 m/s² |
+| G7 | 10 to 80, step 5 | 1–18 | coordinate grid, cannon at negative x | 10–22 m across | wall, wind up to ±1.5 |
+| G8 | 10 to 80, step 5 | 1–20 | coordinate grid | 12–24 m across, 2–7 m up | wall, wind up to ±2, narrow hoop |
+
+**Potion & Beaker Lab** (`potion`, planned). The child pours from graduated beakers into a flask without overflowing, presses Pour, and watches the levels rise.
+
+| Grade | Task | Beakers | Target |
+|---|---|---|---|
+| JK | fill to the line | empty, half, full | full or half |
+| SK | two halves make a whole | halves | 1 whole |
+| G1 | count cups | 1-cup scoops | 3–10 cups |
+| G2 | halves and quarters | ½, ¼ | 1–3 wholes |
+| G3 | litres and millilitres | 100 to 500 mL | up to 2 L |
+| G4 | equivalent fractions | ½, ⅓, ¼, ⅙, ⅛ | fraction of a flask |
+| G5 | decimals | 0.1, 0.25, 0.5 L | to 3 L, tenths |
+| G6 | ratios | two colours | mix 2:3 and the like |
+| G7 | percent dilution | concentrate and water | 10 to 50 % |
+| G8 | metric conversion and rates | mL, L, cL | combined targets and unit rate |
+
+**Traffic & Trapeze Timing** (`timing`, planned). The child sets departure ticks or platform intervals, presses Run, and watches signals and platforms cycle.
+
+| Grade | Task |
+|---|---|
+| JK | clap on the beat: wait 1, 2 or 3 beats |
+| SK | count on to 10 beats |
+| G1 | skip count by 2s and 5s |
+| G2 | skip count by 2s, 5s, 10s and read a clock to the half hour |
+| G3 | elapsed time in 5-minute steps |
+| G4 | multiples: two lights that turn green every 3 and 4 ticks |
+| G5 | common multiples of three cycles |
+| G6 | lowest common multiple of up to three cycles; d = r × t with whole numbers |
+| G7 | d = r × t with decimals; catch the train |
+| G8 | combined rates and LCM of cycles with offsets |
+
+Still to come, in the same style: Seal & Lion constraint grid, Scaffold bolt coordinates, Sentence track switcher, Habitat & force lab, and Glyph & cursive tracer.
+
 ## Built so far (2026-12-15)
 
 - Types on the tablet: `arithmetic`, `missing_number`, `patterns`, `fractions` (compare; whole numbers before grade 2) `word_problems`, `spelling` (pick the right spelling of a word the tablet reads aloud; graded Canadian-spelling lists in `questions/words.json`), `measurement` (time facts, coins, elapsed time from grade 2, unit conversion and making change from grade 3) and `shapes` (sides, vertices from grade 2, perimeter from 3, area from 4, triangle area from 6, box volume at 8),, `matching` (drag a cable from a left card to its partner on the right; a wrong link flashes red and springs back, more wrong links than pairs ends the board; four pairs: number words to digits in JK, sums and products, fractions to decimals from grade 5) and `word_search` (find 3 or 4 words in a 6×6 to 10×10 grid: across and down, diagonals from grade 3, backwards from grade 6; this grade's words first, then earlier grades'), generated in `agents/android/domain/.../questions/Questions.kt` from the ranges in `questions/grades.json`. A matching board or word search counts as one correct answer when finished.
 - `word_forge` (Word Forge, `language.forge`): the tablet says a word from the grade list; the child drags or taps letter tiles into slots. Decoy letters: none in JK and SK, 1 in grade 1, 2 in grades 2 to 6, 3 in 7 and 8. A full row is checked: right letters stay, wrong ones drop back; three wrong words end the round.
 - `rotation` (Matrix Lock, `spatial.matrix`): turn (quarter clockwise) and flip a pattern until it matches the lock. JK to 1: 3×3, flip left-right only, 1 move; 2 and 3: turn and flip, 1 or 2 moves; 4 to 6: all three moves, 2 or 3; 7 and 8: 4×4. Patterns look different under every move, the fewest moves come from a search, and the child gets that plus 2; running out twice ends the round.
+- `cannon` (Cannon & Hoop): see Set → Run → Observe games.
 - `map_grid` (Map Pin, `map.grid`): drop a pin on a letter-number square (3×3 in JK and SK, 4×4 in 1 and 2, 6×6 in 3), a first-quadrant point from 0 to 5 (grades 4 and 5), or a point from -4 to 4 in four quadrants (6 to 8). Two tries.
 - Layout: every game fits one screen with no scrolling or panning. Square boards (Bot Router, Laser Mirror) sit beside their controls when the space is wider than tall and above them otherwise (`BoardAndControls`); Scale Balancer and Market & Vault shrink their drawing to the height left. Palettes and the program track wrap instead of scrolling.
 - Read-aloud: games that are not about reading show a "Read it" button that speaks the prompt with symbols as words. Per child (`readAloud` in the guardian API, `read_aloud` in the bundle); unset means on for JK to grade 2 and off for 3 to 8. Spelling keeps its own "Hear the word" button.
