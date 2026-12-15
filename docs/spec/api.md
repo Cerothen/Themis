@@ -21,7 +21,7 @@ One API serves the web UI and anything else. It is defined in Go with Huma v2, w
 | Children | `GET/POST /children`, `GET/PUT/DELETE /children/{id}`, `GET /children/{id}/balance` (planned) |
 | Schedules | `GET/POST /schedules` (every schedule; `childIds` on each), `GET/POST /children/{id}/schedules`, `GET/PUT/DELETE /schedules/{id}` |
 | Earning | `GET/PUT /children/{id}/earning`, `GET /children/{id}/questions/attempts` (prompt, expected and given answer of each) |
-| App groups | `GET /apps` (every app seen on any device, for pickers), `GET /apps/{package}/icon` (PNG, 404 until uploaded), `GET/POST /app-groups`, `PUT/DELETE /app-groups/{id}`, `GET/PUT /always-allowed` (every child), `GET/PUT /children/{id}/always-allowed` |
+| App groups | `GET /apps` (every app seen on any device, for pickers), `GET /apps/{package}/icon` (PNG, 404 until uploaded), `GET/POST /app-groups`, `PUT/DELETE /app-groups/{id}`, `GET/PUT /always-allowed` (every child), `GET/PUT /children/{id}/always-allowed`, `GET/PUT /always-blocked`, `GET/PUT /children/{id}/always-blocked` |
 | Devices | `GET /devices`, `GET/PATCH/DELETE /devices/{id}`, `GET /devices/{id}/capabilities`, `GET /devices/{id}/apps`, `GET/PUT /devices/{id}/assignment`, `GET /devices/{id}/pin` (audited), `POST /devices/{id}/pin/rotate` |
 | Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now), `GET /devices/{id}/commands` |
 | Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (release status and version), `PUT /downloads/apk` (admin: upload a new release; same package ID required), `POST /downloads/apk/stamped`, `GET /guides/{id}` (onboarding text + filled-in commands) |

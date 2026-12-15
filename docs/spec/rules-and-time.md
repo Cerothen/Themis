@@ -20,13 +20,14 @@ Windows are evaluated in the device's current time zone, so a trip or DST change
 ## Time accounting
 
 - Usage is measured on the device with the monotonic clock (`SystemClock.elapsedRealtime`), not wall time, so changing the clock gains nothing.
+- Always-blocked apps (every child, or one child) are blocked whatever the window, and win over always-allowed. Essential apps (launcher, dialer, the agent) are never blocked; a rules pause lifts it like every other rule. The Locked screen says a parent turned the app off and offers neither earning nor asking for time.
 - Only foreground time in apps that aren't always-allowed counts. Time inside the Themis earning screen never counts.
 - Every change is a ledger entry (`used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`) with a device sequence number. Balances are the sum of the ledger.
 - Limits belong to the child, so two devices share one pool. Each device enforces from its own view and the server reconciles; a small overrun across two offline devices is accepted.
 
 ## Rules bundle
 
-The device enforces from a JSON rules bundle the server sends on change: `revision`, global `always_allowed`, `app_groups`, and per child `schedules` (with `windows`), `always_allowed` and `earning`, plus the device's `override_pin_hash` (PBKDF2, `PinHash.encode` format), `default_child_id` and `login_mode`. The server sends `rules.changed` over the device WebSocket after every change; the device then fetches `GET /rules?since=<revision>`. Field names match the tables in data-model.md. The engine is `agents/android/domain` (`ScheduleEvaluator`, `TimeAccount`, `Policy`, `UsageMeter`, `PinGuard`); the server will reuse the same rules for reconciliation.
+The device enforces from a JSON rules bundle the server sends on change: `revision`, global `always_allowed` and `always_blocked`, `app_groups`, and per child `schedules` (with `windows`), `always_allowed`, `always_blocked` and `earning`, plus the device's `override_pin_hash` (PBKDF2, `PinHash.encode` format), `default_child_id` and `login_mode`. The server sends `rules.changed` over the device WebSocket after every change; the device then fetches `GET /rules?since=<revision>`. Field names match the tables in data-model.md. The engine is `agents/android/domain` (`ScheduleEvaluator`, `TimeAccount`, `Policy`, `UsageMeter`, `PinGuard`); the server will reuse the same rules for reconciliation.
 
 When a flexible window with `allow_bank` ends and the child's config is bankable, the smaller of earned and unused time moves to the bank (`banked`). Override PIN entry locks for 30 s after every fifth wrong try, doubling each round up to 1 h.
 

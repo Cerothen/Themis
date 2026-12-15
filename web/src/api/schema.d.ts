@@ -336,6 +336,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/always-blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apps never allowed for any child */
+        get: operations["get-always-blocked"];
+        /** Replace the apps blocked for every child */
+        put: operations["set-always-blocked"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/apks": {
         parameters: {
             query?: never;
@@ -581,8 +599,26 @@ export interface paths {
         };
         /** Apps never blocked or counted for one child */
         get: operations["get-child-always-allowed"];
-        /** Replace one child's always-allowed apps */
+        /** Replace one child's allowed apps */
         put: operations["set-child-always-allowed"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/children/{id}/always-blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apps never allowed for one child, whatever the schedule */
+        get: operations["get-child-always-blocked"];
+        /** Replace one child's blocked apps */
+        put: operations["set-child-always-blocked"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1316,6 +1352,7 @@ export interface components {
              */
             readonly $schema?: string;
             always_allowed: string[] | null;
+            always_blocked: string[] | null;
             app_groups: components["schemas"]["BundleGroup"][] | null;
             children: components["schemas"]["BundleChild"][] | null;
             default_child_id?: string;
@@ -1326,6 +1363,8 @@ export interface components {
         };
         BundleChild: {
             always_allowed: string[] | null;
+            /** @description Never allowed for any child; essential apps still run */
+            always_blocked: string[] | null;
             credential_hash?: string;
             credential_kind: string;
             earning: components["schemas"]["BundleEarning"];
@@ -3185,6 +3224,68 @@ export interface operations {
             };
         };
     };
+    "get-always-blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackagesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-always-blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackagesBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackagesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-apks": {
         parameters: {
             query?: never;
@@ -3801,6 +3902,72 @@ export interface operations {
         };
     };
     "set-child-always-allowed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackagesBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackagesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-child-always-blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackagesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-child-always-blocked": {
         parameters: {
             query?: never;
             header?: never;

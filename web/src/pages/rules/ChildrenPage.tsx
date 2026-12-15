@@ -143,23 +143,42 @@ function ChildForm({ child, onDone }: { child: Child | 'new' | null; onDone: () 
   );
 }
 
-function ChildRules({ child }: { child: Child }) {
-  const [allowed, setAllowed] = useState<string[] | null>(null);
+/** One child's always-allowed or always-blocked apps. */
+function ChildPackages({ child, list }: { child: Child; list: 'always-allowed' | 'always-blocked' }) {
+  const [pkgs, setPkgs] = useState<string[] | null>(null);
+  const path = list === 'always-allowed' ? '/api/v1/children/{id}/always-allowed' : '/api/v1/children/{id}/always-blocked';
   useEffect(() => {
-    setAllowed(null);
-    unwrap(
-      api.GET('/api/v1/children/{id}/always-allowed', {
-        params: { path: { id: child.id } },
-      }),
-    )
-      .then((r) => setAllowed(r.packages ?? []))
+    setPkgs(null);
+    unwrap(api.GET(path, { params: { path: { id: child.id } } }))
+      .then((r) => setPkgs(r.packages ?? []))
       .catch(fail);
-  }, [child.id]);
+  }, [child.id, path]);
+  return (
+    <>
+      <Text size="sm" mb="xs">
+        {list === 'always-allowed'
+          ? `Apps ${child.name} can always use, even outside windows or when time is up. They don't count towards limits.`
+          : `Apps ${child.name} can never use, even inside a window with time left. This wins over always allowed; the launcher, phone and this app can't be blocked.`}
+      </Text>
+      {pkgs && (
+        <PackagesEditor
+          initial={pkgs}
+          onSave={async (packages) => {
+            await unwrap(api.PUT(path, { params: { path: { id: child.id } }, body: { packages } }));
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function ChildRules({ child }: { child: Child }) {
   return (
     <Tabs defaultValue="schedules">
       <Tabs.List mb="md">
         <Tabs.Tab value="schedules">Schedules</Tabs.Tab>
         <Tabs.Tab value="allowed">Always allowed</Tabs.Tab>
+        <Tabs.Tab value="blocked">Always blocked</Tabs.Tab>
         <Tabs.Tab value="earning">Earning</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="earning">
@@ -169,28 +188,16 @@ function ChildRules({ child }: { child: Child }) {
         <ScheduleEditor childId={child.id} />
       </Tabs.Panel>
       <Tabs.Panel value="allowed">
-        <Text size="sm" mb="xs">
-          Apps {child.name} can always use, even outside windows or when time is up. They don't count towards limits.
-        </Text>
-        {allowed && (
-          <PackagesEditor
-            initial={allowed}
-            onSave={async (packages) => {
-              await unwrap(
-                api.PUT('/api/v1/children/{id}/always-allowed', {
-                  params: { path: { id: child.id } },
-                  body: { packages },
-                }),
-              );
-            }}
-          />
-        )}
+        <ChildPackages child={child} list="always-allowed" />
+      </Tabs.Panel>
+      <Tabs.Panel value="blocked">
+        <ChildPackages child={child} list="always-blocked" />
       </Tabs.Panel>
     </Tabs>
   );
 }
 
-/** Children with their schedules and always-allowed apps. */
+/** Children with their schedules, always-allowed and always-blocked apps. */
 export function ChildrenPage() {
   const qc = useQueryClient();
   const { data } = useChildren();

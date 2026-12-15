@@ -486,8 +486,12 @@ func (s *Server) registerRules(a huma.API) {
 			return nil, rulesErr(r.DeleteGroup(ctx, in.ID))
 		})
 
-	// Always allowed: global and per child.
-	getAA := func(ctx context.Context, child string) (*PackagesOutput, error) {
+	// Always allowed and always blocked: global and per child.
+	type pkgList struct {
+		get func(context.Context, string) ([]string, error)
+		set func(context.Context, string, []string) error
+	}
+	getPL := func(ctx context.Context, l pkgList, child string) (*PackagesOutput, error) {
 		if _, err := requireRole(ctx, auth.RoleViewer); err != nil {
 			return nil, err
 		}
@@ -499,10 +503,10 @@ func (s *Server) registerRules(a huma.API) {
 				return nil, rulesErr(err)
 			}
 		}
-		p, err := r.AlwaysAllowed(ctx, child)
+		p, err := l.get(ctx, child)
 		return &PackagesOutput{Body: PackagesBody{Packages: p}}, err
 	}
-	putAA := func(ctx context.Context, child string, pkgs []string) (*PackagesOutput, error) {
+	putPL := func(ctx context.Context, l pkgList, child string, pkgs []string) (*PackagesOutput, error) {
 		if _, err := requireRole(ctx, auth.RoleAdmin); err != nil {
 			return nil, err
 		}
@@ -511,26 +515,34 @@ func (s *Server) registerRules(a huma.API) {
 				return nil, rulesErr(err)
 			}
 		}
-		if err := r.SetAlwaysAllowed(ctx, child, pkgs); err != nil {
+		if err := l.set(ctx, child, pkgs); err != nil {
 			return nil, err
 		}
-		return getAA(ctx, child)
+		return getPL(ctx, l, child)
 	}
-	huma.Register(a, secured(huma.Operation{OperationID: "get-always-allowed", Method: http.MethodGet, Path: "/api/v1/always-allowed", Summary: "Apps never blocked or counted for any child", Tags: tagG}, auth.RoleViewer),
-		func(ctx context.Context, _ *struct{}) (*PackagesOutput, error) { return getAA(ctx, "") })
-	huma.Register(a, secured(huma.Operation{OperationID: "set-always-allowed", Method: http.MethodPut, Path: "/api/v1/always-allowed", Summary: "Replace the apps allowed for every child", Tags: tagG}, auth.RoleAdmin),
-		func(ctx context.Context, in *struct{ Body PackagesBody }) (*PackagesOutput, error) {
-			return putAA(ctx, "", in.Body.Packages)
-		})
-	huma.Register(a, secured(huma.Operation{OperationID: "get-child-always-allowed", Method: http.MethodGet, Path: "/api/v1/children/{id}/always-allowed", Summary: "Apps never blocked or counted for one child", Tags: tagG}, auth.RoleViewer),
-		func(ctx context.Context, in *IDPath) (*PackagesOutput, error) { return getAA(ctx, in.ID) })
-	huma.Register(a, secured(huma.Operation{OperationID: "set-child-always-allowed", Method: http.MethodPut, Path: "/api/v1/children/{id}/always-allowed", Summary: "Replace one child's always-allowed apps", Tags: tagG}, auth.RoleAdmin),
-		func(ctx context.Context, in *struct {
-			IDPath
-			Body PackagesBody
-		}) (*PackagesOutput, error) {
-			return putAA(ctx, in.ID, in.Body.Packages)
-		})
+	for _, l := range []struct {
+		pkgList
+		slug, what, everyone, one string
+	}{
+		{pkgList{r.AlwaysAllowed, r.SetAlwaysAllowed}, "always-allowed", "allowed", "Apps never blocked or counted for any child", "Apps never blocked or counted for one child"},
+		{pkgList{r.AlwaysBlocked, r.SetAlwaysBlocked}, "always-blocked", "blocked", "Apps never allowed for any child", "Apps never allowed for one child, whatever the schedule"},
+	} {
+		huma.Register(a, secured(huma.Operation{OperationID: "get-" + l.slug, Method: http.MethodGet, Path: "/api/v1/" + l.slug, Summary: l.everyone, Tags: tagG}, auth.RoleViewer),
+			func(ctx context.Context, _ *struct{}) (*PackagesOutput, error) { return getPL(ctx, l.pkgList, "") })
+		huma.Register(a, secured(huma.Operation{OperationID: "set-" + l.slug, Method: http.MethodPut, Path: "/api/v1/" + l.slug, Summary: "Replace the apps " + l.what + " for every child", Tags: tagG}, auth.RoleAdmin),
+			func(ctx context.Context, in *struct{ Body PackagesBody }) (*PackagesOutput, error) {
+				return putPL(ctx, l.pkgList, "", in.Body.Packages)
+			})
+		huma.Register(a, secured(huma.Operation{OperationID: "get-child-" + l.slug, Method: http.MethodGet, Path: "/api/v1/children/{id}/" + l.slug, Summary: l.one, Tags: tagG}, auth.RoleViewer),
+			func(ctx context.Context, in *IDPath) (*PackagesOutput, error) { return getPL(ctx, l.pkgList, in.ID) })
+		huma.Register(a, secured(huma.Operation{OperationID: "set-child-" + l.slug, Method: http.MethodPut, Path: "/api/v1/children/{id}/" + l.slug, Summary: "Replace one child's " + l.what + " apps", Tags: tagG}, auth.RoleAdmin),
+			func(ctx context.Context, in *struct {
+				IDPath
+				Body PackagesBody
+			}) (*PackagesOutput, error) {
+				return putPL(ctx, l.pkgList, in.ID, in.Body.Packages)
+			})
+	}
 
 	// Device assignment and override PIN
 	huma.Register(a, secured(huma.Operation{OperationID: "get-device-assignment", Method: http.MethodGet, Path: "/api/v1/devices/{id}/assignment", Summary: "Which children use a device", Tags: []string{"Devices"}}, auth.RoleViewer),

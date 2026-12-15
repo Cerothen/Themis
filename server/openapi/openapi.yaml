@@ -229,6 +229,12 @@ components:
           type:
             - array
             - "null"
+        always_blocked:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         app_groups:
           items:
             $ref: "#/components/schemas/BundleGroup"
@@ -253,6 +259,7 @@ components:
       required:
         - revision
         - always_allowed
+        - always_blocked
         - app_groups
         - children
         - login_mode
@@ -262,6 +269,13 @@ components:
       additionalProperties: false
       properties:
         always_allowed:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        always_blocked:
+          description: Never allowed for any child; essential apps still run
           items:
             type: string
           type:
@@ -288,6 +302,7 @@ components:
         - name
         - schedules
         - always_allowed
+        - always_blocked
         - credential_kind
         - earning
       type: object
@@ -3365,6 +3380,55 @@ paths:
       tags:
         - App groups
       x-themis-role: admin
+  /api/v1/always-blocked:
+    get:
+      operationId: get-always-blocked
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackagesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Apps never allowed for any child
+      tags:
+        - App groups
+      x-themis-role: viewer
+    put:
+      operationId: set-always-blocked
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackagesBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackagesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace the apps blocked for every child
+      tags:
+        - App groups
+      x-themis-role: admin
   /api/v1/apks:
     get:
       operationId: list-apks
@@ -3908,7 +3972,68 @@ paths:
           description: Error
       security:
         - session: []
-      summary: Replace one child's always-allowed apps
+      summary: Replace one child's allowed apps
+      tags:
+        - App groups
+      x-themis-role: admin
+  /api/v1/children/{id}/always-blocked:
+    get:
+      operationId: get-child-always-blocked
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackagesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Apps never allowed for one child, whatever the schedule
+      tags:
+        - App groups
+      x-themis-role: viewer
+    put:
+      operationId: set-child-always-blocked
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackagesBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackagesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - session: []
+      summary: Replace one child's blocked apps
       tags:
         - App groups
       x-themis-role: admin

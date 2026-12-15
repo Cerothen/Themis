@@ -37,9 +37,11 @@ class BlockedActivity : ComponentActivity() {
             BlockReason.TIME_UP.name -> "$label is locked: your time is used up for now."
             BlockReason.NO_ACCESS.name, BlockReason.OUTSIDE_WINDOWS.name -> "$label can't be used right now."
             BlockReason.NO_CHILD.name -> "Choose who is using this tablet first."
+            BlockReason.ALWAYS_BLOCKED.name -> "$label has been turned off by a parent."
             else -> "$label has been blocked by a parent."
         }
-        val earn = policy?.occurrence?.window?.earns == true && policy.child?.earning != null
+        val turnedOff = reason == BlockReason.ALWAYS_BLOCKED.name
+        val earn = !turnedOff && policy?.occurrence?.window?.earns == true && policy.child?.earning != null
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
@@ -54,7 +56,7 @@ class BlockedActivity : ComponentActivity() {
                             Button(onClick = { ChildPickerActivity.show(this@BlockedActivity); finish() }) { Text("Choose") }
                         }
                         if (earn) Button(onClick = { startActivity(EarningActivity.intent(this@BlockedActivity)); finish() }) { Text("Earn time") }
-                        if (policy?.child != null && reason != BlockReason.NO_CHILD.name) {
+                        if (policy?.child != null && reason != BlockReason.NO_CHILD.name && !turnedOff) {
                             OutlinedButton(onClick = { startActivity(AskTimeActivity.intent(this@BlockedActivity)); finish() }) { Text("Ask for more time") }
                         }
                         OutlinedButton(onClick = { finish() }) { Text("OK") }

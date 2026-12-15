@@ -69,6 +69,10 @@ func TestRulesBundle(t *testing.T) {
 	}
 	do(t, admin, "PUT", url+"/always-allowed", map[string]any{"packages": []string{"com.school"}}, nil)
 	do(t, admin, "PUT", url+"/children/"+kid["id"].(string)+"/always-allowed", map[string]any{"packages": []string{"com.reader"}}, nil)
+	do(t, admin, "PUT", url+"/always-blocked", map[string]any{"packages": []string{"com.casino"}}, nil)
+	if code, r := do(t, admin, "PUT", url+"/children/"+kid["id"].(string)+"/always-blocked", map[string]any{"packages": []string{"com.chat", " "}}, nil); code != 200 {
+		t.Fatalf("always-blocked: %d %v", code, r)
+	}
 	if code, a := do(t, admin, "PUT", url+"/devices/"+deviceID+"/assignment", map[string]any{
 		"loginMode": "default_child", "defaultChildId": kid["id"], "childIds": []string{}}, nil); code != 200 {
 		t.Fatalf("assignment: %d %v", code, a)
@@ -86,6 +90,9 @@ func TestRulesBundle(t *testing.T) {
 	w := ada["schedules"].([]any)[0].(map[string]any)["windows"].([]any)[0].(map[string]any)
 	if w["limit_minutes"].(float64) != 60 || w["group_id"] != games["id"] || ada["always_allowed"].([]any)[0] != "com.reader" {
 		t.Fatalf("bundle child: %v", ada)
+	}
+	if b["always_blocked"].([]any)[0] != "com.casino" || len(ada["always_blocked"].([]any)) != 1 || ada["always_blocked"].([]any)[0] != "com.chat" {
+		t.Fatalf("always blocked: %v / %v", b["always_blocked"], ada["always_blocked"])
 	}
 	rev := fmt.Sprint(b["revision"])
 

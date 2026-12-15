@@ -148,7 +148,7 @@ features:
         - tier: accessibility
           minSdk: 26
           api: Read the address bar view of known browsers
-          notes: Chrome, Firefox, Samsung Internet, Edge. Needs per-browser view IDs that can change between browser versions.
+          notes: Chrome, Firefox, Samsung Internet, Edge, Brave. Needs per-browser view IDs that can change between browser versions; incognito tabs are read too. Shows what the address bar shows (some browsers show only the site).
     ios:
       support: none
     windows:
@@ -237,6 +237,25 @@ features:
         - tier: device_owner
           minSdk: 26
           api: Rules engine exemption list (never suspended)
+    ios:
+      support: full
+    windows:
+      support: full
+    macos:
+      support: full
+
+  - id: blocking.always_blocked
+    category: blocking
+    name: Always-blocked apps
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: Rules engine block list (sent home, Locked screen)
+          notes: Essential apps (launcher, dialer, this app) are never blocked. A rules pause lifts it.
+        - tier: device_owner
+          minSdk: 26
+          api: Rules engine block list (DevicePolicyManager.setPackagesSuspended)
     ios:
       support: full
     windows:

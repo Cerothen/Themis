@@ -11,6 +11,8 @@ enum class BlockReason {
     NO_ACCESS,
     /** The window's time is used up. */
     TIME_UP,
+    /** A parent turned this app off for the child (always blocked). */
+    ALWAYS_BLOCKED,
 }
 
 sealed interface Verdict {
@@ -39,6 +41,9 @@ class Policy(
     val occurrence: Occurrence? = child?.let { ScheduleEvaluator.active(it, now) }
     private val allowed: Set<String> = essential + bundle.alwaysAllowedFor(child)
 
+    /** Always blocked wins over always allowed; essential apps are never blocked. */
+    private val blocked: Set<String> = bundle.alwaysBlockedFor(child) - essential
+
     /** Seconds left in the current window, or null when it has no limit or none applies. */
     val remainingSeconds: Long? = occurrence?.let { TimeAccount.remaining(it, entries) }
 
@@ -64,7 +69,9 @@ class Policy(
     private fun inScope(pkg: String): Boolean = scopePackages?.contains(pkg) ?: true
 
     fun verdict(pkg: String): Verdict {
-        if (pkg in allowed || paused) return Verdict.Allow(counted = false)
+        if (paused) return Verdict.Allow(counted = false)
+        if (pkg in blocked) return Verdict.Block(BlockReason.ALWAYS_BLOCKED)
+        if (pkg in allowed) return Verdict.Allow(counted = false)
         val reason = blockReason
         // A group-scoped limit only restricts the group; other apps run uncounted.
         val timeLimited = reason == BlockReason.TIME_UP || reason == null

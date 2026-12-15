@@ -16,7 +16,7 @@ import { DevicesTable } from '../pages/DevicesTable';
 import { ManualCommands, UsbSetup } from '../pages/UsbSetup';
 import { AddDevice } from '../pages/AddDevice';
 import { ChildrenPage } from '../pages/rules/ChildrenPage';
-import { AlwaysAllowedEveryone, AppGroupsTable } from '../pages/rules/AppGroupsPage';
+import { AlwaysAllowedEveryone, AlwaysBlockedEveryone, AppGroupsTable } from '../pages/rules/AppGroupsPage';
 
 /**
  * The map of every page, tab, card, section and setting in the web UI.
@@ -117,6 +117,13 @@ export const appTree: AppTree = {
               label: 'Always allowed',
               sections: [
                 { id: 'everyone', label: 'For every child', items: [{ kind: 'custom', id: 'always-allowed', component: AlwaysAllowedEveryone }] },
+              ],
+            },
+            {
+              id: 'always-blocked',
+              label: 'Always blocked',
+              sections: [
+                { id: 'everyone', label: 'For every child', items: [{ kind: 'custom', id: 'always-blocked', component: AlwaysBlockedEveryone }] },
               ],
             },
           ],

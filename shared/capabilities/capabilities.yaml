@@ -244,6 +244,25 @@ features:
     macos:
       support: full
 
+  - id: blocking.always_blocked
+    category: blocking
+    name: Always-blocked apps
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: Rules engine block list (sent home, Locked screen)
+          notes: Essential apps (launcher, dialer, this app) are never blocked. A rules pause lifts it.
+        - tier: device_owner
+          minSdk: 26
+          api: Rules engine block list (DevicePolicyManager.setPackagesSuspended)
+    ios:
+      support: full
+    windows:
+      support: full
+    macos:
+      support: full
+
   - id: blocking.lock_now
     category: blocking
     name: Lock the screen now

@@ -20,7 +20,7 @@ function GroupForm({ group, onDone }: { group: AppGroup | 'new' | null; onDone: 
     setChildId(g?.childId ?? '');
   }, [group]);
   if (!group) return null;
-  const initial = group === 'new' ? [] : group.packages ?? [];
+  const initial = group === 'new' ? [] : (group.packages ?? []);
   return (
     <Modal opened onClose={onDone} title={group === 'new' ? 'New app group' : 'Edit app group'} size="lg">
       <Stack>
@@ -55,7 +55,7 @@ export function AppGroupsTable() {
   const { data } = useAppGroups();
   const children = useChildren();
   const [editing, setEditing] = useState<AppGroup | 'new' | null>(null);
-  const childName = (id?: string) => (id ? children.data?.items?.find((c) => c.id === id)?.name ?? '?' : 'Every child');
+  const childName = (id?: string) => (id ? (children.data?.items?.find((c) => c.id === id)?.name ?? '?') : 'Every child');
 
   async function remove(g: AppGroup) {
     if (!confirm(`Delete the group "${g.name}"?`)) return;
@@ -75,7 +75,15 @@ export function AppGroupsTable() {
         rowKey={(g) => g.id}
         empty="No app groups yet."
         columns={[
-          { key: 'name', header: 'Group', render: (g) => <Text size="sm" fw={500}>{g.name}</Text> },
+          {
+            key: 'name',
+            header: 'Group',
+            render: (g) => (
+              <Text size="sm" fw={500}>
+                {g.name}
+              </Text>
+            ),
+          },
           { key: 'for', header: 'For', render: (g) => childName(g.childId) },
           { key: 'apps', header: 'Apps', render: (g) => <Badge variant="light">{g.packages?.length ?? 0}</Badge> },
           {
@@ -121,6 +129,26 @@ export function AlwaysAllowedEveryone() {
     <Stack gap="xs">
       <Text size="sm">Never blocked and never counted, for every child. The launcher, phone and this app are always allowed already.</Text>
       <PackagesEditor initial={initial} onSave={async (packages) => void (await unwrap(api.PUT('/api/v1/always-allowed', { body: { packages } })))} />
+    </Stack>
+  );
+}
+
+/** Apps no child may ever use, whatever the schedule. */
+export function AlwaysBlockedEveryone() {
+  const [initial, setInitial] = useState<string[] | null>(null);
+  useEffect(() => {
+    unwrap(api.GET('/api/v1/always-blocked'))
+      .then((r) => setInitial(r.packages ?? []))
+      .catch(fail);
+  }, []);
+  if (!initial) return null;
+  return (
+    <Stack gap="xs">
+      <Text size="sm">
+        Never allowed, for every child, even inside a window with time left. Wins over always allowed. The launcher, phone and this app can't be
+        blocked.
+      </Text>
+      <PackagesEditor initial={initial} onSave={async (packages) => void (await unwrap(api.PUT('/api/v1/always-blocked', { body: { packages } })))} />
     </Stack>
   );
 }

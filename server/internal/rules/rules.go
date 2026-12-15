@@ -551,7 +551,25 @@ func (s *Service) DeleteGroup(ctx context.Context, id string) error {
 
 // AlwaysAllowed lists packages never blocked for childID ("" = every child, stored as NULL).
 func (s *Service) AlwaysAllowed(ctx context.Context, childID string) ([]string, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT package_name FROM always_allowed WHERE child_id IS ? ORDER BY package_name`, nullable(childID))
+	return s.packageList(ctx, "always_allowed", childID)
+}
+
+func (s *Service) SetAlwaysAllowed(ctx context.Context, childID string, pkgs []string) error {
+	return s.setPackageList(ctx, "always_allowed", childID, pkgs)
+}
+
+// AlwaysBlocked lists packages never allowed for childID ("" = every child, stored as NULL).
+func (s *Service) AlwaysBlocked(ctx context.Context, childID string) ([]string, error) {
+	return s.packageList(ctx, "always_blocked", childID)
+}
+
+func (s *Service) SetAlwaysBlocked(ctx context.Context, childID string, pkgs []string) error {
+	return s.setPackageList(ctx, "always_blocked", childID, pkgs)
+}
+
+// packageList reads one of the package tables (always_allowed, always_blocked); table is a constant.
+func (s *Service) packageList(ctx context.Context, table, childID string) ([]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT package_name FROM `+table+` WHERE child_id IS ? ORDER BY package_name`, nullable(childID))
 	if err != nil {
 		return nil, err
 	}
@@ -567,17 +585,17 @@ func (s *Service) AlwaysAllowed(ctx context.Context, childID string) ([]string, 
 	return out, rows.Err()
 }
 
-func (s *Service) SetAlwaysAllowed(ctx context.Context, childID string, pkgs []string) error {
+func (s *Service) setPackageList(ctx context.Context, table, childID string, pkgs []string) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM always_allowed WHERE child_id IS ?`, nullable(childID)); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE child_id IS ?`, nullable(childID)); err != nil {
 		return err
 	}
 	for _, p := range cleanPackages(pkgs) {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO always_allowed (child_id, package_name) VALUES (?, ?)`, nullable(childID), p); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO `+table+` (child_id, package_name) VALUES (?, ?)`, nullable(childID), p); err != nil {
 			return err
 		}
 	}

@@ -77,6 +77,25 @@ class DomainTest {
     }
 
     @Test
+    fun alwaysBlockedWinsInsideWindows() {
+        val b = bundle.copy(
+            alwaysBlocked = setOf("casino", "launcher"),
+            children = listOf(child.copy(alwaysBlocked = setOf("reader", "chat"))),
+        )
+        val p = Policy(b, "c1", at(14, "17:00"), emptyList(), essential)
+        assertEquals(null, p.blockReason)
+        assertEquals(Verdict.Block(BlockReason.ALWAYS_BLOCKED), p.verdict("chat"))
+        assertEquals(Verdict.Block(BlockReason.ALWAYS_BLOCKED), p.verdict("casino"))
+        // Beats always-allowed, but never blocks an essential app.
+        assertEquals(Verdict.Block(BlockReason.ALWAYS_BLOCKED), p.verdict("reader"))
+        assertEquals(Verdict.Allow(false), p.verdict("launcher"))
+        assertEquals(Verdict.Allow(true), p.verdict("game"))
+        assertEquals(setOf("chat", "casino", "reader"), p.suspendSet(listOf("chat", "casino", "reader", "launcher", "game")))
+        // A pause lifts it like every other rule.
+        assertEquals(Verdict.Allow(false), Policy(b, "c1", at(14, "17:00"), emptyList(), essential, paused = true).verdict("chat"))
+    }
+
+    @Test
     fun outsideWindowsAndNoChild() {
         val p = Policy(bundle, "c1", at(14, "12:00"), emptyList(), essential)
         assertEquals(Verdict.Block(BlockReason.OUTSIDE_WINDOWS), p.verdict("game"))

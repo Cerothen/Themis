@@ -102,6 +102,8 @@ data class ChildRules(
     val name: String = "",
     val schedules: List<Schedule> = emptyList(),
     @SerialName("always_allowed") val alwaysAllowed: Set<String> = emptySet(),
+    /** Apps this child may never use, whatever the schedule. */
+    @SerialName("always_blocked") val alwaysBlocked: Set<String> = emptySet(),
     val earning: EarningConfig? = null,
     /** What the child enters on a shared tablet: `none`, `pin` or `password`. */
     @SerialName("credential_kind") val credentialKind: String = "none",
@@ -117,6 +119,8 @@ data class ChildRules(
 data class RulesBundle(
     val revision: Long,
     @SerialName("always_allowed") val alwaysAllowed: Set<String> = emptySet(),
+    /** Apps no child may ever use. */
+    @SerialName("always_blocked") val alwaysBlocked: Set<String> = emptySet(),
     @SerialName("app_groups") val appGroups: List<AppGroup> = emptyList(),
     val children: List<ChildRules> = emptyList(),
     /** This device's override PIN as [PinHash.encode] output. */
@@ -131,6 +135,9 @@ data class RulesBundle(
 
     /** Packages never blocked and never counted for this child. */
     fun alwaysAllowedFor(child: ChildRules?): Set<String> = alwaysAllowed + (child?.alwaysAllowed ?: emptySet())
+
+    /** Packages never allowed for this child (blocked outright, even inside a window). */
+    fun alwaysBlockedFor(child: ChildRules?): Set<String> = alwaysBlocked + (child?.alwaysBlocked ?: emptySet())
 
     fun toJson(): String = json.encodeToString(serializer(), this)
 
