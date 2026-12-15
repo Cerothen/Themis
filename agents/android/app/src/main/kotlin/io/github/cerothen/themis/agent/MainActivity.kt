@@ -240,13 +240,13 @@ class MainActivity : ComponentActivity() {
             Button(onClick = {
                 // Debug builds only: BuildConfig.DEV_ADMIN_PIN is empty in release.
                 if (BuildConfig.DEV_ADMIN_PIN.isNotEmpty() && pin == BuildConfig.DEV_ADMIN_PIN) {
-                    unlocked = true; message = null; pin = ""; return@Button
+                    unlocked = true; BlockerAccessibilityService.adminGrace(); message = null; pin = ""; return@Button
                 }
                 val g = pinGuard()
                 if (g == null && app.store.rules == null) { unlocked = true; return@Button }
                 if (g == null) { message = "No PIN has reached this device yet. Sync with the server first."; return@Button }
                 when (val r = g.check(pin, SystemClock.elapsedRealtime())) {
-                    PinGuard.Result.Ok -> { unlocked = true; message = null }
+                    PinGuard.Result.Ok -> { unlocked = true; BlockerAccessibilityService.adminGrace(); message = null }
                     is PinGuard.Result.Wrong -> message = "Wrong PIN."
                     is PinGuard.Result.LockedOut -> message = "Too many tries. Wait ${(r.retryInMs + 999) / 1000} s."
                 }

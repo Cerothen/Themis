@@ -6,6 +6,7 @@ import android.os.Build
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import androidx.annotation.RequiresApi
+import io.github.cerothen.themis.domain.SettingsGuard
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.ByteArrayOutputStream
 import kotlin.coroutines.resume
@@ -21,9 +22,12 @@ class BlockerAccessibilityService : AccessibilityService() {
     private val webTracker = io.github.cerothen.themis.domain.WebVisitTracker()
     private var lastBarRead = 0L
 
+    private var lastGuardLook = 0L
+
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
         BROWSER_BARS[pkg]?.let { readAddressBar(pkg, it) }
+        guardSettings(pkg)
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         if (pkg == currentPackage) return
         currentPackage = pkg
@@ -43,6 +47,35 @@ class BlockerAccessibilityService : AccessibilityService() {
         AgentApp.from(this).enforcer.recordWebVisit(url, pkg)
     }
 
+    /** Sends the child back out of a system screen that could switch this app off ([SettingsGuard]). */
+    private fun guardSettings(pkg: String) {
+        val store = AgentApp.from(this).store
+        val open = System.currentTimeMillis().let { it < store.pausedUntil || it < graceUntil }
+        if (!SettingsGuard.watches(pkg, open, store.rules != null)) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastGuardLook < SettingsGuard.THROTTLE_MS) return
+        lastGuardLook = now
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != pkg) return
+        val name = applicationInfo.loadLabel(packageManager).toString()
+        if (!SettingsGuard.showsAgent(texts(root), name)) return
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        android.widget.Toast.makeText(this, "Ask a parent to change this setting.", android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    /** Every text and description on screen, depth first, at most 400 nodes. */
+    private fun texts(root: android.view.accessibility.AccessibilityNodeInfo): Sequence<CharSequence?> = sequence {
+        val stack = ArrayDeque(listOf(root))
+        var seen = 0
+        while (stack.isNotEmpty() && seen++ < 400) {
+            val n = stack.removeLast()
+            yield(n.text)
+            yield(n.contentDescription)
+            for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let { stack.addLast(it) }
+        }
+    }
+
     override fun onInterrupt() {}
 
     override fun onDestroy() { instance = null; currentPackage = null; super.onDestroy() }
@@ -58,6 +91,10 @@ class BlockerAccessibilityService : AccessibilityService() {
             "com.sec.android.app.sbrowser" to listOf("location_bar_edit_text"),
         )
         @Volatile private var instance: BlockerAccessibilityService? = null
+        @Volatile private var graceUntil = 0L
+
+        /** Lets a guardian who entered the override PIN into the guarded settings for 10 minutes. */
+        fun adminGrace() { graceUntil = System.currentTimeMillis() + 10 * 60_000L }
         @Volatile var currentPackage: String? = null
             private set
 

@@ -44,7 +44,7 @@ When a flexible window with `allow_bank` ends and the child's config is bankable
 
 - The device caches the full rules bundle and the next 7 days of windows, plus pool balances.
 - Events queue locally (Room) and upload in order on reconnect. The server ignores duplicates by (device_id, device_seq).
-- Check-in at least every 20 minutes with the screen off and every 5 minutes with the screen on. Missed check-ins beyond a threshold raise a tamper alert in the console.
+- Check-in at least every 20 minutes with the screen off and every 5 minutes with the screen on. Missed check-ins beyond `alerts.silentMinutes` (default 60) raise a "gone quiet" alert to admins (see server-config.md).
 
 ## Shared devices
 
@@ -52,6 +52,10 @@ When a flexible window with `allow_bank` ends and the child's config is bankable
 
 - `default_child`: the device always runs as that child.
 - `ask`: at unlock the device shows the children assigned to it; the child taps their name and enters a PIN or password if their credential kind requires one (`none` is allowed). The bundle carries each child's `credential_kind` and `credential_hash` (PBKDF2, same format as the override PIN) so the check works offline. The choice is forgotten at screen off; until a child is chosen, counted apps are blocked (`NO_CHILD`). Device Owner tablets open the picker directly; other tiers also get a full-screen notification, since Android may block background activity starts.
+
+## Settings guard
+
+Below Device Owner the child could open Settings and switch the accessibility service off, deactivate device admin, force-stop or uninstall the app. On every tier with accessibility, the service watches Settings, the package installer and accessibility apps: when such a screen shows the app's name it goes Back and Home and tells the child to ask a parent. It is lifted while rules are paused and for 10 minutes after the override PIN is entered in the app, so a guardian can still change those settings. Turning the guard's own service off is exactly what it prevents, so a parent who wants it off pauses first.
 
 ## Override PIN
 

@@ -783,6 +783,25 @@ features:
       support: full
       notes: launchd daemon runs as root; standard accounts cannot remove it
 
+  - id: integrity.settings_guard
+    category: integrity
+    name: Keep the child out of settings that switch Themis off
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: AccessibilityService sends Back and Home when Settings, the package installer or an accessibility screen shows the app's name
+          notes: Covers the accessibility toggle, device admin, app info (force stop, clear data, uninstall) and the uninstall prompt. Lifted while rules are paused and for 10 minutes after the override PIN is entered on the tablet. Screen layouts vary by manufacturer.
+    verify: true
+    ios:
+      support: none
+      notes: Screen Time passcode protects the settings instead.
+    windows:
+      support: full
+      notes: Standard accounts cannot stop the SYSTEM service.
+    macos:
+      support: full
+
   - id: integrity.tamper_alerts
     category: integrity
     name: Tamper alerts

@@ -176,6 +176,17 @@ class DomainTest {
     }
 
     @Test
+    fun settingsGuard() {
+        assertEquals(true, SettingsGuard.watches("com.android.settings", paused = false, hasRules = true))
+        assertEquals(false, SettingsGuard.watches("com.android.settings", paused = true, hasRules = true))
+        assertEquals(false, SettingsGuard.watches("com.example.game", paused = false, hasRules = true))
+        assertEquals(true, SettingsGuard.showsAgent(sequenceOf("Downloaded apps", "Themis", null), "Themis"))
+        assertEquals(true, SettingsGuard.showsAgent(sequenceOf("Uninstall Themis?"), "themis"))
+        assertEquals(false, SettingsGuard.showsAgent(sequenceOf("Themistocles"), "Themis"))
+        assertEquals(false, SettingsGuard.showsAgent(sequenceOf("Anything"), ""))
+    }
+
+    @Test
     fun choreDays() {
         val weekend = Chore("c", "Bed", 150, listOf(6, 7))
         assertEquals(true, weekend.dueOn(java.time.DayOfWeek.SUNDAY))
