@@ -282,7 +282,7 @@ class EarningActivity : ComponentActivity() {
         if (feedback != null) return
         if (lab != null) {
             val ok = q.check(input)
-            feedback = if (ok) true to "Right! (game lab: no time earned)" else false to "Not quite. The answer is ${q.answer}."
+            feedback = if (ok) true to "Right! (game lab: no time earned)" else false to if (q.answer == "solved") "Not this time." else "Not quite. The answer is ${q.answer}."
             return
         }
         val cfg = refresh() ?: return
@@ -299,6 +299,7 @@ class EarningActivity : ComponentActivity() {
         feedback = when {
             !correct && q.mirror != null -> false to "Not this time. Each lit square should be the same distance from the mirror as its partner."
             !correct && q.bot != null -> false to "Not this time. One way: ${io.github.cerothen.themis.domain.questions.BotRouterTemplate.text(q.bot!!.solution)}"
+            !correct && q.answer == "solved" -> false to "Not this time."
             !correct -> false to "Not quite. The answer is ${q.answer}."
             leftScreen -> true to "Right, but you left the screen, so this one doesn't count."
             credit == 0L && retries >= 2 -> true to "Right! Retried more than once, so no time this round."
@@ -395,6 +396,10 @@ class EarningActivity : ComponentActivity() {
                     q.sentence != null -> "Switch the tracks to build the sentence!"
                     q.lab != null -> io.github.cerothen.themis.domain.questions.Questions.labText(q.lab!!)
                     q.trace != null -> q.prompt
+                    q.bars != null -> q.bars!!.text()
+                    q.foodChain != null -> "Build the ${q.foodChain!!.habitat} food chain!"
+                    q.circuit != null -> q.prompt + "!"
+                    q.tangram != null -> q.prompt + "!"
                     q.market != null -> q.market!!.let { if (it.price > 0) "Give ${io.github.cerothen.themis.domain.questions.MarketPuzzle.cents(it.target)} change" else it.text }
                     else -> null
                 }
@@ -427,6 +432,10 @@ class EarningActivity : ComponentActivity() {
                         q.sentence != null -> SentenceGame(q) { answer(it) }
                         q.lab != null -> LabGame(q) { answer(it) }
                         q.trace != null -> TraceGame(q) { answer(it) }
+                        q.bars != null -> DataBarsGame(q) { answer(it) }
+                        q.foodChain != null -> FoodChainGame(q) { answer(it) }
+                        q.circuit != null -> CircuitGame(q) { answer(it) }
+                        q.tangram != null -> TangramGame(q) { answer(it) }
                         q.pairs.isNotEmpty() -> MatchingGame(q) { answer(it) }
                         else -> Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                             q.figure?.let { FigureView(it) }

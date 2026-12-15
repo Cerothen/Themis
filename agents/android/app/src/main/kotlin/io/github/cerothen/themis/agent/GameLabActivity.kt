@@ -44,6 +44,7 @@ object GameNames {
         Questions.WORD_FORGE to "Word Forge", Questions.ROTATION to "Matrix Lock", Questions.MAP_GRID to "Map Pin", Questions.CANNON to "Cannon & Hoop",
         Questions.POTION to "Potion & Beaker", Questions.TIMING to "Traffic Timing", Questions.LOGIC to "Seal & Lion Podiums", Questions.BOLTS to "Scaffold Bolts",
         Questions.SENTENCES to "Sentence Track Switcher", Questions.LAB to "Habitat & Force Lab", Questions.TRACING to "Glyph & Cursive Tracer",
+        Questions.DATA_BARS to "Data Bars", Questions.FOOD_CHAIN to "Food Chain", Questions.CIRCUIT to "Circuit Builder", Questions.TANGRAM to "Tangram",
     )
 
     fun of(type: String) = names[type] ?: type

@@ -9,11 +9,11 @@ import (
 )
 
 // QuestionTypes are the generators the device has (agents/android/domain questions).
-var QuestionTypes = []string{"arithmetic", "missing_number", "patterns", "fractions", "word_problems", "spelling", "measurement", "shapes", "matching", "word_search", "balance", "coding", "money", "symmetry", "word_forge", "rotation", "map_grid", "cannon", "potion", "timing", "logic", "bolts", "sentences", "lab", "tracing"}
+var QuestionTypes = []string{"arithmetic", "missing_number", "patterns", "fractions", "word_problems", "spelling", "measurement", "shapes", "matching", "word_search", "balance", "coding", "money", "symmetry", "word_forge", "rotation", "map_grid", "cannon", "potion", "timing", "logic", "bolts", "sentences", "lab", "tracing", "data_bars", "food_chain", "circuit", "tangram"}
 
 // QuestionWeight is how often one question type comes up relative to the others.
 type QuestionWeight struct {
-	Type   string `json:"type" enum:"arithmetic,missing_number,patterns,fractions,word_problems,spelling,measurement,shapes,matching,word_search,balance,coding,money,symmetry,word_forge,rotation,map_grid,cannon,potion,timing,logic,bolts,sentences,lab,tracing"`
+	Type   string `json:"type" enum:"arithmetic,missing_number,patterns,fractions,word_problems,spelling,measurement,shapes,matching,word_search,balance,coding,money,symmetry,word_forge,rotation,map_grid,cannon,potion,timing,logic,bolts,sentences,lab,tracing,data_bars,food_chain,circuit,tangram"`
 	Weight int    `json:"weight" minimum:"1" maximum:"100"`
 }
 

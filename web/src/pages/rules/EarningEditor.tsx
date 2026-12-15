@@ -93,6 +93,26 @@ export const TYPES: { type: QType; label: string; hint: string }[] = [
     label: 'Glyph & Cursive Tracer (handwriting)',
     hint: 'Trace lines in JK, capitals in SK, print in 1, cursive letters in 2, cursive words from 3',
   },
+  {
+    type: 'data_bars',
+    label: 'Data Bars (graphs)',
+    hint: 'Drag bar heights to match a table: pictures in JK and SK, counting by 2s in 3, 5s in 4, 10s in 5; set a bar for a given mean from 5 and median in 7 and 8',
+  },
+  {
+    type: 'food_chain',
+    label: 'Food Chain (science)',
+    hint: 'Put living things in order from plant to top eater: 2 links in JK and SK, 3 in 1 to 3, 4 in 4 and 5, 5 with producer and consumer names from 6; decoys from other habitats',
+  },
+  {
+    type: 'circuit',
+    label: 'Circuit Builder (science)',
+    hint: 'Turn wire tiles to close the loop from battery to bulb: 3x3 in JK and SK, 4x4 in 1 and 2, 5x5 with spare wires in 3 to 5, 6x6 with two bulbs from 6',
+  },
+  {
+    type: 'tangram',
+    label: 'Tangram (spatial)',
+    hint: 'Drag and turn pieces to fill a shape: 2 pieces in JK, 3 in SK, 4 with outlines in 1 and 2, 5 in 3 and 4, all 7 from 5',
+  },
 ];
 
 /** How a child earns minutes by answering questions in flexible windows that allow earning. */

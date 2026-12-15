@@ -32,6 +32,10 @@ const TYPE_LABELS: Record<string, string> = {
   sentences: 'Sentence Track Switcher',
   lab: 'Habitat & Force Lab',
   tracing: 'Glyph & Cursive Tracer',
+  data_bars: 'Data Bars',
+  food_chain: 'Food Chain',
+  circuit: 'Circuit Builder',
+  tangram: 'Tangram',
 };
 const label = (t: string) => TYPE_LABELS[t] ?? t;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);

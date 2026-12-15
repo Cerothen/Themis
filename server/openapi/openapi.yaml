@@ -3227,6 +3227,10 @@ components:
             - sentences
             - lab
             - tracing
+            - data_bars
+            - food_chain
+            - circuit
+            - tangram
           type: string
         weight:
           format: int64

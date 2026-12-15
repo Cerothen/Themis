@@ -64,6 +64,10 @@ data class Question(
     val sentence: SentencePuzzle? = null,
     val lab: LabPuzzle? = null,
     val trace: TracePuzzle? = null,
+    val bars: DataBarsPuzzle? = null,
+    val foodChain: FoodChainPuzzle? = null,
+    val circuit: CircuitPuzzle? = null,
+    val tangram: TangramPuzzle? = null,
     /** What the speaker button reads; null means the title or prompt. */
     val tts: TtsPrompt? = null,
     /** Shapes and measurement: a figure to draw above the answer, or null. */
@@ -116,9 +120,14 @@ object Questions {
     const val SENTENCES = "sentences"
     const val LAB = "lab"
     const val TRACING = "tracing"
+    const val DATA_BARS = "data_bars"
+    const val FOOD_CHAIN = "food_chain"
+    const val CIRCUIT = "circuit"
+    const val TANGRAM = "tangram"
     val TYPES = listOf(
         ARITHMETIC, MISSING_NUMBER, PATTERNS, FRACTIONS, WORD_PROBLEMS, SPELLING, MEASUREMENT, SHAPES, MATCHING, WORD_SEARCH, BALANCE, CODING, MONEY, SYMMETRY,
         WORD_FORGE, ROTATION, MAP_GRID, CANNON, POTION, TIMING, LOGIC, BOLTS, SENTENCES, LAB, TRACING,
+        DATA_BARS, FOOD_CHAIN, CIRCUIT, TANGRAM,
     )
 
     val grades: Map<String, GradeBand> by lazy {
@@ -214,6 +223,25 @@ object Questions {
             val t = TracerTemplate.generate(grade, r)
             val what = if (Grade.of(grade) == Grade.JK) "Trace the ${t.text} line" else "Trace ${if (t.cursive) "in cursive" else ""} ${t.text}".replace("  ", " ")
             return Question(type, grade, seed, what, "solved", emptyList(), trace = t, tts = TtsPrompt(what))
+        }
+        if (type == DATA_BARS) {
+            val b = DataBarsTemplate.generate(grade, r)
+            val answer = b.labels.indices.joinToString(", ") { "${b.labels[it]} ${b.target[it]}" }
+            return Question(type, grade, seed, b.text(), answer, emptyList(), bars = b, tts = TtsPrompt(b.text()))
+        }
+        if (type == FOOD_CHAIN) {
+            val f = FoodChainTemplate.generate(grade, r)
+            return Question(type, grade, seed, f.text(), f.chain.joinToString(" → ") { it.name }, emptyList(), foodChain = f, tts = TtsPrompt(f.text()))
+        }
+        if (type == CIRCUIT) {
+            val c = CircuitTemplate.generate(grade, r)
+            val what = if (c.bulbs.size > 1) "Turn the wires so both bulbs light up" else "Turn the wires so the bulb lights up"
+            return Question(type, grade, seed, what, "solved", emptyList(), circuit = c, tts = TtsPrompt(what))
+        }
+        if (type == TANGRAM) {
+            val t = TangramTemplate.generate(grade, r)
+            val what = "Fill the shape with all ${t.pieces.size} pieces"
+            return Question(type, grade, seed, what, "solved", emptyList(), tangram = t, tts = TtsPrompt(what))
         }
         if (type == MONEY) {
             val m = MarketTemplate.generate(grade, r)

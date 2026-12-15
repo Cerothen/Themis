@@ -3304,7 +3304,7 @@ export interface components {
         };
         QuestionWeight: {
             /** @enum {string} */
-            type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems" | "spelling" | "measurement" | "shapes" | "matching" | "word_search" | "balance" | "coding" | "money" | "symmetry" | "word_forge" | "rotation" | "map_grid" | "cannon" | "potion" | "timing" | "logic" | "bolts" | "sentences" | "lab" | "tracing";
+            type: "arithmetic" | "missing_number" | "patterns" | "fractions" | "word_problems" | "spelling" | "measurement" | "shapes" | "matching" | "word_search" | "balance" | "coding" | "money" | "symmetry" | "word_forge" | "rotation" | "map_grid" | "cannon" | "potion" | "timing" | "logic" | "bolts" | "sentences" | "lab" | "tracing" | "data_bars" | "food_chain" | "circuit" | "tangram";
             /** Format: int64 */
             weight: number;
         };
