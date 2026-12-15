@@ -325,21 +325,18 @@ class AgentService : Service() {
                     is Updater.Outcome.Refused -> false to o.message
                     else -> { extra = buildJsonObject { put("message", o.message) }; true to null }
                 }
-                "start_live_share" -> {
-                    val why = BlockerAccessibilityService.captureUnavailable()
-                    if (why != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) false to (why ?: "Screen sharing needs Android 11 or newer")
-                    else { startLive(); true to null }
-                }
+                "start_live_share" -> { startLive(); true to null }
                 "stop_live_share" -> { live?.cancel(); true to null }
                 "screenshot" -> {
-                    val why = BlockerAccessibilityService.captureUnavailable()
-                    if (why != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) false to (why ?: "Screenshots need Android 11 or newer") else {
-                        val jpeg = BlockerAccessibilityService.capture()
-                        tellChild("Your screen was captured", "A parent asked for a screenshot of this tablet.")
-                        val id = app.client.uploadScreenshot(cmd.id, jpeg)
-                        extra = buildJsonObject { put("screenshotId", id) }
-                        true to null
+                    val jpeg = try {
+                        ScreenCapture.frame(this)
+                    } finally {
+                        if (live?.isActive != true) ScreenCapture.done(this)
                     }
+                    tellChild("Your screen was captured", "A parent asked for a screenshot of this tablet.")
+                    val id = app.client.uploadScreenshot(cmd.id, jpeg)
+                    extra = buildJsonObject { put("screenshotId", id) }
+                    true to null
                 }
                 else -> false to "not supported by this app version yet"
             }
@@ -420,7 +417,6 @@ class AgentService : Service() {
      * Sends about one frame a second until the server says nobody is watching, a stop command
      * arrives, or [LIVE_MAX_MS] passes. The child sees an ongoing notice the whole time.
      */
-    @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
     private fun startLive() {
         if (live?.isActive == true) return
         val nm = getSystemService(NotificationManager::class.java)
@@ -437,16 +433,18 @@ class AgentService : Service() {
         live = scope.launch {
             val until = SystemClock.elapsedRealtime() + LIVE_MAX_MS
             try {
-                while (SystemClock.elapsedRealtime() < until && BlockerAccessibilityService.captureUnavailable() == null) {
+                var failures = 0
+                while (SystemClock.elapsedRealtime() < until && failures < 3) {
                     val started = SystemClock.elapsedRealtime()
                     val keep = runCatching {
-                        app.client.sendLiveFrame(BlockerAccessibilityService.capture(maxSide = 1024, quality = 50))
-                    }.getOrElse { e -> Log.w(TAG, "live frame failed", e); true }
+                        app.client.sendLiveFrame(ScreenCapture.frame(this@AgentService, maxSide = 1024, quality = 50)).also { failures = 0 }
+                    }.getOrElse { e -> Log.w(TAG, "live frame failed", e); failures++; true }
                     if (!keep) break
                     delay((1000 - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(350))
                 }
             } finally {
                 nm.cancel(LIVE_ID)
+                ScreenCapture.done(this@AgentService)
                 withContext(NonCancellable) { runCatching { app.client.stopLive() } }
             }
         }

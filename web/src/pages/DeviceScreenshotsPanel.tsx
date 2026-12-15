@@ -102,7 +102,7 @@ export function DeviceScreenshotsPanel({ deviceId }: { deviceId: string | null }
         )}
         {shots.data && items.length === 0 && !pending && (
           <Text size="sm" c="dimmed">
-            No screenshots yet. Screenshots need Android 11 or newer with the accessibility service on.
+            No screenshots yet. On Android 11 and newer with the accessibility service on, screenshots are silent; otherwise the tablet may ask the child to allow screen capture.
           </Text>
         )}
         {items.length > 1 && (

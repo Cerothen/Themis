@@ -319,9 +319,13 @@ features:
   # --------------------------------------------------------------- screen
   - id: screen.snapshot
     category: screen
-    name: On-demand screenshot (no prompt)
+    name: On-demand screenshot
     android:
       mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: MediaProjection (fallback)
+          notes: Asks the child each time unless setup ran `appops set <package> PROJECT_MEDIA allow`. Shows a cast icon while capturing.
         - tier: accessibility
           minSdk: 30
           api: AccessibilityService.takeScreenshot
@@ -343,8 +347,8 @@ features:
       mechanisms:
         - tier: notify
           minSdk: 26
-          api: MediaProjection
-          notes: Consent prompt on the tablet for each session on every version and tier, Device Owner included.
+          api: MediaProjection (fallback below Android 11 or with accessibility off)
+          notes: Consent prompt on the tablet for each session, Device Owner included, unless setup ran `appops set <package> PROJECT_MEDIA allow`.
         - tier: accessibility
           minSdk: 30
           api: Repeated AccessibilityService.takeScreenshot

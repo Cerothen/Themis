@@ -70,3 +70,7 @@ Android refuses to uninstall an active device admin, and a plain app needs the u
 ## Screen lock PIN or password
 
 Device Owner only (`device.screen_lock_password`). The app registers a random reset token with `setResetPasswordToken` as soon as it is Device Owner (at start and every check-in) and keeps it in its private storage. An admin's `set_lock_password` command (`{"password": "..."}`; empty removes the lock) calls `resetPasswordWithToken`. When the tablet already had a screen lock before the token was registered, Android activates the token only after the next unlock with that lock, so the first attempt can fail with that reason. Patterns can be replaced or removed, not set. The server never shows the password back and replaces it with `{"remove": bool}` once the tablet answers.
+
+## Screen capture below Android 11
+
+Screenshots and live view use the accessibility service's `takeScreenshot` on Android 11+. Otherwise (Android 9 and 10, or accessibility off) the app falls back to MediaProjection (`ScreenProjection`): a transparent activity asks for the projection (a notification offers the same if Android refuses to open it from the background), a `mediaProjection` foreground service mirrors the screen into an `ImageReader`, and capture stops after each screenshot or live session. Android asks the child each time unless setup ran the optional guide command `appops set <package> PROJECT_MEDIA allow` (ADB only; Device Owner can't grant it).
