@@ -1,0 +1,118 @@
+import { Button, Checkbox, Group, NumberInput, Slider, Stack, Switch, Table, Text } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { useEffect, useState } from 'react';
+import { api, unwrap, type Schemas } from '../../api/client';
+import { fail } from './shared';
+
+type Earning = Schemas['Earning'];
+type QType = Schemas['QuestionWeight']['type'];
+
+const TYPES: { type: QType; label: string; hint: string }[] = [
+  { type: 'arithmetic', label: 'Arithmetic', hint: 'Add, subtract, multiply, divide' },
+  { type: 'missing_number', label: 'Missing numbers', hint: '? + 4 = 9, then equations from grade 5' },
+  { type: 'patterns', label: 'Number patterns', hint: '3, 7, 11, ?' },
+  { type: 'fractions', label: 'Compare', hint: 'Bigger or smaller: whole numbers, then fractions from grade 2' },
+  { type: 'word_problems', label: 'Word problems', hint: 'Short stories with numbers' },
+];
+
+/** How a child earns minutes by answering questions in flexible windows that allow earning. */
+export function EarningEditor({ childId, grade }: { childId: string; grade?: string }) {
+  const [e, setE] = useState<Earning | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    setE(null);
+    unwrap(api.GET('/api/v1/children/{id}/earning', { params: { path: { id: childId } } }))
+      .then(setE)
+      .catch(fail);
+  }, [childId]);
+  if (!e) return null;
+
+  const set = (patch: Partial<Earning>) => setE({ ...e, ...patch });
+  const weight = (t: QType) => (e.questionTypes ?? []).find((q) => q.type === t)?.weight ?? 0;
+  const setWeight = (t: QType, w: number) =>
+    set({ questionTypes: [...(e.questionTypes ?? []).filter((q) => q.type !== t), ...(w > 0 ? [{ type: t, weight: w }] : [])] });
+
+  async function save() {
+    setSaving(true);
+    try {
+      const { $schema: _, ...body } = e!;
+      setE(await unwrap(api.PUT('/api/v1/children/{id}/earning', { params: { path: { id: childId } }, body })));
+      notifications.show({ color: 'green', message: 'Earning settings saved. Tablets pick them up right away.' });
+    } catch (err) {
+      fail(err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Stack>
+      <Text size="sm">
+        In a flexible window with earning turned on, the child can open "Earn time" on the tablet and answer questions. Questions match the
+        child's grade{grade ? ` (${grade})` : ''}, which you set in Edit.
+      </Text>
+      <Group grow align="flex-start">
+        <NumberInput label="Minutes per correct answer" min={1} max={60} value={e.minutesPerCorrect} onChange={(v) => set({ minutesPerCorrect: Number(v) || 1 })} />
+        <NumberInput
+          label="Most minutes per window"
+          min={1}
+          max={600}
+          value={e.maxMinutesPerBlock}
+          onChange={(v) => set({ maxMinutesPerBlock: Number(v) || 1 })}
+        />
+      </Group>
+      <Group grow align="flex-start">
+        <NumberInput label="Skips allowed" min={0} max={50} value={e.skipsPerWindow} onChange={(v) => set({ skipsPerWindow: Number(v) || 0 })} />
+        <NumberInput
+          label="…per this many minutes"
+          min={1}
+          max={1440}
+          value={e.skipWindowMinutes}
+          onChange={(v) => set({ skipWindowMinutes: Number(v) || 1 })}
+        />
+        <NumberInput
+          label="Seconds before an answer counts"
+          description="Stops tapping through"
+          min={0}
+          max={120}
+          value={e.minSecondsPerQuestion}
+          onChange={(v) => set({ minSecondsPerQuestion: Number(v) || 0 })}
+        />
+      </Group>
+      <Switch
+        label="Save unused earned minutes for later"
+        description="Only in windows that allow the bank"
+        checked={e.bankable}
+        onChange={(ev) => set({ bankable: ev.currentTarget.checked })}
+      />
+      <Text fw={500} size="sm">
+        Question mix
+      </Text>
+      <Table verticalSpacing={6}>
+        <Table.Tbody>
+          {TYPES.map((t) => (
+            <Table.Tr key={t.type}>
+              <Table.Td w={36}>
+                <Checkbox checked={weight(t.type) > 0} onChange={(ev) => setWeight(t.type, ev.currentTarget.checked ? 1 : 0)} aria-label={t.label} />
+              </Table.Td>
+              <Table.Td>
+                <Text size="sm">{t.label}</Text>
+                <Text size="xs" c="dimmed">
+                  {t.hint}
+                </Text>
+              </Table.Td>
+              <Table.Td w={180}>
+                {weight(t.type) > 0 && (
+                  <Slider min={1} max={5} step={1} value={Math.min(weight(t.type), 5)} onChange={(v) => setWeight(t.type, v)} label={(v) => `×${v}`} aria-label={`${t.label} weight`} />
+                )}
+              </Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+      <Button onClick={save} loading={saving} disabled={!e.questionTypes?.length} w="fit-content">
+        Save
+      </Button>
+    </Stack>
+  );
+}

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api, unwrap, type Schemas } from '../../api/client';
 import { useChildren } from '../../api/hooks';
 import { KtTable } from '../../kit';
+import { EarningEditor } from './EarningEditor';
 import { ScheduleEditor } from './ScheduleEditor';
 import { fail, PackagesEditor } from './shared';
 
@@ -101,7 +102,11 @@ function ChildRules({ child }: { child: Child }) {
       <Tabs.List mb="md">
         <Tabs.Tab value="schedules">Schedules</Tabs.Tab>
         <Tabs.Tab value="allowed">Always allowed</Tabs.Tab>
+        <Tabs.Tab value="earning">Earning</Tabs.Tab>
       </Tabs.List>
+      <Tabs.Panel value="earning">
+        <EarningEditor childId={child.id} grade={child.grade} />
+      </Tabs.Panel>
       <Tabs.Panel value="schedules">
         <ScheduleEditor childId={child.id} />
       </Tabs.Panel>

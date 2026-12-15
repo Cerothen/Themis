@@ -43,3 +43,13 @@ Grade bands follow the strands of the Ontario Mathematics curriculum (2020) and 
 - No credit if the app left the foreground mid-question.
 - Repeated wrong guesses on the same question earn nothing.
 - Adaptive difficulty: accuracy by strand nudges the mix toward weak areas, within the chosen grade.
+
+## Built so far (2026-12-15)
+
+- Types on the tablet: `arithmetic`, `missing_number`, `patterns`, `fractions` (compare; whole numbers before grade 2) and `word_problems`, generated in `agents/android/domain/.../questions/Questions.kt` from the ranges in `questions/grades.json`. Spelling, measurement, shapes, matching and word search come later.
+- JK to grade 1 tap one of four answers; grade 2 and up type the number on a keypad. Comparisons always tap `<`, `=` or `>`.
+- One try per question: a wrong answer shows the right one and earns nothing. Answers faster than `minSecondsPerQuestion` (default 3 s) or after leaving the screen earn nothing.
+- Skips are counted on the tablet over the last `skipWindowMinutes`.
+- Credits are `earned` ledger entries on the current window, capped by `maxMinutesPerBlock`.
+- The child opens the earning screen from "Earn time" on the managed-device notification or "Earn more time" in the app, shown only in a flexible window with earning on.
+- Parents set it per child in Children › Schedules › Earning (`GET/PUT /children/{id}/earning`). Attempts are not uploaded yet, so the console can't replay questions or report on learning.
