@@ -252,7 +252,18 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                 addJavascriptInterface(bridge, "__themisNative")
                 controller.view = this
                 DebugLog.i(TAG, "loading ${pkg.gameId} ${pkg.version} from ${dir.path} (WebView ${androidx.webkit.WebViewCompat.getCurrentWebViewPackage(ctx)?.versionName})")
-                loadUrl("$ORIGIN${prefix}index.html")
+                // Load only once the view has a size: a page loaded into an unlaid-out WebView keeps
+                // 100vh at 0, so games built on it lay out with no height.
+                val url = "$ORIGIN${prefix}index.html"
+                if (width > 0 && height > 0) loadUrl(url)
+                else addOnLayoutChangeListener(object : android.view.View.OnLayoutChangeListener {
+                    override fun onLayoutChange(v: android.view.View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+                        if (r - l <= 0 || b - t <= 0) return
+                        v.removeOnLayoutChangeListener(this)
+                        DebugLog.i(TAG, "laid out ${r - l}x${b - t} px, loading")
+                        (v as WebView).loadUrl(url)
+                    }
+                })
             }
         },
         onRelease = {

@@ -105,7 +105,15 @@
   // The page size, for the host's debug log: a game laid out at a tiny size draws nothing.
   var sizes = 0;
   function size(why) {
-    out({ type: 'host', event: why, width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1 });
+    var vh = -1;
+    try {
+      var d = document.createElement('div');
+      d.style.cssText = 'position:absolute;visibility:hidden;top:0;height:100vh;width:1px';
+      document.documentElement.appendChild(d);
+      vh = d.getBoundingClientRect().height;
+      d.remove();
+    } catch (e) {}
+    out({ type: 'host', event: why, width: window.innerWidth, height: window.innerHeight, vh: vh, dpr: window.devicePixelRatio || 1 });
   }
   window.addEventListener('resize', function () { if (++sizes <= 5) size('resize'); });
   window.__themisHost = { send: send, start: start };
