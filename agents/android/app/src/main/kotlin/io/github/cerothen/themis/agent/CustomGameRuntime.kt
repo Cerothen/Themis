@@ -171,6 +171,9 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                 .addPathHandler(prefix, WebViewAssetLoader.InternalStoragePathHandler(ctx, dir)).build()
             val hostJs by lazy { ctx.assets.open("host.js").use { it.readBytes() } }
             WebView(ctx).apply {
+                // Compose gives an AndroidView WRAP_CONTENT layout params, and a WebView sized that way
+                // reports 100vh as 0 (its height would depend on its content). MATCH_PARENT fixes vh.
+                layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                 settings.apply {
                     javaScriptEnabled = true
                     allowFileAccess = false
