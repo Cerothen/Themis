@@ -49,12 +49,19 @@ import java.util.TimeZone
 /**
  * The always-running agent: shows the permanent managed-device notice, enforces the policy on a
  * tick and on every app switch, checks in (every 5 min with the screen on, 20 min with it off)
- * and keeps a WebSocket open for commands. There is no push service; the socket and the
- * check-ins are the only ways the server reaches the device.
+ * and keeps a WebSocket open for commands while the screen is on. To save battery the socket
+ * closes [SOCKET_LINGER_MS] after the screen goes off (not during a live session); then the
+ * server reaches the device through a wake-up push (UnifiedPush or FCM), if set up, or at the
+ * next check-in. A wake-up reopens the socket for [SOCKET_LINGER_MS].
  */
 class AgentService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val wake = Channel<Unit>(Channel.CONFLATED)
+    private val socketWake = Channel<Unit>(Channel.CONFLATED)
+    /** Keep the socket open until this time (elapsedRealtime) even with the screen off. */
+    @Volatile private var socketUntil = 0L
+    private fun keepSocket() { socketUntil = SystemClock.elapsedRealtime() + SOCKET_LINGER_MS; socketWake.trySend(Unit) }
+    private val socketWanted get() = screenOn || live?.isActive == true || SystemClock.elapsedRealtime() < socketUntil
     private val app get() = AgentApp.from(this)
     private val meter = UsageMeter()
     private var lastRemaining: Long? = null
@@ -91,7 +98,7 @@ class AgentService : Service() {
     private val location by lazy { LocationReporter(this, scope, app.client) }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_CHECKIN) nextCheckinAt = 0
+        if (intent?.action == ACTION_CHECKIN) { nextCheckinAt = 0; keepSocket() }
         wake.trySend(Unit)
         return START_STICKY
     }
@@ -100,7 +107,8 @@ class AgentService : Service() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             // The child may have used another device meanwhile: fetch their shared time first.
-            if (intent.action == Intent.ACTION_SCREEN_ON || intent.action == Intent.ACTION_USER_PRESENT) { sharedDue = true; wake.trySend(Unit) }
+            if (intent.action == Intent.ACTION_SCREEN_ON || intent.action == Intent.ACTION_USER_PRESENT) { sharedDue = true; wake.trySend(Unit); socketWake.trySend(Unit) }
+            if (intent.action == Intent.ACTION_SCREEN_OFF) keepSocket()
             val e = app.enforcer
             if (!e.asksForChild) return
             when (intent.action) {
@@ -127,12 +135,21 @@ class AgentService : Service() {
                 if (sharedDue) { sharedDue = false; runCatching { syncShared() }.onFailure { Log.w(TAG, "shared time", it) } }
                 quickUpload()
             }
-            // Tick often while the screen is on so countdowns and blocks are prompt.
-            withTimeoutOrNull(if (screenOn) 15_000L else 60_000L) { wake.receive() }
+            // Battery: a lingering socket closes once it is no longer wanted.
+            if (socket != null && !socketWanted) { socket?.close(1000, "screen off"); DebugLog.i(TAG, "socket closed to save battery") }
+            // Tick often while the screen is on so countdowns and blocks are prompt. With it off
+            // nothing counts down, so wake only for the next check-in or a lingering socket.
+            val wait = when {
+                screenOn -> 15_000L
+                socket != null -> 60_000L
+                else -> (nextCheckinAt - SystemClock.elapsedRealtime()).coerceIn(15_000L, 5 * 60_000L)
+            }
+            withTimeoutOrNull(wait) { wake.receive() }
         }
     }
 
     private var lastTier: Tier? = null
+    private var lastNoticeKey: String? = null
 
     private fun tick() {
         val e = app.enforcer
@@ -156,7 +173,10 @@ class AgentService : Service() {
         val remaining = policy?.remainingSeconds
         Policy.warningsCrossed(lastRemaining, remaining).forEach(::warn)
         lastRemaining = remaining
-        getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, notice(policy))
+        // Re-post the permanent notice only when its text changes.
+        val n = notice(policy)
+        val key = "${n.extras.getCharSequence(Notification.EXTRA_TITLE)}|${n.extras.getCharSequence(Notification.EXTRA_TEXT)}"
+        if (key != lastNoticeKey) { lastNoticeKey = key; getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, n) }
         reportNow(policy, fg)
     }
 
@@ -336,6 +356,8 @@ class AgentService : Service() {
     private suspend fun socketLoop() {
         var backoff = 5_000L
         while (true) {
+            // Battery: no socket with the screen off; a wake-up push or check-in covers that time.
+            while (!socketWanted) socketWake.receive()
             val closed = Channel<Unit>(1)
             try {
                 socket = app.client.openSocket(object : WebSocketListener() {
@@ -350,7 +372,8 @@ class AgentService : Service() {
             }
             socket = null
             SyncStatus.socketConnected = false
-            delay(backoff)
+            if (!socketWanted) { backoff = 5_000L; continue }
+            withTimeoutOrNull(backoff) { socketWake.receive() }
             backoff = (backoff * 2).coerceAtMost(5 * 60_000L)
         }
     }
@@ -696,6 +719,7 @@ class AgentService : Service() {
         private const val CAPTURE_ID = 3
         private const val LIVE_ID = 5
         private const val LIVE_MAX_MS = 15 * 60_000L
+        private const val SOCKET_LINGER_MS = 2 * 60_000L
         private const val ACTION_CHECKIN = "checkin"
 
         fun start(ctx: Context) = ctx.startForegroundService(Intent(ctx, AgentService::class.java))
