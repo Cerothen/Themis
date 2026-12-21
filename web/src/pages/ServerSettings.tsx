@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
+import { errorText } from '../api/errors';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
@@ -21,7 +22,7 @@ function ServerCard() {
   const save = useMutation({
     mutationFn: (b: Settings) => unwrap(api.PUT('/api/v1/settings/server', { body: b })),
     onSuccess: (r) => { qc.setQueryData(['server-settings'], r); notifications.show({ message: t('common.saved'), color: 'green' }); },
-    onError: () => notifications.show({ message: t('errors.unknown'), color: 'red' }),
+    onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
   });
   if (!s) return null;
   return (
@@ -67,7 +68,7 @@ function RetentionCard() {
         id={(r) => r.kind}
         loading={q.isLoading}
         columns={[
-          { key: 'name', title: t('f.dataKind'), card: 'title', value: (r) => r.name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) },
+          { key: 'name', title: t('f.dataKind'), card: 'title', value: (r) => t(`ret.${r.kind}`) },
           {
             key: 'days', title: t('f.keepDays'), card: 'kv', sortable: false, value: (r) => r.days,
             render: (r) => (

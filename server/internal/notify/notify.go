@@ -31,10 +31,13 @@ var urgencies = map[string]int{"low": 0, "normal": 1, "high": 2}
 type Message struct {
 	Event   string // id from the services registry
 	ChildID string // limits delivery to people who see this child
-	Title   string
-	Body    string
-	URL     string // path in the web app, for Web Push
-	Urgency string // low, normal (default) or high
+	// DeviceID limits delivery to administrators and people who see a child on
+	// this device. Not used when ChildID is set.
+	DeviceID string
+	Title    string
+	Body     string
+	URL      string // path in the web app, for Web Push
+	Urgency  string // low, normal (default) or high
 }
 
 // Service sends messages.
@@ -44,7 +47,9 @@ type Service struct {
 	Sealer *seal.Sealer
 	Push   *push.Service
 	Client *http.Client // guarded client for typed URLs
-	Now    func() time.Time
+	// AllowPrivate lets services with their own client reach private addresses (security.allowPrivateFetch).
+	AllowPrivate bool
+	Now          func() time.Time
 
 	wg sync.WaitGroup
 }
@@ -97,7 +102,11 @@ func (s *Service) Validate(service string, c Config) error {
 func (s *Service) Deliver(ctx context.Context, service string, c Config, title, body string) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	n, err := build(ctx, service, c, s.Client)
+	var n lib.Notifier
+	err := s.checkHost(ctx, service, c)
+	if err == nil {
+		n, err = build(ctx, service, c, s.Client)
+	}
 	if err == nil {
 		notifier := lib.NewWithOptions()
 		notifier.UseServices(n)
@@ -150,19 +159,36 @@ func (s *Service) always(event string) bool {
 	return slices.ContainsFunc(s.Spec.Events, func(e policyspec.Event) bool { return e.ID == event && e.Always })
 }
 
-// sees is the SQL condition for "user ? (column) may see child ?".
-const sees = `(? = '' OR EXISTS (SELECT 1 FROM user u2 WHERE u2.id = %[1]s AND u2.is_admin = 1)
-	OR EXISTS (SELECT 1 FROM user_group ug JOIN group_child gc ON gc.group_id = ug.group_id WHERE ug.user_id = %[1]s AND gc.child_id = ?))`
+// audience is the SQL condition for "the user in column u.id may hear about
+// this message": administrators, and people whose groups list the child, or a
+// child on the device. A message about neither goes to everyone.
+func (m Message) audience() (string, []any) {
+	const grouped = `(u.is_admin = 1 OR EXISTS (SELECT 1 FROM user_group ug JOIN group_child gc ON gc.group_id = ug.group_id WHERE ug.user_id = u.id AND gc.child_id `
+	switch {
+	case m.ChildID != "":
+		return grouped + "= ?))", []any{m.ChildID}
+	case m.DeviceID != "":
+		return grouped + "IN (SELECT child_id FROM device_assignment_child WHERE device_id = ?)))", []any{m.DeviceID}
+	}
+	return "1 = 1", nil
+}
 
 func (s *Service) send(ctx context.Context, m Message) {
 	if m.Urgency == "" {
 		m.Urgency = "normal"
 	}
+	// Browsers hear first and nothing waits for a slow service.
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	if s.Push != nil {
+		wg.Go(func() { s.push(ctx, m) })
+	}
 	always := s.always(m.Event)
+	who, args := m.audience()
 	rows, err := s.DB.QueryContext(ctx, `SELECT t.id, t.service, coalesce(t.owner_user_id, ''), t.events_json, t.quiet_start, t.quiet_end, t.min_urgency,
 		coalesce(u.timezone, ''), t.config_sealed
 		FROM notify_target t LEFT JOIN user u ON u.id = t.owner_user_id
-		WHERE t.enabled = 1 AND (t.owner_user_id IS NULL OR (u.disabled = 0 AND `+fmt.Sprintf(sees, "u.id")+`))`, m.ChildID, m.ChildID)
+		WHERE t.enabled = 1 AND (t.owner_user_id IS NULL OR (u.disabled = 0 AND `+who+`))`, args...)
 	if err != nil {
 		slog.Warn("notify: list targets", "err", err)
 		return
@@ -186,14 +212,13 @@ func (s *Service) send(ctx context.Context, m Message) {
 		if !always && (urgencies[m.Urgency] < urgencies[t.minUrgency] || Quiet(s.now(), t.tz, t.quietStart, t.quietEnd)) {
 			continue
 		}
-		c, err := s.Open(t.sealed)
-		if err == nil {
-			err = s.Deliver(ctx, t.service, c, m.Title, m.Body)
-		}
-		s.Record(ctx, t.id, err)
-	}
-	if s.Push != nil {
-		s.push(ctx, m)
+		wg.Go(func() {
+			c, err := s.Open(t.sealed)
+			if err == nil {
+				err = s.Deliver(ctx, t.service, c, m.Title, m.Body)
+			}
+			s.Record(ctx, t.id, err)
+		})
 	}
 }
 
@@ -209,7 +234,8 @@ func (s *Service) Record(ctx context.Context, targetID string, err error) {
 }
 
 func (s *Service) push(ctx context.Context, m Message) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT u.id FROM user u WHERE u.disabled = 0 AND `+fmt.Sprintf(sees, "u.id"), m.ChildID, m.ChildID)
+	who, args := m.audience()
+	rows, err := s.DB.QueryContext(ctx, `SELECT u.id FROM user u WHERE u.disabled = 0 AND `+who, args...)
 	if err != nil {
 		slog.Warn("notify: list users", "err", err)
 		return

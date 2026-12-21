@@ -36,7 +36,15 @@ interface Api {
 }
 
 const Ctx = createContext<Api>({ open: () => {}, depth: 0 });
-const LevelCtx = createContext<{ setTitle: (t: string) => void; close: () => void; depth: number; titles: string[] } | null>(null);
+interface LevelApi {
+  setTitle: (t: string) => void;
+  /** Asked before the level closes in any way (button, Escape, browser back); false keeps it open. */
+  setGuard: (g: (() => Promise<boolean>) | null) => void;
+  close: () => void;
+  depth: number;
+  titles: string[];
+}
+const LevelCtx = createContext<LevelApi | null>(null);
 
 export const useEditor = () => useContext(Ctx);
 export const useEditorLevel = () => useContext(LevelCtx);
@@ -54,17 +62,41 @@ export function KtEditorStack({ children }: { children: ReactNode }) {
     setLevels((l) => [...l, { kind, id, title: '', onSaved }]);
   }, []);
   const pop = useCallback(() => setLevels((l) => l.slice(0, -1)), []);
-  // Close buttons go through history so the browser stack stays in step.
+  const guards = useRef(new Map<number, () => Promise<boolean>>());
+  const allowed = useRef(false);
+  const asking = useRef(false);
+  // Closing goes through history so the browser stack stays in step.
   const close = useCallback(() => {
-    if (history.state?.editor) history.back();
-    else pop();
+    if (history.state?.editor) {
+      allowed.current = true;
+      history.back();
+    } else pop();
   }, [pop]);
+  const tryClose = useCallback(async () => {
+    if (asking.current) return;
+    asking.current = true;
+    const ok = (await guards.current.get(ref.current.length - 1)?.()) ?? true;
+    asking.current = false;
+    if (ok) close();
+  }, [close]);
 
   useEffect(() => {
-    const onPop = () => setLevels((l) => (l.length > (history.state?.editor ?? 0) ? l.slice(0, history.state?.editor ?? 0) : l));
+    const onPop = () => {
+      const keep = history.state?.editor ?? 0;
+      const top = ref.current.length;
+      const guard = guards.current.get(top - 1);
+      if (!allowed.current && top > keep && guard) {
+        // The browser's back button: stay on the editor and ask first.
+        history.pushState({ editor: top }, '');
+        void tryClose();
+        return;
+      }
+      allowed.current = false;
+      setLevels((l) => (l.length > keep ? l.slice(0, keep) : l));
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [tryClose]);
 
   const api = useMemo(() => ({ open, depth: levels.length }), [open, levels.length]);
   const titles = levels.map((l) => l.title);
@@ -80,7 +112,7 @@ export function KtEditorStack({ children }: { children: ReactNode }) {
             <Modal
               key={`${i}-${l.kind}-${l.id ?? 'new'}`}
               opened
-              onClose={close}
+              onClose={() => void tryClose()}
               fullScreen={full}
               size="xl"
               padding={0}
@@ -92,7 +124,7 @@ export function KtEditorStack({ children }: { children: ReactNode }) {
               styles={{ body: { display: 'flex', flexDirection: 'column', height: full ? '100dvh' : '80vh' } }}
             >
               <LevelCtx.Provider
-                value={{ depth: i, titles, close, setTitle: (t) => setLevels((ls) => (ls[i]?.title === t || !ls[i] ? ls : ls.map((x, j) => (j === i ? { ...x, title: t } : x)))) }}
+                value={{ depth: i, titles, close: () => void tryClose(), setGuard: (g) => void (g ? guards.current.set(i, g) : guards.current.delete(i)), setTitle: (t) => setLevels((ls) => (ls[i]?.title === t || !ls[i] ? ls : ls.map((x, j) => (j === i ? { ...x, title: t } : x)))) }}
               >
                 <E id={l.id} onClose={close} onSaved={l.onSaved} />
               </LevelCtx.Provider>

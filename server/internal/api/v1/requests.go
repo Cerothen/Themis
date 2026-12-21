@@ -166,6 +166,11 @@ func registerRequests(api huma.API, d *Deps) {
 		}
 		return p, child, device.String, nil
 	}
+	// reopen makes an approved request pending again when the time could not be given.
+	reopen := func(ctx context.Context, table, id string, cause error) error {
+		_, err := d.DB.ExecContext(ctx, "UPDATE "+table+" SET status = 'pending', decided_by = NULL, decided_at = NULL WHERE id = ?", id)
+		return errors.Join(cause, err)
+	}
 	status := map[bool]string{true: "approved", false: "denied"}
 	// tell sends the device the answer; the decision stands if the device is gone.
 	tell := func(ctx context.Context, device, kind string, payload any, user string) {
@@ -208,7 +213,7 @@ func registerRequests(api huma.API, d *Deps) {
 			}
 			if in.Body.Approve {
 				if err := d.giveTime(ctx, child, device, minutes*60, false, p.UserID); err != nil {
-					return nil, err
+					return nil, reopen(ctx, "time_request", in.ID, err)
 				}
 			}
 			tell(ctx, device, "answer_time_request", map[string]any{"requestId": in.ID, "childId": child, "approved": in.Body.Approve, "minutes": minutes}, p.UserID)
@@ -273,7 +278,7 @@ func registerRequests(api huma.API, d *Deps) {
 			}
 			if in.Body.Approve {
 				if err := d.giveTime(ctx, child, device, reward, true, p.UserID); err != nil {
-					return nil, err
+					return nil, reopen(ctx, "chore_done", in.ID, err)
 				}
 			}
 			changed(ctx, p, "chore", in.ID, in.Body.Approve)

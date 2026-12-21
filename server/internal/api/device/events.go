@@ -97,9 +97,16 @@ func registerEvents(api huma.API, d *Deps, tags []string) {
 			var newest *devices.Location
 			for _, e := range in.Body.Events {
 				name, ok := allowed[e.ChildID]
-				if !ok && !(e.ChildID == "" && (e.Type == "call" || e.Type == "location" || e.Type == "place" || e.Type == "server_untrusted")) {
-					res.Rejected++
-					continue
+				if !ok {
+					switch e.Type {
+					case "call", "location", "place", "server_untrusted":
+						// Kept without a child: the child may have left this device
+						// since, and an emergency call must never be lost.
+						e.ChildID = ""
+					default:
+						res.Rejected++
+						continue
+					}
 				}
 				m, err := store1(ctx, tx, d, dev, name, e)
 				if err != nil {
@@ -161,22 +168,22 @@ func childrenOf(ctx context.Context, db *sql.DB, dev string) (map[string]string,
 var errInvalid = huma.Error422UnprocessableEntity("invalid event")
 
 func eventTime(d *Deps, e Event) time.Time {
-	if t, err := time.Parse(time.RFC3339, e.At); err == nil {
+	now := d.Now()
+	// A device clock that runs ahead must not put events in the future.
+	if t, err := time.Parse(time.RFC3339, e.At); err == nil && t.Before(now) {
 		return t
 	}
-	return d.Now()
+	return now
 }
 
 // store1 writes one event and returns the notification it calls for.
 func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event) (*notify.Message, error) {
-	at := d.Now()
 	if e.At != "" {
-		t, err := time.Parse(time.RFC3339, e.At)
-		if err != nil {
+		if _, err := time.Parse(time.RFC3339, e.At); err != nil {
 			return nil, err
 		}
-		at = t
 	}
+	at := eventTime(d, e)
 	ts := entity.Timestamp(at)
 	var childID any
 	if e.ChildID != "" {
@@ -230,7 +237,7 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 		if who == "" {
 			who = "Someone"
 		}
-		return &notify.Message{Event: "call.emergency", ChildID: e.ChildID, Urgency: "high", Title: who + " made an emergency call", Body: "Number " + e.Number + ".", URL: "/reports"}, nil
+		return &notify.Message{Event: "call.emergency", ChildID: e.ChildID, Urgency: "high", Title: who + " made an emergency call", DeviceID: dev, Body: "Number " + e.Number + ".", URL: "/reports"}, nil
 	case "attempt":
 		if e.Seq == 0 || e.Outcome == "" || (e.Arcade && e.Credited != 0) {
 			return nil, errInvalid
@@ -262,11 +269,12 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 		if err := tx.QueryRowContext(ctx, `SELECT c.name FROM chore c JOIN chore_child cc ON cc.chore_id = c.id WHERE c.id = ? AND cc.child_id = ?`, e.ChoreID, e.ChildID).Scan(&name); err != nil {
 			return nil, err
 		}
-		n, err := exec(`INSERT OR IGNORE INTO chore_done (id, chore_id, child_id, device_id, day) VALUES (?, ?, ?, ?, ?)`, ids.New(), e.ChoreID, e.ChildID, dev, day)
+		n, err := exec(`INSERT INTO chore_done (id, chore_id, child_id, device_id, day) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT DO UPDATE SET status = 'pending', device_id = excluded.device_id, decided_by = NULL, decided_at = NULL WHERE status = 'denied'`, ids.New(), e.ChoreID, e.ChildID, dev, day)
 		if err != nil || n == 0 {
 			return nil, err
 		}
-		return &notify.Message{Event: "chore.ticked", ChildID: e.ChildID, Title: child + " ticked a chore", Body: name, URL: "/children/chores"}, nil
+		return &notify.Message{Event: "chore.ticked", ChildID: e.ChildID, Title: child + " ticked a chore", Body: name, URL: "/children/requests"}, nil
 	case "app_request":
 		if e.Package == "" {
 			return nil, errInvalid
@@ -314,7 +322,7 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 		if e.Transition == "leave" {
 			event, verb = "place.left", " left "
 		}
-		return &notify.Message{Event: event, ChildID: e.ChildID, Title: who + verb + place, Body: who + verb + place + ".", URL: "/reports/location"}, nil
+		return &notify.Message{Event: event, ChildID: e.ChildID, DeviceID: dev, Title: who + verb + place, Body: who + verb + place + ".", URL: "/reports/location"}, nil
 	case "server_untrusted":
 		// One alert a day per device is enough.
 		n, err := exec(`INSERT INTO audit_log (id, actor_kind, actor_id, action, target, at) SELECT ?, 'device', ?, 'device.server_untrusted', ?, ?
@@ -323,7 +331,7 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 		if err != nil || n == 0 {
 			return nil, err
 		}
-		return &notify.Message{Event: "device.server_untrusted", Urgency: "high", Title: "A device could not verify the server",
+		return &notify.Message{Event: "device.server_untrusted", DeviceID: dev, Urgency: "high", Title: "A device could not verify the server",
 			Body: "Something answered in the server's place. Check the device's network.", URL: "/devices"}, nil
 	case "overuse":
 		return &notify.Message{Event: "time.overuse", ChildID: e.ChildID, Title: child + " used more time than allowed", Body: strconv.Itoa(e.Seconds/60) + " minutes over, while offline.", URL: "/children"}, nil

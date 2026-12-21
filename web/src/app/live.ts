@@ -12,13 +12,25 @@ export function useLiveEvents() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
+    /** Events may have been sent while the connection was down. */
+    let missed = false;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'registry' && q.queryKey[0] !== 'capabilities' }), 400);
+    };
     const connect = () => {
       ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/ws`);
-      ws.onmessage = () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'registry' && q.queryKey[0] !== 'capabilities' }), 400);
+      ws.onopen = () => {
+        if (missed) refresh();
+        missed = false;
+      };
+      ws.onmessage = (e) => {
+        // Someone opening an editor changes nothing but the lock lists.
+        if (typeof e.data === 'string' && (JSON.parse(e.data) as { type?: string }).type === 'lock.changed') void qc.invalidateQueries({ queryKey: ['locks'] });
+        else refresh();
       };
       ws.onclose = () => {
+        missed = true;
         if (!stopped) retry = setTimeout(connect, 5000);
       };
     };

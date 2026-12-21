@@ -53,13 +53,19 @@ import kotlin.math.roundToInt
 
 /** Chores due today with their status: null (to do), pending, approved or denied. */
 object Chores {
+    /** A tick not uploaded yet counts, also after a parent refused an earlier one. */
+    fun status(known: String?, ticked: Boolean): String? = if (ticked && known != "approved") "pending" else known
+
+    /** A chore a parent refused can be done again and ticked again. */
+    fun canTick(status: String?): Boolean = status == null || status == "denied"
+
     fun today(app: AgentApp, policy: Policy?): List<Pair<Chore, String?>> {
         val child = policy?.child ?: return emptyList()
         if (!policy.rules.flag("time.chores", true)) return emptyList()
         val day = policy.today.toString()
         val known = app.store.shared.child(child.id)?.chores.orEmpty().filter { it.day == day }.associate { it.choreId to it.status }
         val waiting = app.store.events.filter { it.type == DeviceEvent.CHORE_DONE && it.childId == child.id && it.day == day }.mapTo(mutableSetOf()) { it.choreId }
-        return child.chores.filter { it.dueOn(policy.today.dayOfWeek, policy.now) }.map { it to (known[it.id] ?: if (it.id in waiting) "pending" else null) }
+        return child.chores.filter { it.dueOn(policy.today.dayOfWeek, policy.now) }.map { it to status(known[it.id], it.id in waiting) }
     }
 }
 
@@ -215,12 +221,12 @@ fun MainActivity.ChoresPage() {
                 "approved" -> Text("✓ " + stringResource(R.string.chore_approved))
                 "pending" -> Text(stringResource(R.string.chore_pending))
                 "denied" -> Text(stringResource(R.string.chore_denied))
-                else -> Button(onClick = {
-                    app.store.addEvent(DeviceEvent(DeviceEvent.CHORE_DONE, p!!.childId, Instant.now().toString(), day = p.today.toString(), choreId = c.id))
-                    AgentService.uploadNow(this@ChoresPage)
-                    ticks++
-                }) { Text(stringResource(R.string.chore_done)) }
             }
+            if (Chores.canTick(status)) Button(onClick = {
+                app.store.addEvent(DeviceEvent(DeviceEvent.CHORE_DONE, p!!.childId, Instant.now().toString(), day = p.today.toString(), choreId = c.id))
+                AgentService.uploadNow(this@ChoresPage)
+                ticks++
+            }) { Text(stringResource(R.string.chore_done)) }
         }
     }
 }

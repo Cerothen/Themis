@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"os"
 	"path"
@@ -61,6 +62,10 @@ func (d *Deps) ExpireTransfers(ctx context.Context) error {
 	}
 	entries, _ := os.ReadDir(filepath.Join(d.Cfg.DataDir, "media", "transfers"))
 	for _, e := range entries {
+		// An upload is written before it gets its row, so young files stay.
+		if fi, err := e.Info(); err != nil || d.Now().Sub(fi.ModTime()) < time.Hour {
+			continue
+		}
 		var one int
 		err := d.DB.QueryRowContext(ctx, `SELECT 1 FROM file_transfer WHERE id = ? AND status <> 'expired'`, e.Name()).Scan(&one)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -237,16 +242,11 @@ func registerFiles(api huma.API, d *Deps) {
 				return nil, huma.Error404NotFound("the file is gone")
 			}
 			d.Audit(ctx, "device.file_saved", "device/"+t.DeviceID, map[string]string{"path": t.Path})
-			name := strings.Map(func(r rune) rune {
-				if r < ' ' || r == '"' || r == '\\' {
-					return '_'
-				}
-				return r
-			}, path.Base(t.Path))
+			disposition := mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(t.Path)})
 			return &huma.StreamResponse{Body: func(hctx huma.Context) {
 				defer f.Close()
 				hctx.SetHeader("Content-Type", "application/octet-stream")
-				hctx.SetHeader("Content-Disposition", `attachment; filename="`+name+`"`)
+				hctx.SetHeader("Content-Disposition", disposition)
 				_, _ = io.Copy(hctx.BodyWriter(), f)
 			}}, nil
 		})

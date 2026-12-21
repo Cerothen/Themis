@@ -34,3 +34,13 @@ self.addEventListener('notificationclick', (event) => {
     }),
   );
 });
+
+// The lock release sent while a page closes (useEditLock.ts) is lost unless this
+// worker sends it: Chromium drops requests a closing page hands to its worker unanswered.
+self.addEventListener('fetch', (e) => {
+  if (e.request.method === 'POST' && /^\/api\/v1\/locks\/.+\/release$/.test(new URL(e.request.url).pathname)) {
+    const sent = fetch(e.request.url, { method: 'POST', credentials: 'same-origin' });
+    e.waitUntil(sent.catch(() => undefined));
+    e.respondWith(sent);
+  }
+});

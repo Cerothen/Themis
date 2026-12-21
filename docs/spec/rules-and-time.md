@@ -31,7 +31,7 @@ A schedule has windows: days, start, end and a mode. An end at or before the sta
 | `time_limited` | Up to `limitMinutes`, for the whole device or one software group |
 | `no_access` | Blocked, except software the policies allow during no access |
 
-`time_limited` and `no_access` windows can also set **earning allowed** (with an earning profile) and **bank allowed**. Earned time goes to the bank, so a window that allows earning but not the bank earns for later. Outside every window `time.outside_windows` decides.
+`unlimited` and `time_limited` windows can also set **earning allowed**, which needs an earning profile. `time_limited` windows can set **bank allowed**. Earned time goes to the bank, so a window that allows earning but not the bank earns for later. Outside every window `time.outside_windows` decides.
 
 When windows overlap, the schedule higher in the list wins, then the earlier window. **Holidays** link to schedules in order: on its dates the first matching holiday replaces that schedule's windows with another weekday's, no limit, or no access.
 

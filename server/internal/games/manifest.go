@@ -3,6 +3,7 @@
 package games
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -380,6 +381,37 @@ func checkList(v []string) error {
 		}
 	}
 	return nil
+}
+
+// Chosen checks settings a parent chose and returns the ones that differ from the
+// game's defaults, so later versions can change a default nobody touched.
+func (m *Manifest) Chosen(in map[string]any) (map[string]any, error) {
+	all, err := m.Settings(in)
+	if err != nil {
+		return nil, err
+	}
+	defaults, _ := m.Settings(nil)
+	for k, v := range all {
+		a, _ := json.Marshal(v)
+		b, _ := json.Marshal(defaults[k])
+		if bytes.Equal(a, b) {
+			delete(all, k)
+		}
+	}
+	return all, nil
+}
+
+// Settled is Settings for values saved with another version: a value that no
+// longer fits falls back to the default.
+func (m *Manifest) Settled(in map[string]any) map[string]any {
+	keep := map[string]any{}
+	for k, v := range in {
+		if _, err := m.Settings(map[string]any{k: v}); err == nil {
+			keep[k] = v
+		}
+	}
+	out, _ := m.Settings(keep)
+	return out
 }
 
 // Settings checks a child's settings for a package and fills in defaults. Unknown keys are dropped,

@@ -3,11 +3,12 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { ApiError } from '../api/errors';
 
 export type LockState = 'acquiring' | 'held' | 'locked' | 'expired' | 'error';
-export const LOCK_RENEW_MS = 2 * 60_000;
+/** How often to look at a lock that lasts `ttl`: at most every 2 minutes, five times per lock. */
+export const checkEvery = (ttl: number) => Math.min(2 * 60_000, Math.max(5_000, ttl / 5));
 
 /**
- * Takes the edit lock on an item while its editor is open. Renews every 2 minutes
- * only while the person is active. A locked item opens read-only; on expiry the editor
+ * Takes the edit lock on an item while its editor is open. Renews it at most every
+ * 2 minutes and only while the person is active. A locked item opens read-only; on expiry the editor
  * is disabled and the caller shows the no-timeout notice.
  */
 export function useEditLock(kind: string, id: string | null, dirty: boolean) {
@@ -17,6 +18,7 @@ export function useEditLock(kind: string, id: string | null, dirty: boolean) {
   const dirtyRef = useRef(dirty);
   const heldRef = useRef(false);
   const expiresRef = useRef(0);
+  const renewedRef = useRef(0);
   dirtyRef.current = dirty;
 
   const acquire = useCallback(
@@ -27,6 +29,7 @@ export function useEditLock(kind: string, id: string | null, dirty: boolean) {
         setInfo(l);
         heldRef.current = true;
         expiresRef.current = Date.parse(l.expiresAt);
+        renewedRef.current = Date.now();
         setState('held');
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) {
@@ -46,16 +49,19 @@ export function useEditLock(kind: string, id: string | null, dirty: boolean) {
     const mark = () => (activeSince.current = Date.now());
     const evs = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
     evs.forEach((e) => window.addEventListener(e, mark, { passive: true }));
-    const tick = setInterval(() => {
+    let tick: ReturnType<typeof setTimeout>;
+    const check = () => {
+      tick = setTimeout(check, checkEvery(expiresRef.current - renewedRef.current));
       if (!heldRef.current) return;
       if (Date.now() > expiresRef.current) {
         heldRef.current = false;
         setState('expired');
         return;
       }
-      // Renew only if there was activity since the last renewal window.
-      if (Date.now() - activeSince.current < LOCK_RENEW_MS && expiresRef.current - Date.now() < 8 * 60_000) void acquire();
-    }, LOCK_RENEW_MS);
+      // Renew only if there was activity since the last renewal.
+      if (activeSince.current > renewedRef.current) void acquire();
+    };
+    tick = setTimeout(check, 5_000);
     const beacon = () => {
       if (heldRef.current && !dirtyRef.current) navigator.sendBeacon(`/api/v1/locks/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/release`);
     };
@@ -63,7 +69,7 @@ export function useEditLock(kind: string, id: string | null, dirty: boolean) {
     return () => {
       evs.forEach((e) => window.removeEventListener(e, mark));
       window.removeEventListener('pagehide', beacon);
-      clearInterval(tick);
+      clearTimeout(tick);
       if (heldRef.current) void api.DELETE('/api/v1/locks/{kind}/{id}', { params: { path: { kind, id } } });
       heldRef.current = false;
     };

@@ -14,16 +14,13 @@ import (
 // KeyPrefix starts the game key of every uploaded game, e.g. custom:<id>.
 const KeyPrefix = "custom:"
 
-// BundleGameOf describes one stored version for devices.
-func BundleGameOf(v Version) policy.CustomGame {
+// BundleGameOf describes one stored version for devices, with the settings a parent chose.
+func BundleGameOf(v Version, chosen map[string]any) policy.CustomGame {
 	m := v.Manifest
 	b := policy.CustomGame{Key: KeyPrefix + v.GameID, ID: v.GameID, Version: v.Version, PackageHash: v.PackageHash, Name: m.Name,
 		SupportedGrades: m.SupportedGrades, TTSPolicy: m.TTSPolicy, ViewportPolicy: m.ViewportPolicy, SpecVersion: m.SpecVersion,
 		Orientation: "ANY", SeedMode: m.SeedMode(), Locales: m.SupportedLocales, ShowSkip: true, Arcade: m.Arcade(), MinSeconds: m.DefaultMinSeconds()}
-	b.Settings, _ = m.Settings(nil) // the game's own defaults
-	if b.Settings == nil {
-		b.Settings = map[string]any{}
-	}
+	b.Settings = m.Settled(chosen)
 	if m.V2() {
 		b.Orientation = m.Orientation
 		if m.HostChrome != nil {
@@ -42,12 +39,39 @@ func BundleGameOf(v Version) policy.CustomGame {
 	return b
 }
 
-// BundleGames is the newest version of every stored game, by id.
-func BundleGames(ctx context.Context, q interface {
+type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}) ([]policy.CustomGame, error) {
-	rows, err := q.QueryContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v ORDER BY v.game_id, v.uploaded_at DESC, v.rowid DESC`)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// Newest is the manifest of a game's newest version.
+func Newest(ctx context.Context, q querier, id string) (*Manifest, error) {
+	v, err := scanVersion(q.QueryRowContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v WHERE v.game_id = ? ORDER BY v.uploaded_at DESC, v.rowid DESC LIMIT 1`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return &Manifest{}, nil // every version was deleted
+	}
+	return &v.Manifest, err
+}
+
+// BundleGames is the newest version of every stored game, by id.
+func BundleGames(ctx context.Context, q querier) ([]policy.CustomGame, error) {
+	chosen := map[string]map[string]any{}
+	rows, err := q.QueryContext(ctx, `SELECT custom_game_id, settings_json FROM game WHERE type = 'custom' AND settings_json <> '{}'`)
 	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id, raw string
+		if err := rows.Scan(&id, &raw); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		var v map[string]any
+		_ = json.Unmarshal([]byte(raw), &v)
+		chosen[id] = v
+	}
+	rows.Close()
+	if rows, err = q.QueryContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v ORDER BY v.game_id, v.uploaded_at DESC, v.rowid DESC`); err != nil {
 		return nil, err
 	}
 	defer rows.Close()
@@ -58,7 +82,7 @@ func BundleGames(ctx context.Context, q interface {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != v.GameID {
-			out = append(out, BundleGameOf(v))
+			out = append(out, BundleGameOf(v, chosen[v.GameID]))
 		}
 	}
 	return out, rows.Err()

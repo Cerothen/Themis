@@ -2,6 +2,8 @@ package v1
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/notify"
 )
 
@@ -91,15 +94,40 @@ type reportIn struct {
 	ChildID string `query:"childId" required:"true"`
 	From    string `query:"from" format:"date" doc:"Default: six days before to"`
 	To      string `query:"to" format:"date" doc:"Default: today"`
+	TZ      string `query:"tz" doc:"Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's"`
 }
 
-// span returns the first day and the day after the last one.
-func (in *reportIn) span(now time.Time) (string, string, error) {
-	to := now.UTC()
+// daySpan is a range of whole days: as dates for tables kept per day, and as
+// UTC times for tables with exact times.
+type daySpan struct {
+	From, End     string // first day and the day after the last one
+	Since, Before string
+	loc           *time.Location
+}
+
+func newSpan(from, end time.Time, loc *time.Location) daySpan {
+	at := func(t time.Time) string {
+		return entity.Timestamp(time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc))
+	}
+	return daySpan{from.Format(time.DateOnly), end.Format(time.DateOnly), at(from), at(end), loc}
+}
+
+func (in *reportIn) span(now time.Time, userTZ string) (daySpan, error) {
+	loc := time.Local
+	if in.TZ != "" {
+		l, err := time.LoadLocation(in.TZ)
+		if err != nil {
+			return daySpan{}, unprocessable("unknown time zone %q", in.TZ)
+		}
+		loc = l
+	} else if l, err := time.LoadLocation(userTZ); err == nil && userTZ != "" {
+		loc = l
+	}
+	to := now.In(loc)
 	if in.To != "" {
 		t, err := time.Parse(time.DateOnly, in.To)
 		if err != nil {
-			return "", "", unprocessable("to is not a date")
+			return daySpan{}, unprocessable("to is not a date")
 		}
 		to = t
 	}
@@ -107,11 +135,11 @@ func (in *reportIn) span(now time.Time) (string, string, error) {
 	if in.From != "" {
 		t, err := time.Parse(time.DateOnly, in.From)
 		if err != nil {
-			return "", "", unprocessable("from is not a date")
+			return daySpan{}, unprocessable("from is not a date")
 		}
 		from = t
 	}
-	return from.Format(time.DateOnly), to.AddDate(0, 0, 1).Format(time.DateOnly), nil
+	return newSpan(from, to.AddDate(0, 0, 1), loc), nil
 }
 
 func query[T any](ctx context.Context, d *Deps, scan func(*T) []any, q string, args ...any) ([]T, error) {
@@ -133,33 +161,37 @@ func query[T any](ctx context.Context, d *Deps, scan func(*T) []any, q string, a
 
 func registerReports(api huma.API, d *Deps) {
 	tags := []string{"Reports"}
-	check := func(ctx context.Context, in *reportIn) (string, string, error) {
+	check := func(ctx context.Context, in *reportIn) (daySpan, error) {
 		p, err := signedIn(ctx)
 		if err != nil {
-			return "", "", err
+			return daySpan{}, err
 		}
 		if err := auth.Require(p, "reports.view"); err != nil {
-			return "", "", crud.Err(err)
+			return daySpan{}, crud.Err(err)
 		}
 		if err := d.canSeeChild(p, in.ChildID); err != nil {
-			return "", "", crud.Err(err)
+			return daySpan{}, crud.Err(err)
 		}
-		return in.span(d.Now())
+		var tz string
+		if err := d.DB.QueryRowContext(ctx, `SELECT timezone FROM user WHERE id = ?`, p.UserID).Scan(&tz); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return daySpan{}, err
+		}
+		return in.span(d.Now(), tz)
 	}
 
 	huma.Register(api, huma.Operation{OperationID: "report-usage", Method: http.MethodGet, Path: Prefix + "/reports/usage", Tags: tags, Summary: "A child's screen time by day and app"},
 		func(ctx context.Context, in *reportIn) (*struct{ Body UsageReport }, error) {
-			from, end, err := check(ctx, in)
+			span, err := check(ctx, in)
 			if err != nil {
 				return nil, err
 			}
 			var r UsageReport
 			if r.Days, err = query(ctx, d, func(v *DaySeconds) []any { return []any{&v.Day, &v.Seconds} },
-				`SELECT day, sum(seconds) FROM usage_daily WHERE child_id = ? AND day >= ? AND day < ? GROUP BY day ORDER BY day`, in.ChildID, from, end); err != nil {
+				`SELECT day, sum(seconds) FROM usage_daily WHERE child_id = ? AND day >= ? AND day < ? GROUP BY day ORDER BY day`, in.ChildID, span.From, span.End); err != nil {
 				return nil, err
 			}
 			if r.Apps, err = query(ctx, d, func(v *AppSeconds) []any { return []any{&v.Package, &v.Seconds} },
-				`SELECT package_name, sum(seconds) AS s FROM usage_daily WHERE child_id = ? AND day >= ? AND day < ? GROUP BY package_name ORDER BY s DESC`, in.ChildID, from, end); err != nil {
+				`SELECT package_name, sum(seconds) AS s FROM usage_daily WHERE child_id = ? AND day >= ? AND day < ? GROUP BY package_name ORDER BY s DESC`, in.ChildID, span.From, span.End); err != nil {
 				return nil, err
 			}
 			type kind struct {
@@ -167,7 +199,7 @@ func registerReports(api huma.API, d *Deps) {
 				S int64
 			}
 			kinds, err := query(ctx, d, func(v *kind) []any { return []any{&v.K, &v.S} },
-				`SELECT kind, sum(seconds) FROM time_ledger WHERE child_id = ? AND occurred_at >= ? AND occurred_at < ? GROUP BY kind`, in.ChildID, from, end)
+				`SELECT kind, sum(seconds) FROM time_ledger WHERE child_id = ? AND occurred_at >= ? AND occurred_at < ? GROUP BY kind`, in.ChildID, span.Since, span.Before)
 			if err != nil {
 				return nil, err
 			}
@@ -180,22 +212,22 @@ func registerReports(api huma.API, d *Deps) {
 
 	huma.Register(api, huma.Operation{OperationID: "report-activity", Method: http.MethodGet, Path: Prefix + "/reports/activity", Tags: tags, Summary: "A child's domains, web pages and calls"},
 		func(ctx context.Context, in *reportIn) (*struct{ Body ActivityReport }, error) {
-			from, end, err := check(ctx, in)
+			span, err := check(ctx, in)
 			if err != nil {
 				return nil, err
 			}
 			var r ActivityReport
 			if r.Domains, err = query(ctx, d, func(v *DomainCount) []any { return []any{&v.Domain, &v.Queries, &v.Blocked} },
-				`SELECT domain, sum(queries) AS n, sum(blocked) FROM dns_daily WHERE child_id = ? AND day >= ? AND day < ? GROUP BY domain ORDER BY n DESC LIMIT 500`, in.ChildID, from, end); err != nil {
+				`SELECT domain, sum(queries) AS n, sum(blocked) FROM dns_daily WHERE child_id = ? AND day >= ? AND day < ? GROUP BY domain ORDER BY n DESC LIMIT 500`, in.ChildID, span.From, span.End); err != nil {
 				return nil, err
 			}
 			if r.Visits, err = query(ctx, d, func(v *Visit) []any { return []any{&v.URL, &v.Host, &v.Browser, &v.At} },
-				`SELECT url, host, browser, visited_at FROM web_visit WHERE child_id = ? AND visited_at >= ? AND visited_at < ? ORDER BY visited_at DESC LIMIT 500`, in.ChildID, from, end); err != nil {
+				`SELECT url, host, browser, visited_at FROM web_visit WHERE child_id = ? AND visited_at >= ? AND visited_at < ? ORDER BY visited_at DESC LIMIT 500`, in.ChildID, span.Since, span.Before); err != nil {
 				return nil, err
 			}
 			if r.Calls, err = query(ctx, d, func(v *Call) []any {
 				return []any{&v.Number, &v.Direction, &v.StartedAt, &v.Seconds, &v.Emergency}
-			}, `SELECT number, direction, started_at, duration_s, emergency FROM call_log WHERE child_id = ? AND started_at >= ? AND started_at < ? ORDER BY started_at DESC LIMIT 500`, in.ChildID, from, end); err != nil {
+			}, `SELECT number, direction, started_at, duration_s, emergency FROM call_log WHERE child_id = ? AND started_at >= ? AND started_at < ? ORDER BY started_at DESC LIMIT 500`, in.ChildID, span.Since, span.Before); err != nil {
 				return nil, err
 			}
 			return &struct{ Body ActivityReport }{r}, nil
@@ -203,20 +235,45 @@ func registerReports(api huma.API, d *Deps) {
 
 	huma.Register(api, huma.Operation{OperationID: "report-learning", Method: http.MethodGet, Path: Prefix + "/reports/learning", Tags: tags, Summary: "A child's questions by day and type"},
 		func(ctx context.Context, in *reportIn) (*struct{ Body LearningReport }, error) {
-			from, end, err := check(ctx, in)
+			span, err := check(ctx, in)
 			if err != nil {
 				return nil, err
 			}
 			const counts = `sum(outcome = 'correct'), sum(outcome = 'wrong'), sum(outcome = 'skipped')`
 			var r LearningReport
-			if r.Days, err = query(ctx, d, func(v *LearningDay) []any {
-				return []any{&v.Day, &v.Correct, &v.Wrong, &v.Skipped, &v.CreditedSeconds}
-			}, `SELECT substr(answered_at, 1, 10) AS day, `+counts+`, sum(credited_seconds) FROM question_attempt
-				WHERE child_id = ? AND answered_at >= ? AND answered_at < ? GROUP BY day ORDER BY day`, in.ChildID, from, end); err != nil {
+			// Grouped here because SQLite does not know time zones.
+			type attempt struct {
+				At, Outcome string
+				Credited    int64
+			}
+			list, err := query(ctx, d, func(v *attempt) []any { return []any{&v.At, &v.Outcome, &v.Credited} },
+				`SELECT answered_at, outcome, credited_seconds FROM question_attempt WHERE child_id = ? AND answered_at >= ? AND answered_at < ? ORDER BY answered_at`, in.ChildID, span.Since, span.Before)
+			if err != nil {
 				return nil, err
 			}
+			r.Days = []LearningDay{}
+			for _, a := range list {
+				t, err := time.Parse(time.RFC3339Nano, a.At)
+				if err != nil {
+					continue
+				}
+				day := t.In(span.loc).Format(time.DateOnly)
+				if n := len(r.Days); n == 0 || r.Days[n-1].Day != day {
+					r.Days = append(r.Days, LearningDay{Day: day})
+				}
+				v := &r.Days[len(r.Days)-1]
+				v.CreditedSeconds += a.Credited
+				switch a.Outcome {
+				case "correct":
+					v.Correct++
+				case "wrong":
+					v.Wrong++
+				case "skipped":
+					v.Skipped++
+				}
+			}
 			if r.Types, err = query(ctx, d, func(v *LearningType) []any { return []any{&v.Type, &v.Correct, &v.Wrong, &v.Skipped} },
-				`SELECT type, `+counts+` FROM question_attempt WHERE child_id = ? AND answered_at >= ? AND answered_at < ? GROUP BY type ORDER BY type`, in.ChildID, from, end); err != nil {
+				`SELECT type, `+counts+` FROM question_attempt WHERE child_id = ? AND answered_at >= ? AND answered_at < ? GROUP BY type ORDER BY type`, in.ChildID, span.Since, span.Before); err != nil {
 				return nil, err
 			}
 			return &struct{ Body LearningReport }{r}, nil
@@ -240,12 +297,12 @@ func (d *Deps) WeeklySummary(ctx context.Context) error {
 		ID, Name        string
 		Seconds, Earned int64
 	}
-	from := now.AddDate(0, 0, -6).Format(time.DateOnly)
+	week1 := newSpan(now.AddDate(0, 0, -6), now, now.Location())
 	children, err := query(ctx, d, func(v *row) []any { return []any{&v.ID, &v.Name, &v.Seconds, &v.Earned} },
 		`SELECT c.id, c.name,
 			(SELECT coalesce(sum(seconds), 0) FROM usage_daily WHERE child_id = c.id AND day >= ?),
 			(SELECT coalesce(sum(seconds), 0) FROM time_ledger WHERE child_id = c.id AND kind = 'earned' AND occurred_at >= ?)
-		FROM child c`, from, from)
+		FROM child c`, week1.From, week1.Since)
 	if err != nil {
 		return err
 	}

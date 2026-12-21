@@ -1,6 +1,8 @@
 import { Alert, Checkbox, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { useRegistry } from '../../api/hooks';
+import { tk } from '../../i18n';
+import { useRegistryText } from '../../lib/registryText';
 import { KtFieldset } from '../../kit/KtFieldset';
 import type { FormProps } from '../define';
 import { useOptions } from '../rest';
@@ -29,9 +31,10 @@ export function SoftwareForm(p: FormProps) {
 export function HardwareForm(p: FormProps) {
   const { t } = useTranslation();
   const b = useBind(p);
-  const reg = useRegistry().data;
+  const reg = useRegistryText();
+  const registry = useRegistry().data;
   const os = String(p.d.os ?? 'android');
-  const features = (reg?.hardware ?? []).filter((f) => f.os === os);
+  const features = (registry?.hardware ?? []).filter((f) => f.os === os);
   const items = rowsOf(p.d, 'features');
   const action = (id: string) => (items.find((x) => x.featureId === id)?.action as string | undefined) ?? '';
   const setAction = (id: string, a: string) => p.set('features', [...items.filter((x) => x.featureId !== id), ...(a ? [{ featureId: id, action: a }] : [])]);
@@ -42,7 +45,7 @@ export function HardwareForm(p: FormProps) {
         <Text size="xs" c="dimmed">{t('f.hardwareHint')}</Text>
         {features.map((f) => (
           <Group key={f.id} justify="space-between" wrap="nowrap">
-            <Text size="sm">{f.name}</Text>
+            <Text size="sm">{reg(f.name)}</Text>
             <SegmentedControl size="xs" disabled={p.ro} value={action(f.id)} onChange={(v) => setAction(f.id, v)}
               data={[{ value: '', label: t('settings.unset') }, { value: 'allow', label: t('f.allow') }, { value: 'block', label: t('f.block') }]} />
           </Group>
@@ -104,13 +107,13 @@ export function ScheduleForm(p: FormProps) {
                 </Group>
                 <Group gap="xs" align="flex-end">
                   <TextInput type="time" label={t('f.start')} value={String(r.start ?? '')} onChange={(e) => set('start', e.currentTarget.value)} disabled={p.ro} w={120} />
-                  <TextInput type="time" label={t('f.end')} value={String(r.end ?? '')} onChange={(e) => set('end', e.currentTarget.value)} disabled={p.ro} w={120} />
+                  <TextInput type="time" label={t('f.end')} value={r.end === '24:00' ? '00:00' : String(r.end ?? '')} onChange={(e) => set('end', e.currentTarget.value)} disabled={p.ro} w={120} />
                   <SegmentedControl size="xs" disabled={p.ro} value={mode} onChange={(v) => set('mode', v)} data={[{ value: 'unlimited', label: t('f.unlimited') }, { value: 'time_limited', label: t('f.timeLimited') }, { value: 'no_access', label: t('f.noAccess') }]} />
                   {mode === 'time_limited' && <NumberInput label={t('f.limitMinutes')} min={0} max={1440} value={Number(r.limitMinutes ?? 0)} onChange={(v) => set('limitMinutes', Number(v) || 0)} disabled={p.ro} w={110} />}
                 </Group>
                 <Checkbox label={t('f.canEarn')} disabled={p.ro || mode === 'no_access'} checked={mode !== 'no_access' && !!r.earningAllowed} onChange={(e) => set('earningAllowed', e.currentTarget.checked)} />
                 {mode !== 'no_access' && !!r.earningAllowed && (
-                  <Select label={t('f.earning')} description={t('f.earningOverrideHint')} placeholder={t('f.earningDefault')} data={earnings} value={(r.earningId as string | undefined) ?? null} onChange={(v) => set('earningId', v ?? undefined)} clearable disabled={p.ro} />
+                  <Select label={t('f.earning')} description={t('f.earningOverrideHint')} error={r.earningId ? undefined : t('f.chooseEarning')} data={earnings} value={(r.earningId as string | undefined) ?? null} onChange={(v) => set('earningId', v ?? undefined)} disabled={p.ro} />
                 )}
                 {mode === 'time_limited' && <Checkbox label={t('f.allowBank')} disabled={p.ro} checked={!!r.allowBank} onChange={(e) => set('allowBank', e.currentTarget.checked)} />}
                 {mode === 'time_limited' && !!r.earningAllowed && !r.allowBank && <Alert color="yellow" variant="light">{t('f.bankWarning')}</Alert>}
@@ -133,17 +136,19 @@ export function ScheduleForm(p: FormProps) {
   );
 }
 
+export const BEHAVIORS = [{ id: 'as_day', label: tk('f.asDay') }, { id: 'unlimited', label: tk('f.unlimited') }, { id: 'no_access', label: tk('f.noAccess') }];
+
 export function HolidayForm(p: FormProps) {
   const { t } = useTranslation();
-  const b = useBind(p);
   const asDay = p.d.behavior === 'as_day';
   return (
     <Stack>
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         <TextInput type="date" label={t('f.startDate')} value={String(p.d.startDate ?? '')} onChange={(e) => p.set('startDate', e.currentTarget.value)} disabled={p.ro} />
         <TextInput type="date" label={t('f.endDate')} value={String(p.d.endDate ?? '')} onChange={(e) => p.set('endDate', e.currentTarget.value)} disabled={p.ro} />
-        {b.pick('behavior', t('f.behavior'), [{ value: 'as_day', label: t('f.asDay') }, { value: 'unlimited', label: t('f.unlimited') }, { value: 'no_access', label: t('f.noAccess') }])}
-        {asDay && b.pick('weekday', t('f.weekday'), DAYS.map((n, i) => ({ value: String(i + 1), label: t(`day.${n}`) })))}
+        <Select label={t('f.behavior')} disabled={p.ro} allowDeselect={false} value={String(p.d.behavior)} data={BEHAVIORS.map((x) => ({ value: x.id, label: t(x.label) }))}
+          onChange={(v) => { p.set('behavior', v); p.set('weekday', v === 'as_day' ? 1 : 0); }} />
+        {asDay && <Select label={t('f.weekday')} disabled={p.ro} allowDeselect={false} value={String(p.d.weekday)} data={DAYS.map((n, i) => ({ value: String(i + 1), label: t(`day.${n}`) }))} onChange={(v) => p.set('weekday', Number(v))} />}
       </SimpleGrid>
       <Text size="xs" c="dimmed">{t('f.holidayHint')}</Text>
     </Stack>
@@ -196,8 +201,8 @@ export function PlaceForm(p: FormProps) {
     <Stack>
       {b.text('address', t('f.address'))}
       <SimpleGrid cols={{ base: 1, sm: 3 }}>
-        <NumberInput label={t('f.lat')} value={Number(p.d.lat ?? 0)} onChange={(v) => p.set('lat', Number(v) || 0)} min={-90} max={90} decimalScale={6} disabled={p.ro} />
-        <NumberInput label={t('f.lon')} value={Number(p.d.lon ?? 0)} onChange={(v) => p.set('lon', Number(v) || 0)} min={-180} max={180} decimalScale={6} disabled={p.ro} />
+        <NumberInput label={t('f.lat')} value={p.d.lat == null ? '' : Number(p.d.lat)} onChange={(v) => p.set('lat', typeof v === 'number' ? v : undefined)} min={-90} max={90} decimalScale={6} disabled={p.ro} />
+        <NumberInput label={t('f.lon')} value={p.d.lon == null ? '' : Number(p.d.lon)} onChange={(v) => p.set('lon', typeof v === 'number' ? v : undefined)} min={-180} max={180} decimalScale={6} disabled={p.ro} />
         {b.num('radiusM', t('f.radiusM'), { min: 50, max: 5000, step: 50 })}
       </SimpleGrid>
       <PlaceMap {...p} />

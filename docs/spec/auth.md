@@ -14,7 +14,7 @@ Sessions are kept on the server (cookie `HttpOnly`, `SameSite=Lax`, `Secure` ove
 
 ## Permission groups
 
-There are no roles. The permissions are listed in `shared/permissions.yaml`. A group holds rules that allow or deny permissions and the children its members see (or all). A user has groups in order, and the first group with a rule for a permission decides; none means no. Administrators have every permission.
+There are no roles. The permissions are listed in `shared/permissions.yaml`. A group holds rules that allow or deny permissions and the children its members see. A user has groups in order, and the first group with a rule for a permission decides; none means no. Administrators have every permission.
 
 A group's `idpClaim` matches a group name from OIDC or forward auth, and membership then follows the identity provider at each sign-in.
 

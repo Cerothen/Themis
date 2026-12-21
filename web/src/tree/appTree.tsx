@@ -11,16 +11,16 @@ import { Requests } from '../pages/Requests';
 import { AuditLog } from '../pages/AuditLog';
 import { CustomGames } from '../pages/CustomGames';
 import { Dashboard } from '../pages/Dashboard';
+import { PolicyImport } from '../pages/PolicyImport';
 import { ReconnectCard } from '../pages/ReconnectCard';
 import { ServerSettings } from '../pages/ServerSettings';
 import { UsersTab } from '../pages/UsersTab';
-import { Placeholder } from './Placeholder';
 import type { TreeGroup, TreeTab } from './types';
 
-const tab = (id: string, labelKey: string, perm?: string, render: TreeTab['render'] = Placeholder): TreeTab => ({ id, labelKey, perm, render });
+const tab = (id: string, labelKey: string, perm?: string, render?: TreeTab['render']): TreeTab => ({ id, labelKey, perm, render });
 const osTab = (os: string) => tab(os, tk(`os.${os}`), undefined, () => <E.device.Tab query={{ os }} extra={<Stack gap="xs">{os === 'android' && <div><AddDevice /></div>}<ReconnectCard os={os} /></Stack>} />);
 
-/** Sidebar > Page > Tab. Entity pages replace the placeholders in phases 7 to 9. */
+/** Sidebar > Page > Tab. */
 export const appTree: TreeGroup[] = [
   {
     id: 'main',
@@ -51,8 +51,8 @@ export const appTree: TreeGroup[] = [
         labelKey: tk('nav.policies'),
         icon: IconShieldCheck,
         perm: 'policies.view',
-        tabs: [tab('child', tk('tabs.childPolicies'), undefined, () => <E.policy.Tab query={{ kind: 'child' }} />),
-          tab('device', tk('tabs.devicePolicies'), undefined, () => <E.policy.Tab query={{ kind: 'device' }} filter={(r) => !r.isDefault} />),
+        tabs: [tab('child', tk('tabs.childPolicies'), undefined, () => <E.policy.Tab query={{ kind: 'child' }} extra={<PolicyImport />} />),
+          tab('device', tk('tabs.devicePolicies'), undefined, () => <E.policy.Tab query={{ kind: 'device' }} filter={(r) => !r.isDefault} extra={<PolicyImport />} />),
           tab('defaults', tk('tabs.defaults'), undefined, () => <E.policy.Tab query={{ kind: 'device' }} filter={(r) => !!r.isDefault} />),],
       },
       {

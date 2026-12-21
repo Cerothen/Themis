@@ -29,4 +29,4 @@ Components are versioned independently. The server reports its own version and t
 
 ## CI builds
 
-Every push to `dev` or `main` builds the server (all release archives and .deb packages, artifact `server-builds`) and the Android app (artifact `android-apks`). These builds use the commit time in UTC instead of the build time, so rebuilding a commit gives the same version. Tagged releases (`s…`) still publish to GitHub Releases and GHCR.
+Every push to `dev` or `main` builds the server (all release archives and .deb packages, artifact `server-builds`) and the Android app (artifact `android-apks`). Both are deleted after 3 days. These builds use the commit time in UTC instead of the build time, so rebuilding a commit gives the same version. Tagged releases (`s…`) still publish to GitHub Releases and GHCR.

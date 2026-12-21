@@ -4,6 +4,10 @@ import fr from './locales/fr.json';
 import de from './locales/de.json';
 import it_ from './locales/it.json';
 
+import regFr from './locales/registry/fr.json';
+import regDe from './locales/registry/de.json';
+import regIt from './locales/registry/it.json';
+
 const mods = import.meta.glob(['./**/*.{ts,tsx}', '!./**/*.test.*', '!./api/schema.d.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const src = Object.values(mods).join('\n');
 const literal = new Set([...src.matchAll(/\b(?:t|tk|labelKey:\s*tk)\(\s*['"]([\w.]+)['"]/g)].map((m) => m[1]));
@@ -26,6 +30,16 @@ describe('i18n catalogues', () => {
       if (keys.length === 0) return;
       expect(enKeys.filter((k) => !keys.includes(k))).toEqual([]);
       expect(keys.filter((k) => !enKeys.includes(k))).toEqual([]);
+    });
+  }
+  // A setting renamed in shared/ needs its new English text here as well.
+  const shared = Object.values(import.meta.glob(['../../shared/policy/settings.yaml', '../../shared/hardware/features.yaml', '../../shared/permissions.yaml'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>).join('\n');
+  const field = '\\b(?:name|help|group|section): ';
+  const texts = shared.split('\n').flatMap((l) => [...l.matchAll(new RegExp(l.includes('{') ? `${field}(?:"([^"]*)"|([^,}]*))` : `^[\\s-]*${field}(?:"([^"]*)"|([^#>|]+))`, 'g'))]).map((m) => (m[1] ?? m[2]).trim()).filter(Boolean);
+  for (const [name, cat] of Object.entries({ fr: regFr, de: regDe, it: regIt })) {
+    it(`${name} translates the shared registries`, () => {
+      expect(texts.length).toBeGreaterThan(100);
+      expect(texts.filter((x) => !(x in cat))).toEqual([]);
     });
   }
 });

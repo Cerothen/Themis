@@ -2,6 +2,7 @@ import { Alert, SimpleGrid, Stack, Tabs, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { tk } from '../../i18n';
 import { useRegistry } from '../../api/hooks';
+import { useRegistryText } from '../../lib/registryText';
 import { KtFieldset } from '../../kit/KtFieldset';
 import { KtSettingField } from '../../kit/KtSettingField';
 import type { FormProps } from '../define';
@@ -43,7 +44,7 @@ function ItemLinks({ p, k, os }: { p: FormProps; k: ItemKind; os?: string }) {
         options={opts}
         actions={k.actions?.map((a) => ({ value: a, label: t(`f.act.${a}`) }))}
         rows={mine}
-        onChange={(rows) => p.set('items', [...items.filter((i) => i.kind !== k.kind), ...rows.map((r) => ({ ...r, kind: k.kind }))])}
+        onChange={(rows) => p.set('items', [...items.filter((i) => i.kind !== k.kind), ...rows.map((r) => ({ action: '', limitMinutes: 0, ...r, kind: k.kind }))])}
       />
     </KtFieldset>
   );
@@ -52,6 +53,7 @@ function ItemLinks({ p, k, os }: { p: FormProps; k: ItemKind; os?: string }) {
 /** Policy editor: tabs, sections and fields all come from the settings registry; linked groups sit on the tab they belong to. */
 export function PolicyForm(p: FormProps) {
   const { t } = useTranslation();
+  const word = useRegistryText();
   const b = useBind(p);
   const reg = useRegistry().data;
   const kind = String(p.d.kind ?? 'child');
@@ -83,7 +85,7 @@ export function PolicyForm(p: FormProps) {
       {tabs.length > 0 && (
         <Tabs defaultValue={tabs[0].tab.id} keepMounted={false}>
           <Tabs.List mb="md" style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
-            {tabs.map((x) => <Tabs.Tab key={x.tab.id} value={x.tab.id}>{x.tab.name}</Tabs.Tab>)}
+            {tabs.map((x) => <Tabs.Tab key={x.tab.id} value={x.tab.id}>{word(x.tab.name)}</Tabs.Tab>)}
           </Tabs.List>
           {tabs.map((x) => {
             const sections = [...new Set(x.settings.map((s) => s.section))];
@@ -92,9 +94,9 @@ export function PolicyForm(p: FormProps) {
                 <Stack>
                   {x.links.map((k) => <ItemLinks key={k.kind} p={p} k={k} os={os} />)}
                   {sections.map((sec) => (
-                    <KtFieldset key={sec} legend={sec}>
+                    <KtFieldset key={sec} legend={word(sec)}>
                       {x.settings.filter((s) => s.section === sec).map((s) => (
-                        <KtSettingField key={s.key} setting={s} value={settings[s.key]} onChange={(v) => setSetting(s.key, v)} disabled={p.ro} />
+                        <KtSettingField key={s.key} setting={s} os={os} value={settings[s.key]} onChange={(v) => setSetting(s.key, v)} disabled={p.ro} />
                       ))}
                     </KtFieldset>
                   ))}

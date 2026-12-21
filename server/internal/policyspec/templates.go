@@ -6,54 +6,46 @@ import (
 	"sort"
 )
 
-// TemplateWindow is a schedule window in a template; earning names an Earning in the template.
-type TemplateWindow struct {
-	Days           int    `yaml:"days" json:"days"`
-	Start          string `yaml:"start" json:"start"`
-	End            string `yaml:"end" json:"end"`
-	Mode           string `yaml:"mode" json:"mode"`
-	LimitMinutes   int    `yaml:"limitMinutes,omitempty" json:"limitMinutes,omitempty"`
-	EarningAllowed bool   `yaml:"earningAllowed,omitempty" json:"earningAllowed,omitempty"`
-	Earning        string `yaml:"earning,omitempty" json:"earning,omitempty"`
-	AllowBank      bool   `yaml:"allowBank,omitempty" json:"allowBank,omitempty"`
-}
+// Item is a building block or a link in a Document, with the field names of
+// the API. Links name what they point to instead of giving its id.
+type Item = map[string]any
 
-// TemplateSchedule is a schedule in a template.
-type TemplateSchedule struct {
-	Name    string           `yaml:"name" json:"name"`
-	Windows []TemplateWindow `yaml:"windows" json:"windows"`
-}
+// Document is a policy as a file: a starter template (shared/policy/templates)
+// or an export. Import creates the building blocks that do not exist yet.
+type Document struct {
+	ID       string         `yaml:"-"`
+	Name     string         `yaml:"name"`
+	Kind     string         `yaml:"kind"`
+	OS       string         `yaml:"os,omitempty"`
+	Note     string         `yaml:"note,omitempty"`
+	Color    string         `yaml:"color,omitempty"`
+	Settings map[string]any `yaml:"settings"`
+	// Items are the policy's links in order: kind, name, action, limitMinutes.
+	// When left out, every schedule in the document is linked.
+	Items []Item `yaml:"items,omitempty"`
 
-// TemplateEarning is an Earning in a template.
-type TemplateEarning struct {
-	Name                string `yaml:"name" json:"name"`
-	SecondsPerCorrect   int    `yaml:"secondsPerCorrect" json:"secondsPerCorrect"`
-	MaxMinutesPerWindow int    `yaml:"maxMinutesPerWindow" json:"maxMinutesPerWindow"`
-}
-
-// Template is a starter policy (shared/policy/templates) and the shape of a
-// policy export: linked primitives are named, and import creates the missing ones.
-type Template struct {
-	ID        string             `yaml:"-" json:"id"`
-	Name      string             `yaml:"name" json:"name"`
-	Kind      string             `yaml:"kind" json:"kind"`
-	OS        string             `yaml:"os,omitempty" json:"os,omitempty"`
-	Note      string             `yaml:"note,omitempty" json:"note,omitempty"`
-	Settings  map[string]any     `yaml:"settings" json:"settings"`
-	Schedules []TemplateSchedule `yaml:"schedules,omitempty" json:"schedules,omitempty"`
-	Earnings  []TemplateEarning  `yaml:"earnings,omitempty" json:"earnings,omitempty"`
+	SoftwareGroups []Item `yaml:"softwareGroups,omitempty"`
+	HardwareGroups []Item `yaml:"hardwareGroups,omitempty"`
+	WifiGroups     []Item `yaml:"wifiGroups,omitempty"`
+	DomainGroups   []Item `yaml:"domainGroups,omitempty"`
+	PhoneGroups    []Item `yaml:"phoneGroups,omitempty"`
+	Places         []Item `yaml:"places,omitempty"`
+	Schedules      []Item `yaml:"schedules,omitempty"`
+	Holidays       []Item `yaml:"holidays,omitempty"`
+	Earnings       []Item `yaml:"earnings,omitempty"`
+	GameGroups     []Item `yaml:"gameGroups,omitempty"`
 }
 
 // Templates returns the starter templates sorted by id.
-func Templates() ([]Template, error) {
+func Templates() ([]Document, error) {
 	names, err := fs.Glob(files, "data/templates/*.yaml")
 	if err != nil {
 		return nil, err
 	}
 	sort.Strings(names)
-	var out []Template
+	var out []Document
 	for _, n := range names {
-		var t Template
+		var t Document
 		if err := decode("templates/"+path.Base(n), &t); err != nil {
 			return nil, err
 		}

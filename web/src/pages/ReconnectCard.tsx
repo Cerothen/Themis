@@ -3,6 +3,7 @@ import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
+import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { KtFieldset } from '../kit/KtFieldset';
 
@@ -15,7 +16,7 @@ export function ReconnectCard({ os }: { os?: string }) {
   const decide = useMutation({
     mutationFn: ({ id, decision }: { id: string; decision: 'approve' | 'reject' }) => unwrap(api.POST('/api/v1/reconnect-requests/{id}/{decision}', { params: { path: { id, decision } } })),
     onSuccess: () => { void qc.invalidateQueries(); },
-    onError: () => notifications.show({ message: t('errors.unknown'), color: 'red' }),
+    onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
   });
   const rows = (q.data ?? []).filter((r) => r.status === 'pending' && (!os || r.os === os));
   if (!rows.length) return null;

@@ -190,6 +190,7 @@ func TestNotifyAndGames(t *testing.T) {
 	}
 }
 
+// Importing each template is tested in internal/app.
 func TestTemplates(t *testing.T) {
 	ts, err := Templates()
 	if err != nil {
@@ -204,10 +205,6 @@ func TestTemplates(t *testing.T) {
 		byKey[s.Key] = s
 	}
 	for _, tp := range ts {
-		earnings := map[string]bool{}
-		for _, e := range tp.Earnings {
-			earnings[e.Name] = true
-		}
 		for k, v := range tp.Settings {
 			s, ok := byKey[k]
 			if !ok {
@@ -215,16 +212,6 @@ func TestTemplates(t *testing.T) {
 				continue
 			}
 			checkValue(t, s, v)
-		}
-		for _, sc := range tp.Schedules {
-			for _, w := range sc.Windows {
-				if w.EarningAllowed && !earnings[w.Earning] {
-					t.Errorf("%s/%s: window earns without a known earning", tp.ID, sc.Name)
-				}
-				if w.Mode != "time_limited" && (w.AllowBank || w.LimitMinutes > 0) {
-					t.Errorf("%s/%s: bank or limit outside time_limited", tp.ID, sc.Name)
-				}
-			}
 		}
 	}
 	src, err := os.ReadDir("../../../shared/policy/templates")

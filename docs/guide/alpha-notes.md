@@ -23,7 +23,7 @@ This version has a new database and a new way for devices to prove who they are.
 - Blocking calls needs Android 10 or later and one tap per role on the device.
 - Files need "All files access". Other apps' private folders stay hidden on Android 11 and later.
 - There is no remote install from the Play Store. Children ask for an app and a parent allows it.
-- Policies can't be exported or imported yet, and an administrator can't yet reset another person's password in the web app (`themis user reset-password` does).
+- Exported policies hold no Wi-Fi passwords. After an import, type them again.
 - Debug builds of the app accept the development PIN `123456`; release builds never do. Use release builds for real use.
 
 ## Upgrading

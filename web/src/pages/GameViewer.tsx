@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
+import { errorText } from '../api/errors';
 
 /** What window.MDM.init gets, as the device sends it (docs/spec/custom-games.md). */
 export interface GameConfig {
@@ -84,7 +85,7 @@ export function GameViewer({ gameId, version, config, inexact }: { gameId: strin
       },
     });
   };
-  if (link.error) return <Alert color="red">{link.error.message}</Alert>;
+  if (link.error) return <Alert color="red">{errorText(link.error)}</Alert>;
   if (!link.data) return <Loader size="sm" />;
   const last = (type: string) => events.filter((e) => e.type === type).at(-1);
   const submit = last('submit');

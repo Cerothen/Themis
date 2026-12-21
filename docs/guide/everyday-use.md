@@ -8,7 +8,7 @@
 
 The first policy that has an answer decides: the child's from top to bottom, then the device's, then the default for that system. Leave a setting unset to let the next policy decide. **Reports › Policy** shows what applies to a child on a device at any time, where it comes from, and what that device can't do.
 
-New here? The dashboard has a getting-started list, and a new policy can start from a template.
+New here? The dashboard has a getting-started list, and a new policy can start from a template (**Policies › Import or use a template**). Export a policy from its row menu to use it on another server.
 
 While you edit something, nobody else can. They see your name and can view it. A lock ends after 10 minutes without activity.
 
@@ -47,7 +47,7 @@ Open a device for its status, commands (lock, unlock, ring, find, message, pause
 
 ## Notifications
 
-**Settings › Notifications** has global targets and **Personal settings** your own: browser push, email, Discord, Telegram, Matrix, a webhook and more. Pick the events and quiet hours for each. Emergency calls ignore quiet hours.
+**Settings › Notifications** has global targets and **Personal settings** your own: browser push, email, Discord, Telegram, Matrix, a webhook and more. Pick the events and quiet hours for each; browser push sends every event as it happens. Emergency calls ignore quiet hours.
 
 ## Other adults
 

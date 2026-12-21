@@ -7,7 +7,6 @@
     "clearAll": "Clear all",
     "clearSelection": "Clear selection",
     "close": "Close",
-    "comingSoon": "This part is built in a later phase.",
     "confirm": "Confirm",
     "csv": "CSV",
     "delete": "Delete",
@@ -22,7 +21,8 @@
     "selected": "{{count}} selected",
     "signOut": "Sign out",
     "copy": "Copy",
-    "copied": "Copied"
+    "copied": "Copied",
+    "retry": "Try again"
   },
   "confirm": {
     "alsoAffects": "This also affects",
@@ -203,7 +203,6 @@
     "domainsHint": "Each domain also matches its subdomains.",
     "downloadCa": "Download CA certificate",
     "earning": "Earning",
-    "earningDefault": "The child's default earning",
     "earningOverride": "Earning for all windows",
     "earningOverrideHint": "Which questions and rates apply here",
     "editLockMinutes": "Lock lasts (minutes)",
@@ -275,7 +274,6 @@
     "placesLinked": "Places",
     "policyKind": "Kind",
     "radiusM": "Radius (metres)",
-    "recentlySeen": "Recently seen devices",
     "reducedMotion": "Reduce motion",
     "refreshHours": "Refresh every (hours)",
     "reject": "Reject",
@@ -303,7 +301,6 @@
     "startDate": "Start date",
     "target": "Target",
     "timeLimited": "Time limited",
-    "type": "Type",
     "unlimited": "Unlimited",
     "unsetHint": "Settings left Unset pass through to the next policy.",
     "untrustedWarning": "Untrusted certificates are allowed. Devices will accept any server certificate and the server will accept devices without one.",
@@ -331,7 +328,9 @@
     "shortenBody": "{{n}} records are older than this and will be deleted.",
     "lastRefreshed": "Last fetched {{when}}",
     "notRefreshed": "Not fetched yet",
-    "refreshNow": "Fetch now"
+    "refreshNow": "Fetch now",
+    "chooseEarning": "Choose which questions and rates apply",
+    "lockedBy": "Being edited by"
   },
   "links": {
     "createNew": "Create new...",
@@ -352,7 +351,14 @@
     "password": "Password",
     "signIn": "Sign in",
     "title": "Sign in",
-    "username": "Username"
+    "username": "Username",
+    "error": {
+      "idp": "Single sign-on did not work. Try again.",
+      "no_account": "There is no account here for you. Ask an administrator to add one.",
+      "disabled": "This account is turned off.",
+      "domain": "Accounts from this email domain are not allowed.",
+      "sso": "Single sign-on failed."
+    }
   },
   "nav": {
     "children": "Children",
@@ -414,13 +420,21 @@
     "tokenLastUsed": "Last used",
     "tokenName": "Name",
     "tokenShownOnce": "Copy this token now. It will not be shown again.",
-    "tokensHint": "Tokens let scripts and other tools use Themis as you. Each token is shown once when created."
+    "tokensHint": "Tokens let scripts and other tools use Themis as you. Each token is shown once when created.",
+    "resetPassword": "Reset password",
+    "resetDone": "Password changed. They have been signed out everywhere.",
+    "resetHint": "At least {{n}} characters",
+    "tokenPermissions": "Permissions",
+    "tokenPermissionsHint": "Leave empty to allow everything you may do.",
+    "tokenExpires": "Expires",
+    "days": "After {{n}} days"
   },
   "settings": {
-    "osDefault": "the default policy",
     "set": "Set",
     "unset": "Unset",
-    "unsetHint": "Not set here. Uses {{value}} from {{from}}."
+    "unsetHint": "Not set here. If no other policy sets it: {{value}}.",
+    "on": "On",
+    "off": "Off"
   },
   "start": {
     "intro": "Three steps to set up Themis.",
@@ -639,7 +653,8 @@
     "kind": {
       "arrive": "Arrived",
       "leave": "Left"
-    }
+    },
+    "choose": "Search for an address or click the map to choose the place."
   },
   "req": {
     "showAnswered": "Show answered requests",
@@ -825,7 +840,9 @@
     "loading": "Loading",
     "pause": "Pause",
     "resume": "Resume",
-    "mute": "Mute"
+    "mute": "Mute",
+    "settings": "Game settings",
+    "noSettings": "This game has no settings."
   },
   "add": {
     "title": "Add device",
@@ -871,5 +888,58 @@
     "choose": "Choose the APK",
     "setup": "Set up full control",
     "manual": "With the device connected to a computer that has adb (Android platform tools):"
+  },
+  "game": {
+    "math": "Math",
+    "language": "Language",
+    "science": "Science",
+    "spatial": "Spatial",
+    "coding": "Coding",
+    "custom": "Custom"
+  },
+  "pol": {
+    "export": "Export",
+    "import": "Import or use a template",
+    "importHint": "Creates a new policy together with the groups and schedules it uses. Ones with the same name that are already here are used as they are.",
+    "chooseFile": "Choose a file",
+    "templates": "Templates",
+    "useTemplate": "Use this",
+    "imported": "“{{name}}” was created.",
+    "needPasswords": "Files hold no Wi-Fi passwords. Enter them again in: {{names}}",
+    "missingGames": "These custom games are not on this server and were left out: {{names}}",
+    "created": "Created",
+    "reused": "Already here, not changed",
+    "openIt": "Open the policy"
+  },
+  "live": {
+    "title": "Right now",
+    "give": "+{{time}}",
+    "idle": "Not using a device",
+    "left": "{{time}} left",
+    "today": "Used today",
+    "bank": "In the bank",
+    "temp": "Changed rules until {{when}}",
+    "waiting": "Waiting for your answer",
+    "online": "Online",
+    "asleep": "Asleep",
+    "offline": "Offline"
+  },
+  "ret": {
+    "screenshots": "Screenshots",
+    "web_history": "Web history",
+    "dns_lookups": "Website lookups",
+    "usage": "Time per app",
+    "calls": "Calls",
+    "question_attempts": "Answered questions",
+    "game_sessions": "Custom game rounds",
+    "locations": "Locations",
+    "place_events": "Arrivals and departures",
+    "file_transfers": "File transfers",
+    "time_requests": "Answered time requests",
+    "app_requests": "Answered app requests",
+    "finished_chores": "Answered chores",
+    "temporary_windows": "Temporary rule changes",
+    "activity_log": "Activity log",
+    "time_ledger": "Time records"
   }
 }

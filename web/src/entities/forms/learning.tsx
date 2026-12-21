@@ -1,8 +1,10 @@
-import { Group, Stack, Text, Badge, NumberInput, SimpleGrid } from '@mantine/core';
+import { Group, Stack, Text, Badge, NumberInput, Select, SimpleGrid } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
+import type { Schemas } from '../../api/client';
 import { KtFieldset } from '../../kit/KtFieldset';
 import type { FormProps } from '../define';
 import { useOptions } from '../rest';
+import { GameSettings } from './gameSettings';
 import { LinkRows, useBind, type Row } from './ui';
 
 const rowsOf = (d: FormProps['d'], k: string) => (d[k] as Row[] | null) ?? [];
@@ -12,9 +14,10 @@ export function GameForm(p: FormProps) {
   const { t } = useTranslation();
   return (
     <Stack gap="xs">
-      <Group gap="xs"><Text size="sm" c="dimmed">{t('f.type')}:</Text><Badge variant="light">{String(p.d.type)}</Badge><Badge variant="light">{String(p.d.category)}</Badge></Group>
+      <Group gap="xs"><Text size="sm" c="dimmed">{t('f.category')}:</Text><Badge variant="light">{t(`game.${p.d.category}`)}</Badge></Group>
       <Text size="sm">{t('f.grades')}: {gradeName(p.d.gradeMin)} – {gradeName(p.d.gradeMax)}</Text>
-      <Text size="xs" c="dimmed">{t('f.gameReadOnly')}</Text>
+      {p.d.type !== 'custom' && <Text size="xs" c="dimmed">{t('f.gameReadOnly')}</Text>}
+      {p.d.type === 'custom' && <GameSettings schema={(p.d.settingsSchema as Schemas['GamesSettingField'][] | null) ?? []} values={(p.d.settings as Record<string, unknown> | null) ?? {}} onChange={(v) => p.set('settings', v)} ro={p.ro} />}
     </Stack>
   );
 }
@@ -45,7 +48,7 @@ export function EarningForm(p: FormProps) {
         {b.num('skips', t('f.skips'), { min: 0, max: 50 })}
         {b.num('skipWindowMinutes', t('f.skipWindow'), { min: 1, max: 1440 })}
         {b.num('minSeconds', t('f.minSeconds'), { min: 0, max: 120 })}
-        {b.num('timeMultiplierPct', t('f.multiplierPct'), { min: 0, max: 1000 })}
+        <Select label={t('f.multiplierPct')} disabled={p.ro} allowDeselect={false} value={String(p.d.timeMultiplierPct ?? 100)} data={['25', '50', '100', '200']} onChange={(v) => p.set('timeMultiplierPct', Number(v))} />
       </SimpleGrid>
       {b.bool('bankable', t('f.bankable'))}
       {b.bool('arcadeToLearning', t('f.arcadeToLearning'))}

@@ -35,10 +35,14 @@ export function KtEditorShell(p: EditorShellProps) {
   const lock = useEditLock(p.kind, p.id, p.dirty);
   useEffect(() => lvl?.setTitle(p.title), [lvl, p.title]);
 
-  const close = async () => {
-    if (p.dirty && !(await confirm({ title: t('editor.discardTitle'), body: t('editor.discardBody'), confirmLabel: t('editor.discard'), danger: true }))) return;
-    p.onClose();
-  };
+  const close = () => (lvl ? lvl.close() : p.onClose());
+  const guard = lvl?.setGuard;
+  useEffect(() => {
+    if (!p.dirty) return;
+    guard?.(() => confirm({ title: t('editor.discardTitle'), body: t('editor.discardBody'), confirmLabel: t('editor.discard'), danger: true }));
+    return () => guard?.(null);
+    // Only when dirtiness changes: the level object is new on every render.
+  }, [p.dirty]);
   useEffect(() => {
     if (!p.dirty) return;
     const f = (e: BeforeUnloadEvent) => e.preventDefault();

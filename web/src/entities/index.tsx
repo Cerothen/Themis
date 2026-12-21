@@ -4,8 +4,9 @@ import { useFormat } from '../lib/format';
 import { defineEntity } from './define';
 import type { Ent } from './rest';
 import { ChildForm, ChoreForm, DeviceForm, GroupForm, UserForm, childPolicyLinks, deviceAssignment, devicePolicyLinks } from './forms/people';
-import { DomainForm, HardwareForm, HolidayForm, PhoneForm, PlaceForm, ScheduleForm, SoftwareForm, WifiForm } from './forms/groups';
+import { BEHAVIORS, DomainForm, HardwareForm, HolidayForm, PhoneForm, PlaceForm, ScheduleForm, SoftwareForm, WifiForm } from './forms/groups';
 import { EarningForm, GameForm, GameGroupForm } from './forms/learning';
+import { downloadPolicy } from '../lib/download';
 import { PolicyForm } from './forms/policy';
 
 const Ago = ({ at }: { at: string }) => <>{useFormat().relative(at)}</>;
@@ -34,7 +35,7 @@ export const device = defineEntity({
 
 export const chore = defineEntity({
   kind: 'chore', path: '/chores', one: tk('e.chore.one'), many: tk('e.chore.many'), viewPerm: 'children.view', editPerm: 'chores.manage',
-  columns: (t) => [num('rewardSeconds', t('f.rewardSeconds')), { key: 'kind', title: t('f.choreKind'), card: 'badge', filter: 'select', value: (r) => str(r.kind) }],
+  columns: (t) => [num('rewardSeconds', t('f.rewardSeconds')), { key: 'kind', title: t('f.choreKind'), card: 'badge', filter: 'select', value: (r) => t(r.kind === 'once' ? 'f.once' : 'f.repeat') }],
   blank: () => ({ name: '', rewardSeconds: 900, days: 127, kind: 'repeat', children: [] }), Form: ChoreForm,
 });
 
@@ -47,6 +48,7 @@ export const policy = defineEntity({
     { key: 'settings', title: t('f.settingsSet'), card: 'kv', value: (r) => Object.keys((r.settings as object | null) ?? {}).length },
   ],
   blank: () => ({ name: '', kind: 'child', settings: {}, items: [] }), Form: PolicyForm, serverKeys: ['isDefault'],
+  rowActions: (t) => [{ label: t('pol.export'), onClick: (r) => downloadPolicy(r.id) }],
 });
 
 export const softwareGroup = defineEntity({
@@ -68,11 +70,12 @@ export const schedule = defineEntity({
   kind: 'schedule', path: '/schedules', one: tk('e.schedule.one'), many: tk('e.schedule.many'), ...prim,
   columns: (t) => [{ key: 'windows', title: t('f.windows'), card: 'kv', value: count('windows') }],
   blank: () => ({ name: '', windows: [], holidays: [] }), Form: ScheduleForm,
+  valid: (d) => ((d.windows as { mode?: string; earningAllowed?: boolean; earningId?: string }[] | null) ?? []).every((w) => w.mode === 'no_access' || !w.earningAllowed || !!w.earningId),
 });
 export const holiday = defineEntity({
   kind: 'holiday', path: '/holidays', one: tk('e.holiday.one'), many: tk('e.holiday.many'), ...prim,
-  columns: (t) => [{ key: 'startDate', title: t('f.startDate'), card: 'kv', value: (r) => str(r.startDate) }, { key: 'endDate', title: t('f.endDate'), card: 'kv', value: (r) => str(r.endDate) }, { key: 'behavior', title: t('f.behavior'), card: 'badge', filter: 'select', value: (r) => str(r.behavior) }],
-  blank: () => ({ name: '', startDate: '', endDate: '', behavior: 'no_access', weekday: 0 }), Form: HolidayForm,
+  columns: (t) => [{ key: 'startDate', title: t('f.startDate'), card: 'kv', value: (r) => str(r.startDate) }, { key: 'endDate', title: t('f.endDate'), card: 'kv', value: (r) => str(r.endDate) }, { key: 'behavior', title: t('f.behavior'), card: 'badge', filter: 'select', value: (r) => t(BEHAVIORS.find((b) => b.id === r.behavior)?.label ?? 'f.noAccess') }],
+  blank: () => ({ name: '', startDate: '', endDate: '', behavior: 'no_access', weekday: 0 }), Form: HolidayForm, valid: (d) => !!d.startDate && !!d.endDate && String(d.startDate) <= String(d.endDate),
 });
 export const domainGroup = defineEntity({
   kind: 'domain-group', path: '/domain-groups', one: tk('e.domain.one'), many: tk('e.domain.many'), ...prim,
@@ -87,13 +90,13 @@ export const phoneGroup = defineEntity({
 export const place = defineEntity({
   kind: 'place', path: '/places', one: tk('e.place.one'), many: tk('e.place.many'), ...prim,
   columns: (t) => [{ key: 'address', title: t('f.address'), card: 'kv', filter: 'text', value: (r) => str(r.address) }, num('radiusM', t('f.radiusM'))],
-  blank: () => ({ name: '', address: '', lat: 0, lon: 0, radiusM: 200 }), Form: PlaceForm,
+  blank: () => ({ name: '', address: '', radiusM: 200 }), Form: PlaceForm, valid: (d) => d.lat != null && d.lon != null,
 });
 
 export const game = defineEntity({
   kind: 'game', path: '/games', one: tk('e.game.one'), many: tk('e.game.many'), viewPerm: 'policies.view', editPerm: 'learning.edit', noCreate: true, noDelete: true,
-  columns: (t) => [{ key: 'category', title: t('f.category'), filter: 'select', card: 'badge', value: (r) => str(r.category) }, { key: 'type', title: t('f.type'), filter: 'select', card: 'kv', value: (r) => str(r.type) }],
-  blank: () => ({ name: '' }), Form: GameForm, serverKeys: ['type', 'key', 'category', 'gradeMin', 'gradeMax'],
+  columns: (t) => [{ key: 'category', title: t('f.category'), filter: 'select', card: 'badge', value: (r) => t(`game.${r.category}`) }],
+  blank: () => ({ name: '' }), Form: GameForm, serverKeys: ['type', 'key', 'category', 'gradeMin', 'gradeMax', 'settingsSchema'],
 });
 export const gameGroup = defineEntity({
   kind: 'game-group', path: '/game-groups', one: tk('e.gameGroup.one'), many: tk('e.gameGroup.many'), viewPerm: 'policies.view', editPerm: 'learning.edit',

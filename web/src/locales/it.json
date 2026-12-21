@@ -7,7 +7,6 @@
     "clearAll": "Cancella tutto",
     "clearSelection": "Deseleziona",
     "close": "Chiudi",
-    "comingSoon": "Questa parte sarà completata in una fase successiva.",
     "confirm": "Conferma",
     "csv": "CSV",
     "delete": "Elimina",
@@ -22,7 +21,8 @@
     "selected": "{{count}} selezionati",
     "signOut": "Esci",
     "copy": "Copia",
-    "copied": "Copiato"
+    "copied": "Copiato",
+    "retry": "Riprova"
   },
   "confirm": {
     "alsoAffects": "Questo riguarda anche",
@@ -203,7 +203,6 @@
     "domainsHint": "Ogni dominio vale anche per i suoi sottodomini.",
     "downloadCa": "Scarica il certificato CA",
     "earning": "Guadagno",
-    "earningDefault": "Il guadagno predefinito del bambino",
     "earningOverride": "Guadagno per tutte le fasce",
     "earningOverrideHint": "Quali domande e tariffe si applicano qui",
     "editLockMinutes": "Durata del blocco (minuti)",
@@ -275,7 +274,6 @@
     "placesLinked": "Luoghi",
     "policyKind": "Tipo",
     "radiusM": "Raggio (metri)",
-    "recentlySeen": "Dispositivi visti di recente",
     "reducedMotion": "Riduci il movimento",
     "refreshHours": "Aggiorna ogni (ore)",
     "reject": "Rifiuta",
@@ -303,7 +301,6 @@
     "startDate": "Data di inizio",
     "target": "Destinazione",
     "timeLimited": "A tempo",
-    "type": "Tipo",
     "unlimited": "Illimitato",
     "unsetHint": "Le impostazioni lasciate non impostate passano alla politica successiva.",
     "untrustedWarning": "Sono consentiti certificati non attendibili. I dispositivi accetteranno qualsiasi certificato del server e il server accetterà dispositivi senza certificato.",
@@ -331,7 +328,9 @@
     "shortenBody": "{{n}} record più vecchi verranno eliminati.",
     "lastRefreshed": "Ultimo scaricamento {{when}}",
     "notRefreshed": "Non ancora scaricato",
-    "refreshNow": "Scarica ora"
+    "refreshNow": "Scarica ora",
+    "chooseEarning": "Scegli quali domande e valori applicare",
+    "lockedBy": "In modifica da"
   },
   "links": {
     "createNew": "Crea nuovo...",
@@ -352,7 +351,14 @@
     "password": "Password",
     "signIn": "Accedi",
     "title": "Accesso",
-    "username": "Nome utente"
+    "username": "Nome utente",
+    "error": {
+      "idp": "L'accesso unico non è riuscito. Riprova.",
+      "no_account": "Qui non c'è un account per te. Chiedi a un amministratore di crearlo.",
+      "disabled": "Questo account è disattivato.",
+      "domain": "Gli account di questo dominio e-mail non sono consentiti.",
+      "sso": "Accesso unico non riuscito."
+    }
   },
   "nav": {
     "children": "Bambini",
@@ -414,13 +420,21 @@
     "tokenLastUsed": "Ultimo utilizzo",
     "tokenName": "Nome",
     "tokenShownOnce": "Copia subito questo token. Non verrà mostrato di nuovo.",
-    "tokensHint": "I token permettono a script e altri strumenti di usare Themis a nome tuo. Ogni token viene mostrato una sola volta, alla creazione."
+    "tokensHint": "I token permettono a script e altri strumenti di usare Themis a nome tuo. Ogni token viene mostrato una sola volta, alla creazione.",
+    "resetPassword": "Reimposta password",
+    "resetDone": "Password modificata. La persona è stata disconnessa ovunque.",
+    "resetHint": "Almeno {{n}} caratteri",
+    "tokenPermissions": "Permessi",
+    "tokenPermissionsHint": "Lascia vuoto per consentire tutto ciò che puoi fare.",
+    "tokenExpires": "Scadenza",
+    "days": "Dopo {{n}} giorni"
   },
   "settings": {
-    "osDefault": "la politica predefinita",
     "set": "Impostato",
     "unset": "Non impostato",
-    "unsetHint": "Non impostato qui. Usa {{value}} da {{from}}."
+    "unsetHint": "Non impostato qui. Se nessun'altra politica lo imposta: {{value}}.",
+    "on": "Attivo",
+    "off": "Disattivo"
   },
   "start": {
     "intro": "Tre passi per configurare Themis.",
@@ -639,7 +653,8 @@
     "kind": {
       "arrive": "Arrivo",
       "leave": "Partenza"
-    }
+    },
+    "choose": "Cerca un indirizzo o fai clic sulla mappa per scegliere il luogo."
   },
   "req": {
     "showAnswered": "Mostra le richieste evase",
@@ -825,7 +840,9 @@
     "loading": "Caricamento",
     "pause": "Pausa",
     "resume": "Riprendi",
-    "mute": "Muto"
+    "mute": "Muto",
+    "settings": "Impostazioni del gioco",
+    "noSettings": "Questo gioco non ha impostazioni."
   },
   "add": {
     "title": "Aggiungi dispositivo",
@@ -871,5 +888,58 @@
     "choose": "Scegli l'APK",
     "setup": "Configura il controllo completo",
     "manual": "Con il dispositivo collegato a un computer con adb (Android platform tools):"
+  },
+  "game": {
+    "math": "Matematica",
+    "language": "Lingua",
+    "science": "Scienze",
+    "spatial": "Spazio",
+    "coding": "Programmazione",
+    "custom": "Personalizzato"
+  },
+  "pol": {
+    "export": "Esporta",
+    "import": "Importa o usa un modello",
+    "importHint": "Crea una nuova politica con i gruppi e gli orari che usa. Quelli con lo stesso nome già presenti vengono usati così come sono.",
+    "chooseFile": "Scegli un file",
+    "templates": "Modelli",
+    "useTemplate": "Usa questo",
+    "imported": "“{{name}}” è stata creata.",
+    "needPasswords": "I file non contengono le password Wi-Fi. Inseriscile di nuovo in: {{names}}",
+    "missingGames": "Questi giochi personalizzati non sono su questo server e sono stati esclusi: {{names}}",
+    "created": "Creati",
+    "reused": "Già presenti, non modificati",
+    "openIt": "Apri la politica"
+  },
+  "live": {
+    "title": "In questo momento",
+    "give": "+{{time}}",
+    "idle": "Non sta usando dispositivi",
+    "left": "{{time}} rimasti",
+    "today": "Usato oggi",
+    "bank": "In banca",
+    "temp": "Regole modificate fino alle {{when}}",
+    "waiting": "In attesa della tua risposta",
+    "online": "Online",
+    "asleep": "In standby",
+    "offline": "Offline"
+  },
+  "ret": {
+    "screenshots": "Schermate",
+    "web_history": "Cronologia web",
+    "dns_lookups": "Ricerche di siti",
+    "usage": "Tempo per app",
+    "calls": "Chiamate",
+    "question_attempts": "Domande risposte",
+    "game_sessions": "Partite dei giochi personalizzati",
+    "locations": "Posizioni",
+    "place_events": "Arrivi e partenze",
+    "file_transfers": "Trasferimenti di file",
+    "time_requests": "Richieste di tempo evase",
+    "app_requests": "Richieste di app evase",
+    "finished_chores": "Incarichi valutati",
+    "temporary_windows": "Modifiche temporanee alle regole",
+    "activity_log": "Registro attività",
+    "time_ledger": "Registro del tempo"
   }
 }

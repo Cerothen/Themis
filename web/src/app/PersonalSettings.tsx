@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
+import { errorText } from '../api/errors';
 import { useMe } from '../api/hooks';
 import { LANGUAGES, setLanguage } from '../i18n';
 import { NotificationSettings } from '../pages/Notifications';
@@ -30,7 +31,7 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
       notifications.show({ message: t('common.saved'), color: 'green' });
       onClose();
     },
-    onError: () => notifications.show({ message: t('errors.unknown'), color: 'red' }),
+    onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
   });
   if (!p) return null;
   const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => setP({ ...p, [k]: v });
@@ -64,7 +65,7 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
         </Tabs.Panel>
         <Tabs.Panel value="sessions">
           <Stack>
-            <PasswordForm />
+            {!!me?.username && <PasswordForm />}
             <SessionsTab />
           </Stack>
         </Tabs.Panel>

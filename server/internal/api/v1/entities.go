@@ -3,6 +3,7 @@ package v1
 import (
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/entity"
+	"github.com/Cerothen/themis/server/internal/games"
 )
 
 // The editable entities. Field tags are explained in package crud.
@@ -215,12 +216,15 @@ type Place struct {
 type Game struct {
 	ID string `json:"id" db:"id" readOnly:"true"`
 	entity.Meta
-	Type     string       `json:"type" db:"type,ro" readOnly:"true"`
-	Key      string       `json:"key" db:"key,ro" readOnly:"true"`
-	Category string       `json:"category" db:"category,ro" readOnly:"true"`
-	GradeMin int          `json:"gradeMin" db:"grade_min,ro" readOnly:"true" doc:"-1 = JK, 0 = SK"`
-	GradeMax int          `json:"gradeMax" db:"grade_max,ro" readOnly:"true"`
-	UsedBy   *crud.UsedBy `json:"usedBy,omitempty" readOnly:"true"`
+	Type     string `json:"type" db:"type,ro" readOnly:"true"`
+	Key      string `json:"key" db:"key,ro" readOnly:"true"`
+	Category string `json:"category" db:"category,ro" readOnly:"true"`
+	GradeMin int    `json:"gradeMin" db:"grade_min,ro" readOnly:"true" doc:"-1 = JK, 0 = SK"`
+	GradeMax int    `json:"gradeMax" db:"grade_max,ro" readOnly:"true"`
+	// Settings hold only the values that differ from the game's own defaults.
+	Settings       map[string]any       `json:"settings,omitempty" db:"settings_json,json" doc:"Custom games: field key to value; a field left out has the game's default"`
+	SettingsSchema []games.SettingField `json:"settingsSchema,omitempty" readOnly:"true" doc:"Custom games: the fields the newest version offers"`
+	UsedBy         *crud.UsedBy         `json:"usedBy,omitempty" readOnly:"true"`
 }
 
 // GameGroup is an ordered set of games.

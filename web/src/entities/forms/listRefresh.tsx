@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../../api/client';
+import { errorText } from '../../api/errors';
 import { useFormat } from '../../lib/format';
 import type { FormProps } from '../define';
 
@@ -15,7 +16,7 @@ export function ListRefresh(p: FormProps) {
   const run = useMutation({
     mutationFn: () => unwrap(api.POST('/api/v1/domain-groups/{id}/refresh', { params: { path: { id: p.id! } } })),
     onSuccess: setDone,
-    onError: (e) => notifications.show({ message: (e as Error).message, color: 'red' }),
+    onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
   });
   const error = done ? done.error : String(p.d.lastError ?? '');
   const last = p.d.lastRefreshedAt as string | undefined;

@@ -662,6 +662,8 @@ CREATE TABLE game (
     grade_min      INTEGER NOT NULL DEFAULT -1 CHECK (grade_min BETWEEN -1 AND 8),
     grade_max      INTEGER NOT NULL DEFAULT 8 CHECK (grade_max BETWEEN grade_min AND 8),
     custom_game_id TEXT REFERENCES custom_game(id) ON DELETE CASCADE,
+    -- Custom games only: values for the fields of the manifest's settingsSchema.
+    settings_json  TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(settings_json)),
     CHECK ((type = 'custom') = (custom_game_id IS NOT NULL))
 );
 

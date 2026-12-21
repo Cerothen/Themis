@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
+import { errorText } from '../api/errors';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
@@ -19,7 +20,7 @@ export function Agents() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['agents'], queryFn: () => unwrap(api.GET('/api/v1/agents')) });
   const reload = () => void qc.invalidateQueries({ queryKey: ['agents'] });
-  const failed = (e: unknown) => notifications.show({ message: (e as Error).message, color: 'red' });
+  const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
   const [os, setOs] = useState<string>('android');
   const [version, setVersion] = useState('');
   const [file, setFile] = useState<File | null>(null);

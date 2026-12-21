@@ -1,9 +1,10 @@
-import { Button, Group, NavLink, Stack, TextInput } from '@mantine/core';
+import { Button, Group, NavLink, Stack, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../../api/client';
+import { errorText } from '../../api/errors';
 import { KtMap } from '../../kit/KtMap';
 import type { FormProps } from '../define';
 
@@ -15,8 +16,9 @@ export function PlaceMap(p: FormProps) {
   const search = useMutation({
     mutationFn: () => unwrap(api.GET('/api/v1/maps/search', { params: { query: { q } } })),
     onSuccess: (r) => setFound(r ?? []),
-    onError: (e) => notifications.show({ message: (e as Error).message, color: 'red' }),
+    onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
   });
+  const placed = p.d.lat != null && p.d.lon != null;
   const lat = Number(p.d.lat ?? 0);
   const lon = Number(p.d.lon ?? 0);
   const move = (a: number, o: number) => { p.set('lat', a); p.set('lon', o); };
@@ -33,7 +35,8 @@ export function PlaceMap(p: FormProps) {
       {found?.map((r) => (
         <NavLink key={`${r.lat},${r.lon}`} label={r.name} onClick={() => { move(r.lat, r.lon); if (!p.d.address) p.set('address', r.name); setFound(null); }} />
       ))}
-      <KtMap circle={{ lat, lon, radiusM: Number(p.d.radiusM ?? 150) }} dots={lat || lon ? [{ lat, lon }] : []} onPick={p.ro ? undefined : move} />
+      {!placed && <Text size="xs" c="dimmed">{t('loc.choose')}</Text>}
+      <KtMap circle={placed ? { lat, lon, radiusM: Number(p.d.radiusM ?? 200) } : undefined} dots={placed ? [{ lat, lon }] : []} onPick={p.ro ? undefined : move} />
     </Stack>
   );
 }

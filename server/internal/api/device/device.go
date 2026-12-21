@@ -248,7 +248,7 @@ func Register(api huma.API, d *Deps) {
 				}
 				if isNew {
 					audit(ctx, d, st.DeviceID, "device.reconnect_requested", nil)
-					d.Tell(notify.Message{Event: "device.reconnect_requested", Title: "A device wants to reconnect", Body: in.Body.Info.Name + " is waiting for approval.", URL: "/devices"})
+					d.Tell(notify.Message{Event: "device.reconnect_requested", DeviceID: st.DeviceID, Title: "A device wants to reconnect", Body: in.Body.Info.Name + " is waiting for approval.", URL: "/devices"})
 					if d.Hub != nil {
 						d.Hub.Event("device.reconnect_requested", map[string]string{"deviceId": st.DeviceID, "name": in.Body.Info.Name})
 					}
@@ -317,7 +317,7 @@ func Register(api huma.API, d *Deps) {
 			}
 			if devices.TierDropped(prevTier, in.Body.ControlTier) {
 				audit(ctx, d, id, "device.tier_dropped", map[string]string{"from": prevTier, "to": in.Body.ControlTier})
-				d.Tell(notify.Message{Event: "device.tier_drop", Urgency: "high", Title: deviceName(ctx, d, id) + ": control level dropped", Body: "From " + prevTier + " to " + in.Body.ControlTier + ".", URL: "/devices"})
+				d.Tell(notify.Message{Event: "device.tier_drop", DeviceID: id, Urgency: "high", Title: deviceName(ctx, d, id) + ": control level dropped", Body: "From " + prevTier + " to " + in.Body.ControlTier + ".", URL: "/devices"})
 			}
 			out := CheckinResult{Pending: n, Handshake: version.Check(in.Body.AgentVersion, in.Body.MinServer), Wake: d.Wake.Offer(ctx, id)}
 			if err := d.DB.QueryRowContext(ctx, `SELECT revision FROM rules_revision WHERE id = 1`).Scan(&out.Revision); err != nil {

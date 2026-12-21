@@ -1,19 +1,19 @@
 import { ColorInput, Group, Modal, Stack, Textarea, TextInput, Text, Button } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IconPlus } from '@tabler/icons-react';
-import type { TFunction } from 'i18next';
+import { IconLock, IconPlus } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Schemas } from '../api/client';
 import { useCan } from '../api/hooks';
 import { KtColorDot } from '../kit/KtColorBadge';
 import { useConfirm } from '../kit/KtConfirm';
-import { KtDataTable, type KtColumn } from '../kit/KtDataTable';
+import { KtDataTable, type KtColumn, type KtRowAction } from '../kit/KtDataTable';
 import { KtEditorShell } from '../kit/KtEditorShell';
 import { registerEditor, useEditor, type EditorProps } from '../kit/KtEditorStack';
 import { PALETTE } from '../lib/color';
 import { useFormat } from '../lib/format';
-import { ApiError } from '../api/errors';
+import { errorText } from '../api/errors';
 import { API, rest, useList, type Ent } from './rest';
 
 export type Draft = Record<string, unknown>;
@@ -59,6 +59,10 @@ export interface EntityDef {
   query?: Record<string, string>;
   /** Title of the editor for an existing item. */
   noMeta?: boolean;
+  /** Whether the item can be saved; a name is always needed. */
+  valid?: (d: Draft) => boolean;
+  /** More actions in the row menu. */
+  rowActions?: (t: (k: string) => string) => KtRowAction<Ent>[];
 }
 
 const META_RO = ['id', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'usedBy'];
@@ -87,12 +91,12 @@ function Details({ d }: { d: Draft }) {
   );
 }
 
-function errText(t: TFunction, e: unknown) {
-  return e instanceof ApiError ? t(`errors.${e.code}`, { defaultValue: e.message }) : t('errors.unknown');
-}
+/** Every entity by its server kind, for names and search. */
+export const entityDefs = new Map<string, EntityDef>();
 
 /** Builds the editor for an entity and registers it with the editor stack. Returns hooks for tables. */
 export function defineEntity(def: EntityDef) {
+  entityDefs.set(def.kind, def);
   const invalidate = (qc: ReturnType<typeof useQueryClient>) => qc.invalidateQueries({ queryKey: [def.path] });
 
   function Editor({ id, onClose, onSaved }: EditorProps) {
@@ -119,13 +123,18 @@ export function defineEntity(def: EntityDef) {
       }
     }, [loaded.data, id, d]);
 
+    /** Set once a new item exists but its linked data is not saved yet, so a retry does not create it again. */
+    const made = useRef<string | null>(null);
     const dirty = !!d && JSON.stringify(d) !== initial.current;
     const save = useMutation({
       mutationFn: async (draft: Draft) => {
         const skip = new Set([...META_RO, ...(def.serverKeys ?? []), ...(def.related ?? []).map((r) => r.key)]);
         const body = Object.fromEntries(Object.entries(draft).filter(([k]) => !skip.has(k)));
-        const saved = id ? await rest<Draft>('PUT', `${API}${def.path}/${id}`, body) : await rest<Draft>('POST', `${API}${def.path}`, body);
+        const known = id ?? made.current;
+        if (!id && known) await rest('POST', `${API}/locks`, { kind: def.kind, id: known });
+        const saved = known ? await rest<Draft>('PUT', `${API}${def.path}/${known}`, body) : await rest<Draft>('POST', `${API}${def.path}`, body);
         const sid = String(saved.id);
+        if (!id) made.current = sid;
         if ((def.related ?? []).length) {
           // A new item has no editor lock yet; take one just for the linked data.
           if (!id) await rest('POST', `${API}/locks`, { kind: def.kind, id: sid });
@@ -142,16 +151,16 @@ export function defineEntity(def: EntityDef) {
         initial.current = JSON.stringify(d);
         onClose();
       },
-      onError: (e) => notifications.show({ message: errText(t, e), color: 'red' }),
+      onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
     });
 
     const set = (k: string, v: unknown) => setD((x) => (x ? { ...x, [k]: v } : x));
     const title = d?.name ? String(d.name) : id ? '…' : t('f.newItem', { what: t(def.one) });
     return (
-      <KtEditorShell kind={def.kind} id={id} title={title} dirty={dirty} saving={save.isPending} onSave={() => d && save.mutate(d)} onClose={onClose} canSave={!!d && !!String(d.name ?? '').trim() && can(def.editPerm)}>
+      <KtEditorShell kind={def.kind} id={id} title={title} dirty={dirty} saving={save.isPending} onSave={() => d && save.mutate(d)} onClose={onClose} canSave={!!d && !!String(d.name ?? '').trim() && (def.valid?.(d) ?? true) && can(def.editPerm)}>
         {(lockRO) => {
           const ro = lockRO || !can(def.editPerm);
-          if (loaded.error) return <Text c="red">{errText(t, loaded.error)}</Text>;
+          if (loaded.error) return <Text c="red">{errorText(loaded.error)}</Text>;
           if (!d) return null;
           const p: FormProps = { d, set, ro, id };
           return (
@@ -176,6 +185,7 @@ export function defineEntity(def: EntityDef) {
     const qc = useQueryClient();
     const fmt = useFormat();
     const list = useList<Ent>(def.path, { ...def.query, ...query });
+    const locks = useQuery({ queryKey: ['locks', def.kind], queryFn: () => rest<Schemas['LockInfo'][] | null>('GET', `${API}/locks?kind=${def.kind}`) }).data;
     const [bulkColor, setBulkColor] = useState<{ ids: string[]; color: string } | null>(null);
     const canEdit = can(def.editPerm);
     const cols = useMemo<KtColumn<Ent>[]>(() => {
@@ -190,15 +200,17 @@ export function defineEntity(def: EntityDef) {
       };
       const used: KtColumn<Ent> = { key: 'usedBy', title: t('f.usedBy'), card: 'kv', value: (r) => r.usedBy?.count ?? 0 };
       const upd: KtColumn<Ent> = { key: 'updatedAt', title: t('f.updated'), card: false, value: (r) => r.updatedAt ?? '', render: (r) => fmt.dateTime(r.updatedAt) };
-      return [name, ...def.columns(t), used, upd];
-    }, [t, fmt]);
+      const by = new Map((locks ?? []).map((l) => [l.entityId, l.userName]));
+      const locked: KtColumn<Ent> = { key: 'lockedBy', title: t('f.lockedBy'), card: 'kv', value: (r) => by.get(r.id) ?? '', render: (r) => by.has(r.id) && <Group gap={4} wrap="nowrap"><IconLock size={14} />{by.get(r.id)}</Group> };
+      return [name, ...def.columns(t), used, ...(by.size ? [locked] : []), upd];
+    }, [t, fmt, locks]);
 
     const remove = async (rows: Ent[]) => {
       const uses = (await Promise.all(rows.map((r) => rest<{ kind: string; id: string; name: string }[]>('GET', `${API}${def.path}/${r.id}/usage`).catch(() => [])))).flat();
       const ok = await confirm({
         title: t('f.deleteTitle', { count: rows.length, what: t(rows.length === 1 ? def.one : def.many) }),
         body: rows.length === 1 ? rows[0].name : rows.map((r) => r.name).join(', '),
-        list: uses.length ? uses.map((u) => ({ id: u.kind + u.id, label: `${u.name} (${u.kind})` })) : undefined,
+        list: uses.length ? uses.map((u) => ({ id: u.kind + u.id, label: `${u.name} (${entityDefs.has(u.kind) ? t(entityDefs.get(u.kind)!.one) : u.kind})` })) : undefined,
         listTitle: t('f.removedFrom'),
         confirmLabel: t('common.delete'),
         danger: true,
@@ -208,7 +220,7 @@ export function defineEntity(def: EntityDef) {
         for (const r of rows) await rest('DELETE', `${API}${def.path}/${r.id}`);
         notifications.show({ message: t('f.deleted'), color: 'green' });
       } catch (e) {
-        notifications.show({ message: errText(t, e), color: 'red' });
+        notifications.show({ message: errorText(e), color: 'red' });
       }
       void invalidate(qc);
     };
@@ -218,7 +230,7 @@ export function defineEntity(def: EntityDef) {
       try {
         await rest('PATCH', `${API}${def.path}?ids=${bulkColor.ids.join(',')}`, { color: bulkColor.color });
       } catch (e) {
-        notifications.show({ message: errText(t, e), color: 'red' });
+        notifications.show({ message: errorText(e), color: 'red' });
       }
       setBulkColor(null);
       void invalidate(qc);
@@ -241,7 +253,7 @@ export function defineEntity(def: EntityDef) {
           columns={cols}
           onOpen={(r) => ed.open(def.kind, r.id)}
           openLabel={canEdit ? t('common.edit') : t('common.open')}
-          actions={def.noDelete || !canEdit ? undefined : [{ label: t('common.delete'), color: 'red', onClick: (r) => void remove([r]) }]}
+          actions={[...(def.rowActions?.(t) ?? []), ...(def.noDelete || !canEdit ? [] : [{ label: t('common.delete'), color: 'red', onClick: (r: Ent) => void remove([r]) }])]}
           onBulkEdit={canEdit ? (rows) => setBulkColor({ ids: rows.map((r) => r.id), color: '' }) : undefined}
           onBulkDelete={canEdit && !def.noDelete ? (rows) => void remove(rows) : undefined}
         />

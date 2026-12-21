@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -33,6 +34,8 @@ import (
 	"github.com/nikoksr/notify/service/textmagic"
 	"github.com/nikoksr/notify/service/twilio"
 	"maunium.net/go/mautrix/id"
+
+	"github.com/Cerothen/themis/server/internal/guard"
 )
 
 // Config is a target's service settings, field id to value. Lists are comma
@@ -57,6 +60,27 @@ func (s sender) Send(ctx context.Context, subject, message string) error {
 
 // build returns the sender for one service. client is the guarded HTTP client
 // for the services that post to a URL typed by a person.
+// typedHost names the fields that hold a server address for services whose
+// library uses its own connection instead of the guarded client.
+var typedHost = map[string]string{"smtp": "host", "matrix": "homeserver", "mattermost": "url", "rocketchat": "url", "bark": "server_url", "syslog": "address"}
+
+// checkHost refuses private addresses for those services, unless allowed.
+func (s *Service) checkHost(ctx context.Context, service string, c Config) error {
+	host := c[typedHost[service]]
+	if s.AllowPrivate || host == "" {
+		return nil
+	}
+	if u, err := url.Parse(host); err == nil && u.Host != "" {
+		host = u.Hostname()
+	} else if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	if err := guard.CheckHost(ctx, host); err != nil {
+		return fmt.Errorf("%w (set security.allowPrivateFetch to use a server on your own network)", err)
+	}
+	return nil
+}
+
 func build(ctx context.Context, service string, c Config, client *http.Client) (lib.Notifier, error) {
 	switch service {
 	case "smtp":

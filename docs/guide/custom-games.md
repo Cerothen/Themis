@@ -52,7 +52,7 @@ Themis loads a host script ([shared/games/host.js](../../shared/games/host.js)) 
   - `grade` is `JK`, `SK` or `G1` to `G8`.
   - `locale` is the device language, or the first of your `supportedLocales` when the device language isn't one of them.
   - `levelIndex` is `0`.
-  - `settings` are the child's settings.
+  - `settings` are the values chosen under **Learning › Custom games › Game settings**, or your defaults.
   - `contentPayload` is `[]`.
   - `savedState` is the child's last save, or `{}`.
   - `accessibilityPrefs` come from the child's profile.

@@ -55,8 +55,8 @@ func (d *Deps) WarnLockout(ctx context.Context) error {
 		if old, ok := sent[v.ID]; ok && old == step {
 			continue
 		}
-		m := notify.Message{Event: "device.lockout_expiring", URL: "/devices", Title: v.Name + " has not been in contact",
-			Body: "Its anti-lockout expiry is in " + strconv.Itoa(left) + " days. Connect it to the server's network to reset the countdown."}
+		m := notify.Message{Event: "device.lockout_expiring", DeviceID: v.ID, URL: "/devices", Title: v.Name + " has not been in contact",
+			Body: "Its anti-lockout expiry is in " + plural(left, "day") + ". Connect it to the server's network to reset the countdown."}
 		if step == 1 {
 			m.Urgency = "high"
 		}
@@ -70,4 +70,11 @@ func (d *Deps) WarnLockout(ctx context.Context) error {
 		d.Tell(m)
 	}
 	return PutSetting(ctx, d.DB, "lockout.warned", "", next, d.Now())
+}
+
+func plural(n int, unit string) string {
+	if n != 1 {
+		unit += "s"
+	}
+	return strconv.Itoa(n) + " " + unit
 }

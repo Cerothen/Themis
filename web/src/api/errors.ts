@@ -1,3 +1,5 @@
+import i18n from '../i18n';
+
 // Server errors become codes the UI translates; the server's English text is only a fallback.
 export class ApiError extends Error {
   constructor(
@@ -20,4 +22,17 @@ export function codeFor(status: number, detail: string | undefined): string {
   const head = detail?.split(':')[0]?.trim();
   if (head && /^[a-z][a-z0-9_]*$/.test(head)) return head;
   return known[status] ?? 'error';
+}
+
+/** What to tell the person: the translated code, with the server's own words when they say more. */
+export function errorText(e: unknown): string {
+  const t = i18n.t.bind(i18n);
+  // fetch reports an unreachable server as a TypeError; other errors carry text made for the person.
+  if (e instanceof TypeError) return t('errors.unavailable');
+  if (!(e instanceof ApiError)) return e instanceof Error ? e.message : t('errors.unknown');
+  const known = t(`errors.${e.code}`, { defaultValue: '' });
+  if (e.status !== 422 && known) return known;
+  const first = Array.isArray(e.detail) ? (e.detail[0] as { location?: string; message?: string } | undefined) : undefined;
+  const more = first?.message ? `${first.location?.replace(/^body\./, '') ?? ''}: ${first.message}` : e.message;
+  return known && more !== e.code ? `${known} (${more})` : known || more;
 }

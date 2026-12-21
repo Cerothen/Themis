@@ -7,7 +7,6 @@
     "clearAll": "Alle leeren",
     "clearSelection": "Auswahl aufheben",
     "close": "Schließen",
-    "comingSoon": "Dieser Teil folgt in einer späteren Phase.",
     "confirm": "Bestätigen",
     "csv": "CSV",
     "delete": "Löschen",
@@ -22,7 +21,8 @@
     "selected": "{{count}} ausgewählt",
     "signOut": "Abmelden",
     "copy": "Kopieren",
-    "copied": "Kopiert"
+    "copied": "Kopiert",
+    "retry": "Erneut versuchen"
   },
   "confirm": {
     "alsoAffects": "Das betrifft außerdem",
@@ -203,7 +203,6 @@
     "domainsHint": "Jede Domain gilt auch für ihre Subdomains.",
     "downloadCa": "CA-Zertifikat herunterladen",
     "earning": "Verdienst",
-    "earningDefault": "Der Standardverdienst des Kindes",
     "earningOverride": "Verdienst für alle Zeitfenster",
     "earningOverrideHint": "Welche Fragen und Sätze hier gelten",
     "editLockMinutes": "Sperre gilt (Minuten)",
@@ -275,7 +274,6 @@
     "placesLinked": "Orte",
     "policyKind": "Art",
     "radiusM": "Radius (Meter)",
-    "recentlySeen": "Kürzlich gesehene Geräte",
     "reducedMotion": "Bewegung reduzieren",
     "refreshHours": "Aktualisieren alle (Stunden)",
     "reject": "Ablehnen",
@@ -303,7 +301,6 @@
     "startDate": "Startdatum",
     "target": "Ziel",
     "timeLimited": "Zeitlich begrenzt",
-    "type": "Typ",
     "unlimited": "Unbegrenzt",
     "unsetHint": "Nicht gesetzte Einstellungen werden an die nächste Richtlinie weitergegeben.",
     "untrustedWarning": "Nicht vertrauenswürdige Zertifikate sind erlaubt. Geräte akzeptieren jedes Serverzertifikat, und der Server akzeptiert Geräte ohne Zertifikat.",
@@ -331,7 +328,9 @@
     "shortenBody": "{{n}} ältere Einträge werden gelöscht.",
     "lastRefreshed": "Zuletzt abgerufen {{when}}",
     "notRefreshed": "Noch nicht abgerufen",
-    "refreshNow": "Jetzt abrufen"
+    "refreshNow": "Jetzt abrufen",
+    "chooseEarning": "Wählen Sie, welche Fragen und Werte gelten",
+    "lockedBy": "Wird bearbeitet von"
   },
   "links": {
     "createNew": "Neu erstellen ...",
@@ -352,7 +351,14 @@
     "password": "Passwort",
     "signIn": "Anmelden",
     "title": "Anmelden",
-    "username": "Benutzername"
+    "username": "Benutzername",
+    "error": {
+      "idp": "Die Einmalanmeldung hat nicht funktioniert. Versuchen Sie es erneut.",
+      "no_account": "Hier gibt es kein Konto für Sie. Bitten Sie einen Administrator, eines anzulegen.",
+      "disabled": "Dieses Konto ist deaktiviert.",
+      "domain": "Konten dieser E-Mail-Domain sind nicht erlaubt.",
+      "sso": "Einmalanmeldung fehlgeschlagen."
+    }
   },
   "nav": {
     "children": "Kinder",
@@ -414,13 +420,21 @@
     "tokenLastUsed": "Zuletzt verwendet",
     "tokenName": "Name",
     "tokenShownOnce": "Kopieren Sie dieses Token jetzt. Es wird nicht erneut angezeigt.",
-    "tokensHint": "Token erlauben Skripten und anderen Werkzeugen, Themis in Ihrem Namen zu nutzen. Jedes Token wird nur bei der Erstellung angezeigt."
+    "tokensHint": "Token erlauben Skripten und anderen Werkzeugen, Themis in Ihrem Namen zu nutzen. Jedes Token wird nur bei der Erstellung angezeigt.",
+    "resetPassword": "Passwort zurücksetzen",
+    "resetDone": "Passwort geändert. Die Person wurde überall abgemeldet.",
+    "resetHint": "Mindestens {{n}} Zeichen",
+    "tokenPermissions": "Berechtigungen",
+    "tokenPermissionsHint": "Leer lassen, um alles zu erlauben, was Sie dürfen.",
+    "tokenExpires": "Läuft ab",
+    "days": "Nach {{n}} Tagen"
   },
   "settings": {
-    "osDefault": "die Standardrichtlinie",
     "set": "Gesetzt",
     "unset": "Nicht gesetzt",
-    "unsetHint": "Hier nicht gesetzt. Verwendet {{value}} aus {{from}}."
+    "unsetHint": "Hier nicht festgelegt. Wenn keine andere Richtlinie es festlegt: {{value}}.",
+    "on": "Ein",
+    "off": "Aus"
   },
   "start": {
     "intro": "Drei Schritte, um Themis einzurichten.",
@@ -639,7 +653,8 @@
     "kind": {
       "arrive": "Angekommen",
       "leave": "Verlassen"
-    }
+    },
+    "choose": "Suchen Sie eine Adresse oder klicken Sie auf die Karte, um den Ort zu wählen."
   },
   "req": {
     "showAnswered": "Beantwortete anzeigen",
@@ -825,7 +840,9 @@
     "loading": "Lädt",
     "pause": "Pause",
     "resume": "Fortsetzen",
-    "mute": "Stumm"
+    "mute": "Stumm",
+    "settings": "Spieleinstellungen",
+    "noSettings": "Dieses Spiel hat keine Einstellungen."
   },
   "add": {
     "title": "Gerät hinzufügen",
@@ -871,5 +888,58 @@
     "choose": "APK auswählen",
     "setup": "Volle Kontrolle einrichten",
     "manual": "Gerät mit einem Computer verbinden, auf dem adb (Android Platform Tools) installiert ist:"
+  },
+  "game": {
+    "math": "Mathematik",
+    "language": "Sprache",
+    "science": "Naturwissenschaften",
+    "spatial": "Räumliches Denken",
+    "coding": "Programmieren",
+    "custom": "Eigenes"
+  },
+  "pol": {
+    "export": "Exportieren",
+    "import": "Importieren oder Vorlage verwenden",
+    "importHint": "Erstellt eine neue Richtlinie samt den Gruppen und Zeitplänen, die sie verwendet. Gleichnamige, die es hier schon gibt, werden unverändert verwendet.",
+    "chooseFile": "Datei auswählen",
+    "templates": "Vorlagen",
+    "useTemplate": "Verwenden",
+    "imported": "„{{name}}“ wurde erstellt.",
+    "needPasswords": "Dateien enthalten keine WLAN-Passwörter. Geben Sie sie erneut ein in: {{names}}",
+    "missingGames": "Diese eigenen Spiele sind nicht auf diesem Server und wurden weggelassen: {{names}}",
+    "created": "Erstellt",
+    "reused": "Schon vorhanden, nicht geändert",
+    "openIt": "Richtlinie öffnen"
+  },
+  "live": {
+    "title": "Gerade jetzt",
+    "give": "+{{time}}",
+    "idle": "Benutzt kein Gerät",
+    "left": "noch {{time}}",
+    "today": "Heute genutzt",
+    "bank": "Auf dem Zeitkonto",
+    "temp": "Geänderte Regeln bis {{when}}",
+    "waiting": "Wartet auf Ihre Antwort",
+    "online": "Online",
+    "asleep": "Im Ruhezustand",
+    "offline": "Offline"
+  },
+  "ret": {
+    "screenshots": "Bildschirmfotos",
+    "web_history": "Browserverlauf",
+    "dns_lookups": "Website-Abfragen",
+    "usage": "Zeit pro App",
+    "calls": "Anrufe",
+    "question_attempts": "Beantwortete Fragen",
+    "game_sessions": "Runden eigener Spiele",
+    "locations": "Standorte",
+    "place_events": "Ankünfte und Abgänge",
+    "file_transfers": "Dateiübertragungen",
+    "time_requests": "Beantwortete Zeitanfragen",
+    "app_requests": "Beantwortete App-Anfragen",
+    "finished_chores": "Bearbeitete Aufgaben",
+    "temporary_windows": "Vorübergehende Regeländerungen",
+    "activity_log": "Aktivitätsprotokoll",
+    "time_ledger": "Zeitbuchungen"
   }
 }

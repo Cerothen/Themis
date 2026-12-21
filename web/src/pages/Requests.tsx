@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
+import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { useOptions } from '../entities/rest';
 import { KtDataTable } from '../kit/KtDataTable';
@@ -23,7 +24,7 @@ export function Requests() {
   const [all, setAll] = useState(false);
   const q = useQuery({ queryKey: ['requests', all], queryFn: () => unwrap(api.GET('/api/v1/requests', { params: { query: { all } } })), refetchInterval: 15_000 });
   const done = () => { void qc.invalidateQueries({ queryKey: ['requests'] }); setTime(null); setApp(null); };
-  const failed = (e: unknown) => { notifications.show({ message: (e as Error).message, color: 'red' }); done(); };
+  const failed = (e: unknown) => { notifications.show({ message: errorText(e), color: 'red' }); done(); };
   const [time, setTime] = useState<Time | null>(null);
   const [minutes, setMinutes] = useState(15);
   const [app, setApp] = useState<App | null>(null);

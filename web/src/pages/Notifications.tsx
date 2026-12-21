@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
+import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
@@ -75,7 +76,7 @@ function Editor({ target, cat, onClose }: { target: Target | null; cat: Catalogu
       return target ? unwrap(api.PUT('/api/v1/notify/targets/{id}', { params: { path: { id: target.id } }, body })) : unwrap(api.POST('/api/v1/notify/targets', { body }));
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['notify-targets'] }); saved(t); onClose(); },
-    onError: (e) => notifications.show({ message: (e as Error).message, color: 'red' }),
+    onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
   });
   const events = b.events ?? [];
   return (
@@ -143,7 +144,7 @@ export function NotificationSettings() {
   const test = useMutation({
     mutationFn: (id: string) => unwrap(api.POST('/api/v1/notify/targets/{id}/test', { params: { path: { id } } })),
     onSuccess: () => notifications.show({ message: t('n.testSent'), color: 'green' }),
-    onError: (e) => notifications.show({ message: (e as Error).message, color: 'red' }),
+    onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
     onSettled: reload,
   });
   const remove = useMutation({ mutationFn: (id: string) => unwrap(api.DELETE('/api/v1/notify/targets/{id}', { params: { path: { id } } })), onSuccess: reload });

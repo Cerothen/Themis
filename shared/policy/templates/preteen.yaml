@@ -12,7 +12,7 @@ settings:
 schedules:
   - name: Preteen day
     windows:
-      - { days: 31, start: "15:00", end: "20:00", mode: time_limited, limitMinutes: 60, earningAllowed: true, earning: Starter earning, allowBank: true }
-      - { days: 96, start: "08:00", end: "20:30", mode: time_limited, limitMinutes: 150, earningAllowed: true, earning: Starter earning, allowBank: true }
+      - { daysMask: 31, start: "15:00", end: "20:00", mode: time_limited, limitMinutes: 60, earningAllowed: true, earning: Starter earning, allowBank: true }
+      - { daysMask: 96, start: "08:00", end: "20:30", mode: time_limited, limitMinutes: 150, earningAllowed: true, earning: Starter earning, allowBank: true }
 earnings:
   - { name: Starter earning, secondsPerCorrect: 60, maxMinutesPerWindow: 30 }

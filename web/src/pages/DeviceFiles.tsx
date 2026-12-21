@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
+import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { useConfirm } from '../kit/KtConfirm';
 import { useFormat } from '../lib/format';
@@ -25,7 +26,7 @@ export function DeviceFiles({ id }: { id: string }) {
   const [dir, setDir] = useState(HOME);
   const [list, setList] = useState<string | null>(null);
   const [folder, setFolder] = useState('');
-  const failed = (e: unknown) => notifications.show({ message: (e as Error).message, color: 'red' });
+  const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
   const command = (kind: string, path: string) => unwrap(api.POST('/api/v1/devices/{id}/commands', { params: { path: { id } }, body: { kind, payload: { path } } }));
   const open = useMutation({ mutationFn: (path: string) => command('file_list', path), onSuccess: (c, path) => { setDir(path); setList(c.id); }, onError: failed });
   const change = useMutation({ mutationFn: (v: { kind: string; path: string }) => command(v.kind, v.path), onSuccess: () => { setFolder(''); open.mutate(dir); }, onError: failed });

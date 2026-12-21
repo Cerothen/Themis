@@ -130,14 +130,14 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 			return fail(err)
 		}
 	}
-	a.notify = &notify.Service{DB: d, Spec: spec, Sealer: sealer, Push: a.push,
+	a.notify = &notify.Service{DB: d, Spec: spec, Sealer: sealer, Push: a.push, AllowPrivate: cfg.Security.AllowPrivateFetch,
 		Client: guard.NewClient(guard.Options{AllowPrivate: cfg.Security.AllowPrivateFetch, Timeout: 20 * time.Second})}
 	gameStore, err := games.New(d, filepath.Join(cfg.DataDir, "games"))
 	if err != nil {
 		return fail(err)
 	}
 	a.Deps = &v1.Deps{DB: d, Cfg: cfg, Spec: spec, Matrix: capabilities.Get(), Sealer: sealer, Auth: a.Auth, CA: authority, Hub: h, Devices: devSvc, Notify: a.notify,
-		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, TLSFingerprint: tlsFingerprint, Now: time.Now}
+		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, TLSFingerprint: tlsFingerprint, ListsDue: make(chan struct{}, 1), Now: time.Now}
 	gameStore.Changed = func(ctx context.Context) { a.Deps.Changed(ctx, "game", "") }
 	a.Handler = Router(a.Deps)
 	return a, nil
@@ -246,6 +246,7 @@ func (a *App) Serve(ctx context.Context) error {
 	}
 	go a.housekeeping(ctx)
 	go a.watchSilent(ctx)
+	go a.refreshLists(ctx)
 	errc := make(chan error, 1)
 	go func() {
 		if a.tls != nil {
@@ -285,9 +286,6 @@ func (a *App) housekeeping(ctx context.Context) {
 		if err := entity.PurgeExpiredLocks(ctx, a.DB, now); err != nil {
 			slog.Warn("purging edit locks", "err", err)
 		}
-		if err := a.Deps.RefreshLists(ctx); err != nil {
-			slog.Warn("refreshing domain lists", "err", err)
-		}
 		if err := a.Deps.ExpireTransfers(ctx); err != nil {
 			slog.Warn("removing expired transfers", "err", err)
 		}
@@ -304,6 +302,24 @@ func (a *App) housekeeping(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		}
+	}
+}
+
+// refreshLists fetches domain lists that are due: hourly, and right after a
+// group's source changed. It has its own loop because a source can be slow.
+func (a *App) refreshLists(ctx context.Context) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		if err := a.Deps.RefreshLists(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("refreshing domain lists", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		case <-a.Deps.ListsDue:
 		}
 	}
 }
@@ -339,7 +355,7 @@ func (a *App) SweepSilent(ctx context.Context) error {
 		_, _ = a.DB.ExecContext(ctx, `INSERT INTO audit_log (id, actor_kind, actor_id, action, target, details_json) VALUES (?, 'device', ?, ?, ?, json_object('lastSeen', ?))`,
 			ids.New(), q.ID, action, q.ID, q.LastSeen)
 		if action == "device.silent" {
-			a.notify.Notify(notify.Message{Event: "device.quiet", Title: title, Body: body, URL: "/devices"})
+			a.notify.Notify(notify.Message{Event: "device.quiet", DeviceID: q.ID, Title: title, Body: body, URL: "/devices"})
 		}
 		a.hub.Event(action, map[string]any{"id": q.ID, "name": q.Name, "lastSeenAt": q.LastSeen, "title": title, "body": body})
 	}

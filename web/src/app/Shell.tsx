@@ -83,9 +83,9 @@ export function Shell() {
       <AppShell.Main>
         <KtEditorStack>
           <Outlet />
+          <SearchPalette opened={search} setOpened={setSearch} />
         </KtEditorStack>
       </AppShell.Main>
-      <SearchPalette opened={search} setOpened={setSearch} />
       <PersonalSettings opened={personal} onClose={() => setPersonal(false)} />
     </AppShell>
   );

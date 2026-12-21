@@ -58,6 +58,7 @@ jobs:
         with:
           name: server-builds
           path: dist/release/*
+          retention-days: 3
 
   android:
     runs-on: ubuntu-latest
@@ -84,3 +85,4 @@ jobs:
         with:
           name: android-apks
           path: agents/android/app/build/outputs/apk/*/*.apk
+          retention-days: 3

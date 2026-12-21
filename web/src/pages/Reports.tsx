@@ -3,20 +3,26 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
-import { useOptions } from '../entities/rest';
+import { errorText } from '../api/errors';
+import { useMe, useRegistry } from '../api/hooks';
+import { useList, useOptions, type Ent } from '../entities/rest';
+import { valueText } from '../kit/KtSettingField';
+import { useRegistryText } from '../lib/registryText';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useFormat } from '../lib/format';
 
-const day = (d: Date) => d.toISOString().slice(0, 10);
+/** A date as YYYY-MM-DD in a time zone. */
+const day = (d: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
 /** Child and date range pickers shared by the history reports (default: last 7 days). */
-function Ranged({ children }: { children: (q: { childId: string; from: string; to: string }) => ReactNode }) {
+function Ranged({ children }: { children: (q: Query) => ReactNode }) {
   const { t } = useTranslation();
   const kids = useOptions('/children');
   const [childId, setChild] = useState<string | null>(null);
-  const [from, setFrom] = useState(() => day(new Date(Date.now() - 6 * 86400_000)));
-  const [to, setTo] = useState(() => day(new Date()));
+  const tz = useMe().data?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const [from, setFrom] = useState(() => day(new Date(Date.now() - 6 * 86400_000), tz));
+  const [to, setTo] = useState(() => day(new Date(), tz));
   const child = childId ?? kids[0]?.value;
   return (
     <Stack>
@@ -25,12 +31,12 @@ function Ranged({ children }: { children: (q: { childId: string; from: string; t
         <TextInput type="date" label={t('n.from')} value={from} onChange={(e) => setFrom(e.currentTarget.value)} />
         <TextInput type="date" label={t('n.to')} value={to} onChange={(e) => setTo(e.currentTarget.value)} />
       </Group>
-      {child ? children({ childId: child, from, to }) : <Text c="dimmed">{t('common.empty')}</Text>}
+      {child ? children({ childId: child, from, to, tz }) : <Text c="dimmed">{t('common.empty')}</Text>}
     </Stack>
   );
 }
 
-type Query = { childId: string; from: string; to: string };
+type Query = { childId: string; from: string; to: string; tz: string };
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return <KtFieldset legend={title}><Card withBorder>{children}</Card></KtFieldset>;
@@ -98,6 +104,7 @@ function Activity({ query }: { query: Query }) {
 function Learning({ query }: { query: Query }) {
   const { t } = useTranslation();
   const fmt = useFormat();
+  const games = new Map((useList<Ent>('/games').data ?? []).map((g) => [String(g.key), g.name]));
   const q = useQuery({ queryKey: ['report-learning', query], queryFn: () => unwrap(api.GET('/api/v1/reports/learning', { params: { query } })) });
   const counts = <T extends { correct: number; wrong: number; skipped: number }>() => [
     { key: 'correct', title: t('rep.correct'), card: 'kv' as const, value: (r: T) => r.correct },
@@ -115,7 +122,7 @@ function Learning({ query }: { query: Query }) {
       </Block>
       <Block title={t('rep.byType')}>
         <KtDataTable csvName="learning-by-type" loading={q.isLoading} rows={q.data?.types ?? []} id={(r) => r.type} columns={[
-          { key: 'type', title: t('rep.type'), card: 'title', filter: 'text', value: (r) => r.type },
+          { key: 'type', title: t('rep.type'), card: 'title', filter: 'text', value: (r) => games.get(r.type) ?? r.type },
           ...counts(),
         ]} />
       </Block>
@@ -142,7 +149,12 @@ export function PolicyReport() {
     } })),
   });
   const r = run.data;
-  const settings = Object.entries(r?.effective.settings ?? {}).map(([id, v]) => ({ id, value: JSON.stringify(v.value), from: v.source.policyName }));
+  const reg = useRegistry().data;
+  const word = useRegistryText();
+  const settings = Object.entries(r?.effective.settings ?? {}).map(([id, v]) => {
+    const s = reg?.settings?.find((x) => x.key === id);
+    return { id, name: s ? word(s.name) : id, value: valueText(s, v.value, t, word), from: v.source.policyName };
+  });
   return (
     <Stack>
       <Group align="flex-end">
@@ -157,7 +169,7 @@ export function PolicyReport() {
         <TextInput label={t('rep.network')} value={f.ssid} onChange={(e) => set('ssid')(e.currentTarget.value)} />
         <Button disabled={!f.deviceId} loading={run.isPending} onClick={() => run.mutate()}>{t('rep.check')}</Button>
       </Group>
-      {run.isError && <Text c="red">{(run.error as Error).message}</Text>}
+      {run.isError && <Text c="red">{errorText(run.error)}</Text>}
       {r && (
         <>
           <Block title={t('rep.window')}>
@@ -174,7 +186,7 @@ export function PolicyReport() {
           )}
           <Block title={t('rep.settings')}>
             <KtDataTable rows={settings} id={(x) => x.id} columns={[
-              { key: 'id', title: t('rep.setting'), card: 'title', filter: 'text', value: (x) => x.id },
+              { key: 'id', title: t('rep.setting'), card: 'title', filter: 'text', value: (x) => x.name },
               { key: 'value', title: t('rep.value'), card: 'kv', value: (x) => x.value },
               { key: 'from', title: t('rep.source'), card: 'badge', filter: 'select', value: (x) => x.from },
             ]} />

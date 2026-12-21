@@ -34,6 +34,22 @@ func Blocked(ip netip.Addr) bool {
 		netip.MustParsePrefix("100.64.0.0/10").Contains(ip) // carrier-grade NAT
 }
 
+// CheckHost resolves a host name and refuses it when any address is blocked.
+// It is for libraries that open their own connections; NewClient is stricter,
+// because it checks the address it really connects to.
+func CheckHost(ctx context.Context, host string) error {
+	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	if err != nil {
+		return err
+	}
+	for _, a := range addrs {
+		if Blocked(a) {
+			return fmt.Errorf("%w: %s is a private address", ErrBlocked, a.Unmap())
+		}
+	}
+	return nil
+}
+
 // NewClient returns a guarded client.
 func NewClient(o Options) *http.Client {
 	if o.Timeout == 0 {

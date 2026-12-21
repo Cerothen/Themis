@@ -7,7 +7,6 @@
     "clearAll": "Tout effacer",
     "clearSelection": "Désélectionner",
     "close": "Fermer",
-    "comingSoon": "Cette partie sera créée dans une phase ultérieure.",
     "confirm": "Confirmer",
     "csv": "CSV",
     "delete": "Supprimer",
@@ -22,7 +21,8 @@
     "selected": "{{count}} sélectionné(s)",
     "signOut": "Se déconnecter",
     "copy": "Copier",
-    "copied": "Copié"
+    "copied": "Copié",
+    "retry": "Réessayer"
   },
   "confirm": {
     "alsoAffects": "Cela touche aussi",
@@ -203,7 +203,6 @@
     "domainsHint": "Chaque domaine couvre aussi ses sous-domaines.",
     "downloadCa": "Télécharger le certificat de l'AC",
     "earning": "Gain",
-    "earningDefault": "Le gain par défaut de l'enfant",
     "earningOverride": "Gain pour toutes les plages",
     "earningOverrideHint": "Quelles questions et quels taux s'appliquent ici",
     "editLockMinutes": "Durée du verrou (minutes)",
@@ -275,7 +274,6 @@
     "placesLinked": "Lieux",
     "policyKind": "Type",
     "radiusM": "Rayon (mètres)",
-    "recentlySeen": "Appareils vus récemment",
     "reducedMotion": "Réduire les animations",
     "refreshHours": "Actualiser toutes les (heures)",
     "reject": "Refuser",
@@ -303,7 +301,6 @@
     "startDate": "Date de début",
     "target": "Cible",
     "timeLimited": "Temps limité",
-    "type": "Type",
     "unlimited": "Illimité",
     "unsetHint": "Les réglages laissés non définis passent à la politique suivante.",
     "untrustedWarning": "Les certificats non fiables sont autorisés. Les appareils accepteront tout certificat de serveur, et le serveur acceptera des appareils sans certificat.",
@@ -331,7 +328,9 @@
     "shortenBody": "{{n}} enregistrements plus anciens seront supprimés.",
     "lastRefreshed": "Dernier téléchargement {{when}}",
     "notRefreshed": "Pas encore téléchargée",
-    "refreshNow": "Télécharger maintenant"
+    "refreshNow": "Télécharger maintenant",
+    "chooseEarning": "Choisissez les questions et les taux à appliquer",
+    "lockedBy": "En cours de modification par"
   },
   "links": {
     "createNew": "Créer...",
@@ -352,7 +351,14 @@
     "password": "Mot de passe",
     "signIn": "Se connecter",
     "title": "Connexion",
-    "username": "Nom d'utilisateur"
+    "username": "Nom d'utilisateur",
+    "error": {
+      "idp": "L'authentification unique a échoué. Réessayez.",
+      "no_account": "Vous n'avez pas de compte ici. Demandez à un administrateur d'en créer un.",
+      "disabled": "Ce compte est désactivé.",
+      "domain": "Les comptes de ce domaine e-mail ne sont pas autorisés.",
+      "sso": "Échec de l'authentification unique."
+    }
   },
   "nav": {
     "children": "Enfants",
@@ -414,13 +420,21 @@
     "tokenLastUsed": "Dernière utilisation",
     "tokenName": "Nom",
     "tokenShownOnce": "Copiez ce jeton maintenant. Il ne sera plus affiché.",
-    "tokensHint": "Les jetons permettent à des scripts et d'autres outils d'utiliser Themis en votre nom. Chaque jeton n'est affiché qu'une fois, à sa création."
+    "tokensHint": "Les jetons permettent à des scripts et d'autres outils d'utiliser Themis en votre nom. Chaque jeton n'est affiché qu'une fois, à sa création.",
+    "resetPassword": "Réinitialiser le mot de passe",
+    "resetDone": "Mot de passe modifié. La personne a été déconnectée partout.",
+    "resetHint": "Au moins {{n}} caractères",
+    "tokenPermissions": "Permissions",
+    "tokenPermissionsHint": "Laissez vide pour autoriser tout ce que vous pouvez faire.",
+    "tokenExpires": "Expire",
+    "days": "Après {{n}} jours"
   },
   "settings": {
-    "osDefault": "la politique par défaut",
     "set": "Défini",
     "unset": "Non défini",
-    "unsetHint": "Non défini ici. Utilise {{value}} de {{from}}."
+    "unsetHint": "Non défini ici. Si aucune autre politique ne le définit : {{value}}.",
+    "on": "Activé",
+    "off": "Désactivé"
   },
   "start": {
     "intro": "Trois étapes pour configurer Themis.",
@@ -639,7 +653,8 @@
     "kind": {
       "arrive": "Arrivée",
       "leave": "Départ"
-    }
+    },
+    "choose": "Recherchez une adresse ou cliquez sur la carte pour choisir le lieu."
   },
   "req": {
     "showAnswered": "Afficher les demandes traitées",
@@ -825,7 +840,9 @@
     "loading": "Chargement",
     "pause": "Pause",
     "resume": "Reprendre",
-    "mute": "Muet"
+    "mute": "Muet",
+    "settings": "Réglages du jeu",
+    "noSettings": "Ce jeu n'a pas de réglages."
   },
   "add": {
     "title": "Ajouter un appareil",
@@ -871,5 +888,58 @@
     "choose": "Choisir l'APK",
     "setup": "Configurer le contrôle complet",
     "manual": "Avec l'appareil branché à un ordinateur disposant d'adb (Android platform tools) :"
+  },
+  "game": {
+    "math": "Mathématiques",
+    "language": "Langue",
+    "science": "Sciences",
+    "spatial": "Repérage dans l'espace",
+    "coding": "Programmation",
+    "custom": "Personnalisé"
+  },
+  "pol": {
+    "export": "Exporter",
+    "import": "Importer ou utiliser un modèle",
+    "importHint": "Crée une politique ainsi que les groupes et horaires qu'elle utilise. Ceux du même nom qui existent déjà sont utilisés tels quels.",
+    "chooseFile": "Choisir un fichier",
+    "templates": "Modèles",
+    "useTemplate": "Utiliser",
+    "imported": "« {{name}} » a été créée.",
+    "needPasswords": "Les fichiers ne contiennent pas les mots de passe Wi-Fi. Saisissez-les à nouveau dans : {{names}}",
+    "missingGames": "Ces jeux personnalisés ne sont pas sur ce serveur et ont été ignorés : {{names}}",
+    "created": "Créés",
+    "reused": "Déjà présents, non modifiés",
+    "openIt": "Ouvrir la politique"
+  },
+  "live": {
+    "title": "En ce moment",
+    "give": "+{{time}}",
+    "idle": "N'utilise aucun appareil",
+    "left": "{{time}} restantes",
+    "today": "Utilisé aujourd'hui",
+    "bank": "En banque",
+    "temp": "Règles modifiées jusqu'à {{when}}",
+    "waiting": "En attente de votre réponse",
+    "online": "En ligne",
+    "asleep": "En veille",
+    "offline": "Hors ligne"
+  },
+  "ret": {
+    "screenshots": "Captures d'écran",
+    "web_history": "Historique web",
+    "dns_lookups": "Recherches de sites",
+    "usage": "Temps par application",
+    "calls": "Appels",
+    "question_attempts": "Questions répondues",
+    "game_sessions": "Parties de jeux personnalisés",
+    "locations": "Positions",
+    "place_events": "Arrivées et départs",
+    "file_transfers": "Transferts de fichiers",
+    "time_requests": "Demandes de temps traitées",
+    "app_requests": "Demandes d'applications traitées",
+    "finished_chores": "Tâches traitées",
+    "temporary_windows": "Changements temporaires des règles",
+    "activity_log": "Journal d'activité",
+    "time_ledger": "Relevés de temps"
   }
 }

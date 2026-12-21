@@ -146,10 +146,11 @@ func (d *Deps) BackupIfDue(ctx context.Context) error {
 		return err
 	}
 	var last string
-	if err := d.DB.QueryRowContext(ctx, `SELECT coalesce(max(started_at), '') FROM backup_run WHERE scheduled = 1`).Scan(&last); err != nil {
+	if err := d.DB.QueryRowContext(ctx, `SELECT coalesce(max(started_at), '') FROM backup_run WHERE scheduled = 1 AND ok = 1`).Scan(&last); err != nil {
 		return err
 	}
-	// The hourly caller drifts, so allow a few minutes early.
+	// The hourly caller drifts, so allow a few minutes early. A failed backup is
+	// tried again on the next round.
 	if t, err := time.Parse(time.RFC3339Nano, last); err == nil && d.Now().Sub(t) < interval(s.Frequency)-5*time.Minute {
 		return nil
 	}

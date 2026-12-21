@@ -15,8 +15,8 @@ export function useBind({ d, set, ro }: FormProps) {
     text: (k: string, label: string, extra?: { placeholder?: string }) => (
       <TextInput label={label} value={String(d[k] ?? '')} onChange={(e) => set(k, e.currentTarget.value)} disabled={ro} {...extra} />
     ),
-    num: (k: string, label: string, o: { min?: number; max?: number; step?: number; suffix?: string } = {}) => (
-      <NumberInput label={label} value={Number(d[k] ?? 0)} onChange={(v) => set(k, typeof v === 'number' ? v : 0)} disabled={ro} allowDecimal={false} {...o} />
+    num: (k: string, label: string, { optional, ...o }: { min?: number; max?: number; step?: number; suffix?: string; optional?: boolean } = {}) => (
+      <NumberInput label={label} value={optional && d[k] == null ? '' : Number(d[k] ?? 0)} onChange={(v) => set(k, typeof v === 'number' ? v : optional ? undefined : 0)} disabled={ro} allowDecimal={false} {...o} />
     ),
     bool: (k: string, label: string) => <Switch label={label} checked={!!d[k]} onChange={(e) => set(k, e.currentTarget.checked)} disabled={ro} />,
     pick: (k: string, label: string, data: SelectProps['data'], o: { clearable?: boolean } = {}) => (

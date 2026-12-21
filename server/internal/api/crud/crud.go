@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"reflect"
 	"strings"
@@ -29,6 +30,9 @@ type Env struct {
 	Audit func(ctx context.Context, action, target string, details any)
 	// Changed is called after any change (bumps the rules revision, pushes a web event).
 	Changed func(ctx context.Context, kind, id string)
+
+	defs map[string]any // kind to its Def[T], for CreateIn
+	api  huma.API
 }
 
 // UsedBy summarises what links to a row: the count and up to three names.
@@ -106,6 +110,10 @@ type bulkOutput struct{ Body BulkResult }
 
 // Register adds the routes for d.
 func Register[T any](api huma.API, env *Env, d Def[T]) {
+	if env.defs == nil {
+		env.defs, env.api = map[string]any{}, api
+	}
+	env.defs[d.Kind] = d
 	k, ok := entity.Get(d.Kind)
 	if !ok {
 		panic("crud: unknown kind " + d.Kind)
@@ -407,6 +415,62 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			}
 			return &bulkOutput{Body: res}, nil
 		})
+}
+
+// CreateIn creates one item inside the caller's transaction with the same checks
+// as the create route. Call env.Created for it after the commit.
+func CreateIn[T any](ctx context.Context, env *Env, tx *sql.Tx, p *auth.Principal, kind string, item *T) (string, error) {
+	d, ok := env.defs[kind].(Def[T])
+	if !ok {
+		return "", fmt.Errorf("crud: no kind %q for %T", kind, item)
+	}
+	k, _ := entity.Get(kind)
+	if err := auth.Require(p, k.Permission); err != nil {
+		return "", err
+	}
+	b, err := json.Marshal(item)
+	if err != nil {
+		return "", err
+	}
+	var plain any
+	if err := json.Unmarshal(b, &plain); err != nil {
+		return "", err
+	}
+	reg := env.api.OpenAPI().Components.Schemas
+	res := huma.ValidateResult{}
+	huma.Validate(reg, reg.Schema(reflect.TypeFor[T](), true, ""), huma.NewPathBuffer([]byte{}, 0), huma.ModeWriteToServer, plain, &res)
+	if len(res.Errors) > 0 {
+		return "", huma.Error422UnprocessableEntity("validation failed", res.Errors...)
+	}
+	s := shapeOf(reflect.TypeFor[T]())
+	v := reflect.ValueOf(item).Elem()
+	id := ids.New()
+	idf, err := field(v, "id", s.cols)
+	if err != nil {
+		return "", err
+	}
+	idf.SetString(id)
+	if meta, ok := v.FieldByName("Meta").Addr().Interface().(*entity.Meta); ok {
+		meta.Stamp(p.UserID, env.Now(), true)
+	}
+	if d.Prepare != nil {
+		if err := d.Prepare(ctx, tx, p, nil, item); err != nil {
+			return "", err
+		}
+	}
+	if err := Insert(ctx, tx, k.Table, item); err != nil {
+		return "", err
+	}
+	if d.Saved != nil {
+		return id, d.Saved(ctx, tx, p, true, item)
+	}
+	return id, nil
+}
+
+// Created records an item made with CreateIn and tells devices and browsers.
+func (e *Env) Created(ctx context.Context, kind, id string) {
+	e.audit(ctx, kind+".created", kind+"/"+id, nil)
+	e.changed(ctx, kind, id)
 }
 
 func hasColumn(s *shape, name string) bool {

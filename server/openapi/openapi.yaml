@@ -822,6 +822,32 @@ components:
       required:
         - childId
       type: object
+    ChildLive:
+      additionalProperties: false
+      properties:
+        bankSeconds:
+          format: int64
+          type: integer
+        color:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        tempUntil:
+          description: End of the temporary window running now
+          format: date-time
+          type: string
+        todaySeconds:
+          format: int64
+          type: integer
+      required:
+        - id
+        - name
+        - color
+        - bankSeconds
+        - todaySeconds
+      type: object
     ChildTime:
       additionalProperties: false
       properties:
@@ -1315,6 +1341,33 @@ components:
             - "null"
       required:
         - entries
+      type: object
+    DeviceLive:
+      additionalProperties: false
+      properties:
+        battery:
+          format: int64
+          type: integer
+        connection:
+          enum:
+            - online
+            - asleep
+            - offline
+          type: string
+        id:
+          type: string
+        lastSeenAt:
+          format: date-time
+          type: string
+        name:
+          type: string
+        now:
+          $ref: "#/components/schemas/DevicesDeviceNow"
+          description: Who is using it, the app in front and the time left
+      required:
+        - id
+        - name
+        - connection
       type: object
     DeviceStatus:
       additionalProperties: false
@@ -2233,6 +2286,18 @@ components:
         note:
           maxLength: 4000
           type: string
+        settings:
+          additionalProperties: {}
+          description: "Custom games: field key to value; a field left out has the game's default"
+          type: object
+        settingsSchema:
+          description: "Custom games: the fields the newest version offers"
+          items:
+            $ref: "#/components/schemas/GamesSettingField"
+          readOnly: true
+          type:
+            - array
+            - "null"
         type:
           readOnly: true
           type: string
@@ -3047,6 +3112,17 @@ components:
         - ca
         - serverChain
       type: object
+    ImportedItem:
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+        name:
+          type: string
+      required:
+        - kind
+        - name
+      type: object
     LearningDay:
       additionalProperties: false
       properties:
@@ -3173,6 +3249,32 @@ components:
           type: string
       required:
         - domains
+      type: object
+    Live:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Live.json
+          format: uri
+          readOnly: true
+          type: string
+        children:
+          items:
+            $ref: "#/components/schemas/ChildLive"
+          type:
+            - array
+            - "null"
+        devices:
+          items:
+            $ref: "#/components/schemas/DeviceLive"
+          type:
+            - array
+            - "null"
+      required:
+        - children
+        - devices
       type: object
     LiveInput:
       additionalProperties: false
@@ -4406,6 +4508,78 @@ components:
       required:
         - action
       type: object
+    PolicyImport:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/PolicyImport.json
+          format: uri
+          readOnly: true
+          type: string
+        document:
+          description: YAML text of an exported policy
+          type: string
+        name:
+          description: "Default: the name in the file"
+          maxLength: 120
+          type: string
+        template:
+          description: Id from GET /templates, instead of document
+          type: string
+      type: object
+    PolicyImported:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/PolicyImported.json
+          format: uri
+          readOnly: true
+          type: string
+        created:
+          description: Building blocks that did not exist
+          items:
+            $ref: "#/components/schemas/ImportedItem"
+          type:
+            - array
+            - "null"
+        id:
+          description: The new policy
+          type: string
+        missingGames:
+          description: Custom games that are not on this server; they were left out
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        name:
+          type: string
+        needPasswords:
+          description: New Wi-Fi groups whose networks need their password typed again
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        reused:
+          description: Building blocks with the same name that were already here; they were not changed
+          items:
+            $ref: "#/components/schemas/ImportedItem"
+          type:
+            - array
+            - "null"
+      required:
+        - id
+        - name
+        - created
+        - reused
+        - needPasswords
+        - missingGames
+      type: object
     PolicyItem:
       additionalProperties: false
       properties:
@@ -4875,98 +5049,6 @@ components:
       required:
         - id
         - name
-      type: object
-    PolicyspecTemplate:
-      additionalProperties: false
-      properties:
-        earnings:
-          items:
-            $ref: "#/components/schemas/PolicyspecTemplateEarning"
-          type:
-            - array
-            - "null"
-        id:
-          type: string
-        kind:
-          type: string
-        name:
-          type: string
-        note:
-          type: string
-        os:
-          type: string
-        schedules:
-          items:
-            $ref: "#/components/schemas/PolicyspecTemplateSchedule"
-          type:
-            - array
-            - "null"
-        settings:
-          additionalProperties: {}
-          type: object
-      required:
-        - id
-        - name
-        - kind
-        - settings
-      type: object
-    PolicyspecTemplateEarning:
-      additionalProperties: false
-      properties:
-        maxMinutesPerWindow:
-          format: int64
-          type: integer
-        name:
-          type: string
-        secondsPerCorrect:
-          format: int64
-          type: integer
-      required:
-        - name
-        - secondsPerCorrect
-        - maxMinutesPerWindow
-      type: object
-    PolicyspecTemplateSchedule:
-      additionalProperties: false
-      properties:
-        name:
-          type: string
-        windows:
-          items:
-            $ref: "#/components/schemas/PolicyspecTemplateWindow"
-          type:
-            - array
-            - "null"
-      required:
-        - name
-        - windows
-      type: object
-    PolicyspecTemplateWindow:
-      additionalProperties: false
-      properties:
-        allowBank:
-          type: boolean
-        days:
-          format: int64
-          type: integer
-        earning:
-          type: string
-        earningAllowed:
-          type: boolean
-        end:
-          type: string
-        limitMinutes:
-          format: int64
-          type: integer
-        mode:
-          type: string
-        start:
-          type: string
-      required:
-        - days
-        - start
-        - end
-        - mode
       type: object
     Preferences:
       additionalProperties: false
@@ -5710,6 +5792,23 @@ components:
         - allowBank
         - startsAt
         - endsAt
+      type: object
+    TemplateInfo:
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        name:
+          type: string
+        note:
+          type: string
+      required:
+        - id
+        - name
+        - kind
+        - note
       type: object
     TimeChange:
       additionalProperties: false
@@ -11308,7 +11407,56 @@ paths:
       summary: List what links to one of holidays
       tags:
         - Policy groups
+  /api/v1/live:
+    get:
+      operationId: get-live
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Live"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Who is on which device now, time left, today's use and time banks
+      tags:
+        - Reports
   /api/v1/locks:
+    get:
+      operationId: list-locks
+      parameters:
+        - description: Only locks on this kind of item
+          explode: false
+          in: query
+          name: kind
+          schema:
+            description: Only locks on this kind of item
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/LockInfo"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Edit locks held now on items you may edit
+      tags:
+        - Edit locks
     post:
       operationId: acquire-lock
       requestBody:
@@ -12511,6 +12659,31 @@ paths:
       summary: Create one of policies
       tags:
         - Policies
+  /api/v1/policies/import:
+    post:
+      operationId: import-policy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyImport"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyImported"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Create a policy from an exported file or a starter template
+      tags:
+        - Policies
   /api/v1/policies/{id}:
     delete:
       operationId: delete-policy
@@ -12588,6 +12761,27 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Replace one of policies (needs the edit lock)
+      tags:
+        - Policies
+  /api/v1/policies/{id}/export:
+    get:
+      operationId: export-policy
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Download a policy and everything it links to as YAML (Wi-Fi passwords are left out)
       tags:
         - Policies
   /api/v1/policies/{id}/usage:
@@ -12726,6 +12920,13 @@ paths:
             description: "Default: today"
             format: date
             type: string
+        - description: "Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's"
+          explode: false
+          in: query
+          name: tz
+          schema:
+            description: "Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's"
+            type: string
       responses:
         "200":
           content:
@@ -12768,6 +12969,13 @@ paths:
             description: "Default: today"
             format: date
             type: string
+        - description: "Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's"
+          explode: false
+          in: query
+          name: tz
+          schema:
+            description: "Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's"
+            type: string
       responses:
         "200":
           content:
@@ -12809,6 +13017,13 @@ paths:
           schema:
             description: "Default: today"
             format: date
+            type: string
+        - description: "Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's"
+          explode: false
+          in: query
+          name: tz
+          schema:
+            description: "Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's"
             type: string
       responses:
         "200":
@@ -13621,7 +13836,7 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: "#/components/schemas/PolicyspecTemplate"
+                  $ref: "#/components/schemas/TemplateInfo"
                 type:
                   - array
                   - "null"
@@ -13632,7 +13847,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Starter policy templates
+      summary: Starter policy templates; import one with POST /policies/import
       tags:
         - Policies
   /api/v1/transfers/{id}/content:

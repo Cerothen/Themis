@@ -151,5 +151,4 @@ Tests: `make test-agent` (Robolectric draws every page), `make test-agent-live` 
 README, guides and spec rewritten in one pass. From here on, spec changes go in the same commit as the code again.
 
 ## Left for later
-"Locked by" column, live dashboard widgets, resetting another person's password in the web app, policy export/import, per-game settings form for
-custom games, and everything listed as untested on real devices in docs/guide/alpha-notes.md.
+Everything listed as untested on real devices in docs/guide/alpha-notes.md.

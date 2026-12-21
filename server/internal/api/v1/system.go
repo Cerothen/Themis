@@ -86,6 +86,7 @@ func (d *Deps) lockInfo(ctx context.Context, p *auth.Principal, l entity.Lock) L
 }
 
 func registerSystem(api huma.API, d *Deps) {
+	registerPolicyTransfer(api, d)
 	pol := []string{"Policies"}
 	huma.Register(api, huma.Operation{OperationID: "get-settings-registry", Method: http.MethodGet, Path: Prefix + "/settings/registry", Tags: pol, Summary: "Every policy setting, tab and hardware feature"},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body Registry }, error) {
@@ -94,15 +95,6 @@ func registerSystem(api huma.API, d *Deps) {
 			}
 			return &struct{ Body Registry }{Registry{d.Spec.Tabs, d.Spec.Settings, d.Spec.Hardware}}, nil
 		})
-	huma.Register(api, huma.Operation{OperationID: "list-templates", Method: http.MethodGet, Path: Prefix + "/templates", Tags: pol, Summary: "Starter policy templates"},
-		func(ctx context.Context, _ *struct{}) (*struct{ Body []policyspec.Template }, error) {
-			if _, err := signedIn(ctx); err != nil {
-				return nil, err
-			}
-			t, err := policyspec.Templates()
-			return &struct{ Body []policyspec.Template }{t}, err
-		})
-
 	huma.Register(api, huma.Operation{OperationID: "get-capabilities", Method: http.MethodGet, Path: Prefix + "/capabilities", Tags: pol, Summary: "The capability matrix: what each tier and OS version can enforce"},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body capabilities.Matrix }, error) {
 			if _, err := signedIn(ctx); err != nil {
@@ -112,6 +104,11 @@ func registerSystem(api huma.API, d *Deps) {
 		})
 
 	locks := []string{"Edit locks"}
+	lockChanged := func(kind string) {
+		if d.Hub != nil {
+			d.Hub.Event("lock.changed", map[string]string{"kind": kind})
+		}
+	}
 	huma.Register(api, huma.Operation{OperationID: "acquire-lock", Method: http.MethodPost, Path: Prefix + "/locks", Tags: locks, Summary: "Take or renew the edit lock on an item"},
 		func(ctx context.Context, in *struct{ Body LockRequest }) (*struct{ Body LockInfo }, error) {
 			p, err := signedIn(ctx)
@@ -132,11 +129,7 @@ func registerSystem(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
-			var prev entity.Lock
-			var held bool
-			if in.Body.TakeOver {
-				prev, held, _ = entity.LockHolder(ctx, d.DB, k.ID, in.Body.ID, d.Now())
-			}
+			prev, held, _ := entity.LockHolder(ctx, d.DB, k.ID, in.Body.ID, d.Now())
 			l, err := entity.AcquireLock(ctx, d.DB, k.ID, in.Body.ID, p.UserID, crud.LockSession(p), d.Now(), time.Duration(s.EditLockMinutes)*time.Minute, in.Body.TakeOver)
 			var le *entity.LockedError
 			if errors.As(err, &le) {
@@ -149,7 +142,30 @@ func registerSystem(api huma.API, d *Deps) {
 			if held && prev.SessionID != crud.LockSession(p) {
 				d.Audit(ctx, "lock.taken_over", k.ID+"/"+in.Body.ID, map[string]string{"from": prev.UserID})
 			}
+			if !held || prev.SessionID != l.SessionID {
+				lockChanged(k.ID)
+			}
 			return &struct{ Body LockInfo }{d.lockInfo(ctx, p, l)}, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "list-locks", Method: http.MethodGet, Path: Prefix + "/locks", Tags: locks, Summary: "Edit locks held now on items you may edit"},
+		func(ctx context.Context, in *struct {
+			Kind string `query:"kind" doc:"Only locks on this kind of item"`
+		}) (*struct{ Body []LockInfo }, error) {
+			p, err := signedIn(ctx)
+			if err != nil {
+				return nil, err
+			}
+			held, err := entity.ListLocks(ctx, d.DB, in.Kind, d.Now())
+			if err != nil {
+				return nil, err
+			}
+			out := []LockInfo{}
+			for _, l := range held {
+				if k, ok := entity.Get(l.EntityType); ok && p.Can(k.Permission) {
+					out = append(out, d.lockInfo(ctx, p, l))
+				}
+			}
+			return &struct{ Body []LockInfo }{out}, nil
 		})
 	type lockPath struct {
 		Kind string `path:"kind"`
@@ -175,7 +191,11 @@ func registerSystem(api huma.API, d *Deps) {
 		if err != nil {
 			return nil, err
 		}
-		return nil, entity.ReleaseLock(ctx, d.DB, in.Kind, in.ID, crud.LockSession(p))
+		if err := entity.ReleaseLock(ctx, d.DB, in.Kind, in.ID, crud.LockSession(p)); err != nil {
+			return nil, err
+		}
+		lockChanged(in.Kind)
+		return nil, nil
 	}
 	huma.Register(api, huma.Operation{OperationID: "release-lock", Method: http.MethodDelete, Path: Prefix + "/locks/{kind}/{id}", Tags: locks, Summary: "Release your edit lock", DefaultStatus: http.StatusNoContent}, release)
 	huma.Register(api, huma.Operation{OperationID: "release-lock-beacon", Method: http.MethodPost, Path: Prefix + "/locks/{kind}/{id}/release", Tags: locks, Summary: "Release your edit lock (for navigator.sendBeacon on page hide)", DefaultStatus: http.StatusNoContent}, release)

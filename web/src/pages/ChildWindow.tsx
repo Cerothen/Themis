@@ -5,11 +5,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import shared from '../../../shared/symbols.json';
 import { api, unwrap, type Schemas } from '../api/client';
+import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useFormat } from '../lib/format';
 
-const failed = (e: unknown) => notifications.show({ message: (e as Error).message, color: 'red' });
+const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
 const saved = (message: string) => notifications.show({ message, color: 'green' });
 const EMOJI = new Map(shared.symbols.map((s) => [s.id, s.emoji]));
 

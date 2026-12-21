@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
-import { ApiError } from '../api/errors';
+import { errorText } from '../api/errors';
+import { MIN_PASSWORD } from '../lib/password';
 import { useAuthConfig } from '../api/hooks';
 
 /** Sign-in, and the first-run form that creates the first administrator. */
@@ -14,7 +15,11 @@ export function LoginPage() {
   const [username, setUsername] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  const [err, setErr] = useState('');
+  // Single sign-on sends the browser back here with a code when it fails.
+  const [err, setErr] = useState(() => {
+    const code = new URLSearchParams(location.search).get('error');
+    return code ? t(`login.error.${code}`, { defaultValue: t('login.error.sso') }) : '';
+  });
   const [busy, setBusy] = useState(false);
   const first = cfg.data?.firstRun;
 
@@ -27,7 +32,7 @@ export function LoginPage() {
       else await unwrap(api.POST('/api/v1/auth/login', { body: { username, password } }));
       await qc.invalidateQueries();
     } catch (x) {
-      setErr(x instanceof ApiError ? t(`errors.${x.code}`, { defaultValue: t('errors.unknown') }) : t('errors.unknown'));
+      setErr(errorText(x));
     } finally {
       setBusy(false);
     }
@@ -41,7 +46,7 @@ export function LoginPage() {
             <Title order={3}>{first ? t('login.firstRunTitle') : t('login.title')}</Title>
             {err && <Alert color="red">{err}</Alert>}
             {cfg.data?.oidc && !first && (
-              <Button component="a" href="/api/v1/auth/oidc/start" variant="light">
+              <Button component="a" href={`/api/v1/auth/oidc/start?returnTo=${encodeURIComponent(location.pathname === '/login' ? '/' : location.pathname)}`} variant="light">
                 {cfg.data.oidcLabel || t('login.oidc')}
               </Button>
             )}
@@ -49,7 +54,7 @@ export function LoginPage() {
               <>
                 <TextInput label={t('login.username')} value={username} onChange={(e) => setUsername(e.currentTarget.value)} autoComplete="username" required />
                 {first && <TextInput label={t('login.displayName')} value={name} onChange={(e) => setName(e.currentTarget.value)} />}
-                <PasswordInput label={t('login.password')} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete={first ? 'new-password' : 'current-password'} required />
+                <PasswordInput label={t('login.password')} description={first ? t('sec.resetHint', { n: MIN_PASSWORD }) : undefined} minLength={first ? MIN_PASSWORD : undefined} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete={first ? 'new-password' : 'current-password'} required />
                 <Button type="submit" loading={busy}>
                   {first ? t('login.createAdmin') : t('login.signIn')}
                 </Button>

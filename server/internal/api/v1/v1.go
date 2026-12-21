@@ -55,8 +55,10 @@ type Deps struct {
 	Live    *live.Frames
 	// TLSFingerprint is the SHA-256 of the self-signed TLS authority, when there is one.
 	TLSFingerprint string
-	Now            func() time.Time
-	env            *crud.Env
+	// ListsDue wakes the domain list loop after a group was saved.
+	ListsDue chan struct{}
+	Now      func() time.Time
+	env      *crud.Env
 }
 
 // Register adds every /api/v1 route.
@@ -81,6 +83,7 @@ func Register(api huma.API, d *Deps) {
 	registerFiles(api, d)
 	registerPlaces(api, d)
 	registerChildTime(api, d)
+	registerDashboard(api, d)
 	registerAvatars(api, d)
 	registerMedia(api, d)
 	registerCustomGames(api, d)
@@ -108,6 +111,12 @@ func (d *Deps) Changed(ctx context.Context, kind, id string) {
 		_, _ = d.DB.ExecContext(ctx, `UPDATE rules_revision SET revision = revision + 1 WHERE id = 1`)
 		if d.Hub != nil {
 			d.Hub.NotifyDevices("rules.changed")
+		}
+	}
+	if kind == "domain-group" && d.ListsDue != nil {
+		select {
+		case d.ListsDue <- struct{}{}:
+		default:
 		}
 	}
 	if d.Hub != nil {
@@ -278,12 +287,43 @@ func registerEntities(api huma.API, d *Deps) {
 			if g.RefreshHours == 0 {
 				g.RefreshHours = 24
 			}
+			if g.SourceURL != "" && old != nil && (old.SourceURL != g.SourceURL || old.SourceFormat != g.SourceFormat) {
+				if _, err := tx.ExecContext(ctx, `UPDATE domain_group SET last_refreshed_at = NULL WHERE id = ?`, old.ID); err != nil {
+					return err
+				}
+			}
 			g.Domains = out
 			return nil
 		}})
 	crud.Register(api, env, crud.Def[PhoneGroup]{Kind: "phone-group", Path: Prefix + "/phone-groups", Tag: "Policy groups", Plural: "phone-groups", View: "policies.view"})
 	crud.Register(api, env, crud.Def[Place]{Kind: "place", Path: Prefix + "/places", Tag: "Policy groups", Plural: "places", View: "policies.view"})
-	crud.Register(api, env, crud.Def[Game]{Kind: "game", Path: Prefix + "/games", Tag: "Learning", Plural: "games", View: "policies.view", NoCreate: true, NoDelete: true})
+	crud.Register(api, env, crud.Def[Game]{Kind: "game", Path: Prefix + "/games", Tag: "Learning", Plural: "games", View: "policies.view", NoCreate: true, NoDelete: true,
+		Prepare: func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, g *Game) error {
+			if old.Type != "custom" {
+				g.Settings = nil
+				return nil
+			}
+			m, err := games.Newest(ctx, tx, strings.TrimPrefix(old.Key, games.KeyPrefix))
+			if err != nil {
+				return err
+			}
+			g.Settings, err = m.Chosen(g.Settings)
+			if err != nil {
+				return unprocessable("%v", err)
+			}
+			return nil
+		},
+		Loaded: func(ctx context.Context, q entity.Querier, g *Game) error {
+			if g.Type != "custom" {
+				g.Settings = nil
+				return nil
+			}
+			m, err := games.Newest(ctx, q, strings.TrimPrefix(g.Key, games.KeyPrefix))
+			if err == nil {
+				g.SettingsSchema = m.SettingsSchema
+			}
+			return err
+		}})
 	crud.Register(api, env, crud.Def[GameGroup]{Kind: "game-group", Path: Prefix + "/game-groups", Tag: "Learning", Plural: "game-groups", View: "policies.view"})
 	crud.Register(api, env, crud.Def[Earning]{Kind: "earning", Path: Prefix + "/earnings", Tag: "Learning", Plural: "earnings", View: "policies.view",
 		Prepare: func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, e *Earning) error {

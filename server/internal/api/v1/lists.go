@@ -20,6 +20,7 @@ type listSource struct {
 	ID, URL, Format, Hash string
 	Hours                 int
 	Last                  *string
+	Failed                bool
 }
 
 // ListRefresh is the outcome of fetching a group's source list.
@@ -29,8 +30,10 @@ type ListRefresh struct {
 }
 
 func (d *Deps) listSources(ctx context.Context) ([]listSource, error) {
-	return query(ctx, d, func(v *listSource) []any { return []any{&v.ID, &v.URL, &v.Format, &v.Hash, &v.Hours, &v.Last} },
-		`SELECT id, source_url, source_format, source_hash, refresh_hours, last_refreshed_at FROM domain_group WHERE source_url <> ''`)
+	return query(ctx, d, func(v *listSource) []any {
+		return []any{&v.ID, &v.URL, &v.Format, &v.Hash, &v.Hours, &v.Last, &v.Failed}
+	},
+		`SELECT id, source_url, source_format, source_hash, refresh_hours, last_refreshed_at, last_error <> '' FROM domain_group WHERE source_url <> ''`)
 }
 
 // refreshList fetches one source and stores it. A failed fetch keeps the old
@@ -89,7 +92,8 @@ func (d *Deps) RefreshLists(ctx context.Context) error {
 		return err
 	}
 	for _, s := range sources {
-		if s.Last != nil {
+		// A failed fetch is tried again on the next hourly round.
+		if s.Last != nil && !s.Failed {
 			if t, err := time.Parse(time.RFC3339Nano, *s.Last); err == nil && d.Now().Sub(t) < time.Duration(s.Hours)*time.Hour-5*time.Minute {
 				continue
 			}

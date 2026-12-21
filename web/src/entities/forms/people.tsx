@@ -13,6 +13,9 @@ import { DeviceFiles } from '../../pages/DeviceFiles';
 import { DeviceActionsPanel, DeviceAppsPanel, DeviceNetworkPanel, DeviceScreenPanel, DeviceStatusPanel } from '../../pages/DeviceWindow';
 import type { FormProps, Related } from '../define';
 import { useOptions } from '../rest';
+import { errorText } from '../../api/errors';
+import { permissionOptions, useRegistryText } from '../../lib/registryText';
+import { ResetPassword } from './resetPassword';
 import { LinkRows, RowList, useBind, type Row } from './ui';
 
 const policyLinks = (path: string): Related => ({
@@ -53,7 +56,7 @@ function ChildData({ id }: { id: string }) {
   const erase = useMutation({
     mutationFn: () => unwrap(api.DELETE('/api/v1/children/{id}/data', { params: { path: { id } } })),
     onSuccess: () => notifications.show({ message: t('ops.dataDeleted'), color: 'green' }),
-    onError: () => notifications.show({ message: t('errors.unknown'), color: 'red' }),
+    onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
   });
   return (
     <KtFieldset legend={t('ops.collected')}>
@@ -85,7 +88,7 @@ export function ChildForm(p: FormProps) {
       {p.id && <ChildTempWindows id={p.id} />}
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         {b.pick('grade', t('f.grade'), grades)}
-        {b.num('birthYear', t('f.birthYear'), { min: 2000, max: 2100 })}
+        {b.num('birthYear', t('f.birthYear'), { min: 1990, max: 2100, optional: true })}
         {b.pick('earningOverrideId', t('f.earningOverride'), earnings, { clearable: true })}
       </SimpleGrid>
       <KtFieldset legend={t('f.accessibility')}>
@@ -192,6 +195,7 @@ export function UserForm(p: FormProps) {
       </SimpleGrid>
       {b.bool('isAdmin', t('f.isAdmin'))}
       {b.bool('disabled', t('f.disabled'))}
+      {p.id && !p.ro && !!p.d.username && <ResetPassword id={p.id} />}
       <KtFieldset legend={t('f.permissionGroups')}>
         <Text size="xs" c="dimmed">{t('f.permissionGroupsHint')}</Text>
         <LinkRows ro={p.ro} field="groupId" kind="group" options={groups} rows={(p.d.groups as Row[] | null) ?? []} onChange={(r) => p.set('groups', r.map((x) => ({ groupId: x.groupId })))} />
@@ -204,6 +208,7 @@ export function GroupForm(p: FormProps) {
   const { t } = useTranslation();
   const b = useBind(p);
   const perms = usePermissions().data ?? [];
+  const reg = useRegistryText();
   const children = useOptions('/children');
   const rules = (p.d.rules as Row[] | null) ?? [];
   return (
@@ -214,7 +219,7 @@ export function GroupForm(p: FormProps) {
         <RowList ro={p.ro} rows={rules} onChange={(r) => p.set('rules', r)} addLabel={t('f.addRule')} blank={() => ({ permission: perms[0]?.id ?? '', effect: 'allow' })}
           render={(r, set) => (
             <>
-              <Select label={t('f.permission')} searchable data={perms.map((x) => ({ value: x.id, label: x.name, group: x.group }))} value={String(r.permission ?? '')} onChange={(v) => v && set('permission', v)} disabled={p.ro} style={{ flex: 1 }} allowDeselect={false} />
+              <Select label={t('f.permission')} searchable data={permissionOptions(perms, reg)} value={String(r.permission ?? '')} onChange={(v) => v && set('permission', v)} disabled={p.ro} style={{ flex: 1 }} allowDeselect={false} />
               <SegmentedControl size="xs" disabled={p.ro} value={String(r.effect)} onChange={(v) => set('effect', v)} data={[{ value: 'allow', label: t('f.allow') }, { value: 'deny', label: t('f.deny') }]} />
             </>
           )} />

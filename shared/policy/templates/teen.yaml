@@ -11,6 +11,6 @@ settings:
 schedules:
   - name: Teen day
     windows:
-      - { days: 127, start: "07:00", end: "22:00", mode: unlimited, earningAllowed: true, earning: Starter earning }
+      - { daysMask: 127, start: "07:00", end: "22:00", mode: unlimited, earningAllowed: true, earning: Starter earning }
 earnings:
   - { name: Starter earning, secondsPerCorrect: 60, maxMinutesPerWindow: 30 }

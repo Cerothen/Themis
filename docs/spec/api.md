@@ -20,7 +20,7 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 | Device | `/devices/{id}/policies`, `/assignment`, `/status` (everything it reports), `/apps`, `/pin`, `/pin/rotate`, `/commands`, `/screenshots`, `/live`, `/live/input`, `/locations`, `/transfers`, `/uploads`, `/wireguard`; `DELETE ?pin=` is force delete |
 | Adding devices | `/enrollments` (ticket), `/enrollments/app` (app with a ticket built in), `/reconnect-requests`, `/agents` (packages) |
 | Requests | `/requests`, `/requests/time/{id}`, `/requests/apps/{id}`, `/requests/chores/{id}` |
-| What applies | `/settings/registry`, `/templates`, `/preview`, `/capabilities` |
+| What applies | `/settings/registry`, `/templates`, `/policies/{id}/export`, `/policies/import` (a file or a template; missing building blocks are created, same names reused), `/preview`, `/capabilities`, `/live` (who is using what right now) |
 | Custom games | `/custom-games`, `/custom-games/sessions`, `…/versions/{version}`, `…/replay-url`, `/children/{child}/custom-games/{id}/state` |
 | Notifications | `/notify/services`, `/notify/targets` (`/{id}/test`), `/notify/push`, `/notify/push/subscription` |
 | Reports | `/reports/usage`, `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps`, `/apps/{id}/icon`, `/maps`, `/maps/search` |

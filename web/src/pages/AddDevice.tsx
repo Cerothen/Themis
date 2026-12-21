@@ -6,12 +6,13 @@ import { QRCodeSVG } from 'qrcode.react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
+import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { KtCommandBlock } from '../kit/KtCommandBlock';
 import { ManualCommands } from './ManualCommands';
 
 const UsbSetup = lazy(() => import('./UsbSetup').then((m) => ({ default: m.UsbSetup })));
-const failed = (e: unknown) => notifications.show({ message: (e as Error).message, color: 'red' });
+const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
 
 /** A single-use enrolment code: scan it, type it, or download the app with it built in. */
 function Code() {

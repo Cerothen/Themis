@@ -1,50 +1,59 @@
 import { Modal, NavLink, ScrollArea, Stack, Text, TextInput } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
+import { useQueries } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '../api/hooks';
+import { entityDefs } from '../entities/define';
+import { API, rest, type Ent } from '../entities/rest';
+import { useEditor } from '../kit/KtEditorStack';
 import { appTree } from '../tree/appTree';
 
 export interface SearchHit {
   id: string;
   label: string;
   hint?: string;
-  to: { page: string; tab?: string };
+  open: () => void;
 }
-
-/** Sources of search hits beyond pages; entity pages register theirs in later phases. */
-export const searchSources: ((query: string) => SearchHit[])[] = [];
 
 /** Ctrl+K palette. Only offers what the signed-in person may open. */
 export function SearchPalette({ opened, setOpened }: { opened: boolean; setOpened: (v: boolean) => void }) {
   const { t } = useTranslation();
   const can = useCan();
   const nav = useNavigate();
+  const ed = useEditor();
   const [q, setQ] = useState('');
   useHotkeys([['mod+K', () => setOpened(true)]], [], true);
 
-  const hits = useMemo<SearchHit[]>(() => {
+  const defs = [...entityDefs.values()].filter((d) => can(d.viewPerm));
+  const lists = useQueries({ queries: defs.map((d) => ({ queryKey: [d.path, d.query ?? {}], queryFn: () => rest<Ent[] | null>('GET', `${API}${d.path}`), enabled: opened, staleTime: 30_000 })) });
+
+  const hits = (() => {
+    const go = (page: string, tab?: string) => () => void nav(tab ? { to: '/$page/$tab', params: { page, tab } } : { to: '/$page', params: { page } });
     const all: SearchHit[] = [];
     for (const g of appTree)
       for (const p of g.pages) {
         if (!can(p.perm)) continue;
-        all.push({ id: p.id, label: t(p.labelKey), to: { page: p.id } });
-        for (const tb of p.tabs ?? []) if (can(tb.perm)) all.push({ id: `${p.id}/${tb.id}`, label: t(tb.labelKey), hint: t(p.labelKey), to: { page: p.id, tab: tb.id } });
+        all.push({ id: p.id, label: t(p.labelKey), open: go(p.id) });
+        for (const tb of p.tabs ?? []) if (can(tb.perm)) all.push({ id: `${p.id}/${tb.id}`, label: t(tb.labelKey), hint: t(p.labelKey), open: go(p.id, tb.id) });
       }
     const n = q.trim().toLowerCase();
     if (!n) return all.slice(0, 12);
-    return [...all, ...searchSources.flatMap((s) => s(n))].filter((h) => h.label.toLowerCase().includes(n) || h.hint?.toLowerCase().includes(n)).slice(0, 30);
-  }, [q, can, t]);
+    const items = defs.flatMap((d, i) => (lists[i].data ?? []).map((e): SearchHit => ({ id: `${d.kind}/${e.id}`, label: e.name, hint: t(d.one), open: () => ed.open(d.kind, e.id) })));
+    const found = [...all, ...items].filter((h) => h.label.toLowerCase().includes(n) || h.hint?.toLowerCase().includes(n));
+    // Names that start with the text come first.
+    return found.sort((a, b) => Number(b.label.toLowerCase().startsWith(n)) - Number(a.label.toLowerCase().startsWith(n))).slice(0, 30);
+  })();
 
   const go = (h: SearchHit) => {
     setOpened(false);
     setQ('');
-    void nav(h.to.tab ? { to: '/$page/$tab', params: { page: h.to.page, tab: h.to.tab } } : { to: '/$page', params: { page: h.to.page } });
+    h.open();
   };
 
   return (
-    <Modal opened={opened} onClose={() => setOpened(false)} withCloseButton={false} padding="xs" size="lg" yOffset="10vh">
+    <Modal opened={opened} onClose={() => setOpened(false)} withCloseButton={false} padding="xs" size="lg" yOffset="10vh" zIndex={500}>
       <Stack gap="xs">
         <TextInput autoFocus data-autofocus placeholder={t('search.placeholder')} value={q} onChange={(e) => setQ(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && hits[0] && go(hits[0])} />
         <ScrollArea.Autosize mah="50vh">

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
+import { errorText } from '../api/errors';
 import { KtDataTable } from '../kit/KtDataTable';
 import { useFormat } from '../lib/format';
 
@@ -57,7 +58,7 @@ export function BackupsCard() {
   const [pass, setPass] = useState('');
   useEffect(() => { if (q.data && !s) setS(q.data.settings); }, [q.data, s]);
   const reload = () => { void qc.invalidateQueries({ queryKey: ['backups'] }); void qc.invalidateQueries({ queryKey: ['health'] }); };
-  const failed = (e: unknown) => notifications.show({ message: (e as Error).message, color: 'red' });
+  const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
   const save = useMutation({
     mutationFn: (passphrase: string | undefined) => unwrap(api.PUT('/api/v1/backups/settings', { body: { ...s!, passphrase } })),
     onSuccess: () => { setPass(''); reload(); notifications.show({ message: t('common.saved'), color: 'green' }); },

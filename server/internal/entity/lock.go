@@ -100,6 +100,28 @@ func LockHolder(ctx context.Context, q Querier, typ, id string, now time.Time) (
 	return cur, true, nil
 }
 
+// ListLocks returns every unexpired lock, of one kind unless typ is empty.
+func ListLocks(ctx context.Context, q Querier, typ string, now time.Time) ([]Lock, error) {
+	rows, err := q.QueryContext(ctx, `SELECT entity_type, entity_id, user_id, session_id, acquired_at, expires_at FROM edit_lock
+		WHERE expires_at > ? AND (? = '' OR entity_type = ?)`, Timestamp(now), typ, typ)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Lock
+	for rows.Next() {
+		var l Lock
+		var acq, exp string
+		if err := rows.Scan(&l.EntityType, &l.EntityID, &l.UserID, &l.SessionID, &acq, &exp); err != nil {
+			return nil, err
+		}
+		l.AcquiredAt, _ = time.Parse(time.RFC3339Nano, acq)
+		l.ExpiresAt, _ = time.Parse(time.RFC3339Nano, exp)
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
 // PurgeExpiredLocks deletes expired locks.
 func PurgeExpiredLocks(ctx context.Context, q Querier, now time.Time) error {
 	_, err := q.ExecContext(ctx, `DELETE FROM edit_lock WHERE expires_at <= ?`, Timestamp(now))

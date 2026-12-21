@@ -1935,6 +1935,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who is on which device now, time left, today's use and time banks */
+        get: operations["get-live"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/locks": {
         parameters: {
             query?: never;
@@ -1942,7 +1959,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Edit locks held now on items you may edit */
+        get: operations["list-locks"];
         put?: never;
         /** Take or renew the edit lock on an item */
         post: operations["acquire-lock"];
@@ -2379,6 +2397,23 @@ export interface paths {
         patch: operations["bulk-update-policies"];
         trace?: never;
     };
+    "/api/v1/policies/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a policy from an exported file or a starter template */
+        post: operations["import-policy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/policies/{id}": {
         parameters: {
             query?: never;
@@ -2393,6 +2428,23 @@ export interface paths {
         post?: never;
         /** Delete one of policies and every link to it */
         delete: operations["delete-policy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a policy and everything it links to as YAML (Wi-Fi passwords are left out) */
+        get: operations["export-policy"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2791,7 +2843,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Starter policy templates */
+        /** Starter policy templates; import one with POST /policies/import */
         get: operations["list-templates"];
         put?: never;
         post?: never;
@@ -3321,6 +3373,20 @@ export interface components {
         ChildLink: {
             childId: string;
         };
+        ChildLive: {
+            /** Format: int64 */
+            bankSeconds: number;
+            color: string;
+            id: string;
+            name: string;
+            /**
+             * Format: date-time
+             * @description End of the temporary window running now
+             */
+            tempUntil?: string;
+            /** Format: int64 */
+            todaySeconds: number;
+        };
         ChildTime: {
             /**
              * Format: uri
@@ -3543,6 +3609,18 @@ export interface components {
              */
             readonly $schema?: string;
             entries: components["schemas"]["LedgerEntry"][] | null;
+        };
+        DeviceLive: {
+            /** Format: int64 */
+            battery?: number;
+            /** @enum {string} */
+            connection: "online" | "asleep" | "offline";
+            id: string;
+            /** Format: date-time */
+            lastSeenAt?: string;
+            name: string;
+            /** @description Who is using it, the app in front and the time left */
+            now?: components["schemas"]["DevicesDeviceNow"];
         };
         DeviceStatus: {
             /**
@@ -3979,6 +4057,12 @@ export interface components {
             readonly key: string;
             name: string;
             note?: string;
+            /** @description Custom games: field key to value; a field left out has the game's default */
+            settings?: {
+                [key: string]: unknown;
+            };
+            /** @description Custom games: the fields the newest version offers */
+            readonly settingsSchema?: components["schemas"]["GamesSettingField"][] | null;
             readonly type: string;
             readonly updatedAt?: string;
             readonly updatedBy?: string;
@@ -4320,6 +4404,10 @@ export interface components {
             /** @description Base64 DER: server identity, CA, cross-signed CA during a rotation */
             serverChain: string[] | null;
         };
+        ImportedItem: {
+            kind: string;
+            name: string;
+        };
         LearningDay: {
             /** Format: int64 */
             correct: number;
@@ -4376,6 +4464,16 @@ export interface components {
             /** Format: int64 */
             domains: number;
             error?: string;
+        };
+        Live: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Live.json
+             */
+            readonly $schema?: string;
+            children: components["schemas"]["ChildLive"][] | null;
+            devices: components["schemas"]["DeviceLive"][] | null;
         };
         LiveInput: {
             /**
@@ -4869,6 +4967,39 @@ export interface components {
             action: string;
             source?: components["schemas"]["PolicySource"];
         };
+        PolicyImport: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/PolicyImport.json
+             */
+            readonly $schema?: string;
+            /** @description YAML text of an exported policy */
+            document?: string;
+            /** @description Default: the name in the file */
+            name?: string;
+            /** @description Id from GET /templates, instead of document */
+            template?: string;
+        };
+        PolicyImported: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/PolicyImported.json
+             */
+            readonly $schema?: string;
+            /** @description Building blocks that did not exist */
+            created: components["schemas"]["ImportedItem"][] | null;
+            /** @description The new policy */
+            id: string;
+            /** @description Custom games that are not on this server; they were left out */
+            missingGames: string[] | null;
+            name: string;
+            /** @description New Wi-Fi groups whose networks need their password typed again */
+            needPasswords: string[] | null;
+            /** @description Building blocks with the same name that were already here; they were not changed */
+            reused: components["schemas"]["ImportedItem"][] | null;
+        };
         PolicyItem: {
             /** @enum {string} */
             action: "" | "allow" | "deny" | "limit" | "arrive" | "leave" | "both";
@@ -5052,41 +5183,6 @@ export interface components {
         PolicyspecTab: {
             id: string;
             name: string;
-        };
-        PolicyspecTemplate: {
-            earnings?: components["schemas"]["PolicyspecTemplateEarning"][] | null;
-            id: string;
-            kind: string;
-            name: string;
-            note?: string;
-            os?: string;
-            schedules?: components["schemas"]["PolicyspecTemplateSchedule"][] | null;
-            settings: {
-                [key: string]: unknown;
-            };
-        };
-        PolicyspecTemplateEarning: {
-            /** Format: int64 */
-            maxMinutesPerWindow: number;
-            name: string;
-            /** Format: int64 */
-            secondsPerCorrect: number;
-        };
-        PolicyspecTemplateSchedule: {
-            name: string;
-            windows: components["schemas"]["PolicyspecTemplateWindow"][] | null;
-        };
-        PolicyspecTemplateWindow: {
-            allowBank?: boolean;
-            /** Format: int64 */
-            days: number;
-            earning?: string;
-            earningAllowed?: boolean;
-            end: string;
-            /** Format: int64 */
-            limitMinutes?: number;
-            mode: string;
-            start: string;
         };
         Preferences: {
             /**
@@ -5436,6 +5532,12 @@ export interface components {
             mode: "unlimited" | "time_limited" | "no_access" | "pause";
             /** Format: date-time */
             startsAt: string;
+        };
+        TemplateInfo: {
+            id: string;
+            kind: string;
+            name: string;
+            note: string;
         };
         TimeChange: {
             /**
@@ -11301,6 +11403,67 @@ export interface operations {
             };
         };
     };
+    "get-live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Live"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-locks": {
+        parameters: {
+            query?: {
+                /** @description Only locks on this kind of item */
+                kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LockInfo"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "acquire-lock": {
         parameters: {
             query?: never;
@@ -12703,6 +12866,39 @@ export interface operations {
             };
         };
     };
+    "import-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyImport"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyImported"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "get-policy": {
         parameters: {
             query?: never;
@@ -12788,6 +12984,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DeleteResult"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "export-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -12933,6 +13158,8 @@ export interface operations {
                 from?: string;
                 /** @description Default: today */
                 to?: string;
+                /** @description Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's */
+                tz?: string;
             };
             header?: never;
             path?: never;
@@ -12968,6 +13195,8 @@ export interface operations {
                 from?: string;
                 /** @description Default: today */
                 to?: string;
+                /** @description Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's */
+                tz?: string;
             };
             header?: never;
             path?: never;
@@ -13003,6 +13232,8 @@ export interface operations {
                 from?: string;
                 /** @description Default: today */
                 to?: string;
+                /** @description Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's */
+                tz?: string;
             };
             header?: never;
             path?: never;
@@ -13931,7 +14162,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PolicyspecTemplate"][] | null;
+                    "application/json": components["schemas"]["TemplateInfo"][] | null;
                 };
             };
             /** @description Error */

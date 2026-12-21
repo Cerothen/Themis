@@ -4,15 +4,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
+import { errorText } from '../api/errors';
 import { useCan, useCapabilities, useMe } from '../api/hooks';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
+import { useRegistryText } from '../lib/registryText';
 import { KtFieldset } from '../kit/KtFieldset';
 import { KtTierBadge } from '../kit/KtTierBadge';
 import { minAndroid } from '../kit/support';
 import { useFormat } from '../lib/format';
 
-const failed = (e: unknown) => notifications.show({ message: (e as Error).message, color: 'red' });
+const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
 const sendCommand = (id: string, kind: string, payload?: unknown) => unwrap(api.POST('/api/v1/devices/{id}/commands', { params: { path: { id } }, body: { kind, payload } }));
 const ended = (s?: string) => s === 'done' || s === 'failed' || s === 'cancelled';
 
@@ -40,6 +42,7 @@ function useAnswer(id: string, command: string | null) {
 export function DeviceStatusPanel({ id }: { id: string }) {
   const { t } = useTranslation();
   const fmt = useFormat();
+  const word = useRegistryText();
   const caps = useCapabilities();
   const q = useQuery({ queryKey: ['device-status', id], queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/status', { params: { path: { id } } })), refetchInterval: 30_000 });
   const s = q.data;
@@ -64,7 +67,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
     <Stack>
       <Group gap="xs">
         <Badge color={s.connection === 'online' ? 'green' : s.connection === 'asleep' ? 'blue' : 'gray'}>{t(`dev.conn.${s.connection}`)}</Badge>
-        <KtTierBadge tier={s.controlTier} label={caps.data?.tiers?.find((x) => x.id === s.controlTier)?.name} />
+        <KtTierBadge tier={s.controlTier} label={word(caps.data?.tiers?.find((x) => x.id === s.controlTier)?.name ?? '')} />
       </Group>
       {s.silentSince && <Alert color="orange">{t('dev.silent', { when: fmt.relative(s.silentSince) })}</Alert>}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">

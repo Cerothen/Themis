@@ -128,7 +128,7 @@ function Row({ it, index, last, actions, disabled, onUp, onDown, onRemove, onPat
           {it.label}
         </Text>
         {actions && (
-          <SegmentedControl size="xs" disabled={disabled} value={it.action ?? actions[0].value} data={actions} onChange={(v) => onPatch({ action: v })} />
+          <SegmentedControl size="xs" disabled={disabled} value={it.action ?? actions[0].value} data={actions} onChange={(v) => onPatch({ action: v, limitMinutes: v === 'limit' ? it.limitMinutes || 30 : it.limitMinutes })} />
         )}
         {it.action === 'limit' && (
           <NumberInput size="xs" w={90} min={1} max={1440} suffix=" min" disabled={disabled} value={it.limitMinutes ?? 30} allowDecimal={false} onChange={(v) => typeof v === 'number' && onPatch({ limitMinutes: v })} aria-label={t('links.limit')} />

@@ -1,6 +1,7 @@
 import { Group, NumberInput, SegmentedControl, Select, Stack, Switch, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../api/client';
+import { useRegistryText } from '../lib/registryText';
 import { KtSupportBadge } from './KtSupportBadge';
 
 export type Setting = Schemas['PolicyspecSetting'];
@@ -13,30 +14,31 @@ export function KtSettingField({
   setting,
   value,
   onChange,
-  inherited,
+  os,
   disabled,
 }: {
   setting: Setting;
   value: unknown;
   onChange: (v: unknown) => void;
-  /** What applies when this policy leaves it unset, and where it comes from. */
-  inherited?: { value: unknown; from: string };
+  /** The operating system of a device policy; child policies have none. */
+  os?: string;
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
+  const reg = useRegistryText();
   const unset = value === undefined;
-  const shown = unset ? inherited?.value ?? setting.default : value;
+  const shown = unset ? defaultFor(setting, os) : value;
   const lock = disabled || unset;
   return (
     <Stack gap={4}>
       <Group justify="space-between" wrap="nowrap" align="flex-start">
         <div style={{ minWidth: 0, flex: 1 }}>
           <Text size="sm" fw={500}>
-            {setting.name}
+            {reg(setting.name)}
           </Text>
           {setting.help && (
             <Text size="xs" c="dimmed">
-              {setting.help}
+              {reg(setting.help)}
             </Text>
           )}
         </div>
@@ -46,7 +48,7 @@ export function KtSettingField({
             size="xs"
             disabled={disabled}
             value={unset ? 'unset' : 'set'}
-            onChange={(v) => onChange(v === 'unset' ? undefined : shown ?? defaultFor(setting))}
+            onChange={(v) => onChange(v === 'unset' ? undefined : shown)}
             data={[
               { value: 'unset', label: t('settings.unset') },
               { value: 'set', label: t('settings.set') },
@@ -60,27 +62,36 @@ export function KtSettingField({
           value={typeof shown === 'number' ? shown : ''}
           min={setting.min ?? undefined}
           max={setting.max ?? undefined}
-          suffix={setting.unit ? ` ${setting.unit}` : undefined}
+          suffix={setting.unit ? ` ${reg(setting.unit)}` : undefined}
           disabled={lock}
           allowDecimal={false}
           onChange={(v) => typeof v === 'number' && onChange(v)}
         />
       )}
       {setting.type === 'enum' && (
-        <Select value={String(shown ?? '')} data={(setting.options ?? []).map((o) => ({ value: o.value, label: o.name }))} disabled={lock} allowDeselect={false} onChange={(v) => v && onChange(v)} />
+        <Select value={String(shown ?? '')} data={(setting.options ?? []).map((o) => ({ value: o.value, label: reg(o.name) }))} disabled={lock} allowDeselect={false} onChange={(v) => v && onChange(v)} />
       )}
       {unset && (
         <Text size="xs" c="dimmed">
-          {t('settings.unsetHint', { from: inherited?.from ?? t('settings.osDefault'), value: String(shown) })}
+          {t('settings.unsetHint', { value: valueText(setting, shown, t, reg) })}
         </Text>
       )}
     </Stack>
   );
 }
 
-/** The registry default as a plain value (per-OS maps resolved by the caller). */
-function defaultFor(s: Setting): unknown {
+/** A setting's value in words. */
+export function valueText(s: Setting | undefined, v: unknown, t: (k: string) => string, reg: (s: string) => string): string {
+  if (typeof v === 'boolean') return t(v ? 'settings.on' : 'settings.off');
+  const option = s?.options?.find((o) => o.value === v);
+  if (option) return reg(option.name);
+  return typeof v === 'number' && s?.unit ? `${v} ${reg(s.unit)}` : String(v ?? '');
+}
+
+/** The registry default; some settings have one per operating system. */
+function defaultFor(s: Setting, os?: string): unknown {
   const d = s.default;
-  if (d && typeof d === 'object') return Object.values(d as Record<string, unknown>)[0];
-  return d;
+  if (!d || typeof d !== 'object') return d;
+  const per = d as Record<string, unknown>;
+  return per[os ?? 'android'] ?? Object.values(per)[0];
 }
