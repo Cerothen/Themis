@@ -94,3 +94,14 @@ phase 9; src/i18n.test.ts fails on missing/unused keys via literal t()/tk() scan
 - Personal settings: General works (PUT /me); notifications/sessions/tokens tabs are placeholders (phase 9). Dashboard is a placeholder.
 
 Next: phase 7 entity pages (Children, devices, Policy Groups, Learning, policy editor from registry). Recommended Sonnet L.
+
+## Phase 7: entity pages
+Done: src/entities/{rest,define}.tsx + forms/{ui,people,groups,learning,policy}.tsx + index.tsx. `defineEntity({kind,path,one,many,viewPerm,editPerm,
+columns(t),blank,Form,related?,serverKeys?})` registers the editor (KtEditorStack) and returns `.Tab` (KtDataTable list, New, delete with usage list,
+bulk delete, bulk colour). Editor = KtEditorShell + Name/Colour/Note + Form + Details line; `related` = data saved by its own PUT (child/device policy
+links, device assignment); a new item takes a short lock for that. Generic calls use `rest()` (plain fetch, ApiError codes), not the typed client.
+- Wired in src/tree/appTree.tsx: Children (children, chores), Devices (per-OS tabs), Policies (child, device, defaults), Policy groups (8 kinds), Learning (games, game groups, earning).
+- Policy editor: tabs/sections/fields from /settings/registry (device policies filter by OS), linked groups on their tab (first match wins, Allow/Deny/Limit or arrive/leave).
+- Checked live: create child, schedule, policy through the UI. Not done (later): "Locked by" column (no list endpoint for locks), avatar upload, device
+  window tabs (status, files, ...), map for Places, request tab, dashboard. Apps picker for software groups is a plain package-name list for now.
+Next: phase 8 reports, dashboard, settings pages (recommended Sonnet M).

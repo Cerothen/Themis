@@ -1,9 +1,11 @@
 import { IconChartBar, IconDevices, IconLayoutDashboard, IconPuzzle, IconSchool, IconSettings, IconShieldCheck, IconUsers } from '@tabler/icons-react';
 import { tk } from '../i18n';
+import * as E from '../entities';
 import { Placeholder } from './Placeholder';
 import type { TreeGroup, TreeTab } from './types';
 
-const tab = (id: string, labelKey: string, perm?: string): TreeTab => ({ id, labelKey, perm, render: Placeholder });
+const tab = (id: string, labelKey: string, perm?: string, render: TreeTab['render'] = Placeholder): TreeTab => ({ id, labelKey, perm, render });
+const osTab = (os: string) => tab(os, tk(`os.${os}`), undefined, () => <E.device.Tab query={{ os }} />);
 
 /** Sidebar > Page > Tab. Entity pages replace the placeholders in phases 7 to 9. */
 export const appTree: TreeGroup[] = [
@@ -16,14 +18,14 @@ export const appTree: TreeGroup[] = [
         labelKey: tk('nav.children'),
         icon: IconUsers,
         perm: 'children.view',
-        tabs: [tab('children', tk('tabs.children')), tab('chores', tk('tabs.chores'), 'chores.manage'), tab('requests', tk('tabs.requests'), 'requests.decide')],
+        tabs: [tab('children', tk('tabs.children'), undefined, () => <E.child.Tab />), tab('chores', tk('tabs.chores'), 'chores.manage', () => <E.chore.Tab />), tab('requests', tk('tabs.requests'), 'requests.decide')],
       },
       {
         id: 'devices',
         labelKey: tk('nav.devices'),
         icon: IconDevices,
         perm: 'devices.view',
-        tabs: [tab('android', tk('os.android')), tab('windows', tk('os.windows')), tab('macos', tk('os.macos')), tab('ios', tk('os.ios'))],
+        tabs: [osTab('android'), osTab('windows'), osTab('macos'), osTab('ios')],
       },
     ],
   },
@@ -36,7 +38,9 @@ export const appTree: TreeGroup[] = [
         labelKey: tk('nav.policies'),
         icon: IconShieldCheck,
         perm: 'policies.view',
-        tabs: [tab('child', tk('tabs.childPolicies')), tab('device', tk('tabs.devicePolicies')), tab('defaults', tk('tabs.defaults'))],
+        tabs: [tab('child', tk('tabs.childPolicies'), undefined, () => <E.policy.Tab query={{ kind: 'child' }} />),
+          tab('device', tk('tabs.devicePolicies'), undefined, () => <E.policy.Tab query={{ kind: 'device' }} filter={(r) => !r.isDefault} />),
+          tab('defaults', tk('tabs.defaults'), undefined, () => <E.policy.Tab query={{ kind: 'device' }} filter={(r) => !!r.isDefault} />),],
       },
       {
         id: 'groups',
@@ -44,14 +48,14 @@ export const appTree: TreeGroup[] = [
         icon: IconPuzzle,
         perm: 'policies.view',
         tabs: [
-          tab('software', tk('tabs.software')),
-          tab('hardware', tk('tabs.hardware')),
-          tab('wifi', tk('tabs.wifi')),
-          tab('domains', tk('tabs.domains')),
-          tab('phones', tk('tabs.phones')),
-          tab('schedules', tk('tabs.schedules')),
-          tab('holidays', tk('tabs.holidays')),
-          tab('places', tk('tabs.places')),
+          tab('software', tk('tabs.software'), undefined, () => <E.softwareGroup.Tab />),
+          tab('hardware', tk('tabs.hardware'), undefined, () => <E.hardwareGroup.Tab />),
+          tab('wifi', tk('tabs.wifi'), undefined, () => <E.wifiGroup.Tab />),
+          tab('domains', tk('tabs.domains'), undefined, () => <E.domainGroup.Tab />),
+          tab('phones', tk('tabs.phones'), undefined, () => <E.phoneGroup.Tab />),
+          tab('schedules', tk('tabs.schedules'), undefined, () => <E.schedule.Tab />),
+          tab('holidays', tk('tabs.holidays'), undefined, () => <E.holiday.Tab />),
+          tab('places', tk('tabs.places'), undefined, () => <E.place.Tab />),
         ],
       },
       {
@@ -59,7 +63,7 @@ export const appTree: TreeGroup[] = [
         labelKey: tk('nav.learning'),
         icon: IconSchool,
         perm: 'learning.edit',
-        tabs: [tab('games', tk('tabs.games')), tab('gameGroups', tk('tabs.gameGroups')), tab('earning', tk('tabs.earning'))],
+        tabs: [tab('games', tk('tabs.games'), undefined, () => <E.game.Tab />), tab('gameGroups', tk('tabs.gameGroups'), undefined, () => <E.gameGroup.Tab />), tab('earning', tk('tabs.earning'), undefined, () => <E.earning.Tab />)],
       },
     ],
   },

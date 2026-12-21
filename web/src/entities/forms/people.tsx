@@ -1,0 +1,138 @@
+import { Alert, Checkbox, Group, SimpleGrid, Stack, Text } from '@mantine/core';
+import { useTranslation } from 'react-i18next';
+import { tk } from '../../i18n';
+import { KtFieldset } from '../../kit/KtFieldset';
+import { useFormat } from '../../lib/format';
+import type { FormProps, Related } from '../define';
+import { useOptions } from '../rest';
+import { LinkRows, RowList, useBind, type Row } from './ui';
+
+const policyLinks = (path: string): Related => ({
+  key: 'policyIds',
+  url: (id) => `${path}/${id}/policies`,
+  fromServer: (b) => (b.policyIds as string[] | null) ?? [],
+  toServer: (v) => ({ policyIds: v }),
+  empty: [],
+});
+export const childPolicyLinks = policyLinks('/children');
+export const devicePolicyLinks = policyLinks('/devices');
+
+export const deviceAssignment: Related = {
+  key: 'assignment',
+  url: (id) => `/devices/${id}/assignment`,
+  fromServer: (b) => ({ loginMode: b.loginMode, defaultChildId: b.defaultChildId, childIds: b.childIds ?? [] }),
+  toServer: (v) => v,
+  empty: { loginMode: 'default_child', childIds: [] },
+};
+
+/** Policies linked to a child or device, in order. Device editors only offer policies for the device's OS. */
+function PolicyLinks({ p, kind, os }: { p: FormProps; kind: 'child' | 'device'; os?: string }) {
+  const { t } = useTranslation();
+  const opts = useOptions('/policies', (e) => !e.isDefault, { kind, ...(os ? { os } : {}) });
+  const ids = (p.d.policyIds as string[]) ?? [];
+  return (
+    <KtFieldset legend={t(kind === 'child' ? tk('f.childPolicies') : tk('f.devicePolicies'))}>
+      <Text size="xs" c="dimmed" mb="xs">{t(kind === 'child' ? tk('f.childPoliciesHint') : tk('f.devicePoliciesHint'))}</Text>
+      <LinkRows ro={p.ro} field="policyId" kind="policy" options={opts} rows={ids.map((x) => ({ policyId: x }))} onChange={(r) => p.set('policyIds', r.map((x) => String(x.policyId)))} />
+    </KtFieldset>
+  );
+}
+
+export function ChildForm(p: FormProps) {
+  const { t } = useTranslation();
+  const b = useBind(p);
+  const games = useOptions('/games');
+  const groups = useOptions('/game-groups');
+  const earnings = useOptions('/earnings');
+  const grades = ['', 'JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8'].map((g) => ({ value: g, label: g || t('f.noGrade') }));
+  const arcade = (p.d.arcade as Row[] | null) ?? [];
+  const combined = [...games.map((o) => ({ ...o, value: 'g:' + o.value })), ...groups.map((o) => ({ ...o, value: 'gg:' + o.value }))];
+  const rows = arcade.map((a) => ({ ref: a.gameId ? 'g:' + a.gameId : 'gg:' + a.gameGroupId }));
+  return (
+    <Stack>
+      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        {b.pick('grade', t('f.grade'), grades)}
+        {b.num('birthYear', t('f.birthYear'), { min: 2000, max: 2100 })}
+        {b.text('avatarSymbol', t('f.avatarSymbol'))}
+        {b.pick('earningOverrideId', t('f.earningOverride'), earnings, { clearable: true })}
+      </SimpleGrid>
+      <KtFieldset legend={t('f.accessibility')}>
+        <Stack gap="xs">
+          {b.bool('reducedMotion', t('f.reducedMotion'))}
+          {b.bool('colorblindMode', t('f.colorblind'))}
+          {b.bool('highContrast', t('f.highContrast'))}
+        </Stack>
+      </KtFieldset>
+      <PolicyLinks p={p} kind="child" />
+      <KtFieldset legend={t('f.freeTimeGames')}>
+        <LinkRows
+          ro={p.ro}
+          field="ref"
+          options={combined}
+          rows={rows}
+          onChange={(r) => p.set('arcade', r.map((x) => (String(x.ref).startsWith('gg:') ? { gameGroupId: String(x.ref).slice(3) } : { gameId: String(x.ref).slice(2) })))}
+        />
+      </KtFieldset>
+    </Stack>
+  );
+}
+
+export function DeviceForm(p: FormProps) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const children = useOptions('/children');
+  const a = (p.d.assignment as { loginMode: string; defaultChildId?: string; childIds: string[] }) ?? { loginMode: 'default_child', childIds: [] };
+  const setA = (k: string, v: unknown) => p.set('assignment', { ...a, [k]: v });
+  const b = useBind({ ...p, d: a as unknown as Record<string, unknown>, set: setA });
+  const info: [string, string][] = [
+    [t('f.os'), `${p.d.os} ${p.d.osVersion ?? ''}`], [t('f.model'), `${p.d.manufacturer ?? ''} ${p.d.model ?? ''}`], [t('f.agentVersion'), String(p.d.agentVersion ?? '')],
+    [t('f.controlTier'), String(p.d.controlTier ?? '')], [t('f.enrolled'), fmt.dateTime(p.d.enrolledAt as string)], [t('f.lastSeen'), fmt.relative(p.d.lastSeenAt as string)],
+  ];
+  return (
+    <Stack>
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+        {info.map(([k, v]) => (
+          <Group key={k} gap={6}><Text size="sm" c="dimmed">{k}:</Text><Text size="sm">{v}</Text></Group>
+        ))}
+      </SimpleGrid>
+      <KtFieldset legend={t('f.whoUses')}>
+        <Stack>
+          {b.pick('loginMode', t('f.loginMode'), [{ value: 'default_child', label: t('f.defaultChild') }, { value: 'ask', label: t('f.askWhoIsUsing') }])}
+          {a.loginMode === 'default_child' && b.pick('defaultChildId', t('f.defaultChildLabel'), children, { clearable: true })}
+          <LinkRows ro={p.ro} field="childId" options={children} rows={a.childIds.map((x) => ({ childId: x }))} onChange={(r) => setA('childIds', r.map((x) => String(x.childId)))} />
+        </Stack>
+      </KtFieldset>
+      <PolicyLinks p={p} kind="device" os={String(p.d.os ?? '')} />
+      <Alert color="blue" variant="light">{t('f.deviceMoreLater')}</Alert>
+    </Stack>
+  );
+}
+
+export function ChoreForm(p: FormProps) {
+  const { t } = useTranslation();
+  const b = useBind(p);
+  const children = useOptions('/children');
+  const days = (p.d.days as number) ?? 0;
+  const names = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const links = (p.d.children as Row[] | null) ?? [];
+  return (
+    <Stack>
+      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        {b.num('rewardSeconds', t('f.rewardSeconds'), { min: 15, max: 14400, step: 15 })}
+        {b.pick('kind', t('f.choreKind'), [{ value: 'repeat', label: t('f.repeat') }, { value: 'once', label: t('f.once') }])}
+      </SimpleGrid>
+      <KtFieldset legend={t('f.days')}>
+        <Group gap="md">
+          {names.map((n, i) => (
+            <Checkbox key={n} label={t(`day.${n}`)} disabled={p.ro} checked={!!(days & (1 << i))} onChange={(e) => p.set('days', e.currentTarget.checked ? days | (1 << i) : days & ~(1 << i))} />
+          ))}
+        </Group>
+      </KtFieldset>
+      <KtFieldset legend={t('f.forChildren')}>
+        <LinkRows ro={p.ro} field="childId" options={children} rows={links} onChange={(r) => p.set('children', r.map((x) => ({ childId: x.childId })))} />
+      </KtFieldset>
+    </Stack>
+  );
+}
+
+export { RowList };
