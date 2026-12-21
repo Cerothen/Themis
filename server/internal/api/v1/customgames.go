@@ -1,0 +1,134 @@
+package v1
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/Cerothen/themis/server/internal/api/crud"
+	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/games"
+)
+
+// GameErr maps custom game errors to HTTP answers.
+func GameErr(err error) error {
+	var inv *games.InvalidError
+	switch {
+	case errors.As(err, &inv):
+		return huma.Error422UnprocessableEntity(inv.Msg)
+	case errors.Is(err, games.ErrNotFound):
+		return huma.Error404NotFound(err.Error())
+	case errors.Is(err, games.ErrReferenced), errors.Is(err, games.ErrConflict):
+		return huma.Error409Conflict(err.Error())
+	}
+	return err
+}
+
+// GameVersionPath names one version of an uploaded game.
+type GameVersionPath struct {
+	ID      string `path:"id" maxLength:"64"`
+	Version string `path:"version" maxLength:"32"`
+}
+
+// ReplayLink is a short-lived address to play or replay a game version.
+type ReplayLink struct {
+	URL       string    `json:"url" doc:"Load it in an iframe with sandbox=\"allow-scripts\" only"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+func registerCustomGames(api huma.API, d *Deps) {
+	tags := []string{"Custom games"}
+	view := func(ctx context.Context) error {
+		p := auth.FromContext(ctx)
+		if p == nil || (!p.Can("policies.view") && !p.Can("learning.edit") && !p.Can("reports.view")) {
+			return crud.Err(auth.ErrForbidden)
+		}
+		return nil
+	}
+	huma.Register(api, huma.Operation{OperationID: "list-custom-games", Method: http.MethodGet, Path: Prefix + "/custom-games", Tags: tags, Summary: "Uploaded games and their versions"},
+		func(ctx context.Context, _ *struct{}) (*struct{ Body []games.Game }, error) {
+			if err := view(ctx); err != nil {
+				return nil, err
+			}
+			l, err := d.Games.List(ctx)
+			return &struct{ Body []games.Game }{l}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "upload-custom-game", Method: http.MethodPost, Path: Prefix + "/custom-games", Tags: tags,
+		Summary: "Upload a game package (.tar, or a .zip holding one). It then appears under Mini-games", DefaultStatus: http.StatusCreated, MaxBodyBytes: games.MaxPackage},
+		func(ctx context.Context, in *struct {
+			RawBody []byte `contentType:"application/octet-stream"`
+		}) (*struct{ Body games.Version }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "learning.edit"); err != nil {
+				return nil, crud.Err(err)
+			}
+			v, err := d.Games.Add(ctx, in.RawBody, p.UserID)
+			if err != nil {
+				return nil, GameErr(err)
+			}
+			d.Audit(ctx, "custom_game.uploaded", "custom-game/"+v.GameID, map[string]string{"version": v.Version})
+			return &struct{ Body games.Version }{*v}, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "delete-custom-game-version", Method: http.MethodDelete, Path: Prefix + "/custom-games/{id}/versions/{version}", Tags: tags,
+		Summary: "Delete a version (409 while played rounds refer to it)", DefaultStatus: http.StatusNoContent},
+		func(ctx context.Context, in *GameVersionPath) (*struct{}, error) {
+			if err := auth.Require(auth.FromContext(ctx), "learning.edit"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.Games.Delete(ctx, in.ID, in.Version); err != nil {
+				return nil, GameErr(err)
+			}
+			d.Audit(ctx, "custom_game.deleted", "custom-game/"+in.ID, map[string]string{"version": in.Version})
+			return nil, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "custom-game-replay-url", Method: http.MethodPost, Path: Prefix + "/custom-games/{id}/versions/{version}/replay-url", Tags: tags, Summary: "Signed link to play or replay a version in the browser"},
+		func(ctx context.Context, in *GameVersionPath) (*struct{ Body ReplayLink }, error) {
+			if err := view(ctx); err != nil {
+				return nil, err
+			}
+			if _, err := d.Games.Version(ctx, in.ID, in.Version); err != nil {
+				return nil, GameErr(err)
+			}
+			u, exp := d.Games.ReplayURL(in.ID, in.Version, d.Now())
+			return &struct{ Body ReplayLink }{ReplayLink{u, exp}}, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "list-custom-game-sessions", Method: http.MethodGet, Path: Prefix + "/custom-games/sessions", Tags: tags, Summary: "Played rounds with their replay data, newest first"},
+		func(ctx context.Context, in *struct {
+			Child string `query:"childId"`
+			Game  string `query:"gameId"`
+			Limit int    `query:"limit" minimum:"1" maximum:"500" default:"100"`
+		}) (*struct{ Body []games.Session }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "reports.view"); err != nil {
+				return nil, crud.Err(err)
+			}
+			l, err := d.Games.Sessions(ctx, in.Child, in.Game, in.Limit)
+			if err != nil {
+				return nil, err
+			}
+			out := []games.Session{}
+			for _, x := range l {
+				if p.CanSeeChild(x.ChildID) {
+					out = append(out, x)
+				}
+			}
+			return &struct{ Body []games.Session }{out}, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "reset-custom-game-state", Method: http.MethodDelete, Path: Prefix + "/children/{child}/custom-games/{id}/state", Tags: tags, Summary: "Forget a child's saved progress in a game", DefaultStatus: http.StatusNoContent},
+		func(ctx context.Context, in *struct {
+			Child string `path:"child"`
+			ID    string `path:"id"`
+		}) (*struct{}, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "learning.edit"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.canSeeChild(p, in.Child); err != nil {
+				return nil, crud.Err(err)
+			}
+			return nil, d.Games.ResetState(ctx, in.Child, in.ID)
+		})
+}

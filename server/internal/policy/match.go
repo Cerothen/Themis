@@ -105,8 +105,11 @@ func (e Effective) MatchNumber(n string) Match {
 	if r, ok := first(e.Phones, func(x string) bool { return SameNumber(x, n) }); ok {
 		return fromRule(r)
 	}
+	// Known numbers in no group are blocked only by "block all calls"; the
+	// device also applies calling.restrict_* and calling.unknown_calls, which
+	// need the direction and the contacts.
 	v, _ := e.Settings["calling.all_calls"].Value.(string)
-	return Match{Allowed: v != "none", Action: v, Reason: "in no group: calling.all_calls = " + v}
+	return Match{Allowed: v == "none" || v == "", Action: v, Reason: "in no group: calling.all_calls = " + v}
 }
 
 // MatchWifi returns the decision for an SSID.

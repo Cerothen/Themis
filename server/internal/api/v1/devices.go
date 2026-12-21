@@ -9,11 +9,13 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/Cerothen/themis/server/internal/api/crud"
+	"github.com/Cerothen/themis/server/internal/apkstamp"
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/entity"
@@ -23,11 +25,10 @@ import (
 var commandPermission = map[string]string{
 	"lock": "devices.command", "sync": "devices.command", "pause_restrictions": "devices.command", "resume_restrictions": "devices.command",
 	"unlock_screen": "devices.command", "ring": "devices.command", "stop_ring": "devices.command", "locate": "devices.command",
-	"message": "devices.command", "install_app": "devices.command", "uninstall_app": "devices.command", "update_app": "devices.command",
+	"message": "devices.command", "uninstall_app": "devices.command", "update_app": "devices.command",
 	"suspend_app": "devices.command", "unsuspend_app": "devices.command", "set_lock_password": "devices.command",
 	"screenshot": "devices.screen", "start_live_share": "devices.screen", "stop_live_share": "devices.screen",
 	"rotate_pin": "devices.pin", "offboard": "devices.remove", "wipe": "devices.erase",
-	"adjust_time": "children.time", "answer_time_request": "requests.decide",
 	"file_list": "devices.files", "file_delete": "devices.files.write", "file_mkdir": "devices.files.write",
 }
 
@@ -46,6 +47,13 @@ type EnrollmentTicket struct {
 	ServerURL     string `json:"serverUrl"`
 	CAFingerprint string `json:"caFingerprint" doc:"The device pins this CA"`
 	QR            string `json:"qr" doc:"JSON payload for the QR code"`
+}
+
+// AppFile is a downloaded package.
+type AppFile struct {
+	ContentType string `header:"Content-Type"`
+	Disposition string `header:"Content-Disposition"`
+	Body        []byte
 }
 
 // CommandRequest queues a command for a device.
@@ -109,6 +117,38 @@ func registerDevices(api huma.API, d *Deps) {
 			t.QR = string(qr)
 			d.Audit(ctx, "device.enrollment_created", "enrollment/"+e.ID, map[string]string{"os": in.Body.OS})
 			return &struct{ Body EnrollmentTicket }{t}, nil
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "download-preconfigured-app", Method: http.MethodPost, Path: Prefix + "/enrollments/app", Tags: tags,
+		Summary: "Download the Android app with this server and a new single-use ticket built in", MaxBodyBytes: 1 << 16,
+		Responses: map[string]*huma.Response{"200": {Description: "The APK", Content: map[string]*huma.MediaType{"application/vnd.android.package-archive": {}}}}},
+		func(ctx context.Context, in *struct{ Body EnrollmentRequest }) (*AppFile, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.enroll"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if in.Body.OS != "android" {
+				return nil, unprocessable("only the Android app can carry its settings")
+			}
+			pkg, err := d.Agents.Default(ctx, "android")
+			if err != nil {
+				return nil, huma.Error404NotFound("no Android app package has been uploaded")
+			}
+			src, err := os.ReadFile(d.Agents.File(pkg.ID))
+			if err != nil {
+				return nil, huma.Error404NotFound("the package file is missing")
+			}
+			e, err := d.Devices.CreateEnrollment(ctx, p.UserID, "android", in.Body.Preset)
+			if err != nil {
+				return nil, crud.Err(err)
+			}
+			cfg, _ := json.Marshal(map[string]any{"v": 2, "server": d.Cfg.PublicURL, "token": e.Token, "ca": d.CA.Info().Fingerprint})
+			out, err := apkstamp.Stamp(src, cfg)
+			if err != nil {
+				return nil, unprocessable("%s", err)
+			}
+			d.Audit(ctx, "device.enrollment_created", "enrollment/"+e.ID, map[string]string{"os": "android", "how": "app"})
+			return &AppFile{ContentType: "application/vnd.android.package-archive", Disposition: `attachment; filename="app-preconfigured.apk"`, Body: out}, nil
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "get-device-status", Method: http.MethodGet, Path: Prefix + "/devices/{id}/status", Tags: tags, Summary: "Everything the device reports: hardware, capabilities, connection, now, location"},

@@ -119,6 +119,25 @@ components:
         - package
         - seconds
       type: object
+    AppsResult:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/AppsResult.json
+          format: uri
+          readOnly: true
+          type: string
+        missingIcons:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - missingIcons
+      type: object
     ArcadeItem:
       additionalProperties: false
       properties:
@@ -698,6 +717,9 @@ components:
           description: Refetch the bundle when this differs
           format: int64
           type: integer
+        wake:
+          $ref: "#/components/schemas/WakeOffer"
+          description: Ways this server can wake the device; register with PUT /wake
       required:
         - pendingCommands
         - revision
@@ -800,6 +822,30 @@ components:
       required:
         - childId
       type: object
+    ChildTime:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ChildTime.json
+          format: uri
+          readOnly: true
+          type: string
+        bankSeconds:
+          format: int64
+          type: integer
+        mode:
+          description: The current window's mode on the device in use
+          type: string
+        todaySeconds:
+          description: App time today, all devices
+          format: int64
+          type: integer
+      required:
+        - bankSeconds
+        - todaySeconds
+      type: object
     Chore:
       additionalProperties: false
       properties:
@@ -896,6 +942,24 @@ components:
         - chore
         - day
         - rewardSeconds
+        - status
+      type: object
+    ChoreStatus:
+      additionalProperties: false
+      properties:
+        choreId:
+          type: string
+        day:
+          type: string
+        status:
+          enum:
+            - pending
+            - approved
+            - denied
+          type: string
+      required:
+        - choreId
+        - day
         - status
       type: object
     Command:
@@ -1148,6 +1212,70 @@ components:
         - enrolledAt
         - name
       type: object
+    Device-appsRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-appsRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        apps:
+          items:
+            $ref: "#/components/schemas/DevicesInstalledApp"
+          maxItems: 5000
+          type:
+            - array
+            - "null"
+      required:
+        - apps
+      type: object
+    Device-child-credentialRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-child-credentialRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        hash:
+          maxLength: 300
+          type: string
+        kind:
+          enum:
+            - none
+            - pin
+            - password
+            - symbol
+            - pattern
+          type: string
+      required:
+        - kind
+      type: object
+    Device-custom-game-sessionsRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-custom-game-sessionsRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        sessions:
+          items:
+            $ref: "#/components/schemas/GamesSession"
+          maxItems: 500
+          type:
+            - array
+            - "null"
+      required:
+        - sessions
+      type: object
     Device-eventsRequest:
       additionalProperties: false
       properties:
@@ -1167,6 +1295,26 @@ components:
             - "null"
       required:
         - events
+      type: object
+    Device-ledgerRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-ledgerRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        entries:
+          items:
+            $ref: "#/components/schemas/LedgerEntry"
+          maxItems: 2000
+          type:
+            - array
+            - "null"
+      required:
+        - entries
       type: object
     DeviceStatus:
       additionalProperties: false
@@ -1270,6 +1418,71 @@ components:
         - online
         - connection
       type: object
+    DeviceTemp:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/DeviceTemp.json
+          format: uri
+          readOnly: true
+          type: string
+        allowBank:
+          type: boolean
+        childId:
+          type: string
+        earningAllowed:
+          type: boolean
+        endsAt:
+          format: date-time
+          type: string
+        id:
+          description: Made by the device, so it can apply the window before the server answers
+          maxLength: 64
+          minLength: 8
+          type: string
+        limitMinutes:
+          format: int64
+          maximum: 1440
+          minimum: 0
+          type: integer
+        mode:
+          enum:
+            - unlimited
+            - time_limited
+            - no_access
+            - pause
+          type: string
+        startsAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - childId
+        - mode
+        - startsAt
+        - endsAt
+      type: object
+    DevicesCatalogApp:
+      additionalProperties: false
+      properties:
+        devices:
+          description: How many devices have it installed
+          format: int64
+          type: integer
+        label:
+          type: string
+        package:
+          type: string
+        system:
+          type: boolean
+      required:
+        - package
+        - label
+        - system
+        - devices
+      type: object
     DevicesDeviceInfo:
       additionalProperties: false
       properties:
@@ -1321,6 +1534,30 @@ components:
         - state
         - reportedAt
       type: object
+    DevicesInstalledApp:
+      additionalProperties: false
+      properties:
+        label:
+          maxLength: 200
+          type: string
+        launchable:
+          description: Has a launcher icon, so a child can open it
+          type: boolean
+        package:
+          maxLength: 255
+          minLength: 1
+          type: string
+        system:
+          description: Preinstalled by the manufacturer
+          type: boolean
+        version:
+          maxLength: 100
+          type: string
+      required:
+        - package
+        - label
+        - launchable
+      type: object
     DevicesLocation:
       additionalProperties: false
       properties:
@@ -1351,6 +1588,75 @@ components:
         - lat
         - lon
         - at
+      type: object
+    DevicesNowReport:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/DevicesNowReport.json
+          format: uri
+          readOnly: true
+          type: string
+        childId:
+          description: Who is using the tablet; empty when no one is
+          type: string
+        package:
+          description: App in front
+          maxLength: 255
+          type: string
+        remainingSeconds:
+          description: Time left in the current limited window
+          format: int64
+          minimum: 0
+          type: integer
+        state:
+          enum:
+            - screen_off
+            - choose_child
+            - no_rules
+            - paused
+            - locked
+            - limited
+            - unlimited
+            - released
+          type: string
+      required:
+        - state
+      type: object
+    DevicesScreenshot:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/DevicesScreenshot.json
+          format: uri
+          readOnly: true
+          type: string
+        commandId:
+          type: string
+        contentType:
+          type: string
+        deviceId:
+          type: string
+        id:
+          type: string
+        requestedBy:
+          type: string
+        size:
+          format: int64
+          type: integer
+        takenAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - deviceId
+        - takenAt
+        - contentType
+        - size
       type: object
     DomainCount:
       additionalProperties: false
@@ -2007,6 +2313,400 @@ components:
         - position
         - gameId
       type: object
+    GamesAccessibility:
+      additionalProperties: false
+      properties:
+        requiresAudio:
+          type: boolean
+        supportsColorblindMode:
+          type: boolean
+        supportsReducedMotion:
+          type: boolean
+      required:
+        - supportsReducedMotion
+        - supportsColorblindMode
+        - requiresAudio
+      type: object
+    GamesContentSchema:
+      additionalProperties: false
+      properties:
+        fallbackToArcade:
+          type: boolean
+        maxItems:
+          format: int64
+          type: integer
+        minItems:
+          format: int64
+          type: integer
+        supportedTypes:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - supportedTypes
+        - minItems
+        - maxItems
+        - fallbackToArcade
+      type: object
+    GamesGame:
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        name:
+          description: From the newest version
+          type: string
+        versions:
+          items:
+            $ref: "#/components/schemas/GamesVersion"
+          type:
+            - array
+            - "null"
+      required:
+        - id
+        - name
+        - versions
+      type: object
+    GamesHostChrome:
+      additionalProperties: false
+      properties:
+        showMute:
+          type: boolean
+        showPause:
+          type: boolean
+        showSkip:
+          type: boolean
+      required:
+        - showSkip
+        - showMute
+        - showPause
+      type: object
+    GamesManifest:
+      additionalProperties: false
+      properties:
+        accessibility:
+          $ref: "#/components/schemas/GamesAccessibility"
+        contentSchema:
+          $ref: "#/components/schemas/GamesContentSchema"
+        curriculumStrands:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        description:
+          type: string
+        graphicsBackend:
+          description: Default CANVAS_2D
+          enum:
+            - CANVAS_2D
+            - WEBGL2
+            - DOM
+          type: string
+        hostChrome:
+          $ref: "#/components/schemas/GamesHostChrome"
+        id:
+          type: string
+        inputProfile:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        minSecondsPerPuzzle:
+          description: "2.0: the default for the per-child minimum (3 to 600)"
+          format: double
+          type: number
+        name:
+          type: string
+        orientation:
+          description: Default LANDSCAPE
+          enum:
+            - LANDSCAPE
+            - PORTRAIT
+            - ANY
+          type: string
+        preloadAssets:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        seedContract:
+          $ref: "#/components/schemas/GamesSeedContract"
+        settingsSchema:
+          items:
+            $ref: "#/components/schemas/GamesSettingField"
+          type:
+            - array
+            - "null"
+        specVersion:
+          type: string
+        supportedGrades:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        supportedLocales:
+          description: BCP 47 tags; default ["en"]
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        ttsPolicy:
+          description: "2.0: ALLOWED, HOST_MANAGED or DISABLED (default ALLOWED); 1.x: ALLOWED or DISABLED_READING_TEST"
+          enum:
+            - ALLOWED
+            - DISABLED_READING_TEST
+            - HOST_MANAGED
+            - DISABLED
+          type: string
+        version:
+          type: string
+        viewportPolicy:
+          enum:
+            - SINGLE_SCREEN_LOCKED
+            - SCROLLABLE_PASSAGE_G4_PLUS
+          type: string
+      required:
+        - specVersion
+        - id
+        - name
+        - version
+        - supportedGrades
+        - ttsPolicy
+        - viewportPolicy
+        - seedContract
+        - settingsSchema
+      type: object
+    GamesOption:
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+      required:
+        - value
+        - label
+      type: object
+    GamesSavedState:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/GamesSavedState.json
+          format: uri
+          readOnly: true
+          type: string
+        state:
+          description: The JSON text the game saved
+          maxLength: 65536
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - state
+        - updatedAt
+      type: object
+    GamesSeedContract:
+      additionalProperties: false
+      properties:
+        deterministicInputs:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        prng:
+          type: string
+        replayDescription:
+          description: 1.x
+          type: string
+        seedMode:
+          description: "2.0: how far the seed fixes the round; 1.x packages are FULL_DETERMINISTIC"
+          enum:
+            - NONE
+            - INITIAL_LAYOUT
+            - FULL_DETERMINISTIC
+          type: string
+        telemetryDescription:
+          description: "2.0"
+          type: string
+        telemetryKeys:
+          description: "2.0: keys the game reports in submitAnswer"
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      type: object
+    GamesSession:
+      additionalProperties: false
+      properties:
+        awardedSeconds:
+          format: int64
+          maximum: 3600
+          minimum: 0
+          type: integer
+        childId:
+          type: string
+        deviceId:
+          readOnly: true
+          type: string
+        durationMs:
+          format: int64
+          minimum: 0
+          type: integer
+        gameId:
+          type: string
+        grade:
+          type: string
+        id:
+          description: Made by the tablet; uploading the same id again is ignored
+          maxLength: 64
+          minLength: 1
+          type: string
+        maxScore:
+          format: double
+          type: number
+        packageHash:
+          type: string
+        passed:
+          type: boolean
+        playedAt:
+          format: date-time
+          type: string
+        replayStateJson:
+          maxLength: 65536
+          type: string
+        score:
+          format: double
+          type: number
+        seed:
+          description: Full 64-bit seed as an unsigned decimal string
+          pattern: ^[0-9]{1,20}$
+          type: string
+        settings:
+          additionalProperties: {}
+          type: object
+        stars:
+          format: int64
+          maximum: 5
+          minimum: 0
+          type: integer
+        telemetry:
+          additionalProperties: {}
+          description: The game's telemetryKeys values
+          type: object
+        version:
+          type: string
+      required:
+        - id
+        - childId
+        - gameId
+        - version
+        - packageHash
+        - grade
+        - seed
+        - settings
+        - replayStateJson
+        - passed
+        - awardedSeconds
+        - playedAt
+      type: object
+    GamesSettingField:
+      additionalProperties: false
+      properties:
+        defaultValue:
+          description: bool, number, string or string list, by type
+        description:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        max:
+          format: double
+          type: number
+        min:
+          format: double
+          type: number
+        options:
+          items:
+            $ref: "#/components/schemas/GamesOption"
+          type:
+            - array
+            - "null"
+        step:
+          format: double
+          type: number
+        type:
+          enum:
+            - BOOLEAN
+            - INT_RANGE
+            - FLOAT_RANGE
+            - ENUM_SELECT
+            - STRING_LIST
+          type: string
+      required:
+        - key
+        - type
+        - label
+        - defaultValue
+      type: object
+    GamesVersion:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/GamesVersion.json
+          format: uri
+          readOnly: true
+          type: string
+        files:
+          format: int64
+          type: integer
+        gameId:
+          type: string
+        manifest:
+          $ref: "#/components/schemas/GamesManifest"
+        packageHash:
+          description: SHA-256 of the .tar bytes as stored
+          type: string
+        sessions:
+          description: Sessions that refer to it; a version with any can't be deleted
+          format: int64
+          type: integer
+        size:
+          format: int64
+          type: integer
+        unpackedSize:
+          format: int64
+          type: integer
+        uploadedAt:
+          format: date-time
+          type: string
+        version:
+          type: string
+      required:
+        - gameId
+        - version
+        - packageHash
+        - size
+        - unpackedSize
+        - files
+        - uploadedAt
+        - sessions
+        - manifest
+      type: object
     GeoResult:
       additionalProperties: false
       properties:
@@ -2414,6 +3114,45 @@ components:
         - wrong
         - skipped
       type: object
+    LedgerEntry:
+      additionalProperties: false
+      properties:
+        at:
+          format: date-time
+          type: string
+        childId:
+          type: string
+        kind:
+          enum:
+            - used
+            - earned
+            - banked
+            - bank_spent
+            - granted
+            - expired
+            - taken
+          type: string
+        ref:
+          description: The window the time belongs to
+          maxLength: 200
+          type: string
+        seconds:
+          format: int64
+          maximum: 86400
+          minimum: 0
+          type: integer
+        seq:
+          description: The device's own number; a repeated upload is ignored
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - seq
+        - childId
+        - kind
+        - seconds
+        - at
+      type: object
     ListRefresh:
       additionalProperties: false
       properties:
@@ -2431,6 +3170,69 @@ components:
           type: string
       required:
         - domains
+      type: object
+    LiveInput:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/LiveInput.json
+          format: uri
+          readOnly: true
+          type: string
+        durationMs:
+          format: int64
+          maximum: 5000
+          minimum: 0
+          type: integer
+        kind:
+          enum:
+            - tap
+            - long_press
+            - swipe
+            - back
+            - home
+            - recents
+            - notifications
+          type: string
+        x:
+          format: double
+          maximum: 1
+          minimum: 0
+          type: number
+        x2:
+          format: double
+          maximum: 1
+          minimum: 0
+          type: number
+        "y":
+          format: double
+          maximum: 1
+          minimum: 0
+          type: number
+        y2:
+          format: double
+          maximum: 1
+          minimum: 0
+          type: number
+      required:
+        - kind
+      type: object
+    LiveResult:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/LiveResult.json
+          format: uri
+          readOnly: true
+          type: string
+        keepSharing:
+          type: boolean
+      required:
+        - keepSharing
       type: object
     LocationHistory:
       additionalProperties: false
@@ -3141,6 +3943,16 @@ components:
         - items
         - name
       type: object
+    PolicyAccessibility:
+      additionalProperties: false
+      properties:
+        colorblindMode:
+          type: boolean
+        highContrast:
+          type: boolean
+        reducedMotion:
+          type: boolean
+      type: object
     PolicyArcadeGame:
       additionalProperties: false
       properties:
@@ -3176,6 +3988,12 @@ components:
           type:
             - array
             - "null"
+        customGames:
+          items:
+            $ref: "#/components/schemas/PolicyCustomGame"
+          type:
+            - array
+            - "null"
         device:
           $ref: "#/components/schemas/PolicyBundleDevice"
         generatedAt:
@@ -3196,22 +4014,31 @@ components:
         - device
         - noChild
         - children
+        - customGames
       type: object
     PolicyBundleChild:
       additionalProperties: false
       properties:
+        accessibility:
+          $ref: "#/components/schemas/PolicyAccessibility"
         arcade:
           items:
             $ref: "#/components/schemas/PolicyArcadeGame"
           type:
             - array
             - "null"
+        avatar:
+          type: string
+        avatarSymbol:
+          type: string
         chores:
           items:
             $ref: "#/components/schemas/PolicyChore"
           type:
             - array
             - "null"
+        color:
+          type: string
         credential:
           $ref: "#/components/schemas/PolicyCredential"
         domains:
@@ -3264,12 +4091,26 @@ components:
           type:
             - array
             - "null"
+        week:
+          items:
+            $ref: "#/components/schemas/PolicySegment"
+          type:
+            - array
+            - "null"
         wifi:
           items:
             $ref: "#/components/schemas/PolicyWifiDecision"
           type:
             - array
             - "null"
+        windowGroups:
+          additionalProperties:
+            items:
+              type: string
+            type:
+              - array
+              - "null"
+          type: object
       required:
         - settings
         - software
@@ -3279,14 +4120,19 @@ components:
         - wifi
         - places
         - segments
+        - week
         - earnings
         - arcade
         - chores
         - notApplied
+        - windowGroups
+        - accessibility
       type: object
     PolicyBundleDevice:
       additionalProperties: false
       properties:
+        allowUntrustedCerts:
+          type: boolean
         defaultChildId:
           type: string
         id:
@@ -3299,7 +4145,14 @@ components:
           type: string
         overridePinHash:
           type: string
+        retention:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
         timezone:
+          type: string
+        wireguard:
           type: string
       required:
         - id
@@ -3307,6 +4160,7 @@ components:
         - timezone
         - loginMode
         - lockout
+        - retention
       type: object
     PolicyChore:
       additionalProperties: false
@@ -3339,6 +4193,78 @@ components:
           type: string
       required:
         - kind
+      type: object
+    PolicyCustomGame:
+      additionalProperties: false
+      properties:
+        arcade:
+          type: boolean
+        id:
+          type: string
+        key:
+          type: string
+        locales:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        minSeconds:
+          format: int64
+          type: integer
+        name:
+          type: string
+        orientation:
+          type: string
+        packageHash:
+          type: string
+        requiresAudio:
+          type: boolean
+        seedMode:
+          type: string
+        settings:
+          additionalProperties: {}
+          type: object
+        showMute:
+          type: boolean
+        showPause:
+          type: boolean
+        showSkip:
+          type: boolean
+        specVersion:
+          type: string
+        supportedGrades:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        ttsPolicy:
+          type: string
+        version:
+          type: string
+        viewportPolicy:
+          type: string
+      required:
+        - key
+        - id
+        - version
+        - packageHash
+        - name
+        - supportedGrades
+        - ttsPolicy
+        - viewportPolicy
+        - specVersion
+        - orientation
+        - seedMode
+        - locales
+        - showSkip
+        - showMute
+        - showPause
+        - requiresAudio
+        - arcade
+        - minSeconds
+        - settings
       type: object
     PolicyEarningProfile:
       additionalProperties: false
@@ -3606,25 +4532,25 @@ components:
     PolicyPlace:
       additionalProperties: false
       properties:
-        ID:
+        id:
           type: string
-        Lat:
+        lat:
           format: double
           type: number
-        Lon:
+        lon:
           format: double
           type: number
-        Name:
+        name:
           type: string
-        RadiusM:
+        radiusM:
           format: int64
           type: integer
       required:
-        - ID
-        - Name
-        - Lat
-        - Lon
-        - RadiusM
+        - id
+        - name
+        - lat
+        - lon
+        - radiusM
       type: object
     PolicyPlaceRule:
       additionalProperties: false
@@ -4236,6 +5162,26 @@ components:
         - certificate
         - csr
       type: object
+    ReplayLink:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ReplayLink.json
+          format: uri
+          readOnly: true
+          type: string
+        expiresAt:
+          format: date-time
+          type: string
+        url:
+          description: Load it in an iframe with sandbox="allow-scripts" only
+          type: string
+      required:
+        - url
+        - expiresAt
+      type: object
     ReportedCapability:
       additionalProperties: false
       properties:
@@ -4249,6 +5195,32 @@ components:
       required:
         - feature
         - available
+      type: object
+    RequestStatus:
+      additionalProperties: false
+      properties:
+        createdAt:
+          type: string
+        grantedMinutes:
+          format: int64
+          type: integer
+        id:
+          type: string
+        minutes:
+          format: int64
+          type: integer
+        status:
+          enum:
+            - pending
+            - approved
+            - denied
+          type: string
+      required:
+        - id
+        - minutes
+        - status
+        - grantedMinutes
+        - createdAt
       type: object
     Requests:
       additionalProperties: false
@@ -4477,6 +5449,22 @@ components:
         - certificate
         - info
       type: object
+    Set-device-wireguardRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Set-device-wireguardRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        config:
+          maxLength: 16000
+          type: string
+      required:
+        - config
+      type: object
     SetPwInBody:
       additionalProperties: false
       properties:
@@ -4493,6 +5481,112 @@ components:
           type: string
       required:
         - password
+      type: object
+    SharedChild:
+      additionalProperties: false
+      properties:
+        bankSeconds:
+          description: The whole bank, this device's entries up to ledgerSeq included
+          format: int64
+          type: integer
+        childId:
+          type: string
+        chores:
+          description: Last 8 days
+          items:
+            $ref: "#/components/schemas/ChoreStatus"
+          type:
+            - array
+            - "null"
+        ledger:
+          description: Last 3 days
+          items:
+            $ref: "#/components/schemas/SharedLedger"
+          type:
+            - array
+            - "null"
+        request:
+          $ref: "#/components/schemas/RequestStatus"
+        usage:
+          description: Last 3 days
+          items:
+            $ref: "#/components/schemas/SharedUsage"
+          type:
+            - array
+            - "null"
+      required:
+        - childId
+        - bankSeconds
+        - ledger
+        - usage
+        - chores
+      type: object
+    SharedLedger:
+      additionalProperties: false
+      properties:
+        at:
+          description: The newest entry summed
+          type: string
+        kind:
+          type: string
+        ref:
+          type: string
+        seconds:
+          format: int64
+          type: integer
+      required:
+        - kind
+        - ref
+        - seconds
+        - at
+      type: object
+    SharedState:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/SharedState.json
+          format: uri
+          readOnly: true
+          type: string
+        children:
+          items:
+            $ref: "#/components/schemas/SharedChild"
+          type:
+            - array
+            - "null"
+        devices:
+          additionalProperties:
+            type: string
+          description: Names of the other devices, by id
+          type: object
+        ledgerSeq:
+          description: Highest seq of this device's entries the server holds
+          format: int64
+          type: integer
+      required:
+        - ledgerSeq
+        - devices
+        - children
+      type: object
+    SharedUsage:
+      additionalProperties: false
+      properties:
+        day:
+          type: string
+        deviceId:
+          type: string
+        package:
+          type: string
+        seconds:
+          format: int64
+          type: integer
+      required:
+        - day
+        - package
+        - seconds
+        - deviceId
       type: object
     SoftwareGroup:
       additionalProperties: false
@@ -4613,6 +5707,32 @@ components:
         - allowBank
         - startsAt
         - endsAt
+      type: object
+    TimeChange:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/TimeChange.json
+          format: uri
+          readOnly: true
+          type: string
+        seconds:
+          description: Negative takes time away
+          format: int64
+          maximum: 86400
+          minimum: -86400
+          type: integer
+        target:
+          description: "now: the current window (outside a limited window, apps unlock for that long); bank: the child's bank"
+          enum:
+            - now
+            - bank
+          type: string
+      required:
+        - seconds
+        - target
       type: object
     TimeRequest:
       additionalProperties: false
@@ -4971,6 +6091,71 @@ components:
         - browser
         - at
       type: object
+    WakeFCMOffer:
+      additionalProperties: false
+      properties:
+        apiKey:
+          type: string
+        appId:
+          type: string
+        projectId:
+          type: string
+        senderId:
+          type: string
+      required:
+        - projectId
+        - appId
+        - apiKey
+        - senderId
+      type: object
+    WakeOffer:
+      additionalProperties: false
+      properties:
+        fcm:
+          $ref: "#/components/schemas/WakeFCMOffer"
+          description: Firebase app values for initialising FCM at runtime; set when FCM is configured
+        registered:
+          description: The kind of wake target the server holds for this tablet, if any
+          enum:
+            - fcm
+            - unifiedpush
+          type: string
+        unifiedPushVapid:
+          description: Server VAPID public key; set when UnifiedPush is accepted
+          type: string
+      type: object
+    WakeTarget:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/WakeTarget.json
+          format: uri
+          readOnly: true
+          type: string
+        auth:
+          description: "UnifiedPush only: the Web Push auth secret"
+          maxLength: 100
+          type: string
+        kind:
+          enum:
+            - fcm
+            - unifiedpush
+          type: string
+        p256dh:
+          description: "UnifiedPush only: the Web Push public key"
+          maxLength: 200
+          type: string
+        target:
+          description: FCM registration token, or the UnifiedPush endpoint URL
+          maxLength: 4096
+          minLength: 1
+          type: string
+      required:
+        - kind
+        - target
+      type: object
     WifiGroup:
       additionalProperties: false
       properties:
@@ -5119,6 +6304,23 @@ components:
         - allowBank
         - lockStatusBar
       type: object
+    WireGuard:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/WireGuard.json
+          format: uri
+          readOnly: true
+          type: string
+        configured:
+          type: boolean
+        updatedAt:
+          type: string
+      required:
+        - configured
+      type: object
   securitySchemes:
     device:
       description: Short-lived device token from POST /api/device/v1/session
@@ -5141,6 +6343,96 @@ info:
   version: s0.0.0-dev
 openapi: 3.1.0
 paths:
+  /api/device/v1/app/latest:
+    get:
+      operationId: device-latest-app
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentsPackage"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: The agent package this server offers for the device's system; 404 when none
+      tags:
+        - Device API
+  /api/device/v1/app/package:
+    get:
+      operationId: device-download-app
+      responses:
+        "200":
+          content:
+            application/octet-stream: {}
+          description: The file
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Download that package (check its SHA-256)
+      tags:
+        - Device API
+  /api/device/v1/apps:
+    put:
+      operationId: device-apps
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Device-appsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppsResult"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Replace the list of installed apps
+      tags:
+        - Device API
+  /api/device/v1/apps/{package}/icon:
+    put:
+      operationId: device-app-icon
+      parameters:
+        - in: path
+          name: package
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          image/png:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Send an app's icon (PNG)
+      tags:
+        - Device API
   /api/device/v1/bundle:
     get:
       operationId: device-bundle
@@ -5210,6 +6502,63 @@ paths:
       summary: Report status; learn about commands, bundle revision and version compatibility
       tags:
         - Device API
+  /api/device/v1/children/{id}/avatar:
+    get:
+      operationId: device-child-avatar
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            image/png: {}
+          description: The file
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Profile picture of a child on this device
+      tags:
+        - Device API
+  /api/device/v1/children/{id}/credential:
+    put:
+      operationId: device-child-credential
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Device-child-credentialRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: A child changes their own sign-in (only the salted hash is sent)
+      tags:
+        - Device API
   /api/device/v1/commands:
     get:
       operationId: device-commands
@@ -5258,6 +6607,126 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Report a command's outcome
+      tags:
+        - Device API
+  /api/device/v1/custom-games/sessions:
+    post:
+      operationId: device-custom-game-sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Device-custom-game-sessionsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsResult"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Upload played rounds (a repeated id is ignored)
+      tags:
+        - Device API
+  /api/device/v1/custom-games/{id}/state:
+    get:
+      operationId: device-get-game-state
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - explode: false
+          in: query
+          name: childId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GamesSavedState"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: A child's saved progress in a game; 404 when there is none
+      tags:
+        - Device API
+    put:
+      operationId: device-put-game-state
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - explode: false
+          in: query
+          name: childId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GamesSavedState"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Save a child's progress in a game (the newest save wins)
+      tags:
+        - Device API
+  /api/device/v1/custom-games/{id}/versions/{version}/package:
+    get:
+      operationId: device-custom-game
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - in: path
+          name: version
+          required: true
+          schema:
+            maxLength: 32
+            type: string
+      responses:
+        "200":
+          content:
+            application/x-tar: {}
+          description: The file
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Download a game package; check its SHA-256 before unpacking
       tags:
         - Device API
   /api/device/v1/enroll:
@@ -5310,6 +6779,31 @@ paths:
       summary: Upload what happened on the device
       tags:
         - Device API
+  /api/device/v1/ledger:
+    post:
+      operationId: device-ledger
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Device-ledgerRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsResult"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Upload time used, earned and spent
+      tags:
+        - Device API
   /api/device/v1/lists/{hash}:
     get:
       operationId: device-get-list
@@ -5338,6 +6832,105 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: A downloaded domain list named in the bundle, one domain per line
+      tags:
+        - Device API
+  /api/device/v1/live/frame:
+    delete:
+      operationId: device-live-stopped
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Live sharing stopped
+      tags:
+        - Device API
+    post:
+      operationId: device-live-frame
+      requestBody:
+        content:
+          image/jpeg:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveResult"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Send one live-screen frame; stop when keepSharing is false
+      tags:
+        - Device API
+  /api/device/v1/now:
+    put:
+      operationId: device-now
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DevicesNowReport"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Report who is using the device and what is on screen
+      tags:
+        - Device API
+  /api/device/v1/screenshots:
+    post:
+      operationId: device-screenshot
+      parameters:
+        - explode: false
+          in: query
+          name: command
+          schema:
+            type: string
+        - in: header
+          name: Content-Type
+          schema:
+            type: string
+      requestBody:
+        content:
+          image/jpeg:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DevicesScreenshot"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Upload the screenshot a command asked for
       tags:
         - Device API
   /api/device/v1/server-identity:
@@ -5386,6 +6979,67 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: "Without nonce: get a challenge. With nonce + signature: get a bearer token. 403 revoked = let go; 409 = waiting for a parent to approve reconnecting"
+      tags:
+        - Device API
+  /api/device/v1/shared:
+    get:
+      operationId: device-shared
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedState"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Time, chores and requests of this device's children, from all their devices
+      tags:
+        - Device API
+  /api/device/v1/temp-windows:
+    put:
+      operationId: device-temp-window
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceTemp"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Record a temporary window a parent started on the device
+      tags:
+        - Device API
+  /api/device/v1/temp-windows/{id}:
+    delete:
+      operationId: device-end-temp-window
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: End a temporary window early (override PIN)
       tags:
         - Device API
   /api/device/v1/transfers/{id}:
@@ -5470,6 +7124,41 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Send the next part of a file (1 MiB at most)
+      tags:
+        - Device API
+  /api/device/v1/wake:
+    delete:
+      operationId: device-forget-wake
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Forget how to wake this device
+      tags:
+        - Device API
+    put:
+      operationId: device-set-wake
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WakeTarget"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Register how to wake this device
       tags:
         - Device API
   /api/v1/agents:
@@ -5592,6 +7281,59 @@ paths:
       summary: Make a package the one /app serves
       tags:
         - Agents
+  /api/v1/apps:
+    get:
+      operationId: list-apps
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/DevicesCatalogApp"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Every app seen on any device, for pickers
+      tags:
+        - Devices
+  /api/v1/apps/{id}/icon:
+    get:
+      operationId: get-app-icon
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            image/png: {}
+          description: The image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: An app's icon
+      tags:
+        - Devices
   /api/v1/audit:
     get:
       operationId: list-audit
@@ -6095,6 +7837,32 @@ paths:
       summary: Create one of children
       tags:
         - Children
+  /api/v1/children/{child}/custom-games/{id}/state:
+    delete:
+      operationId: reset-custom-game-state
+      parameters:
+        - in: path
+          name: child
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Forget a child's saved progress in a game
+      tags:
+        - Custom games
   /api/v1/children/{id}:
     delete:
       operationId: delete-children
@@ -6172,6 +7940,84 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Replace one of children (needs the edit lock)
+      tags:
+        - Children
+  /api/v1/children/{id}/avatar:
+    delete:
+      operationId: delete-child-avatar
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Go back to the symbol instead of a picture
+      tags:
+        - Children
+    get:
+      operationId: get-child-avatar
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            image/png: {}
+          description: The image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: A child's profile picture (256 x 256 PNG)
+      tags:
+        - Children
+    put:
+      operationId: set-child-avatar
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Set a child's profile picture (PNG, JPEG, GIF or WebP; the middle square is kept)
       tags:
         - Children
   /api/v1/children/{id}/credential:
@@ -6393,6 +8239,57 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: End a temporary window now
+      tags:
+        - Children
+  /api/v1/children/{id}/time:
+    get:
+      operationId: get-child-time
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildTime"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: A child's bank and time used today
+      tags:
+        - Children
+    post:
+      operationId: change-child-time
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimeChange"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Give or take time now, or change the bank
       tags:
         - Children
   /api/v1/children/{id}/usage:
@@ -6676,6 +8573,158 @@ paths:
       summary: List what links to one of chores
       tags:
         - Children
+  /api/v1/custom-games:
+    get:
+      operationId: list-custom-games
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/GamesGame"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Uploaded games and their versions
+      tags:
+        - Custom games
+    post:
+      operationId: upload-custom-game
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GamesVersion"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Upload a game package (.tar, or a .zip holding one). It then appears under Mini-games
+      tags:
+        - Custom games
+  /api/v1/custom-games/sessions:
+    get:
+      operationId: list-custom-game-sessions
+      parameters:
+        - explode: false
+          in: query
+          name: childId
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: gameId
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            format: int64
+            maximum: 500
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/GamesSession"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Played rounds with their replay data, newest first
+      tags:
+        - Custom games
+  /api/v1/custom-games/{id}/versions/{version}:
+    delete:
+      operationId: delete-custom-game-version
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - in: path
+          name: version
+          required: true
+          schema:
+            maxLength: 32
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Delete a version (409 while played rounds refer to it)
+      tags:
+        - Custom games
+  /api/v1/custom-games/{id}/versions/{version}/replay-url:
+    post:
+      operationId: custom-game-replay-url
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - in: path
+          name: version
+          required: true
+          schema:
+            maxLength: 32
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReplayLink"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Signed link to play or replay a version in the browser
+      tags:
+        - Custom games
   /api/v1/devices:
     get:
       operationId: list-devices
@@ -6852,6 +8901,35 @@ paths:
       summary: Replace one of devices (needs the edit lock)
       tags:
         - Devices
+  /api/v1/devices/{id}/apps:
+    get:
+      operationId: list-device-apps
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/DevicesInstalledApp"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Apps installed on a device
+      tags:
+        - Devices
   /api/v1/devices/{id}/assignment:
     get:
       operationId: get-device-assignment
@@ -6994,6 +9072,63 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: One command and its result
+      tags:
+        - Devices
+  /api/v1/devices/{id}/live:
+    get:
+      operationId: get-live-frame
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            image/jpeg: {}
+          description: The image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: The newest live-screen frame. Fetching keeps the share going; the device stops 30 s after the last fetch. 404 before the first frame
+      tags:
+        - Devices
+  /api/v1/devices/{id}/live/input:
+    post:
+      operationId: live-input
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveInput"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Tap, swipe or press a button while the screen is shared with control on (sent live, never queued)
       tags:
         - Devices
   /api/v1/devices/{id}/locations:
@@ -7140,6 +9275,35 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Set a device's policies in order (needs the device's edit lock)
+      tags:
+        - Devices
+  /api/v1/devices/{id}/screenshots:
+    get:
+      operationId: list-screenshots
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/DevicesScreenshot"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: A device's screenshots, newest first
       tags:
         - Devices
   /api/v1/devices/{id}/status:
@@ -7300,6 +9464,61 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: List what links to one of devices
+      tags:
+        - Devices
+  /api/v1/devices/{id}/wireguard:
+    get:
+      operationId: get-device-wireguard
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WireGuard"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Whether a WireGuard tunnel is set for a device
+      tags:
+        - Devices
+    put:
+      operationId: set-device-wireguard
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Set-device-wireguardRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WireGuard"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Set a device's WireGuard tunnel (wg-quick text; empty removes it). Used when its policy sets network filtering to WireGuard
       tags:
         - Devices
   /api/v1/domain-groups:
@@ -7854,6 +10073,36 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Create a single-use enrolment ticket (30 minutes)
+      tags:
+        - Devices
+  /api/v1/enrollments/app:
+    post:
+      operationId: download-preconfigured-app
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnrollmentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/vnd.android.package-archive: {}
+          description: The APK
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Download the Android app with this server and a new single-use ticket built in
       tags:
         - Devices
   /api/v1/game-groups:
@@ -10995,6 +13244,57 @@ paths:
       summary: List what links to one of schedules
       tags:
         - Policy groups
+  /api/v1/screenshots/{id}:
+    delete:
+      operationId: delete-screenshot
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Delete a screenshot
+      tags:
+        - Devices
+    get:
+      operationId: get-screenshot
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            image/jpeg: {}
+            image/png: {}
+          description: The image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: A screenshot image
+      tags:
+        - Devices
   /api/v1/settings/registry:
     get:
       operationId: get-settings-registry

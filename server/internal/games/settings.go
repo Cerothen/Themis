@@ -7,117 +7,23 @@ import (
 	"errors"
 	"strconv"
 	"time"
+
+	"github.com/Cerothen/themis/server/internal/policy"
 )
 
-// ChildGame is one child's settings for one custom game.
-type ChildGame struct {
-	GameID              string         `json:"gameId"`
-	Weight              int            `json:"weight" minimum:"0" maximum:"10" doc:"Deprecated and ignored: how often a custom game comes up is set in the child's earning question mix (custom: + game id), like every other game"`
-	MinSecondsPerPuzzle int            `json:"minSecondsPerPuzzle" minimum:"3" maximum:"600" doc:"Puzzles solved faster than this after loading earn nothing"`
-	Settings            map[string]any `json:"settings" doc:"The game's own settings (manifest settingsSchema), defaults filled in"`
-}
+// KeyPrefix starts the game key of every uploaded game, e.g. custom:<id>.
+const KeyPrefix = "custom:"
 
-// ChildGames returns a child's settings for every stored game; games without saved settings are off.
-func (s *Store) ChildGames(ctx context.Context, childID string) ([]ChildGame, error) {
-	games, err := s.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	saved := map[string]ChildGame{}
-	rows, err := s.DB.QueryContext(ctx, `SELECT game_id, weight, min_seconds, settings_json FROM child_custom_game WHERE child_id = ?`, childID)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var c ChildGame
-		var sj string
-		if err := rows.Scan(&c.GameID, &c.Weight, &c.MinSecondsPerPuzzle, &sj); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		_ = json.Unmarshal([]byte(sj), &c.Settings)
-		saved[c.GameID] = c
-	}
-	rows.Close()
-	out := make([]ChildGame, 0, len(games))
-	for _, g := range games {
-		c, ok := saved[g.ID]
-		if !ok {
-			c = ChildGame{GameID: g.ID, Weight: 0, MinSecondsPerPuzzle: g.Versions[0].Manifest.DefaultMinSeconds()}
-		}
-		latest := g.Versions[0].Manifest
-		if c.Settings, err = latest.Settings(c.Settings); err != nil {
-			c.Settings, _ = latest.Settings(nil) // saved values no longer fit the newest version
-		}
-		out = append(out, c)
-	}
-	return out, nil
-}
-
-// SetChildGames replaces a child's settings for the games listed.
-func (s *Store) SetChildGames(ctx context.Context, childID string, items []ChildGame) error {
-	// Check everything before the transaction: the database has one connection.
-	sets := make([]string, len(items))
-	for i, c := range items {
-		latest, err := s.Latest(ctx, c.GameID)
-		if errors.Is(err, ErrNotFound) {
-			return invalid("no custom game %q", c.GameID)
-		}
-		if err != nil {
-			return err
-		}
-		set, err := latest.Manifest.Settings(c.Settings)
-		if err != nil {
-			return err
-		}
-		sj, _ := json.Marshal(set)
-		sets[i] = string(sj)
-	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	for i, c := range items {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO child_custom_game (child_id, game_id, weight, min_seconds, settings_json) VALUES (?, ?, ?, ?, ?)
-			ON CONFLICT (child_id, game_id) DO UPDATE SET weight = excluded.weight, min_seconds = excluded.min_seconds, settings_json = excluded.settings_json`,
-			childID, c.GameID, c.Weight, c.MinSecondsPerPuzzle, sets[i]); err != nil {
-			return err
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-	s.changed(ctx)
-	return nil
-}
-
-// BundlePackage is a package a tablet should have, in the rules bundle.
-type BundlePackage struct {
-	GameID          string   `json:"game_id"`
-	Version         string   `json:"version"`
-	PackageHash     string   `json:"package_hash"`
-	Name            string   `json:"name"`
-	SupportedGrades []string `json:"supported_grades"`
-	TTSPolicy       string   `json:"tts_policy"`
-	ViewportPolicy  string   `json:"viewport_policy"`
-	SpecVersion     string   `json:"spec_version"`
-	Orientation     string   `json:"orientation" doc:"LANDSCAPE, PORTRAIT or ANY (1.x: ANY)"`
-	SeedMode        string   `json:"seed_mode" doc:"NONE, INITIAL_LAYOUT or FULL_DETERMINISTIC"`
-	Locales         []string `json:"locales"`
-	ShowSkip        bool     `json:"show_skip" doc:"The host draws Skip"`
-	ShowMute        bool     `json:"show_mute" doc:"The host draws Mute"`
-	ShowPause       bool     `json:"show_pause" doc:"The host draws Pause"`
-	RequiresAudio   bool     `json:"requires_audio"`
-	Arcade          bool     `json:"arcade" doc:"curriculumStrands ARCADE_REWARD: no learning goal"`
-}
-
-// BundlePackageOf describes one stored version for tablets.
-func BundlePackageOf(v Version) BundlePackage {
+// BundleGameOf describes one stored version for devices.
+func BundleGameOf(v Version) policy.CustomGame {
 	m := v.Manifest
-	b := BundlePackage{GameID: v.GameID, Version: v.Version, PackageHash: v.PackageHash, Name: m.Name, SupportedGrades: m.SupportedGrades,
-		TTSPolicy: m.TTSPolicy, ViewportPolicy: m.ViewportPolicy, SpecVersion: m.SpecVersion, Orientation: "ANY", SeedMode: m.SeedMode(),
-		Locales: m.SupportedLocales, ShowSkip: true, Arcade: m.Arcade()}
+	b := policy.CustomGame{Key: KeyPrefix + v.GameID, ID: v.GameID, Version: v.Version, PackageHash: v.PackageHash, Name: m.Name,
+		SupportedGrades: m.SupportedGrades, TTSPolicy: m.TTSPolicy, ViewportPolicy: m.ViewportPolicy, SpecVersion: m.SpecVersion,
+		Orientation: "ANY", SeedMode: m.SeedMode(), Locales: m.SupportedLocales, ShowSkip: true, Arcade: m.Arcade(), MinSeconds: m.DefaultMinSeconds()}
+	b.Settings, _ = m.Settings(nil) // the game's own defaults
+	if b.Settings == nil {
+		b.Settings = map[string]any{}
+	}
 	if m.V2() {
 		b.Orientation = m.Orientation
 		if m.HostChrome != nil {
@@ -130,53 +36,32 @@ func BundlePackageOf(v Version) BundlePackage {
 	if len(b.Locales) == 0 {
 		b.Locales = []string{"en"}
 	}
+	if b.SupportedGrades == nil {
+		b.SupportedGrades = []string{}
+	}
 	return b
 }
 
-// BundleChildGame is a child's settings for one game, in the rules bundle (games with weight 0 are left out).
-type BundleChildGame struct {
-	GameID     string         `json:"game_id"`
-	Weight     int            `json:"weight"`
-	MinSeconds int            `json:"min_seconds"`
-	Settings   map[string]any `json:"settings"`
-}
-
-// Bundle returns the newest version of every stored game (so tablets can offer each one, also in
-// the game lab) and, per child, the games in their earning mix: weight(child, game) is the
-// game's weight in the child's question mix (0 leaves it out); settings come from child_custom_game.
-func (s *Store) Bundle(ctx context.Context, childIDs []string, weight func(childID, gameID string) int) ([]BundlePackage, map[string][]BundleChildGame, error) {
-	pkgs := []BundlePackage{}
-	per := map[string][]BundleChildGame{}
-	for _, id := range childIDs {
-		list, err := s.ChildGames(ctx, id)
-		if err != nil {
-			return nil, nil, err
-		}
-		per[id] = []BundleChildGame{}
-		for _, c := range list {
-			if w := weight(id, c.GameID); w > 0 {
-				per[id] = append(per[id], BundleChildGame{c.GameID, w, c.MinSecondsPerPuzzle, c.Settings})
-			}
-		}
-	}
-	all, err := s.List(ctx)
+// BundleGames is the newest version of every stored game, by id.
+func BundleGames(ctx context.Context, q interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}) ([]policy.CustomGame, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v ORDER BY v.game_id, v.uploaded_at DESC, v.rowid DESC`)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	for _, g := range all {
-		v := g.Versions[0]
-		pkgs = append(pkgs, BundlePackageOf(v))
-	}
-	sortPkgs(pkgs)
-	return pkgs, per, nil
-}
-
-func sortPkgs(p []BundlePackage) {
-	for i := 1; i < len(p); i++ {
-		for j := i; j > 0 && p[j].GameID < p[j-1].GameID; j-- {
-			p[j], p[j-1] = p[j-1], p[j]
+	defer rows.Close()
+	out := []policy.CustomGame{}
+	for rows.Next() {
+		v, err := scanVersion(rows)
+		if err != nil {
+			return nil, err
+		}
+		if len(out) == 0 || out[len(out)-1].ID != v.GameID {
+			out = append(out, BundleGameOf(v))
 		}
 	}
+	return out, rows.Err()
 }
 
 // Session is one played puzzle with everything needed to replay it.

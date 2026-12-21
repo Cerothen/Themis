@@ -27,6 +27,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/notify"
 	"github.com/Cerothen/themis/server/internal/policy"
 	"github.com/Cerothen/themis/server/internal/version"
+	"github.com/Cerothen/themis/server/internal/wake"
 )
 
 // Prefix is where the device API lives.
@@ -150,6 +151,7 @@ type CheckinResult struct {
 	Pending   int               `json:"pendingCommands"`
 	Revision  int64             `json:"revision" doc:"Refetch the bundle when this differs"`
 	Handshake version.Handshake `json:"handshake"`
+	Wake      *wake.Offer       `json:"wake,omitempty" doc:"Ways this server can wake the device; register with PUT /wake"`
 }
 
 // CommandResult acknowledges a command.
@@ -317,7 +319,7 @@ func Register(api huma.API, d *Deps) {
 				audit(ctx, d, id, "device.tier_dropped", map[string]string{"from": prevTier, "to": in.Body.ControlTier})
 				d.Tell(notify.Message{Event: "device.tier_drop", Urgency: "high", Title: deviceName(ctx, d, id) + ": control level dropped", Body: "From " + prevTier + " to " + in.Body.ControlTier + ".", URL: "/devices"})
 			}
-			out := CheckinResult{Pending: n, Handshake: version.Check(in.Body.AgentVersion, in.Body.MinServer)}
+			out := CheckinResult{Pending: n, Handshake: version.Check(in.Body.AgentVersion, in.Body.MinServer), Wake: d.Wake.Offer(ctx, id)}
 			if err := d.DB.QueryRowContext(ctx, `SELECT revision FROM rules_revision WHERE id = 1`).Scan(&out.Revision); err != nil {
 				return nil, err
 			}
@@ -334,6 +336,7 @@ func Register(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
+			bi.AllowUntrusted = d.Cfg.Security.AllowUntrustedCerts
 			b, err := policy.BuildBundle(d.Spec, d.Matrix, bi)
 			if err != nil {
 				return nil, err
@@ -344,6 +347,8 @@ func Register(api huma.API, d *Deps) {
 
 	registerEvents(api, d, tags)
 	registerFiles(api, d, tags)
+	registerAgent(api, d, tags)
+	registerMedia(api, d, tags)
 
 	huma.Register(api, huma.Operation{OperationID: "device-commands", Method: http.MethodGet, Path: Prefix + "/commands", Tags: tags, Summary: "Commands waiting for this device"},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body []devices.Command }, error) {

@@ -13,7 +13,6 @@ import (
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/entity"
-	"github.com/Cerothen/themis/server/internal/ids"
 )
 
 // send queues a command for a device and pushes or wakes it.
@@ -177,11 +176,6 @@ func registerRequests(api huma.API, d *Deps) {
 			slog.Warn("sending a decision to a device", "device", device, "err", err)
 		}
 	}
-	ledger := func(ctx context.Context, child, kind string, seconds int, user string) error {
-		_, err := d.DB.ExecContext(ctx, `INSERT INTO time_ledger (id, child_id, kind, seconds, occurred_at, created_by) VALUES (?, ?, ?, ?, ?, ?)`,
-			ids.New(), child, kind, seconds, entity.Timestamp(d.Now()), user)
-		return err
-	}
 	changed := func(ctx context.Context, p *auth.Principal, what, id string, approve bool) {
 		d.Audit(ctx, what+"."+status[approve], what+"/"+id, nil)
 		if d.Hub != nil {
@@ -213,7 +207,7 @@ func registerRequests(api huma.API, d *Deps) {
 				return nil, huma.Error404NotFound("no such pending request")
 			}
 			if in.Body.Approve {
-				if err := ledger(ctx, child, "granted", minutes*60, p.UserID); err != nil {
+				if err := d.giveTime(ctx, child, device, minutes*60, false, p.UserID); err != nil {
 					return nil, err
 				}
 			}
@@ -278,10 +272,9 @@ func registerRequests(api huma.API, d *Deps) {
 				return nil, huma.Error404NotFound("no such pending request")
 			}
 			if in.Body.Approve {
-				if err := ledger(ctx, child, "chore", reward, p.UserID); err != nil {
+				if err := d.giveTime(ctx, child, device, reward, true, p.UserID); err != nil {
 					return nil, err
 				}
-				tell(ctx, device, "adjust_time", map[string]any{"childId": child, "seconds": reward}, p.UserID)
 			}
 			changed(ctx, p, "chore", in.ID, in.Body.Approve)
 			return nil, nil

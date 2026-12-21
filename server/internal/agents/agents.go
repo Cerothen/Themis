@@ -48,7 +48,8 @@ type Store struct {
 	DataDir string
 }
 
-func (s *Store) file(id string) string { return filepath.Join(s.DataDir, "agents", id) }
+// File is where a package's bytes are kept.
+func (s *Store) File(id string) string { return filepath.Join(s.DataDir, "agents", id) }
 
 // Add stores an upload. Android APKs are inspected for their version; other
 // platforms need one typed in. The first package of an OS becomes its default.
@@ -57,7 +58,7 @@ func (s *Store) Add(ctx context.Context, osName, name, version, user string, r i
 		return nil, err
 	}
 	id := ids.New()
-	tmp := s.file(id) + ".upload"
+	tmp := s.File(id) + ".upload"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, err
@@ -96,7 +97,7 @@ func (s *Store) Add(ctx context.Context, osName, name, version, user string, r i
 	if p.Name == "" {
 		p.Name = p.OS + " " + p.Version
 	}
-	if err := os.Rename(tmp, s.file(id)); err != nil {
+	if err := os.Rename(tmp, s.File(id)); err != nil {
 		return nil, err
 	}
 	var by any
@@ -107,7 +108,7 @@ func (s *Store) Add(ctx context.Context, osName, name, version, user string, r i
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM agent_package WHERE os = ? AND is_default = 1))`,
 		id, p.Name, by, by, p.OS, p.Version, p.PackageName, p.VersionCode, p.MinSDK, p.SHA256, p.Size, p.OS)
 	if err != nil {
-		os.Remove(s.file(id))
+		os.Remove(s.File(id))
 		return nil, err
 	}
 	return s.Get(ctx, id)
@@ -127,6 +128,11 @@ func scan(row interface{ Scan(...any) error }) (*Package, error) {
 // Get returns one package.
 func (s *Store) Get(ctx context.Context, id string) (*Package, error) {
 	return scan(s.DB.QueryRowContext(ctx, `SELECT `+cols+` FROM agent_package WHERE id = ?`, id))
+}
+
+// Default is the package an OS downloads.
+func (s *Store) Default(ctx context.Context, osName string) (*Package, error) {
+	return scan(s.DB.QueryRowContext(ctx, `SELECT `+cols+` FROM agent_package WHERE os = ? AND is_default = 1`, osName))
 }
 
 // List returns every package, newest first.
@@ -186,7 +192,7 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	if _, err := s.DB.ExecContext(ctx, `DELETE FROM agent_package WHERE id = ?`, id); err != nil {
 		return err
 	}
-	if err := os.Remove(s.file(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(s.File(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return nil
@@ -195,7 +201,7 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 // Download serves an OS's default package. It is public: a new device has no
 // credentials yet.
 func (s *Store) Download(osName string, w http.ResponseWriter, r *http.Request) {
-	p, err := scan(s.DB.QueryRowContext(r.Context(), `SELECT `+cols+` FROM agent_package WHERE os = ? AND is_default = 1`, osName))
+	p, err := s.Default(r.Context(), osName)
 	if errors.Is(err, ErrNotFound) {
 		http.Error(w, "no app package has been uploaded for this system", http.StatusNotFound)
 		return
@@ -209,7 +215,7 @@ func (s *Store) Download(osName string, w http.ResponseWriter, r *http.Request) 
 		w.Header().Set("Content-Type", "application/vnd.android.package-archive")
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="themis-`+p.OS+ext+`"`)
-	f, err := os.Open(s.file(p.ID))
+	f, err := os.Open(s.File(p.ID))
 	if err != nil {
 		http.Error(w, "the package file is missing", http.StatusNotFound)
 		return

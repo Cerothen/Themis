@@ -31,9 +31,11 @@ import (
 	"github.com/Cerothen/themis/server/internal/config"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/entity"
+	"github.com/Cerothen/themis/server/internal/games"
 	"github.com/Cerothen/themis/server/internal/guard"
 	"github.com/Cerothen/themis/server/internal/hub"
 	"github.com/Cerothen/themis/server/internal/ids"
+	"github.com/Cerothen/themis/server/internal/live"
 	"github.com/Cerothen/themis/server/internal/notify"
 	"github.com/Cerothen/themis/server/internal/policyspec"
 	"github.com/Cerothen/themis/server/internal/push"
@@ -128,8 +130,13 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	}
 	a.notify = &notify.Service{DB: d, Spec: spec, Sealer: sealer, Push: a.push,
 		Client: guard.NewClient(guard.Options{AllowPrivate: cfg.Security.AllowPrivateFetch, Timeout: 20 * time.Second})}
+	gameStore, err := games.New(d, filepath.Join(cfg.DataDir, "games"))
+	if err != nil {
+		return fail(err)
+	}
 	a.Deps = &v1.Deps{DB: d, Cfg: cfg, Spec: spec, Matrix: capabilities.Get(), Sealer: sealer, Auth: a.Auth, CA: authority, Hub: h, Devices: devSvc, Notify: a.notify,
-		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir}, Now: time.Now}
+		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, Now: time.Now}
+	gameStore.Changed = func(ctx context.Context) { a.Deps.Changed(ctx, "game", "") }
 	a.Handler = Router(a.Deps)
 	return a, nil
 }
@@ -165,6 +172,12 @@ func Router(d *v1.Deps) http.Handler {
 		r.Get("/app", func(w http.ResponseWriter, r *http.Request) { d.Agents.Download(osFromAgent(r.UserAgent()), w, r) })
 		r.Get("/app/{os}", func(w http.ResponseWriter, r *http.Request) { d.Agents.Download(chi.URLParam(r, "os"), w, r) })
 	}
+	if d.Games != nil {
+		// Signed links: the sandboxed frame that plays a game has no cookies.
+		r.Get(games.ReplayPrefix+"*", func(w http.ResponseWriter, r *http.Request) {
+			d.Games.ServeReplay(w, r, consoleOrigin(d.Cfg.PublicURL, r))
+		})
+	}
 	if d.Hub != nil {
 		r.Get(device.Prefix+"/ws", func(w http.ResponseWriter, r *http.Request) {
 			id := device.FromContext(r.Context())
@@ -189,6 +202,18 @@ func Router(d *v1.Deps) http.Handler {
 	}
 	r.Handle("/*", webui.Handler())
 	return r
+}
+
+// consoleOrigin is scheme://host of the web console as the browser sees it.
+func consoleOrigin(publicURL string, r *http.Request) string {
+	if u, err := url.Parse(publicURL); err == nil && u.Scheme != "" && u.Host != "" {
+		return u.Scheme + "://" + u.Host
+	}
+	scheme := "http"
+	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		scheme = "https"
+	}
+	return scheme + "://" + r.Host
 }
 
 // osFromAgent picks the package for the browser asking; Android is the default.

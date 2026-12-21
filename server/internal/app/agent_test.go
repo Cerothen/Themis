@@ -1,0 +1,169 @@
+package app
+
+import (
+	"archive/tar"
+	"bytes"
+	"context"
+	"encoding/json"
+	"image"
+	"image/png"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func (c *client) raw(method, path, contentType string, body []byte, want int) []byte {
+	c.t.Helper()
+	req, _ := http.NewRequest(method, c.base+path, bytes.NewReader(body))
+	req.Header.Set("Content-Type", contentType)
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	if res.StatusCode != want {
+		c.t.Fatalf("%s %s: %d, want %d: %.300s", method, path, res.StatusCode, want, b)
+	}
+	return b
+}
+
+// agentAPI covers what the agent uploads and what parents see of it.
+func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
+	t.Helper()
+	const d, v = "/api/device/v1", "/api/v1"
+	ctx := context.Background()
+	at := time.Now().UTC().Format(time.RFC3339)
+	child0 := func() obj {
+		var s obj
+		dc.do("GET", d+"/shared", nil, 200, &s)
+		return s["children"].([]any)[0].(obj)
+	}
+	before := child0()["bankSeconds"].(float64)
+
+	// The ledger is idempotent by seq and feeds the bank.
+	led := obj{"entries": []obj{{"seq": 1, "childId": child, "kind": "earned", "seconds": 300, "ref": "s/0/2026-12-21", "at": at},
+		{"seq": 2, "childId": child, "kind": "bank_spent", "seconds": 100, "ref": "s/0/2026-12-21", "at": at}, {"seq": 3, "childId": "other", "kind": "used", "seconds": 5, "at": at}}}
+	var res obj
+	dc.do("POST", d+"/ledger", led, 200, &res)
+	if res["accepted"].(float64) != 2 || res["rejected"].(float64) != 1 {
+		t.Fatalf("ledger: %v", res)
+	}
+	dc.do("POST", d+"/ledger", led, 200, nil)
+	if got := child0()["bankSeconds"].(float64); got != before+200 {
+		t.Fatalf("bank = %v, want %v", got, before+200)
+	}
+	c.do("POST", v+"/children/"+child+"/time", obj{"seconds": -80000, "target": "bank"}, 204, nil)
+	var ct obj
+	c.do("GET", v+"/children/"+child+"/time", nil, 200, &ct)
+	if ct["bankSeconds"].(float64) != 0 {
+		t.Fatalf("bank after taking everything: %v", ct)
+	}
+	// In a limited window a grant names the window, so every device counts it once.
+	dc.do("PUT", d+"/temp-windows", obj{"id": "local-temp-1", "childId": child, "mode": "time_limited", "limitMinutes": 10, "startsAt": time.Now().Add(-time.Minute).UTC().Format(time.RFC3339),
+		"endsAt": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)}, 204, nil)
+	c.do("POST", v+"/children/"+child+"/time", obj{"seconds": 120, "target": "now"}, 204, nil)
+	found := false
+	for _, l := range child0()["ledger"].([]any) {
+		found = found || (l.(obj)["ref"] == "temp/local-temp-1" && l.(obj)["kind"] == "granted" && l.(obj)["seconds"].(float64) == 120)
+	}
+	if !found {
+		t.Fatal("grant missing from the shared state")
+	}
+	dc.do("DELETE", d+"/temp-windows/local-temp-1", nil, 204, nil)
+
+	// Now, apps, icons.
+	dc.do("PUT", d+"/now", obj{"childId": child, "state": "limited", "remainingSeconds": 60, "package": "com.example.game"}, 204, nil)
+	var apps obj
+	dc.do("PUT", d+"/apps", obj{"apps": []obj{{"package": "com.example.game", "label": "Game", "launchable": true}}}, 200, &apps)
+	if len(apps["missingIcons"].([]any)) != 1 {
+		t.Fatalf("missing icons: %v", apps)
+	}
+	var pic bytes.Buffer
+	_ = png.Encode(&pic, image.NewRGBA(image.Rect(0, 0, 96, 96)))
+	dc.raw("PUT", d+"/apps/com.example.game/icon", "image/png", pic.Bytes(), 204)
+	c.raw("GET", v+"/apps/com.example.game/icon", "", nil, 200)
+	c.do("GET", v+"/devices/"+dev+"/apps", nil, 200, nil)
+	c.do("GET", v+"/apps", nil, 200, nil)
+
+	// Picture, sign-in, tunnel.
+	c.raw("PUT", v+"/children/"+child+"/avatar", "application/octet-stream", pic.Bytes(), 204)
+	dc.raw("GET", d+"/children/"+child+"/avatar", "", nil, 200)
+	dc.raw("GET", d+"/children/nobody/avatar", "", nil, 404)
+	dc.do("PUT", d+"/children/"+child+"/credential", obj{"kind": "pin", "hash": "1234"}, 422, nil)
+	dc.do("PUT", d+"/children/"+child+"/credential", obj{"kind": "pin", "hash": "pbkdf2-sha256$1000$aaaa$bbbb"}, 204, nil)
+	c.do("PUT", v+"/devices/"+dev+"/wireguard", obj{"config": "nonsense"}, 422, nil)
+	c.do("PUT", v+"/devices/"+dev+"/wireguard", obj{"config": "[Interface]\nPrivateKey = x\n[Peer]\nPublicKey = y"}, 200, nil)
+	var b obj
+	dc.do("GET", d+"/bundle", nil, 200, &b)
+	bc := b["children"].([]any)[0].(obj)
+	if b["device"].(obj)["wireguard"] == nil || b["device"].(obj)["retention"].(obj)["screenshots"].(float64) != 30 || bc["avatar"] == nil ||
+		bc["credential"].(obj)["kind"] != "pin" {
+		t.Fatalf("bundle lacks device extras: %v", b["device"])
+	}
+
+	// Screenshot and live screen.
+	var shot obj
+	if err := jsonInto(dc.raw("POST", d+"/screenshots", "image/png", pic.Bytes(), 201), &shot); err != nil {
+		t.Fatal(err)
+	}
+	c.raw("GET", v+"/screenshots/"+shot["id"].(string), "", nil, 200)
+	c.do("DELETE", v+"/screenshots/"+shot["id"].(string), nil, 204, nil)
+	c.raw("GET", v+"/devices/"+dev+"/live", "", nil, 404)
+	dc.raw("POST", d+"/live/frame", "image/jpeg", []byte("jpeg"), 200)
+	c.raw("GET", v+"/devices/"+dev+"/live", "", nil, 200)
+	c.do("POST", v+"/devices/"+dev+"/live/input", obj{"kind": "tap", "x": 0.5, "y": 0.5}, 409, nil) // not connected
+	dc.do("DELETE", d+"/live/frame", nil, 204, nil)
+
+	// A custom game becomes a mini-game and travels in the bundle once a child can play it.
+	c.raw("POST", v+"/custom-games", "application/octet-stream", tarDir(t, "../../../docs/examples/custom-game/hop"), 201)
+	var gl []obj
+	c.do("GET", v+"/custom-games", nil, 200, &gl)
+	id := gl[0]["id"].(string)
+	ver := gl[0]["versions"].([]any)[0].(obj)["version"].(string)
+	var kind string
+	if err := a.DB.QueryRowContext(ctx, `SELECT type FROM game WHERE key = ?`, "custom:"+id).Scan(&kind); err != nil || kind != "custom" {
+		t.Fatal("no game row for the upload", err)
+	}
+	dc.raw("GET", d+"/custom-games/"+id+"/versions/"+ver+"/package", "", nil, 200)
+	dc.do("GET", d+"/custom-games/"+id+"/state?childId="+child, nil, 404, nil)
+	dc.do("PUT", d+"/custom-games/"+id+"/state?childId="+child, obj{"state": "{}", "updatedAt": at}, 204, nil)
+	var link obj
+	c.do("POST", v+"/custom-games/"+id+"/versions/"+ver+"/replay-url", nil, 200, &link)
+	c.raw("GET", link["url"].(string), "", nil, 200)
+	c.do("DELETE", v+"/custom-games/"+id+"/versions/"+ver, nil, 204, nil)
+}
+
+func tarDir(t *testing.T, dir string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	w := tar.NewWriter(&buf)
+	err := filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, p)
+		if err := w.WriteHeader(&tar.Header{Name: filepath.ToSlash(rel), Mode: 0o644, Size: int64(len(b))}); err != nil {
+			return err
+		}
+		_, err = w.Write(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Close()
+	return buf.Bytes()
+}
+
+func jsonInto(b []byte, v any) error { return json.Unmarshal(b, v) }

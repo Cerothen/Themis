@@ -8,6 +8,7 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/entity"
+	"github.com/Cerothen/themis/server/internal/games"
 	"github.com/Cerothen/themis/server/internal/policy"
 	"github.com/Cerothen/themis/server/internal/seal"
 )
@@ -287,6 +288,28 @@ func LoadInput(ctx context.Context, q entity.Querier, s *seal.Sealer, deviceID, 
 	return in, caps, nil
 }
 
+// retentionDays is how long each kind of collected data is kept.
+func retentionDays(ctx context.Context, q entity.Querier) (map[string]int, error) {
+	out := map[string]int{}
+	for _, k := range entity.DataKinds {
+		out[k.ID] = k.DefaultDays
+	}
+	rows, err := q.QueryContext(ctx, `SELECT kind, days FROM retention`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k string
+		var n int
+		if err := rows.Scan(&k, &n); err != nil {
+			return nil, err
+		}
+		out[k] = n
+	}
+	return out, rows.Err()
+}
+
 // LoadBundleInput gathers everything BuildBundle needs for a device.
 func LoadBundleInput(ctx context.Context, q entity.Querier, s *seal.Sealer, deviceID string, now time.Time) (policy.BundleInput, error) {
 	var bi policy.BundleInput
@@ -325,6 +348,18 @@ func LoadBundleInput(ctx context.Context, q entity.Querier, s *seal.Sealer, devi
 			bi.Lockout.NTPServer = *lk.NTPServer
 		}
 	}
+	if bi.Retention, err = retentionDays(ctx, q); err != nil {
+		return bi, err
+	}
+	if bi.CustomGames, err = games.BundleGames(ctx, q); err != nil {
+		return bi, err
+	}
+	var sealed []byte
+	if err := q.QueryRowContext(ctx, `SELECT wireguard_sealed FROM device_network WHERE device_id = ?`, deviceID).Scan(&sealed); err == nil && len(sealed) > 0 && s != nil {
+		if b, err := s.Open(sealed); err == nil {
+			bi.WireGuard = string(b)
+		}
+	}
 	rows, err := q.QueryContext(ctx, `SELECT child_id FROM device_assignment_child WHERE device_id = ? ORDER BY child_id`, deviceID)
 	if err != nil {
 		return bi, err
@@ -349,6 +384,9 @@ func LoadBundleInput(ctx context.Context, q entity.Querier, s *seal.Sealer, devi
 		if err := q.QueryRowContext(ctx, `SELECT kind, secret_hash FROM child_credential WHERE child_id = ?`, id).Scan(&kind, &hash); err == nil {
 			ci.Credential = &policy.Credential{Kind: kind, Hash: hash}
 		}
+		_ = q.QueryRowContext(ctx, `SELECT c.color, c.avatar_symbol, coalesce(a.sha256, ''), c.reduced_motion, c.colorblind_mode, c.high_contrast
+			FROM child c LEFT JOIN child_avatar a ON a.child_id = c.id AND c.avatar_kind = 'png' WHERE c.id = ?`, id).
+			Scan(&ci.Look.Color, &ci.Look.AvatarSymbol, &ci.Look.AvatarHash, &ci.Access.ReducedMotion, &ci.Access.ColorblindMode, &ci.Access.HighContrast)
 		if ci.Temp, err = LoadTemp(ctx, q, id, now); err != nil {
 			return bi, err
 		}

@@ -5,7 +5,7 @@ import "context"
 // NowReport is what a tablet sends when its state changes.
 type NowReport struct {
 	ChildID          string `json:"childId,omitempty" doc:"Who is using the tablet; empty when no one is"`
-	State            string `json:"state" enum:"screen_off,choose_child,no_rules,paused,locked,limited,unlimited"`
+	State            string `json:"state" enum:"screen_off,choose_child,no_rules,paused,locked,limited,unlimited,released"`
 	RemainingSeconds *int64 `json:"remainingSeconds,omitempty" minimum:"0" doc:"Time left in the current limited window"`
 	Package          string `json:"package,omitempty" maxLength:"255" doc:"App in front"`
 }

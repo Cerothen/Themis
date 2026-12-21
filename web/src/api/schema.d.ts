@@ -4,6 +4,74 @@
  */
 
 export interface paths {
+    "/api/device/v1/app/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The agent package this server offers for the device's system; 404 when none */
+        get: operations["device-latest-app"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/app/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download that package (check its SHA-256) */
+        get: operations["device-download-app"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the list of installed apps */
+        put: operations["device-apps"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/apps/{package}/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Send an app's icon (PNG) */
+        put: operations["device-app-icon"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/bundle": {
         parameters: {
             query?: never;
@@ -55,6 +123,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/children/{id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile picture of a child on this device */
+        get: operations["device-child-avatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/children/{id}/credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** A child changes their own sign-in (only the salted hash is sent) */
+        put: operations["device-child-credential"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/commands": {
         parameters: {
             query?: never;
@@ -83,6 +185,58 @@ export interface paths {
         put?: never;
         /** Report a command's outcome */
         post: operations["device-command-result"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/custom-games/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload played rounds (a repeated id is ignored) */
+        post: operations["device-custom-game-sessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/custom-games/{id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A child's saved progress in a game; 404 when there is none */
+        get: operations["device-get-game-state"];
+        /** Save a child's progress in a game (the newest save wins) */
+        put: operations["device-put-game-state"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/custom-games/{id}/versions/{version}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a game package; check its SHA-256 before unpacking */
+        get: operations["device-custom-game"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -123,6 +277,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload time used, earned and spent */
+        post: operations["device-ledger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/lists/{hash}": {
         parameters: {
             query?: never;
@@ -134,6 +305,58 @@ export interface paths {
         get: operations["device-get-list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/live/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send one live-screen frame; stop when keepSharing is false */
+        post: operations["device-live-frame"];
+        /** Live sharing stopped */
+        delete: operations["device-live-stopped"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Report who is using the device and what is on screen */
+        put: operations["device-now"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/screenshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload the screenshot a command asked for */
+        post: operations["device-screenshot"];
         delete?: never;
         options?: never;
         head?: never;
@@ -174,6 +397,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Time, chores and requests of this device's children, from all their devices */
+        get: operations["device-shared"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/temp-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record a temporary window a parent started on the device */
+        put: operations["device-temp-window"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/temp-windows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End a temporary window early (override PIN) */
+        delete: operations["device-end-temp-window"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/transfers/{id}": {
         parameters: {
             query?: never;
@@ -187,6 +461,24 @@ export interface paths {
         put: operations["device-put-chunk"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Register how to wake this device */
+        put: operations["device-set-wake"];
+        post?: never;
+        /** Forget how to wake this device */
+        delete: operations["device-forget-wake"];
         options?: never;
         head?: never;
         patch?: never;
@@ -237,6 +529,40 @@ export interface paths {
         get?: never;
         /** Make a package the one /app serves */
         put: operations["set-default-agent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every app seen on any device, for pickers */
+        get: operations["list-apps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{id}/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An app's icon */
+        get: operations["get-app-icon"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -519,6 +845,23 @@ export interface paths {
         patch: operations["bulk-update-children"];
         trace?: never;
     };
+    "/api/v1/children/{child}/custom-games/{id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget a child's saved progress in a game */
+        delete: operations["reset-custom-game-state"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/children/{id}": {
         parameters: {
             query?: never;
@@ -533,6 +876,25 @@ export interface paths {
         post?: never;
         /** Delete one of children and every link to it */
         delete: operations["delete-children"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/children/{id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A child's profile picture (256 x 256 PNG) */
+        get: operations["get-child-avatar"];
+        /** Set a child's profile picture (PNG, JPEG, GIF or WebP; the middle square is kept) */
+        put: operations["set-child-avatar"];
+        post?: never;
+        /** Go back to the symbol instead of a picture */
+        delete: operations["delete-child-avatar"];
         options?: never;
         head?: never;
         patch?: never;
@@ -642,6 +1004,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/children/{id}/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A child's bank and time used today */
+        get: operations["get-child-time"];
+        put?: never;
+        /** Give or take time now, or change the bank */
+        post: operations["change-child-time"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/children/{id}/usage": {
         parameters: {
             query?: never;
@@ -715,6 +1095,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/custom-games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Uploaded games and their versions */
+        get: operations["list-custom-games"];
+        put?: never;
+        /** Upload a game package (.tar, or a .zip holding one). It then appears under Mini-games */
+        post: operations["upload-custom-game"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-games/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Played rounds with their replay data, newest first */
+        get: operations["list-custom-game-sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-games/{id}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a version (409 while played rounds refer to it) */
+        delete: operations["delete-custom-game-version"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-games/{id}/versions/{version}/replay-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signed link to play or replay a version in the browser */
+        post: operations["custom-game-replay-url"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices": {
         parameters: {
             query?: never;
@@ -747,6 +1196,23 @@ export interface paths {
         post?: never;
         /** Force delete: forget the device without offboarding it (type its override PIN to confirm). Its certificate stays valid so it can ask to reconnect. */
         delete: operations["force-delete-device"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{id}/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apps installed on a device */
+        get: operations["list-device-apps"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -799,6 +1265,40 @@ export interface paths {
         get: operations["get-device-command"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{id}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest live-screen frame. Fetching keeps the share going; the device stops 30 s after the last fetch. 404 before the first frame */
+        get: operations["get-live-frame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{id}/live/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tap, swipe or press a button while the screen is shared with control on (sent live, never queued) */
+        post: operations["live-input"];
         delete?: never;
         options?: never;
         head?: never;
@@ -874,6 +1374,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/{id}/screenshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A device's screenshots, newest first */
+        get: operations["list-screenshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{id}/status": {
         parameters: {
             query?: never;
@@ -936,6 +1453,24 @@ export interface paths {
         /** List what links to one of devices */
         get: operations["usage-device"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{id}/wireguard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether a WireGuard tunnel is set for a device */
+        get: operations["get-device-wireguard"];
+        /** Set a device's WireGuard tunnel (wg-quick text; empty removes it). Used when its policy sets network filtering to WireGuard */
+        put: operations["set-device-wireguard"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1083,6 +1618,23 @@ export interface paths {
         put?: never;
         /** Create a single-use enrolment ticket (30 minutes) */
         post: operations["create-enrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enrollments/app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download the Android app with this server and a new single-use ticket built in */
+        post: operations["download-preconfigured-app"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2123,6 +2675,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/screenshots/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A screenshot image */
+        get: operations["get-screenshot"];
+        put?: never;
+        post?: never;
+        /** Delete a screenshot */
+        delete: operations["delete-screenshot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/registry": {
         parameters: {
             query?: never;
@@ -2445,6 +3015,15 @@ export interface components {
             /** Format: int64 */
             seconds: number;
         };
+        AppsResult: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/AppsResult.json
+             */
+            readonly $schema?: string;
+            missingIcons: string[] | null;
+        };
         ArcadeItem: {
             gameGroupId?: string;
             gameId?: string;
@@ -2705,6 +3284,8 @@ export interface components {
              * @description Refetch the bundle when this differs
              */
             revision: number;
+            /** @description Ways this server can wake the device; register with PUT /wake */
+            wake?: components["schemas"]["WakeOffer"];
         };
         Child: {
             /**
@@ -2739,6 +3320,23 @@ export interface components {
         };
         ChildLink: {
             childId: string;
+        };
+        ChildTime: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ChildTime.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            bankSeconds: number;
+            /** @description The current window's mode on the device in use */
+            mode?: string;
+            /**
+             * Format: int64
+             * @description App time today, all devices
+             */
+            todaySeconds: number;
         };
         Chore: {
             /**
@@ -2777,6 +3375,12 @@ export interface components {
             /** Format: int64 */
             rewardSeconds: number;
             status: string;
+        };
+        ChoreStatus: {
+            choreId: string;
+            day: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied";
         };
         Command: {
             /**
@@ -2893,6 +3497,35 @@ export interface components {
             readonly updatedBy?: string;
             readonly usedBy?: components["schemas"]["UsedBy"];
         };
+        "Device-appsRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-appsRequest.json
+             */
+            readonly $schema?: string;
+            apps: components["schemas"]["DevicesInstalledApp"][] | null;
+        };
+        "Device-child-credentialRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-child-credentialRequest.json
+             */
+            readonly $schema?: string;
+            hash?: string;
+            /** @enum {string} */
+            kind: "none" | "pin" | "password" | "symbol" | "pattern";
+        };
+        "Device-custom-game-sessionsRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-custom-game-sessionsRequest.json
+             */
+            readonly $schema?: string;
+            sessions: components["schemas"]["GamesSession"][] | null;
+        };
         "Device-eventsRequest": {
             /**
              * Format: uri
@@ -2901,6 +3534,15 @@ export interface components {
              */
             readonly $schema?: string;
             events: components["schemas"]["Event"][] | null;
+        };
+        "Device-ledgerRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-ledgerRequest.json
+             */
+            readonly $schema?: string;
+            entries: components["schemas"]["LedgerEntry"][] | null;
         };
         DeviceStatus: {
             /**
@@ -2966,6 +3608,37 @@ export interface components {
              */
             wake?: "fcm" | "unifiedpush";
         };
+        DeviceTemp: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/DeviceTemp.json
+             */
+            readonly $schema?: string;
+            allowBank?: boolean;
+            childId: string;
+            earningAllowed?: boolean;
+            /** Format: date-time */
+            endsAt: string;
+            /** @description Made by the device, so it can apply the window before the server answers */
+            id: string;
+            /** Format: int64 */
+            limitMinutes?: number;
+            /** @enum {string} */
+            mode: "unlimited" | "time_limited" | "no_access" | "pause";
+            /** Format: date-time */
+            startsAt: string;
+        };
+        DevicesCatalogApp: {
+            /**
+             * Format: int64
+             * @description How many devices have it installed
+             */
+            devices: number;
+            label: string;
+            package: string;
+            system: boolean;
+        };
         DevicesDeviceInfo: {
             agentVersion?: string;
             manufacturer?: string;
@@ -2990,6 +3663,15 @@ export interface components {
             reportedAt: string;
             state: string;
         };
+        DevicesInstalledApp: {
+            label: string;
+            /** @description Has a launcher icon, so a child can open it */
+            launchable: boolean;
+            package: string;
+            /** @description Preinstalled by the manufacturer */
+            system?: boolean;
+            version?: string;
+        };
         DevicesLocation: {
             /**
              * Format: double
@@ -3007,6 +3689,42 @@ export interface components {
             lon: number;
             /** @description gps, network, fused or passive */
             provider?: string;
+        };
+        DevicesNowReport: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/DevicesNowReport.json
+             */
+            readonly $schema?: string;
+            /** @description Who is using the tablet; empty when no one is */
+            childId?: string;
+            /** @description App in front */
+            package?: string;
+            /**
+             * Format: int64
+             * @description Time left in the current limited window
+             */
+            remainingSeconds?: number;
+            /** @enum {string} */
+            state: "screen_off" | "choose_child" | "no_rules" | "paused" | "locked" | "limited" | "unlimited" | "released";
+        };
+        DevicesScreenshot: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/DevicesScreenshot.json
+             */
+            readonly $schema?: string;
+            commandId?: string;
+            contentType: string;
+            deviceId: string;
+            id: string;
+            requestedBy?: string;
+            /** Format: int64 */
+            size: number;
+            /** Format: date-time */
+            takenAt: string;
         };
         DomainCount: {
             /** Format: int64 */
@@ -3287,6 +4005,176 @@ export interface components {
             /** Format: int64 */
             readonly position: number;
         };
+        GamesAccessibility: {
+            requiresAudio: boolean;
+            supportsColorblindMode: boolean;
+            supportsReducedMotion: boolean;
+        };
+        GamesContentSchema: {
+            fallbackToArcade: boolean;
+            /** Format: int64 */
+            maxItems: number;
+            /** Format: int64 */
+            minItems: number;
+            supportedTypes: string[] | null;
+        };
+        GamesGame: {
+            id: string;
+            /** @description From the newest version */
+            name: string;
+            versions: components["schemas"]["GamesVersion"][] | null;
+        };
+        GamesHostChrome: {
+            showMute: boolean;
+            showPause: boolean;
+            showSkip: boolean;
+        };
+        GamesManifest: {
+            accessibility?: components["schemas"]["GamesAccessibility"];
+            contentSchema?: components["schemas"]["GamesContentSchema"];
+            curriculumStrands?: string[] | null;
+            description?: string;
+            /**
+             * @description Default CANVAS_2D
+             * @enum {string}
+             */
+            graphicsBackend?: "CANVAS_2D" | "WEBGL2" | "DOM";
+            hostChrome?: components["schemas"]["GamesHostChrome"];
+            id: string;
+            inputProfile?: string[] | null;
+            /**
+             * Format: double
+             * @description 2.0: the default for the per-child minimum (3 to 600)
+             */
+            minSecondsPerPuzzle?: number;
+            name: string;
+            /**
+             * @description Default LANDSCAPE
+             * @enum {string}
+             */
+            orientation?: "LANDSCAPE" | "PORTRAIT" | "ANY";
+            preloadAssets?: string[] | null;
+            seedContract: components["schemas"]["GamesSeedContract"];
+            settingsSchema: components["schemas"]["GamesSettingField"][] | null;
+            specVersion: string;
+            supportedGrades: string[] | null;
+            /** @description BCP 47 tags; default ["en"] */
+            supportedLocales?: string[] | null;
+            /**
+             * @description 2.0: ALLOWED, HOST_MANAGED or DISABLED (default ALLOWED); 1.x: ALLOWED or DISABLED_READING_TEST
+             * @enum {string}
+             */
+            ttsPolicy: "ALLOWED" | "DISABLED_READING_TEST" | "HOST_MANAGED" | "DISABLED";
+            version: string;
+            /** @enum {string} */
+            viewportPolicy: "SINGLE_SCREEN_LOCKED" | "SCROLLABLE_PASSAGE_G4_PLUS";
+        };
+        GamesOption: {
+            label: string;
+            value: string;
+        };
+        GamesSavedState: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/GamesSavedState.json
+             */
+            readonly $schema?: string;
+            /** @description The JSON text the game saved */
+            state: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        GamesSeedContract: {
+            deterministicInputs?: string[] | null;
+            prng?: string;
+            /** @description 1.x */
+            replayDescription?: string;
+            /**
+             * @description 2.0: how far the seed fixes the round; 1.x packages are FULL_DETERMINISTIC
+             * @enum {string}
+             */
+            seedMode?: "NONE" | "INITIAL_LAYOUT" | "FULL_DETERMINISTIC";
+            /** @description 2.0 */
+            telemetryDescription?: string;
+            /** @description 2.0: keys the game reports in submitAnswer */
+            telemetryKeys?: string[] | null;
+        };
+        GamesSession: {
+            /** Format: int64 */
+            awardedSeconds: number;
+            childId: string;
+            readonly deviceId?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            gameId: string;
+            grade: string;
+            /** @description Made by the tablet; uploading the same id again is ignored */
+            id: string;
+            /** Format: double */
+            maxScore?: number;
+            packageHash: string;
+            passed: boolean;
+            /** Format: date-time */
+            playedAt: string;
+            replayStateJson: string;
+            /** Format: double */
+            score?: number;
+            /** @description Full 64-bit seed as an unsigned decimal string */
+            seed: string;
+            settings: {
+                [key: string]: unknown;
+            };
+            /** Format: int64 */
+            stars?: number;
+            /** @description The game's telemetryKeys values */
+            telemetry?: {
+                [key: string]: unknown;
+            };
+            version: string;
+        };
+        GamesSettingField: {
+            /** @description bool, number, string or string list, by type */
+            defaultValue: unknown;
+            description?: string;
+            key: string;
+            label: string;
+            /** Format: double */
+            max?: number;
+            /** Format: double */
+            min?: number;
+            options?: components["schemas"]["GamesOption"][] | null;
+            /** Format: double */
+            step?: number;
+            /** @enum {string} */
+            type: "BOOLEAN" | "INT_RANGE" | "FLOAT_RANGE" | "ENUM_SELECT" | "STRING_LIST";
+        };
+        GamesVersion: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/GamesVersion.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            files: number;
+            gameId: string;
+            manifest: components["schemas"]["GamesManifest"];
+            /** @description SHA-256 of the .tar bytes as stored */
+            packageHash: string;
+            /**
+             * Format: int64
+             * @description Sessions that refer to it; a version with any can't be deleted
+             */
+            sessions: number;
+            /** Format: int64 */
+            size: number;
+            /** Format: int64 */
+            unpackedSize: number;
+            /** Format: date-time */
+            uploadedAt: string;
+            version: string;
+        };
         GeoResult: {
             /** Format: double */
             lat: number;
@@ -3460,6 +4348,22 @@ export interface components {
             /** Format: int64 */
             wrong: number;
         };
+        LedgerEntry: {
+            /** Format: date-time */
+            at: string;
+            childId: string;
+            /** @enum {string} */
+            kind: "used" | "earned" | "banked" | "bank_spent" | "granted" | "expired" | "taken";
+            /** @description The window the time belongs to */
+            ref?: string;
+            /** Format: int64 */
+            seconds: number;
+            /**
+             * Format: int64
+             * @description The device's own number; a repeated upload is ignored
+             */
+            seq: number;
+        };
         ListRefresh: {
             /**
              * Format: uri
@@ -3470,6 +4374,35 @@ export interface components {
             /** Format: int64 */
             domains: number;
             error?: string;
+        };
+        LiveInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/LiveInput.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            /** @enum {string} */
+            kind: "tap" | "long_press" | "swipe" | "back" | "home" | "recents" | "notifications";
+            /** Format: double */
+            x?: number;
+            /** Format: double */
+            x2?: number;
+            /** Format: double */
+            y?: number;
+            /** Format: double */
+            y2?: number;
+        };
+        LiveResult: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/LiveResult.json
+             */
+            readonly $schema?: string;
+            keepSharing: boolean;
         };
         LocationHistory: {
             /**
@@ -3775,6 +4708,11 @@ export interface components {
             readonly updatedBy?: string;
             readonly usedBy?: components["schemas"]["UsedBy"];
         };
+        PolicyAccessibility: {
+            colorblindMode?: boolean;
+            highContrast?: boolean;
+            reducedMotion?: boolean;
+        };
         PolicyArcadeGame: {
             /** Format: int64 */
             gradeMax: number;
@@ -3791,6 +4729,7 @@ export interface components {
              */
             readonly $schema?: string;
             children: components["schemas"]["PolicyBundleChild"][] | null;
+            customGames: components["schemas"]["PolicyCustomGame"][] | null;
             device: components["schemas"]["PolicyBundleDevice"];
             /** Format: date-time */
             generatedAt: string;
@@ -3801,8 +4740,12 @@ export interface components {
             version: number;
         };
         PolicyBundleChild: {
+            accessibility: components["schemas"]["PolicyAccessibility"];
             arcade: components["schemas"]["PolicyArcadeGame"][] | null;
+            avatar?: string;
+            avatarSymbol?: string;
             chores: components["schemas"]["PolicyChore"][] | null;
+            color?: string;
             credential?: components["schemas"]["PolicyCredential"];
             domains: components["schemas"]["PolicyRule"][] | null;
             earnings: {
@@ -3823,16 +4766,25 @@ export interface components {
                 [key: string]: unknown;
             };
             software: components["schemas"]["PolicyRule"][] | null;
+            week: components["schemas"]["PolicySegment"][] | null;
             wifi: components["schemas"]["PolicyWifiDecision"][] | null;
+            windowGroups: {
+                [key: string]: string[] | null;
+            };
         };
         PolicyBundleDevice: {
+            allowUntrustedCerts?: boolean;
             defaultChildId?: string;
             id: string;
             lockout: components["schemas"]["PolicyLockout"];
             loginMode: string;
             os: string;
             overridePinHash?: string;
+            retention: {
+                [key: string]: number;
+            };
             timezone: string;
+            wireguard?: string;
         };
         PolicyChore: {
             /** Format: int64 */
@@ -3847,6 +4799,30 @@ export interface components {
         PolicyCredential: {
             hash?: string;
             kind: string;
+        };
+        PolicyCustomGame: {
+            arcade: boolean;
+            id: string;
+            key: string;
+            locales: string[] | null;
+            /** Format: int64 */
+            minSeconds: number;
+            name: string;
+            orientation: string;
+            packageHash: string;
+            requiresAudio: boolean;
+            seedMode: string;
+            settings: {
+                [key: string]: unknown;
+            };
+            showMute: boolean;
+            showPause: boolean;
+            showSkip: boolean;
+            specVersion: string;
+            supportedGrades: string[] | null;
+            ttsPolicy: string;
+            version: string;
+            viewportPolicy: string;
         };
         PolicyEarningProfile: {
             arcadeToLearning: boolean;
@@ -3941,14 +4917,14 @@ export interface components {
             what: string;
         };
         PolicyPlace: {
-            ID: string;
+            id: string;
             /** Format: double */
-            Lat: number;
+            lat: number;
             /** Format: double */
-            Lon: number;
-            Name: string;
+            lon: number;
+            name: string;
             /** Format: int64 */
-            RadiusM: number;
+            radiusM: number;
         };
         PolicyPlaceRule: {
             action: string;
@@ -4208,11 +5184,33 @@ export interface components {
             certificate: string;
             csr: string;
         };
+        ReplayLink: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ReplayLink.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Load it in an iframe with sandbox="allow-scripts" only */
+            url: string;
+        };
         ReportedCapability: {
             available: boolean;
             feature: string;
             /** @description Why it isn't available, e.g. needs Device Owner or Android 11 */
             reason?: string;
+        };
+        RequestStatus: {
+            createdAt: string;
+            /** Format: int64 */
+            grantedMinutes: number;
+            id: string;
+            /** Format: int64 */
+            minutes: number;
+            /** @enum {string} */
+            status: "pending" | "approved" | "denied";
         };
         Requests: {
             /**
@@ -4325,6 +5323,15 @@ export interface components {
             /** @description Base64 ASN.1 ECDSA over SHA-256 of the nonce bytes */
             signature?: string;
         };
+        "Set-device-wireguardRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Set-device-wireguardRequest.json
+             */
+            readonly $schema?: string;
+            config: string;
+        };
         SetPwInBody: {
             /**
              * Format: uri
@@ -4333,6 +5340,54 @@ export interface components {
              */
             readonly $schema?: string;
             password: string;
+        };
+        SharedChild: {
+            /**
+             * Format: int64
+             * @description The whole bank, this device's entries up to ledgerSeq included
+             */
+            bankSeconds: number;
+            childId: string;
+            /** @description Last 8 days */
+            chores: components["schemas"]["ChoreStatus"][] | null;
+            /** @description Last 3 days */
+            ledger: components["schemas"]["SharedLedger"][] | null;
+            request?: components["schemas"]["RequestStatus"];
+            /** @description Last 3 days */
+            usage: components["schemas"]["SharedUsage"][] | null;
+        };
+        SharedLedger: {
+            /** @description The newest entry summed */
+            at: string;
+            kind: string;
+            ref: string;
+            /** Format: int64 */
+            seconds: number;
+        };
+        SharedState: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/SharedState.json
+             */
+            readonly $schema?: string;
+            children: components["schemas"]["SharedChild"][] | null;
+            /** @description Names of the other devices, by id */
+            devices: {
+                [key: string]: string;
+            };
+            /**
+             * Format: int64
+             * @description Highest seq of this device's entries the server holds
+             */
+            ledgerSeq: number;
+        };
+        SharedUsage: {
+            day: string;
+            deviceId: string;
+            package: string;
+            /** Format: int64 */
+            seconds: number;
         };
         SoftwareGroup: {
             /**
@@ -4379,6 +5434,24 @@ export interface components {
             mode: "unlimited" | "time_limited" | "no_access" | "pause";
             /** Format: date-time */
             startsAt: string;
+        };
+        TimeChange: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TimeChange.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Negative takes time away
+             */
+            seconds: number;
+            /**
+             * @description now: the current window (outside a limited window, apps unlock for that long); bank: the child's bank
+             * @enum {string}
+             */
+            target: "now" | "bank";
         };
         TimeRequest: {
             childId: string;
@@ -4549,6 +5622,39 @@ export interface components {
             host: string;
             url: string;
         };
+        WakeFCMOffer: {
+            apiKey: string;
+            appId: string;
+            projectId: string;
+            senderId: string;
+        };
+        WakeOffer: {
+            /** @description Firebase app values for initialising FCM at runtime; set when FCM is configured */
+            fcm?: components["schemas"]["WakeFCMOffer"];
+            /**
+             * @description The kind of wake target the server holds for this tablet, if any
+             * @enum {string}
+             */
+            registered?: "fcm" | "unifiedpush";
+            /** @description Server VAPID public key; set when UnifiedPush is accepted */
+            unifiedPushVapid?: string;
+        };
+        WakeTarget: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/WakeTarget.json
+             */
+            readonly $schema?: string;
+            /** @description UnifiedPush only: the Web Push auth secret */
+            auth?: string;
+            /** @enum {string} */
+            kind: "fcm" | "unifiedpush";
+            /** @description UnifiedPush only: the Web Push public key */
+            p256dh?: string;
+            /** @description FCM registration token, or the UnifiedPush endpoint URL */
+            target: string;
+        };
         WifiGroup: {
             /**
              * Format: uri
@@ -4605,6 +5711,16 @@ export interface components {
             softwareGroupId?: string;
             start: string;
         };
+        WireGuard: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/WireGuard.json
+             */
+            readonly $schema?: string;
+            configured: boolean;
+            updatedAt?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -4614,6 +5730,130 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "device-latest-app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentsPackage"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-download-app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-appsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppsResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-app-icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": string;
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "device-bundle": {
         parameters: {
             query?: never;
@@ -4709,6 +5949,72 @@ export interface operations {
             };
         };
     };
+    "device-child-avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-child-credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-child-credentialRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "device-commands": {
         parameters: {
             query?: never;
@@ -4759,6 +6065,139 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-custom-game-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-custom-game-sessionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventsResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-get-game-state": {
+        parameters: {
+            query: {
+                childId: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesSavedState"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-put-game-state": {
+        parameters: {
+            query: {
+                childId: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GamesSavedState"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-custom-game": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-tar": unknown;
+                };
             };
             /** @description Error */
             default: {
@@ -4837,6 +6276,39 @@ export interface operations {
             };
         };
     };
+    "device-ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-ledgerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventsResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "device-get-list": {
         parameters: {
             query?: never;
@@ -4856,6 +6328,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-live-frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-live-stopped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevicesNowReport"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-screenshot": {
+        parameters: {
+            query?: {
+                command?: string;
+            };
+            header?: {
+                "Content-Type"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevicesScreenshot"];
                 };
             };
             /** @description Error */
@@ -4931,6 +6531,95 @@ export interface operations {
             };
         };
     };
+    "device-shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedState"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-temp-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceTemp"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-end-temp-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "device-get-chunk": {
         parameters: {
             query?: {
@@ -4991,6 +6680,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Received"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-set-wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WakeTarget"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-forget-wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -5119,6 +6866,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevicesCatalogApp"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-app-icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
             };
             /** @description Error */
             default: {
@@ -5727,6 +7536,36 @@ export interface operations {
             };
         };
     };
+    "reset-custom-game-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                child: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "get-children": {
         parameters: {
             query?: never;
@@ -5812,6 +7651,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DeleteResult"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-child-avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-child-avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-child-avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -6062,6 +7996,70 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-child-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildTime"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "change-child-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeChange"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -6379,6 +8377,163 @@ export interface operations {
             };
         };
     };
+    "list-custom-games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesGame"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "upload-custom-game": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesVersion"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-custom-game-sessions": {
+        parameters: {
+            query?: {
+                childId?: string;
+                gameId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesSession"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-custom-game-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "custom-game-replay-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayLink"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "list-devices": {
         parameters: {
             query?: {
@@ -6540,6 +8695,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeleteResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-device-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevicesInstalledApp"][] | null;
                 };
             };
             /** @description Error */
@@ -6717,6 +8903,72 @@ export interface operations {
             };
         };
     };
+    "get-live-frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "live-input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "get-location-history": {
         parameters: {
             query?: {
@@ -6868,6 +9120,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PolicyLinks"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-screenshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevicesScreenshot"][] | null;
                 };
             };
             /** @description Error */
@@ -7036,6 +9319,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntityUse"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-device-wireguard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WireGuard"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-device-wireguard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Set-device-wireguardRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WireGuard"];
                 };
             };
             /** @description Error */
@@ -7634,6 +9983,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnrollmentTicket"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "download-preconfigured-app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollmentRequest"];
+            };
+        };
+        responses: {
+            /** @description The APK */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.android.package-archive": unknown;
                 };
             };
             /** @description Error */
@@ -11097,6 +13481,69 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EntityUse"][] | null;
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-screenshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-screenshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

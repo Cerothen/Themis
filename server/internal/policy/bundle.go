@@ -19,6 +19,31 @@ type Bundle struct {
 	Device      BundleDevice  `json:"device"`
 	NoChild     BundleChild   `json:"noChild"` // applies while nobody is signed in
 	Children    []BundleChild `json:"children"`
+	CustomGames []CustomGame  `json:"customGames"` // packages the children on this device can play
+}
+
+// CustomGame is an uploaded game package the device keeps a copy of.
+type CustomGame struct {
+	Key             string   `json:"key"` // custom:<id>, as in earning mixes and free-time lists
+	ID              string   `json:"id"`
+	Version         string   `json:"version"`
+	PackageHash     string   `json:"packageHash"`
+	Name            string   `json:"name"`
+	SupportedGrades []string `json:"supportedGrades"`
+	TTSPolicy       string   `json:"ttsPolicy"`
+	ViewportPolicy  string   `json:"viewportPolicy"`
+	SpecVersion     string   `json:"specVersion"`
+	Orientation     string   `json:"orientation"`
+	SeedMode        string   `json:"seedMode"`
+	Locales         []string `json:"locales"`
+	ShowSkip        bool     `json:"showSkip"`
+	ShowMute        bool     `json:"showMute"`
+	ShowPause       bool     `json:"showPause"`
+	RequiresAudio   bool     `json:"requiresAudio"`
+	Arcade          bool     `json:"arcade"` // no learning goal: earns only with arcadeToLearning
+	MinSeconds      int      `json:"minSeconds"`
+	// Settings are the game's own settings with their defaults filled in.
+	Settings map[string]any `json:"settings"`
 }
 
 // BundleDevice holds device-level values.
@@ -30,6 +55,13 @@ type BundleDevice struct {
 	DefaultChildID  string  `json:"defaultChildId,omitempty"`
 	OverridePinHash string  `json:"overridePinHash,omitempty"`
 	Lockout         Lockout `json:"lockout"`
+	// Retention is how many days each kind of collected data is kept (0 = until deleted);
+	// the device shows it to the child.
+	Retention map[string]int `json:"retention"`
+	// WireGuard is the device's tunnel configuration (wg-quick text), when one is set.
+	WireGuard string `json:"wireguard,omitempty"`
+	// AllowUntrustedCerts lets the device accept any TLS certificate; signed responses are still checked.
+	AllowUntrustedCerts bool `json:"allowUntrustedCerts,omitempty"`
 }
 
 // Lockout is the anti-lockout configuration (server settings).
@@ -43,6 +75,20 @@ type Lockout struct {
 type Credential struct {
 	Kind string `json:"kind"` // none, pin, password, symbol, pattern
 	Hash string `json:"hash,omitempty"`
+}
+
+// Accessibility is how games and screens are drawn for a child.
+type Accessibility struct {
+	ReducedMotion  bool `json:"reducedMotion,omitempty"`
+	ColorblindMode bool `json:"colorblindMode,omitempty"`
+	HighContrast   bool `json:"highContrast,omitempty"`
+}
+
+// Look is how a child is shown on the device.
+type Look struct {
+	Color        string
+	AvatarSymbol string
+	AvatarHash   string // sha256 of the uploaded picture; empty without one
 }
 
 // Chore is a chore the child can tick on the device.
@@ -68,10 +114,19 @@ type BundleChild struct {
 	Wifi       []WifiDecision              `json:"wifi"`
 	Places     []PlaceRule                 `json:"places"`
 	Segments   []Segment                   `json:"segments"`
-	Earnings   map[string]EarningProfile   `json:"earnings"`
-	Arcade     []ArcadeGame                `json:"arcade"`
-	Chores     []Chore                     `json:"chores"`
-	NotApplied int                         `json:"notApplied"` // details: POST /api/v1/preview
+	// Week is a plain week without holidays or temporary windows. A device that
+	// has been offline longer than Segments reach repeats it by weekday.
+	Week       []Segment                 `json:"week"`
+	Earnings   map[string]EarningProfile `json:"earnings"`
+	Arcade     []ArcadeGame              `json:"arcade"`
+	Chores     []Chore                   `json:"chores"`
+	NotApplied int                       `json:"notApplied"` // details: POST /api/v1/preview
+	// WindowGroups holds the packages of every software group a segment names.
+	WindowGroups  map[string][]string `json:"windowGroups"`
+	Color         string              `json:"color,omitempty"`
+	AvatarSymbol  string              `json:"avatarSymbol,omitempty"`
+	Avatar        string              `json:"avatar,omitempty"` // sha256 of the picture; fetch with GET /children/{id}/avatar
+	Accessibility Accessibility       `json:"accessibility"`
 }
 
 // BundleChildInput is one child allowed on the device.
@@ -80,6 +135,8 @@ type BundleChildInput struct {
 	Credential *Credential
 	Chores     []Chore
 	Temp       []TempWindow
+	Look       Look
+	Access     Accessibility
 }
 
 // BundleInput is what BuildBundle needs besides the registries.
@@ -92,14 +149,21 @@ type BundleInput struct {
 	OverridePinHash string
 	Lockout         Lockout
 	Caps            DeviceCaps
+	Retention       map[string]int
+	WireGuard       string
+	AllowUntrusted  bool
+	CustomGames     []CustomGame // every uploaded package; only the ones in use are sent
 }
 
 // BuildBundle resolves every allowed child, and nobody, on the device.
 func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (Bundle, error) {
 	b := Bundle{Version: BundleVersion, Revision: bi.Revision, GeneratedAt: bi.Base.Now.UTC(),
 		Device: BundleDevice{ID: bi.Base.Device.ID, OS: bi.Base.Device.OS, Timezone: bi.Base.Device.Timezone, LoginMode: bi.LoginMode,
-			DefaultChildID: bi.DefaultChildID, OverridePinHash: bi.OverridePinHash, Lockout: bi.Lockout},
-		Children: []BundleChild{}}
+			DefaultChildID: bi.DefaultChildID, OverridePinHash: bi.OverridePinHash, Lockout: bi.Lockout, Retention: bi.Retention, WireGuard: bi.WireGuard, AllowUntrustedCerts: bi.AllowUntrusted},
+		Children: []BundleChild{}, CustomGames: []CustomGame{}}
+	if b.Device.Retention == nil {
+		b.Device.Retention = map[string]int{}
+	}
 	one := func(in Input) (BundleChild, error) {
 		e, err := Resolve(spec, in)
 		if err != nil {
@@ -107,7 +171,23 @@ func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (B
 		}
 		c := BundleChild{Settings: map[string]any{}, Software: nz(e.Software), Domains: nz(e.Domains), Phones: nz(e.Phones),
 			Hardware: e.Hardware, Wifi: nz(e.Wifi), Places: nz(e.Places), Segments: nz(e.Segments), Earnings: e.Earnings,
-			Arcade: nz(e.Arcade), Chores: []Chore{}, NotApplied: len(NotAppliedFor(e, spec, m, bi.Caps))}
+			Arcade: nz(e.Arcade), Chores: []Chore{}, NotApplied: len(NotAppliedFor(e, spec, m, bi.Caps)), WindowGroups: map[string][]string{}}
+		for _, s := range e.Segments {
+			if g, ok := in.Library.Software[s.SoftwareGroup]; ok && s.SoftwareGroup != "" && g.OS == in.Device.OS {
+				c.WindowGroups[g.ID] = nz(g.Packages)
+			}
+		}
+		plain := in
+		plain.Temp, plain.Days = nil, 7
+		plain.Library.Holidays = nil
+		pe, err := Resolve(spec, plain)
+		if err != nil {
+			return BundleChild{}, err
+		}
+		c.Week = nz(pe.Segments)
+		for i := range c.Week {
+			c.Week[i].Source = nil // the same schedules as in Segments
+		}
 		for k, v := range e.Settings {
 			c.Settings[k] = v.Value
 		}
@@ -129,10 +209,27 @@ func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (B
 			return Bundle{}, err
 		}
 		c.ID, c.Name, c.Grade, c.Credential = child.ID, child.Name, child.Grade, ci.Credential
+		c.Color, c.AvatarSymbol, c.Avatar, c.Accessibility = ci.Look.Color, ci.Look.AvatarSymbol, ci.Look.AvatarHash, ci.Access
 		if ci.Chores != nil {
 			c.Chores = ci.Chores
 		}
 		b.Children = append(b.Children, c)
+	}
+	used := map[string]bool{}
+	for _, c := range b.Children {
+		for _, a := range c.Arcade {
+			used[a.Key] = true
+		}
+		for _, e := range c.Earnings {
+			for _, g := range e.Games {
+				used[g.Key] = true
+			}
+		}
+	}
+	for _, g := range bi.CustomGames {
+		if used[g.Key] {
+			b.CustomGames = append(b.CustomGames, g)
+		}
 	}
 	return b, nil
 }

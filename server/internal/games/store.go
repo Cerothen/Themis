@@ -13,8 +13,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Cerothen/themis/server/internal/ids"
 )
 
 // Limits on a package.
@@ -279,11 +282,42 @@ func (s *Store) Add(ctx context.Context, b []byte, guardianID string) (*Version,
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.ID, m.Version, hash, len(b), unpacked, len(files), string(mj), now(), by); err != nil {
 		return nil, err
 	}
+	// The learning pages list it like any other game.
+	lo, hi := gradeRange(m.SupportedGrades)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO game (id, name, type, key, category, grade_min, grade_max, custom_game_id) VALUES (?, ?, 'custom', ?, 'custom', ?, ?, ?)
+		ON CONFLICT (key) DO UPDATE SET grade_min = excluded.grade_min, grade_max = excluded.grade_max`,
+		ids.New(), m.Name, KeyPrefix+m.ID, lo, hi, m.ID); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	s.changed(ctx)
 	return s.Version(ctx, m.ID, m.Version)
+}
+
+// gradeRange turns a manifest's grades (JK, SK, G1..G8) into numbers (-1..8).
+func gradeRange(grades []string) (int, int) {
+	lo, hi := 8, -1
+	for _, g := range grades {
+		n := -1
+		switch g {
+		case "JK":
+		case "SK":
+			n = 0
+		default:
+			v, err := strconv.Atoi(strings.TrimPrefix(g, "G"))
+			if err != nil {
+				continue
+			}
+			n = v
+		}
+		lo, hi = min(lo, n), max(hi, n)
+	}
+	if lo > hi {
+		return -1, 8
+	}
+	return lo, hi
 }
 
 func writeFile(p string, b []byte) error {

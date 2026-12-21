@@ -134,3 +134,14 @@ func (s *Service) PruneScreenshots(ctx context.Context, dataDir string, maxBytes
 	}
 	return len(over), rows.Err()
 }
+
+// DeleteScreenshot removes one screenshot and its file.
+func (s *Service) DeleteScreenshot(ctx context.Context, dataDir, id string) error {
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM screenshot WHERE id = ?`, id); err != nil {
+		return err
+	}
+	if err := os.Remove(shotPath(dataDir, id)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}

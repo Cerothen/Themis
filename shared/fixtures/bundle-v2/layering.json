@@ -15,7 +15,8 @@
         "expireDays": 90,
         "wipeOnExpiry": false,
         "ntpServer": "time.android.com"
-      }
+      },
+      "retention": {}
     },
     "noChild": {
       "settings": {
@@ -239,10 +240,112 @@
           }
         }
       ],
+      "week": [
+        {
+          "start": "2026-12-21T00:00:00-05:00",
+          "end": "2026-12-21T07:00:00-05:00",
+          "mode": "no_access",
+          "lockStatusBar": true,
+          "windowRef": "night/0/2026-12-20"
+        },
+        {
+          "start": "2026-12-21T07:00:00-05:00",
+          "end": "2026-12-21T21:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-21"
+        },
+        {
+          "start": "2026-12-21T21:00:00-05:00",
+          "end": "2026-12-22T07:00:00-05:00",
+          "mode": "no_access",
+          "lockStatusBar": true,
+          "windowRef": "night/0/2026-12-21"
+        },
+        {
+          "start": "2026-12-22T07:00:00-05:00",
+          "end": "2026-12-22T21:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-22"
+        },
+        {
+          "start": "2026-12-22T21:00:00-05:00",
+          "end": "2026-12-23T07:00:00-05:00",
+          "mode": "no_access",
+          "lockStatusBar": true,
+          "windowRef": "night/0/2026-12-22"
+        },
+        {
+          "start": "2026-12-23T07:00:00-05:00",
+          "end": "2026-12-23T21:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-23"
+        },
+        {
+          "start": "2026-12-23T21:00:00-05:00",
+          "end": "2026-12-24T07:00:00-05:00",
+          "mode": "no_access",
+          "lockStatusBar": true,
+          "windowRef": "night/0/2026-12-23"
+        },
+        {
+          "start": "2026-12-24T07:00:00-05:00",
+          "end": "2026-12-24T21:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-24"
+        },
+        {
+          "start": "2026-12-24T21:00:00-05:00",
+          "end": "2026-12-25T07:00:00-05:00",
+          "mode": "no_access",
+          "lockStatusBar": true,
+          "windowRef": "night/0/2026-12-24"
+        },
+        {
+          "start": "2026-12-25T07:00:00-05:00",
+          "end": "2026-12-25T21:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-25"
+        },
+        {
+          "start": "2026-12-25T21:00:00-05:00",
+          "end": "2026-12-26T07:00:00-05:00",
+          "mode": "no_access",
+          "lockStatusBar": true,
+          "windowRef": "night/0/2026-12-25"
+        },
+        {
+          "start": "2026-12-26T07:00:00-05:00",
+          "end": "2026-12-26T21:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-26"
+        },
+        {
+          "start": "2026-12-26T21:00:00-05:00",
+          "end": "2026-12-27T07:00:00-05:00",
+          "mode": "no_access",
+          "lockStatusBar": true,
+          "windowRef": "night/0/2026-12-26"
+        },
+        {
+          "start": "2026-12-27T07:00:00-05:00",
+          "end": "2026-12-27T21:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-27"
+        },
+        {
+          "start": "2026-12-27T21:00:00-05:00",
+          "end": "2026-12-28T00:00:00-05:00",
+          "mode": "no_access",
+          "lockStatusBar": true,
+          "windowRef": "night/0/2026-12-27"
+        }
+      ],
       "earnings": {},
       "arcade": [],
       "chores": [],
-      "notApplied": 0
+      "notApplied": 0,
+      "windowGroups": {},
+      "accessibility": {}
     },
     "children": [
       {
@@ -733,6 +836,225 @@
             }
           }
         ],
+        "week": [
+          {
+            "start": "2026-12-21T00:00:00-05:00",
+            "end": "2026-12-21T07:00:00-05:00",
+            "mode": "no_access",
+            "lockStatusBar": true,
+            "windowRef": "night/0/2026-12-20"
+          },
+          {
+            "start": "2026-12-21T07:00:00-05:00",
+            "end": "2026-12-21T08:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-21"
+          },
+          {
+            "start": "2026-12-21T08:00:00-05:00",
+            "end": "2026-12-21T16:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 60,
+            "earningAllowed": true,
+            "earningId": "math",
+            "allowBank": true,
+            "windowRef": "high/0/2026-12-21"
+          },
+          {
+            "start": "2026-12-21T16:00:00-05:00",
+            "end": "2026-12-21T21:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 90,
+            "windowRef": "low/0/2026-12-21"
+          },
+          {
+            "start": "2026-12-21T21:00:00-05:00",
+            "end": "2026-12-22T07:00:00-05:00",
+            "mode": "no_access",
+            "lockStatusBar": true,
+            "windowRef": "night/0/2026-12-21"
+          },
+          {
+            "start": "2026-12-22T07:00:00-05:00",
+            "end": "2026-12-22T08:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-22"
+          },
+          {
+            "start": "2026-12-22T08:00:00-05:00",
+            "end": "2026-12-22T16:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 60,
+            "earningAllowed": true,
+            "earningId": "math",
+            "allowBank": true,
+            "windowRef": "high/0/2026-12-22"
+          },
+          {
+            "start": "2026-12-22T16:00:00-05:00",
+            "end": "2026-12-22T21:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 90,
+            "windowRef": "low/0/2026-12-22"
+          },
+          {
+            "start": "2026-12-22T21:00:00-05:00",
+            "end": "2026-12-23T07:00:00-05:00",
+            "mode": "no_access",
+            "lockStatusBar": true,
+            "windowRef": "night/0/2026-12-22"
+          },
+          {
+            "start": "2026-12-23T07:00:00-05:00",
+            "end": "2026-12-23T08:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-23"
+          },
+          {
+            "start": "2026-12-23T08:00:00-05:00",
+            "end": "2026-12-23T16:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 60,
+            "earningAllowed": true,
+            "earningId": "math",
+            "allowBank": true,
+            "windowRef": "high/0/2026-12-23"
+          },
+          {
+            "start": "2026-12-23T16:00:00-05:00",
+            "end": "2026-12-23T21:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 90,
+            "windowRef": "low/0/2026-12-23"
+          },
+          {
+            "start": "2026-12-23T21:00:00-05:00",
+            "end": "2026-12-24T07:00:00-05:00",
+            "mode": "no_access",
+            "lockStatusBar": true,
+            "windowRef": "night/0/2026-12-23"
+          },
+          {
+            "start": "2026-12-24T07:00:00-05:00",
+            "end": "2026-12-24T08:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-24"
+          },
+          {
+            "start": "2026-12-24T08:00:00-05:00",
+            "end": "2026-12-24T16:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 60,
+            "earningAllowed": true,
+            "earningId": "math",
+            "allowBank": true,
+            "windowRef": "high/0/2026-12-24"
+          },
+          {
+            "start": "2026-12-24T16:00:00-05:00",
+            "end": "2026-12-24T21:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 90,
+            "windowRef": "low/0/2026-12-24"
+          },
+          {
+            "start": "2026-12-24T21:00:00-05:00",
+            "end": "2026-12-25T07:00:00-05:00",
+            "mode": "no_access",
+            "lockStatusBar": true,
+            "windowRef": "night/0/2026-12-24"
+          },
+          {
+            "start": "2026-12-25T07:00:00-05:00",
+            "end": "2026-12-25T08:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-25"
+          },
+          {
+            "start": "2026-12-25T08:00:00-05:00",
+            "end": "2026-12-25T16:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 60,
+            "earningAllowed": true,
+            "earningId": "math",
+            "allowBank": true,
+            "windowRef": "high/0/2026-12-25"
+          },
+          {
+            "start": "2026-12-25T16:00:00-05:00",
+            "end": "2026-12-25T21:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 90,
+            "windowRef": "low/0/2026-12-25"
+          },
+          {
+            "start": "2026-12-25T21:00:00-05:00",
+            "end": "2026-12-26T07:00:00-05:00",
+            "mode": "no_access",
+            "lockStatusBar": true,
+            "windowRef": "night/0/2026-12-25"
+          },
+          {
+            "start": "2026-12-26T07:00:00-05:00",
+            "end": "2026-12-26T08:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-26"
+          },
+          {
+            "start": "2026-12-26T08:00:00-05:00",
+            "end": "2026-12-26T16:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 60,
+            "earningAllowed": true,
+            "earningId": "math",
+            "allowBank": true,
+            "windowRef": "high/0/2026-12-26"
+          },
+          {
+            "start": "2026-12-26T16:00:00-05:00",
+            "end": "2026-12-26T21:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 90,
+            "windowRef": "low/0/2026-12-26"
+          },
+          {
+            "start": "2026-12-26T21:00:00-05:00",
+            "end": "2026-12-27T07:00:00-05:00",
+            "mode": "no_access",
+            "lockStatusBar": true,
+            "windowRef": "night/0/2026-12-26"
+          },
+          {
+            "start": "2026-12-27T07:00:00-05:00",
+            "end": "2026-12-27T08:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-27"
+          },
+          {
+            "start": "2026-12-27T08:00:00-05:00",
+            "end": "2026-12-27T16:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 60,
+            "earningAllowed": true,
+            "earningId": "math",
+            "allowBank": true,
+            "windowRef": "high/0/2026-12-27"
+          },
+          {
+            "start": "2026-12-27T16:00:00-05:00",
+            "end": "2026-12-27T21:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 90,
+            "windowRef": "low/0/2026-12-27"
+          },
+          {
+            "start": "2026-12-27T21:00:00-05:00",
+            "end": "2026-12-28T00:00:00-05:00",
+            "mode": "no_access",
+            "lockStatusBar": true,
+            "windowRef": "night/0/2026-12-27"
+          }
+        ],
         "earnings": {
           "math": {
             "id": "math",
@@ -768,9 +1090,12 @@
             "days": 127
           }
         ],
-        "notApplied": 0
+        "notApplied": 0,
+        "windowGroups": {},
+        "accessibility": {}
       }
-    ]
+    ],
+    "customGames": []
   },
   "expect": [
     {

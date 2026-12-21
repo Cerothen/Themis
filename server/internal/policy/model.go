@@ -86,9 +86,11 @@ type PhoneGroup struct {
 
 // Place is a circle for arrival and departure alerts.
 type Place struct {
-	ID, Name string
-	Lat, Lon float64
-	RadiusM  int
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`
+	Lat     float64 `json:"lat"`
+	Lon     float64 `json:"lon"`
+	RadiusM int     `json:"radiusM"`
 }
 
 // Window is one stored schedule window.

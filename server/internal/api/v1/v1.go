@@ -24,11 +24,14 @@ import (
 	"github.com/Cerothen/themis/server/internal/config"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/entity"
+	"github.com/Cerothen/themis/server/internal/games"
 	"github.com/Cerothen/themis/server/internal/hub"
 	"github.com/Cerothen/themis/server/internal/ids"
+	"github.com/Cerothen/themis/server/internal/live"
 	"github.com/Cerothen/themis/server/internal/notify"
 	"github.com/Cerothen/themis/server/internal/policyspec"
 	"github.com/Cerothen/themis/server/internal/seal"
+	"github.com/Cerothen/themis/server/internal/wake"
 )
 
 // Prefix is where the admin API lives.
@@ -47,6 +50,9 @@ type Deps struct {
 	Devices *devices.Service
 	Notify  *notify.Service
 	Agents  *agents.Store
+	Games   *games.Store
+	Wake    *wake.Service
+	Live    *live.Frames
 	Now     func() time.Time
 	env     *crud.Env
 }
@@ -57,6 +63,9 @@ func Register(api huma.API, d *Deps) {
 		d.Now = time.Now
 	}
 	d.env = &crud.Env{DB: d.DB, Now: d.Now, Audit: d.Audit, Changed: d.Changed}
+	if d.Live == nil {
+		d.Live = &live.Frames{}
+	}
 	registerEntities(api, d)
 	registerAuth(api, d)
 	registerLinks(api, d)
@@ -69,6 +78,10 @@ func Register(api huma.API, d *Deps) {
 	registerRequests(api, d)
 	registerFiles(api, d)
 	registerPlaces(api, d)
+	registerChildTime(api, d)
+	registerAvatars(api, d)
+	registerMedia(api, d)
+	registerCustomGames(api, d)
 }
 
 // Audit writes an activity log row for the signed-in user.
