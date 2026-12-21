@@ -39,26 +39,26 @@ object Updater {
         val latest = app.client.latestApp() ?: return Outcome.UpToDate("The server has no app release")
         val own = PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
         when {
-            latest.`package` != ctx.packageName -> return Outcome.Refused("The server's release is a different app (${latest.`package`})")
-            latest.versionCode <= own -> return Outcome.UpToDate("Already on ${latest.versionName} or newer")
-            latest.minSdk > Build.VERSION.SDK_INT -> return Outcome.Refused("${latest.versionName} needs a newer Android version")
+            latest.packageName != ctx.packageName -> return Outcome.Refused("The server's release is a different app (${latest.packageName})")
+            latest.versionCode <= own -> return Outcome.UpToDate("Already on ${latest.version} or newer")
+            latest.minSdk > Build.VERSION.SDK_INT -> return Outcome.Refused("${latest.version} needs a newer Android version")
         }
         val silent = app.enforcer.isDeviceOwner
         if (!silent && !force && app.store.offeredVersion >= latest.versionCode) {
-            return Outcome.UpToDate("${latest.versionName} was already offered")
+            return Outcome.UpToDate("${latest.version} was already offered")
         }
         val apk = File(ctx.cacheDir, "update.apk")
         try {
             app.client.downloadApp(apk)
             val sum = withContext(Dispatchers.IO) { sha256(apk) }
             if (!sum.equals(latest.sha256, ignoreCase = true)) return Outcome.Refused("Download was corrupted; will retry")
-            withContext(Dispatchers.IO) { install(ctx, apk) }
+            withContext(Dispatchers.IO) { if (silent) app.enforcer.device.installing { install(ctx, apk) } else install(ctx, apk) }
         } finally {
             apk.delete()
         }
         app.store.offeredVersion = latest.versionCode
         return Outcome.Started(
-            if (silent) "Installing ${latest.versionName}" else "Asked the child to install ${latest.versionName}",
+            if (silent) "Installing ${latest.version}" else "Asked the child to install ${latest.version}",
         )
     }
 
@@ -109,8 +109,8 @@ object Updater {
             val tap = PendingIntent.getActivity(ctx, 0, confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(ctx, AgentApp.CH_SETUP)
                 .setSmallIcon(R.drawable.ic_shield)
-                .setContentTitle("An update is ready")
-                .setContentText("Tap to install the new version of this app.")
+                .setContentTitle(ctx.getString(R.string.update_ready))
+                .setContentText(ctx.getString(R.string.update_tap))
                 .setContentIntent(tap)
                 .setAutoCancel(true)
                 .build()

@@ -102,6 +102,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	}
 	h.Waker = a.wake
 
+	tlsFingerprint := ""
 	switch cfg.Listen.TLS {
 	case config.TLSSelfSigned:
 		ss, err := tlsutil.EnsureSelfSigned(filepath.Join(cfg.DataDir, "tls"), selfSignedHosts(cfg))
@@ -109,6 +110,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 			return fail(fmt.Errorf("self-signed TLS: %w", err))
 		}
 		a.tls = &tls.Config{Certificates: []tls.Certificate{ss.Certificate}, MinVersion: tls.VersionTLS12}
+		tlsFingerprint = ss.CAFingerprint
 		slog.Info("self-signed TLS ready", "caFingerprint", ss.CAFingerprint)
 	case config.TLSFiles:
 		cert, err := tls.LoadX509KeyPair(cfg.Listen.CertFile, cfg.Listen.KeyFile)
@@ -135,7 +137,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 		return fail(err)
 	}
 	a.Deps = &v1.Deps{DB: d, Cfg: cfg, Spec: spec, Matrix: capabilities.Get(), Sealer: sealer, Auth: a.Auth, CA: authority, Hub: h, Devices: devSvc, Notify: a.notify,
-		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, Now: time.Now}
+		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, TLSFingerprint: tlsFingerprint, Now: time.Now}
 	gameStore.Changed = func(ctx context.Context) { a.Deps.Changed(ctx, "game", "") }
 	a.Handler = Router(a.Deps)
 	return a, nil

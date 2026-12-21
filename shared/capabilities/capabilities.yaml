@@ -493,29 +493,6 @@ features:
       support: full
       notes: Applications folders scan
 
-  - id: apps.install_remote
-    category: apps
-    name: Install an app remotely
-    android:
-      mechanisms:
-        - tier: notify
-          minSdk: 26
-          api: PackageInstaller session (REQUEST_INSTALL_PACKAGES)
-          notes: Child must tap Install.
-        - tier: device_owner
-          minSdk: 26
-          api: PackageInstaller session
-          notes: Silent.
-    ios:
-      support: none
-      notes: Supervised MDM only.
-    windows:
-      support: partial
-      notes: winget run by the service
-    macos:
-      support: partial
-      notes: Signed .pkg or Homebrew run by the daemon
-
   - id: apps.uninstall_remote
     category: apps
     name: Uninstall an app remotely
@@ -1069,7 +1046,7 @@ features:
         - tier: device_owner
           minSdk: 28
           api: "UserManager.DISALLOW_UNMUTE_MICROPHONE"
-          notes: "Stops the child unmuting it; apps can still be denied the permission by the agent"
+          notes: "The system mutes it. Lifted while a call is active, so emergency calls always work"
     ios:
       support: none
     windows:
@@ -1113,9 +1090,9 @@ features:
     android:
       mechanisms:
         - tier: device_owner
-          minSdk: 34
+          minSdk: 35
           api: "UserManager.DISALLOW_NEAR_FIELD_COMMUNICATION_RADIO"
-          notes: "Android 14 and later only"
+          notes: "Android 15 and later only"
     ios:
       support: none
     windows:
@@ -1206,7 +1183,7 @@ features:
       mechanisms:
         - tier: device_owner
           minSdk: 26
-          api: "Play Store link shared to the agent, approval opens one install window"
+          api: "UserManager.DISALLOW_INSTALL_APPS while the screen is on; an approved Play Store link lifts it for one install window"
     ios:
       support: none
     windows:

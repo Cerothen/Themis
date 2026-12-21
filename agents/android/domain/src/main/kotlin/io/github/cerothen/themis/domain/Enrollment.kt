@@ -18,6 +18,10 @@ data class EnrollmentTicket(
     val token: String,
     /** SHA-256 of the server's certificate authority; every answer is checked against it. */
     @SerialName("ca") val caFingerprint: String = "",
+    /** SHA-256 of the server's own TLS authority, when its certificate isn't publicly trusted. */
+    @SerialName("tls") val tlsFingerprint: String = "",
+    /** Accept any TLS certificate; answers are still checked against [caFingerprint]. */
+    @SerialName("anyCert") val anyCertificate: Boolean = false,
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }

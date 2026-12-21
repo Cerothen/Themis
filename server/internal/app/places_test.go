@@ -60,7 +60,7 @@ func phase11(t *testing.T, a *App, c, dc *client, base, child, devID string) {
 	var res obj
 	now := time.Now().UTC().Format(time.RFC3339)
 	dc.do("POST", "/api/device/v1/events", obj{"events": []obj{
-		{"type": "location", "at": now, "lat": 43.6, "lon": -79.4},
+		{"type": "location", "history": true, "at": now, "lat": 43.6, "lon": -79.4},
 		{"type": "place", "childId": child, "placeId": place, "transition": "arrive", "at": now},
 		{"type": "server_untrusted"},
 		{"type": "time_request", "childId": child, "minutes": 15},

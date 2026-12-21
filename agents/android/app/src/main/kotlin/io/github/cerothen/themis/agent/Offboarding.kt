@@ -31,7 +31,7 @@ object Offboarding {
     fun unlockScreen(ctx: Context): String {
         ctx.startActivity(Intent(ctx, UnlockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         val km = ctx.getSystemService(KeyguardManager::class.java)
-        return if (km.isKeyguardSecure) "Screen is on. The tablet has a PIN or password, so someone still has to enter it."
+        return if (km.isKeyguardSecure) "Screen is on. The device has a PIN or password, so someone still has to enter it."
         else "Screen is on and unlocked."
     }
 
@@ -48,7 +48,10 @@ object Offboarding {
     fun offboard(ctx: Context) {
         val app = AgentApp.from(ctx)
         runCatching { app.enforcer.releaseDeviceOwner() }.onFailure { Log.w(TAG, "release", it) }
+        runCatching { NetworkControl.stop(ctx) }
         app.store.clear()
+        DeviceKey.reset()
+        app.client.reconfigure()
         ctx.getSystemService(NotificationManager::class.java).cancelAll()
         if (canRemoveSilently(ctx) && removeOverAdb(ctx)) return
         // Fallback: Android asks whoever holds the tablet to confirm.
@@ -60,7 +63,7 @@ object Offboarding {
         ctx.stopService(Intent(ctx, AgentService::class.java))
     }
 
-    /** Turns on wireless debugging, connects to this tablet's own adb daemon and uninstalls. */
+    /** Turns on wireless debugging, connects to this device's own adb daemon and uninstalls. */
     private fun removeOverAdb(ctx: Context): Boolean = try {
         Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 1)
         LocalAdb(ctx).use { adb ->
@@ -100,8 +103,8 @@ object Offboarding {
         val tap = PendingIntent.getActivity(ctx, 0, confirm, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, AgentApp.CH_SETUP)
             .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle("This tablet is no longer managed")
-            .setContentText("Tap to finish removing the management app.")
+            .setContentTitle(ctx.getString(R.string.released))
+            .setContentText(ctx.getString(R.string.released_tap))
             .setContentIntent(tap)
             .setOngoing(true)
             .build()

@@ -25,6 +25,7 @@
     { "id": "location_fine", "label": "Allow location (Find my tablet)", "command": "pm grant {{package}} android.permission.ACCESS_FINE_LOCATION", "required": false },
     { "id": "location_coarse", "label": "Allow approximate location", "command": "pm grant {{package}} android.permission.ACCESS_COARSE_LOCATION", "required": false },
     { "id": "location_background", "label": "Allow location in the background (Android 10+)", "command": "pm grant {{package}} android.permission.ACCESS_BACKGROUND_LOCATION", "required": false },
+    { "id": "files", "label": "Allow access to all files, for the file browser (Android 11+)", "command": "appops set {{package}} MANAGE_EXTERNAL_STORAGE allow", "required": false },
     { "id": "call_log", "label": "Allow reading the call log (phones and tablets with a SIM)", "command": "pm grant {{package}} android.permission.READ_CALL_LOG", "required": false },
     { "id": "phone_state", "label": "Allow reading the phone state", "command": "pm grant {{package}} android.permission.READ_PHONE_STATE", "required": false },
     { "id": "phone_number", "label": "Allow reading the SIM's phone number", "command": "pm grant {{package}} android.permission.READ_PHONE_NUMBERS", "required": false },

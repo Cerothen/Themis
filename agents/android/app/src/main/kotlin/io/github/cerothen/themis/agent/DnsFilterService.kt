@@ -9,7 +9,9 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import io.github.cerothen.themis.domain.DnsMessage
 import io.github.cerothen.themis.domain.DnsPacket
+import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.DomainFilter
+import io.github.cerothen.themis.domain.SafeSearch
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.DatagramPacket
@@ -29,7 +31,7 @@ class DnsFilterService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     private var reader: Thread? = null
     private val pool = Executors.newFixedThreadPool(4)
-    private var cached: Triple<Long, String?, DomainFilter>? = null
+    @Volatile private var cached: Triple<ChildRules, Int, DomainFilter>? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -38,7 +40,7 @@ class DnsFilterService : VpnService() {
             return START_NOT_STICKY
         }
         // Android's always-on starts this service with no action: bring up whichever VPN is wanted.
-        if (intent?.action != ACTION_START && NetworkControl.mode(AgentApp.from(this).store.rules?.network) != NetworkControl.Mode.DNS) {
+        if (intent?.action != ACTION_START && NetworkControl.modeNow(this) != NetworkControl.Mode.DNS) {
             Thread { NetworkControl.reapply(applicationContext) }.start()
             if (tun == null) stopSelf()
             return START_NOT_STICKY
@@ -101,11 +103,15 @@ class DnsFilterService : VpnService() {
     private fun answer(query: ByteArray, owner: String?): ByteArray? {
         val q = DnsMessage.question(query) ?: return forward(query)
         val app = AgentApp.from(this)
-        val policy = app.enforcer.policy()
-        val child = policy?.child
-        val blocked = policy != null && !policy.paused && filter(policy.bundle, child).blocks(q.name)
-        app.dnsLog.record(LocalDate.now().toString(), child?.id, q.name, blocked, owner)
-        return if (blocked) DnsMessage.blockedReply(query, q) else forward(query)
+        val rules = app.enforcer.rulesNow()?.takeUnless { app.enforcer.pausedNow() }
+        val name = q.name.lowercase().trimEnd('.')
+        val blocked = rules != null && filter(rules).blocks(name)
+        app.dnsLog.record(LocalDate.now().toString(), app.enforcer.childId(), name, blocked, owner)
+        if (blocked) return DnsMessage.blockedReply(query, q)
+        val safe = rules?.let { SafeSearch.target(name, it.flag("web.safe_search"), it.text("web.youtube", "off")) } ?: return forward(query)
+        // The safe name's addresses under the name that was asked for; no answer beats the unfiltered one.
+        val answer = forward(DnsMessage.queryFor(query, q, safe)) ?: return null
+        return DnsMessage.reply(query, q, DnsMessage.addresses(answer, q.type))
     }
 
     /**
@@ -129,10 +135,11 @@ class DnsFilterService : VpnService() {
 
     private val owners = java.util.concurrent.ConcurrentHashMap<Int, String>()
 
-    private fun filter(bundle: io.github.cerothen.themis.domain.RulesBundle, child: io.github.cerothen.themis.domain.ChildRules?): DomainFilter {
+    private fun filter(rules: ChildRules): DomainFilter {
         val c = cached
-        if (c != null && c.first == bundle.revision && c.second == child?.id) return c.third
-        return DomainFilter.forChild(bundle, child).also { cached = Triple(bundle.revision, child?.id, it) }
+        val lists = listsVersion
+        if (c != null && c.first === rules && c.second == lists) return c.third
+        return DomainFilter.of(rules) { DomainLists.load(this, it) }.also { cached = Triple(rules, lists, it) }
     }
 
     /** Sends the query to the underlying network's DNS servers (this app bypasses the VPN). */
@@ -165,6 +172,9 @@ class DnsFilterService : VpnService() {
         const val CLIENT_V4 = "10.111.222.2"
         const val FILTER_V6 = "fd00:7e:5::1"
         const val CLIENT_V6 = "fd00:7e:5::2"
+
+        /** Goes up when a downloaded domain list arrives, so the filter is rebuilt. */
+        @Volatile var listsVersion = 0
 
         @Volatile var running = false
             private set

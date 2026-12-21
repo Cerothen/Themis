@@ -49,6 +49,10 @@ object GameNames {
     )
 
     fun of(type: String) = names[type] ?: type
+
+    /** A game's name by its key, also for custom games. */
+    fun title(app: AgentApp, key: String): String =
+        app.store.rules?.customGames?.firstOrNull { it.key == key || "custom:" + it.gameId == key }?.name ?: of(key)
 }
 
 /**
@@ -66,7 +70,7 @@ class GameLabActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
-                    var grade by remember { mutableStateOf(app.enforcer.policy()?.child?.earning?.grade ?: "3") }
+                    var grade by remember { mutableStateOf(app.enforcer.policy()?.child?.grade?.ifEmpty { null } ?: "3") }
                     var seed by remember { mutableStateOf("") }
                     fun start(type: String) {
                         val s = seed.trim().takeIf { it.isNotEmpty() }
@@ -105,7 +109,7 @@ class GameLabActivity : ComponentActivity() {
                                 Text("${p.name} ${p.version}  (custom$note)", fontSize = 18.sp,
                                     color = if (ready) androidx.compose.ui.graphics.Color.Unspecified else androidx.compose.ui.graphics.Color.Gray,
                                     modifier = Modifier.fillMaxWidth().clickable {
-                                        if (ready) start(EarningActivity.CUSTOM_PREFIX + p.gameId) else AgentService.checkinNow(this@GameLabActivity)
+                                        if (ready) start(io.github.cerothen.themis.domain.games.CustomPackage.PREFIX + p.gameId) else AgentService.checkinNow(this@GameLabActivity)
                                     }.padding(vertical = 12.dp))
                             }
                         }

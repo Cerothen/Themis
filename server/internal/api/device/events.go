@@ -61,6 +61,7 @@ type Event struct {
 	Lat        *float64 `json:"lat,omitempty" minimum:"-90" maximum:"90"`
 	Lon        *float64 `json:"lon,omitempty" minimum:"-180" maximum:"180"`
 	AccuracyM  *float64 `json:"accuracyM,omitempty" minimum:"0"`
+	History    bool     `json:"history,omitempty" doc:"location: also keep it in the location history (device.location_history)"`
 	PlaceID    string   `json:"placeId,omitempty"`
 	Transition string   `json:"transition,omitempty" enum:",arrive,leave"`
 }
@@ -284,6 +285,9 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 	case "location":
 		if e.Lat == nil || e.Lon == nil {
 			return nil, errInvalid
+		}
+		if !e.History {
+			return nil, nil // only the newest position is kept
 		}
 		_, err := exec(`INSERT INTO location_point (id, device_id, child_id, lat, lon, accuracy_m, at) SELECT ?, ?, ?, ?, ?, ?, ?
 			WHERE NOT EXISTS (SELECT 1 FROM location_point WHERE device_id = ? AND at = ?)`,

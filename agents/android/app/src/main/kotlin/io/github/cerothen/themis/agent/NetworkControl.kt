@@ -13,7 +13,7 @@ import android.util.Log
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
-import io.github.cerothen.themis.domain.NetworkSettings
+import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.WireGuardText
 
 /**
@@ -38,11 +38,19 @@ object NetworkControl {
 
     enum class Mode { NONE, DNS, WIREGUARD }
 
-    fun mode(n: NetworkSettings?): Mode = when {
-        n == null -> Mode.NONE
-        !n.wireguard.isNullOrBlank() -> Mode.WIREGUARD
-        n.dnsFilter -> Mode.DNS
+    /** The VPN the rules ask for. WireGuard needs a tunnel set on the device. */
+    fun mode(rules: ChildRules?, wireguard: String): Mode = when (rules?.text("web.network_mode")) {
+        "dns_filter" -> Mode.DNS
+        "wireguard" -> if (wireguard.isBlank()) Mode.NONE else Mode.WIREGUARD
         else -> Mode.NONE
+    }
+
+    /** The VPN in force for whoever uses the device now. */
+    fun modeNow(ctx: Context): Mode {
+        val app = AgentApp.from(ctx)
+        val rules = app.store.rules ?: return Mode.NONE
+        if (Lockout.state(app.store) == Lockout.State.RELEASED) return Mode.NONE
+        return mode(app.enforcer.rulesNow(), rules.device.wireguard)
     }
 
     /** Whether Android still needs the person to allow a VPN (no Device Owner always-on). */
@@ -51,27 +59,31 @@ object NetworkControl {
     /** Whether the tunnel is up now. */
     val wireguardUp: Boolean get() = tunnelText != null
 
-    /** Settings from the cached rules, applied again (after the system starts a VPN service on its own). */
-    fun reapply(ctx: Context) {
-        AgentApp.from(ctx).store.rules?.network?.let { apply(ctx, it) }
-    }
-
     /**
-     * Applies [n]. As Device Owner: always-on (optional lockdown) while a VPN is wanted, and for
-     * the DNS filter Private DNS forced to automatic and Chrome's secure DNS off. Blocking (the
-     * tunnel) is fine to call from a background thread only.
+     * Applies the cached rules for whoever uses the device now. As Device Owner: always-on
+     * (optional lockdown) while a VPN is wanted, and for the DNS filter Private DNS forced to
+     * automatic and Chrome's secure DNS off. Call it from a background thread only.
      */
     @Synchronized
-    fun apply(ctx: Context, n: NetworkSettings) {
+    fun reapply(ctx: Context) {
+        val app = AgentApp.from(ctx)
+        val rules = app.store.rules ?: return
+        apply(ctx, modeNow(ctx), app.enforcer.rulesNow()?.flag("web.lockdown") == true, rules.device.wireguard)
+    }
+
+    /** Ends any VPN of this app. */
+    @Synchronized
+    fun stop(ctx: Context) = apply(ctx, Mode.NONE, false, "")
+
+    private fun apply(ctx: Context, mode: Mode, lockdown: Boolean, wireguard: String) {
         GoBackend.setAlwaysOnCallback { Thread { reapply(ctx.applicationContext) }.start() }
-        val mode = mode(n)
-        devicePolicy(ctx, mode, n.lockdown)
+        devicePolicy(ctx, mode, lockdown)
         if (mode != Mode.WIREGUARD) tunnelDown(ctx)
         if (mode != Mode.DNS) DnsFilterService.stop(ctx)
         if (needsConsent(ctx)) return
         when (mode) {
             Mode.DNS -> DnsFilterService.start(ctx)
-            Mode.WIREGUARD -> tunnelUp(ctx, n.wireguard!!)
+            Mode.WIREGUARD -> tunnelUp(ctx, wireguard)
             Mode.NONE -> {}
         }
     }

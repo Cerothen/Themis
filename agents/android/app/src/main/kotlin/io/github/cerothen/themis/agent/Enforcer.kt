@@ -10,15 +10,21 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import android.telecom.TelecomManager
+import io.github.cerothen.themis.domain.ChildRules
+import io.github.cerothen.themis.domain.DeviceEvent
+import io.github.cerothen.themis.domain.EarningProfile
 import io.github.cerothen.themis.domain.LedgerEntry
 import io.github.cerothen.themis.domain.LedgerKind
-import io.github.cerothen.themis.domain.TimeAccount
 import io.github.cerothen.themis.domain.Policy
+import io.github.cerothen.themis.domain.Slot
+import io.github.cerothen.themis.domain.SuspendPlan
+import io.github.cerothen.themis.domain.TimeAccount
 import io.github.cerothen.themis.domain.Verdict
 import java.time.Instant
-import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** Control tiers, lowest to highest, as the server names them. */
@@ -39,6 +45,10 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     private var lastSuspended: Set<String>? = null
     private var lastFullSync = 0L
     private var lastStatusBarLocked: Boolean? = null
+    /** Lockdowns, hardware and Wi-Fi, set as Device Owner. */
+    val device = DeviceRules(ctx, store)
+    /** A phone call is active: the microphone is never blocked during one. */
+    @Volatile var inCall = false
 
     val isDeviceOwner: Boolean get() = dpm.isDeviceOwnerApp(ctx.packageName)
     val isAdminActive: Boolean get() = dpm.isAdminActive(admin)
@@ -77,15 +87,28 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("calls.log", ctx.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) == android.content.pm.PackageManager.PERMISSION_GRANTED, "needs the call log permission (granted automatically with full control)"),
             cap("calls.incoming_rules", Build.VERSION.SDK_INT >= 29 && CallControl.holds(ctx, android.app.role.RoleManager.ROLE_CALL_SCREENING), "needs Android 10 and the call screening role (one tap in admin mode)"),
             cap("calls.outgoing_rules", Build.VERSION.SDK_INT >= 29 && CallControl.holds(ctx, android.app.role.RoleManager.ROLE_CALL_REDIRECTION), "needs Android 10 and the call redirection role (one tap in admin mode)"),
-            cap("connectivity.dns_filter", isDeviceOwner || !NetworkControl.needsConsent(ctx), "needs the VPN permission (allowed on the tablet)"),
-            cap("connectivity.wireguard", isDeviceOwner || !NetworkControl.needsConsent(ctx), "needs the VPN permission (allowed on the tablet)"),
+            cap("connectivity.dns_filter", isDeviceOwner || !NetworkControl.needsConsent(ctx), "needs the VPN permission (allowed on the device)"),
+            cap("connectivity.wireguard", isDeviceOwner || !NetworkControl.needsConsent(ctx), "needs the VPN permission (allowed on the device)"),
             cap("blocking.app_block", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.time_limits", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.lock_now", isAdminActive || isDeviceOwner, "needs Device admin"),
             cap("blocking.status_bar", isDeviceOwner, "needs Device Owner"),
             cap("apps.self_update", isDeviceOwner, "needs Device Owner for silent updates"),
-            cap("device.location", hasLocation(), "needs the Location permission (granted by Device Owner or allowed in admin mode)"),
-        )
+            cap("device.location", hasLocation(), "needs the Location permission (granted by Device Owner or allowed in Admin info)"),
+            cap("location.history", hasLocation(), "needs the Location permission"),
+            cap("places.geofence", hasLocation(), "needs the Location permission"),
+            cap("files.browse", DeviceFiles.allowed(ctx), "needs access to all files (part of the USB setup, or one tap in Admin info)"),
+            cap("files.transfer", DeviceFiles.allowed(ctx), "needs access to all files"),
+            cap("files.delete", DeviceFiles.allowed(ctx), "needs access to all files"),
+            cap("connectivity.safe_search", isDeviceOwner || !NetworkControl.needsConsent(ctx), "needs the VPN permission"),
+        ) + OWNER_ONLY.map { (id, minSdk) ->
+            cap(id, isDeviceOwner && Build.VERSION.SDK_INT >= minSdk, if (isDeviceOwner) "needs a newer Android version" else "needs Device Owner")
+        } + HARDWARE.map { (id, feature) ->
+            when {
+                !pm.hasSystemFeature(feature.first) -> Capability(id, false, "this device doesn't have it")
+                else -> cap(id, isDeviceOwner && Build.VERSION.SDK_INT >= feature.second, if (isDeviceOwner) "needs a newer Android version" else "needs Device Owner")
+            }
+        }
     }
 
     private fun hasLocation() = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
@@ -114,7 +137,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
     }.getOrNull()
 
-    /** Packages the agent never blocks: itself, the launcher, the dialer, system UI, settings in admin use. */
+    /** Packages the agent never blocks: itself, the launcher, the phone app and emergency apps, the system UI. */
     fun essentialPackages(): Set<String> {
         val out = mutableSetOf(ctx.packageName, "com.android.systemui", "android")
         pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
@@ -129,8 +152,8 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .mapTo(mutableSetOf()) { it.activityInfo.packageName }
 
-    /** Whether the tablet asks who is using it at each unlock. */
-    val asksForChild: Boolean get() = store.rules?.let { it.loginMode == "ask" && it.children.isNotEmpty() } == true
+    /** Whether children choose who they are at each unlock. */
+    val asksForChild: Boolean get() = store.rules?.let { it.asks && it.children.isNotEmpty() } == true
 
     /** Every installed app with its label, for the server's app picker. */
     @Suppress("DEPRECATION")
@@ -148,79 +171,108 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         }.sortedBy { it.`package` }
     }
 
-    /** The current child: the stored choice, the device's default child, or the only child in the bundle. */
+    /** Who uses the device: whoever signed in, or on a device that doesn't ask, its own child. */
     fun childId(): String? {
-        val r = store.rules
-        if (asksForChild) return store.sessionChildId?.takeIf { id -> r?.child(id) != null }
-        return store.childId?.takeIf { id -> r == null || r.child(id) != null }
-            ?: r?.defaultChildId ?: r?.children?.singleOrNull()?.id
+        val r = store.rules ?: return null
+        if (asksForChild) return store.sessionChildId?.takeIf { r.child(it) != null }
+        return (r.child(r.device.defaultChildId) ?: r.children.singleOrNull())?.id
     }
 
+    /** The rules in force: the current child's, or the device's own with nobody signed in. */
+    fun rulesNow(): ChildRules? = store.rules?.let { r -> childId()?.let(r::child) ?: r.noChild }
+
+    /** Paused by the override PIN, a command or a temporary window. */
+    fun pausedNow(): Boolean = System.currentTimeMillis() < store.pausedUntil || policy()?.paused == true
+
     /** The policy now, or null when no rules have arrived (nothing to enforce yet). */
-    fun policy(now: LocalDateTime = LocalDateTime.now()): Policy? {
+    fun policy(now: Instant = Instant.now()): Policy? {
         val bundle = store.rules ?: return null
-        val cutoff = Instant.now().minus(30, ChronoUnit.DAYS).toString()
         val child = childId()
-        val today = now.toLocalDate().toString()
-        val used = if (child == null || bundle.child(child)?.appLimits.isNullOrEmpty()) emptyMap()
-        else usedOn(child, today)
+        val zone = ZoneId.systemDefault()
         return Policy(
             bundle = bundle,
             childId = child,
             now = now,
-            entries = if (child == null) emptyList() else entriesFor(child).filter { it.occurredAt >= cutoff },
+            zone = zone,
+            entries = if (child == null) emptyList() else entriesFor(child),
             essential = essentialPackages(),
             paused = System.currentTimeMillis() < store.pausedUntil,
-            usedToday = used,
+            usedToday = if (child == null) emptyMap() else usedOn(child, now.atZone(zone).toLocalDate().toString()),
+            localTemp = store.localTemp,
+            extraAllowed = if (installsOpen(child)) setOf(PLAY_STORE) else emptySet(),
         )
     }
 
+    /** A parent approved an app: the store may install it for a while. */
+    fun installsOpen(child: String?): Boolean = store.installWindow?.let { it.childId == child && System.currentTimeMillis() < it.until } == true
+
+    private fun callActive() = inCall ||
+        ctx.getSystemService(android.media.AudioManager::class.java).mode.let { it == android.media.AudioManager.MODE_IN_CALL || it == android.media.AudioManager.MODE_IN_COMMUNICATION }
+
     /** Applies [policy]; returns whether [foreground] was blocked. */
-    fun apply(policy: Policy?, foreground: String?): Boolean {
+    fun apply(policy: Policy?, foreground: String?, screenOn: Boolean): Boolean {
+        val lockout = Lockout.state(store)
+        if (lockout == Lockout.State.RELEASED) { liftAll(); return false }
         val manual = store.manualSuspended - essentialPackages()
-        val blocked = foreground != null && (foreground in manual || policy?.verdict(foreground) is Verdict.Block)
+        val locked = lockout == Lockout.State.LOCKED
+        val blocked = foreground != null &&
+            (if (locked) foreground !in essentialPackages() else foreground in manual || policy?.verdict(foreground) is Verdict.Block)
         if (isDeviceOwner) {
             val launchable = launchablePackages()
-            val want = (policy?.suspendSet(launchable) ?: emptySet()) + manual
-            val now = android.os.SystemClock.elapsedRealtime()
+            val want = if (locked) launchable - essentialPackages() else (policy?.suspendSet(launchable) ?: emptySet()) + manual
+            val now = SystemClock.elapsedRealtime()
             val prev = lastSuspended
             // After a restart, and every 10 minutes, set every app's state outright instead of
             // only the changes, so nothing stays unblocked (or blocked) by mistake.
             val full = prev == null || now - lastFullSync > 10 * 60_000L
-            val plan = io.github.cerothen.themis.domain.SuspendPlan.of(prev, want, launchable, full)
-            val add = plan.suspend
-            val remove = plan.unsuspend
+            val plan = SuspendPlan.of(prev, want, launchable, full)
             if (full) lastFullSync = now
-            if (add.isNotEmpty()) dpm.setPackagesSuspended(admin, add.toTypedArray(), true)
+            if (plan.suspend.isNotEmpty()) dpm.setPackagesSuspended(admin, plan.suspend.toTypedArray(), true)
                 .takeIf { it.isNotEmpty() }?.let { android.util.Log.w("Enforcer", "could not suspend: ${it.joinToString()}") }
-            if (remove.isNotEmpty()) dpm.setPackagesSuspended(admin, remove.toTypedArray(), false)
+            if (plan.unsuspend.isNotEmpty()) dpm.setPackagesSuspended(admin, plan.unsuspend.toTypedArray(), false)
             lastSuspended = want
-            val lockBar = policy?.lockStatusBar == true
+            val lockBar = !locked && policy?.lockStatusBar == true
             if (lockBar != lastStatusBarLocked) {
                 dpm.setStatusBarDisabled(admin, lockBar)
                 lastStatusBarLocked = lockBar
             }
+            if (full) dpm.setShortSupportMessage(admin, ctx.getString(R.string.support_message, ctx.getString(R.string.app_name)))
+            policy?.let {
+                // Installs are held only while someone could tap Install, so apps still update overnight.
+                val hold = screenOn && !it.paused && it.rules.flag("software.install_requests") && !installsOpen(it.childId)
+                device.apply(it.rules, it.paused && !locked, callActive(), hold, full)
+            }
         } else if (blocked && foreground != null) {
-            val reason = (policy?.verdict(foreground) as? Verdict.Block)?.reason
-            BlockerAccessibilityService.block(reason, appLabel(foreground))
+            if (locked) { BlockerAccessibilityService.goHome(); MainActivity.open(ctx) }
+            else {
+                val why = policy?.verdict(foreground) as? Verdict.Block
+                BlockerAccessibilityService.block(why, appLabel(foreground))
+            }
         }
+        lifted = false
         return blocked
     }
 
-    /** Lifts every restriction this agent placed, before Device Owner is released. */
+    private var lifted = false
+
+    /** Lifts every restriction this agent placed. Stays Device Owner. */
     fun liftAll() {
-        if (!isDeviceOwner) return
+        if (!isDeviceOwner || lifted) return
         dpm.setPackagesSuspended(admin, launchablePackages().toTypedArray(), false)
         dpm.setStatusBarDisabled(admin, false)
-        lastSuspended = emptySet()
-        lastStatusBarLocked = false
+        device.lift()
+        dpm.setShortSupportMessage(admin, null)
+        lastSuspended = null
+        lastStatusBarLocked = null
+        lifted = true
     }
 
     fun lockNow() { if (isAdminActive || isDeviceOwner) dpm.lockNow() }
 
-    /** Removes Device Owner and device admin. Only reachable from admin mode. */
+    /** Removes Device Owner and device admin. Only reachable from Admin info and offboarding. */
     @Suppress("DEPRECATION")
     fun releaseDeviceOwner() {
+        lifted = false
         liftAll()
         if (isDeviceOwner) dpm.clearDeviceOwnerApp(ctx.packageName)
         if (isAdminActive) dpm.removeActiveAdmin(admin)
@@ -242,136 +294,86 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         return last
     }
 
-    /** Appends `used` seconds to the ledger and prunes entries older than 30 days. */
-    /** Queues an earning attempt for upload, numbered like ledger entries. */
+    // --- The child's time ----------------------------------------------------------------------
+
+    /** Records [amounts] for [child]. Entries are kept 10 days here; the server holds the history. */
     @Synchronized
-    fun recordAttempt(make: (seq: Long, childId: String) -> io.github.cerothen.themis.domain.questions.Attempt) {
-        val child = childId() ?: return
-        val seq = store.nextSeq
-        store.nextSeq = seq + 1
-        store.attempts = (store.attempts + make(seq, child)).takeLast(2000)
+    fun record(child: String, amounts: List<Pair<LedgerKind, Long>>, ref: String?) {
+        val todo = amounts.filter { it.second > 0 }
+        if (todo.isEmpty()) return
+        val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+        val cutoff = now.minus(10, ChronoUnit.DAYS).toString()
+        val sent = store.uploadedSeq
+        store.ledger = store.ledger.filter { it.at >= cutoff || it.seq > sent } +
+            todo.map { (kind, s) -> LedgerEntry(kind, s, ref, child, store.takeSeq(), now.toString()) }
     }
 
-    /** Queues a browser visit for upload, numbered like ledger entries. */
-    @Synchronized
-    fun recordWebVisit(url: String, browser: String) {
+    /** Foreground seconds per window, from the meter. */
+    fun recordUsed(used: Map<String, Long>) {
         val child = childId() ?: return
-        val seq = store.nextSeq
-        store.nextSeq = seq + 1
-        val v = io.github.cerothen.themis.domain.WebVisit(child, seq, url, browser, java.time.Instant.now().toString())
-        store.web = (store.web + v).takeLast(3000)
-    }
-
-    @Synchronized
-    fun dropWebVisits(seqs: Set<Long>) { store.web = store.web.filter { it.deviceSeq !in seqs } }
-
-    @Synchronized
-    fun dropAttempts(seqs: Set<Long>) { store.attempts = store.attempts.filter { it.deviceSeq !in seqs } }
-
-    @Synchronized
-    fun record(used: Map<String, Long>, kind: LedgerKind = LedgerKind.USED, forChild: String? = null) {
-        if (used.isEmpty()) return
-        val child = forChild ?: childId() ?: return
-        val device = store.deviceId ?: return
-        var seq = store.nextSeq
-        val now = Instant.now()
-        val cutoff = now.minus(30, ChronoUnit.DAYS).toString()
-        val added = used.map { (ref, s) -> LedgerEntry(kind, s, ref, child, device, seq++, now.toString()) }
-        store.ledger = store.ledger.filter { it.occurredAt >= cutoff } + added
-        store.nextSeq = seq
+        for ((ref, s) in used) record(child, listOf(LedgerKind.USED to s), ref)
     }
 
     /**
-     * [child]'s time: this device's ledger plus the window totals from the child's other devices.
-     * Limits belong to the child, not the device.
+     * [child]'s time: this device's ledger plus the window totals from the child's other devices
+     * and parents. Limits belong to the child, not the device.
      */
     fun entriesFor(child: String): List<LedgerEntry> =
-        store.ledger.filter { it.childId == child } + (store.shared?.child(child)?.entries() ?: emptyList())
+        store.ledger.filter { it.childId == child } + (store.shared.child(child)?.entries() ?: emptyList())
 
     /** [child]'s foreground seconds per package on [day], on this device and their others. */
     fun usedOn(child: String, day: String): Map<String, Long> {
         val mine = store.usage.filter { it.day == day && it.childId == child }.associate { it.packageName to it.seconds }
-        val others = store.shared?.child(child)?.usageOn(day) ?: emptyMap()
+        val others = store.shared.child(child)?.usageOn(day) ?: emptyMap()
         return (mine.keys + others.keys).associateWith { (mine[it] ?: 0L) + (others[it] ?: 0L) }
     }
 
     /** [child]'s banked time, shared by all their devices. */
-    fun bankBalance(child: String): Long {
-        val sh = store.shared
-        return TimeAccount.sharedBank(child, store.ledger, sh?.child(child)?.bankSeconds ?: 0, sh?.ledgerSeq ?: 0)
+    fun bankBalance(child: String): Long =
+        TimeAccount.bank(store.ledger.filter { it.childId == child }, store.shared.child(child)?.bankSeconds ?: 0, store.shared.ledgerSeq)
+
+    /** Credits [seconds] a child earned in the current window. */
+    fun earn(child: String, slot: Slot, profile: EarningProfile, seconds: Long) = record(child, TimeAccount.earned(slot, profile, seconds), slot.ref)
+
+    /**
+     * Tells parents once per window when a child went past a limit because devices that were
+     * offline could not see each other's time. Balances stay at 0.
+     */
+    fun noteOveruse(policy: Policy) {
+        val child = policy.childId ?: return
+        val slot = policy.slot ?: return
+        val key = "$child|${slot.ref}"
+        if (store.overuseTold == key) return
+        val over = TimeAccount.overBy(slot, entriesFor(child))
+        if (over < 60) return
+        store.overuseTold = key
+        store.addEvent(DeviceEvent(DeviceEvent.OVERUSE, child, Instant.now().toString(), seconds = over))
     }
 
     /**
-     * Notes a limit the child went past because devices that were offline could not see each
-     * other's time. Balances stay at 0; the server logs a warning once per window.
+     * Returns banked time the child drew but didn't use when a window ends, and draws more while
+     * a window that allows it runs on banked time. Returns whether the ledger changed.
      */
     @Synchronized
-    fun noteOveruse(policy: Policy?) {
-        val child = policy?.child ?: return
-        val shared = store.shared?.child(child.id) ?: return
-        val found = mutableListOf<io.github.cerothen.themis.domain.Overuse>()
-        policy.occurrence?.let { occ ->
-            if (shared.ledger.any { it.ref == occ.ref }) {
-                val over = TimeAccount.overBy(occ, entriesFor(child.id))
-                if (over >= 60) found += io.github.cerothen.themis.domain.Overuse(child.id, occ.ref, over)
+    fun bankStep(policy: Policy): Boolean {
+        val child = policy.child ?: return false
+        val slot = policy.slot
+        var changed = false
+        val last = store.lastWindow
+        if (last != null && (last.childId != child.id || last.ref != slot?.ref)) {
+            val mine = entriesFor(last.childId)
+            val ended = Slot(last.segment, last.segment.startsAt, last.segment.endsAt, last.ref)
+            // Another of the child's devices may still be in this window; only its end settles it.
+            val over = policy.now >= last.segment.endsAt || last.childId == child.id
+            if (over && !TimeAccount.settled(ended, mine)) {
+                val back = TimeAccount.unusedDraw(ended, mine, policy.bundle.child(last.childId)?.earnings?.get(last.segment.earningId))
+                if (back > 0) { record(last.childId, listOf(LedgerKind.BANKED to back), last.ref); changed = true }
             }
         }
-        val day = policy.now.toLocalDate().toString()
-        val others = shared.usageOn(day)
-        for (l in child.appLimits) {
-            val pkgs = l.packageName?.let { setOf(it) } ?: l.groupId?.let { policy.bundle.group(it)?.packages } ?: continue
-            if (pkgs.none { (others[it] ?: 0) > 0 }) continue
-            val over = pkgs.sumOf { policy.usedToday[it] ?: 0L } - l.minutes * 60L
-            if (over >= 60) found += io.github.cerothen.themis.domain.Overuse(child.id, (l.packageName?.let { "app:$it" } ?: "group:${l.groupId}") + "/$day", over)
-        }
-        if (found.isEmpty()) return
-        val known = store.overuse.associateBy { it.childId + "|" + it.ref }.toMutableMap()
-        var changed = false
-        for (o in found) {
-            val k = o.childId + "|" + o.ref
-            if ((known[k]?.seconds ?: 0) < o.seconds) { known[k] = o.copy(sent = false); changed = true }
-        }
-        if (changed) store.overuse = known.values.toList().takeLast(50)
-    }
-
-    /** Marks overuse reports as sent at the amounts sent. */
-    @Synchronized
-    fun overuseSent(sent: List<io.github.cerothen.themis.domain.Overuse>) {
-        store.overuse = store.overuse.map { o -> if (sent.any { it.childId == o.childId && it.ref == o.ref && it.seconds == o.seconds }) o.copy(sent = true) else o }
-    }
-
-    /** One ledger entry; [ref] null for bank-only changes made by a guardian. */
-    @Synchronized
-    fun recordOne(kind: LedgerKind, seconds: Long, ref: String?, child: String) {
-        val device = store.deviceId ?: return
-        val seq = store.nextSeq
-        store.ledger = store.ledger + LedgerEntry(kind, seconds, ref, child, device, seq, Instant.now().toString())
-        store.nextSeq = seq + 1
-    }
-
-    /**
-     * Banks the child's window when it ends (unused earned time) and spends the bank when a
-     * window that allows the bank runs out. Returns whether the ledger changed.
-     */
-    @Synchronized
-    fun bankStep(policy: Policy?): Boolean {
-        val child = policy?.child ?: return false
-        val mine = entriesFor(child.id)
-        val cur = policy.occurrence
-        var changed = false
-        val last = store.lastOccurrence?.split('|', limit = 2)
-        if (last != null && last.size == 2 && last[0] == child.id && last[1] != cur?.ref) {
-            val today = policy.now.toLocalDate()
-            val ended = io.github.cerothen.themis.domain.ScheduleEvaluator.occurrences(child, today.minusDays(2), today).firstOrNull { it.ref == last[1] }
-            if (ended != null && !TimeAccount.bankedAlready(ended, child.id, mine)) {
-                val earned = TimeAccount.toBankAtEnd(ended, child.earning, mine)
-                val s = earned + TimeAccount.unusedDraw(ended, mine, earned)
-                if (s > 0) { recordOne(LedgerKind.BANKED, s, ended.ref, child.id); changed = true }
-            }
-        }
-        store.lastOccurrence = cur?.let { "${child.id}|${it.ref}" }
-        val spend = TimeAccount.bankToSpend(cur, child.id, entriesFor(child.id), bankAllowance(child.id, cur?.ref), bankBalance(child.id))
-        if (spend > 0) { recordOne(LedgerKind.BANK_SPENT, spend, cur!!.ref, child.id); changed = true }
+        val now = slot?.takeIf { it.mode == io.github.cerothen.themis.domain.Mode.TIME_LIMITED }?.let { LastWindow(child.id, it.ref, it.segment) }
+        if (now != last) store.lastWindow = now
+        val spend = TimeAccount.bankToSpend(slot, entriesFor(child.id), bankAllowance(child.id, slot?.ref), bankBalance(child.id), policy.dailyRemaining)
+        if (spend > 0) { record(child.id, listOf(LedgerKind.BANK_SPENT to spend), slot!!.ref); changed = true }
         return changed
     }
 
@@ -386,5 +388,31 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     fun chooseBank(child: String, ref: String, seconds: Long) {
         store.bankChoice = "$child|$ref|${bankAllowance(child, ref) + seconds}"
         store.bankAsked = "$child|$ref"
+    }
+
+    /** Whether to offer the child their banked time in the current window. */
+    fun offersBank(policy: Policy?, soonSeconds: Long = 120): Boolean {
+        val child = policy?.childId ?: return false
+        return !policy.paused && TimeAccount.shouldOfferBank(policy.slot, entriesFor(child), bankBalance(child), policy.dailyRemaining, soonSeconds)
+    }
+
+    companion object {
+        const val PLAY_STORE = "com.android.vending"
+
+        /** Matrix features that only need Device Owner, with their first Android version. */
+        private val OWNER_ONLY = mapOf(
+            "device.block_accounts" to 26, "device.block_add_user" to 26, "device.block_safe_boot" to 26, "device.block_factory_reset" to 26,
+            "device.auto_time" to 26, "device.block_unknown_sources" to 26, "device.block_usb_debugging" to 26, "apps.install_requests" to 26,
+            "connectivity.block_airplane" to 28, "connectivity.block_wifi_config" to 26, "wifi.provision" to 26, "wifi.block" to 26,
+            "hardware.microphone" to 26, "hardware.mobile_data" to 26, "hardware.external_storage" to 26, "hardware.tethering" to 26,
+            "hardware.usb_file_transfer" to 26, "hardware.screen_capture" to 26, "integrity.release_on_expiry" to 26,
+        )
+
+        /** Features that also need the hardware itself. */
+        private val HARDWARE = mapOf(
+            "hardware.camera" to (PackageManager.FEATURE_CAMERA_ANY to 26),
+            "hardware.bluetooth" to (PackageManager.FEATURE_BLUETOOTH to 26),
+            "hardware.nfc" to (PackageManager.FEATURE_NFC to 35),
+        )
     }
 }

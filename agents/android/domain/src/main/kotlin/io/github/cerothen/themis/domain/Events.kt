@@ -42,6 +42,7 @@ data class DeviceEvent(
     val lat: Double? = null,
     val lon: Double? = null,
     val accuracyM: Double? = null,
+    val history: Boolean? = null,
     val placeId: String? = null,
     val transition: String? = null,
 ) {

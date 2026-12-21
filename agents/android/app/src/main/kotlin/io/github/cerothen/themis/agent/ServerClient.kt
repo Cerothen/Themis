@@ -1,35 +1,55 @@
 package io.github.cerothen.themis.agent
 
+import android.annotation.SuppressLint
 import android.os.Build
+import android.os.SystemClock
+import android.util.Base64
+import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.LedgerEntry
+import io.github.cerothen.themis.domain.LocalTempWindow
 import io.github.cerothen.themis.domain.RulesBundle
+import io.github.cerothen.themis.domain.ServerTrust
+import io.github.cerothen.themis.domain.SharedState
+import io.github.cerothen.themis.domain.UntrustedServerException
+import io.github.cerothen.themis.domain.games.CustomSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import java.io.File
 import java.io.IOException
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
-class HttpException(val code: Int, message: String) : IOException("HTTP $code: $message")
+/** An answer the server signed that says no. */
+class HttpException(val code: Int, val detail: String, val body: String = "") : IOException("HTTP $code: $detail")
+
+/** The server ended this device's enrolment; the device must let go. */
+class RevokedException : IOException("this device was removed from the server")
+
+/** The server doesn't accept the device for now; [reason] is what [Store.linkProblem] holds. */
+class NotAcceptedException(val reason: String) : IOException(reason)
 
 @Serializable
 data class Capability(val feature: String, val available: Boolean, val reason: String? = null)
@@ -39,19 +59,21 @@ data class DeviceStatus(
     val controlTier: String,
     val timezone: String? = null,
     val battery: Int? = null,
-    val appVersion: String? = null,
+    val agentVersion: String? = null,
     val osVersion: String? = null,
     val sdk: Int? = null,
     /** The SIM's number, "" when it has none; null leaves the server's value. */
     val phoneNumber: String? = null,
     val capabilities: List<Capability> = emptyList(),
+    /** The oldest server this app can use. */
+    val minServer: String = BuildConfig.MIN_SERVER,
 )
 
-/** Who uses the tablet, the rules state and time left, for the live dashboard. */
+/** Who uses the device, the rules state and time left, for the dashboard. */
 @Serializable
 data class NowReport(
     val childId: String? = null,
-    /** screen_off, choose_child, no_rules, paused, locked, limited or unlimited. */
+    /** screen_off, choose_child, no_rules, paused, locked, limited, unlimited or released. */
     val state: String,
     val remainingSeconds: Long? = null,
     val `package`: String? = null,
@@ -63,87 +85,246 @@ data class Command(val id: String, val kind: String, val payload: JsonElement? =
 @Serializable
 data class Envelope(val type: String, val id: String? = null, val data: JsonElement? = null)
 
-/** The device API (`/api/device/v1`, docs/spec/api.md). */
+/**
+ * The device API (`/api/device/v1`, docs/spec/api.md). Every answer is checked against the
+ * certificate authority pinned at enrolment; one that fails the check is treated as if the
+ * server had not answered.
+ */
 class ServerClient(private val store: Store, private val appVersion: String) {
-    val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; explicitNulls = false }
+    val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
     private val jsonType = "application/json".toMediaType()
     private var token: String? = null
     private var tokenExpires: Instant = Instant.EPOCH
+    @Volatile private var identity: X509Certificate? = null
 
-    @Volatile private var http: OkHttpClient = build(store.caFingerprint)
+    @Volatile private var http: OkHttpClient = build()
 
-    /** Rebuilds the client after the server URL or CA pin changes. */
-    fun reconfigure() { http = build(store.caFingerprint); token = null }
+    /** Rebuilds the client after the server address, a pin or a trust setting changes. */
+    fun reconfigure() { http = build(); token = null; identity = null }
 
-    private fun build(pin: String?): OkHttpClient {
+    private fun build(): OkHttpClient {
         val b = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .pingInterval(60, TimeUnit.SECONDS)
-        if (pin != null) {
-            val tm = PinningTrustManager(pin)
+        val any = anyCertificate()
+        val pin = store.tlsFingerprint
+        if (any || pin != null) {
+            val tm = ServerTrustManager(pin, any)
             val ctx = SSLContext.getInstance("TLS").apply { init(null, arrayOf(tm), null) }
             b.sslSocketFactory(ctx.socketFactory, tm)
+            // Only when a parent chose to accept any certificate; signed answers still prove the server.
+            if (any) b.hostnameVerifier { _, _ -> true }
         }
         return b.build()
     }
 
-    private fun base(): String = store.serverUrl!!.trimEnd('/') + "/api/device/v1"
+    private fun anyCertificate() = store.anyCertificate || store.rules?.device?.allowUntrustedCerts == true
 
-    private suspend fun call(method: String, path: String, body: String?, auth: Boolean): String =
-        callRaw(method, path, body?.toRequestBody(jsonType), auth)
+    // --- Transport -------------------------------------------------------------------------
 
-    private suspend fun callRaw(method: String, path: String, body: RequestBody?, auth: Boolean): String =
-        withContext(Dispatchers.IO) {
-            fun req(): Request = Request.Builder().url(base() + path)
-                .method(method, body)
-                .apply { if (auth) header("Authorization", "Bearer ${bearer()}") }
-                .build()
-            var resp = http.newCall(req()).execute()
-            if (auth && resp.code == 401) { resp.close(); token = null; resp = http.newCall(req()).execute() }
-            resp.use { r ->
-                val text = r.body.string()
-                if (!r.isSuccessful) throw HttpException(r.code, text.take(300))
-                text
+    private class Answer(val code: Int, val bytes: ByteArray) {
+        val text get() = bytes.toString(Charsets.UTF_8)
+    }
+
+    /** One request with its signed answer checked. The body goes to [sink] when the answer is a success. */
+    private fun exchange(method: String, path: String, body: ByteArray?, type: String, bearer: String?, sink: File? = null): Answer {
+        val base = store.serverUrl?.trimEnd('/') ?: throw IOException("not enrolled")
+        val url = (base + PREFIX + path).toHttpUrl()
+        val nonce = UUID.randomUUID().toString()
+        val needsBody = method == "POST" || method == "PUT"
+        val req = Request.Builder().url(url)
+            .method(method, body?.toRequestBody(type.toMediaType()) ?: if (needsBody) ByteArray(0).toRequestBody() else null)
+            .header("X-Request-Nonce", nonce)
+            .apply { bearer?.let { header("Authorization", "Bearer $it") } }
+            .build()
+        val client = if (sink == null) http else http.newBuilder().readTimeout(120, TimeUnit.SECONDS).build()
+        client.newCall(req).execute().use { r ->
+            val md = MessageDigest.getInstance("SHA-256")
+            var bytes = ByteArray(0)
+            if (sink != null && r.isSuccessful) {
+                sink.outputStream().use { out ->
+                    val input = r.body.byteStream()
+                    val buf = ByteArray(64 * 1024)
+                    while (true) { val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n); out.write(buf, 0, n) }
+                }
+            } else {
+                bytes = r.body.bytes()
+                md.update(bytes)
             }
+            val sha = md.digest().joinToString("") { "%02x".format(it) }
+            val signature = r.header("X-Themis-Signature")
+            // A reverse proxy answers for a stopped server; that is no answer, not a wrong one.
+            if (signature == null && r.code >= 500) throw IOException("the server can't be reached (HTTP ${r.code})")
+            val time = r.header("X-Themis-Time")?.toLongOrNull()
+            if (signature == null || time == null) { sink?.delete(); throw UntrustedServerException("the answer was not signed") }
+            val signedPath = "/" + url.pathSegments.joinToString("/")
+            try {
+                verify(method, signedPath.substring(signedPath.indexOf(PREFIX)), sha, nonce, time, signature)
+            } catch (e: UntrustedServerException) { sink?.delete(); throw e }
+            store.clock = store.clock.contact(time * 1000, System.currentTimeMillis(), SystemClock.elapsedRealtime())
+            return Answer(r.code, bytes)
         }
+    }
+
+    /** The nonce makes an answer fresh, so a wrong clock on the device doesn't matter. */
+    private fun verify(method: String, path: String, sha: String, nonce: String, time: Long, signature: String) {
+        fun check(id: X509Certificate) = ServerTrust.checkHash(id, method, path, sha, nonce, time, signature, null)
+        val known = identity ?: runCatching { identityOf(store.serverChain?.split(',').orEmpty()) }.getOrNull()
+        if (known != null && runCatching { check(known) }.isSuccess) { identity = known; return }
+        // The server's certificate was renewed, or its authority rotated: ask for the new chain.
+        val base = store.serverUrl!!.trimEnd('/')
+        val chain = http.newCall(Request.Builder().url("$base$PREFIX/server-identity").build()).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            runCatching { json.decodeFromString<List<String>>(r.body.string()) }.getOrElse { throw UntrustedServerException("no server identity") }
+        }
+        val fresh = identityOf(chain)
+        check(fresh)
+        identity = fresh
+        store.serverChain = chain.joinToString(",")
+        // After a rotation, follow the old authority's signature over to the new one.
+        chain.getOrNull(1)?.let(::der)?.let { ca -> if (runCatching { fresh.verify(ServerTrust.parse(ca).publicKey) }.isSuccess) store.caFingerprint = ServerTrust.sha256(ca) }
+    }
+
+    private fun identityOf(chain: List<String>): X509Certificate =
+        ServerTrust.identity(chain.map(::der), store.caFingerprint ?: throw UntrustedServerException("no certificate authority is pinned"))
+
+    private fun der(b64: String): ByteArray = Base64.decode(b64, Base64.DEFAULT)
+
+    private suspend fun call(method: String, path: String, body: ByteArray? = null, type: String = "application/json", sink: File? = null): Answer = withContext(Dispatchers.IO) {
+        try {
+            var a = exchange(method, path, body, type, bearer(), sink)
+            if (a.code == 401) { token = null; a = exchange(method, path, body, type, bearer(), sink) }
+            if (a.code !in 200..299) throw refused(a)
+            a
+        } catch (e: UntrustedServerException) {
+            store.untrustedUnreported = true
+            throw e
+        }
+    }
+
+    private fun refused(a: Answer): HttpException {
+        val detail = runCatching { json.parseToJsonElement(a.text).jsonObject["detail"]!!.jsonPrimitive.content }.getOrDefault(a.text.take(300))
+        return HttpException(a.code, detail, a.text)
+    }
+
+    private suspend inline fun <reified T> get(path: String): T = json.decodeFromString(call("GET", path).text)
+    private suspend inline fun <reified B> send(method: String, path: String, body: B): String = call(method, path, json.encodeToString(body).toByteArray()).text
+
+    /** The same as [block], with null for "there is none". */
+    private suspend inline fun <T> orNull(block: () -> T): T? = try { block() } catch (e: HttpException) { if (e.code == 404) null else throw e }
+
+    // --- Enrolment and session ----------------------------------------------------------------
+
+    @Serializable
+    private data class Info(
+        val name: String, val os: String = "android", val model: String = Build.MODEL.take(100), val manufacturer: String = Build.MANUFACTURER.take(100),
+        val osVersion: String = Build.VERSION.RELEASE.take(50), val sdk: Int = Build.VERSION.SDK_INT, val agentVersion: String,
+    )
+    private fun info(name: String = Build.MODEL) = Info(name.take(100), agentVersion = appVersion)
+
+    @Serializable
+    private data class EnrollBody(val token: String, val csr: String, val info: Info)
+
+    @Serializable
+    private data class Identity(val deviceId: String, val certificate: String, val ca: String, val serverChain: List<String>, val preset: JsonObject? = null)
+
+    /**
+     * Enrols with a one-time [ticket] and pins the server's authority. With a fingerprint in the
+     * enrolment code the server must prove itself with it; without one the first answer is trusted.
+     */
+    suspend fun enroll(ticket: String, name: String): JsonObject? = withContext(Dispatchers.IO) {
+        if (store.caFingerprint.isNullOrBlank()) {
+            val base = store.serverUrl!!.trimEnd('/')
+            val chain = http.newCall(Request.Builder().url("$base$PREFIX/server-identity").build()).execute().use { r ->
+                if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+                json.decodeFromString<List<String>>(r.body.string())
+            }
+            store.caFingerprint = ServerTrust.sha256(der(chain[1]))
+        }
+        DeviceKey.reset()
+        val a = exchange("POST", "/enroll", json.encodeToString(EnrollBody(ticket, DeviceKey.csr(), info(name))).toByteArray(), "application/json", null)
+        if (a.code !in 200..299) throw refused(a)
+        val id = json.decodeFromString<Identity>(a.text)
+        keep(id)
+        store.deviceId = id.deviceId
+        id.preset
+    }
+
+    private fun keep(id: Identity) {
+        store.certificate = id.certificate
+        store.serverChain = id.serverChain.joinToString(",")
+        store.caFingerprint = ServerTrust.sha256(der(id.ca))
+        identity = null
+    }
+
+    @Serializable
+    private data class SessionBody(val certificate: String, val nonce: String? = null, val signature: String? = null, val info: Info)
+
+    @Serializable
+    data class Handshake(val server: String = "", val minAgent: String = "", val updateAgent: Boolean = false, val updateServer: Boolean = false)
+
+    @Serializable
+    private data class Session(val nonce: String? = null, val token: String? = null, val expiresAt: String? = null, val renewCert: Boolean = false, val handshake: Handshake = Handshake())
+
+    private fun session(nonce: String?): Answer {
+        val body = SessionBody(store.certificate ?: throw IOException("not enrolled"), nonce, nonce?.let { DeviceKey.sign(it.toByteArray()) }, info())
+        return exchange("POST", "/session", json.encodeToString(body).toByteArray(), "application/json", null)
+    }
 
     @Synchronized
     private fun bearer(): String {
-        val t = token
-        if (t != null && Instant.now().isBefore(tokenExpires.minusSeconds(60))) return t
-        val id = store.deviceId ?: throw IOException("not enrolled")
-        val nonce = post("/auth/challenge", """{"deviceId":${q(id)}}""").let { json.decodeFromString<Map<String, String>>(it)["nonce"]!! }
-        val sig = DeviceKey.sign(nonce.toByteArray())
-        val out = json.decodeFromString<Map<String, String>>(
-            post("/auth/token", """{"deviceId":${q(id)},"nonce":${q(nonce)},"signature":${q(sig)}}"""),
-        )
-        token = out["token"]
-        tokenExpires = Instant.parse(out["expiresAt"])
+        token?.let { if (Instant.now().isBefore(tokenExpires.minusSeconds(60))) return it }
+        var a = session(null)
+        // The server lost this device (restored from an old backup): prove the key and ask back in.
+        if (a.code == 409) a = session((store.clock.contactAt / 1000).toString())
+        when (a.code) {
+            in 200..299 -> {}
+            403 -> throw RevokedException()
+            409 -> { store.linkProblem = "reconnect_pending"; throw NotAcceptedException("reconnect_pending") }
+            401 -> { store.linkProblem = "cert_rejected"; throw NotAcceptedException("cert_rejected") }
+            else -> throw refused(a)
+        }
+        val nonce = json.decodeFromString<Session>(a.text).nonce ?: throw IOException("no challenge")
+        a = session(nonce)
+        if (a.code == 403) throw RevokedException()
+        if (a.code !in 200..299) throw refused(a)
+        val s = json.decodeFromString<Session>(a.text)
+        token = s.token ?: throw IOException("no token")
+        tokenExpires = s.expiresAt?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant() }.getOrNull() } ?: Instant.now().plusSeconds(300)
+        store.linkProblem = null
+        noteHandshake(s.handshake)
+        if (s.renewCert) runCatching { renew(token!!) }.onFailure { DebugLog.w("Server", "certificate renewal failed", it) }
         return token!!
     }
 
-    /** Blocking unauthenticated POST, used only while getting a token. */
-    private fun post(path: String, body: String): String =
-        http.newCall(Request.Builder().url(base() + path).post(body.toRequestBody(jsonType)).build()).execute().use { r ->
-            val text = r.body.string()
-            if (!r.isSuccessful) throw HttpException(r.code, text.take(300))
-            text
-        }
-
-    private fun q(s: String) = json.encodeToString(String.serializer(), s)
-
     @Serializable
-    data class EnrollResult(val deviceId: String, val preset: JsonObject? = null, val checkinScreenOnSec: Int = 300, val checkinScreenOffSec: Int = 1200)
+    private data class RenewBody(val certificate: String, val csr: String)
 
-    suspend fun enroll(token: String, name: String): EnrollResult {
-        val body = buildString {
-            append("""{"token":${q(token)},"publicKey":${q(DeviceKey.publicKey())},"name":${q(name)},"platform":"android",""")
-            append(""""model":${q(Build.MODEL)},"manufacturer":${q(Build.MANUFACTURER)},"osVersion":${q(Build.VERSION.RELEASE)},""")
-            append(""""sdk":${Build.VERSION.SDK_INT},"appVersion":${q(appVersion)}}""")
-        }
-        return json.decodeFromString(call("POST", "/enroll", body, auth = false))
+    private fun renew(bearer: String) {
+        val a = exchange("POST", "/cert/renew", json.encodeToString(RenewBody(store.certificate!!, DeviceKey.csr())).toByteArray(), "application/json", bearer)
+        if (a.code !in 200..299) throw refused(a)
+        keep(json.decodeFromString(a.text))
     }
+
+    fun noteHandshake(h: Handshake) {
+        store.handshake = when { h.updateAgent -> "update_agent"; h.updateServer -> "update_server"; else -> null }
+    }
+
+    /** Tries another address for the same server. The old one stays unless the new one proves itself. */
+    suspend fun moveTo(url: String): Throwable? {
+        val old = store.serverUrl
+        store.serverUrl = url
+        reconfigure()
+        val e = runCatching { withContext(Dispatchers.IO) { bearer() } }.exceptionOrNull()
+        // "Waiting for approval" came from the right server, so its address is kept.
+        if (e == null || e is NotAcceptedException) return e
+        store.serverUrl = old
+        reconfigure()
+        return e
+    }
+
+    // --- Check-in, rules and time ---------------------------------------------------------------
 
     @Serializable
     data class FcmOffer(val projectId: String, val appId: String, val apiKey: String, val senderId: String)
@@ -152,41 +333,52 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     data class WakeOffer(val unifiedPushVapid: String? = null, val fcm: FcmOffer? = null, val registered: String? = null)
 
     @Serializable
-    data class CheckinResult(
-        val pendingCommands: Int = 0,
-        val checkinScreenOnSec: Int = 300,
-        val checkinScreenOffSec: Int = 1200,
-        val wake: WakeOffer? = null,
-    )
+    data class CheckinResult(val pendingCommands: Int = 0, val revision: Long = 0, val handshake: Handshake = Handshake(), val wake: WakeOffer? = null)
+
+    suspend fun checkin(status: DeviceStatus): CheckinResult = json.decodeFromString<CheckinResult>(send("POST", "/checkin", status)).also { noteHandshake(it.handshake) }
 
     @Serializable
     data class WakeTarget(val kind: String, val target: String, val p256dh: String? = null, val auth: String? = null)
 
-    suspend fun putWake(t: WakeTarget) { call("PUT", "/wake", json.encodeToString(WakeTarget.serializer(), t), auth = true) }
+    suspend fun putWake(t: WakeTarget) { send("PUT", "/wake", t) }
+    suspend fun deleteWake() { call("DELETE", "/wake") }
 
-    suspend fun deleteWake() { call("DELETE", "/wake", null, auth = true) }
+    suspend fun bundle(): RulesBundle = RulesBundle.fromJson(call("GET", "/bundle").text)
 
-    suspend fun checkin(status: DeviceStatus): CheckinResult =
-        json.decodeFromString(call("POST", "/checkin", json.encodeToString(DeviceStatus.serializer(), status), auth = true))
+    suspend fun domainList(hash: String, dest: File) { call("GET", "/lists/" + enc(hash), sink = dest) }
+
+    suspend fun shared(): SharedState = SharedState.fromJson(call("GET", "/shared").text)
 
     @Serializable
-    private data class Commands(val items: List<Command> = emptyList())
+    private data class LedgerBody(val entries: List<LedgerEntry>)
 
-    suspend fun pendingCommands(): List<Command> =
-        json.decodeFromString<Commands>(call("GET", "/commands", null, auth = true)).items
+    suspend fun uploadLedger(entries: List<LedgerEntry>) { send("POST", "/ledger", LedgerBody(entries)) }
 
-    suspend fun ack(id: String, ok: Boolean, result: JsonElement? = null) {
-        val r = if (result == null) "" else ""","result":${json.encodeToString(JsonElement.serializer(), result)}"""
-        call("POST", "/commands/$id/ack", """{"ok":$ok$r}""", auth = true)
-    }
+    @Serializable
+    private data class EventsBody(val events: List<DeviceEvent>)
 
-    /** The rules bundle, or null when the server has none newer than [since] or no rules endpoint yet. */
-    suspend fun rules(since: Long?): RulesBundle? = try {
-        val text = call("GET", "/rules" + (since?.let { "?since=$it" } ?: ""), null, auth = true)
-        if (text.isBlank()) null else RulesBundle.fromJson(text)
-    } catch (e: HttpException) {
-        if (e.code == 304 || e.code == 404) null else throw e
-    }
+    @Serializable
+    data class EventsResult(val accepted: Int = 0, val rejected: Int = 0)
+
+    suspend fun sendEvents(events: List<DeviceEvent>): EventsResult = json.decodeFromString(send("POST", "/events", EventsBody(events)))
+
+    @Serializable
+    private data class TempBody(
+        val id: String, val childId: String, val mode: io.github.cerothen.themis.domain.Mode, val limitMinutes: Int, val earningAllowed: Boolean, val allowBank: Boolean,
+        val startsAt: String, val endsAt: String,
+    )
+
+    suspend fun putTemp(w: LocalTempWindow) { send("PUT", "/temp-windows", TempBody(w.id, w.childId, w.mode, w.limitMinutes, w.earningAllowed, w.allowBank, w.startsAt, w.endsAt)) }
+    suspend fun endTemp(id: String) { call("DELETE", "/temp-windows/" + enc(id)) }
+
+    @Serializable
+    private data class CredentialBody(val kind: String, val hash: String)
+
+    suspend fun putCredential(childId: String, kind: String, hash: String) { send("PUT", "/children/${enc(childId)}/credential", CredentialBody(kind, hash)) }
+
+    suspend fun avatar(childId: String): ByteArray? = orNull { call("GET", "/children/${enc(childId)}/avatar").bytes }
+
+    // --- Apps and what is on screen ---------------------------------------------------------------
 
     @Serializable
     data class InstalledApp(val `package`: String, val label: String, val version: String? = null, val system: Boolean = false, val launchable: Boolean)
@@ -198,219 +390,103 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     private data class AppsAnswer(val missingIcons: List<String> = emptyList())
 
     /** Sends the installed-app list; returns the apps whose icon the server still needs. */
-    suspend fun putApps(apps: List<InstalledApp>): List<String> {
-        val text = call("PUT", "/apps", json.encodeToString(Apps.serializer(), Apps(apps)), auth = true)
-        return runCatching { json.decodeFromString<AppsAnswer>(text).missingIcons }.getOrDefault(emptyList())
-    }
+    suspend fun putApps(apps: List<InstalledApp>): List<String> = json.decodeFromString<AppsAnswer>(send("PUT", "/apps", Apps(apps))).missingIcons
 
-    suspend fun putNow(now: NowReport) {
-        call("PUT", "/now", json.encodeToString(NowReport.serializer(), now), auth = true)
-    }
+    suspend fun putIcon(pkg: String, png: ByteArray) { call("PUT", "/apps/${enc(pkg)}/icon", png, "image/png") }
+    suspend fun putNow(now: NowReport) { send("PUT", "/now", now) }
 
-    suspend fun putIcon(pkg: String, png: ByteArray) {
-        callRaw("PUT", "/apps/" + java.net.URLEncoder.encode(pkg, "UTF-8") + "/icon", png.toRequestBody("image/png".toMediaType()), auth = true)
-    }
+    // --- Commands and files -----------------------------------------------------------------------
+
+    suspend fun pendingCommands(): List<Command> = get("/commands")
 
     @Serializable
-    private data class Events(
-        val ledger: List<LedgerEntry>,
-        val attempts: List<io.github.cerothen.themis.domain.questions.Attempt> = emptyList(),
-        val usage: List<io.github.cerothen.themis.domain.AppUsageDay> = emptyList(),
-        val web: List<io.github.cerothen.themis.domain.WebVisit> = emptyList(),
-        val dns: List<io.github.cerothen.themis.domain.DnsDay> = emptyList(),
-        @kotlinx.serialization.SerialName("temp_windows") val temp: List<UploadTempWindow> = emptyList(),
-        val calls: List<CallControl.Upload> = emptyList(),
-        val overuse: List<io.github.cerothen.themis.domain.Overuse> = emptyList(),
-    )
+    private data class ResultBody(val ok: Boolean, val result: JsonObject)
 
-    /** A temporary window started on this tablet, as the server's events body takes it. */
+    suspend fun commandResult(id: String, ok: Boolean, result: JsonObject) { send("POST", "/commands/${enc(id)}/result", ResultBody(ok, result)) }
+
     @Serializable
-    data class UploadTempWindow(
-        val id: String,
-        @kotlinx.serialization.SerialName("child_id") val childId: String,
-        val mode: String,
-        @kotlinx.serialization.SerialName("limit_minutes") val limitMinutes: Int,
-        @kotlinx.serialization.SerialName("allow_earning") val allowEarning: Boolean,
-        @kotlinx.serialization.SerialName("starts_at") val startsAt: String,
-        @kotlinx.serialization.SerialName("ends_at") val endsAt: String,
-    ) {
-        companion object {
-            fun of(l: io.github.cerothen.themis.domain.LocalTempWindow) = UploadTempWindow(
-                l.window.id, l.childId, l.window.mode, l.window.limitMinutes, l.window.allowEarning,
-                java.time.Instant.ofEpochMilli(l.window.startsAt).toString(), java.time.Instant.ofEpochMilli(l.window.endsAt).toString(),
-            )
-        }
+    private data class Received(val received: Long)
+
+    /** Sends part of a file; returns the offset the server wants next. */
+    suspend fun putChunk(id: String, offset: Long, total: Long, bytes: ByteArray): Long = try {
+        json.decodeFromString<Received>(call("PUT", "/transfers/${enc(id)}?offset=$offset&total=$total", bytes, "application/octet-stream").text).received
+    } catch (e: HttpException) {
+        if (e.code != 409) throw e
+        json.parseToJsonElement(e.body).jsonObject["errors"]!!.jsonArray[0].jsonObject["value"]!!.jsonPrimitive.long
     }
 
-    /** Uploads ledger entries and earning attempts; the server ignores ones it already has (same device_seq). */
-    suspend fun uploadLedger(
-        entries: List<LedgerEntry>,
-        attempts: List<io.github.cerothen.themis.domain.questions.Attempt> = emptyList(),
-        usage: List<io.github.cerothen.themis.domain.AppUsageDay> = emptyList(),
-        web: List<io.github.cerothen.themis.domain.WebVisit> = emptyList(),
-        dns: List<io.github.cerothen.themis.domain.DnsDay> = emptyList(),
-        temp: List<UploadTempWindow> = emptyList(),
-        calls: List<CallControl.Upload> = emptyList(),
-        overuse: List<io.github.cerothen.themis.domain.Overuse> = emptyList(),
-    ) {
-        call("POST", "/events", json.encodeToString(Events.serializer(), Events(entries, attempts, usage, web, dns, temp, calls, overuse)), auth = true)
-    }
+    suspend fun getChunk(id: String, offset: Long): ByteArray = call("GET", "/transfers/${enc(id)}?offset=$offset").bytes
+
+    // --- Screen ---------------------------------------------------------------------------------
+
+    @Serializable
+    private data class WithId(val id: String)
+
+    suspend fun uploadScreenshot(commandId: String, jpeg: ByteArray): String =
+        json.decodeFromString<WithId>(call("POST", "/screenshots?command=" + enc(commandId), jpeg, "image/jpeg").text).id
+
+    @Serializable
+    private data class LiveAnswer(val keepSharing: Boolean = false)
+
+    /** Sends one live-share frame; false means nobody is watching and sharing should stop. */
+    suspend fun sendLiveFrame(jpeg: ByteArray): Boolean = json.decodeFromString<LiveAnswer>(call("POST", "/live/frame", jpeg, "image/jpeg").text).keepSharing
+    suspend fun stopLive() { call("DELETE", "/live/frame") }
+
+    // --- App updates and games ----------------------------------------------------------------------
+
+    @Serializable
+    data class LatestApp(val packageName: String = "", val versionCode: Long = 0, val version: String = "", val sha256: String, val size: Long = 0, val minSdk: Int = 0)
+
+    /** The release the server offers, or null when it has none. */
+    suspend fun latestApp(): LatestApp? = orNull { get("/app/latest") }
+    suspend fun downloadApp(dest: File) { call("GET", "/app/package", sink = dest) }
+
+    suspend fun downloadCustomGame(id: String, version: String, dest: File) { call("GET", "/custom-games/${enc(id)}/versions/${enc(version)}/package", sink = dest) }
+
+    @Serializable
+    private data class Sessions(val sessions: List<CustomSession>)
+
+    suspend fun uploadCustomSessions(items: List<CustomSession>) { send("POST", "/custom-games/sessions", Sessions(items)) }
 
     @Serializable
     data class GameState(val state: String, val updatedAt: String)
 
-    /** A child's saved state for a custom game (spec 2.0 saveState), or null when there is none. */
-    suspend fun gameState(gameId: String, childId: String): GameState? = try {
-        json.decodeFromString(GameState.serializer(), call("GET", "/custom-games/${enc(gameId)}/state?child=${enc(childId)}", null, auth = true))
-    } catch (e: HttpException) {
-        if (e.code == 404) null else throw e
+    /** A child's saved state for a custom game, or null when there is none. */
+    suspend fun gameState(gameId: String, childId: String): GameState? = orNull { get("/custom-games/${enc(gameId)}/state?childId=${enc(childId)}") }
+    suspend fun putGameState(gameId: String, childId: String, s: GameState) { send("PUT", "/custom-games/${enc(gameId)}/state?childId=${enc(childId)}", s) }
+
+    /** Only tells the device that something changed; what changed is fetched with signed answers. */
+    suspend fun openSocket(listener: WebSocketListener): WebSocket = withContext(Dispatchers.IO) {
+        val url = store.serverUrl!!.trimEnd('/').replaceFirst("http", "ws") + "$PREFIX/ws"
+        http.newWebSocket(Request.Builder().url(url).header("Authorization", "Bearer ${bearer()}").build(), listener)
     }
-
-    suspend fun putGameState(gameId: String, childId: String, s: GameState) {
-        call("PUT", "/custom-games/${enc(gameId)}/state?child=${enc(childId)}", json.encodeToString(GameState.serializer(), s), auth = true)
-    }
-
-
-    /** The children's time from their other devices; limits and the bank are shared. */
-    suspend fun sharedTime(): io.github.cerothen.themis.domain.SharedTime? = try {
-        io.github.cerothen.themis.domain.SharedTime.fromJson(call("GET", "/shared-time", null, auth = true))
-    } catch (e: HttpException) {
-        if (e.code == 404) null else throw e // an older server
-    }
-
-    @Serializable
-    data class UploadedScreenshot(val id: String)
-
-    /** Uploads a JPEG answering screenshot command [commandId]; returns the server's id for it. */
-    /** Reports the latest location (see [LocationReporter]). */
-    suspend fun reportLocation(lat: Double, lon: Double, accuracyM: Float?, provider: String, at: String) {
-        val acc = accuracyM?.let { ",\"accuracyM\":$it" } ?: ""
-        call("POST", "/location", """{"lat":$lat,"lon":$lon$acc,"provider":${q(provider)},"at":${q(at)}}""", auth = true)
-    }
-
-    /** A child's profile picture as PNG, or null when there is none. */
-    suspend fun avatar(childId: String): ByteArray? = withContext(Dispatchers.IO) {
-        fun req() = Request.Builder().url(base() + "/children/" + java.net.URLEncoder.encode(childId, "UTF-8") + "/avatar")
-            .header("Authorization", "Bearer ${bearer()}").build()
-        http.newCall(req()).execute().use { r ->
-            when {
-                r.code == 404 -> null
-                !r.isSuccessful -> throw HttpException(r.code, "avatar")
-                else -> r.body.bytes()
-            }
-        }
-    }
-
-    suspend fun uploadScreenshot(commandId: String, jpeg: ByteArray): String {
-        val path = "/screenshots?command=" + java.net.URLEncoder.encode(commandId, "UTF-8")
-        val text = callRaw("POST", path, jpeg.toRequestBody("image/jpeg".toMediaType()), auth = true)
-        return json.decodeFromString<UploadedScreenshot>(text).id
-    }
-
-    @Serializable
-    data class LatestApp(
-        val `package`: String,
-        val versionCode: Long,
-        val versionName: String = "",
-        val sha256: String,
-        val size: Long = 0,
-        val minSdk: Int = 0,
-    )
-
-    /** The release the server offers, or null when it has none. */
-    suspend fun latestApp(): LatestApp? = try {
-        json.decodeFromString<LatestApp>(call("GET", "/app/latest", null, auth = true))
-    } catch (e: HttpException) {
-        if (e.code == 404) null else throw e
-    }
-
-    /** Streams the release APK to [dest]. */
-    suspend fun downloadApp(dest: java.io.File) = download("/app/apk", dest)
-
-    suspend fun downloadCustomGame(id: String, version: String, dest: java.io.File) =
-        download("/custom-games/" + enc(id) + "/versions/" + enc(version) + "/package", dest)
 
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-    @Serializable
-    private data class CustomSessions(val items: List<io.github.cerothen.themis.domain.games.CustomSession>)
-
-    suspend fun uploadCustomSessions(items: List<io.github.cerothen.themis.domain.games.CustomSession>) {
-        call("POST", "/custom-games/sessions", json.encodeToString(CustomSessions.serializer(), CustomSessions(items)), auth = true)
-    }
-
-    /** Downloads an APK a guardian uploaded, for an install_app command. */
-    suspend fun downloadLibraryApk(id: String, dest: java.io.File) = download("/apks/" + java.net.URLEncoder.encode(id, "UTF-8"), dest)
-
-    private suspend fun download(path: String, dest: java.io.File) = withContext(Dispatchers.IO) {
-        fun req() = Request.Builder().url(base() + path).header("Authorization", "Bearer ${bearer()}").build()
-        val client = http.newBuilder().readTimeout(120, TimeUnit.SECONDS).build()
-        client.newCall(req()).execute().use { r ->
-            if (!r.isSuccessful) throw HttpException(r.code, "download failed")
-            dest.outputStream().use { out -> r.body.byteStream().copyTo(out) }
-        }
-    }
-
-    @Serializable
-    private data class LiveAck(val keepSharing: Boolean = false)
-
-    /** Sends one live-share frame; false means nobody is watching and sharing should stop. */
-    suspend fun sendLiveFrame(jpeg: ByteArray): Boolean =
-        json.decodeFromString<LiveAck>(callRaw("POST", "/live/frame", jpeg.toRequestBody("image/jpeg".toMediaType()), auth = true)).keepSharing
-
-    suspend fun stopLive() { call("DELETE", "/live/frame", null, auth = true) }
-
-    @Serializable
-    data class TimeRequestReply(val id: String, val status: String = "pending")
-
-    /** "Ask for more time"; returns the request (an earlier pending one if there is one). */
-    suspend fun askTime(childId: String, minutes: Int, reason: String): TimeRequestReply =
-        json.decodeFromString(
-            call("POST", "/time-requests", """{"child_id":${q(childId)},"minutes":$minutes,"reason":${q(reason)}}""", auth = true),
-        )
-
-    @Serializable
-    data class ChoreTick(@SerialName("chore_id") val choreId: String, val status: String)
-
-    @Serializable
-    private data class ChoreTicks(val items: List<ChoreTick> = emptyList())
-
-    /** The child ticks a chore done on [day] (local date); returns its status. */
-    suspend fun choreDone(childId: String, choreId: String, day: String): String =
-        json.decodeFromString<TimeRequestReply>(
-            call("POST", "/chores/${java.net.URLEncoder.encode(choreId, "UTF-8")}/done", """{"child_id":${q(childId)},"day":${q(day)}}""", auth = true),
-        ).status
-
-    /** Status of each chore ticked on [day], by chore id. */
-    suspend fun choresDone(childId: String, day: String): Map<String, String> =
-        json.decodeFromString<ChoreTicks>(
-            call("GET", "/chores/done?child_id=${java.net.URLEncoder.encode(childId, "UTF-8")}&day=$day", null, auth = true),
-        ).items.associate { it.choreId to it.status }
-
-    suspend fun openSocket(listener: WebSocketListener): WebSocket = withContext(Dispatchers.IO) {
-        val url = base().replaceFirst("http", "ws") + "/ws"
-        http.newWebSocket(Request.Builder().url(url).header("Authorization", "Bearer ${bearer()}").build(), listener)
-    }
+    companion object { private const val PREFIX = "/api/device/v1" }
 }
 
 /**
- * Trusts the system CAs, and also a server whose chain contains the certificate with the pinned
- * SHA-256 fingerprint (the server's self-signed CA, trusted in admin mode during enrollment).
+ * Trusts the system's certificate authorities, a chain with the pinned SHA-256 [pin] (the server's
+ * own TLS authority), or with [any] every certificate. Who the server is, is proven by its signed answers.
  */
-private class PinningTrustManager(fingerprint: String) : X509TrustManager {
-    private val pin = fingerprint.replace(":", "").lowercase()
+@SuppressLint("CustomX509TrustManager")
+private class ServerTrustManager(pin: String?, private val any: Boolean) : X509TrustManager {
+    private val pin = pin?.let(ServerTrust::fingerprint)
     private val system: X509TrustManager = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
         .apply { init(null as KeyStore?) }.trustManagers.filterIsInstance<X509TrustManager>().first()
 
     override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = system.checkClientTrusted(chain, authType)
     override fun getAcceptedIssuers(): Array<X509Certificate> = system.acceptedIssuers
 
+    @SuppressLint("TrustAllX509TrustManager")
     override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
-        if (chain.any { sha256(it.encoded) == pin }) return
+        if (any) return
+        val at = chain.indexOfFirst { ServerTrust.sha256(it.encoded) == pin }
+        // Each certificate up to the pinned one must be signed by the next, or anyone could append it.
+        if (at >= 0 && (0 until at).all { i -> runCatching { chain[i].verify(chain[i + 1].publicKey) }.isSuccess }) return
         try { system.checkServerTrusted(chain, authType) } catch (e: CertificateException) {
-            throw CertificateException("server certificate is neither publicly trusted nor the pinned CA", e)
+            throw CertificateException("the server's certificate is neither publicly trusted nor the pinned one", e)
         }
     }
-
-    private fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 }

@@ -1,0 +1,181 @@
+package io.github.cerothen.themis.agent
+
+import android.annotation.SuppressLint
+import android.app.admin.DevicePolicyManager
+import android.app.admin.WifiSsidPolicy
+import android.content.ComponentName
+import android.content.Context
+import android.net.wifi.WifiConfiguration
+import android.net.wifi.WifiManager
+import android.net.wifi.WifiSsid
+import android.os.Build
+import android.os.UserManager
+import android.util.Log
+import io.github.cerothen.themis.domain.ChildRules
+import io.github.cerothen.themis.domain.WifiDecision
+
+/**
+ * The parts of the rules that Device Owner sets on the whole device: lockdowns, hardware and
+ * Wi-Fi networks. Re-applied when the rules, or who uses the device, change.
+ */
+class DeviceRules(private val ctx: Context, private val store: Store) {
+    private val dpm = ctx.getSystemService(DevicePolicyManager::class.java)
+    private val admin = ComponentName(ctx, AdminReceiver::class.java)
+    private var restrictions: Set<String>? = null
+    private var cameraOff: Boolean? = null
+    private var captureOff: Boolean? = null
+    private var autoTime: Boolean? = null
+    private var wifi: Any? = null
+
+    /** Sets a restriction whose constant is newer than some supported Android versions. */
+    private class Limit(val key: String, val minSdk: Int = 26)
+
+    private val lockdowns = mapOf(
+        "android.block_safe_boot" to listOf(Limit(UserManager.DISALLOW_SAFE_BOOT)),
+        "android.block_factory_reset" to listOf(Limit(UserManager.DISALLOW_FACTORY_RESET)),
+        "android.block_add_user" to listOf(Limit(UserManager.DISALLOW_ADD_USER)),
+        "android.block_accounts" to listOf(Limit(UserManager.DISALLOW_MODIFY_ACCOUNTS)),
+        "android.auto_time" to listOf(Limit("no_config_date_time", 28)),
+        "android.block_unknown_sources" to listOf(Limit(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES), Limit("no_install_unknown_sources_globally", 29)),
+        "android.block_usb_debugging" to listOf(Limit(UserManager.DISALLOW_DEBUGGING_FEATURES)),
+    )
+
+    /** Hardware features (shared/hardware/features.yaml) that are user restrictions. */
+    private val hardware = mapOf(
+        "microphone" to Limit(UserManager.DISALLOW_UNMUTE_MICROPHONE),
+        "bluetooth" to Limit("no_bluetooth"),
+        "wifi_config" to Limit(UserManager.DISALLOW_CONFIG_WIFI),
+        "mobile_data" to Limit(UserManager.DISALLOW_CONFIG_MOBILE_NETWORKS),
+        "nfc" to Limit("no_near_field_communication_radio", 35),
+        "usb_file_transfer" to Limit(UserManager.DISALLOW_USB_FILE_TRANSFER),
+        "external_storage" to Limit(UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA),
+        "tethering" to Limit(UserManager.DISALLOW_CONFIG_TETHERING),
+        "airplane_mode" to Limit("no_airplane_mode", 28),
+    )
+
+    private val managed: Set<String> = (lockdowns.values.flatten() + hardware.values).filter { Build.VERSION.SDK_INT >= it.minSdk }.mapTo(mutableSetOf()) { it.key } +
+        UserManager.DISALLOW_INSTALL_APPS
+
+    /**
+     * Applies [rules]. [paused] lifts the hardware blocks but not the lockdowns; [inCall] frees the
+     * microphone, so an emergency call is always heard; [holdInstalls] refuses new apps until a parent
+     * approves one. [full] sets everything again instead of only what changed.
+     */
+    fun apply(rules: ChildRules, paused: Boolean, inCall: Boolean, holdInstalls: Boolean, full: Boolean) {
+        if (full) { restrictions = null; cameraOff = null; captureOff = null; autoTime = null; wifi = null }
+        fun blocked(feature: String) = !paused && rules.hardwareBlocked(feature)
+        val want = buildSet {
+            for ((setting, limits) in lockdowns) if (rules.flag(setting)) limits.forEach { add(it.key) }
+            for ((feature, limit) in hardware) if (blocked(feature) && !(feature == "microphone" && inCall)) add(limit.key)
+            if (holdInstalls) add(UserManager.DISALLOW_INSTALL_APPS)
+        } intersect managed
+        val before = restrictions
+        for (key in managed) {
+            if (before != null && (key in before) == (key in want)) continue
+            attempt(key) { if (key in want) dpm.addUserRestriction(admin, key) else dpm.clearUserRestriction(admin, key) }
+        }
+        restrictions = want
+        blocked("camera").let { if (it != cameraOff) { attempt("camera") { dpm.setCameraDisabled(admin, it) }; cameraOff = it } }
+        blocked("screen_capture").let { if (it != captureOff) { attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, it) }; captureOff = it } }
+        rules.flag("android.auto_time").let { on ->
+            if (on != autoTime) attempt("automatic time") {
+                if (Build.VERSION.SDK_INT >= 30) { dpm.setAutoTimeEnabled(admin, on); dpm.setAutoTimeZoneEnabled(admin, on) }
+                else @Suppress("DEPRECATION") dpm.setAutoTimeRequired(admin, on)
+            }
+            autoTime = on
+        }
+        val nets = Triple(rules.wifi, rules.text("wifi.unmatched"), paused)
+        if (nets != wifi) { attempt("Wi-Fi") { applyWifi(if (paused) emptyList() else rules.wifi, !paused && nets.second == "block", rules.wifi) }; wifi = nets }
+    }
+
+    /** Runs [block] with screen capture allowed, for a screenshot a parent asked for. */
+    suspend fun <T> capturing(block: suspend () -> T): T {
+        val off = captureOff == true
+        if (off) attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, false) }
+        try { return block() } finally { if (off) attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, true) } }
+    }
+
+    /** Runs [block] with installs allowed, for this app's own update. */
+    fun <T> installing(block: () -> T): T {
+        val held = restrictions?.contains(UserManager.DISALLOW_INSTALL_APPS) == true
+        if (held) attempt("installs") { dpm.clearUserRestriction(admin, UserManager.DISALLOW_INSTALL_APPS) }
+        // The next pass of the enforcement loop holds installs again.
+        if (held) restrictions = restrictions!! - UserManager.DISALLOW_INSTALL_APPS
+        return block()
+    }
+
+    /** Lifts everything this class can set. */
+    fun lift() {
+        for (key in managed) attempt(key) { dpm.clearUserRestriction(admin, key) }
+        attempt("camera") { dpm.setCameraDisabled(admin, false) }
+        attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, false) }
+        if (Build.VERSION.SDK_INT >= 33) attempt("Wi-Fi") { dpm.setWifiSsidPolicy(null) }
+        restrictions = emptySet(); cameraOff = false; captureOff = false; wifi = null
+    }
+
+    private inline fun attempt(what: String, block: () -> Unit) {
+        try { block() } catch (e: Exception) { Log.w(TAG, "could not set $what: ${e.message}") }
+    }
+
+    /**
+     * Adds the networks a parent set up, and keeps the device off blocked ones: with the system's
+     * own list on Android 13 and later, else by forgetting them and disconnecting (best effort).
+     */
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun applyWifi(decisions: List<WifiDecision>, blockOthers: Boolean, toAdd: List<WifiDecision>) {
+        val wm = ctx.getSystemService(WifiManager::class.java) ?: return
+        val add = toAdd.filter { it.action == "add" }
+        val allowed = decisions.filter { it.action != "block" }.mapTo(mutableSetOf()) { it.ssid }
+        val denied = decisions.filter { it.action == "block" }.mapTo(mutableSetOf()) { it.ssid }
+        if (Build.VERSION.SDK_INT >= 33) {
+            fun ids(names: Set<String>) = names.mapTo(mutableSetOf()) { WifiSsid.fromBytes(it.toByteArray()) }
+            dpm.setWifiSsidPolicy(
+                when {
+                    blockOthers && allowed.isNotEmpty() -> WifiSsidPolicy(WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_ALLOWLIST, ids(allowed))
+                    !blockOthers && denied.isNotEmpty() -> WifiSsidPolicy(WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_DENYLIST, ids(denied))
+                    else -> null
+                },
+            )
+        }
+        val saved = runCatching { wm.configuredNetworks }.getOrNull().orEmpty().associateBy { it.SSID?.trim('"') }
+        val done = store.wifiAdded.toMutableMap()
+        for (n in add) {
+            if (done[n.ssid] == n.hashCode() && n.ssid in saved) continue
+            saved[n.ssid]?.let { wm.removeNetwork(it.networkId) }
+            val id = wm.addNetwork(config(n))
+            if (id == -1) { Log.w(TAG, "could not add a Wi-Fi network"); continue }
+            wm.enableNetwork(id, false)
+            done[n.ssid] = n.hashCode()
+        }
+        for (gone in done.keys - add.mapTo(mutableSetOf()) { it.ssid }) {
+            saved[gone]?.let { wm.removeNetwork(it.networkId) }
+            done -= gone
+        }
+        if (done != store.wifiAdded) store.wifiAdded = done
+        if (Build.VERSION.SDK_INT >= 33) return
+        fun bad(ssid: String?) = ssid != null && (ssid in denied || (blockOthers && allowed.isNotEmpty() && ssid !in allowed))
+        for ((ssid, c) in saved) if (bad(ssid)) wm.removeNetwork(c.networkId)
+        if (bad(wm.connectionInfo?.ssid?.trim('"')?.takeIf { it != "<unknown ssid>" })) wm.disconnect()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun config(n: WifiDecision) = WifiConfiguration().apply {
+        SSID = "\"${n.ssid}\""
+        hiddenSSID = n.hidden
+        if (Build.VERSION.SDK_INT >= 31) {
+            setSecurityParams(
+                when (n.security) {
+                    "open", "" -> WifiConfiguration.SECURITY_TYPE_OPEN
+                    "wpa3" -> WifiConfiguration.SECURITY_TYPE_SAE
+                    else -> WifiConfiguration.SECURITY_TYPE_PSK
+                },
+            )
+        } else {
+            allowedKeyManagement.set(if (n.password.isEmpty()) WifiConfiguration.KeyMgmt.NONE else WifiConfiguration.KeyMgmt.WPA_PSK)
+        }
+        if (n.password.isNotEmpty()) preSharedKey = "\"${n.password}\""
+    }
+
+    companion object { private const val TAG = "DeviceRules" }
+}

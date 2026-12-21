@@ -27,6 +27,8 @@ android {
         targetSdk = 36
         versionName = "d" + buildTime.format(DateTimeFormatter.ofPattern("yy.MM.ddHHmm"))
         versionCode = buildTime.format(DateTimeFormatter.ofPattern("yyDDDHHmm")).toInt()
+        // The oldest server this app can talk to (docs/spec/versioning.md); the server checks the other way round.
+        buildConfigField("String", "MIN_SERVER", "\"s26.12.210000\"")
         resValue("string", "app_name", providers.gradleProperty("themisAppName").getOrElse("Themis"))
     }
 
@@ -71,6 +73,8 @@ android {
     sourceSets.getByName("main").assets.directories.add(rootDir.resolve("../../shared/guides").path)
     // The custom game host script shared with the web console (shared/games/host.js).
     sourceSets.getByName("main").assets.directories.add(rootDir.resolve("../../shared/games").path)
+    // Offers the app's languages in Android's per-app language setting.
+    androidResources { generateLocaleConfig = true }
     buildFeatures {
         compose = true
         resValues = true
@@ -98,4 +102,5 @@ dependencies {
     // Firebase pulls an old Fragment; ActivityResult APIs need 1.3+.
     implementation(libs.androidx.fragment)
     implementation(libs.androidx.webkit)
+    implementation(libs.commons.net)
 }

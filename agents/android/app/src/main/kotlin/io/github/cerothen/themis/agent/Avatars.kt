@@ -15,7 +15,7 @@ import java.io.File
  */
 object Avatars {
     private fun dir(ctx: Context) = File(ctx.filesDir, "avatars").apply { mkdirs() }
-    private fun file(ctx: Context, c: ChildRules) = c.avatar?.let { File(dir(ctx), "${c.id}-${it.take(16)}.png") }
+    private fun file(ctx: Context, c: ChildRules) = c.avatar.takeIf { it.isNotEmpty() }?.let { File(dir(ctx), "${c.id}-${it.take(16)}.png") }
 
     suspend fun sync(ctx: Context, client: ServerClient, children: List<ChildRules>) {
         val keep = children.mapNotNull { file(ctx, it)?.name }.toSet()

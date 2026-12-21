@@ -19,9 +19,9 @@ class AgentApp : Application() {
         nm.createNotificationChannels(
             listOf(
                 // The managed-device notice must stay visible; low importance keeps it quiet.
-                NotificationChannel(CH_STATUS, "Managed device", NotificationManager.IMPORTANCE_LOW),
-                NotificationChannel(CH_ALERTS, "Time warnings", NotificationManager.IMPORTANCE_HIGH),
-                NotificationChannel(CH_SETUP, "Setup", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CH_STATUS, getString(R.string.ch_status), NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(CH_ALERTS, getString(R.string.ch_alerts), NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CH_SETUP, getString(R.string.ch_setup), NotificationManager.IMPORTANCE_HIGH),
             ),
         )
         WakePush.initFirebase(this)

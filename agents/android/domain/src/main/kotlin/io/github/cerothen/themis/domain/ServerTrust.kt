@@ -48,18 +48,22 @@ object ServerTrust {
         }
     }
 
-    fun message(method: String, path: String, body: ByteArray, nonce: String, time: Long): ByteArray =
-        listOf("themis-response-v1", method, path, sha256(body), nonce, time.toString()).joinToString("\n").toByteArray()
+    fun message(method: String, path: String, bodySha256: String, nonce: String, time: Long): ByteArray =
+        listOf("themis-response-v1", method, path, bodySha256, nonce, time.toString()).joinToString("\n").toByteArray()
 
     /**
      * Throws unless [signature] (base64) by [identity] covers this answer. [now] (epoch seconds)
      * is null when the device's clock is known to be wrong; the nonce still makes it fresh.
      */
-    fun check(identity: X509Certificate, method: String, path: String, body: ByteArray, nonce: String, time: Long, signature: String, now: Long?) {
+    fun check(identity: X509Certificate, method: String, path: String, body: ByteArray, nonce: String, time: Long, signature: String, now: Long?) =
+        checkHash(identity, method, path, sha256(body), nonce, time, signature, now)
+
+    /** The same for a body that was hashed while it was written to a file. */
+    fun checkHash(identity: X509Certificate, method: String, path: String, bodySha256: String, nonce: String, time: Long, signature: String, now: Long?) {
         val ok = runCatching {
             Signature.getInstance("SHA256withECDSA").run {
                 initVerify(identity.publicKey)
-                update(message(method, path, body, nonce, time))
+                update(message(method, path, bodySha256, nonce, time))
                 verify(Base64.getDecoder().decode(signature))
             }
         }.getOrDefault(false)

@@ -77,7 +77,7 @@ class AlertActivity : ComponentActivity() {
                         Button(
                             onClick = { if (kind == Kind.RING) Ringer.stop(this@AlertActivity); dismiss(this@AlertActivity, kind); finish() },
                             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().height(72.dp),
-                        ) { Text(if (kind == Kind.RING) "Found it! Stop the sound" else "OK", fontSize = 22.sp) }
+                        ) { Text(if (kind == Kind.RING) getString(R.string.ring_stop) else getString(R.string.ok), fontSize = 22.sp) }
                     }
                 }
             }
@@ -100,7 +100,7 @@ class AlertActivity : ComponentActivity() {
             val n = NotificationCompat.Builder(ctx, AgentApp.CH_ALERTS)
                 .setSmallIcon(R.drawable.ic_shield)
                 .setContentTitle(title)
-                .setContentText(body.ifEmpty { if (kind == Kind.RING) "Tap to stop the sound" else null })
+                .setContentText(body.ifEmpty { if (kind == Kind.RING) ctx.getString(R.string.ring_stop) else null })
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(pi)
                 .setFullScreenIntent(pi, true)

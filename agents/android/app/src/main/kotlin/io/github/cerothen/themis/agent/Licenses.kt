@@ -18,6 +18,7 @@ object Licenses {
             "https://github.com/MuntashirAkon/spake2-java",
             listOf("LGPL-3.0.txt", "GPL-3.0.txt"),
         ),
+        Entry("Apache Commons Net", "Apache License 2.0", "https://github.com/apache/commons-net"),
         Entry("Conscrypt", "Apache License 2.0. Contains BoringSSL code under the OpenSSL and ISC licenses.", "https://github.com/google/conscrypt"),
         Entry("Bouncy Castle", "MIT License", "https://www.bouncycastle.org", listOf("MIT-BouncyCastle.txt")),
         Entry(

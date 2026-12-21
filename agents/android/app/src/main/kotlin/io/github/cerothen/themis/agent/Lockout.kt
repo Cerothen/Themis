@@ -1,0 +1,55 @@
+package io.github.cerothen.themis.agent
+
+import android.os.SystemClock
+import android.util.Log
+import org.apache.commons.net.ntp.NTPUDPClient
+import java.net.InetAddress
+import java.time.Duration
+
+/**
+ * Anti-lockout: what happens when the server has been out of reach for the days a parent chose.
+ * RELEASED lifts every rule and offers to remove the app; LOCKED (wipe on expiry) lifts nothing
+ * and offers only erasing or reconnecting. Any answer from the server ends either state.
+ */
+object Lockout {
+    enum class State { NORMAL, RELEASED, LOCKED }
+
+    private const val TAG = "Lockout"
+    private const val NTP_EVERY_MS = 60 * 60_000L
+    private var lastNtp = -NTP_EVERY_MS
+
+    fun state(store: Store): State {
+        val config = store.rules?.device?.lockout ?: return State.NORMAL
+        return when {
+            !store.enrolled || !store.clock.expired(config) -> State.NORMAL
+            config.wipeOnExpiry -> State.LOCKED
+            else -> State.RELEASED
+        }
+    }
+
+    fun daysLeft(store: Store): Int? = store.rules?.device?.lockout?.let(store.clock::daysLeft)
+
+    /** Counts the silent time; after a day of silence an NTP server checks the count once an hour. */
+    fun tick(store: Store) {
+        val clock = store.clock
+        val elapsed = SystemClock.elapsedRealtime()
+        // Written to disk, so not on every tick.
+        if (clock.lastElapsed in 1..elapsed && elapsed - clock.lastElapsed < 5 * 60_000L) return
+        var network: Long? = null
+        if (clock.silentMs > 24 * 60 * 60_000L && elapsed - lastNtp >= NTP_EVERY_MS) {
+            lastNtp = elapsed
+            network = store.rules?.device?.lockout?.ntpServer?.takeIf { it.isNotBlank() }?.let(::networkTime)
+        }
+        store.clock = store.clock.tick(System.currentTimeMillis(), elapsed, network)
+    }
+
+    private fun networkTime(host: String): Long? = runCatching {
+        NTPUDPClient().run {
+            setDefaultTimeout(Duration.ofSeconds(5))
+            try {
+                val info = getTime(InetAddress.getByName(host))
+                info.message.transmitTimeStamp.time
+            } finally { close() }
+        }
+    }.onFailure { Log.i(TAG, "no network time: ${it.message}") }.getOrNull()
+}

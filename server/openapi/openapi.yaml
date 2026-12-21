@@ -2054,6 +2054,9 @@ components:
         grade:
           maxLength: 4
           type: string
+        history:
+          description: "location: also keep it in the location history (device.location_history)"
+          type: boolean
         label:
           maxLength: 200
           type: string

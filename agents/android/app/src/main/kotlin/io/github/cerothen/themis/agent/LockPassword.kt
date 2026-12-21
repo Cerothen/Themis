@@ -42,12 +42,12 @@ object LockPassword {
         val token = AgentApp.from(ctx).store.lockResetToken?.let { Base64.decode(it, Base64.NO_WRAP) }
             ?: return "Android refused to register a reset token"
         if (!dpm.isResetPasswordTokenActive(admin)) {
-            return "The tablet already has a screen lock: unlock it once with it, then try again (Android activates the reset token at the next unlock)"
+            return "The device already has a screen lock: unlock it once with it, then try again (Android activates the reset token at the next unlock)"
         }
         val ok = try {
             dpm.resetPasswordWithToken(admin, password.ifEmpty { null }, token, 0)
         } catch (e: IllegalArgumentException) {
-            return "Android refused the password: ${e.message ?: "too simple for this tablet's policy"}"
+            return "Android refused the password: ${e.message ?: "too simple for this device's policy"}"
         }
         return if (ok) null else "Android refused the password (it may be too short or too simple)"
     }

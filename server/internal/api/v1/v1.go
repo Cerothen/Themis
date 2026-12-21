@@ -53,8 +53,10 @@ type Deps struct {
 	Games   *games.Store
 	Wake    *wake.Service
 	Live    *live.Frames
-	Now     func() time.Time
-	env     *crud.Env
+	// TLSFingerprint is the SHA-256 of the self-signed TLS authority, when there is one.
+	TLSFingerprint string
+	Now            func() time.Time
+	env            *crud.Env
 }
 
 // Register adds every /api/v1 route.

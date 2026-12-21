@@ -57,7 +57,7 @@ object Ringer {
             main.removeCallbacks(timeout)
             main.postDelayed(timeout, MAX_MS)
         }
-        AlertActivity.show(c, AlertActivity.Kind.RING, "Find my tablet", "Someone is looking for this tablet.")
+        AlertActivity.show(c, AlertActivity.Kind.RING, c.getString(R.string.ring_title), c.getString(R.string.ring_text))
     }
 
     @Synchronized

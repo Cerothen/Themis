@@ -97,6 +97,21 @@ func (d *Deps) readPIN(ctx context.Context, deviceID string) (OverridePIN, error
 	return o, err
 }
 
+// ticketConfig is what a device needs to enrol: the QR code's text and the
+// settings built into a preconfigured app. The device checks every answer
+// against "ca"; "tls" or "anyCert" let it accept a TLS certificate that is
+// not publicly trusted.
+func (d *Deps) ticketConfig(token string) map[string]any {
+	c := map[string]any{"v": 2, "server": d.Cfg.PublicURL, "token": token, "ca": d.CA.Info().Fingerprint}
+	if d.TLSFingerprint != "" {
+		c["tls"] = d.TLSFingerprint
+	}
+	if d.Cfg.Security.AllowUntrustedCerts {
+		c["anyCert"] = true
+	}
+	return c
+}
+
 func registerDevices(api huma.API, d *Deps) {
 	tags := []string{"Devices"}
 	huma.Register(api, huma.Operation{OperationID: "create-enrollment", Method: http.MethodPost, Path: Prefix + "/enrollments", Tags: tags, Summary: "Create a single-use enrolment ticket (30 minutes)", DefaultStatus: http.StatusCreated},
@@ -113,7 +128,7 @@ func registerDevices(api huma.API, d *Deps) {
 				return nil, crud.Err(err)
 			}
 			t := EnrollmentTicket{Enrollment: *e, ServerURL: d.Cfg.PublicURL, CAFingerprint: d.CA.Info().Fingerprint}
-			qr, _ := json.Marshal(map[string]string{"server": t.ServerURL, "token": e.Token, "ca": t.CAFingerprint})
+			qr, _ := json.Marshal(d.ticketConfig(e.Token))
 			t.QR = string(qr)
 			d.Audit(ctx, "device.enrollment_created", "enrollment/"+e.ID, map[string]string{"os": in.Body.OS})
 			return &struct{ Body EnrollmentTicket }{t}, nil
@@ -142,7 +157,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, crud.Err(err)
 			}
-			cfg, _ := json.Marshal(map[string]any{"v": 2, "server": d.Cfg.PublicURL, "token": e.Token, "ca": d.CA.Info().Fingerprint})
+			cfg, _ := json.Marshal(d.ticketConfig(e.Token))
 			out, err := apkstamp.Stamp(src, cfg)
 			if err != nil {
 				return nil, unprocessable("%s", err)
