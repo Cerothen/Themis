@@ -77,4 +77,20 @@ Done: phase 5 API + OpenAPI (PR 1 opened into dev after this phase).
 - Gate: go vet ./... && go test ./... (all pass); go run ./cmd/themis openapi > openapi/openapi.yaml.
   Web types (npm run gen:api) are regenerated in phase 6 with the web rebuild.
 
-Next: phase 6 kit + shell (PR 2, web). Batched git rm of web/src/pages/** and components/** first.
+Phase 5 is done (see above).
+
+## Phase 6: web kit + shell (PR 2 starts)
+Done: old pages/components/tree removed (adbSetup moved to src/lib). New: src/api/{client,errors,hooks}.ts (typed client, ApiError.code,
+useMe/useCan/useRegistry/useCapabilities); i18n.ts + src/locales/{en,fr,de,it}.json (fr/de/it still `{}`: translate whole files once,
+phase 9; src/i18n.test.ts fails on missing/unused keys via literal t()/tk() scan, dynamic `t(`prefix.${x}`)` counts as prefix use).
+- Kit: KtDataTable (KtColumn: key/title/value/render/filter text|select/card role; onOpen, actions, onBulkEdit/onBulkDelete, csvName),
+  KtColorBadge/Dot, KtFieldset, KtConfirm (useConfirm promise; list of affected, typed confirm), KtSettingField, KtOrderedLinks,
+  KtEditorStack (registerEditor(kind, Component); useEditor().open(kind,id,onSaved); max depth 3, popstate), KtEditorShell
+  (lock + dirty guard; children(readOnly)), KtSupportBadge (useCapabilities). Lock hook: src/lib/useEditLock.ts (409 "locked" = held by other).
+- App: src/app/{Root,Shell,router,LoginPage,PersonalSettings,SearchPalette,live,themes}.tsx; tree in src/tree/appTree.tsx
+  (placeholders; replace tab `render` with real cards in phases 7-9). Search: push to `searchSources` for entity hits.
+- Server: added GET /api/v1/capabilities. Lint: `npm run lint -- --quiet` (eslint-plugin-i18next scoped to JSX text + title/aria-label/placeholder/label).
+- Gates passed: tsc --noEmit, lint, vitest (13), vite build; Playwright check of sign-in, shell, Ctrl+K at 390 and 1440.
+- Personal settings: General works (PUT /me); notifications/sessions/tokens tabs are placeholders (phase 9). Dashboard is a placeholder.
+
+Next: phase 7 entity pages (Children, devices, Policy Groups, Learning, policy editor from registry). Recommended Sonnet L.

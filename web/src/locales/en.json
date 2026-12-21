@@ -1,0 +1,46 @@
+{
+  "common": {
+    "account": "Account", "back": "Back", "cancel": "Cancel", "clear": "Clear", "clearAll": "Clear all", "clearSelection": "Clear selection",
+    "close": "Close", "comingSoon": "This part is built in a later phase.", "confirm": "Confirm", "csv": "CSV", "delete": "Delete", "edit": "Edit",
+    "empty": "Nothing here yet.", "menu": "Menu", "moreActions": "More actions", "notFound": "Page not found", "open": "Open", "save": "Save",
+    "saved": "Saved", "selected": "{{count}} selected", "signOut": "Sign out"
+  },
+  "confirm": { "alsoAffects": "This also affects", "typeToConfirm": "Type to confirm:" },
+  "editor": {
+    "discard": "Discard changes", "discardBody": "You have unsaved changes. They will be lost.", "discardTitle": "Discard changes?", "dismiss": "Dismiss",
+    "expiredBody": "Your editing lock ran out, so this form is read-only. There is no time limit while you are active; this happens only after a long pause.",
+    "expiredTitle": "Editing lock expired", "lockedBy": "{{name}} is editing this until {{until}}. You can read it but not change it.",
+    "lockedTitle": "Someone else is editing", "reacquire": "Lock again", "takeOver": "Take over"
+  },
+  "errors": {
+    "unknown": "Something went wrong.", "bad_login": "Wrong username or password.", "unauthenticated": "Sign in to continue.", "forbidden": "You are not allowed to do that.",
+    "not_found": "Not found.", "locked": "Someone else is editing this.", "no_lock": "Open the item for editing first.", "conflict": "This conflicts with a saved item.",
+    "invalid": "Check the values you entered.", "too_many_attempts": "Too many attempts. Try again later.", "unavailable": "The server is not available."
+  },
+  "links": {
+    "createNew": "Create new...", "down": "Move down", "drag": "Drag to reorder", "empty": "Nothing linked yet.", "limit": "Limit", "link": "Link",
+    "nothingToLink": "Everything is already linked", "remove": "Remove", "up": "Move up"
+  },
+  "login": {
+    "createAdmin": "Create administrator", "displayName": "Display name", "firstRunTitle": "Welcome! Create the first administrator", "oidc": "Sign in with single sign-on",
+    "password": "Password", "signIn": "Sign in", "title": "Sign in", "username": "Username"
+  },
+  "nav": {
+    "children": "Children", "dashboard": "Dashboard", "devices": "Devices", "groups": "Policy groups", "learning": "Learning", "policies": "Policies",
+    "reports": "Reports", "rules": "Rules", "settings": "Settings"
+  },
+  "os": { "android": "Android", "ios": "iOS", "macos": "macOS", "windows": "Windows" },
+  "personal": {
+    "browserLanguage": "Browser language", "browserTimezone": "Browser time zone", "email": "Email", "general": "General", "language": "Language", "name": "Name",
+    "notifications": "Notifications", "sessions": "Sessions", "theme": "Theme", "timezone": "Time zone", "timezoneHint": "Dates and times are shown in this zone.",
+    "title": "Personal settings", "tokens": "Access tokens"
+  },
+  "search": { "none": "No matches", "open": "Search", "placeholder": "Search pages and items" },
+  "settings": { "osDefault": "the default policy", "set": "Set", "unset": "Unset", "unsetHint": "Not set here. Uses {{value}} from {{from}}." },
+  "tabs": {
+    "activity": "Activity", "agents": "Agents", "audit": "Activity log", "childPolicies": "Child policies", "children": "Children", "chores": "Chores", "defaults": "Defaults",
+    "devicePolicies": "Device policies", "domains": "Domains", "earning": "Earning", "gameGroups": "Game groups", "games": "Games", "hardware": "Hardware", "holidays": "Holidays",
+    "learningReport": "Learning", "notifications": "Notifications", "phones": "Phone numbers", "places": "Places", "policyReport": "Policy", "requests": "Requests",
+    "schedules": "Schedules", "server": "Server", "software": "Software", "usage": "Usage", "users": "Users and groups", "wifi": "Wi-Fi"
+  }
+}

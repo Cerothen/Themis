@@ -1,106 +1,92 @@
-import { AppShell, Anchor, Avatar, Breadcrumbs, Burger, Group, Menu, NavLink, ScrollArea, Text, Title, UnstyledButton } from '@mantine/core';
+import { ActionIcon, AppShell, Avatar, Breadcrumbs, Burger, Group, Menu, NavLink, ScrollArea, Text, Anchor } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconLogout } from '@tabler/icons-react';
-import { useQueryClient } from '@tanstack/react-query';
-import { Link, Outlet, useRouterState } from '@tanstack/react-router';
-import { api } from '../api/client';
-import { useMe, useVersion } from '../api/hooks';
-import { useLiveEvents } from '../api/live';
-import { allowed, appTree } from '../tree';
+import { IconLogout, IconSearch, IconUserCog } from '@tabler/icons-react';
+import { Outlet, useNavigate, useParams } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useCan, useLogout, useMe } from '../api/hooks';
+import { KtEditorStack } from '../kit/KtEditorStack';
+import { appTree, pageById } from '../tree/appTree';
+import { useLiveEvents } from './live';
+import { PersonalSettings } from './PersonalSettings';
+import { SearchPalette } from './SearchPalette';
 
-/** Sidebar navigation plus a header with page context on every page. */
 export function Shell() {
-  const [opened, { toggle, close }] = useDisclosure();
-  const me = useMe();
-  const version = useVersion();
-  const qc = useQueryClient();
-  const { pathname, search } = useRouterState({ select: (s) => ({ pathname: s.location.pathname, search: s.location.search }) });
-  const pageId = pathname.split('/')[1];
-  const page = [...appTree.sidebar, ...appTree.unstructured].find((p) => p.id === pageId);
-  const tabId = (search as { tab?: string }).tab;
-  const tab = page?.tabs?.find((t) => t.id === tabId) ?? page?.tabs?.[0];
-  const role = me.data?.role;
-  useLiveEvents(!!me.data);
+  const { t } = useTranslation();
+  const [open, { toggle, close }] = useDisclosure(false);
+  const [search, setSearch] = useState(false);
+  const [personal, setPersonal] = useState(false);
+  const can = useCan();
+  const me = useMe().data;
+  const logout = useLogout();
+  const nav = useNavigate();
+  const params = useParams({ strict: false }) as { page?: string; tab?: string };
+  const page = pageById(params.page ?? 'dashboard');
+  useLiveEvents();
 
-  async function logout() {
-    await api.POST('/api/v1/auth/logout');
-    await qc.invalidateQueries();
-  }
+  const crumbs = [page && t(page.labelKey), params.tab && page?.tabs?.find((x) => x.id === params.tab) && t(page!.tabs!.find((x) => x.id === params.tab)!.labelKey)].filter(Boolean);
 
   return (
-    <AppShell header={{ height: 60 }} navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: !opened } }} padding="md">
+    <AppShell header={{ height: 52 }} navbar={{ width: 230, breakpoint: 'sm', collapsed: { mobile: !open } }} padding="md" styles={{ main: { background: 'var(--themis-page)' } }}>
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Toggle navigation" />
-            <div style={{ minWidth: 0 }}>
-              <Breadcrumbs separatorMargin={6} styles={{ breadcrumb: { fontSize: 12 } }}>
-                <Text size="xs" c="dimmed">
-                  {version.data?.product}
-                </Text>
-                {page && tab && page.tabs && page.tabs.length > 1 && (
-                  <Anchor component={Link} to={`/${page.id}`} size="xs" c="dimmed">
-                    {page.label}
-                  </Anchor>
-                )}
-              </Breadcrumbs>
-              <Title order={3} lh={1.2} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {page?.tabs && page.tabs.length > 1 && tab ? tab.label : page?.label}
-              </Title>
-            </div>
+            <Burger opened={open} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t('common.menu')} />
+            <Breadcrumbs>
+              {crumbs.map((c, i) => (i < crumbs.length - 1 ? <Anchor key={i} component="button" type="button" onClick={() => void nav({ to: '/$page', params: { page: page!.id } })} size="sm">{c}</Anchor> : <Text key={i} size="sm" fw={600}>{c}</Text>))}
+            </Breadcrumbs>
           </Group>
-          <Menu position="bottom-end" withArrow>
-            <Menu.Target>
-              <UnstyledButton aria-label="Account menu">
-                <Group gap="xs" wrap="nowrap">
-                  <Avatar size="sm" radius="xl" color="blue">
-                    {me.data?.displayName?.slice(0, 1).toUpperCase()}
-                  </Avatar>
-                  <Text size="sm" visibleFrom="sm">
-                    {me.data?.displayName}
-                  </Text>
-                </Group>
-              </UnstyledButton>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Label>Role: {role}</Menu.Label>
-              <Menu.Item leftSection={<IconLogout size={14} />} onClick={logout}>
-                Sign out
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+          <Group gap="xs" wrap="nowrap">
+            <ActionIcon variant="subtle" onClick={() => setSearch(true)} aria-label={t('search.open')} title="Ctrl+K">
+              <IconSearch size={18} />
+            </ActionIcon>
+            <Menu position="bottom-end">
+              <Menu.Target>
+                <ActionIcon variant="subtle" aria-label={t('common.account')}>
+                  <Avatar size="sm" radius="xl">{(me?.name || '?').slice(0, 1).toUpperCase()}</Avatar>
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>{me?.name}</Menu.Label>
+                <Menu.Item leftSection={<IconUserCog size={14} />} onClick={() => setPersonal(true)}>{t('personal.title')}</Menu.Item>
+                <Menu.Item leftSection={<IconLogout size={14} />} onClick={() => logout.mutate()}>{t('common.signOut')}</Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
         </Group>
       </AppShell.Header>
       <AppShell.Navbar p="xs">
-        <AppShell.Section grow component={ScrollArea}>
-          {appTree.sidebar
-            .filter((p) => allowed(role, p.role))
-            .map((p) => (
-              <NavLink
-                key={p.id}
-                component={Link}
-                to={`/${p.id}`}
-                label={p.label}
-                leftSection={<p.icon size={18} stroke={1.6} />}
-                active={p.id === pageId}
-                onClick={close}
-              />
-            ))}
-        </AppShell.Section>
-        <AppShell.Section>
-          <Text size="xs" c="dimmed" px="sm">
-            {version.data?.server}
-          </Text>
-        </AppShell.Section>
+        <ScrollArea>
+          {appTree.map((g) => {
+            const pages = g.pages.filter((p) => can(p.perm));
+            if (!pages.length) return null;
+            return (
+              <div key={g.id}>
+                {g.labelKey && <Text size="xs" c="dimmed" tt="uppercase" px="sm" pt="sm" pb={4}>{t(g.labelKey)}</Text>}
+                {pages.map((p) => (
+                  <NavLink
+                    key={p.id}
+                    label={t(p.labelKey)}
+                    leftSection={<p.icon size={18} />}
+                    active={(params.page ?? 'dashboard') === p.id}
+                    onClick={() => {
+                      close();
+                      void nav({ to: '/$page', params: { page: p.id } });
+                    }}
+                  />
+                ))}
+              </div>
+            );
+          })}
+        </ScrollArea>
       </AppShell.Navbar>
       <AppShell.Main>
-        {page?.description && (
-          <Text c="dimmed" size="sm" mb="md">
-            {page.description}
-          </Text>
-        )}
-        <Outlet />
+        <KtEditorStack>
+          <Outlet />
+        </KtEditorStack>
       </AppShell.Main>
+      <SearchPalette opened={search} setOpened={setSearch} />
+      <PersonalSettings opened={personal} onClose={() => setPersonal(false)} />
     </AppShell>
   );
 }

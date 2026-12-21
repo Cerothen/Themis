@@ -12,6 +12,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/ca"
+	"github.com/Cerothen/themis/server/internal/capabilities"
 	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/policyspec"
 )
@@ -100,6 +101,14 @@ func registerSystem(api huma.API, d *Deps) {
 			}
 			t, err := policyspec.Templates()
 			return &struct{ Body []policyspec.Template }{t}, err
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "get-capabilities", Method: http.MethodGet, Path: Prefix + "/capabilities", Tags: pol, Summary: "The capability matrix: what each tier and OS version can enforce"},
+		func(ctx context.Context, _ *struct{}) (*struct{ Body capabilities.Matrix }, error) {
+			if _, err := signedIn(ctx); err != nil {
+				return nil, err
+			}
+			return &struct{ Body capabilities.Matrix }{d.Matrix}, nil
 		})
 
 	locks := []string{"Edit locks"}

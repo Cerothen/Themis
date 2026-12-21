@@ -240,6 +240,168 @@ components:
         - agentVersion
         - status
       type: object
+    CapabilitiesAndroid:
+      additionalProperties: false
+      properties:
+        mechanisms:
+          items:
+            $ref: "#/components/schemas/CapabilitiesMechanism"
+          type:
+            - array
+            - "null"
+      required:
+        - mechanisms
+      type: object
+    CapabilitiesCategory:
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - name
+      type: object
+    CapabilitiesFeature:
+      additionalProperties: false
+      properties:
+        android:
+          $ref: "#/components/schemas/CapabilitiesAndroid"
+        category:
+          type: string
+        id:
+          type: string
+        ios:
+          $ref: "#/components/schemas/CapabilitiesPlatformSupport"
+        macos:
+          $ref: "#/components/schemas/CapabilitiesPlatformSupport"
+        name:
+          type: string
+        verify:
+          type: boolean
+        windows:
+          $ref: "#/components/schemas/CapabilitiesPlatformSupport"
+      required:
+        - id
+        - category
+        - name
+        - android
+        - ios
+      type: object
+    CapabilitiesMatrix:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/CapabilitiesMatrix.json
+          format: uri
+          readOnly: true
+          type: string
+        categories:
+          items:
+            $ref: "#/components/schemas/CapabilitiesCategory"
+          type:
+            - array
+            - "null"
+        features:
+          items:
+            $ref: "#/components/schemas/CapabilitiesFeature"
+          type:
+            - array
+            - "null"
+        platforms:
+          additionalProperties:
+            $ref: "#/components/schemas/CapabilitiesPlatform"
+          type: object
+        schemaVersion:
+          format: int64
+          type: integer
+        tiers:
+          items:
+            $ref: "#/components/schemas/CapabilitiesTier"
+          type:
+            - array
+            - "null"
+      required:
+        - schemaVersion
+        - platforms
+        - tiers
+        - categories
+        - features
+      type: object
+    CapabilitiesMechanism:
+      additionalProperties: false
+      properties:
+        api:
+          type: string
+        maxSdk:
+          format: int64
+          type: integer
+        minSdk:
+          format: int64
+          type: integer
+        notes:
+          type: string
+        tier:
+          type: string
+      required:
+        - tier
+        - minSdk
+        - api
+      type: object
+    CapabilitiesPlatform:
+      additionalProperties: false
+      properties:
+        appMinSdk:
+          format: int64
+          type: integer
+        name:
+          type: string
+        planned:
+          type: boolean
+      required:
+        - name
+      type: object
+    CapabilitiesPlatformSupport:
+      additionalProperties: false
+      properties:
+        notes:
+          type: string
+        support:
+          enum:
+            - none
+            - partial
+            - full
+          type: string
+      required:
+        - support
+      type: object
+    CapabilitiesTier:
+      additionalProperties: false
+      properties:
+        factoryReset:
+          type: boolean
+        grantedBy:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        order:
+          format: int64
+          type: integer
+        summary:
+          type: string
+      required:
+        - id
+        - order
+        - name
+        - summary
+        - grantedBy
+        - factoryReset
+      type: object
     Checkin:
       additionalProperties: false
       properties:
@@ -4206,6 +4368,25 @@ paths:
       summary: Rotate the CA now (administrators only)
       tags:
         - Certificate authority
+  /api/v1/capabilities:
+    get:
+      operationId: get-capabilities
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilitiesMatrix"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: "The capability matrix: what each tier and OS version can enforce"
+      tags:
+        - Policies
   /api/v1/children:
     delete:
       operationId: bulk-delete-children

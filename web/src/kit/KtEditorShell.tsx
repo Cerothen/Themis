@@ -1,0 +1,103 @@
+import { ActionIcon, Alert, Button, Group, ScrollArea, Text, Title } from '@mantine/core';
+import { IconArrowLeft, IconX } from '@tabler/icons-react';
+import { useEffect, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useMe } from '../api/hooks';
+import { useEditLock } from '../lib/useEditLock';
+import { useFormat } from '../lib/format';
+import { useConfirm } from './KtConfirm';
+import { EditorCrumbs, useEditorLevel } from './KtEditorStack';
+
+export interface EditorShellProps {
+  /** Entity kind for the lock, e.g. child, policy. */
+  kind: string;
+  /** null: new item, no lock needed. */
+  id: string | null;
+  title: string;
+  dirty: boolean;
+  saving?: boolean;
+  onSave: () => void;
+  onClose: () => void;
+  /** Disable save, e.g. validation errors. */
+  canSave?: boolean;
+  /** Receives readOnly: true when somebody else holds the lock or it expired. */
+  children: (readOnly: boolean) => ReactNode;
+  extraFooter?: ReactNode;
+}
+
+/** Fixed header and footer around a scrolling body, with the edit lock and the unsaved-changes guard. */
+export function KtEditorShell(p: EditorShellProps) {
+  const { t } = useTranslation();
+  const confirm = useConfirm();
+  const fmt = useFormat();
+  const isAdmin = useMe().data?.isAdmin;
+  const lvl = useEditorLevel();
+  const lock = useEditLock(p.kind, p.id, p.dirty);
+  useEffect(() => lvl?.setTitle(p.title), [lvl, p.title]);
+
+  const close = async () => {
+    if (p.dirty && !(await confirm({ title: t('editor.discardTitle'), body: t('editor.discardBody'), confirmLabel: t('editor.discard'), danger: true }))) return;
+    p.onClose();
+  };
+  useEffect(() => {
+    if (!p.dirty) return;
+    const f = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', f);
+    return () => window.removeEventListener('beforeunload', f);
+  }, [p.dirty]);
+
+  return (
+    <>
+      <Group justify="space-between" wrap="nowrap" p="sm" style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}>
+        <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+          {lvl && lvl.depth > 0 && (
+            <ActionIcon variant="subtle" onClick={close} aria-label={t('common.back')}>
+              <IconArrowLeft size={18} />
+            </ActionIcon>
+          )}
+          <div style={{ minWidth: 0 }}>
+            {lvl && <EditorCrumbs titles={lvl.titles} />}
+            <Title order={4} lineClamp={1}>{p.title}</Title>
+          </div>
+        </Group>
+        <ActionIcon variant="subtle" onClick={close} aria-label={t('common.close')}>
+          <IconX size={18} />
+        </ActionIcon>
+      </Group>
+
+      {lock.state === 'locked' && (
+        <Alert color="yellow" m="sm" title={t('editor.lockedTitle')}>
+          {t('editor.lockedBy', { name: lock.info?.userName ?? '?', until: lock.info ? fmt.time(lock.info.expiresAt) : '' })}
+          {isAdmin && (
+            <Button size="compact-sm" ml="sm" variant="light" onClick={lock.takeOver}>
+              {t('editor.takeOver')}
+            </Button>
+          )}
+        </Alert>
+      )}
+      {lock.state === 'expired' && (
+        <Alert color="orange" m="sm" title={t('editor.expiredTitle')}>
+          <Text size="sm">{t('editor.expiredBody')}</Text>
+          <Group mt="xs">
+            <Button size="compact-sm" onClick={lock.reacquire}>{t('editor.reacquire')}</Button>
+            <Button size="compact-sm" variant="default" onClick={p.onClose}>{t('editor.dismiss')}</Button>
+          </Group>
+        </Alert>
+      )}
+
+      <ScrollArea style={{ flex: 1 }} p="md" type="auto">
+        <div style={{ padding: 'var(--mantine-spacing-md)' }}>{p.children(lock.readOnly)}</div>
+      </ScrollArea>
+
+      <Group justify="space-between" p="sm" style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}>
+        <div>{p.extraFooter}</div>
+        <Group>
+          <Button variant="default" onClick={close}>{t('common.cancel')}</Button>
+          <Button onClick={p.onSave} loading={p.saving} disabled={lock.readOnly || !p.dirty || p.canSave === false}>
+            {t('common.save')}
+          </Button>
+        </Group>
+      </Group>
+    </>
+  );
+}
