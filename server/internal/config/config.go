@@ -214,8 +214,6 @@ func Keys() []string {
 	k := koanf.New(".")
 	_ = k.Load(structs.Provider(Defaults(), "koanf"), nil)
 	keys := k.Keys()
-	// Map-typed sections have no leaves by default but are still settable.
-	keys = append(keys, "auth.roles.admin", "auth.roles.approver", "auth.roles.viewer")
 	sort.Strings(keys)
 	return dedupe(keys)
 }

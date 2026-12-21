@@ -140,3 +140,16 @@ file_get {transferId,path}, file_put {transferId,path,size,sha256}, allow_instal
 answer_time_request {requestId,childId,approved,minutes}, adjust_time {childId,seconds}.
 Config: transfers.maxMB, maps.tileUrl, maps.searchUrl.
 Next: phase 12 (docs sweep: spec, README, guides; make test). Recommended Haiku H.
+
+## Phases 13-15: Android app; web gaps; tests
+Done: `domain` rebuilt on bundle v2 (time, matching, ledger, sign-in, lockout, passes the shared fixtures); app on the new device API with signed
+answers; Home, chores, requests, what parents can see, admin pages, sign-in kinds, temporary windows; all commands, files, live view, places,
+updates, leaving; en/fr/de/it. Web: Add device (code, app, USB, commands), device window, child sign-in/picture/time, custom games.
+Tests: `make test-agent` (Robolectric draws every page), `make test-agent-live` (app network code against a running server).
+
+## Phase 12: docs
+README, guides and spec rewritten in one pass. From here on, spec changes go in the same commit as the code again.
+
+## Left for later
+"Locked by" column, live dashboard widgets, resetting another person's password in the web app, policy export/import, per-game settings form for
+custom games, and everything listed as untested on real devices in docs/guide/alpha-notes.md.

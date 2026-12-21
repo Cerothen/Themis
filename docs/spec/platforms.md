@@ -8,10 +8,10 @@ The agent may run on Android phones (and later iPhones), not just tablets. Every
 
 ## What stays the same everywhere
 
-- One child, one time pool, whichever device or computer they use. A Windows or macOS user account maps to a child the same way a shared tablet does.
-- Devices enroll with the same token flow and device key, and talk to the same `/api/device/v1` API and WebSocket.
-- Rules bundles, ledger events and check-in intervals are platform-neutral JSON. The device's `platform` field picks which capability column applies.
-- Rules behaviour is pinned by shared conformance fixtures (`shared/rules-tests/`, inputs and expected decisions as JSON) that every agent implementation must pass.
+- One child, one time pool, whichever device or computer they use. A Windows or macOS user account maps to a child the same way a shared device does.
+- Devices enroll with the same token flow, key and certificate, and talk to the same `/api/device/v1` API and WebSocket.
+- Rules bundles, ledger events and check-in intervals are platform-neutral JSON. The device's `os` field picks which capability column applies.
+- Rules behaviour is pinned by shared conformance fixtures (`shared/fixtures/bundle-v2/`, inputs and expected decisions as JSON) that every agent implementation must pass.
 
 ## Windows and macOS: one desktop agent in Go
 
@@ -47,7 +47,7 @@ Windows: captured by the per-user agent, no prompt. macOS: needs the Screen Reco
 
 Apple's Screen Time API (FamilyControls, ManagedSettings, DeviceActivity) is the only supported route without supervision.
 
-- Can do: block apps and categories, schedules, time limits per app group and device, web domain blocking, earning screens inside the app.
+- Can do: block apps and categories, schedules, time limits per software group and device, web domain blocking, earning screens inside the app.
 - Can't do: screenshots, live view, browsing history, remote install or uninstall, and raw usage numbers can't leave the device (reports render on the device only).
 - Needs Apple's Family Controls distribution entitlement, which Apple grants per developer team on request. Distribution would be through the App Store or TestFlight under one team, which is the main open question for a self-hosted project.
 - Supervised devices (Apple Configurator, needs an erase) plus a self-hosted MDM would add app install and single-app mode later if wanted.

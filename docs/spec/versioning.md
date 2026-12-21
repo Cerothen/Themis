@@ -10,7 +10,7 @@ Every component is versioned by its build time, in UTC, with a leading letter fo
 
 Format: `<letter>YY.MM.DDHHmm`. `26.12.142002` is 2026-12-14 20:02 UTC.
 
-Components are versioned independently. The server reports its own version and the web UI version it embeds through `GET /api/v1/system/version`, and each device reports its app version when it checks in.
+Components are versioned independently. The server reports its own version and the web UI version it embeds through `GET /api/v1/health`, and each device reports its app version when it checks in.
 
 ## Where the format can't be used as-is
 

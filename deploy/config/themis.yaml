@@ -22,10 +22,6 @@ auth:
     # issuer: https://auth.example.com
     # clientId: themis
     # clientSecretFile: /etc/themis/oidc-secret
-  roles:
-    admin: []
-    approver: []
-    viewer: []
 
 log:
   level: info

@@ -18,4 +18,4 @@ cd docs/examples/custom-game
 tar -cf number-line-hop.tar hop
 ```
 
-Upload `number-line-hop.tar` in the web app under Children › Custom games. Press **Try** to play it in the sandboxed viewer, then give it a weight in a child's earning mix. Their tablets download it at the next sync. Opening `hop/index.html` straight in a browser also works: it starts with a sample seed.
+Upload `number-line-hop.tar` in the web app under Learning › Custom games. Press **Try** to play it in the sandboxed viewer, then add it to an earning profile (Learning › Earning). Their tablets download it at the next sync. Opening `hop/index.html` straight in a browser also works: it starts with a sample seed.

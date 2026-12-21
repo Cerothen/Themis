@@ -1,13 +1,13 @@
 # Writing a custom game
 
-Custom games are offline HTML5 games that Themis runs on the child's tablet and in the web console. The package format is the Themis team's [Custom Game Package Specification v2.0](../spec/custom-games-source-v2.md). This page explains how Themis reads that spec and fills in what it leaves open. Packages written for spec 1.x ([source](../spec/custom-games-source.md), Part 2) still work.
+Custom games are offline HTML5 games that Themis runs on the child's device and in the web console. The package format is the Themis team's [Custom Game Package Specification v2.0](../spec/custom-games-source-v2.md). This page explains how Themis reads that spec and fills in what it leaves open. Packages written for spec 1.x ([source](../spec/custom-games-source.md), Part 2) still work.
 
 Start from the example in [examples/custom-game/](../examples/custom-game/) ("Number Line Hop"). It uses every part of the 2.0 contract.
 
 ## Two kinds of game
 
-- **Learning games** list curriculum strands, such as `MATH_NUMBER`. They are earning questions. A parent gives each one a weight in the child's earning mix, and solving a puzzle earns the child's usual minutes.
-- **Arcade games** list `["ARCADE_REWARD"]`. They never earn time and are never in the earning mix. The child opens them from **Games** on the tablet's "My time today" screen. Playing uses screen time like any app: the time counts as the app `arcade:<id>`, and the game closes when the time is up.
+- **Learning games** list curriculum strands, such as `MATH_NUMBER`. They are earning questions. A parent adds them to an earning profile (Learning › Earning) with a weight, and solving a puzzle earns the profile's usual minutes.
+- **Arcade games** list `["ARCADE_REWARD"]`. They earn nothing unless an earning profile allows free-time games. A parent puts them on a child's free-time list and the child opens them from **Home** in the app. Playing uses screen time like any app: the time counts as the app `arcade:<id>`, and the game closes when the time is up.
 
 ## Packaging
 
@@ -73,6 +73,6 @@ Themis loads a host script ([shared/games/host.js](../../shared/games/host.js)) 
 
 ## Testing
 
-On a tablet with a debug build, open the app's admin menu and tap **Debug log**. It shows each download and unpack step, every file the game asked for that was blocked or missing, the game's console messages and errors, and why a game was left out of the earning mix. **Share** sends the whole log.
+On a tablet with a debug build, open the app's admin menu and tap **Debug log**. It shows each download and unpack step, every file the game asked for that was blocked or missing, the game's console messages and errors, and why a game was left out. **Share** sends the whole log.
 
-Open `index.html` straight in a browser: the example starts itself with a sample config when there is no host. Then upload the package under **Children › Custom games** and use **Try**, which runs it in the sandboxed viewer with Pause, Mute and accessibility switches. Learning games reach tablets at the next sync once they have a weight in a child's earning mix. Arcade games appear under **Games** on the tablet.
+Open `index.html` straight in a browser: the example starts itself with a sample config when there is no host. Then upload the package under **Learning › Custom games** and use **Try**, which runs it in the sandboxed viewer with Pause, Mute and accessibility switches. Learning games reach devices at the next sync once they are in an earning profile. Free-time games appear on **Home** in the app.

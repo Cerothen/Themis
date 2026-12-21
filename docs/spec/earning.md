@@ -1,19 +1,25 @@
 # Earning time
 
-In a `flexible` window the child can open the earning screen and answer questions to earn minutes. Questions are generated on the device, so earning works offline.
+In a schedule window with **earning allowed** the child can play learning games to earn minutes, which go to the time bank. Questions are made on the device, so earning works offline.
 
-## Settings (per child, overridable per window)
+## Earning profiles
 
-| Setting | Example |
+An earning profile (Learning › Earning) is linked to a schedule window. A child can have their own profile that replaces it everywhere (`earningOverride`).
+
+| Setting | Default |
 | --- | --- |
-| Grade | JK, SK, 1 to 8 (Ontario) |
-| Question types and weights | arithmetic 40%, word problems 20%, spelling 20%, ... |
-| Minutes per correct answer (0.25 steps, i.e. 15 s; stored as seconds, bundle sends `seconds_per_correct` plus whole `minutes_per_correct` for older tablet apps) | 1 |
-| Max minutes per earning block | 30 |
-| Skips allowed per time window | 2 per 30 minutes |
-| Bankable | Earned minutes can be saved for a later window, or expire with this one |
+| Time per right answer (steps of 15 s) | 1 minute |
+| Most minutes per window | 30 |
+| Skips, and the period they count over | 3 per 60 minutes |
+| Shortest time before an answer counts | 3 s |
+| Bankable: earned time is kept after the window, or lost with it | Kept |
+| Time multiplier (25, 50, 100 or 200 %) | 100 % |
+| Free-time games may earn | No |
+| Games and game groups, each with a weight 1 to 10 and a level shift from -2 to +2 | Every built-in game |
 
-Time spent answering never draws from any pool.
+The child's **grade** (JK to 8) is on the child. The level shift plays a game as an easier or harder grade. Built-in games are listed in `shared/games/registry.yaml`; uploaded ones sit beside them.
+
+Time spent answering is never charged. The same games can also be put on a child's free-time list: then they use screen time and earn nothing.
 
 ## Question types
 
@@ -35,7 +41,7 @@ Grade bands follow the strands of the Ontario Mathematics curriculum (2020) and 
 
 ## Generation
 
-- Each question comes from `(type, grade, seed)`, so the same inputs always produce the same question. The seed is stored with the attempt so a disputed question can be replayed exactly in the console (`GET /api/v1/questions/preview`).
+- Each question comes from `(type, grade, seed)`, so the same inputs always produce the same question. The seed is stored with the attempt so a disputed question can be made again exactly.
 - The generator is plain Kotlin in `agents/android/domain/questions` with no Android imports, so it can move to Kotlin Multiplatform for an iPad app.
 
 ## Anti-gaming
@@ -105,17 +111,11 @@ JK and SK follow the Kindergarten Program (2016), which has frames rather than s
 
 The Themis team's direction: games become small simulations. The child sets variables, presses Run, Launch or Pour, and watches why the attempt scores or misses. Rules that hold for every one of them:
 
-- **Economy:** no streak multipliers. Each solved game pays exactly the child's minutes per correct answer, up to the block cap. Skips per window, bankable versus session-bound, and no time drain while answering stay as above.
+- **Economy:** no streak multipliers. Each solved game pays exactly the child's minutes per correct answer, up to the block cap. The rest of the profile applies as above.
 - **Grades:** `Grade` (JK, SK, G1 to G8, wire values `JK`, `SK`, `1` to `8`) drives each template one grade at a time. `CurriculumBand` only groups grades for the matrix above.
 - **Speech:** `TtsSpeaker` wraps Android's offline `TextToSpeech` (Canadian English, maths symbols read as words). The 🔊 button reads `Question.tts` (a `TtsPrompt`). Reading-comprehension passages set `enabled = false`. The child's read-aloud setting decides the rest. `SpeechInputProvider` is the hook for answering out loud later; the app uses `NoSpeechInput`.
 - **Viewport:** `ViewportPolicy.SINGLE_SCREEN` for every game, with nothing scrolling. Only grade 4 to 8 reading passages may use `SCROLL_WITH_SCRIM` (`ScrollWithScrim` in GameFx.kt: a bottom fade and a "Scroll for more ↓" badge that hides at the end).
-- **Replay:** `ReplayRequest(templateId, grade, seed)` rebuilds the question exactly. The recorded grade is the level the game was played at, after any shift from the Grades page.
-
-### Grades page (per game and grade)
-
-Children › Grades shows every game (rows) against every grade (columns). Each cell is on or off, has a weight from 1 to 10 that multiplies the child's own weight, and has a level from −2 to +2 that plays the game as an easier or harder grade. These controls apply to every child in that grade, on top of each child's question mix. They are stored in `game_grade` (no row means on, weight 1, level 0) and served by `GET/PUT /api/v1/game-grades`. The rules bundle carries only the changed cells (`game_grades`). On the tablet, `EarningMix.weights` and `EarningMix.level` apply them.
-
-Uploaded custom games are listed below the built-in games, each with a Built-in or Custom badge. A custom game's type is `custom:` plus its package id; `source` (`builtin`/`custom`), `label` (the package name) and `supported` (false for grades the newest package doesn't list, shown as —) come with each cell. On the tablet a custom game's cell turns it off, multiplies the child's weight for it and shifts the grade it is played and checked at.
+- **Replay:** `ReplayRequest(templateId, grade, seed)` rebuilds the question exactly. The recorded grade is the level the game was played at, after the profile's level shift.
 
 ### Per-grade parameters
 
@@ -172,7 +172,7 @@ Uploaded custom games are listed below the built-in games, each with a Built-in 
 - **Habitat & Force Lab** (`lab`, `science.lab`). JK to G1: predict which things float (2, 3, then 4 things), then drop them in. G2: friction with a set floor, choosing how hard to push so the block stops in the zone (it slides push × 2 ÷ grip metres). G3: choose both floor and push. G4: close switches so only the named bulbs light, one switch per branch. G6: two switches per branch. G5: balance a load with one weight, choosing where to put it. G7: choose the weight too. G8: place the fulcrum so a given effort lifts the load (load × fulcrum distance = effort × the rest of the bar).
 - **Glyph & Cursive Tracer** (`tracing`, `language.trace`). StrokeFont draws every capital and small letter as polylines and arcs, with no images. Checkpoints about every 0.15 letter units must be hit in order, so stroke order and direction count, and 70 % of the trace must stay near the path. JK: lines (down, across, slide, zigzag, wave, circle). SK: a capital. G1: a small letter or a three-letter word. G2: a cursive letter. G3: a cursive word up to 4 letters. G4 to G5: up to 6 letters. G6 to G8: two cursive words. Cursive slants the letters and joins each to the next.
 
-## Built so far (2026-12-15)
+## Built-in games
 
 - Types on the tablet: `arithmetic`, `missing_number`, `patterns`, `fractions` (compare; whole numbers before grade 2) `word_problems`, `spelling` (pick the right spelling of a word the tablet reads aloud; graded Canadian-spelling lists in `questions/words.json`), `measurement` (time facts, coins, elapsed time from grade 2, unit conversion and making change from grade 3) and `shapes` (sides, vertices from grade 2, perimeter from 3, area from 4, triangle area from 6, box volume at 8),, `matching` (drag a cable from a left card to its partner on the right; a wrong link flashes red and springs back, more wrong links than pairs ends the board; four pairs: number words to digits in JK, sums and products, fractions to decimals from grade 5) and `word_search` (find 3 or 4 words in a 6×6 to 10×10 grid: across and down, diagonals from grade 3, backwards from grade 6; this grade's words first, then earlier grades'), generated in `agents/android/domain/.../questions/Questions.kt` from the ranges in `questions/grades.json`. A matching board or word search counts as one correct answer when finished.
 - `word_forge` (Word Forge, `language.forge`): the tablet says a word from the grade list; the child drags or taps letter tiles into slots. Decoy letters: none in JK and SK, 1 in grade 1, 2 in grades 2 to 6, 3 in 7 and 8. A full row is checked: right letters stay, wrong ones drop back; three wrong words end the round.
@@ -180,18 +180,16 @@ Uploaded custom games are listed below the built-in games, each with a Built-in 
 - `cannon` (Cannon & Hoop): see Set → Run → Observe games.
 - `map_grid` (Map Pin, `map.grid`): drop a pin on a letter-number square (3×3 in JK and SK, 4×4 in 1 and 2, 6×6 in 3), a first-quadrant point from 0 to 5 (grades 4 and 5), or a point from -4 to 4 in four quadrants (6 to 8). Two tries.
 - Layout: every game fits one screen with no scrolling or panning. Square boards (Bot Router, Laser Mirror) sit beside their controls when the space is wider than tall and above them otherwise (`BoardAndControls`); Scale Balancer and Market & Vault shrink their drawing to the height left. Palettes and the program track wrap instead of scrolling.
-- Read-aloud: games that are not about reading show a "Read it" button that speaks the prompt with symbols as words. Per child (`readAloud` in the guardian API, `read_aloud` in the bundle); unset means on for JK to grade 2 and off for 3 to 8. Spelling keeps its own "Hear the word" button.
+- Read-aloud: games that are not about reading show a "Read it" button that speaks the prompt with symbols as words. Per child (accessibility); unset means on for JK to grade 2 and off for 3 to 8. Spelling keeps its own "Hear the word" button.
 - `balance` (Scale Balancer, template `math.balance`): drag a number weight into the box on the left pan of a tilting beam (`BalanceGame.kt`, `questions/Balance.kt`). Bands as in the matrix above; 4 weights in JK–1, 5 after; negatives only in 7–8.
 - `coding` (Bot Router, template `code.route`, `questions/BotRouter.kt`, `BotRouterGame.kt`): drag `Forward`, `Left`, `Right` and (grade 2 up) `Repeat ×N` blocks into a program track, tap a block to remove it, press Run and watch the robot. `Repeat ×N` runs the next block N times. Puzzles come from a random non-crossing path with 0 to 3 turns; walls fill a fifth of the other cells; the block limit is the path's own program plus 4 (plus 1 from grade 4, so loops are needed). A lost round shows one working program.
 - `money` (Market & Vault, template `money.vault`, `questions/Market.kt`, `MarketGame.kt`): drag nickels, dimes, quarters, loonies, toonies and $5/$10/$20 bills (drawn on Canvas in Canadian colours) into the vault, tap one to take it out, then lock the vault. Make an amount, give change (price and the next round amount paid), or in grades 7 and 8 use the fewest pieces.
 - `symmetry` (Laser Mirror, template `spatial.mirror`, `questions/Mirror.kt`, `MirrorGame.kt`): a glowing pattern on one side of a laser mirror line; tap squares on the other side to light its reflection (each pops in on a spring), then Check. Wrong squares show red and the shortfall is counted.
 - JK to grade 1 tap one of four answers; grade 2 and up type the number on a keypad. Comparisons always tap `<`, `=` or `>`.
-- One try per question: a wrong answer shows the right one and earns nothing. The child may retry the same puzzle (same seed) once for half credit; a second or later retry earns nothing. Answers faster than `minSecondsPerQuestion` (default 3 s) or after leaving the screen earn nothing.
-- Skips are counted on the tablet over the last `skipWindowMinutes`.
-- Credits are `earned` ledger entries on the current window, capped by `maxMinutesPerBlock`.
-- The child opens the earning screen from "Earn time" on the managed-device notification or "Earn more time" in the app, shown only in a flexible window with earning on.
-- Parents set it per child in Children › Schedules › Earning (`GET/PUT /children/{id}/earning`).
-- Attempts go up with ledger entries (`POST /events`, `attempts`) and feed Reports › Learning (`GET /reports/learning`, `GET /children/{id}/questions/attempts`).
+- One try per question: a wrong answer shows the right one and earns nothing. The child may retry the same puzzle (same seed) once for half credit; a second or later retry earns nothing. Answers faster than the profile's shortest time, or after leaving the screen earn nothing.
+- Skips are counted on the device over the profile's period.
+- Credits are `earned` ledger entries on the current window, capped per window, and go to the bank.
+- Attempts go up as `attempt` events and feed Reports › Learning.
 
 ## Game marker and game lab
 

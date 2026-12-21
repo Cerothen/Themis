@@ -1,39 +1,58 @@
 # Everyday use
 
-Settings come in layers. **Everyone** (sidebar) holds defaults for every child and every device. A child's or a device's own setting replaces everyone's; lists (always allowed apps, blocked sites, phone numbers) add together.
+## How rules fit together
 
-## Children and schedules
+1. **Policy groups** are building blocks: a group of apps, a schedule, a list of websites, a place.
+2. **Policies** put them together with settings. A child policy follows the child to every device. A device policy stays with the device.
+3. **Children** and **devices** have policies in an order you choose.
 
-- **Children › Profiles › Manage** opens everything for one child: profile, schedules, always allowed / blocked apps, app limits, websites, earning, chores, calls, temporary window, time bank.
-- A schedule has windows (days, start, end) with a mode: **No limit**, **Time limited (fixed)**, **Time limited (flexible**, can earn more time and use the bank), or **No access**. Outside every window the child has no access.
-- **Holidays** (Children › Schedules) run a day like another weekday, or with no limit or no access all day.
-- Schedules use the tablet's own time zone, and the tablet keeps enforcing offline.
+The first policy that has an answer decides: the child's from top to bottom, then the device's, then the default for that system. Leave a setting unset to let the next policy decide. **Reports › Policy** shows what applies to a child on a device at any time, where it comes from, and what that device can't do.
 
-## Earning time and the time bank
+New here? The dashboard has a getting-started list, and a new policy can start from a template.
 
-- In flexible windows the child can answer questions and play learning games (JK to grade 8, Ontario curriculum) to earn minutes. **Everyone › Earning** or a child's **Earning** tab sets minutes per answer, caps, skips and which games appear. **Children › Grades** turns games on or off per grade.
-- **Custom games** (Children › Custom games) are uploaded packages that then work like built-in games. See [examples/custom-game](../examples/custom-game/).
-- **Time bank:** unused earned time is saved when a flexible window with "Use the time bank" ends. When the window's time is almost up, the child is asked how much banked time to use (a slider from none to all), and the bank is drawn only as that time is used. The dashboard and Manage › Time bank show each balance and let you add or remove minutes.
-- **Shared across devices:** a child's window time, daily app limits and time bank are the same on every device they use. Using 20 of 60 minutes on one tablet leaves 40 on the others. If devices were offline and the child went past a limit, the balance stays at 0 and Settings › Activity log shows a warning.
+While you edit something, nobody else can. They see your name and can view it. A lock ends after 10 minutes without activity.
 
-## Right now
+## Schedules
 
-- **Dashboard › Right now:** who is on each tablet and the time left, with **± Time** to give or take minutes.
-- **Temporary windows:** start a mode for a set time (for example no limit for a 6-hour road trip); it overrides every schedule until it ends, and you can end it early or move its end. Admin mode on the tablet can start one too, even offline; you get a notification.
-- **Requests for more time** and **chores** to approve appear on the dashboard and as phone notifications.
+A schedule has windows: days, start, end and **no limit**, **time limited** or **no access**. In limited and no access windows you can also allow earning and using the bank. Holidays are linked to schedules and swap that schedule's day for another.
+
+**Temporary windows** (open a child, then Time) beat every schedule until they end, for example no limit for a 6-hour drive. You can start one on the device too.
+
+## Time
+
+- Limits and the bank belong to the child and are shared by all their devices.
+- Give or take time from the child's editor, for now or for the bank.
+- **Earned time goes to the bank.** When a window that allows the bank is nearly over, the child is asked how much to use, and only what they use is taken.
+- Two devices that were both offline can go past a limit together. You get a notice.
+
+## Learning
+
+**Learning › Earning** holds earning profiles: minutes per right answer, caps, skips, and which games appear, how often and how much easier or harder than the child's grade. Link one to a schedule window or a policy. **Custom games** takes [your own packages](custom-games.md). **Free-time games** are chosen per child, use screen time and earn nothing.
+
+## Requests and chores
+
+Requests for time, for apps and ticked chores arrive in **Children › Requests** and as notifications. To ask for an app, the child shares its store page to the Themis app.
 
 ## Calls (devices with a SIM)
 
-Everyone › Calls or Manage › Calls: restrict incoming and/or outgoing calls, set a default for all calls and for unknown callers, and list specific numbers (both ways, in only, out only, blocked). Rules apply in the order all calls, unknown callers, specific number. **Emergency numbers always work**; after an emergency call, call rules are off for 2 hours and parents get an urgent notification. Reports › Calls lists calls; the device's number shows in the device table.
+In a policy, turn on incoming or outgoing call rules, link phone number groups, and decide about unknown callers. **Emergency numbers always work.** After an emergency call, call rules are off for 2 hours and parents get an urgent notification.
+
+## Places
+
+Make a place under **Policy groups › Places** and link it in a policy to hear when a child arrives or leaves. Turn on location history to see the path on a map.
 
 ## Devices
 
-Devices › Open shows a device's status, rules and PIN, apps (install, update, remove), capabilities, network (DNS filter or WireGuard), screenshots and **Live**. In Live, press **Connect** and choose **View only** or **View and control** (tap, swipe, Back, Home). The child always sees a notice. Other remote actions: lock, ring, locate, message, unlock the screen, and remove the app or erase the device (admins).
+Open a device for its status, commands (lock, unlock, ring, find, message, pause), screenshots and live view, apps, files and network. The child always sees a notice when you look at the screen or files.
 
-## Reports
+## Notifications
 
-Reports › Usage (screen time per app), Web history, Domains (per app, with hidden patterns), Learning (how each child does per question type) and Calls. Everything is kept 30 days.
+**Settings › Notifications** has global targets and **Personal settings** your own: browser push, email, Discord, Telegram, Matrix, a webhook and more. Pick the events and quiet hours for each. Emergency calls ignore quiet hours.
 
-## Roles
+## Other adults
 
-Admins can change everything. Approvers can answer requests, give time and start temporary windows. Viewers can only look.
+**Settings › Users and groups.** A group allows or denies permissions and names the children its members see. For example, a grandparent can see one child and answer requests, and nothing else.
+
+## Keeping things
+
+**Settings › Server** sets how long each kind of data is kept, takes backups on a schedule, and shows the server's health. A child's collected data can be downloaded or deleted from their editor. Children see what is collected in the app under "What parents can see".
