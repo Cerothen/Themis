@@ -112,3 +112,11 @@ Settings > Server (edit lock minutes, anti-lockout, retention table, certificate
 NOT done: Reports tabs (usage, activity, learning, policy) stay placeholders: the server has no /reports/* endpoints yet (deferred in phase 5; build them with the services in phase 10-11, then the report pages).
 Also still placeholders: Settings > Notifications and Agents (phase 10), user password reset UI, personal sessions/tokens (phase 9), dashboard live widgets.
 Next: phase 9 (Haiku H): translate fr/de/it, personal settings tabs (sessions, tokens, notification targets), first-run wizard, polish.
+
+## Phase 9: translations, personal settings, getting started
+Done: fr/de/it catalogues complete (every en key; the i18n test checks missing and extra keys). Personal settings: Sessions (sign out others),
+Access tokens (create once-shown secret, revoke), password change. Notification targets tab is a note until phase 10.
+Dashboard "Getting started" card shows while there are no children and no devices (links to Children, Devices, default policies).
+First-run wizard is the sign-in form for the first admin plus this card; no separate multi-step wizard yet.
+Gates: tsc, lint, vitest (13), vite build.
+Next: phase 10 services (notify targets, Web Push, reports endpoints). Recommended Sonnet M.

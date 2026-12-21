@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { useMe } from '../api/hooks';
 import { LANGUAGES, setLanguage } from '../i18n';
-import { Placeholder } from '../tree/Placeholder';
+import { PasswordForm, SessionsTab, TokensTab } from './SecurityTabs';
+
 import { THEMES } from './themes';
 
 type Prefs = Schemas['Preferences'];
@@ -57,11 +58,18 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
             </Group>
           </Stack>
         </Tabs.Panel>
-        {(['notifications', 'sessions', 'tokens'] as const).map((x) => (
-          <Tabs.Panel key={x} value={x}>
-            <Placeholder />
-          </Tabs.Panel>
-        ))}
+        <Tabs.Panel value="notifications">
+          <Text size="sm" c="dimmed">{t('personal.notificationsLater')}</Text>
+        </Tabs.Panel>
+        <Tabs.Panel value="sessions">
+          <Stack>
+            <PasswordForm />
+            <SessionsTab />
+          </Stack>
+        </Tabs.Panel>
+        <Tabs.Panel value="tokens">
+          <TokensTab />
+        </Tabs.Panel>
       </Tabs>
     </Modal>
   );

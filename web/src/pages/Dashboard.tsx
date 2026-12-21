@@ -1,4 +1,4 @@
-import { Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '../api/hooks';
@@ -32,6 +32,17 @@ export function Dashboard() {
           </Card>
         ))}
       </SimpleGrid>
+      {can('children.edit') && children.data?.length === 0 && devices.data?.length === 0 && (
+        <Card withBorder>
+          <Title order={4} mb="xs">{t('start.title')}</Title>
+          <Text size="sm" c="dimmed" mb="sm">{t('start.intro')}</Text>
+          <Stack gap="xs">
+            <Group justify="space-between" wrap="nowrap"><Text size="sm">{t('start.step1')}</Text><Button size="compact-sm" variant="light" onClick={go('children')}>{t('start.open')}</Button></Group>
+            <Group justify="space-between" wrap="nowrap"><Text size="sm">{t('start.step2')}</Text><Button size="compact-sm" variant="light" onClick={go('devices')}>{t('start.open')}</Button></Group>
+            <Group justify="space-between" wrap="nowrap"><Text size="sm">{t('start.step3')}</Text><Button size="compact-sm" variant="light" onClick={go('policies', 'defaults')}>{t('start.open')}</Button></Group>
+          </Stack>
+        </Card>
+      )}
       {can('devices.enroll') && <ReconnectCard />}
       {can('devices.view') && (devices.data?.length ?? 0) > 0 && (
         <Card withBorder>
