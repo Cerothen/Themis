@@ -81,6 +81,12 @@ categories:
     name: Connectivity
   - id: integrity
     name: Tamper protection
+  - id: hardware
+    name: Hardware
+  - id: location
+    name: Location and places
+  - id: files
+    name: Files
 
 features:
   # ---------------------------------------------------------------- usage
@@ -1038,3 +1044,334 @@ features:
     macos:
       support: full
       notes: Daemon watchdog, clock changes, missed check-ins
+
+  # ---------------------------------------------------- clean-slate refactor
+  - id: hardware.camera
+    category: hardware
+    name: Turn off the camera
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "DevicePolicyManager.setCameraDisabled"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.microphone
+    category: hardware
+    name: Block the microphone
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 28
+          api: "UserManager.DISALLOW_UNMUTE_MICROPHONE"
+          notes: "Stops the child unmuting it; apps can still be denied the permission by the agent"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.bluetooth
+    category: hardware
+    name: Block Bluetooth
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_BLUETOOTH"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.mobile_data
+    category: hardware
+    name: Block mobile data settings
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_CONFIG_MOBILE_NETWORKS"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.nfc
+    category: hardware
+    name: Block NFC
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 34
+          api: "UserManager.DISALLOW_NEAR_FIELD_COMMUNICATION_RADIO"
+          notes: "Android 14 and later only"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.usb_file_transfer
+    category: hardware
+    name: Block USB file transfer
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_USB_FILE_TRANSFER"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.external_storage
+    category: hardware
+    name: Block SD cards and external storage
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.tethering
+    category: hardware
+    name: Block tethering and hotspot
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_CONFIG_TETHERING"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.screen_capture
+    category: hardware
+    name: Block screen capture
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "DevicePolicyManager.setScreenCaptureDisabled"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: connectivity.safe_search
+    category: connectivity
+    name: SafeSearch and YouTube Restricted Mode
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "DNS filter answers with the safe endpoints (forcesafesearch, restrict.youtube.com)"
+          notes: "Needs the DNS filter VPN"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: apps.install_requests
+    category: apps
+    name: App install requests
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "Play Store link shared to the agent, approval opens one install window"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: device.block_unknown_sources
+    category: device
+    name: Block installing from unknown sources
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: device.block_usb_debugging
+    category: device
+    name: Block USB debugging
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 28
+          api: "UserManager.DISALLOW_DEBUGGING_FEATURES"
+          notes: "Lifted automatically before offboarding"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: wifi.provision
+    category: connectivity
+    name: Add Wi-Fi networks with their password
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 29
+          api: "WifiManager.addNetworkSuggestions / WifiNetworkSuggestion, older: WifiManager.addNetwork"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: wifi.block
+    category: connectivity
+    name: Allow or block Wi-Fi networks by name
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 33
+          api: "DevicePolicyManager.setWifiSsidPolicy"
+          notes: "Android 13 and later"
+        - tier: device_owner
+          minSdk: 26
+          api: "WifiManager.removeNetwork and disconnect by the agent"
+          notes: "Best effort on older versions"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: location.history
+    category: location
+    name: Location history
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: "FusedLocation or LocationManager fixes uploaded with events"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: places.geofence
+    category: location
+    name: Place arrival and departure alerts
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: "The agent compares each location fix with the place circles itself, no Google Play services"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: files.browse
+    category: files
+    name: Browse files on the device
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 30
+          api: "MANAGE_EXTERNAL_STORAGE granted during ADB setup"
+          notes: "/Android/data and /Android/obb of other apps stay hidden on Android 11 and later"
+        - tier: notify
+          minSdk: 26
+          api: "Own app storage only"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: files.transfer
+    category: files
+    name: Download and upload files
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 30
+          api: "MANAGE_EXTERNAL_STORAGE; transfers through /api/device/v1/transfers"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: files.delete
+    category: files
+    name: Delete files and create folders
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 30
+          api: "MANAGE_EXTERNAL_STORAGE"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: integrity.release_on_expiry
+    category: integrity
+    name: Anti-lockout expiry
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "NTP check plus a guard against forward clock jumps; Device Owner forces automatic time"
+          notes: "Best effort without Device Owner"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
