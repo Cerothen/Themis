@@ -1,5 +1,6 @@
 import { tk } from '../i18n';
 import { KtColorBadge } from '../kit/KtColorBadge';
+import { useFormat } from '../lib/format';
 import { defineEntity } from './define';
 import type { Ent } from './rest';
 import { ChildForm, ChoreForm, DeviceForm, GroupForm, UserForm, childPolicyLinks, deviceAssignment, devicePolicyLinks } from './forms/people';
@@ -7,6 +8,7 @@ import { DomainForm, HardwareForm, HolidayForm, PhoneForm, PlaceForm, ScheduleFo
 import { EarningForm, GameForm, GameGroupForm } from './forms/learning';
 import { PolicyForm } from './forms/policy';
 
+const Ago = ({ at }: { at: string }) => <>{useFormat().relative(at)}</>;
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
 const count = (key: string) => (r: Ent) => ((r[key] as unknown[] | null) ?? []).length;
 type T = (k: string) => string;
@@ -25,7 +27,7 @@ export const child = defineEntity({
 
 export const device = defineEntity({
   kind: 'device', path: '/devices', one: tk('e.device.one'), many: tk('e.device.many'), viewPerm: 'devices.view', editPerm: 'devices.edit', noCreate: true, noDelete: true,
-  columns: (t) => [osCol(t), { key: 'model', title: t('f.model'), card: 'kv', filter: 'text', value: (r) => `${str(r.manufacturer)} ${str(r.model)}`.trim() }, { key: 'lastSeenAt', title: t('f.lastSeen'), card: 'kv', value: (r) => str(r.lastSeenAt) }],
+  columns: (t) => [osCol(t), { key: 'model', title: t('f.model'), card: 'kv', filter: 'text', value: (r) => `${str(r.manufacturer)} ${str(r.model)}`.trim() }, { key: 'lastSeenAt', title: t('f.lastSeen'), card: 'kv', value: (r) => str(r.lastSeenAt), render: (r) => <Ago at={str(r.lastSeenAt)} /> }],
   blank: () => ({ name: '' }), Form: DeviceForm, related: [deviceAssignment, devicePolicyLinks],
   serverKeys: ['os', 'model', 'manufacturer', 'osVersion', 'sdk', 'agentVersion', 'controlTier', 'timezone', 'battery', 'phoneNumber', 'enrolledAt', 'lastSeenAt'],
 });

@@ -1,0 +1,165 @@
+{
+  "$comment": "Sign-in symbols a child can pick. The Android app keeps the same list (a test compares them); the web UI reads this file.",
+  "symbols": [
+    {
+      "id": "star",
+      "emoji": "⭐"
+    },
+    {
+      "id": "sun",
+      "emoji": "☀️"
+    },
+    {
+      "id": "moon",
+      "emoji": "🌙"
+    },
+    {
+      "id": "rainbow",
+      "emoji": "🌈"
+    },
+    {
+      "id": "cloud",
+      "emoji": "☁️"
+    },
+    {
+      "id": "snowman",
+      "emoji": "⛄"
+    },
+    {
+      "id": "fire",
+      "emoji": "🔥"
+    },
+    {
+      "id": "flower",
+      "emoji": "🌸"
+    },
+    {
+      "id": "tree",
+      "emoji": "🌳"
+    },
+    {
+      "id": "cactus",
+      "emoji": "🌵"
+    },
+    {
+      "id": "apple",
+      "emoji": "🍎"
+    },
+    {
+      "id": "banana",
+      "emoji": "🍌"
+    },
+    {
+      "id": "strawberry",
+      "emoji": "🍓"
+    },
+    {
+      "id": "carrot",
+      "emoji": "🥕"
+    },
+    {
+      "id": "pizza",
+      "emoji": "🍕"
+    },
+    {
+      "id": "cookie",
+      "emoji": "🍪"
+    },
+    {
+      "id": "cat",
+      "emoji": "🐱"
+    },
+    {
+      "id": "dog",
+      "emoji": "🐶"
+    },
+    {
+      "id": "rabbit",
+      "emoji": "🐰"
+    },
+    {
+      "id": "bear",
+      "emoji": "🐻"
+    },
+    {
+      "id": "lion",
+      "emoji": "🦁"
+    },
+    {
+      "id": "frog",
+      "emoji": "🐸"
+    },
+    {
+      "id": "monkey",
+      "emoji": "🐵"
+    },
+    {
+      "id": "penguin",
+      "emoji": "🐧"
+    },
+    {
+      "id": "owl",
+      "emoji": "🦉"
+    },
+    {
+      "id": "fish",
+      "emoji": "🐟"
+    },
+    {
+      "id": "octopus",
+      "emoji": "🐙"
+    },
+    {
+      "id": "turtle",
+      "emoji": "🐢"
+    },
+    {
+      "id": "butterfly",
+      "emoji": "🦋"
+    },
+    {
+      "id": "bee",
+      "emoji": "🐝"
+    },
+    {
+      "id": "dinosaur",
+      "emoji": "🦕"
+    },
+    {
+      "id": "unicorn",
+      "emoji": "🦄"
+    },
+    {
+      "id": "car",
+      "emoji": "🚗"
+    },
+    {
+      "id": "train",
+      "emoji": "🚂"
+    },
+    {
+      "id": "rocket",
+      "emoji": "🚀"
+    },
+    {
+      "id": "boat",
+      "emoji": "⛵"
+    },
+    {
+      "id": "ball",
+      "emoji": "⚽"
+    },
+    {
+      "id": "guitar",
+      "emoji": "🎸"
+    },
+    {
+      "id": "balloon",
+      "emoji": "🎈"
+    },
+    {
+      "id": "robot",
+      "emoji": "🤖"
+    }
+  ]
+}

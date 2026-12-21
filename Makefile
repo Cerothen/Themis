@@ -7,7 +7,7 @@ LDFLAGS := -s -w \
 	-X github.com/Cerothen/themis/server/internal/version.Commit=$(COMMIT) \
 	-X github.com/Cerothen/themis/server/internal/version.BuiltAt=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
-.PHONY: all web server openapi test generate
+.PHONY: all web server openapi test generate test-agent test-agent-live
 all: web server
 
 web:
@@ -26,3 +26,14 @@ openapi:
 test:
 	cd server && go vet ./... && go test ./...
 	cd web && npm run typecheck && npm test
+
+# The Android app: its rules, then its screens in a simulated Android.
+test-agent:
+	cd agents/android && ./gradlew :domain:test :app:testDebugUnitTest
+
+# The app's network code against a running server that holds demo data. Start one first:
+#   dist/themis demo --data-dir DIR
+#   THEMIS_LISTEN_ADDRESS=127.0.0.1:18990 dist/themis serve --data-dir DIR
+TEST_SERVER ?= http://127.0.0.1:18990
+test-agent-live:
+	cd agents/android && THEMIS_TEST_SERVER=$(TEST_SERVER) ./gradlew :app:testDebugUnitTest --rerun

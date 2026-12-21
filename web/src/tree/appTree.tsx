@@ -1,12 +1,15 @@
 import { IconChartBar, IconDevices, IconLayoutDashboard, IconPuzzle, IconSchool, IconSettings, IconShieldCheck, IconUsers } from '@tabler/icons-react';
+import { Stack } from '@mantine/core';
 import { tk } from '../i18n';
 import * as E from '../entities';
+import { AddDevice } from '../pages/AddDevice';
 import { Agents } from '../pages/Agents';
 import { NotificationSettings } from '../pages/Notifications';
 import { ActivityReport, LearningReport, PolicyReport, UsageReport } from '../pages/Reports';
 import { LocationReport } from '../pages/LocationReport';
 import { Requests } from '../pages/Requests';
 import { AuditLog } from '../pages/AuditLog';
+import { CustomGames } from '../pages/CustomGames';
 import { Dashboard } from '../pages/Dashboard';
 import { ReconnectCard } from '../pages/ReconnectCard';
 import { ServerSettings } from '../pages/ServerSettings';
@@ -15,7 +18,7 @@ import { Placeholder } from './Placeholder';
 import type { TreeGroup, TreeTab } from './types';
 
 const tab = (id: string, labelKey: string, perm?: string, render: TreeTab['render'] = Placeholder): TreeTab => ({ id, labelKey, perm, render });
-const osTab = (os: string) => tab(os, tk(`os.${os}`), undefined, () => <E.device.Tab query={{ os }} extra={<ReconnectCard os={os} />} />);
+const osTab = (os: string) => tab(os, tk(`os.${os}`), undefined, () => <E.device.Tab query={{ os }} extra={<Stack gap="xs">{os === 'android' && <div><AddDevice /></div>}<ReconnectCard os={os} /></Stack>} />);
 
 /** Sidebar > Page > Tab. Entity pages replace the placeholders in phases 7 to 9. */
 export const appTree: TreeGroup[] = [
@@ -73,7 +76,7 @@ export const appTree: TreeGroup[] = [
         labelKey: tk('nav.learning'),
         icon: IconSchool,
         perm: 'learning.edit',
-        tabs: [tab('games', tk('tabs.games'), undefined, () => <E.game.Tab />), tab('gameGroups', tk('tabs.gameGroups'), undefined, () => <E.gameGroup.Tab />), tab('earning', tk('tabs.earning'), undefined, () => <E.earning.Tab />)],
+        tabs: [tab('games', tk('tabs.games'), undefined, () => <E.game.Tab />), tab('customGames', tk('tabs.customGames'), undefined, CustomGames), tab('gameGroups', tk('tabs.gameGroups'), undefined, () => <E.gameGroup.Tab />), tab('earning', tk('tabs.earning'), undefined, () => <E.earning.Tab />)],
       },
     ],
   },

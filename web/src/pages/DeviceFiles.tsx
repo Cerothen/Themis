@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, FileButton, Group, Loader, Modal, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, FileButton, Group, Loader, Stack, Table, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -15,7 +15,7 @@ const join = (dir: string, name: string) => `${dir === '/' ? '' : dir}/${name}`;
 const parent = (dir: string) => dir.slice(0, dir.lastIndexOf('/')) || '/';
 
 /** Browse a device's files. Listings and changes are commands the device answers. */
-function Browser({ id }: { id: string }) {
+export function DeviceFiles({ id }: { id: string }) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const can = useCan();
@@ -114,21 +114,5 @@ function Browser({ id }: { id: string }) {
         </Stack>
       )}
     </Stack>
-  );
-}
-
-/** A button on the device window that opens its files. */
-export function DeviceFiles({ id }: { id: string }) {
-  const { t } = useTranslation();
-  const can = useCan();
-  const [opened, setOpened] = useState(false);
-  if (!can('devices.files')) return null;
-  return (
-    <Group>
-      <Button variant="light" onClick={() => setOpened(true)}>{t('files.title')}</Button>
-      <Modal opened={opened} onClose={() => setOpened(false)} title={t('files.title')} size="xl" zIndex={400}>
-        {opened && <Browser id={id} />}
-      </Modal>
-    </Group>
   );
 }

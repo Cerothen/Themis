@@ -75,6 +75,8 @@ android {
     sourceSets.getByName("main").assets.directories.add(rootDir.resolve("../../shared/games").path)
     // Offers the app's languages in Android's per-app language setting.
     androidResources { generateLocaleConfig = true }
+    // The app's own code runs on the JVM in a simulated Android (Robolectric).
+    testOptions { unitTests.isIncludeAndroidResources = true }
     buildFeatures {
         compose = true
         resValues = true
@@ -103,4 +105,6 @@ dependencies {
     implementation(libs.androidx.fragment)
     implementation(libs.androidx.webkit)
     implementation(libs.commons.net)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.junit4)
 }

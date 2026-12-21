@@ -3896,6 +3896,8 @@ export interface components {
             gameId?: string;
             given?: string;
             grade?: string;
+            /** @description location: also keep it in the location history (device.location_history) */
+            history?: boolean;
             label?: string;
             /** Format: double */
             lat?: number;

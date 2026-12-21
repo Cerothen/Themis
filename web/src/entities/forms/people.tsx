@@ -1,14 +1,16 @@
-import { Button, Checkbox, Group, SegmentedControl, Select, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Button, Checkbox, Group, SegmentedControl, Select, SimpleGrid, Stack, Tabs, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../../api/client';
-import { usePermissions } from '../../api/hooks';
+import { useCan, usePermissions } from '../../api/hooks';
 import { tk } from '../../i18n';
 import { useConfirm } from '../../kit/KtConfirm';
 import { KtFieldset } from '../../kit/KtFieldset';
-import { useFormat } from '../../lib/format';
+import { ChildAvatar, ChildSignIn, ChildTempWindows, ChildTime } from '../../pages/ChildWindow';
 import { DeviceFiles } from '../../pages/DeviceFiles';
+import { DeviceActionsPanel, DeviceAppsPanel, DeviceNetworkPanel, DeviceScreenPanel, DeviceStatusPanel } from '../../pages/DeviceWindow';
 import type { FormProps, Related } from '../define';
 import { useOptions } from '../rest';
 import { LinkRows, RowList, useBind, type Row } from './ui';
@@ -78,10 +80,12 @@ export function ChildForm(p: FormProps) {
   const rows = arcade.map((a) => ({ ref: a.gameId ? 'g:' + a.gameId : 'gg:' + a.gameGroupId }));
   return (
     <Stack>
+      <ChildAvatar id={p.id} ro={p.ro} symbol={String(p.d.avatarSymbol ?? '')} picture={p.d.avatarKind === 'png'} onSymbol={(v) => p.set('avatarSymbol', v)} onPicture={(on) => p.set('avatarKind', on ? 'png' : 'symbol')} />
+      {p.id && <ChildTime id={p.id} />}
+      {p.id && <ChildTempWindows id={p.id} />}
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         {b.pick('grade', t('f.grade'), grades)}
         {b.num('birthYear', t('f.birthYear'), { min: 2000, max: 2100 })}
-        {b.text('avatarSymbol', t('f.avatarSymbol'))}
         {b.pick('earningOverrideId', t('f.earningOverride'), earnings, { clearable: true })}
       </SimpleGrid>
       <KtFieldset legend={t('f.accessibility')}>
@@ -101,6 +105,7 @@ export function ChildForm(p: FormProps) {
           onChange={(r) => p.set('arcade', r.map((x) => (String(x.ref).startsWith('gg:') ? { gameGroupId: String(x.ref).slice(3) } : { gameId: String(x.ref).slice(2) })))}
         />
       </KtFieldset>
+      {p.id && !p.ro && <ChildSignIn id={p.id} />}
       {p.id && !p.ro && <ChildData id={p.id} />}
     </Stack>
   );
@@ -108,22 +113,14 @@ export function ChildForm(p: FormProps) {
 
 export function DeviceForm(p: FormProps) {
   const { t } = useTranslation();
-  const fmt = useFormat();
+  const can = useCan();
+  const [tab, setTab] = useState('status');
   const children = useOptions('/children');
   const a = (p.d.assignment as { loginMode: string; defaultChildId?: string; childIds: string[] }) ?? { loginMode: 'default_child', childIds: [] };
   const setA = (k: string, v: unknown) => p.set('assignment', { ...a, [k]: v });
   const b = useBind({ ...p, d: a as unknown as Record<string, unknown>, set: setA });
-  const info: [string, string][] = [
-    [t('f.os'), `${p.d.os} ${p.d.osVersion ?? ''}`], [t('f.model'), `${p.d.manufacturer ?? ''} ${p.d.model ?? ''}`], [t('f.agentVersion'), String(p.d.agentVersion ?? '')],
-    [t('f.controlTier'), String(p.d.controlTier ?? '')], [t('f.enrolled'), fmt.dateTime(p.d.enrolledAt as string)], [t('f.lastSeen'), fmt.relative(p.d.lastSeenAt as string)],
-  ];
-  return (
+  const rules = (
     <Stack>
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        {info.map(([k, v]) => (
-          <Group key={k} gap={6}><Text size="sm" c="dimmed">{k}:</Text><Text size="sm">{v}</Text></Group>
-        ))}
-      </SimpleGrid>
       <KtFieldset legend={t('f.whoUses')}>
         <Stack>
           {b.pick('loginMode', t('f.loginMode'), [{ value: 'default_child', label: t('f.defaultChild') }, { value: 'ask', label: t('f.askWhoIsUsing') }])}
@@ -132,8 +129,25 @@ export function DeviceForm(p: FormProps) {
         </Stack>
       </KtFieldset>
       <PolicyLinks p={p} kind="device" os={String(p.d.os ?? '')} />
-      {p.id && <DeviceFiles id={p.id} />}
     </Stack>
+  );
+  if (!p.id) return rules;
+  const id = p.id;
+  const panels: [string, boolean, () => ReactNode][] = [
+    ['status', true, () => <DeviceStatusPanel id={id} />],
+    ['rules', true, () => rules],
+    ['actions', true, () => <DeviceActionsPanel id={id} name={String(p.d.name ?? '')} />],
+    ['screen', can('devices.screen'), () => <DeviceScreenPanel id={id} />],
+    ['apps', true, () => <DeviceAppsPanel id={id} />],
+    ['files', can('devices.files'), () => <DeviceFiles id={id} />],
+    ['network', true, () => <DeviceNetworkPanel id={id} />],
+  ];
+  const shown = panels.filter(([, ok]) => ok);
+  return (
+    <Tabs value={tab} onChange={(v) => v && setTab(v)} keepMounted={false}>
+      <Tabs.List mb="md">{shown.map(([k]) => <Tabs.Tab key={k} value={k}>{t(`dev.tab.${k}`)}</Tabs.Tab>)}</Tabs.List>
+      {shown.map(([k, , body]) => <Tabs.Panel key={k} value={k}>{tab === k && body()}</Tabs.Panel>)}
+    </Tabs>
   );
 }
 

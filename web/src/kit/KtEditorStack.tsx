@@ -92,7 +92,7 @@ export function KtEditorStack({ children }: { children: ReactNode }) {
               styles={{ body: { display: 'flex', flexDirection: 'column', height: full ? '100dvh' : '80vh' } }}
             >
               <LevelCtx.Provider
-                value={{ depth: i, titles, close, setTitle: (t) => setLevels((ls) => ls.map((x, j) => (j === i && x.title !== t ? { ...x, title: t } : x))) }}
+                value={{ depth: i, titles, close, setTitle: (t) => setLevels((ls) => (ls[i]?.title === t || !ls[i] ? ls : ls.map((x, j) => (j === i ? { ...x, title: t } : x)))) }}
               >
                 <E id={l.id} onClose={close} onSaved={l.onSaved} />
               </LevelCtx.Provider>

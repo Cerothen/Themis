@@ -7,6 +7,7 @@ import it_ from './locales/it.json';
 const mods = import.meta.glob(['./**/*.{ts,tsx}', '!./**/*.test.*', '!./api/schema.d.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const src = Object.values(mods).join('\n');
 const literal = new Set([...src.matchAll(/\b(?:t|tk|labelKey:\s*tk)\(\s*['"]([\w.]+)['"]/g)].map((m) => m[1]));
+for (const m of src.matchAll(/\?\s*'(\w+\.[\w.]+)'\s*:\s*'(\w+\.[\w.]+)'/g)) literal.add(m[1]).add(m[2]);
 const prefixes = [...src.matchAll(/\bt\(\s*`([\w.]*)\$\{/g)].map((m) => m[1]);
 const flat = (o: Record<string, unknown>, p = ''): string[] =>
   Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? flat(v as Record<string, unknown>, p + k + '.') : [p + k]));

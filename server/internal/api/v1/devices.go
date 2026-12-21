@@ -101,8 +101,8 @@ func (d *Deps) readPIN(ctx context.Context, deviceID string) (OverridePIN, error
 // settings built into a preconfigured app. The device checks every answer
 // against "ca"; "tls" or "anyCert" let it accept a TLS certificate that is
 // not publicly trusted.
-func (d *Deps) ticketConfig(token string) map[string]any {
-	c := map[string]any{"v": 2, "server": d.Cfg.PublicURL, "token": token, "ca": d.CA.Info().Fingerprint}
+func (d *Deps) ticketConfig(server, token string) map[string]any {
+	c := map[string]any{"v": 2, "server": server, "token": token, "ca": d.CA.Info().Fingerprint}
 	if d.TLSFingerprint != "" {
 		c["tls"] = d.TLSFingerprint
 	}
@@ -112,10 +112,34 @@ func (d *Deps) ticketConfig(token string) map[string]any {
 	return c
 }
 
+// EnrollmentInput also learns the address the parent is using, for devices to
+// reach when publicUrl isn't configured.
+type EnrollmentInput struct {
+	Body   EnrollmentRequest
+	origin string
+}
+
+// Resolve implements huma.Resolver.
+func (in *EnrollmentInput) Resolve(ctx huma.Context) []error {
+	scheme := "http"
+	if ctx.TLS() != nil || ctx.Header("X-Forwarded-Proto") == "https" {
+		scheme = "https"
+	}
+	in.origin = scheme + "://" + ctx.Host()
+	return nil
+}
+
+func (d *Deps) deviceURL(in *EnrollmentInput) string {
+	if d.Cfg.PublicURL != "" {
+		return d.Cfg.PublicURL
+	}
+	return in.origin
+}
+
 func registerDevices(api huma.API, d *Deps) {
 	tags := []string{"Devices"}
 	huma.Register(api, huma.Operation{OperationID: "create-enrollment", Method: http.MethodPost, Path: Prefix + "/enrollments", Tags: tags, Summary: "Create a single-use enrolment ticket (30 minutes)", DefaultStatus: http.StatusCreated},
-		func(ctx context.Context, in *struct{ Body EnrollmentRequest }) (*struct{ Body EnrollmentTicket }, error) {
+		func(ctx context.Context, in *EnrollmentInput) (*struct{ Body EnrollmentTicket }, error) {
 			p := auth.FromContext(ctx)
 			if err := auth.Require(p, "devices.enroll"); err != nil {
 				return nil, crud.Err(err)
@@ -127,8 +151,8 @@ func registerDevices(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, crud.Err(err)
 			}
-			t := EnrollmentTicket{Enrollment: *e, ServerURL: d.Cfg.PublicURL, CAFingerprint: d.CA.Info().Fingerprint}
-			qr, _ := json.Marshal(d.ticketConfig(e.Token))
+			t := EnrollmentTicket{Enrollment: *e, ServerURL: d.deviceURL(in), CAFingerprint: d.CA.Info().Fingerprint}
+			qr, _ := json.Marshal(d.ticketConfig(d.deviceURL(in), e.Token))
 			t.QR = string(qr)
 			d.Audit(ctx, "device.enrollment_created", "enrollment/"+e.ID, map[string]string{"os": in.Body.OS})
 			return &struct{ Body EnrollmentTicket }{t}, nil
@@ -137,7 +161,7 @@ func registerDevices(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "download-preconfigured-app", Method: http.MethodPost, Path: Prefix + "/enrollments/app", Tags: tags,
 		Summary: "Download the Android app with this server and a new single-use ticket built in", MaxBodyBytes: 1 << 16,
 		Responses: map[string]*huma.Response{"200": {Description: "The APK", Content: map[string]*huma.MediaType{"application/vnd.android.package-archive": {}}}}},
-		func(ctx context.Context, in *struct{ Body EnrollmentRequest }) (*AppFile, error) {
+		func(ctx context.Context, in *EnrollmentInput) (*AppFile, error) {
 			p := auth.FromContext(ctx)
 			if err := auth.Require(p, "devices.enroll"); err != nil {
 				return nil, crud.Err(err)
@@ -157,7 +181,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, crud.Err(err)
 			}
-			cfg, _ := json.Marshal(d.ticketConfig(e.Token))
+			cfg, _ := json.Marshal(d.ticketConfig(d.deviceURL(in), e.Token))
 			out, err := apkstamp.Stamp(src, cfg)
 			if err != nil {
 				return nil, unprocessable("%s", err)

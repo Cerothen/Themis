@@ -74,7 +74,7 @@ jobs:
       - name: Domain tests, debug and release APKs
         working-directory: agents/android
         run: |
-          ./gradlew :domain:test :app:assembleDebug :app:assembleRelease --console=plain \
+          ./gradlew :domain:test :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease --console=plain \
             -PthemisBuildTime="$(git log -1 --format=%cI)"
       - name: Release build has no development PIN
         run: |
