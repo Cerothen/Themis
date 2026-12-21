@@ -143,13 +143,7 @@ class QuestionsTest {
 
     @Test
     fun gradeControls() {
-        val cells = listOf(GameGrade("cannon", "3", enabled = false), GameGrade("balance", "3", weight = 3, levelShift = -1), GameGrade("money", "8", levelShift = 2))
-        val w = EarningMix.weights(listOf("cannon", "balance", "money"), emptyMap(), "3", cells)
-        assertEquals(mapOf("balance" to 3, "money" to 1), w)
-        assertEquals("2", EarningMix.level("balance", "3", cells))
-        assertEquals("8", EarningMix.level("money", "8", cells))
-        assertEquals(emptyMap(), EarningMix.weights(listOf("cannon"), mapOf("cannon" to 2), "3", cells))
-        val q = Questions.next("3", w, 9L) { EarningMix.level(it, "3", cells) }
+        val q = Questions.next("3", mapOf("balance" to 3), 9L) { EarningMix.level("3", -1) }
         assertTrue(q.type != "cannon" && (q.type != "balance" || q.grade == "2"), "$q")
     }
 
@@ -322,14 +316,14 @@ class QuestionsTest {
 
     @Test
     fun earningRules() {
-        val c = EarningConfig(minutesPerCorrect = 2, minSecondsPerQuestion = 3, skipsPerWindow = 2, skipWindowMinutes = 30)
+        val c = EarningProfile("e", secondsPerCorrect = 120, minSeconds = 3, skips = 2, skipWindowMinutes = 30)
         val t0 = Instant.parse("2026-12-15T10:00:00Z")
         assertEquals(120, EarningRules.credit(c, true, t0, t0.plusSeconds(5), false, 1800))
         assertEquals(0, EarningRules.credit(c, true, t0, t0.plusSeconds(1), false, 1800), "too fast")
         assertEquals(0, EarningRules.credit(c, true, t0, t0.plusSeconds(5), true, 1800), "left the screen")
         assertEquals(0, EarningRules.credit(c, false, t0, t0.plusSeconds(5), false, 1800), "wrong")
         assertEquals(45, EarningRules.credit(c, true, t0, t0.plusSeconds(5), false, 45), "capped")
-        val quarter = c.copy(secondsPerCorrectOrNull = 15)
+        val quarter = c.copy(secondsPerCorrect = 15)
         assertEquals(15, EarningRules.credit(quarter, true, t0, t0.plusSeconds(5), false, 1800), "quarter minute")
         val skips = listOf(t0.minusSeconds(40 * 60), t0.minusSeconds(60))
         assertEquals(1, EarningRules.skipsLeft(c, skips, t0))

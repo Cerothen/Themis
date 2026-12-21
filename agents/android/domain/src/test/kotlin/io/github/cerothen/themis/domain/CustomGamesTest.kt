@@ -58,7 +58,7 @@ class CustomGamesTest {
     @Test
     fun hashAndGrades() {
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", TarPackage.sha256("abc".toByteArray()))
-        val p = CustomPackage("g", "1", "h", supportedGrades = listOf("JK", "G3"))
+        val p = CustomPackage("custom:g", "g", "1", "h", supportedGrades = listOf("JK", "G3"))
         assertTrue(p.supports("JK"))
         assertTrue(p.supports("3"))
         assertFalse(p.supports("4"))

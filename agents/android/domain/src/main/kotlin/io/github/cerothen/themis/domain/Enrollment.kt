@@ -3,30 +3,26 @@ package io.github.cerothen.themis.domain
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Where to enroll: from the enrollment QR code, from the config stamped into the APK, or typed
- * in by hand. Matches the server's `QRPayload` and `StampedConfig`.
+ * Where to enroll: from the enrollment QR code, from the settings stamped into the APK, or
+ * typed in by hand.
  */
 @Serializable
 data class EnrollmentTicket(
-    val v: Int = 1,
-    val url: String,
+    @SerialName("server") val url: String,
     val token: String,
-    /** SHA-256 of the server's self-signed CA certificate, hex with colons. */
-    @SerialName("ca") val caFingerprint: String? = null,
-    /** Settings chosen when the token was created (control type, child, branding). */
-    val preset: JsonObject? = null,
+    /** SHA-256 of the server's certificate authority; every answer is checked against it. */
+    @SerialName("ca") val caFingerprint: String = "",
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** Parses a QR payload or stamped config, or returns null if it isn't one. */
+        /** Parses a QR payload or stamped settings, or returns null if it isn't one. */
         fun parse(text: String): EnrollmentTicket? = runCatching {
             json.decodeFromString(serializer(), text.trim())
         }.getOrNull()?.takeIf { it.url.startsWith("https://") || it.url.startsWith("http://") }

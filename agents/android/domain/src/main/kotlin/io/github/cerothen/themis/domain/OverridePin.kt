@@ -6,28 +6,31 @@ import java.util.Base64
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-/** A stored PIN: PBKDF2-HMAC-SHA256 with a random salt. Encodes as `pbkdf2$iter$salt$hash`. */
+/** A stored secret: PBKDF2-HMAC-SHA256 with a random salt. Encodes as `pbkdf2-sha256$iter$salt$hash`. */
 class PinHash(val iterations: Int, private val salt: ByteArray, private val hash: ByteArray) {
-    fun encode(): String = listOf("pbkdf2", iterations, b64.encodeToString(salt), b64.encodeToString(hash)).joinToString("$")
+    fun encode(): String = listOf(SCHEME, iterations, b64.encodeToString(salt), b64.encodeToString(hash)).joinToString("$")
 
     fun matches(pin: String): Boolean = MessageDigest.isEqual(derive(pin, salt, iterations), hash)
 
     companion object {
         private val b64 = Base64.getEncoder().withoutPadding()
+        private const val SCHEME = "pbkdf2-sha256"
         private const val ITERATIONS = 120_000
 
         fun create(pin: String, random: SecureRandom = SecureRandom()): PinHash {
-            require(pin.length in 4..12 && pin.all(Char::isDigit)) { "PIN must be 4 to 12 digits" }
+            require(pin.isNotEmpty()) { "a secret is needed" }
             val salt = ByteArray(16).also(random::nextBytes)
             return PinHash(ITERATIONS, salt, derive(pin, salt, ITERATIONS))
         }
 
         fun decode(s: String): PinHash {
             val p = s.split('$')
-            require(p.size == 4 && p[0] == "pbkdf2") { "not a PIN hash" }
+            require(p.size == 4 && p[0] == SCHEME) { "not a hash this app knows" }
             val d = Base64.getDecoder()
             return PinHash(p[1].toInt(), d.decode(p[2]), d.decode(p[3]))
         }
+
+        fun decodeOrNull(s: String): PinHash? = runCatching { decode(s) }.getOrNull()
 
         private fun derive(pin: String, salt: ByteArray, iterations: Int): ByteArray =
             SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")

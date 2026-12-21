@@ -1,46 +1,45 @@
 package io.github.cerothen.themis.domain
 
 import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
 
-/** What the child sees on "My time today": time left, when it changes, and where the time went. */
+/** What the child sees on Home: time left, when it changes, and where the time went. */
 data class TodaySummary(
     val childName: String,
-    /** Seconds left in the current limited window, or null when it has no limit or none applies. */
+    /** Seconds left now, or null when nothing limits the child. */
     val remainingSeconds: Long?,
     val blockReason: BlockReason?,
     val paused: Boolean,
-    /** When the current window ends, if there is one. */
-    val windowEnds: LocalDateTime?,
-    /** The next time the rules change (a window starts or ends). */
-    val nextChange: LocalDateTime?,
+    /** When the current window ends. */
+    val windowEnds: Instant?,
+    val next: Slot?,
     val usedSeconds: Long,
     /** Apps with the most time today, most first, at most five. */
     val topApps: List<Pair<String, Long>>,
+    /** Seconds today per device name; this device first. */
+    val perDevice: List<Pair<String, Long>>,
     val earnedSeconds: Long,
     /** Extra time from a parent today, after any taken away. */
     val bonusSeconds: Long,
-    /** Banked time this child has (shared by all their devices). */
     val bankSeconds: Long = 0,
 ) {
     companion object {
-        fun of(p: Policy, entries: Iterable<LedgerEntry>, zone: ZoneId, bank: Long): TodaySummary? {
+        fun of(p: Policy, entries: Iterable<LedgerEntry>, bank: Long, shared: SharedState, thisDevice: String, local: List<LocalTempWindow>): TodaySummary? {
             val child = p.child ?: return null
-            val today = p.now.toLocalDate()
-            val mine = entries.filter { e ->
-                e.childId == child.id && runCatching { Instant.parse(e.occurredAt).atZone(zone).toLocalDate() == today }.getOrDefault(false)
-            }
+            val day = p.today.toString()
+            val mine = entries.filter { runCatching { Segment.parseInstant(it.at).atZone(p.zone).toLocalDate() == p.today }.getOrDefault(false) }
             fun sum(k: LedgerKind) = mine.filter { it.kind == k }.sumOf { it.seconds }
+            val others = shared.child(child.id)?.devicesOn(day).orEmpty()
+            val total = p.usedToday.values.sum()
             return TodaySummary(
                 childName = child.name,
                 remainingSeconds = p.remainingSeconds,
                 blockReason = p.blockReason,
                 paused = p.paused,
-                windowEnds = p.occurrence?.endsAt,
-                nextChange = ScheduleEvaluator.nextChange(child, p.now),
-                usedSeconds = p.usedToday.values.sum(),
+                windowEnds = p.slot?.endsAt,
+                next = p.slot?.let { Timeline.after(child, it, p.zone, local) },
+                usedSeconds = total,
                 topApps = p.usedToday.entries.filter { it.value >= 60 }.sortedByDescending { it.value }.take(5).map { it.key to it.value },
+                perDevice = listOf(thisDevice to (total - others.values.sum()).coerceAtLeast(0)) + others.map { (id, s) -> (shared.devices[id] ?: "?") to s },
                 earnedSeconds = sum(LedgerKind.EARNED),
                 bonusSeconds = sum(LedgerKind.GRANTED) - sum(LedgerKind.TAKEN),
                 bankSeconds = bank,

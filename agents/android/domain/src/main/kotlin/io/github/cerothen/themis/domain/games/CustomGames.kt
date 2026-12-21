@@ -9,28 +9,33 @@ import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
 
-/** A custom game package in the rules bundle. See docs/spec/custom-games.md. */
+/** A custom game package in the policy bundle. See docs/spec/custom-games.md. */
 @Serializable
 data class CustomPackage(
-    @SerialName("game_id") val gameId: String,
+    /** The key in earning mixes and free-time lists: custom:<id>. */
+    val key: String = "",
+    @SerialName("id") val gameId: String,
     val version: String,
-    @SerialName("package_hash") val packageHash: String,
+    val packageHash: String,
     val name: String = "",
-    @SerialName("supported_grades") val supportedGrades: List<String> = emptyList(),
-    @SerialName("tts_policy") val ttsPolicy: String = "ALLOWED",
-    @SerialName("viewport_policy") val viewportPolicy: String = "SINGLE_SCREEN_LOCKED",
-    @SerialName("spec_version") val specVersion: String = "1.0",
+    val supportedGrades: List<String> = emptyList(),
+    val ttsPolicy: String = "ALLOWED",
+    val viewportPolicy: String = "SINGLE_SCREEN_LOCKED",
+    val specVersion: String = "1.0",
     /** LANDSCAPE, PORTRAIT or ANY. */
     val orientation: String = "ANY",
     /** NONE, INITIAL_LAYOUT or FULL_DETERMINISTIC: how exactly a replay shows the round. */
-    @SerialName("seed_mode") val seedMode: String = "FULL_DETERMINISTIC",
+    val seedMode: String = "FULL_DETERMINISTIC",
     val locales: List<String> = listOf("en"),
-    @SerialName("show_skip") val showSkip: Boolean = true,
-    @SerialName("show_mute") val showMute: Boolean = false,
-    @SerialName("show_pause") val showPause: Boolean = false,
-    @SerialName("requires_audio") val requiresAudio: Boolean = false,
-    /** A game with no learning goal: played during screen time, never earns time. */
+    val showSkip: Boolean = true,
+    val showMute: Boolean = false,
+    val showPause: Boolean = false,
+    val requiresAudio: Boolean = false,
+    /** A game with no learning goal: it earns only when the earning profile allows arcade games. */
     val arcade: Boolean = false,
+    /** Rounds solved faster than this earn nothing. */
+    val minSeconds: Int = 10,
+    val settings: JsonObject = JsonObject(emptyMap()),
 ) {
     val ttsAllowed get() = ttsPolicy != "DISABLED_READING_TEST" && ttsPolicy != "DISABLED"
 
@@ -38,18 +43,10 @@ data class CustomPackage(
     fun supports(grade: String): Boolean = packageGrade(grade) in supportedGrades
 
     companion object {
+        const val PREFIX = "custom:"
         fun packageGrade(grade: String): String = if (grade.firstOrNull()?.isDigit() == true) "G$grade" else grade.uppercase()
     }
 }
-
-/** A child's settings for one custom game. */
-@Serializable
-data class ChildCustomGame(
-    @SerialName("game_id") val gameId: String,
-    val weight: Int = 1,
-    @SerialName("min_seconds") val minSeconds: Int = 10,
-    val settings: JsonObject = JsonObject(emptyMap()),
-)
 
 /** One played puzzle, uploaded for the session log and replays. */
 @Serializable
@@ -235,9 +232,9 @@ data class CustomResult(
 /** What a child's settings pass to games (spec 2.0 accessibilityPrefs). */
 @Serializable
 data class GameAccessibility(
-    @SerialName("reduced_motion") val reducedMotion: Boolean = false,
-    @SerialName("colorblind_mode") val colorblindMode: Boolean = false,
-    @SerialName("high_contrast") val highContrast: Boolean = false,
+    val reducedMotion: Boolean = false,
+    val colorblindMode: Boolean = false,
+    val highContrast: Boolean = false,
 )
 
 /** Safe-area insets in CSS pixels. */

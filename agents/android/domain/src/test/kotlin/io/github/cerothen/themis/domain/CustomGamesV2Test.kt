@@ -47,7 +47,7 @@ class CustomGamesV2Test {
 
     @Test
     fun oldBundlesStillRead() {
-        val p = Json { ignoreUnknownKeys = true }.decodeFromString(CustomPackage.serializer(), """{"game_id":"a","version":"1","package_hash":"h","tts_policy":"DISABLED"}""")
+        val p = Json { ignoreUnknownKeys = true }.decodeFromString(CustomPackage.serializer(), """{"id":"a","version":"1","packageHash":"h","ttsPolicy":"DISABLED"}""")
         assertEquals("ANY", p.orientation)
         assertEquals("FULL_DETERMINISTIC", p.seedMode)
         assertFalse(p.ttsAllowed)

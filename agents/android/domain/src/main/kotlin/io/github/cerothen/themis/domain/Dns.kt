@@ -1,27 +1,25 @@
 package io.github.cerothen.themis.domain
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * The DNS filter's decision for one name: blocked when it or a parent domain is on a block list
- * and neither it nor a parent domain is on an allow list. Lists apply for every child plus the
- * current child's own.
+ * The DNS filter's decision for one name. Groups are asked in order; the first one that lists
+ * the name or a parent domain decides, then the setting for unmatched names.
  */
-class DomainFilter(blocked: Collection<String>, allowed: Collection<String>) {
-    private val blocked = blocked.map { it.lowercase().trimEnd('.') }.toHashSet()
-    private val allowed = allowed.map { it.lowercase().trimEnd('.') }.toHashSet()
+class DomainFilter(groups: List<Pair<Boolean, Collection<String>>>, private val blockUnmatched: Boolean) {
+    private val groups = groups.map { (block, names) -> block to names.mapTo(HashSet()) { it.lowercase().trimEnd('.').removePrefix("*.") } }
 
     fun blocks(name: String): Boolean {
         val suffixes = suffixes(name.lowercase().trimEnd('.'))
-        if (suffixes.any { it in allowed }) return false
-        return suffixes.any { it in blocked }
+        for ((block, names) in groups) if (suffixes.any { it in names }) return block
+        return blockUnmatched
     }
 
     companion object {
-        fun forChild(bundle: RulesBundle, child: ChildRules?) = DomainFilter(
-            bundle.blockedDomains + (child?.blockedDomains ?: emptySet()),
-            bundle.allowedDomains + (child?.allowedDomains ?: emptySet()),
+        /** [list] loads a downloaded list by its hash; a missing one counts as empty. */
+        fun of(rules: ChildRules, list: (hash: String) -> Collection<String>) = DomainFilter(
+            rules.domains.map { r -> (r.action == Rule.DENY) to (r.entries + r.lists.flatMap(list)) },
+            rules.text("web.unmatched", Rule.ALLOW) == Rule.DENY,
         )
 
         /** "a.b.example" → ["a.b.example", "b.example", "example"]. */
@@ -38,6 +36,22 @@ class DomainFilter(blocked: Collection<String>, allowed: Collection<String>) {
     }
 }
 
+/** Search engines and YouTube publish safe addresses; the filter answers with those instead. */
+object SafeSearch {
+    private val google = Regex("(www\\.)?google\\.(com|[a-z]{2}|com?\\.[a-z]{2}|cat)")
+    private val youtube = setOf("www.youtube.com", "m.youtube.com", "youtube.com", "youtubei.googleapis.com", "youtube.googleapis.com", "www.youtube-nocookie.com")
+
+    /** The host whose address to give for [name], or null to leave it alone. */
+    fun target(name: String, safeSearch: Boolean, youtubeMode: String): String? = when {
+        safeSearch && google.matches(name) -> "forcesafesearch.google.com"
+        safeSearch && (name == "www.bing.com" || name == "bing.com") -> "strict.bing.com"
+        safeSearch && (name == "duckduckgo.com" || name == "www.duckduckgo.com") -> "safe.duckduckgo.com"
+        name in youtube && youtubeMode == "strict" -> "restrict.youtube.com"
+        name in youtube && youtubeMode == "moderate" -> "restrictmoderate.youtube.com"
+        else -> null
+    }
+}
+
 /**
  * Lookups of one domain by one child on one local day, from one app ([app] is the package name,
  * empty when the tablet could not tell, as before Android 10); uploaded as absolute totals.
@@ -45,7 +59,7 @@ class DomainFilter(blocked: Collection<String>, allowed: Collection<String>) {
 @Serializable
 data class DnsDay(
     val day: String,
-    @SerialName("child_id") val childId: String,
+    val childId: String,
     val domain: String,
     val queries: Long,
     val blocked: Long,
@@ -136,6 +150,54 @@ object DnsMessage {
         rr[9] = 60 // TTL 60 s
         put16(rr, 10, answer.size)
         return head + rr
+    }
+
+    /** A query for [name] in place of the one in [query], same id and type. */
+    fun queryFor(query: ByteArray, q: Question, name: String): ByteArray {
+        val labels = name.split('.').flatMap { l -> listOf(l.length.toByte()) + l.toByteArray(Charsets.US_ASCII).toList() } + 0
+        val out = query.copyOf(12) + labels.toByteArray() + ByteArray(4)
+        put16(out, 4, 1); put16(out, 6, 0); put16(out, 8, 0); put16(out, 10, 0)
+        put16(out, out.size - 4, q.type)
+        put16(out, out.size - 2, 1)
+        return out
+    }
+
+    /** The addresses of type [type] in a [response]. */
+    fun addresses(response: ByteArray, type: Int): List<ByteArray> = runCatching {
+        var i = 12
+        fun skipName() {
+            while (true) {
+                val len = response[i].toInt() and 0xFF
+                if (len and 0xC0 == 0xC0) { i += 2; return }
+                i += 1 + len
+                if (len == 0) return
+            }
+        }
+        repeat(u16(response, 4)) { skipName(); i += 4 }
+        val out = mutableListOf<ByteArray>()
+        repeat(u16(response, 6)) {
+            skipName()
+            val t = u16(response, i)
+            val len = u16(response, i + 8)
+            if (t == type) out += response.copyOfRange(i + 10, i + 10 + len)
+            i += 10 + len
+        }
+        out
+    }.getOrDefault(emptyList())
+
+    /** An answer to [query] with [addresses]; none gives an empty answer. */
+    fun reply(query: ByteArray, q: Question, addresses: List<ByteArray>): ByteArray {
+        val head = query.copyOf(q.questionEnd)
+        head[2] = (0x80 or (query[2].toInt() and 0x79)).toByte()
+        head[3] = 0x80.toByte()
+        put16(head, 4, 1); put16(head, 6, addresses.size); put16(head, 8, 0); put16(head, 10, 0)
+        return addresses.fold(head) { acc, a ->
+            val rr = ByteArray(12)
+            put16(rr, 0, 0xC00C); put16(rr, 2, q.type); put16(rr, 4, 1)
+            rr[8] = 1; rr[9] = 0x2C // TTL 300 s
+            put16(rr, 10, a.size)
+            acc + rr + a
+        }
     }
 
     private fun u16(b: ByteArray, i: Int) = ((b[i].toInt() and 0xFF) shl 8) or (b[i + 1].toInt() and 0xFF)
