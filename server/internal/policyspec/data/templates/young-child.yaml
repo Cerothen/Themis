@@ -1,0 +1,20 @@
+# Starter template: young child (JK to grade 2). Imported like an exported
+# policy: primitives are created by name when they do not exist.
+name: Young child
+kind: child
+note: Short weekday sessions that can be earned with questions, a longer weekend, nothing at night.
+settings:
+  time.outside_windows: no_access
+  time.allow_requests: true
+  games.arcade: true
+  games.read_aloud: "on"
+  web.safe_search: true
+  web.youtube: strict
+  software.install_requests: false
+schedules:
+  - name: Young child day
+    windows:
+      - { days: 31, start: "15:30", end: "18:00", mode: time_limited, limitMinutes: 30, earningAllowed: true, earning: Starter earning, allowBank: true }
+      - { days: 96, start: "08:00", end: "18:00", mode: time_limited, limitMinutes: 90, earningAllowed: true, earning: Starter earning, allowBank: true }
+earnings:
+  - { name: Starter earning, secondsPerCorrect: 60, maxMinutesPerWindow: 30 }

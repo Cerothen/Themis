@@ -189,3 +189,46 @@ func TestNotifyAndGames(t *testing.T) {
 		t.Errorf("expected 29 built-in games, have %d", len(sp.Games))
 	}
 }
+
+func TestTemplates(t *testing.T) {
+	ts, err := Templates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ts) != 3 {
+		t.Fatalf("want 3 starter templates, have %d", len(ts))
+	}
+	sp, _ := Load()
+	byKey := map[string]Setting{}
+	for _, s := range sp.Settings {
+		byKey[s.Key] = s
+	}
+	for _, tp := range ts {
+		earnings := map[string]bool{}
+		for _, e := range tp.Earnings {
+			earnings[e.Name] = true
+		}
+		for k, v := range tp.Settings {
+			s, ok := byKey[k]
+			if !ok {
+				t.Errorf("%s: unknown setting %s", tp.ID, k)
+				continue
+			}
+			checkValue(t, s, v)
+		}
+		for _, sc := range tp.Schedules {
+			for _, w := range sc.Windows {
+				if w.EarningAllowed && !earnings[w.Earning] {
+					t.Errorf("%s/%s: window earns without a known earning", tp.ID, sc.Name)
+				}
+				if w.Mode != "time_limited" && (w.AllowBank || w.LimitMinutes > 0) {
+					t.Errorf("%s/%s: bank or limit outside time_limited", tp.ID, sc.Name)
+				}
+			}
+		}
+	}
+	src, err := os.ReadDir("../../../shared/policy/templates")
+	if err == nil && len(src) != len(ts) {
+		t.Error("data/templates is stale: run go generate ./...")
+	}
+}

@@ -8,7 +8,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-//go:embed data/*.yaml
+//go:embed data/*.yaml data/templates/*.yaml
 var files embed.FS
 
 // Tab is an editor tab that groups settings.

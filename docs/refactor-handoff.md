@@ -22,5 +22,18 @@ Done: phase 2 schema + entity framework.
 - Old packages (internal/api, internal/rules, ...) still compile but their DB tests fail against the new
   schema until phase 5 deletes them. Gate: go test ./internal/{policyspec,store,entity}.
 
-Next: phase 3 policy engine: internal/policy (pure Go, no DB): chain, unset, first match, schedules with
-holidays and 8-day splitting, earning, no-child rule, preview, bundle v2, fixtures to shared/fixtures/bundle-v2/.
+Done: phase 3 policy engine (internal/policy, pure Go).
+- Resolve(spec, Input) -> Effective (settings with Source, first-match Software/Domains/Phones rules,
+  Hardware map with "*" = unmatched, Wifi decisions, Places, Segments, Earnings, Arcade).
+  MatchApp/MatchDomain/MatchNumber/MatchWifi; At(t). Emergency numbers always allowed.
+- Segments: 8 days from local midnight, refs <schedule>/<idx>/<date>, <schedule>/h:<holiday>/<date>,
+  temp/<id>, outside/<date>; temp windows outrank; child earning override replaces window earning.
+- NotAppliedFor(e, spec, matrix, DeviceCaps) with the 7 reason codes; Preview(...) with Tests.
+- BuildBundle(spec, matrix, BundleInput) -> Bundle v2 (device, noChild, children; notApplied counts).
+- Fixtures: shared/fixtures/bundle-v2/*.json ({description, bundle, expect[]}); regenerate with
+  go test ./internal/policy -run TestFixtures -update. Starter templates: shared/policy/templates
+  (policyspec.Templates()).
+
+Next: phase 4 identity and access: internal/auth (users, perm groups, first-match permissions, child
+scoping, OIDC, throttling, sessions, personal tokens), internal/ca (CA, device certs, renew, revoke,
+server identity + signed responses), internal/guard (outbound request guard), version handshake.
