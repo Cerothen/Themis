@@ -1,0 +1,224 @@
+// Package agents stores the agent packages (the Android APK and later other
+// platforms' installers) and serves the default one for each OS at /app.
+package agents
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+
+	"github.com/Cerothen/themis/server/internal/ids"
+	"github.com/Cerothen/themis/server/internal/release"
+)
+
+// MaxSize bounds an upload.
+const MaxSize = release.MaxSize
+
+// Package is one stored agent build.
+type Package struct {
+	ID          string `json:"id"`
+	OS          string `json:"os"`
+	Name        string `json:"name"`
+	Version     string `json:"version"`
+	PackageName string `json:"packageName,omitempty"`
+	VersionCode int64  `json:"versionCode,omitempty"`
+	MinSDK      int    `json:"minSdk,omitempty"`
+	SHA256      string `json:"sha256"`
+	Size        int64  `json:"size"`
+	IsDefault   bool   `json:"isDefault"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+var (
+	// ErrNotFound means there is no such package.
+	ErrNotFound = errors.New("not found")
+	// ErrInvalid wraps upload problems the person can fix.
+	ErrInvalid = errors.New("invalid package")
+)
+
+// Store keeps packages under dataDir/agents.
+type Store struct {
+	DB      *sql.DB
+	DataDir string
+}
+
+func (s *Store) file(id string) string { return filepath.Join(s.DataDir, "agents", id) }
+
+// Add stores an upload. Android APKs are inspected for their version; other
+// platforms need one typed in. The first package of an OS becomes its default.
+func (s *Store) Add(ctx context.Context, osName, name, version, user string, r io.Reader) (*Package, error) {
+	if err := os.MkdirAll(filepath.Join(s.DataDir, "agents"), 0o700); err != nil {
+		return nil, err
+	}
+	id := ids.New()
+	tmp := s.file(id) + ".upload"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(tmp)
+	h := sha256.New()
+	size, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(r, MaxSize+1))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return nil, err
+	}
+	if size == 0 || size > MaxSize {
+		return nil, errors.Join(ErrInvalid, errors.New("the file is empty or too large"))
+	}
+	p := Package{ID: id, OS: osName, Name: name, Version: version, SHA256: hex.EncodeToString(h.Sum(nil)), Size: size}
+	if osName == "android" {
+		info, err := release.Inspect(tmp)
+		if err != nil {
+			return nil, errors.Join(ErrInvalid, err)
+		}
+		p.Version, p.PackageName, p.VersionCode, p.MinSDK = info.VersionName, info.Package, info.VersionCode, info.MinSDK
+		var other string
+		err = s.DB.QueryRowContext(ctx, `SELECT package_name FROM agent_package WHERE os = 'android' AND package_name <> ? LIMIT 1`, info.Package).Scan(&other)
+		if err == nil {
+			return nil, errors.Join(ErrInvalid, errors.New("the app id differs from the stored "+other+"; devices could not update to it"))
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+	}
+	if p.Version == "" {
+		return nil, errors.Join(ErrInvalid, errors.New("a version is required"))
+	}
+	if p.Name == "" {
+		p.Name = p.OS + " " + p.Version
+	}
+	if err := os.Rename(tmp, s.file(id)); err != nil {
+		return nil, err
+	}
+	var by any
+	if user != "" {
+		by = user
+	}
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO agent_package (id, name, created_by, updated_by, os, version, package_name, version_code, min_sdk, sha256, size, is_default)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM agent_package WHERE os = ? AND is_default = 1))`,
+		id, p.Name, by, by, p.OS, p.Version, p.PackageName, p.VersionCode, p.MinSDK, p.SHA256, p.Size, p.OS)
+	if err != nil {
+		os.Remove(s.file(id))
+		return nil, err
+	}
+	return s.Get(ctx, id)
+}
+
+const cols = `id, os, name, version, package_name, version_code, min_sdk, sha256, size, is_default, created_at`
+
+func scan(row interface{ Scan(...any) error }) (*Package, error) {
+	var p Package
+	err := row.Scan(&p.ID, &p.OS, &p.Name, &p.Version, &p.PackageName, &p.VersionCode, &p.MinSDK, &p.SHA256, &p.Size, &p.IsDefault, &p.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return &p, err
+}
+
+// Get returns one package.
+func (s *Store) Get(ctx context.Context, id string) (*Package, error) {
+	return scan(s.DB.QueryRowContext(ctx, `SELECT `+cols+` FROM agent_package WHERE id = ?`, id))
+}
+
+// List returns every package, newest first.
+func (s *Store) List(ctx context.Context) ([]Package, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+cols+` FROM agent_package ORDER BY os, created_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Package{}
+	for rows.Next() {
+		p, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *p)
+	}
+	return out, rows.Err()
+}
+
+// SetDefault makes a package the one its OS downloads.
+func (s *Store) SetDefault(ctx context.Context, id string) error {
+	p, err := s.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE agent_package SET is_default = 0 WHERE os = ?`, p.OS); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE agent_package SET is_default = 1 WHERE id = ?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// Delete removes a package and its file. The default cannot be removed while
+// others of its OS exist.
+func (s *Store) Delete(ctx context.Context, id string) error {
+	p, err := s.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if p.IsDefault {
+		var n int
+		if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM agent_package WHERE os = ?`, p.OS).Scan(&n); err != nil {
+			return err
+		}
+		if n > 1 {
+			return errors.Join(ErrInvalid, errors.New("make another package the default first"))
+		}
+	}
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM agent_package WHERE id = ?`, id); err != nil {
+		return err
+	}
+	if err := os.Remove(s.file(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// Download serves an OS's default package. It is public: a new device has no
+// credentials yet.
+func (s *Store) Download(osName string, w http.ResponseWriter, r *http.Request) {
+	p, err := scan(s.DB.QueryRowContext(r.Context(), `SELECT `+cols+` FROM agent_package WHERE os = ? AND is_default = 1`, osName))
+	if errors.Is(err, ErrNotFound) {
+		http.Error(w, "no app package has been uploaded for this system", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "could not read the package", http.StatusInternalServerError)
+		return
+	}
+	ext := map[string]string{"android": ".apk", "windows": ".msi", "macos": ".pkg", "ios": ".ipa"}[p.OS]
+	if p.OS == "android" {
+		w.Header().Set("Content-Type", "application/vnd.android.package-archive")
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="themis-`+p.OS+ext+`"`)
+	f, err := os.Open(s.file(p.ID))
+	if err != nil {
+		http.Error(w, "the package file is missing", http.StatusNotFound)
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		http.Error(w, "the package file is missing", http.StatusNotFound)
+		return
+	}
+	http.ServeContent(w, r, "", fi.ModTime(), f)
+}

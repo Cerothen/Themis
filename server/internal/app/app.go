@@ -21,6 +21,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/Cerothen/themis/server/internal/agents"
 	"github.com/Cerothen/themis/server/internal/api"
 	"github.com/Cerothen/themis/server/internal/api/device"
 	v1 "github.com/Cerothen/themis/server/internal/api/v1"
@@ -33,6 +34,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/guard"
 	"github.com/Cerothen/themis/server/internal/hub"
 	"github.com/Cerothen/themis/server/internal/ids"
+	"github.com/Cerothen/themis/server/internal/notify"
 	"github.com/Cerothen/themis/server/internal/policyspec"
 	"github.com/Cerothen/themis/server/internal/push"
 	"github.com/Cerothen/themis/server/internal/seal"
@@ -54,6 +56,7 @@ type App struct {
 	hub     *hub.Hub
 	devices *devices.Service
 	wake    *wake.Service
+	notify  *notify.Service
 }
 
 // Open prepares the data directory, database and services.
@@ -123,7 +126,10 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 			return fail(err)
 		}
 	}
-	a.Deps = &v1.Deps{DB: d, Cfg: cfg, Spec: spec, Matrix: capabilities.Get(), Sealer: sealer, Auth: a.Auth, CA: authority, Hub: h, Devices: devSvc, Now: time.Now}
+	a.notify = &notify.Service{DB: d, Spec: spec, Sealer: sealer, Push: a.push,
+		Client: guard.NewClient(guard.Options{AllowPrivate: cfg.Security.AllowPrivateFetch, Timeout: 20 * time.Second})}
+	a.Deps = &v1.Deps{DB: d, Cfg: cfg, Spec: spec, Matrix: capabilities.Get(), Sealer: sealer, Auth: a.Auth, CA: authority, Hub: h, Devices: devSvc, Notify: a.notify,
+		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir}, Now: time.Now}
 	a.Handler = Router(a.Deps)
 	return a, nil
 }
@@ -154,6 +160,11 @@ func Router(d *v1.Deps) http.Handler {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	api.New(r, d)
+	if d.Agents != nil {
+		// Public: a new device has no credentials yet.
+		r.Get("/app", func(w http.ResponseWriter, r *http.Request) { d.Agents.Download(osFromAgent(r.UserAgent()), w, r) })
+		r.Get("/app/{os}", func(w http.ResponseWriter, r *http.Request) { d.Agents.Download(chi.URLParam(r, "os"), w, r) })
+	}
 	if d.Hub != nil {
 		r.Get(device.Prefix+"/ws", func(w http.ResponseWriter, r *http.Request) {
 			id := device.FromContext(r.Context())
@@ -178,6 +189,20 @@ func Router(d *v1.Deps) http.Handler {
 	}
 	r.Handle("/*", webui.Handler())
 	return r
+}
+
+// osFromAgent picks the package for the browser asking; Android is the default.
+func osFromAgent(ua string) string {
+	switch {
+	case strings.Contains(ua, "Android"):
+	case strings.Contains(ua, "Windows"):
+		return "windows"
+	case strings.Contains(ua, "iPhone"), strings.Contains(ua, "iPad"):
+		return "ios"
+	case strings.Contains(ua, "Mac OS X"):
+		return "macos"
+	}
+	return "android"
 }
 
 // Serve listens until ctx is cancelled.
@@ -227,11 +252,17 @@ func (a *App) housekeeping(ctx context.Context) {
 		} else {
 			slog.Debug("pruned old data", "rows", n)
 		}
-		if _, err := a.devices.PruneScreenshots(ctx, a.Cfg.DataDir); err != nil {
+		if _, err := a.devices.PruneScreenshots(ctx, a.Cfg.DataDir, int64(a.Cfg.Storage.MaxGB)<<30); err != nil {
 			slog.Warn("pruning screenshot files", "err", err)
 		}
 		if err := entity.PurgeExpiredLocks(ctx, a.DB, now); err != nil {
 			slog.Warn("purging edit locks", "err", err)
+		}
+		if err := a.Deps.BackupIfDue(ctx); err != nil {
+			slog.Warn("scheduled backup", "err", err)
+		}
+		if err := a.Deps.WeeklySummary(ctx); err != nil {
+			slog.Warn("weekly summary", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -271,7 +302,9 @@ func (a *App) SweepSilent(ctx context.Context) error {
 	tell := func(q devices.Quiet, action, title, body string) {
 		_, _ = a.DB.ExecContext(ctx, `INSERT INTO audit_log (id, actor_kind, actor_id, action, target, details_json) VALUES (?, 'device', ?, ?, ?, json_object('lastSeen', ?))`,
 			ids.New(), q.ID, action, q.ID, q.LastSeen)
-		// Notification targets (phase 10) will carry title and body.
+		if action == "device.silent" {
+			a.notify.Notify(notify.Message{Event: "device.quiet", Title: title, Body: body, URL: "/devices"})
+		}
 		a.hub.Event(action, map[string]any{"id": q.ID, "name": q.Name, "lastSeenAt": q.LastSeen, "title": title, "body": body})
 	}
 	for _, q := range silent {
@@ -301,7 +334,10 @@ func ago(at string) string {
 }
 
 // Close releases resources.
-func (a *App) Close() error { return a.DB.Close() }
+func (a *App) Close() error {
+	a.notify.Wait()
+	return a.DB.Close()
+}
 
 func isHTTPS(u string) bool {
 	p, err := url.Parse(u)

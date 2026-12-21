@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 )
@@ -62,18 +61,18 @@ type Subscription struct {
 // ErrInvalid means the subscription can't be used.
 var ErrInvalid = errors.New("push endpoint must be an https URL")
 
-func (s *Service) Subscribe(ctx context.Context, guardianID string, sub Subscription) error {
+func (s *Service) Subscribe(ctx context.Context, userID string, sub Subscription) error {
 	if !strings.HasPrefix(sub.Endpoint, "https://") || sub.Keys.P256dh == "" || sub.Keys.Auth == "" {
 		return ErrInvalid
 	}
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO push_subscription (endpoint, user_id, p256dh, auth) VALUES (?, ?, ?, ?)
 		ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
-		sub.Endpoint, guardianID, sub.Keys.P256dh, sub.Keys.Auth)
+		sub.Endpoint, userID, sub.Keys.P256dh, sub.Keys.Auth)
 	return err
 }
 
-func (s *Service) Unsubscribe(ctx context.Context, guardianID, endpoint string) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM push_subscription WHERE endpoint = ? AND user_id = ?`, endpoint, guardianID)
+func (s *Service) Unsubscribe(ctx context.Context, userID, endpoint string) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM push_subscription WHERE endpoint = ? AND user_id = ?`, endpoint, userID)
 	return err
 }
 
@@ -87,53 +86,33 @@ type Message struct {
 	Urgent bool `json:"urgent,omitempty"`
 }
 
-// SendToRoles notifies every enabled guardian with one of roles. Gone subscriptions are removed.
-func (s *Service) SendToRoles(ctx context.Context, msg Message, roles ...string) {
-	s.SendAboutChild(ctx, "", msg, roles...)
-}
-
-// SendAboutChild is SendToRoles limited, when childID is set, to admins and guardians linked to the child.
-func (s *Service) SendAboutChild(ctx context.Context, childID string, msg Message, roles ...string) {
-	ph := strings.TrimSuffix(strings.Repeat("?,", len(roles)), ",")
-	args := make([]any, 0, len(roles)+2)
-	for _, r := range roles {
-		args = append(args, r)
-	}
-	args = append(args, childID, childID)
-	rows, err := s.DB.QueryContext(ctx, `SELECT p.endpoint, p.p256dh, p.auth FROM push_subscription p
-		JOIN guardian g ON g.id = p.guardian_id WHERE g.disabled = 0 AND g.role IN (`+ph+`)
-		AND (? = '' OR g.role = 'admin' OR EXISTS (SELECT 1 FROM guardian_child gc WHERE gc.guardian_id = g.id AND gc.child_id = ?))`, args...)
-	if err != nil {
-		slog.Warn("push: list subscriptions", "err", err)
-		return
-	}
-	var subs []webpush.Subscription
-	for rows.Next() {
-		var w webpush.Subscription
-		if rows.Scan(&w.Endpoint, &w.Keys.P256dh, &w.Keys.Auth) == nil {
-			subs = append(subs, w)
-		}
-	}
-	rows.Close()
+// Send notifies the browsers of the given users. Gone subscriptions are removed.
+func (s *Service) Send(ctx context.Context, userIDs []string, msg Message) {
 	body, _ := json.Marshal(msg)
-	for i := range subs {
-		tctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		res, err := webpush.SendNotificationWithContext(tctx, body, &subs[i], &webpush.Options{
-			HTTPClient: s.Client, Subscriber: s.subscriber, TTL: 1800, Urgency: webpush.UrgencyHigh,
-			VAPIDPublicKey: s.PublicKey, VAPIDPrivateKey: s.privateKey,
-		})
-		if err == nil {
-			res.Body.Close()
-		}
-		cancel()
+	for _, uid := range userIDs {
+		rows, err := s.DB.QueryContext(ctx, `SELECT endpoint, p256dh, auth FROM push_subscription WHERE user_id = ?`, uid)
 		if err != nil {
-			slog.Warn("push: send", "err", err)
-			continue
+			slog.Warn("push: list subscriptions", "err", err)
+			return
 		}
-		if res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone {
-			_, _ = s.DB.ExecContext(ctx, `DELETE FROM push_subscription WHERE endpoint = ?`, subs[i].Endpoint)
-		} else if res.StatusCode >= 300 {
-			slog.Warn("push: rejected", "status", res.StatusCode)
+		var subs []webpush.Subscription
+		for rows.Next() {
+			var w webpush.Subscription
+			if rows.Scan(&w.Endpoint, &w.Keys.P256dh, &w.Keys.Auth) == nil {
+				subs = append(subs, w)
+			}
+		}
+		rows.Close()
+		for i := range subs {
+			status, err := s.SendRaw(ctx, subs[i].Endpoint, subs[i].Keys.P256dh, subs[i].Keys.Auth, body, 1800)
+			switch {
+			case err != nil:
+				slog.Warn("push: send", "err", err)
+			case status == http.StatusNotFound || status == http.StatusGone:
+				_, _ = s.DB.ExecContext(ctx, `DELETE FROM push_subscription WHERE endpoint = ?`, subs[i].Endpoint)
+			case status >= 300:
+				slog.Warn("push: rejected", "status", status)
+			}
 		}
 	}
 }

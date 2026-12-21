@@ -18,7 +18,7 @@ export default defineConfig({
         icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
       workbox: {
-        navigateFallbackDenylist: [/^\/api\//, /^\/app$/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/app(\/|$)/],
         importScripts: ['/push-sw.js'],
         runtimeCaching: [],
       },

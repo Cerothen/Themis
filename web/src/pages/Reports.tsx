@@ -1,0 +1,192 @@
+import { Button, Card, Group, Select, Stack, Text, TextInput } from '@mantine/core';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api, unwrap } from '../api/client';
+import { useOptions } from '../entities/rest';
+import { KtDataTable } from '../kit/KtDataTable';
+import { KtFieldset } from '../kit/KtFieldset';
+import { useFormat } from '../lib/format';
+
+const day = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Child and date range pickers shared by the history reports (default: last 7 days). */
+function Ranged({ children }: { children: (q: { childId: string; from: string; to: string }) => ReactNode }) {
+  const { t } = useTranslation();
+  const kids = useOptions('/children');
+  const [childId, setChild] = useState<string | null>(null);
+  const [from, setFrom] = useState(() => day(new Date(Date.now() - 6 * 86400_000)));
+  const [to, setTo] = useState(() => day(new Date()));
+  const child = childId ?? kids[0]?.value;
+  return (
+    <Stack>
+      <Group align="flex-end">
+        <Select label={t('rep.child')} data={kids} value={child ?? null} onChange={setChild} allowDeselect={false} />
+        <TextInput type="date" label={t('n.from')} value={from} onChange={(e) => setFrom(e.currentTarget.value)} />
+        <TextInput type="date" label={t('n.to')} value={to} onChange={(e) => setTo(e.currentTarget.value)} />
+      </Group>
+      {child ? children({ childId: child, from, to }) : <Text c="dimmed">{t('common.empty')}</Text>}
+    </Stack>
+  );
+}
+
+type Query = { childId: string; from: string; to: string };
+
+function Block({ title, children }: { title: string; children: ReactNode }) {
+  return <KtFieldset legend={title}><Card withBorder>{children}</Card></KtFieldset>;
+}
+
+function Usage({ query }: { query: Query }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const q = useQuery({ queryKey: ['report-usage', query], queryFn: () => unwrap(api.GET('/api/v1/reports/usage', { params: { query } })) });
+  const ledger = Object.entries(q.data?.ledger ?? {});
+  return (
+    <>
+      <Block title={t('rep.byDay')}>
+        <KtDataTable csvName="usage-by-day" loading={q.isLoading} rows={q.data?.days ?? []} id={(r) => r.day} columns={[
+          { key: 'day', title: t('rep.day'), card: 'title', value: (r) => r.day },
+          { key: 'seconds', title: t('rep.screenTime'), card: 'kv', value: (r) => r.seconds, render: (r) => fmt.duration(r.seconds) },
+        ]} />
+      </Block>
+      <Block title={t('rep.byApp')}>
+        <KtDataTable csvName="usage-by-app" loading={q.isLoading} rows={q.data?.apps ?? []} id={(r) => r.package} columns={[
+          { key: 'package', title: t('rep.app'), card: 'title', filter: 'text', value: (r) => r.package },
+          { key: 'seconds', title: t('rep.screenTime'), card: 'kv', value: (r) => r.seconds, render: (r) => fmt.duration(r.seconds) },
+        ]} />
+      </Block>
+      {ledger.length > 0 && (
+        <Block title={t('rep.time')}>
+          {ledger.map(([k, v]) => <Group key={k} gap="xs"><Text size="sm" c="dimmed" w={140}>{t(`rep.kind.${k}`)}</Text><Text size="sm">{fmt.duration(v)}</Text></Group>)}
+        </Block>
+      )}
+    </>
+  );
+}
+
+function Activity({ query }: { query: Query }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const q = useQuery({ queryKey: ['report-activity', query], queryFn: () => unwrap(api.GET('/api/v1/reports/activity', { params: { query } })) });
+  return (
+    <>
+      <Block title={t('rep.websites')}>
+        <KtDataTable csvName="domains" loading={q.isLoading} rows={q.data?.domains ?? []} id={(r) => r.domain} columns={[
+          { key: 'domain', title: t('rep.domain'), card: 'title', filter: 'text', value: (r) => r.domain },
+          { key: 'queries', title: t('rep.lookups'), card: 'kv', value: (r) => r.queries },
+          { key: 'blocked', title: t('rep.blocked'), card: 'kv', value: (r) => r.blocked },
+        ]} />
+      </Block>
+      <Block title={t('rep.pages')}>
+        <KtDataTable csvName="pages" loading={q.isLoading} rows={q.data?.visits ?? []} id={(r) => r.at + r.url} columns={[
+          { key: 'at', title: t('f.when'), card: 'kv', value: (r) => r.at, render: (r) => fmt.dateTime(r.at) },
+          { key: 'url', title: t('rep.page'), card: 'title', filter: 'text', value: (r) => r.url, render: (r) => <Text size="sm" style={{ wordBreak: 'break-all' }}>{r.url}</Text> },
+        ]} />
+      </Block>
+      <Block title={t('rep.calls')}>
+        <KtDataTable csvName="calls" loading={q.isLoading} rows={q.data?.calls ?? []} id={(r) => r.startedAt + r.number} columns={[
+          { key: 'startedAt', title: t('f.when'), card: 'kv', value: (r) => r.startedAt, render: (r) => fmt.dateTime(r.startedAt) },
+          { key: 'number', title: t('rep.number'), card: 'title', filter: 'text', value: (r) => r.number },
+          { key: 'direction', title: t('rep.direction'), card: 'badge', value: (r) => t(`rep.dir.${r.direction}`) },
+          { key: 'seconds', title: t('rep.length'), card: 'kv', value: (r) => r.seconds, render: (r) => fmt.duration(r.seconds) },
+        ]} />
+      </Block>
+    </>
+  );
+}
+
+function Learning({ query }: { query: Query }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const q = useQuery({ queryKey: ['report-learning', query], queryFn: () => unwrap(api.GET('/api/v1/reports/learning', { params: { query } })) });
+  const counts = <T extends { correct: number; wrong: number; skipped: number }>() => [
+    { key: 'correct', title: t('rep.correct'), card: 'kv' as const, value: (r: T) => r.correct },
+    { key: 'wrong', title: t('rep.wrong'), card: 'kv' as const, value: (r: T) => r.wrong },
+    { key: 'skipped', title: t('rep.skipped'), card: 'kv' as const, value: (r: T) => r.skipped },
+  ];
+  return (
+    <>
+      <Block title={t('rep.byDay')}>
+        <KtDataTable csvName="learning-by-day" loading={q.isLoading} rows={q.data?.days ?? []} id={(r) => r.day} columns={[
+          { key: 'day', title: t('rep.day'), card: 'title', value: (r) => r.day },
+          ...counts(),
+          { key: 'creditedSeconds', title: t('rep.earned'), card: 'kv', value: (r) => r.creditedSeconds, render: (r) => fmt.duration(r.creditedSeconds) },
+        ]} />
+      </Block>
+      <Block title={t('rep.byType')}>
+        <KtDataTable csvName="learning-by-type" loading={q.isLoading} rows={q.data?.types ?? []} id={(r) => r.type} columns={[
+          { key: 'type', title: t('rep.type'), card: 'title', filter: 'text', value: (r) => r.type },
+          ...counts(),
+        ]} />
+      </Block>
+    </>
+  );
+}
+
+export const UsageReport = () => <Ranged>{(q) => <Usage query={q} />}</Ranged>;
+export const ActivityReport = () => <Ranged>{(q) => <Activity query={q} />}</Ranged>;
+export const LearningReport = () => <Ranged>{(q) => <Learning query={q} />}</Ranged>;
+
+/** Reports > Policy: what would apply to a child on a device at a given time. */
+export function PolicyReport() {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const kids = useOptions('/children');
+  const devices = useOptions('/devices');
+  const [f, setF] = useState({ deviceId: '', childId: '', at: '', app: '', domain: '', number: '', ssid: '' });
+  const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const run = useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/preview', { body: {
+      deviceId: f.deviceId, childId: f.childId || undefined, at: f.at ? new Date(f.at).toISOString() : undefined,
+      app: f.app || undefined, domain: f.domain || undefined, number: f.number || undefined, ssid: f.ssid || undefined,
+    } })),
+  });
+  const r = run.data;
+  const settings = Object.entries(r?.effective.settings ?? {}).map(([id, v]) => ({ id, value: JSON.stringify(v.value), from: v.source.policyName }));
+  return (
+    <Stack>
+      <Group align="flex-end">
+        <Select label={t('rep.device')} data={devices} value={f.deviceId || null} onChange={(v) => set('deviceId')(v ?? '')} />
+        <Select label={t('rep.child')} data={kids} value={f.childId || null} onChange={(v) => set('childId')(v ?? '')} clearable />
+        <TextInput type="datetime-local" label={t('rep.at')} value={f.at} onChange={(e) => set('at')(e.currentTarget.value)} />
+      </Group>
+      <Group align="flex-end">
+        <TextInput label={t('rep.app')} value={f.app} onChange={(e) => set('app')(e.currentTarget.value)} />
+        <TextInput label={t('rep.domain')} value={f.domain} onChange={(e) => set('domain')(e.currentTarget.value)} />
+        <TextInput label={t('rep.number')} value={f.number} onChange={(e) => set('number')(e.currentTarget.value)} />
+        <TextInput label={t('rep.network')} value={f.ssid} onChange={(e) => set('ssid')(e.currentTarget.value)} />
+        <Button disabled={!f.deviceId} loading={run.isPending} onClick={() => run.mutate()}>{t('rep.check')}</Button>
+      </Group>
+      {run.isError && <Text c="red">{(run.error as Error).message}</Text>}
+      {r && (
+        <>
+          <Block title={t('rep.window')}>
+            {r.window ? (
+              <Text size="sm">{t(`rep.mode.${r.window.mode}`)} · {fmt.dateTime(r.window.start)} – {fmt.dateTime(r.window.end)}{r.window.limitMinutes ? ` · ${t('rep.limit', { n: r.window.limitMinutes })}` : ''}{r.window.source ? ` · ${r.window.source.policyName}` : ''}</Text>
+            ) : <Text size="sm" c="dimmed">{t('rep.noWindow')}</Text>}
+          </Block>
+          {Object.keys(r.tests ?? {}).length > 0 && (
+            <Block title={t('rep.tests')}>
+              {Object.entries(r.tests ?? {}).map(([k, m]) => (
+                <Text key={k} size="sm">{t(`rep.test.${k}`)}: {m.allowed ? t('rep.allowed') : t('rep.blockedResult')} · {m.reason}</Text>
+              ))}
+            </Block>
+          )}
+          <Block title={t('rep.settings')}>
+            <KtDataTable rows={settings} id={(x) => x.id} columns={[
+              { key: 'id', title: t('rep.setting'), card: 'title', filter: 'text', value: (x) => x.id },
+              { key: 'value', title: t('rep.value'), card: 'kv', value: (x) => x.value },
+              { key: 'from', title: t('rep.source'), card: 'badge', filter: 'select', value: (x) => x.from },
+            ]} />
+          </Block>
+          <Block title={t('rep.notApplied')}>
+            <KtDataTable rows={r.notApplied ?? []} id={(x) => x.what + x.feature + x.reason} columns={[
+              { key: 'what', title: t('rep.setting'), card: 'title', value: (x) => x.what },
+              { key: 'reason', title: t('rep.reason'), card: 'kv', value: (x) => t(`rep.why.${x.reason}`) },
+            ]} />
+          </Block>
+        </>
+      )}
+    </Stack>
+  );
+}

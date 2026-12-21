@@ -6,13 +6,14 @@ import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { useMe } from '../api/hooks';
 import { LANGUAGES, setLanguage } from '../i18n';
+import { NotificationSettings } from '../pages/Notifications';
 import { PasswordForm, SessionsTab, TokensTab } from './SecurityTabs';
 
 import { THEMES } from './themes';
 
 type Prefs = Schemas['Preferences'];
 
-/** The signed-in person's own settings. Notification targets, Web Push, sessions and tokens arrive in phase 9. */
+/** The signed-in person's own settings.  */
 export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const me = useMe().data;
@@ -59,7 +60,7 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
           </Stack>
         </Tabs.Panel>
         <Tabs.Panel value="notifications">
-          <Text size="sm" c="dimmed">{t('personal.notificationsLater')}</Text>
+          <NotificationSettings />
         </Tabs.Panel>
         <Tabs.Panel value="sessions">
           <Stack>

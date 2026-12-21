@@ -38,6 +38,13 @@ type Config struct {
 	Metrics        Metrics  `koanf:"metrics"`
 	Alerts         Alerts   `koanf:"alerts"`
 	Wake           Wake     `koanf:"wake"`
+	Storage        Storage  `koanf:"storage"`
+}
+
+// Storage limits the space collected files may take.
+type Storage struct {
+	// MaxGB caps screenshots and file transfers together; the oldest go first. 0 is no limit.
+	MaxGB int `koanf:"maxGB"`
 }
 
 // Wake lets the server wake sleeping tablets between check-ins. Check-ins stay the fallback.
@@ -172,6 +179,7 @@ func Defaults() Config {
 		Metrics:  Metrics{Address: ":9090"},
 		Alerts:   Alerts{SilentMinutes: 60},
 		Wake:     Wake{UnifiedPush: true},
+		Storage:  Storage{MaxGB: 20},
 	}
 }
 

@@ -20,6 +20,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/ids"
+	"github.com/Cerothen/themis/server/internal/notify"
 	"github.com/Cerothen/themis/server/internal/policy"
 )
 
@@ -333,6 +334,9 @@ func registerLinks(api huma.API, d *Deps) {
 				return nil, crud.Err(err)
 			}
 			d.Audit(ctx, "child.temp_window", "child/"+in.ID, t)
+			var child string
+			_ = d.DB.QueryRowContext(ctx, `SELECT name FROM child WHERE id = ?`, in.ID).Scan(&child)
+			d.Tell(notify.Message{Event: "window.started", ChildID: in.ID, Urgency: "low", Title: "Temporary window for " + child, Body: "A temporary window has started.", URL: "/children"})
 			d.Changed(ctx, "child", in.ID)
 			return &struct{ Body TempWindow }{t}, nil
 		})

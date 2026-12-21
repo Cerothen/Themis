@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload what happened on the device */
+        post: operations["device-events"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/server-identity": {
         parameters: {
             query?: never;
@@ -134,6 +151,58 @@ export interface paths {
         put?: never;
         /** Without nonce: get a challenge. With nonce + signature: get a bearer token. 403 revoked = let go; 409 = waiting for a parent to approve reconnecting */
         post: operations["device-session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Uploaded agent packages */
+        get: operations["list-agents"];
+        put?: never;
+        /** Upload an agent package */
+        post: operations["upload-agent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a package */
+        delete: operations["delete-agent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Make a package the one /app serves */
+        put: operations["set-default-agent"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -259,6 +328,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backup schedule and recent runs */
+        get: operations["get-backups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Back up now */
+        post: operations["run-backup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the backup schedule */
+        put: operations["update-backup-settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a backup file */
+        get: operations["download-backup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ca": {
         parameters: {
             query?: never;
@@ -376,6 +513,40 @@ export interface paths {
         get?: never;
         /** Set how a child signs in on shared devices */
         put: operations["set-child-credential"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/children/{id}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete everything collected about a child (the child and settings stay) */
+        delete: operations["delete-child-data"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/children/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything collected about a child, as a ZIP of JSON files */
+        get: operations["export-child"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1018,6 +1189,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Server health: storage, devices, backups */
+        get: operations["get-health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/holidays": {
         parameters: {
             query?: never;
@@ -1225,6 +1413,111 @@ export interface paths {
         post?: never;
         /** Revoke a personal access token */
         delete: operations["revoke-my-token"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The key browsers subscribe with */
+        get: operations["get-push-key"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/push/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send this browser push notifications */
+        post: operations["add-push-subscription"];
+        /** Stop push notifications to a browser */
+        delete: operations["remove-push-subscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Services and events for notification targets */
+        get: operations["get-notify-services"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your targets, and the household ones if you may manage them */
+        get: operations["list-notify-targets"];
+        put?: never;
+        /** Add a notification target */
+        post: operations["create-notify-target"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/targets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a notification target */
+        put: operations["update-notify-target"];
+        post?: never;
+        /** Remove a notification target */
+        delete: operations["delete-notify-target"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/targets/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a test message */
+        post: operations["test-notify-target"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1460,6 +1753,57 @@ export interface paths {
         put?: never;
         /** Approve (recreate the device with only its OS default policy) or reject (revoke its certificate) */
         post: operations["decide-reconnect-request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A child's domains, web pages and calls */
+        get: operations["report-activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/learning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A child's questions by day and type */
+        get: operations["report-learning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A child's screen time by day and app */
+        get: operations["report-usage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1813,6 +2157,44 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActivityReport: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ActivityReport.json
+             */
+            readonly $schema?: string;
+            calls: components["schemas"]["Call"][] | null;
+            domains: components["schemas"]["DomainCount"][] | null;
+            visits: components["schemas"]["Visit"][] | null;
+        };
+        AgentsPackage: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/AgentsPackage.json
+             */
+            readonly $schema?: string;
+            createdAt: string;
+            id: string;
+            isDefault: boolean;
+            /** Format: int64 */
+            minSdk?: number;
+            name: string;
+            os: string;
+            packageName?: string;
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+            version: string;
+            /** Format: int64 */
+            versionCode?: number;
+        };
+        AppSeconds: {
+            package: string;
+            /** Format: int64 */
+            seconds: number;
+        };
         ArcadeItem: {
             gameGroupId?: string;
             gameId?: string;
@@ -1865,6 +2247,48 @@ export interface components {
             lastSeenAt: string;
             provider: string;
             userAgent: string;
+        };
+        BackupRun: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/BackupRun.json
+             */
+            readonly $schema?: string;
+            error?: string;
+            file?: string;
+            finishedAt?: string;
+            id: string;
+            ok: boolean;
+            scheduled: boolean;
+            /** Format: int64 */
+            size: number;
+            startedAt: string;
+        };
+        BackupSettings: {
+            enabled: boolean;
+            /** @enum {string} */
+            frequency: "daily" | "weekly";
+            /** @description Also back up screenshots and file transfers */
+            includeMedia: boolean;
+            /**
+             * Format: int64
+             * @description Files kept; 0 keeps all
+             */
+            keep: number;
+        };
+        Backups: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Backups.json
+             */
+            readonly $schema?: string;
+            hasPassphrase: boolean;
+            /** @description No good backup within twice the interval */
+            overdue: boolean;
+            runs: components["schemas"]["BackupRun"][] | null;
+            settings: components["schemas"]["BackupSettings"];
         };
         BulkError: {
             id: string;
@@ -1922,6 +2346,14 @@ export interface components {
             name: string;
             os: string;
             status: string;
+        };
+        Call: {
+            direction: string;
+            emergency: boolean;
+            number: string;
+            /** Format: int64 */
+            seconds: number;
+            startedAt: string;
         };
         CapabilitiesAndroid: {
             mechanisms: components["schemas"]["CapabilitiesMechanism"][] | null;
@@ -2140,6 +2572,11 @@ export interface components {
             /** @description PIN, password, symbol id or pattern dots (e.g. 1-5-9-6) */
             secret?: string;
         };
+        DaySeconds: {
+            day: string;
+            /** Format: int64 */
+            seconds: number;
+        };
         DeleteResult: {
             /**
              * Format: uri
@@ -2179,6 +2616,15 @@ export interface components {
             readonly updatedAt?: string;
             readonly updatedBy?: string;
             readonly usedBy?: components["schemas"]["UsedBy"];
+        };
+        "Device-eventsRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-eventsRequest.json
+             */
+            readonly $schema?: string;
+            events: components["schemas"]["Event"][] | null;
         };
         DeviceStatus: {
             /**
@@ -2285,6 +2731,13 @@ export interface components {
             lon: number;
             /** @description gps, network, fused or passive */
             provider?: string;
+        };
+        DomainCount: {
+            /** Format: int64 */
+            blocked: number;
+            domain: string;
+            /** Format: int64 */
+            queries: number;
         };
         DomainEntry: {
             domain: string;
@@ -2405,6 +2858,80 @@ export interface components {
             kind: string;
             name: string;
         };
+        Event: {
+            /** Format: int64 */
+            answerMs?: number;
+            app?: string;
+            arcade?: boolean;
+            /**
+             * Format: date-time
+             * @description Default: now
+             */
+            at?: string;
+            /** Format: int64 */
+            blocked?: number;
+            browser?: string;
+            /** @description Required except for call */
+            childId?: string;
+            choreId?: string;
+            /** Format: int64 */
+            creditedSeconds?: number;
+            /**
+             * Format: date
+             * @description usage, dns, chore_done: the device's local day
+             */
+            day?: string;
+            /** @enum {string} */
+            direction?: "" | "incoming" | "outgoing" | "missed" | "rejected" | "blocked";
+            domain?: string;
+            /** Format: int64 */
+            durationS?: number;
+            emergency?: boolean;
+            expected?: string;
+            gameId?: string;
+            given?: string;
+            grade?: string;
+            label?: string;
+            /** Format: int64 */
+            minutes?: number;
+            number?: string;
+            /** @enum {string} */
+            outcome?: "" | "correct" | "wrong" | "skipped";
+            package?: string;
+            prompt?: string;
+            /** Format: int64 */
+            queries?: number;
+            /** @description attempt: question type */
+            question?: string;
+            reason?: string;
+            /**
+             * Format: int64
+             * @description usage: total for the day; overuse: seconds over
+             */
+            seconds?: number;
+            /** Format: int64 */
+            seed?: number;
+            /**
+             * Format: int64
+             * @description web, call, attempt: the device's own id, so re-uploads are ignored
+             */
+            seq?: number;
+            /** @enum {string} */
+            type: "usage" | "dns" | "web" | "call" | "attempt" | "time_request" | "chore_done" | "app_request" | "overuse";
+            url?: string;
+        };
+        EventsResult: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/EventsResult.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            accepted: number;
+            /** Format: int64 */
+            rejected: number;
+        };
         FirstRunInBody: {
             /**
              * Format: uri
@@ -2524,6 +3051,35 @@ export interface components {
             /** @description From GET /hardware/features */
             featureId: string;
         };
+        Health: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Health.json
+             */
+            readonly $schema?: string;
+            backupOverdue: boolean;
+            /** Format: int64 */
+            children: number;
+            /** Format: int64 */
+            dataBytes: number;
+            /** Format: int64 */
+            databaseBytes: number;
+            /** Format: int64 */
+            devices: number;
+            /** Format: int64 */
+            devicesOnline: number;
+            lastBackupAt?: string;
+            /**
+             * Format: int64
+             * @description Storage cap for screenshots and transfers; 0 none
+             */
+            maxBytes: number;
+            /** Format: int64 */
+            mediaBytes: number;
+            startedAt: string;
+            version: string;
+        };
         Holiday: {
             /**
              * Format: uri
@@ -2572,6 +3128,36 @@ export interface components {
             preset?: unknown;
             /** @description Base64 DER: server identity, CA, cross-signed CA during a rotation */
             serverChain: string[] | null;
+        };
+        LearningDay: {
+            /** Format: int64 */
+            correct: number;
+            /** Format: int64 */
+            creditedSeconds: number;
+            day: string;
+            /** Format: int64 */
+            skipped: number;
+            /** Format: int64 */
+            wrong: number;
+        };
+        LearningReport: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/LearningReport.json
+             */
+            readonly $schema?: string;
+            days: components["schemas"]["LearningDay"][] | null;
+            types: components["schemas"]["LearningType"][] | null;
+        };
+        LearningType: {
+            /** Format: int64 */
+            correct: number;
+            /** Format: int64 */
+            skipped: number;
+            type: string;
+            /** Format: int64 */
+            wrong: number;
         };
         LockInfo: {
             /**
@@ -2692,6 +3278,64 @@ export interface components {
             name: string;
             password: string;
             username: string;
+        };
+        NotifyCatalogue: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/NotifyCatalogue.json
+             */
+            readonly $schema?: string;
+            events: components["schemas"]["PolicyspecEvent"][] | null;
+            services: components["schemas"]["PolicyspecService"][] | null;
+        };
+        NotifyTarget: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/NotifyTarget.json
+             */
+            readonly $schema?: string;
+            /** @description Service fields; secrets left out of an update keep their value */
+            config: {
+                [key: string]: string;
+            };
+            enabled: boolean;
+            events: string[] | null;
+            /** @description Shared by the household (needs notify.global); set on create only */
+            global?: boolean;
+            id: string;
+            lastError?: string;
+            lastOkAt?: string;
+            /** @enum {string} */
+            minUrgency: "low" | "normal" | "high";
+            name: string;
+            quietEnd?: string;
+            quietStart?: string;
+            secretsSet: string[] | null;
+            service: string;
+        };
+        NotifyTargetBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/NotifyTargetBody.json
+             */
+            readonly $schema?: string;
+            /** @description Service fields; secrets left out of an update keep their value */
+            config: {
+                [key: string]: string;
+            };
+            enabled: boolean;
+            events: string[] | null;
+            /** @description Shared by the household (needs notify.global); set on create only */
+            global?: boolean;
+            /** @enum {string} */
+            minUrgency: "low" | "normal" | "high";
+            name: string;
+            quietEnd?: string;
+            quietStart?: string;
+            service: string;
         };
         OverridePIN: {
             /**
@@ -3027,6 +3671,11 @@ export interface components {
             source: components["schemas"]["PolicySource"];
             ssid: string;
         };
+        PolicyspecEvent: {
+            always?: boolean;
+            id: string;
+            name: string;
+        };
         PolicyspecHardwareFeature: {
             feature: string;
             id: string;
@@ -3041,6 +3690,19 @@ export interface components {
             group: string;
             id: string;
             name: string;
+        };
+        PolicyspecService: {
+            fields: components["schemas"]["PolicyspecServiceField"][] | null;
+            id: string;
+            library: string;
+            name: string;
+        };
+        PolicyspecServiceField: {
+            id: string;
+            kind?: string;
+            name: string;
+            optional?: boolean;
+            secret?: boolean;
         };
         PolicyspecSetting: {
             default: unknown;
@@ -3134,6 +3796,26 @@ export interface components {
             domain?: string;
             number?: string;
             ssid?: string;
+        };
+        PushKey: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/PushKey.json
+             */
+            readonly $schema?: string;
+            publicKey: string;
+        };
+        PushSubscription: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/PushSubscription.json
+             */
+            readonly $schema?: string;
+            /** Format: uri */
+            endpoint: string;
+            keys: components["schemas"]["SubscriptionKeysStruct"];
         };
         PwInBody: {
             /**
@@ -3302,6 +3984,10 @@ export interface components {
             readonly updatedBy?: string;
             readonly usedBy?: components["schemas"]["UsedBy"];
         };
+        SubscriptionKeysStruct: {
+            auth: string;
+            p256dh: string;
+        };
         TempWindow: {
             /**
              * Format: uri
@@ -3331,6 +4017,40 @@ export interface components {
             lastUsedAt?: string;
             name: string;
             permissions: string[] | null;
+        };
+        "Update-backup-settingsRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Update-backup-settingsRequest.json
+             */
+            readonly $schema?: string;
+            enabled: boolean;
+            /** @enum {string} */
+            frequency: "daily" | "weekly";
+            /** @description Also back up screenshots and file transfers */
+            includeMedia: boolean;
+            /**
+             * Format: int64
+             * @description Files kept; 0 keeps all
+             */
+            keep: number;
+            /** @description Left out keeps it; empty removes encryption */
+            passphrase?: string;
+        };
+        UsageReport: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/UsageReport.json
+             */
+            readonly $schema?: string;
+            apps: components["schemas"]["AppSeconds"][] | null;
+            days: components["schemas"]["DaySeconds"][] | null;
+            /** @description Seconds by ledger kind (earned, banked, granted, ...) */
+            ledger: {
+                [key: string]: number;
+            };
         };
         UsedBy: {
             /** Format: int64 */
@@ -3414,6 +4134,12 @@ export interface components {
             server: string;
             updateAgent: boolean;
             updateServer: boolean;
+        };
+        Visit: {
+            at: string;
+            browser: string;
+            host: string;
+            url: string;
         };
         WifiGroup: {
             /**
@@ -3670,6 +4396,39 @@ export interface operations {
             };
         };
     };
+    "device-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-eventsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventsResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "device-server-identity": {
         parameters: {
             query?: never;
@@ -3720,6 +4479,134 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Session"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentsPackage"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "upload-agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    name?: string;
+                    /** @enum {string} */
+                    os: "android" | "ios" | "windows" | "macos";
+                    /** @description Needed except for Android, where it is read from the APK */
+                    version?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentsPackage"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-default-agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -3938,6 +4825,124 @@ export interface operations {
             204: {
                 headers: {
                     Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backups"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "run-backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRun"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-backup-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Update-backup-settingsRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "download-backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -4328,6 +5333,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-child-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "export-child": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
             };
             /** @description Error */
             default: {
@@ -6835,6 +7902,35 @@ export interface operations {
             };
         };
     };
+    "get-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "list-holidays": {
         parameters: {
             query?: {
@@ -7441,6 +8537,279 @@ export interface operations {
         };
     };
     "revoke-my-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-push-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushKey"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "add-push-subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscription"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "remove-push-subscription": {
+        parameters: {
+            query: {
+                endpoint: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-notify-services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyCatalogue"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-notify-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyTarget"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-notify-target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyTargetBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyTarget"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-notify-target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyTargetBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyTarget"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-notify-target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "test-notify-target": {
         parameters: {
             query?: never;
             header?: never;
@@ -8380,6 +9749,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaRequest"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "report-activity": {
+        parameters: {
+            query: {
+                childId: string;
+                /** @description Default: six days before to */
+                from?: string;
+                /** @description Default: today */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityReport"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "report-learning": {
+        parameters: {
+            query: {
+                childId: string;
+                /** @description Default: six days before to */
+                from?: string;
+                /** @description Default: today */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningReport"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "report-usage": {
+        parameters: {
+            query: {
+                childId: string;
+                /** @description Default: six days before to */
+                from?: string;
+                /** @description Default: today */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReport"];
                 };
             };
             /** @description Error */

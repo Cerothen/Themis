@@ -16,6 +16,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/Cerothen/themis/server/internal/agents"
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/ca"
@@ -25,6 +26,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/hub"
 	"github.com/Cerothen/themis/server/internal/ids"
+	"github.com/Cerothen/themis/server/internal/notify"
 	"github.com/Cerothen/themis/server/internal/policyspec"
 	"github.com/Cerothen/themis/server/internal/seal"
 )
@@ -43,6 +45,8 @@ type Deps struct {
 	CA      *ca.Authority
 	Hub     *hub.Hub
 	Devices *devices.Service
+	Notify  *notify.Service
+	Agents  *agents.Store
 	Now     func() time.Time
 	env     *crud.Env
 }
@@ -58,6 +62,9 @@ func Register(api huma.API, d *Deps) {
 	registerLinks(api, d)
 	registerSystem(api, d)
 	registerDevices(api, d)
+	registerNotify(api, d)
+	registerOps(api, d)
+	registerReports(api, d)
 }
 
 // Audit writes an activity log row for the signed-in user.

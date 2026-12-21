@@ -42,7 +42,7 @@ func root() *cobra.Command {
 		SilenceErrors: true,
 	}
 	config.RegisterFlags(cmd.PersistentFlags())
-	cmd.AddCommand(serveCmd(), migrateCmd(), userCmd(), versionCmd(), openapiCmd(), backupCmd(), restoreCmd())
+	cmd.AddCommand(serveCmd(), migrateCmd(), userCmd(), versionCmd(), openapiCmd(), backupCmd(), restoreCmd(), demoCmd())
 	return cmd
 }
 
@@ -216,6 +216,7 @@ func restoreCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "restore <archive>",
 		Short: "Restore a backup archive into the data directory (stop the server first)",
+		Long:  "Restore a backup archive into the data directory (stop the server first). For an encrypted backup set THEMIS_BACKUP_PASSPHRASE.",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := load(cmd)
@@ -227,7 +228,11 @@ func restoreCmd() *cobra.Command {
 				return err
 			}
 			defer f.Close()
-			moved, err := backup.Restore(f, cfg.DataDir, force)
+			src, err := backup.Decrypt(f, os.Getenv("THEMIS_BACKUP_PASSPHRASE"))
+			if err != nil {
+				return err
+			}
+			moved, err := backup.Restore(src, cfg.DataDir, force)
 			if err != nil {
 				return err
 			}

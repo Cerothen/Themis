@@ -76,7 +76,9 @@ func Write(ctx context.Context, d *sql.DB, dataDir string, w io.Writer, media bo
 				return fs.SkipDir
 			}
 			return nil
-		case !media && rel == screenshotsDir:
+		case rel == Dir && e.IsDir():
+			return fs.SkipDir
+		case !media && (rel == screenshotsDir || rel == filepath.Join("media", "transfers")):
 			return fs.SkipDir
 		case e.IsDir():
 			return tw.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: filepath.ToSlash(rel) + "/", Mode: 0o700, ModTime: time.Now()})

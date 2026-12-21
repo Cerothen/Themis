@@ -120,3 +120,12 @@ Dashboard "Getting started" card shows while there are no children and no device
 First-run wizard is the sign-in form for the first admin plus this card; no separate multi-step wizard yet.
 Gates: tsc, lint, vitest (13), vite build.
 Next: phase 10 services (notify targets, Web Push, reports endpoints). Recommended Sonnet M.
+
+## Phase 10: notifications, agents, ops, reports
+Done (server): internal/notify (23 services, quiet hours, Web Push) + v1/notify.go; device POST /api/device/v1/events; internal/agents + public
+/app, /app/{os}; scheduled age-encrypted backups (backup.WriteFile/Prune/Decrypt, THEMIS_BACKUP_PASSPHRASE for restore); v1/ops.go (agents,
+backups, health, child export/delete); v1/reports.go (usage, activity, learning, weekly summary); storage.maxGB; `themis demo`; app/ops_test.go.
+Done (web): Settings > Notifications/Agents, Health + Backups cards, four Reports tabs, child data export/delete, retention shorten confirm.
+Not done: event senders for place.* and lockout/server_untrusted (phase 11); live sends never tried against a real service (webhook tested locally).
+Docs (README, guides, spec: storage.maxGB, backups passphrase, /app, demo) wait for phase 12.
+Next: phase 11 (geofence events, location history, domain-list refresh, file relay, app requests, lockout notifications). Recommended Sonnet M.

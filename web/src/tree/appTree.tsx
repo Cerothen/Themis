@@ -1,6 +1,9 @@
 import { IconChartBar, IconDevices, IconLayoutDashboard, IconPuzzle, IconSchool, IconSettings, IconShieldCheck, IconUsers } from '@tabler/icons-react';
 import { tk } from '../i18n';
 import * as E from '../entities';
+import { Agents } from '../pages/Agents';
+import { NotificationSettings } from '../pages/Notifications';
+import { ActivityReport, LearningReport, PolicyReport, UsageReport } from '../pages/Reports';
 import { AuditLog } from '../pages/AuditLog';
 import { Dashboard } from '../pages/Dashboard';
 import { ReconnectCard } from '../pages/ReconnectCard';
@@ -80,7 +83,8 @@ export const appTree: TreeGroup[] = [
         labelKey: tk('nav.reports'),
         icon: IconChartBar,
         perm: 'reports.view',
-        tabs: [tab('usage', tk('tabs.usage')), tab('activity', tk('tabs.activity')), tab('learning', tk('tabs.learningReport')), tab('policy', tk('tabs.policyReport'))],
+        tabs: [tab('usage', tk('tabs.usage'), undefined, UsageReport), tab('activity', tk('tabs.activity'), undefined, ActivityReport), tab('learning', tk('tabs.learningReport'), undefined, LearningReport),
+          tab('policy', tk('tabs.policyReport'), 'policies.view', PolicyReport)],
       },
       {
         id: 'settings',
@@ -89,8 +93,8 @@ export const appTree: TreeGroup[] = [
         tabs: [
           tab('server', tk('tabs.server'), 'settings.server', ServerSettings),
           tab('users', tk('tabs.users'), 'users.manage', UsersTab),
-          tab('notifications', tk('tabs.notifications')),
-          tab('agents', tk('tabs.agents'), 'agents.manage'),
+          tab('notifications', tk('tabs.notifications'), undefined, NotificationSettings),
+          tab('agents', tk('tabs.agents'), 'agents.manage', Agents),
           tab('audit', tk('tabs.audit'), 'audit.view', AuditLog),
         ],
       },

@@ -1,7 +1,11 @@
-import { Alert, Checkbox, Group, SegmentedControl, Select, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Alert, Button, Checkbox, Group, SegmentedControl, Select, SimpleGrid, Stack, Text } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { api, unwrap } from '../../api/client';
 import { usePermissions } from '../../api/hooks';
 import { tk } from '../../i18n';
+import { useConfirm } from '../../kit/KtConfirm';
 import { KtFieldset } from '../../kit/KtFieldset';
 import { useFormat } from '../../lib/format';
 import type { FormProps, Related } from '../define';
@@ -35,6 +39,28 @@ function PolicyLinks({ p, kind, os }: { p: FormProps; kind: 'child' | 'device'; 
     <KtFieldset legend={t(kind === 'child' ? tk('f.childPolicies') : tk('f.devicePolicies'))}>
       <Text size="xs" c="dimmed" mb="xs">{t(kind === 'child' ? tk('f.childPoliciesHint') : tk('f.devicePoliciesHint'))}</Text>
       <LinkRows ro={p.ro} field="policyId" kind="policy" options={opts} rows={ids.map((x) => ({ policyId: x }))} onChange={(r) => p.set('policyIds', r.map((x) => String(x.policyId)))} />
+    </KtFieldset>
+  );
+}
+
+/** Download or erase what has been collected about a child. */
+function ChildData({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const confirm = useConfirm();
+  const erase = useMutation({
+    mutationFn: () => unwrap(api.DELETE('/api/v1/children/{id}/data', { params: { path: { id } } })),
+    onSuccess: () => notifications.show({ message: t('ops.dataDeleted'), color: 'green' }),
+    onError: () => notifications.show({ message: t('errors.unknown'), color: 'red' }),
+  });
+  return (
+    <KtFieldset legend={t('ops.collected')}>
+      <Text size="xs" c="dimmed">{t('ops.collectedHint')}</Text>
+      <Group>
+        <Button variant="light" component="a" href={`/api/v1/children/${id}/export`}>{t('ops.exportData')}</Button>
+        <Button variant="light" color="red" loading={erase.isPending} onClick={async () => { if (await confirm({ title: t('ops.deleteData'), body: t('ops.deleteDataBody'), confirmLabel: t('ops.deleteData'), danger: true })) erase.mutate(); }}>
+          {t('ops.deleteData')}
+        </Button>
+      </Group>
     </KtFieldset>
   );
 }
@@ -74,6 +100,7 @@ export function ChildForm(p: FormProps) {
           onChange={(r) => p.set('arcade', r.map((x) => (String(x.ref).startsWith('gg:') ? { gameGroupId: String(x.ref).slice(3) } : { gameId: String(x.ref).slice(2) })))}
         />
       </KtFieldset>
+      {p.id && !p.ro && <ChildData id={p.id} />}
     </Stack>
   );
 }

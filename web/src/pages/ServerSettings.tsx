@@ -8,6 +8,7 @@ import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useFormat } from '../lib/format';
+import { BackupsCard, HealthCard } from './ServerOps';
 
 type Settings = Schemas['ServerSettings'];
 
@@ -45,9 +46,17 @@ function RetentionCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['retention'], queryFn: () => unwrap(api.GET('/api/v1/retention')) });
+  const confirm = useConfirm();
   const set = useMutation({
-    mutationFn: ({ kind, days }: { kind: string; days: number }) => unwrap(api.PUT('/api/v1/retention/{kind}', { params: { path: { kind } }, body: { days } })),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['retention'] }); notifications.show({ message: t('common.saved'), color: 'green' }); },
+    mutationFn: async ({ kind, days }: { kind: string; days: number }) => {
+      const put = (ok: boolean) => unwrap(api.PUT('/api/v1/retention/{kind}', { params: { path: { kind }, query: { confirm: ok } }, body: { days } }));
+      const r = await put(false);
+      if (!r.needsConfirm) return true;
+      if (!(await confirm({ title: t('f.shortenTitle'), body: t('f.shortenBody', { n: r.wouldDelete }), confirmLabel: t('common.delete'), danger: true }))) return false;
+      await put(true);
+      return true;
+    },
+    onSuccess: (done) => { void qc.invalidateQueries({ queryKey: ['retention'] }); if (done) notifications.show({ message: t('common.saved'), color: 'green' }); },
   });
   const [edit, setEdit] = useState<Record<string, number>>({});
   return (
@@ -108,7 +117,9 @@ export function ServerSettings() {
   const { t } = useTranslation();
   return (
     <Stack>
+      <KtFieldset legend={t('ops.health')}><HealthCard /></KtFieldset>
       <ServerCard />
+      <KtFieldset legend={t('ops.backups')}><BackupsCard /></KtFieldset>
       <KtFieldset legend={t('f.retention')}><RetentionCard /></KtFieldset>
       <KtFieldset legend={t('f.certAuthority')}><CaCard /></KtFieldset>
     </Stack>

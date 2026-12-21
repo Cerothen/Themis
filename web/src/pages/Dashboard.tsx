@@ -1,6 +1,8 @@
-import { Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { api, unwrap } from '../api/client';
 import { useCan } from '../api/hooks';
 import { KtColorDot } from '../kit/KtColorBadge';
 import { useFormat } from '../lib/format';
@@ -16,6 +18,7 @@ export function Dashboard() {
   const children = useList<Ent>('/children', undefined, can('children.view'));
   const devices = useList<Ent>('/devices', undefined, can('devices.view'));
   const policies = useList<Ent>('/policies', undefined, can('policies.view'));
+  const health = useQuery({ queryKey: ['health'], enabled: can('settings.server'), queryFn: () => unwrap(api.GET('/api/v1/health')) });
   const go = (page: string, tab?: string) => () => void (tab ? nav({ to: '/$page/$tab', params: { page, tab } }) : nav({ to: '/$page', params: { page } }));
   const tiles: [string, number | undefined, () => void, boolean][] = [
     [t('nav.children'), children.data?.length, go('children'), can('children.view')],
@@ -24,6 +27,7 @@ export function Dashboard() {
   ];
   return (
     <Stack>
+      {health.data?.backupOverdue && <Alert color="yellow">{t('ops.backupOverdue')}</Alert>}
       <SimpleGrid cols={{ base: 1, xs: 3 }}>
         {tiles.filter((x) => x[3]).map(([label, n, onClick]) => (
           <Card key={label} withBorder onClick={onClick} style={{ cursor: 'pointer' }}>

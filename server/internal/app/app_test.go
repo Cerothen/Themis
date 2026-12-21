@@ -77,6 +77,7 @@ func TestSmokeEveryEntityAndDeviceFlow(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.DataDir = t.TempDir()
 	cfg.PublicURL = "https://themis.example"
+	cfg.Security.AllowPrivateFetch = true // the test webhook is on localhost
 	a, err := Open(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -245,6 +246,8 @@ func TestSmokeEveryEntityAndDeviceFlow(t *testing.T) {
 	if strings.Contains(h.Get("X-Body"), "secret123") {
 		t.Fatal("preview leaked a wifi password")
 	}
+
+	opsAndReports(t, c, dc, srv.URL, child)
 
 	// Force delete needs the PIN; the device then has to ask to reconnect.
 	var pin obj
