@@ -1,5 +1,6 @@
-import { Alert, Checkbox, Group, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Alert, Checkbox, Group, SegmentedControl, Select, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
+import { usePermissions } from '../../api/hooks';
 import { tk } from '../../i18n';
 import { KtFieldset } from '../../kit/KtFieldset';
 import { useFormat } from '../../lib/format';
@@ -136,3 +137,50 @@ export function ChoreForm(p: FormProps) {
 }
 
 export { RowList };
+
+export function UserForm(p: FormProps) {
+  const { t } = useTranslation();
+  const b = useBind(p);
+  const groups = useOptions('/groups');
+  return (
+    <Stack>
+      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        <Text size="sm">{t('f.username')}: {String(p.d.username ?? '')}</Text>
+        {b.text('email', t('f.email'))}
+      </SimpleGrid>
+      {b.bool('isAdmin', t('f.isAdmin'))}
+      {b.bool('disabled', t('f.disabled'))}
+      <KtFieldset legend={t('f.permissionGroups')}>
+        <Text size="xs" c="dimmed">{t('f.permissionGroupsHint')}</Text>
+        <LinkRows ro={p.ro} field="groupId" kind="group" options={groups} rows={(p.d.groups as Row[] | null) ?? []} onChange={(r) => p.set('groups', r.map((x) => ({ groupId: x.groupId })))} />
+      </KtFieldset>
+    </Stack>
+  );
+}
+
+export function GroupForm(p: FormProps) {
+  const { t } = useTranslation();
+  const b = useBind(p);
+  const perms = usePermissions().data ?? [];
+  const children = useOptions('/children');
+  const rules = (p.d.rules as Row[] | null) ?? [];
+  return (
+    <Stack>
+      {b.text('idpClaim', t('f.idpClaim'))}
+      <KtFieldset legend={t('f.rules')}>
+        <Text size="xs" c="dimmed">{t('f.rulesHint')}</Text>
+        <RowList ro={p.ro} rows={rules} onChange={(r) => p.set('rules', r)} addLabel={t('f.addRule')} blank={() => ({ permission: perms[0]?.id ?? '', effect: 'allow' })}
+          render={(r, set) => (
+            <>
+              <Select label={t('f.permission')} searchable data={perms.map((x) => ({ value: x.id, label: x.name, group: x.group }))} value={String(r.permission ?? '')} onChange={(v) => v && set('permission', v)} disabled={p.ro} style={{ flex: 1 }} allowDeselect={false} />
+              <SegmentedControl size="xs" disabled={p.ro} value={String(r.effect)} onChange={(v) => set('effect', v)} data={[{ value: 'allow', label: t('f.allow') }, { value: 'deny', label: t('f.deny') }]} />
+            </>
+          )} />
+      </KtFieldset>
+      <KtFieldset legend={t('f.visibleChildren')}>
+        <Text size="xs" c="dimmed">{t('f.visibleChildrenHint')}</Text>
+        <LinkRows ro={p.ro} field="childId" options={children} rows={(p.d.children as Row[] | null) ?? []} onChange={(r) => p.set('children', r.map((x) => ({ childId: x.childId })))} />
+      </KtFieldset>
+    </Stack>
+  );
+}

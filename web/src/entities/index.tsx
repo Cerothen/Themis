@@ -2,7 +2,7 @@ import { tk } from '../i18n';
 import { KtColorBadge } from '../kit/KtColorBadge';
 import { defineEntity } from './define';
 import type { Ent } from './rest';
-import { ChildForm, ChoreForm, DeviceForm, childPolicyLinks, deviceAssignment, devicePolicyLinks } from './forms/people';
+import { ChildForm, ChoreForm, DeviceForm, GroupForm, UserForm, childPolicyLinks, deviceAssignment, devicePolicyLinks } from './forms/people';
 import { DomainForm, HardwareForm, HolidayForm, PhoneForm, PlaceForm, ScheduleForm, SoftwareForm, WifiForm } from './forms/groups';
 import { EarningForm, GameForm, GameGroupForm } from './forms/learning';
 import { PolicyForm } from './forms/policy';
@@ -103,3 +103,14 @@ export const earning = defineEntity({
   blank: () => ({ name: '', secondsPerCorrect: 60, maxMinutesPerWindow: 30, skips: 3, skipWindowMinutes: 60, minSeconds: 3, bankable: true, timeMultiplierPct: 100, arcadeToLearning: false, items: [] }), Form: EarningForm,
 });
 
+
+export const user = defineEntity({
+  kind: 'user', path: '/users', one: tk('e.user.one'), many: tk('e.user.many'), viewPerm: 'users.manage', editPerm: 'users.manage', noCreate: true,
+  columns: (t) => [{ key: 'username', title: t('f.username'), filter: 'text', card: 'kv', value: (r) => str(r.username) }, { key: 'isAdmin', title: t('f.isAdmin'), card: 'badge', value: (r) => (r.isAdmin ? t('f.isAdmin') : '') }, { key: 'lastLoginAt', title: t('f.lastLogin'), card: false, value: (r) => str(r.lastLoginAt) }],
+  blank: () => ({ name: '', groups: [] }), Form: UserForm, serverKeys: ['username', 'lastLoginAt'],
+});
+export const group = defineEntity({
+  kind: 'group', path: '/groups', one: tk('e.group.one'), many: tk('e.group.many'), viewPerm: 'users.manage', editPerm: 'users.manage',
+  columns: (t) => [{ key: 'rules', title: t('f.rules'), card: 'kv', value: count('rules') }],
+  blank: () => ({ name: '', idpClaim: '', rules: [], children: [] }), Form: GroupForm,
+});

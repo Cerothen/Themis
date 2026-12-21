@@ -1,18 +1,23 @@
 import { IconChartBar, IconDevices, IconLayoutDashboard, IconPuzzle, IconSchool, IconSettings, IconShieldCheck, IconUsers } from '@tabler/icons-react';
 import { tk } from '../i18n';
 import * as E from '../entities';
+import { AuditLog } from '../pages/AuditLog';
+import { Dashboard } from '../pages/Dashboard';
+import { ReconnectCard } from '../pages/ReconnectCard';
+import { ServerSettings } from '../pages/ServerSettings';
+import { UsersTab } from '../pages/UsersTab';
 import { Placeholder } from './Placeholder';
 import type { TreeGroup, TreeTab } from './types';
 
 const tab = (id: string, labelKey: string, perm?: string, render: TreeTab['render'] = Placeholder): TreeTab => ({ id, labelKey, perm, render });
-const osTab = (os: string) => tab(os, tk(`os.${os}`), undefined, () => <E.device.Tab query={{ os }} />);
+const osTab = (os: string) => tab(os, tk(`os.${os}`), undefined, () => <E.device.Tab query={{ os }} extra={<ReconnectCard os={os} />} />);
 
 /** Sidebar > Page > Tab. Entity pages replace the placeholders in phases 7 to 9. */
 export const appTree: TreeGroup[] = [
   {
     id: 'main',
     pages: [
-      { id: 'dashboard', labelKey: tk('nav.dashboard'), icon: IconLayoutDashboard, render: Placeholder },
+      { id: 'dashboard', labelKey: tk('nav.dashboard'), icon: IconLayoutDashboard, render: Dashboard },
       {
         id: 'children',
         labelKey: tk('nav.children'),
@@ -82,11 +87,11 @@ export const appTree: TreeGroup[] = [
         labelKey: tk('nav.settings'),
         icon: IconSettings,
         tabs: [
-          tab('server', tk('tabs.server'), 'settings.server'),
-          tab('users', tk('tabs.users'), 'users.manage'),
+          tab('server', tk('tabs.server'), 'settings.server', ServerSettings),
+          tab('users', tk('tabs.users'), 'users.manage', UsersTab),
           tab('notifications', tk('tabs.notifications')),
           tab('agents', tk('tabs.agents'), 'agents.manage'),
-          tab('audit', tk('tabs.audit'), 'audit.view'),
+          tab('audit', tk('tabs.audit'), 'audit.view', AuditLog),
         ],
       },
     ],

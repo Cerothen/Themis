@@ -105,3 +105,10 @@ links, device assignment); a new item takes a short lock for that. Generic calls
 - Checked live: create child, schedule, policy through the UI. Not done (later): "Locked by" column (no list endpoint for locks), avatar upload, device
   window tabs (status, files, ...), map for Places, request tab, dashboard. Apps picker for software groups is a plain package-name list for now.
 Next: phase 8 reports, dashboard, settings pages (recommended Sonnet M).
+
+## Phase 8: dashboard, settings (reports deferred)
+Done: src/pages/{Dashboard,ServerSettings,UsersTab,AuditLog,ReconnectCard}.tsx; entities user + group (Settings > Users and groups, New user via POST /users/builtin);
+Settings > Server (edit lock minutes, anti-lockout, retention table, certificate authority: download + rotate); Activity log (CSV); reconnect approve/reject card on Devices and Dashboard.
+NOT done: Reports tabs (usage, activity, learning, policy) stay placeholders: the server has no /reports/* endpoints yet (deferred in phase 5; build them with the services in phase 10-11, then the report pages).
+Also still placeholders: Settings > Notifications and Agents (phase 10), user password reset UI, personal sessions/tokens (phase 9), dashboard live widgets.
+Next: phase 9 (Haiku H): translate fr/de/it, personal settings tabs (sessions, tokens, notification targets), first-run wizard, polish.
