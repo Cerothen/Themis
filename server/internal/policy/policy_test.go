@@ -40,9 +40,9 @@ func lib() Library {
 			"winapps":  {ID: "winapps", Name: "Win", OS: "windows", Packages: []string{"com.chat"}},
 		},
 		Hardware: map[string]HardwareGroup{
-			"cam":  {ID: "cam", Name: "No camera", OS: "android", Features: []HardwareFeature{{"camera", "block"}, {"bluetooth", "allow"}}},
-			"bt":   {ID: "bt", Name: "No bluetooth", OS: "android", Features: []HardwareFeature{{"bluetooth", "block"}, {"camera", "allow"}}},
-			"nfc":  {ID: "nfc", Name: "No NFC", OS: "android", Features: []HardwareFeature{{"nfc", "block"}}},
+			"cam": {ID: "cam", Name: "No camera", OS: "android", Features: []HardwareFeature{{"camera", "block"}, {"bluetooth", "allow"}}},
+			"bt":  {ID: "bt", Name: "No bluetooth", OS: "android", Features: []HardwareFeature{{"bluetooth", "block"}, {"camera", "allow"}}},
+			"nfc": {ID: "nfc", Name: "No NFC", OS: "android", Features: []HardwareFeature{{"nfc", "block"}}},
 		},
 		Wifi: map[string]WifiGroup{
 			"home":  {ID: "home", Name: "Home", Networks: []WifiNetwork{{SSID: "House", Action: "add", Password: "pw"}, {SSID: "Cafe", Action: "allow", Password: "leak"}}},
