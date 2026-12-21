@@ -34,6 +34,25 @@ Done: phase 3 policy engine (internal/policy, pure Go).
   go test ./internal/policy -run TestFixtures -update. Starter templates: shared/policy/templates
   (policyspec.Templates()).
 
-Next: phase 4 identity and access: internal/auth (users, perm groups, first-match permissions, child
-scoping, OIDC, throttling, sessions, personal tokens), internal/ca (CA, device certs, renew, revoke,
-server identity + signed responses), internal/guard (outbound request guard), version handshake.
+Done: phase 4 identity and access.
+- internal/seal: AES-256-GCM with <dataDir>/secret.key (Load, Seal, Open).
+- internal/guard: outbound client (dialer Control blocks private/loopback unless AllowPrivate, http(s)
+  only, redirects re-checked, ReadAll/Get size caps). Use it for OIDC, domain lists, notify targets.
+- internal/version/handshake.go: MinAgent + Check -> Handshake{UpdateAgent, UpdateServer}.
+- internal/ca: LoadOrCreate(dataDir/ca; keys sealed), Rotate (cross-signed), Info, CACertPEM,
+  ServerChain; Issue(CSR)/Verify(Status{Renew,Lapsed})/Renew/Revoke record device_cert;
+  NewChallenge/VerifyChallenge (app-layer key proof); SignResponse/VerifyResponse (pinned CA cert);
+  HandleUnknown/Approve/Reject for reconnect_request (Reject revokes).
+- internal/auth: Principal.Can (first-match over ordered groups, admin bypass, token narrowing),
+  CanSeeChild/ChildIDs/AllChildren, Require -> ErrUnauthenticated/ErrForbidden; Load(userID);
+  LoginBuiltin (argon2id, login_attempt throttling), CreateBuiltinUser, SetPassword; StartSession/
+  Logout/ListSessions/RevokeSessions (user_session rows); CreateToken/RevokeToken (thm_ bearer);
+  SignInExternal (link by verified email, autoCreate, idp_claim group sync); forward-auth (trusted
+  proxies only, cached 1 min); OIDC NewOIDC(cfg, publicURL, guard client)/StartOIDC/FinishOIDC/LogoutOIDC.
+- config: auth.roles removed; OIDC usernameClaim/emailClaim/buttonLabel/autoCreateUsers/linkByEmail/
+  allowedEmailDomains/endSessionLogout; security.allowUntrustedCerts/allowPrivateFetch/loginMaxFailures.
+- internal/api and internal/app no longer compile (old roles API); phase 5 deletes and rewires them.
+  Gate: go test ./internal/{auth,ca,guard,version,store,entity,policy,policyspec,config}.
+
+Next: phase 5 API + OpenAPI (Huma handlers over entity/store/policy/auth/ca; device API with cert
+challenge + signed responses; batched git rm of old api/rules/app code first).

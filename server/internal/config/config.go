@@ -33,6 +33,7 @@ type Config struct {
 	Listen         Listen   `koanf:"listen"`
 	TrustedProxies []string `koanf:"trustedProxies"`
 	Auth           Auth     `koanf:"auth"`
+	Security       Security `koanf:"security"`
 	Log            Log      `koanf:"log"`
 	Metrics        Metrics  `koanf:"metrics"`
 	Alerts         Alerts   `koanf:"alerts"`
@@ -84,10 +85,22 @@ type Listen struct {
 }
 
 type Auth struct {
-	Builtin     Builtin             `koanf:"builtin"`
-	ForwardAuth ForwardAuth         `koanf:"forwardAuth"`
-	OIDC        OIDC                `koanf:"oidc"`
-	Roles       map[string][]string `koanf:"roles"`
+	Builtin     Builtin     `koanf:"builtin"`
+	ForwardAuth ForwardAuth `koanf:"forwardAuth"`
+	OIDC        OIDC        `koanf:"oidc"`
+}
+
+// Security covers device identity and outbound requests.
+type Security struct {
+	// AllowUntrustedCerts accepts devices without a certificate from the
+	// internal CA, and lets agents accept an untrusted server TLS certificate.
+	// Signed responses are still checked. Off by default.
+	AllowUntrustedCerts bool `koanf:"allowUntrustedCerts"`
+	// AllowPrivateFetch lets outbound requests (OIDC discovery, domain lists,
+	// notification targets) reach private and loopback addresses.
+	AllowPrivateFetch bool `koanf:"allowPrivateFetch"`
+	// LoginMaxFailures is how many failed sign-ins lock an account or address.
+	LoginMaxFailures int `koanf:"loginMaxFailures"`
 }
 
 type Builtin struct {
@@ -110,6 +123,18 @@ type OIDC struct {
 	ClientSecretFile string   `koanf:"clientSecretFile"`
 	Scopes           []string `koanf:"scopes"`
 	GroupsClaim      string   `koanf:"groupsClaim"`
+	UsernameClaim    string   `koanf:"usernameClaim"`
+	EmailClaim       string   `koanf:"emailClaim"`
+	ButtonLabel      string   `koanf:"buttonLabel"`
+	// AutoCreateUsers creates an account at first sign-in. New accounts get
+	// no permissions until a permission group's IdP claim matches.
+	AutoCreateUsers bool `koanf:"autoCreateUsers"`
+	// LinkByEmail links a first sign-in to an existing account with the same
+	// verified email address.
+	LinkByEmail         bool     `koanf:"linkByEmail"`
+	AllowedEmailDomains []string `koanf:"allowedEmailDomains"`
+	// EndSessionLogout signs the user out of the identity provider too.
+	EndSessionLogout bool `koanf:"endSessionLogout"`
 }
 
 type Log struct {
@@ -135,15 +160,18 @@ func Defaults() Config {
 				NameHeader:   "Remote-Name",
 			},
 			OIDC: OIDC{
-				Scopes:      []string{"openid", "profile", "email", "groups"},
-				GroupsClaim: "groups",
+				Scopes:        []string{"openid", "profile", "email", "groups"},
+				GroupsClaim:   "groups",
+				UsernameClaim: "preferred_username",
+				EmailClaim:    "email",
+				ButtonLabel:   "Sign in with single sign-on",
 			},
-			Roles: map[string][]string{},
 		},
-		Log:     Log{Level: "info", Format: "text"},
-		Metrics: Metrics{Address: ":9090"},
-		Alerts:  Alerts{SilentMinutes: 60},
-		Wake:    Wake{UnifiedPush: true},
+		Security: Security{LoginMaxFailures: 5},
+		Log:      Log{Level: "info", Format: "text"},
+		Metrics:  Metrics{Address: ":9090"},
+		Alerts:   Alerts{SilentMinutes: 60},
+		Wake:     Wake{UnifiedPush: true},
 	}
 }
 
