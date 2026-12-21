@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -167,6 +168,15 @@ func VerifyChallenge(der, challenge, sig []byte) error {
 		return errors.New("ca: challenge signature does not match")
 	}
 	return nil
+}
+
+// VerifyChallengeB64 is VerifyChallenge for a text nonce and a base64 signature.
+func VerifyChallengeB64(der []byte, nonce, sigB64 string) error {
+	sig, err := base64.StdEncoding.DecodeString(sigB64)
+	if err != nil {
+		return errors.New("ca: signature must be base64")
+	}
+	return VerifyChallenge(der, []byte(nonce), sig)
 }
 
 // ResponseMessage is what the server signs for every response to a device.

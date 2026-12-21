@@ -1,0 +1,253 @@
+package v1
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/big"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/Cerothen/themis/server/internal/api/crud"
+	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/devices"
+	"github.com/Cerothen/themis/server/internal/entity"
+)
+
+// commandPermission is the permission each command kind needs.
+var commandPermission = map[string]string{
+	"lock": "devices.command", "sync": "devices.command", "pause_restrictions": "devices.command", "resume_restrictions": "devices.command",
+	"unlock_screen": "devices.command", "ring": "devices.command", "stop_ring": "devices.command", "locate": "devices.command",
+	"message": "devices.command", "install_app": "devices.command", "uninstall_app": "devices.command", "update_app": "devices.command",
+	"suspend_app": "devices.command", "unsuspend_app": "devices.command", "set_lock_password": "devices.command",
+	"screenshot": "devices.screen", "start_live_share": "devices.screen", "stop_live_share": "devices.screen",
+	"rotate_pin": "devices.pin", "offboard": "devices.remove", "wipe": "devices.erase",
+	"adjust_time": "children.time", "answer_time_request": "requests.decide",
+}
+
+// adminOnlyCommands may only be sent by application administrators.
+var adminOnlyCommands = map[string]bool{"set_lock_password": true}
+
+// EnrollmentRequest prepares a new device.
+type EnrollmentRequest struct {
+	OS     string          `json:"os" enum:"android,ios,windows,macos"`
+	Preset json.RawMessage `json:"preset,omitempty" doc:"Handed to the device at enrolment (e.g. childId, controlType)"`
+}
+
+// EnrollmentTicket is shown once, as a QR code and as text.
+type EnrollmentTicket struct {
+	devices.Enrollment
+	ServerURL     string `json:"serverUrl"`
+	CAFingerprint string `json:"caFingerprint" doc:"The device pins this CA"`
+	QR            string `json:"qr" doc:"JSON payload for the QR code"`
+}
+
+// CommandRequest queues a command for a device.
+type CommandRequest struct {
+	Kind    string          `json:"kind"`
+	Payload json.RawMessage `json:"payload,omitempty"`
+}
+
+// OverridePIN is a device's override PIN.
+type OverridePIN struct {
+	PIN       string `json:"pin"`
+	RotatedAt string `json:"rotatedAt"`
+}
+
+func randomPIN() string {
+	n, _ := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	return fmt.Sprintf("%06d", n.Int64())
+}
+
+// RotatePIN sets a new override PIN for a device (sealed for display, hashed for the device).
+func (d *Deps) RotatePIN(ctx context.Context, q entity.Querier, deviceID string) (string, error) {
+	pin := randomPIN()
+	hash, err := HashCredential(pin)
+	if err != nil {
+		return "", err
+	}
+	_, err = q.ExecContext(ctx, `INSERT INTO device_override_pin (device_id, pin_encrypted, pin_hash, rotated_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (device_id) DO UPDATE SET pin_encrypted = excluded.pin_encrypted, pin_hash = excluded.pin_hash, rotated_at = excluded.rotated_at`,
+		deviceID, d.Sealer.Seal([]byte(pin)), hash, entity.Timestamp(d.Now()))
+	return pin, err
+}
+
+func (d *Deps) readPIN(ctx context.Context, deviceID string) (OverridePIN, error) {
+	var sealed []byte
+	var o OverridePIN
+	if err := d.DB.QueryRowContext(ctx, `SELECT pin_encrypted, rotated_at FROM device_override_pin WHERE device_id = ?`, deviceID).Scan(&sealed, &o.RotatedAt); err != nil {
+		return o, err
+	}
+	b, err := d.Sealer.Open(sealed)
+	o.PIN = string(b)
+	return o, err
+}
+
+func registerDevices(api huma.API, d *Deps) {
+	tags := []string{"Devices"}
+	huma.Register(api, huma.Operation{OperationID: "create-enrollment", Method: http.MethodPost, Path: Prefix + "/enrollments", Tags: tags, Summary: "Create a single-use enrolment ticket (30 minutes)", DefaultStatus: http.StatusCreated},
+		func(ctx context.Context, in *struct{ Body EnrollmentRequest }) (*struct{ Body EnrollmentTicket }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.enroll"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if d.Devices == nil || d.CA == nil {
+				return nil, huma.Error503ServiceUnavailable("enrolment unavailable")
+			}
+			e, err := d.Devices.CreateEnrollment(ctx, p.UserID, in.Body.OS, in.Body.Preset)
+			if err != nil {
+				return nil, crud.Err(err)
+			}
+			t := EnrollmentTicket{Enrollment: *e, ServerURL: d.Cfg.PublicURL, CAFingerprint: d.CA.Info().Fingerprint}
+			qr, _ := json.Marshal(map[string]string{"server": t.ServerURL, "token": e.Token, "ca": t.CAFingerprint})
+			t.QR = string(qr)
+			d.Audit(ctx, "device.enrollment_created", "enrollment/"+e.ID, map[string]string{"os": in.Body.OS})
+			return &struct{ Body EnrollmentTicket }{t}, nil
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "get-device-status", Method: http.MethodGet, Path: Prefix + "/devices/{id}/status", Tags: tags, Summary: "Everything the device reports: hardware, capabilities, connection, now, location"},
+		func(ctx context.Context, in *idPath) (*struct{ Body *devices.Device }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.view"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+				return nil, crud.Err(err)
+			}
+			if d.Devices == nil {
+				return nil, huma.Error503ServiceUnavailable("unavailable")
+			}
+			dev, err := d.Devices.Get(ctx, in.ID)
+			if errors.Is(err, devices.ErrNotFound) {
+				return nil, huma.Error404NotFound("not found")
+			}
+			if err != nil {
+				return nil, err
+			}
+			online := false
+			if d.Hub != nil {
+				online = d.Hub.Online(in.ID)
+			}
+			dev.SetConnection(online, d.Now())
+			return &struct{ Body *devices.Device }{dev}, nil
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "list-device-commands", Method: http.MethodGet, Path: Prefix + "/devices/{id}/commands", Tags: tags, Summary: "Recent commands for a device"},
+		func(ctx context.Context, in *idPath) (*struct{ Body []devices.Command }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.view"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+				return nil, crud.Err(err)
+			}
+			list, err := d.Devices.Commands(ctx, in.ID, false, 100)
+			for i := range list {
+				list[i] = devices.Redacted(list[i])
+			}
+			return &struct{ Body []devices.Command }{list}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "send-device-command", Method: http.MethodPost, Path: Prefix + "/devices/{id}/commands", Tags: tags, Summary: "Queue a command (delivered live, or the device is woken)", DefaultStatus: http.StatusCreated},
+		func(ctx context.Context, in *struct {
+			ID   string `path:"id"`
+			Body CommandRequest
+		}) (*struct{ Body *devices.Command }, error) {
+			p := auth.FromContext(ctx)
+			perm, ok := commandPermission[in.Body.Kind]
+			if !ok {
+				return nil, unprocessable("unknown command %q", in.Body.Kind)
+			}
+			if err := auth.Require(p, perm); err != nil {
+				return nil, crud.Err(err)
+			}
+			if adminOnlyCommands[in.Body.Kind] && !p.IsAdmin {
+				return nil, huma.Error403Forbidden("administrators only")
+			}
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+				return nil, crud.Err(err)
+			}
+			cmd, err := d.Devices.Enqueue(ctx, in.ID, in.Body.Kind, in.Body.Payload, p.UserID)
+			if errors.Is(err, devices.ErrNotFound) {
+				return nil, huma.Error404NotFound("not found")
+			}
+			if err != nil {
+				return nil, huma.Error422UnprocessableEntity(err.Error())
+			}
+			if d.Hub != nil {
+				d.Hub.Deliver(context.WithoutCancel(ctx), cmd)
+			}
+			d.Audit(ctx, "device.command."+in.Body.Kind, "device/"+in.ID, map[string]string{"command": cmd.ID})
+			r := devices.Redacted(*cmd)
+			return &struct{ Body *devices.Command }{&r}, nil
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "get-device-pin", Method: http.MethodGet, Path: Prefix + "/devices/{id}/pin", Tags: tags, Summary: "Show the override PIN"},
+		func(ctx context.Context, in *idPath) (*struct{ Body OverridePIN }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.pin"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+				return nil, crud.Err(err)
+			}
+			o, err := d.readPIN(ctx, in.ID)
+			if err != nil {
+				return nil, crud.Err(err)
+			}
+			d.Audit(ctx, "device.pin_viewed", "device/"+in.ID, nil)
+			return &struct{ Body OverridePIN }{o}, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "rotate-device-pin", Method: http.MethodPost, Path: Prefix + "/devices/{id}/pin/rotate", Tags: tags, Summary: "Set a new override PIN (the device gets it with its next bundle)"},
+		func(ctx context.Context, in *idPath) (*struct{ Body OverridePIN }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.pin"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+				return nil, crud.Err(err)
+			}
+			if _, err := d.RotatePIN(ctx, d.DB, in.ID); err != nil {
+				return nil, crud.Err(err)
+			}
+			d.Audit(ctx, "device.pin_rotated", "device/"+in.ID, nil)
+			d.Changed(ctx, "device", in.ID)
+			o, err := d.readPIN(ctx, in.ID)
+			return &struct{ Body OverridePIN }{o}, crud.Err(err)
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "force-delete-device", Method: http.MethodDelete, Path: Prefix + "/devices/{id}", Tags: tags,
+		Summary: "Force delete: forget the device without offboarding it (type its override PIN to confirm). Its certificate stays valid so it can ask to reconnect."},
+		func(ctx context.Context, in *struct {
+			ID  string `path:"id"`
+			PIN string `query:"pin" required:"true" doc:"The device's override PIN"`
+		}) (*struct{ Body crud.DeleteResult }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.remove"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := auth.Require(p, "devices.pin"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+				return nil, crud.Err(err)
+			}
+			o, err := d.readPIN(ctx, in.ID)
+			if err == nil && subtle.ConstantTimeCompare([]byte(o.PIN), []byte(in.PIN)) != 1 {
+				return nil, huma.Error422UnprocessableEntity("the PIN does not match")
+			}
+			uses, err := entity.Delete(ctx, d.DB, "device", in.ID)
+			if err != nil {
+				return nil, crud.Err(err)
+			}
+			if uses == nil {
+				uses = []entity.Use{}
+			}
+			d.Audit(ctx, "device.force_deleted", "device/"+in.ID, map[string]any{"removedFrom": uses})
+			d.Changed(ctx, "device", in.ID)
+			return &struct{ Body crud.DeleteResult }{crud.DeleteResult{RemovedFrom: uses}}, nil
+		})
+}

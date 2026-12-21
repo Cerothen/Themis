@@ -54,5 +54,27 @@ Done: phase 4 identity and access.
 - internal/api and internal/app no longer compile (old roles API); phase 5 deletes and rewires them.
   Gate: go test ./internal/{auth,ca,guard,version,store,entity,policy,policyspec,config}.
 
-Next: phase 5 API + OpenAPI (Huma handlers over entity/store/policy/auth/ca; device API with cert
-challenge + signed responses; batched git rm of old api/rules/app code first).
+Done: phase 5 API + OpenAPI (PR 1 opened into dev after this phase).
+- Old internal/api, internal/rules, release/library.go and the old app integration tests deleted.
+- internal/api/crud: Register[T](api, env, Def[T]) from tagged structs (db:"col[,ro|create|json]",
+  child:"table,fk[,order=position][,group=kind]"): list (os/kind/q filters, usedBy), get, usage, create,
+  update (needs edit lock; tokens only need nobody else to hold it), bulk PATCH ?ids=, delete, bulk DELETE.
+  Hooks: Scope (child scoping), Prepare (validate/fill, old=nil on create), Saved, Loaded. Err() maps errors.
+  The DB has ONE connection: never query env.DB while a tx is open.
+- internal/api/v1: entities.go (every entity struct), v1.go (registrations + policy/wifi/domain/user/group
+  checks, Audit, Changed bumps rules_revision), authroutes.go (auth/config, login, first-run, logout, OIDC
+  start/callback, me, password, sessions, tokens, users/builtin, permissions), links.go (child/device
+  policies, assignment, credential pbkdf2, temp windows, preview), system.go (registry, templates, locks,
+  server settings, retention, audit, CA, reconnect requests), devices.go (enrolments, status, commands,
+  PIN, force delete), load.go (DB -> policy.Input / BundleInput; Wi-Fi passwords only in bundles).
+- internal/api/device: enroll (CSR -> cert), session (challenge -> bearer; 403 revoked, 409 reconnect),
+  cert/renew, checkin (handshake), bundle, commands, command result (offboard/wipe done -> revoke+forget),
+  server-identity; Middleware signs every response (X-Themis-Time/Nonce/Signature).
+- internal/app: wiring + Router (/healthz, ws routes); app_test.go is the end-to-end smoke test.
+- Not built yet (later phases): policy export/import, child avatar upload, reports/*, notify/*, agents
+  + /app, app-requests, games/custom game uploads, device events/shared-time/transfers, Web Push targeting
+  (internal/push still queries the old guardian tables in SendAboutChild/SendToRoles).
+- Gate: go vet ./... && go test ./... (all pass); go run ./cmd/themis openapi > openapi/openapi.yaml.
+  Web types (npm run gen:api) are regenerated in phase 6 with the web rebuild.
+
+Next: phase 6 kit + shell (PR 2, web). Batched git rm of web/src/pages/** and components/** first.

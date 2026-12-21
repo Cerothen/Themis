@@ -30,7 +30,7 @@ func TestFCMSend(t *testing.T) {
 	if err := db.Migrate(ctx, d); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Exec(`INSERT INTO device (id, name, platform, public_key, last_seen_at) VALUES ('d1', 'Tab', 'android', 'k', '2026-01-01T00:00:00.000Z')`); err != nil {
+	if _, err := d.Exec(`INSERT INTO device (id, name, os, public_key, last_seen_at) VALUES ('d1', 'Tab', 'android', 'k', '2026-01-01T00:00:00.000Z')`); err != nil {
 		t.Fatal(err)
 	}
 	s := &Service{DB: d, fcm: &config.FCM{ProjectID: "p", AppID: "a", APIKey: "k", SenderID: "1"}, fcmClient: fcm.Client(), Endpoint: fcm.URL, last: map[string]time.Time{}}

@@ -17,11 +17,13 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/Cerothen/themis/server/internal/api"
+	v1 "github.com/Cerothen/themis/server/internal/api/v1"
 	"github.com/Cerothen/themis/server/internal/app"
-	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/backup"
 	"github.com/Cerothen/themis/server/internal/config"
 	"github.com/Cerothen/themis/server/internal/db"
+	"github.com/Cerothen/themis/server/internal/policyspec"
+	"github.com/Cerothen/themis/server/internal/store"
 	"github.com/Cerothen/themis/server/internal/version"
 )
 
@@ -83,7 +85,7 @@ func serveCmd() *cobra.Command {
 				return err
 			}
 			defer a.Close()
-			n, _ := a.Auth.GuardianCount(ctx)
+			n, _ := a.Auth.UserCount(ctx)
 			if n == 0 {
 				slog.Warn("no accounts yet: open the web UI to create the first admin, or run `themis user create`")
 			}
@@ -104,12 +106,11 @@ func migrateCmd() *cobra.Command {
 			if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
 				return err
 			}
-			d, err := db.Open(cfg.DataDir)
+			d, err := store.Open(cmd.Context(), cfg.DataDir)
 			if err != nil {
 				return err
 			}
-			defer d.Close()
-			return db.Migrate(cmd.Context(), d)
+			return d.Close()
 		},
 	}
 }
@@ -117,7 +118,8 @@ func migrateCmd() *cobra.Command {
 func userCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "user", Short: "Manage built-in accounts"}
 
-	var name, role string
+	var name string
+	var admin bool
 	create := &cobra.Command{
 		Use:   "create <username>",
 		Short: "Create a built-in account (password read from stdin or prompted)",
@@ -132,7 +134,7 @@ func userCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			id, err := a.Auth.CreateBuiltinUser(cmd.Context(), args[0], name, pw, role)
+			id, err := a.Auth.CreateBuiltinUser(cmd.Context(), args[0], name, pw, admin)
 			if err != nil {
 				return err
 			}
@@ -141,7 +143,7 @@ func userCmd() *cobra.Command {
 		},
 	}
 	create.Flags().StringVar(&name, "name", "", "display name")
-	create.Flags().StringVar(&role, "role", auth.RoleAdmin, "admin, approver or viewer")
+	create.Flags().BoolVar(&admin, "admin", true, "make an application administrator")
 
 	reset := &cobra.Command{
 		Use:   "reset-password <username>",
@@ -157,7 +159,11 @@ func userCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := a.Auth.SetPassword(cmd.Context(), args[0], pw); err != nil {
+			var id string
+			if err := a.DB.QueryRowContext(cmd.Context(), `SELECT id FROM user WHERE username = lower(?)`, args[0]).Scan(&id); err != nil {
+				return fmt.Errorf("no user %q", args[0])
+			}
+			if err := a.Auth.SetPassword(cmd.Context(), id, pw, ""); err != nil {
 				return err
 			}
 			fmt.Println("password updated for", args[0])
@@ -273,7 +279,11 @@ func openapiCmd() *cobra.Command {
 		Use:   "openapi",
 		Short: "Print the OpenAPI document as YAML",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			a := api.New(chi.NewRouter(), api.Deps{})
+			spec, err := policyspec.Load()
+			if err != nil {
+				return err
+			}
+			a := api.New(chi.NewRouter(), &v1.Deps{Spec: spec})
 			b, err := a.OpenAPI().YAML()
 			if err != nil {
 				return err

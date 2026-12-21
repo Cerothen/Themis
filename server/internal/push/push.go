@@ -66,14 +66,14 @@ func (s *Service) Subscribe(ctx context.Context, guardianID string, sub Subscrip
 	if !strings.HasPrefix(sub.Endpoint, "https://") || sub.Keys.P256dh == "" || sub.Keys.Auth == "" {
 		return ErrInvalid
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO push_subscription (endpoint, guardian_id, p256dh, auth) VALUES (?, ?, ?, ?)
-		ON CONFLICT (endpoint) DO UPDATE SET guardian_id = excluded.guardian_id, p256dh = excluded.p256dh, auth = excluded.auth`,
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO push_subscription (endpoint, user_id, p256dh, auth) VALUES (?, ?, ?, ?)
+		ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
 		sub.Endpoint, guardianID, sub.Keys.P256dh, sub.Keys.Auth)
 	return err
 }
 
 func (s *Service) Unsubscribe(ctx context.Context, guardianID, endpoint string) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM push_subscription WHERE endpoint = ? AND guardian_id = ?`, endpoint, guardianID)
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM push_subscription WHERE endpoint = ? AND user_id = ?`, endpoint, guardianID)
 	return err
 }
 

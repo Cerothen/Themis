@@ -21,13 +21,13 @@ type Querier interface {
 
 // Meta holds the common columns every editable item has.
 type Meta struct {
-	Name      string  `json:"name" minLength:"1" maxLength:"120"`
-	Note      string  `json:"note" maxLength:"4000"`
-	Color     string  `json:"color" pattern:"^(#[0-9a-fA-F]{6})?$"`
-	CreatedAt string  `json:"createdAt" readOnly:"true"`
-	UpdatedAt string  `json:"updatedAt" readOnly:"true"`
-	CreatedBy *string `json:"createdBy" readOnly:"true"`
-	UpdatedBy *string `json:"updatedBy" readOnly:"true"`
+	Name      string  `json:"name" db:"name" minLength:"1" maxLength:"120"`
+	Note      string  `json:"note,omitempty" db:"note" maxLength:"4000"`
+	Color     string  `json:"color,omitempty" db:"color" pattern:"^(#[0-9a-fA-F]{6})?$"`
+	CreatedAt string  `json:"createdAt,omitempty" db:"created_at,create" readOnly:"true"`
+	UpdatedAt string  `json:"updatedAt,omitempty" db:"updated_at" readOnly:"true"`
+	CreatedBy *string `json:"createdBy,omitempty" db:"created_by,create" readOnly:"true"`
+	UpdatedBy *string `json:"updatedBy,omitempty" db:"updated_by" readOnly:"true"`
 }
 
 // MetaColumns are the common columns in table order.

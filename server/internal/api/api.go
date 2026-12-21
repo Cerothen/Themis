@@ -1,125 +1,64 @@
-// Package api defines the HTTP API with Huma, which also produces the
-// OpenAPI 3.1 document served at /api/openapi.yaml.
+// Package api builds the one Huma API (OpenAPI 3.1 at /api/openapi.yaml):
+// the admin API under /api/v1 and the device API under /api/device/v1.
 package api
 
 import (
-	"context"
-	"database/sql"
-	"net/http"
+	"reflect"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/Cerothen/themis/server/internal/auth"
-	"github.com/Cerothen/themis/server/internal/devices"
-	"github.com/Cerothen/themis/server/internal/games"
-	"github.com/Cerothen/themis/server/internal/hub"
-	"github.com/Cerothen/themis/server/internal/push"
-	"github.com/Cerothen/themis/server/internal/release"
-	"github.com/Cerothen/themis/server/internal/rules"
+	"github.com/Cerothen/themis/server/internal/api/device"
+	v1 "github.com/Cerothen/themis/server/internal/api/v1"
 	"github.com/Cerothen/themis/server/internal/version"
-	"github.com/Cerothen/themis/server/internal/wake"
 )
-
-// Deps are the services handlers use. They may be nil when the API is built
-// only to print the OpenAPI document.
-type Deps struct {
-	DB            *sql.DB
-	Auth          *auth.Service
-	TLSMode       string
-	CAFingerprint string
-	ProductName   string
-	PublicURL     string
-	DataDir       string
-	Devices       *devices.Service
-	Hub           *hub.Hub
-	Rules         *rules.Service
-	Release       *release.Store   // defaults to the APK in DataDir
-	Push          *push.Service    // nil turns push off
-	Library       *release.Library // APKs to install on tablets; defaults to DataDir
-	Wake          *wake.Service    // nil turns wake-ups off
-	Games         *games.Store     // custom game packages
-}
-
-// Server holds the handlers.
-type Server struct {
-	d    Deps
-	live liveFrames
-}
 
 // Title is the API title in the OpenAPI document.
 const Title = "Parental control server API"
 
-// New registers every operation on r and returns the Huma API.
-func New(r chi.Router, d Deps) huma.API {
+// New registers every operation on r and returns the Huma API. Registration
+// touches no service, so New(chi.NewRouter(), &v1.Deps{...}) prints the document.
+func New(r chi.Router, d *v1.Deps) huma.API {
 	cfg := huma.DefaultConfig(Title, version.Version)
 	cfg.OpenAPIPath = "/api/openapi"
 	cfg.DocsPath = "/api/docs"
 	cfg.SchemasPath = "/api/schemas"
-	cfg.Info.Description = "Single API used by the web UI and any other client. Guardian routes are under /api/v1; device routes under /api/device/v1."
+	cfg.Info.Description = "Single API used by the web UI and any other client. Admin routes are under /api/v1; device routes under /api/device/v1."
 	cfg.Info.License = &huma.License{Name: "Apache-2.0", Identifier: "Apache-2.0"}
 	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
 		"session": {Type: "apiKey", In: "cookie", Name: "session"},
-		"device":  {Type: "http", Scheme: "bearer", Description: "Short-lived device token from /api/device/v1/auth/token"},
+		"token":   {Type: "http", Scheme: "bearer", Description: "Personal access token (thm_...)"},
+		"device":  {Type: "http", Scheme: "bearer", Description: "Short-lived device token from POST /api/device/v1/session"},
 	}
+	cfg.Components.Schemas = huma.NewMapRegistry("#/components/schemas/", schemaNamer)
 	a := humachi.New(r, cfg)
-	if d.Release == nil {
-		d.Release = &release.Store{DataDir: d.DataDir}
-	}
-	if d.Library == nil {
-		d.Library = &release.Library{DB: d.DB, DataDir: d.DataDir}
-	}
-	if d.Games == nil {
-		d.Games = &games.Store{DB: d.DB} // OpenAPI generation only
-	}
-	s := &Server{d: d}
-	a.UseMiddleware(s.auditMiddleware)
-	s.registerSystem(a)
-	s.registerAudit(a)
-	s.registerBackup(a)
-	s.registerAuth(a)
-	s.registerGuardians(a)
-	s.registerDevices(a)
-	s.registerDeviceAPI(a)
-	s.registerDownloads(a)
-	s.registerRules(a)
-	s.registerApps(a)
-	s.registerScreenshots(a)
-	s.registerLive(a)
-	s.registerTimeRequests(a)
-	s.registerPush(a)
-	s.registerLibrary(a)
-	s.registerCustomGames(a)
+	v1.Register(a, d)
+	device.Register(a, d)
 	return a
 }
 
-// requireRole returns a 401 or 403 error unless the caller has at least min.
-func requireRole(ctx context.Context, min string) (*auth.Principal, error) {
-	p := auth.FromContext(ctx)
-	if p == nil {
-		return nil, huma.Error401Unauthorized("sign in required")
-	}
-	if !auth.AtLeast(p.Role, min) {
-		return nil, huma.Error403Forbidden("requires role " + min)
-	}
-	return p, nil
-}
+var renamed = map[string]string{"devices.Device": "DeviceStatus", "devices.Command": "Command", "devices.Capability": "ReportedCapability"}
 
-// secured marks an operation as needing a session and records its minimum role.
-func secured(op huma.Operation, role string) huma.Operation {
-	op.Security = []map[string][]string{{"session": {}}}
-	if op.Extensions == nil {
-		op.Extensions = map[string]any{}
+// schemaNamer keeps API types' plain names and prefixes types from other
+// packages (policy.Place becomes PolicyPlace) so names never collide.
+func schemaNamer(t reflect.Type, hint string) string {
+	name := huma.DefaultSchemaNamer(t, hint)
+	for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Map {
+		t = t.Elem()
 	}
-	op.Extensions["x-themis-role"] = role
-	return op
+	pkg := t.PkgPath()
+	if pkg == "" || strings.HasSuffix(pkg, "/api/v1") || strings.HasSuffix(pkg, "/api/crud") || strings.HasSuffix(pkg, "/api/device") {
+		return name
+	}
+	base := pkg[strings.LastIndex(pkg, "/")+1:]
+	if n, ok := renamed[base+"."+name]; ok {
+		return n
+	}
+	prefix := strings.ToUpper(base[:1]) + base[1:]
+	if strings.HasPrefix(name, prefix) {
+		return name
+	}
+	return prefix + name
 }
-
-// Redirect is an output that sends the browser elsewhere.
-type Redirect struct {
-	Status   int
-	Location string `header:"Location"`
-}
-
-func redirect(to string) *Redirect { return &Redirect{Status: http.StatusFound, Location: to} }
