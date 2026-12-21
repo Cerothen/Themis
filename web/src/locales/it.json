@@ -192,7 +192,6 @@
     "deleted": "Eliminato",
     "deny": "Blocca",
     "details": "Creato il {{created}} · Modificato il {{updated}}",
-    "deviceMoreLater": "Stato, file, schermate e comandi di questo dispositivo saranno aggiunti in una fase successiva.",
     "devicePolicies": "Politiche del dispositivo",
     "devicePoliciesHint": "Controllate in ordine. La politica predefinita per il sistema del dispositivo viene sempre per ultima.",
     "devicePolicy": "Politica del dispositivo",
@@ -242,7 +241,6 @@
     "lockStatusBar": "Blocca la barra di stato",
     "loginMode": "Chi lo usa",
     "lon": "Longitudine",
-    "mapLater": "Il selettore della mappa arriverà più tardi.",
     "maxMinutes": "Minuti massimi per fascia",
     "minSeconds": "Risposta più breve (secondi)",
     "mix": "Mix di domande",
@@ -329,7 +327,10 @@
     "wipeOnExpiry": "Offri di cancellare invece di rimuovere",
     "zeroNever": "0 non rimuove mai",
     "shortenTitle": "Eliminare i dati più vecchi?",
-    "shortenBody": "{{n}} record più vecchi verranno eliminati."
+    "shortenBody": "{{n}} record più vecchi verranno eliminati.",
+    "lastRefreshed": "Ultimo scaricamento {{when}}",
+    "notRefreshed": "Non ancora scaricato",
+    "refreshNow": "Scarica ora"
   },
   "links": {
     "createNew": "Crea nuovo...",
@@ -454,7 +455,8 @@
     "software": "App",
     "usage": "Utilizzo",
     "users": "Utenti e gruppi",
-    "wifi": "Wi-Fi"
+    "wifi": "Wi-Fi",
+    "location": "Posizione"
   },
   "n": {
     "add": "Aggiungi destinazione",
@@ -623,6 +625,58 @@
       "hardware_missing": "Hardware mancante",
       "permission_missing": "Autorizzazione mancante",
       "not_reported": "Non comunicato dal dispositivo"
+    }
+  },
+  "loc": {
+    "search": "Cerca un indirizzo",
+    "find": "Cerca",
+    "none": "Nessuna posizione in questo intervallo.",
+    "places": "Arrivi e partenze",
+    "place": "Luogo",
+    "event": "Evento",
+    "kind": {
+      "arrive": "Arrivo",
+      "leave": "Partenza"
+    }
+  },
+  "req": {
+    "showAnswered": "Mostra le richieste evase",
+    "time": "Più tempo",
+    "apps": "App da installare",
+    "chores": "Faccende completate",
+    "minutes": "Minuti",
+    "reason": "Motivo",
+    "packageName": "Pacchetto",
+    "chore": "Faccenda",
+    "reward": "Ricompensa",
+    "approve": "Approva",
+    "deny": "Rifiuta",
+    "addTo": "Aggiungi al gruppo di app",
+    "addToHint": "L'app è consentita dove una regola consente questo gruppo.",
+    "pending": "In attesa",
+    "approved": "Approvata",
+    "denied": "Rifiutata"
+  },
+  "files": {
+    "title": "File",
+    "up": "Su",
+    "reload": "Ricarica",
+    "waiting": "In attesa del dispositivo…",
+    "failed": "Il dispositivo non è riuscito.",
+    "fetch": "Recupera",
+    "delete": "Eliminare dal dispositivo?",
+    "upload": "Invia un file qui",
+    "newFolder": "Nuova cartella",
+    "create": "Crea",
+    "transfers": "Trasferimenti",
+    "save": "Salva",
+    "expires": "I file vengono rimossi dal server dopo 24 ore.",
+    "status": {
+      "pending": "In attesa",
+      "transferring": "In corso",
+      "done": "Completato",
+      "failed": "Fallito",
+      "expired": "Scaduto"
     }
   }
 }

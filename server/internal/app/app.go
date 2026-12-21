@@ -258,6 +258,15 @@ func (a *App) housekeeping(ctx context.Context) {
 		if err := entity.PurgeExpiredLocks(ctx, a.DB, now); err != nil {
 			slog.Warn("purging edit locks", "err", err)
 		}
+		if err := a.Deps.RefreshLists(ctx); err != nil {
+			slog.Warn("refreshing domain lists", "err", err)
+		}
+		if err := a.Deps.ExpireTransfers(ctx); err != nil {
+			slog.Warn("removing expired transfers", "err", err)
+		}
+		if err := a.Deps.WarnLockout(ctx); err != nil {
+			slog.Warn("checking anti-lockout expiry", "err", err)
+		}
 		if err := a.Deps.BackupIfDue(ctx); err != nil {
 			slog.Warn("scheduled backup", "err", err)
 		}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/ids"
 	"github.com/Cerothen/themis/server/internal/notify"
@@ -18,8 +19,8 @@ import (
 
 // Event is something that happened on a device. Which fields matter depends on Type.
 type Event struct {
-	Type    string `json:"type" enum:"usage,dns,web,call,attempt,time_request,chore_done,app_request,overuse"`
-	ChildID string `json:"childId,omitempty" doc:"Required except for call"`
+	Type    string `json:"type" enum:"usage,dns,web,call,attempt,time_request,chore_done,app_request,overuse,location,place,server_untrusted"`
+	ChildID string `json:"childId,omitempty" doc:"Required except for call, location, place and server_untrusted"`
 	At      string `json:"at,omitempty" format:"date-time" doc:"Default: now"`
 	Day     string `json:"day,omitempty" format:"date" doc:"usage, dns, chore_done: the device's local day"`
 	Seq     int64  `json:"seq,omitempty" doc:"web, call, attempt: the device's own id, so re-uploads are ignored"`
@@ -56,6 +57,12 @@ type Event struct {
 	Minutes int    `json:"minutes,omitempty" minimum:"0" maximum:"240"`
 	Reason  string `json:"reason,omitempty" maxLength:"500"`
 	ChoreID string `json:"choreId,omitempty"`
+
+	Lat        *float64 `json:"lat,omitempty" minimum:"-90" maximum:"90"`
+	Lon        *float64 `json:"lon,omitempty" minimum:"-180" maximum:"180"`
+	AccuracyM  *float64 `json:"accuracyM,omitempty" minimum:"0"`
+	PlaceID    string   `json:"placeId,omitempty"`
+	Transition string   `json:"transition,omitempty" enum:",arrive,leave"`
 }
 
 // EventsResult counts what was stored; the rest was invalid for this device.
@@ -86,9 +93,10 @@ func registerEvents(api huma.API, d *Deps, tags []string) {
 				return nil, err
 			}
 			defer tx.Rollback()
+			var newest *devices.Location
 			for _, e := range in.Body.Events {
 				name, ok := allowed[e.ChildID]
-				if !ok && !(e.Type == "call" && e.ChildID == "") {
+				if !ok && !(e.ChildID == "" && (e.Type == "call" || e.Type == "location" || e.Type == "place" || e.Type == "server_untrusted")) {
 					res.Rejected++
 					continue
 				}
@@ -98,6 +106,12 @@ func registerEvents(api huma.API, d *Deps, tags []string) {
 					continue
 				}
 				res.Accepted++
+				if e.Type == "location" {
+					at := eventTime(d, e)
+					if l := (devices.Location{Lat: *e.Lat, Lon: *e.Lon, AccuracyM: e.AccuracyM, At: at.UTC().Format(time.RFC3339)}); newest == nil || l.At > newest.At {
+						newest = &l
+					}
+				}
 				if m != nil {
 					tell = append(tell, *m)
 				}
@@ -107,6 +121,11 @@ func registerEvents(api huma.API, d *Deps, tags []string) {
 			}
 			for _, m := range tell {
 				d.Tell(m)
+			}
+			if newest != nil {
+				if _, err := d.Devices.SetLocation(ctx, dev, *newest); err != nil {
+					return nil, err
+				}
 			}
 			if res.Accepted > 0 {
 				d.Devices.Uploaded(ctx, dev)
@@ -140,6 +159,13 @@ func childrenOf(ctx context.Context, db *sql.DB, dev string) (map[string]string,
 
 var errInvalid = huma.Error422UnprocessableEntity("invalid event")
 
+func eventTime(d *Deps, e Event) time.Time {
+	if t, err := time.Parse(time.RFC3339, e.At); err == nil {
+		return t
+	}
+	return d.Now()
+}
+
 // store1 writes one event and returns the notification it calls for.
 func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event) (*notify.Message, error) {
 	at := d.Now()
@@ -151,6 +177,10 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 		at = t
 	}
 	ts := entity.Timestamp(at)
+	var childID any
+	if e.ChildID != "" {
+		childID = e.ChildID
+	}
 	day := e.Day
 	if day == "" {
 		day = at.UTC().Format(time.DateOnly)
@@ -189,10 +219,6 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 	case "call":
 		if e.Direction == "" || e.Seq == 0 {
 			return nil, errInvalid
-		}
-		var childID any
-		if e.ChildID != "" {
-			childID = e.ChildID
 		}
 		n, err := exec(`INSERT OR IGNORE INTO call_log (id, device_id, device_call_id, child_id, number, direction, started_at, duration_s, emergency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			ids.New(), dev, e.Seq, childID, e.Number, e.Direction, ts, e.Duration, e.Emergency)
@@ -255,6 +281,46 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 			app = e.Package
 		}
 		return &notify.Message{Event: "app.requested", ChildID: e.ChildID, Title: child + " asks to install an app", Body: app, URL: "/children/requests"}, nil
+	case "location":
+		if e.Lat == nil || e.Lon == nil {
+			return nil, errInvalid
+		}
+		_, err := exec(`INSERT INTO location_point (id, device_id, child_id, lat, lon, accuracy_m, at) SELECT ?, ?, ?, ?, ?, ?, ?
+			WHERE NOT EXISTS (SELECT 1 FROM location_point WHERE device_id = ? AND at = ?)`,
+			ids.New(), dev, childID, *e.Lat, *e.Lon, e.AccuracyM, ts, dev, ts)
+		return nil, err
+	case "place":
+		if e.Transition == "" {
+			return nil, errInvalid
+		}
+		var place string
+		if err := tx.QueryRowContext(ctx, `SELECT name FROM place WHERE id = ?`, e.PlaceID).Scan(&place); err != nil {
+			return nil, err
+		}
+		n, err := exec(`INSERT INTO place_event (id, place_id, device_id, child_id, kind, at) SELECT ?, ?, ?, ?, ?, ?
+			WHERE NOT EXISTS (SELECT 1 FROM place_event WHERE device_id = ? AND place_id = ? AND kind = ? AND at = ?)`,
+			ids.New(), e.PlaceID, dev, childID, e.Transition, ts, dev, e.PlaceID, e.Transition, ts)
+		if err != nil || n == 0 {
+			return nil, err
+		}
+		who, event, verb := child, "place.arrived", " arrived at "
+		if who == "" {
+			who = "A device"
+		}
+		if e.Transition == "leave" {
+			event, verb = "place.left", " left "
+		}
+		return &notify.Message{Event: event, ChildID: e.ChildID, Title: who + verb + place, Body: who + verb + place + ".", URL: "/reports/location"}, nil
+	case "server_untrusted":
+		// One alert a day per device is enough.
+		n, err := exec(`INSERT INTO audit_log (id, actor_kind, actor_id, action, target, at) SELECT ?, 'device', ?, 'device.server_untrusted', ?, ?
+			WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'device.server_untrusted' AND actor_id = ? AND at > ?)`,
+			ids.New(), dev, "device/"+dev, entity.Timestamp(d.Now()), dev, entity.Timestamp(d.Now().Add(-24*time.Hour)))
+		if err != nil || n == 0 {
+			return nil, err
+		}
+		return &notify.Message{Event: "device.server_untrusted", Urgency: "high", Title: "A device could not verify the server",
+			Body: "Something answered in the server's place. Check the device's network.", URL: "/devices"}, nil
 	case "overuse":
 		return &notify.Message{Event: "time.overuse", ChildID: e.ChildID, Title: child + " used more time than allowed", Body: strconv.Itoa(e.Seconds/60) + " minutes over, while offline.", URL: "/children"}, nil
 	}

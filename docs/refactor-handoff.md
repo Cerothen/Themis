@@ -129,3 +129,14 @@ Done (web): Settings > Notifications/Agents, Health + Backups cards, four Report
 Not done: event senders for place.* and lockout/server_untrusted (phase 11); live sends never tried against a real service (webhook tested locally).
 Docs (README, guides, spec: storage.maxGB, backups passphrase, /app, demo) wait for phase 12.
 Next: phase 11 (geofence events, location history, domain-list refresh, file relay, app requests, lockout notifications). Recommended Sonnet M.
+
+## Phase 11: places, location, lists, files, requests, lock-out notices
+Done: internal/domainlist + v1/lists.go (hourly + "Fetch now"; list saved as <dataDir>/lists/<hash>, bundle rule `lists:[hash]`,
+device GET /lists/{hash}); device events location/place/server_untrusted; v1/places.go (location history, /maps, address search);
+v1/lockout.go (server warns parents at 30/14/7/1/0 days); v1/files.go + device/files.go (transfers, 1 MiB chunks, 24 h);
+v1/requests.go (time, app, chore decisions); web: Requests tab, Reports > Location, place map, device Files, list state.
+Agent contract for phases 13-15: commands file_list/delete/mkdir {path} (list result {entries:[{name,dir,size,modified}]}),
+file_get {transferId,path}, file_put {transferId,path,size,sha256}, allow_install {childId,package,minutes},
+answer_time_request {requestId,childId,approved,minutes}, adjust_time {childId,seconds}.
+Config: transfers.maxMB, maps.tileUrl, maps.searchUrl.
+Next: phase 12 (docs sweep: spec, README, guides; make test). Recommended Haiku H.

@@ -119,6 +119,10 @@ func LoadLibrary(ctx context.Context, q entity.Querier, s *seal.Sealer, withSecr
 		for _, d := range g.Domains {
 			x.Domains = append(x.Domains, d.Domain)
 		}
+		var hash string
+		if err := q.QueryRowContext(ctx, `SELECT source_hash FROM domain_group WHERE id = ? AND source_url <> ''`, g.ID).Scan(&hash); err == nil && hash != "" {
+			x.Lists = []string{hash}
+		}
 		lib.Domains[g.ID] = x
 	}
 	pg, err := crud.List[PhoneGroup](ctx, q, "phone_group", "")

@@ -248,6 +248,7 @@ func TestSmokeEveryEntityAndDeviceFlow(t *testing.T) {
 	}
 
 	opsAndReports(t, c, dc, srv.URL, child)
+	phase11(t, a, c, dc, srv.URL, child, devID)
 
 	// Force delete needs the PIN; the device then has to ask to reconnect.
 	var pin obj

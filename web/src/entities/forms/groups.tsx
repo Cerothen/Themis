@@ -10,6 +10,8 @@ const OS = ['android', 'ios', 'windows', 'macos'];
 const osOptions = (t: (k: string) => string) => OS.map((o) => ({ value: o, label: t(`os.${o}`) }));
 const rowsOf = (d: FormProps['d'], k: string) => (d[k] as Row[] | null) ?? [];
 
+import { ListRefresh } from './listRefresh';
+import { PlaceMap } from './place';
 export function SoftwareForm(p: FormProps) {
   const { t } = useTranslation();
   const b = useBind(p);
@@ -152,7 +154,6 @@ export function DomainForm(p: FormProps) {
   const { t } = useTranslation();
   const b = useBind(p);
   const own = rowsOf(p.d, 'domains').filter((r) => !r.fromSource);
-  const fromSource = rowsOf(p.d, 'domains').filter((r) => r.fromSource).length;
   return (
     <Stack>
       <KtFieldset legend={t('f.selfUpdating')}>
@@ -161,7 +162,7 @@ export function DomainForm(p: FormProps) {
           {b.pick('sourceFormat', t('f.sourceFormat'), ['hosts', 'adblock', 'plain'])}
           {b.num('refreshHours', t('f.refreshHours'), { min: 1, max: 720 })}
         </SimpleGrid>
-        {p.id && <Text size="xs" c="dimmed">{t('f.fromSource', { count: fromSource })}{p.d.lastError ? ` ${String(p.d.lastError)}` : ''}</Text>}
+        {p.id && !!p.d.sourceUrl && <ListRefresh {...p} />}
       </KtFieldset>
       <KtFieldset legend={t('f.domains')}>
         <Text size="xs" c="dimmed">{t('f.domainsHint')}</Text>
@@ -199,7 +200,7 @@ export function PlaceForm(p: FormProps) {
         <NumberInput label={t('f.lon')} value={Number(p.d.lon ?? 0)} onChange={(v) => p.set('lon', Number(v) || 0)} min={-180} max={180} decimalScale={6} disabled={p.ro} />
         {b.num('radiusM', t('f.radiusM'), { min: 50, max: 5000, step: 50 })}
       </SimpleGrid>
-      <Text size="xs" c="dimmed">{t('f.mapLater')}</Text>
+      <PlaceMap {...p} />
     </Stack>
   );
 }

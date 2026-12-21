@@ -343,6 +343,7 @@ func Register(api huma.API, d *Deps) {
 		})
 
 	registerEvents(api, d, tags)
+	registerFiles(api, d, tags)
 
 	huma.Register(api, huma.Operation{OperationID: "device-commands", Method: http.MethodGet, Path: Prefix + "/commands", Tags: tags, Summary: "Commands waiting for this device"},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body []devices.Command }, error) {
@@ -381,6 +382,9 @@ func Register(api huma.API, d *Deps) {
 					return nil, err
 				}
 				d.Changed(ctx, "device", dev)
+			}
+			if err := finishTransfer(ctx, d, cmd, in.Body.OK, in.Body.Result); err != nil {
+				return nil, err
 			}
 			audit(ctx, d, dev, "device.command_result", map[string]any{"command": in.ID, "kind": cmd.Kind, "ok": in.Body.OK})
 			if d.Hub != nil {

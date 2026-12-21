@@ -78,6 +78,35 @@ components:
         - isDefault
         - createdAt
       type: object
+    AppRequest:
+      additionalProperties: false
+      properties:
+        childId:
+          type: string
+        childName:
+          type: string
+        createdAt:
+          type: string
+        id:
+          type: string
+        label:
+          type: string
+        os:
+          type: string
+        package:
+          type: string
+        status:
+          type: string
+      required:
+        - id
+        - childId
+        - childName
+        - os
+        - package
+        - label
+        - status
+        - createdAt
+      type: object
     AppSeconds:
       additionalProperties: false
       properties:
@@ -842,6 +871,33 @@ components:
         - children
         - name
       type: object
+    ChoreRequest:
+      additionalProperties: false
+      properties:
+        childId:
+          type: string
+        childName:
+          type: string
+        chore:
+          type: string
+        day:
+          type: string
+        id:
+          type: string
+        rewardSeconds:
+          format: int64
+          type: integer
+        status:
+          type: string
+      required:
+        - id
+        - childId
+        - childName
+        - chore
+        - day
+        - rewardSeconds
+        - status
+      type: object
     Command:
       additionalProperties: false
       properties:
@@ -958,6 +1014,30 @@ components:
       required:
         - day
         - seconds
+      type: object
+    Decision:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Decision.json
+          format: uri
+          readOnly: true
+          type: string
+        approve:
+          type: boolean
+        minutes:
+          description: "Time requests: minutes to give (default: what was asked)"
+          format: int64
+          maximum: 240
+          minimum: 0
+          type: integer
+        softwareGroupId:
+          description: "App requests: the group to add the app to"
+          type: string
+      required:
+        - approve
       type: object
     DeleteResult:
       additionalProperties: false
@@ -1374,6 +1454,21 @@ components:
         - domains
         - name
       type: object
+    Download-from-deviceRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Download-from-deviceRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        path:
+          type: string
+      required:
+        - path
+      type: object
     Earning:
       additionalProperties: false
       properties:
@@ -1587,6 +1682,10 @@ components:
     Event:
       additionalProperties: false
       properties:
+        accuracyM:
+          format: double
+          minimum: 0
+          type: number
         answerMs:
           format: int64
           minimum: 0
@@ -1608,7 +1707,7 @@ components:
           maxLength: 100
           type: string
         childId:
-          description: Required except for call
+          description: Required except for call, location, place and server_untrusted
           type: string
         choreId:
           type: string
@@ -1652,6 +1751,16 @@ components:
         label:
           maxLength: 200
           type: string
+        lat:
+          format: double
+          maximum: 90
+          minimum: -90
+          type: number
+        lon:
+          format: double
+          maximum: 180
+          minimum: -180
+          type: number
         minutes:
           format: int64
           maximum: 240
@@ -1669,6 +1778,8 @@ components:
           type: string
         package:
           maxLength: 255
+          type: string
+        placeId:
           type: string
         prompt:
           maxLength: 2000
@@ -1696,6 +1807,12 @@ components:
           description: "web, call, attempt: the device's own id, so re-uploads are ignored"
           format: int64
           type: integer
+        transition:
+          enum:
+            - ""
+            - arrive
+            - leave
+          type: string
         type:
           enum:
             - usage
@@ -1707,6 +1824,9 @@ components:
             - chore_done
             - app_request
             - overuse
+            - location
+            - place
+            - server_untrusted
           type: string
         url:
           maxLength: 2000
@@ -1886,6 +2006,22 @@ components:
       required:
         - position
         - gameId
+      type: object
+    GeoResult:
+      additionalProperties: false
+      properties:
+        lat:
+          format: double
+          type: number
+        lon:
+          format: double
+          type: number
+        name:
+          type: string
+      required:
+        - name
+        - lat
+        - lon
       type: object
     Group:
       additionalProperties: false
@@ -2278,6 +2414,70 @@ components:
         - wrong
         - skipped
       type: object
+    ListRefresh:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ListRefresh.json
+          format: uri
+          readOnly: true
+          type: string
+        domains:
+          format: int64
+          type: integer
+        error:
+          type: string
+      required:
+        - domains
+      type: object
+    LocationHistory:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/LocationHistory.json
+          format: uri
+          readOnly: true
+          type: string
+        events:
+          items:
+            $ref: "#/components/schemas/PlaceVisit"
+          type:
+            - array
+            - "null"
+        points:
+          description: Oldest first, newest 5000
+          items:
+            $ref: "#/components/schemas/LocationPoint"
+          type:
+            - array
+            - "null"
+      required:
+        - points
+        - events
+      type: object
+    LocationPoint:
+      additionalProperties: false
+      properties:
+        accuracyM:
+          format: double
+          type: number
+        at:
+          type: string
+        lat:
+          format: double
+          type: number
+        lon:
+          format: double
+          type: number
+      required:
+        - lat
+        - lon
+        - at
+      type: object
     LockInfo:
       additionalProperties: false
       properties:
@@ -2389,6 +2589,24 @@ components:
         redirect:
           description: Identity provider sign-out page to open next
           type: string
+      type: object
+    MapConfig:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/MapConfig.json
+          format: uri
+          readOnly: true
+          type: string
+        searchEnabled:
+          type: boolean
+        tileUrl:
+          type: string
+      required:
+        - tileUrl
+        - searchEnabled
       type: object
     Me:
       additionalProperties: false
@@ -2832,6 +3050,23 @@ components:
         - lon
         - radiusM
         - name
+      type: object
+    PlaceVisit:
+      additionalProperties: false
+      properties:
+        at:
+          type: string
+        kind:
+          enum:
+            - arrive
+            - leave
+          type: string
+        place:
+          type: string
+      required:
+        - place
+        - kind
+        - at
       type: object
     Policy:
       additionalProperties: false
@@ -3447,6 +3682,12 @@ components:
         limitMinutes:
           format: int64
           type: integer
+        lists:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         source:
           $ref: "#/components/schemas/PolicySource"
       required:
@@ -3927,6 +4168,22 @@ components:
         - current
         - new
       type: object
+    Received:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Received.json
+          format: uri
+          readOnly: true
+          type: string
+        received:
+          format: int64
+          type: integer
+      required:
+        - received
+      type: object
     Registry:
       additionalProperties: false
       properties:
@@ -3992,6 +4249,39 @@ components:
       required:
         - feature
         - available
+      type: object
+    Requests:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Requests.json
+          format: uri
+          readOnly: true
+          type: string
+        apps:
+          items:
+            $ref: "#/components/schemas/AppRequest"
+          type:
+            - array
+            - "null"
+        chores:
+          items:
+            $ref: "#/components/schemas/ChoreRequest"
+          type:
+            - array
+            - "null"
+        time:
+          items:
+            $ref: "#/components/schemas/TimeRequest"
+          type:
+            - array
+            - "null"
+      required:
+        - time
+        - apps
+        - chores
       type: object
     RetInBody:
       additionalProperties: false
@@ -4324,6 +4614,37 @@ components:
         - startsAt
         - endsAt
       type: object
+    TimeRequest:
+      additionalProperties: false
+      properties:
+        childId:
+          type: string
+        childName:
+          type: string
+        createdAt:
+          type: string
+        grantedMinutes:
+          format: int64
+          type: integer
+        id:
+          type: string
+        minutes:
+          format: int64
+          type: integer
+        reason:
+          type: string
+        status:
+          type: string
+      required:
+        - id
+        - childId
+        - childName
+        - minutes
+        - reason
+        - status
+        - grantedMinutes
+        - createdAt
+      type: object
     Token:
       additionalProperties: false
       properties:
@@ -4348,6 +4669,63 @@ components:
         - name
         - permissions
         - createdAt
+      type: object
+    Transfer:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Transfer.json
+          format: uri
+          readOnly: true
+          type: string
+        createdAt:
+          type: string
+        deviceId:
+          type: string
+        direction:
+          description: "download: from the device; upload: to it"
+          enum:
+            - download
+            - upload
+          type: string
+        error:
+          type: string
+        expiresAt:
+          type: string
+        id:
+          type: string
+        path:
+          type: string
+        received:
+          format: int64
+          type: integer
+        sha256:
+          type: string
+        size:
+          format: int64
+          type: integer
+        status:
+          enum:
+            - pending
+            - transferring
+            - done
+            - failed
+            - expired
+          type: string
+      required:
+        - id
+        - deviceId
+        - direction
+        - path
+        - size
+        - received
+        - sha256
+        - status
+        - error
+        - createdAt
+        - expiresAt
       type: object
     Update-backup-settingsRequest:
       additionalProperties: false
@@ -4932,6 +5310,36 @@ paths:
       summary: Upload what happened on the device
       tags:
         - Device API
+  /api/device/v1/lists/{hash}:
+    get:
+      operationId: device-get-list
+      parameters:
+        - in: path
+          name: hash
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                contentEncoding: base64
+                type: string
+          description: OK
+          headers:
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: A downloaded domain list named in the bundle, one domain per line
+      tags:
+        - Device API
   /api/device/v1/server-identity:
     get:
       operationId: device-server-identity
@@ -4978,6 +5386,90 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: "Without nonce: get a challenge. With nonce + signature: get a bearer token. 403 revoked = let go; 409 = waiting for a parent to approve reconnecting"
+      tags:
+        - Device API
+  /api/device/v1/transfers/{id}:
+    get:
+      operationId: device-get-chunk
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: offset
+          schema:
+            format: int64
+            minimum: 0
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                contentEncoding: base64
+                type: string
+          description: OK
+          headers:
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Fetch part of a file a parent sent (1 MiB at most)
+      tags:
+        - Device API
+    put:
+      operationId: device-put-chunk
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: offset
+          schema:
+            format: int64
+            minimum: 0
+            type: integer
+        - explode: false
+          in: query
+          name: total
+          required: true
+          schema:
+            format: int64
+            minimum: 0
+            type: integer
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Received"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Send the next part of a file (1 MiB at most)
       tags:
         - Device API
   /api/v1/agents:
@@ -6474,6 +6966,77 @@ paths:
       summary: Queue a command (delivered live, or the device is woken)
       tags:
         - Devices
+  /api/v1/devices/{id}/commands/{command}:
+    get:
+      operationId: get-device-command
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: command
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Command"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: One command and its result
+      tags:
+        - Devices
+  /api/v1/devices/{id}/locations:
+    get:
+      operationId: get-location-history
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: "Default: 24 hours before to"
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: "Default: 24 hours before to"
+            format: date-time
+            type: string
+        - description: "Default: now"
+          explode: false
+          in: query
+          name: to
+          schema:
+            description: "Default: now"
+            format: date-time
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationHistory"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Where a device was, and its arrivals and departures
+      tags:
+        - Reports
   /api/v1/devices/{id}/pin:
     get:
       operationId: get-device-pin
@@ -6604,6 +7167,112 @@ paths:
       summary: "Everything the device reports: hardware, capabilities, connection, now, location"
       tags:
         - Devices
+  /api/v1/devices/{id}/transfers:
+    get:
+      operationId: list-transfers
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Transfer"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Recent file transfers
+      tags:
+        - Files
+    post:
+      operationId: download-from-device
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Download-from-deviceRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transfer"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Ask a device for a file
+      tags:
+        - Files
+  /api/v1/devices/{id}/uploads:
+    post:
+      operationId: upload-to-device
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            encoding:
+              file:
+                contentType: application/octet-stream
+              path:
+                contentType: text/plain
+            schema:
+              properties:
+                file:
+                  contentEncoding: binary
+                  contentMediaType: application/octet-stream
+                  format: binary
+                  type: string
+                path:
+                  description: Full path of the file to create on the device
+                  type: string
+              required:
+                - file
+                - path
+              type: object
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transfer"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Send a file to a device
+      tags:
+        - Files
   /api/v1/devices/{id}/usage:
     get:
       operationId: usage-device
@@ -6854,6 +7523,31 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Replace one of domain-groups (needs the edit lock)
+      tags:
+        - Policy groups
+  /api/v1/domain-groups/{id}/refresh:
+    post:
+      operationId: refresh-domain-group
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListRefresh"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Fetch a group's source list now
       tags:
         - Policy groups
   /api/v1/domain-groups/{id}/usage:
@@ -8468,6 +9162,57 @@ paths:
       summary: Release your edit lock (for navigator.sendBeacon on page hide)
       tags:
         - Edit locks
+  /api/v1/maps:
+    get:
+      operationId: get-map-config
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MapConfig"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Where map tiles come from
+      tags:
+        - Maps
+  /api/v1/maps/search:
+    get:
+      operationId: search-address
+      parameters:
+        - explode: false
+          in: query
+          name: q
+          required: true
+          schema:
+            maxLength: 200
+            minLength: 3
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/GeoResult"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Find an address (asked by the server, only when the person searches)
+      tags:
+        - Maps
   /api/v1/me:
     get:
       operationId: get-me
@@ -9829,6 +10574,114 @@ paths:
       summary: A child's screen time by day and app
       tags:
         - Reports
+  /api/v1/requests:
+    get:
+      operationId: list-requests
+      parameters:
+        - description: Include decided ones (newest 200)
+          explode: false
+          in: query
+          name: all
+          schema:
+            description: Include decided ones (newest 200)
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Requests"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Time, app and chore requests
+      tags:
+        - Requests
+  /api/v1/requests/apps/{id}:
+    post:
+      operationId: decide-app-request
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Decision"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Approve or refuse an app; approval adds it to a software group
+      tags:
+        - Requests
+  /api/v1/requests/chores/{id}:
+    post:
+      operationId: decide-chore
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Decision"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Approve or refuse a ticked chore
+      tags:
+        - Requests
+  /api/v1/requests/time/{id}:
+    post:
+      operationId: decide-time-request
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Decision"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Give or refuse more time
+      tags:
+        - Requests
   /api/v1/retention:
     get:
       operationId: list-retention
@@ -10479,6 +11332,27 @@ paths:
       summary: Starter policy templates
       tags:
         - Policies
+  /api/v1/transfers/{id}/content:
+    get:
+      operationId: get-transfer-content
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Save a file fetched from a device
+      tags:
+        - Files
   /api/v1/users:
     delete:
       operationId: bulk-delete-users

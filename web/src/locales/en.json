@@ -192,7 +192,6 @@
     "deleted": "Deleted",
     "deny": "Deny",
     "details": "Created {{created}} · Updated {{updated}}",
-    "deviceMoreLater": "Status, files, screenshots and commands for this device are added in a later phase.",
     "devicePolicies": "Device policies",
     "devicePoliciesHint": "Checked in order. The default policy for the device's system always comes last.",
     "devicePolicy": "Device policy",
@@ -242,7 +241,6 @@
     "lockStatusBar": "Lock status bar",
     "loginMode": "Who uses it",
     "lon": "Longitude",
-    "mapLater": "The map picker comes later.",
     "maxMinutes": "Most minutes per window",
     "minSeconds": "Shortest answer (seconds)",
     "mix": "Question mix",
@@ -329,7 +327,10 @@
     "wipeOnExpiry": "Offer erase instead of lifting",
     "zeroNever": "0 never lifts",
     "shortenTitle": "Delete older data?",
-    "shortenBody": "{{n}} records are older than this and will be deleted."
+    "shortenBody": "{{n}} records are older than this and will be deleted.",
+    "lastRefreshed": "Last fetched {{when}}",
+    "notRefreshed": "Not fetched yet",
+    "refreshNow": "Fetch now"
   },
   "links": {
     "createNew": "Create new...",
@@ -454,7 +455,8 @@
     "software": "Software",
     "usage": "Usage",
     "users": "Users and groups",
-    "wifi": "Wi-Fi"
+    "wifi": "Wi-Fi",
+    "location": "Location"
   },
   "n": {
     "add": "Add target",
@@ -623,6 +625,58 @@
       "hardware_missing": "The device lacks the hardware",
       "permission_missing": "A permission is missing",
       "not_reported": "The device has not reported it"
+    }
+  },
+  "loc": {
+    "search": "Search for an address",
+    "find": "Find",
+    "none": "No positions in this range.",
+    "places": "Arrivals and departures",
+    "place": "Place",
+    "event": "Event",
+    "kind": {
+      "arrive": "Arrived",
+      "leave": "Left"
+    }
+  },
+  "req": {
+    "showAnswered": "Show answered requests",
+    "time": "More time",
+    "apps": "Apps to install",
+    "chores": "Ticked chores",
+    "minutes": "Minutes",
+    "reason": "Reason",
+    "packageName": "Package",
+    "chore": "Chore",
+    "reward": "Reward",
+    "approve": "Approve",
+    "deny": "Refuse",
+    "addTo": "Add to software group",
+    "addToHint": "The app is allowed where a policy allows this group.",
+    "pending": "Waiting",
+    "approved": "Approved",
+    "denied": "Refused"
+  },
+  "files": {
+    "title": "Files",
+    "up": "Up",
+    "reload": "Reload",
+    "waiting": "Waiting for the device…",
+    "failed": "The device could not do that.",
+    "fetch": "Get",
+    "delete": "Delete from the device?",
+    "upload": "Send a file here",
+    "newFolder": "New folder",
+    "create": "Create",
+    "transfers": "Transfers",
+    "save": "Save",
+    "expires": "Files are removed from the server after 24 hours.",
+    "status": {
+      "pending": "Waiting",
+      "transferring": "Moving",
+      "done": "Done",
+      "failed": "Failed",
+      "expired": "Expired"
     }
   }
 }

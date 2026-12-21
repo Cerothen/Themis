@@ -1,4 +1,4 @@
-import { Alert, Button, Checkbox, Group, SegmentedControl, Select, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Button, Checkbox, Group, SegmentedControl, Select, SimpleGrid, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { tk } from '../../i18n';
 import { useConfirm } from '../../kit/KtConfirm';
 import { KtFieldset } from '../../kit/KtFieldset';
 import { useFormat } from '../../lib/format';
+import { DeviceFiles } from '../../pages/DeviceFiles';
 import type { FormProps, Related } from '../define';
 import { useOptions } from '../rest';
 import { LinkRows, RowList, useBind, type Row } from './ui';
@@ -131,7 +132,7 @@ export function DeviceForm(p: FormProps) {
         </Stack>
       </KtFieldset>
       <PolicyLinks p={p} kind="device" os={String(p.d.os ?? '')} />
-      <Alert color="blue" variant="light">{t('f.deviceMoreLater')}</Alert>
+      {p.id && <DeviceFiles id={p.id} />}
     </Stack>
   );
 }

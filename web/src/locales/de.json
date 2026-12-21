@@ -192,7 +192,6 @@
     "deleted": "Gelöscht",
     "deny": "Sperren",
     "details": "Erstellt {{created}} · Geändert {{updated}}",
-    "deviceMoreLater": "Status, Dateien, Bildschirmfotos und Befehle für dieses Gerät folgen später.",
     "devicePolicies": "Richtlinien des Geräts",
     "devicePoliciesHint": "Der Reihe nach geprüft. Die Standardrichtlinie für das System des Geräts kommt immer zuletzt.",
     "devicePolicy": "Gerätrichtlinie",
@@ -242,7 +241,6 @@
     "lockStatusBar": "Statusleiste sperren",
     "loginMode": "Wer es benutzt",
     "lon": "Längengrad",
-    "mapLater": "Die Kartenauswahl folgt später.",
     "maxMinutes": "Höchstens Minuten pro Zeitfenster",
     "minSeconds": "Kürzeste Antwort (Sekunden)",
     "mix": "Fragenmix",
@@ -329,7 +327,10 @@
     "wipeOnExpiry": "Löschen statt Aufheben anbieten",
     "zeroNever": "0 hebt nie auf",
     "shortenTitle": "Ältere Daten löschen?",
-    "shortenBody": "{{n}} ältere Einträge werden gelöscht."
+    "shortenBody": "{{n}} ältere Einträge werden gelöscht.",
+    "lastRefreshed": "Zuletzt abgerufen {{when}}",
+    "notRefreshed": "Noch nicht abgerufen",
+    "refreshNow": "Jetzt abrufen"
   },
   "links": {
     "createNew": "Neu erstellen ...",
@@ -454,7 +455,8 @@
     "software": "Apps",
     "usage": "Nutzung",
     "users": "Benutzer und Gruppen",
-    "wifi": "WLAN"
+    "wifi": "WLAN",
+    "location": "Standort"
   },
   "n": {
     "add": "Ziel hinzufügen",
@@ -623,6 +625,58 @@
       "hardware_missing": "Hardware fehlt",
       "permission_missing": "Berechtigung fehlt",
       "not_reported": "Vom Gerät nicht gemeldet"
+    }
+  },
+  "loc": {
+    "search": "Adresse suchen",
+    "find": "Suchen",
+    "none": "Keine Positionen in diesem Zeitraum.",
+    "places": "Ankünfte und Abfahrten",
+    "place": "Ort",
+    "event": "Ereignis",
+    "kind": {
+      "arrive": "Angekommen",
+      "leave": "Verlassen"
+    }
+  },
+  "req": {
+    "showAnswered": "Beantwortete anzeigen",
+    "time": "Mehr Zeit",
+    "apps": "Apps zum Installieren",
+    "chores": "Abgehakte Aufgaben",
+    "minutes": "Minuten",
+    "reason": "Grund",
+    "packageName": "Paket",
+    "chore": "Aufgabe",
+    "reward": "Belohnung",
+    "approve": "Genehmigen",
+    "deny": "Ablehnen",
+    "addTo": "Zur Softwaregruppe hinzufügen",
+    "addToHint": "Die App ist erlaubt, wo eine Richtlinie diese Gruppe erlaubt.",
+    "pending": "Offen",
+    "approved": "Genehmigt",
+    "denied": "Abgelehnt"
+  },
+  "files": {
+    "title": "Dateien",
+    "up": "Nach oben",
+    "reload": "Neu laden",
+    "waiting": "Warten auf das Gerät…",
+    "failed": "Das Gerät konnte das nicht ausführen.",
+    "fetch": "Holen",
+    "delete": "Vom Gerät löschen?",
+    "upload": "Datei hierher senden",
+    "newFolder": "Neuer Ordner",
+    "create": "Anlegen",
+    "transfers": "Übertragungen",
+    "save": "Speichern",
+    "expires": "Dateien werden nach 24 Stunden vom Server entfernt.",
+    "status": {
+      "pending": "Wartet",
+      "transferring": "Läuft",
+      "done": "Fertig",
+      "failed": "Fehlgeschlagen",
+      "expired": "Abgelaufen"
     }
   }
 }

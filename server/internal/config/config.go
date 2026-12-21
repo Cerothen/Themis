@@ -28,23 +28,38 @@ const EnvPrefix = "THEMIS_"
 
 // Config is the full set of core settings.
 type Config struct {
-	DataDir        string   `koanf:"dataDir"`
-	PublicURL      string   `koanf:"publicUrl"`
-	Listen         Listen   `koanf:"listen"`
-	TrustedProxies []string `koanf:"trustedProxies"`
-	Auth           Auth     `koanf:"auth"`
-	Security       Security `koanf:"security"`
-	Log            Log      `koanf:"log"`
-	Metrics        Metrics  `koanf:"metrics"`
-	Alerts         Alerts   `koanf:"alerts"`
-	Wake           Wake     `koanf:"wake"`
-	Storage        Storage  `koanf:"storage"`
+	DataDir        string    `koanf:"dataDir"`
+	PublicURL      string    `koanf:"publicUrl"`
+	Listen         Listen    `koanf:"listen"`
+	TrustedProxies []string  `koanf:"trustedProxies"`
+	Auth           Auth      `koanf:"auth"`
+	Security       Security  `koanf:"security"`
+	Log            Log       `koanf:"log"`
+	Metrics        Metrics   `koanf:"metrics"`
+	Alerts         Alerts    `koanf:"alerts"`
+	Wake           Wake      `koanf:"wake"`
+	Storage        Storage   `koanf:"storage"`
+	Transfers      Transfers `koanf:"transfers"`
+	Maps           Maps      `koanf:"maps"`
 }
 
 // Storage limits the space collected files may take.
 type Storage struct {
 	// MaxGB caps screenshots and file transfers together; the oldest go first. 0 is no limit.
 	MaxGB int `koanf:"maxGB"`
+}
+
+// Transfers limits files sent to or fetched from devices.
+type Transfers struct {
+	MaxMB int `koanf:"maxMB"`
+}
+
+// Maps names the map services. TileURL is used by the browser; SearchURL (a
+// Nominatim-style endpoint) by the server, only when someone searches. Empty
+// turns address search off.
+type Maps struct {
+	TileURL   string `koanf:"tileUrl"`
+	SearchURL string `koanf:"searchUrl"`
 }
 
 // Wake lets the server wake sleeping tablets between check-ins. Check-ins stay the fallback.
@@ -174,12 +189,14 @@ func Defaults() Config {
 				ButtonLabel:   "Sign in with single sign-on",
 			},
 		},
-		Security: Security{LoginMaxFailures: 5},
-		Log:      Log{Level: "info", Format: "text"},
-		Metrics:  Metrics{Address: ":9090"},
-		Alerts:   Alerts{SilentMinutes: 60},
-		Wake:     Wake{UnifiedPush: true},
-		Storage:  Storage{MaxGB: 20},
+		Security:  Security{LoginMaxFailures: 5},
+		Log:       Log{Level: "info", Format: "text"},
+		Metrics:   Metrics{Address: ":9090"},
+		Alerts:    Alerts{SilentMinutes: 60},
+		Wake:      Wake{UnifiedPush: true},
+		Storage:   Storage{MaxGB: 20},
+		Transfers: Transfers{MaxMB: 500},
+		Maps:      Maps{TileURL: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", SearchURL: "https://nominatim.openstreetmap.org/search"},
 	}
 }
 

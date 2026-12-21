@@ -18,6 +18,7 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/domainlist"
 	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/ids"
 	"github.com/Cerothen/themis/server/internal/notify"
@@ -382,6 +383,15 @@ func registerLinks(api huma.API, d *Deps) {
 			input, caps, err := LoadInput(ctx, d.DB, d.Sealer, b.DeviceID, b.ChildID, at, false)
 			if err != nil {
 				return nil, crud.Err(err)
+			}
+			// Matching needs the downloaded lists too.
+			for id, g := range input.Library.Domains {
+				for _, h := range g.Lists {
+					if more, err := domainlist.Load(d.Cfg.DataDir, h); err == nil {
+						g.Domains = append(g.Domains, more...)
+					}
+				}
+				input.Library.Domains[id] = g
 			}
 			res, err := policy.Preview(d.Spec, d.Matrix, input, caps, policy.Tests{App: b.App, Domain: b.Domain, Number: b.Number, SSID: b.SSID})
 			if err != nil {

@@ -27,6 +27,7 @@ type Rule struct {
 	Action       string   `json:"action"`
 	LimitMinutes int      `json:"limitMinutes,omitempty"`
 	Entries      []string `json:"entries"`
+	Lists        []string `json:"lists,omitempty"` // hashes of list files with more entries
 	Source       Source   `json:"source"`
 }
 
@@ -142,7 +143,7 @@ func Resolve(spec policyspec.Spec, in Input) (Effective, error) {
 			case KindDomain:
 				if g, ok := lib.Domains[it.Ref]; ok {
 					src.BlockName = g.Name
-					e.Domains = append(e.Domains, Rule{Action: it.Action, Entries: g.Domains, Source: src})
+					e.Domains = append(e.Domains, Rule{Action: it.Action, Entries: g.Domains, Lists: g.Lists, Source: src})
 				}
 			case KindPhone:
 				if g, ok := lib.Phones[it.Ref]; ok {

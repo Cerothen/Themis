@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -27,6 +28,7 @@ var commandPermission = map[string]string{
 	"screenshot": "devices.screen", "start_live_share": "devices.screen", "stop_live_share": "devices.screen",
 	"rotate_pin": "devices.pin", "offboard": "devices.remove", "wipe": "devices.erase",
 	"adjust_time": "children.time", "answer_time_request": "requests.decide",
+	"file_list": "devices.files", "file_delete": "devices.files.write", "file_mkdir": "devices.files.write",
 }
 
 // adminOnlyCommands may only be sent by application administrators.
@@ -170,6 +172,15 @@ func registerDevices(api huma.API, d *Deps) {
 			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
 				return nil, crud.Err(err)
 			}
+			if strings.HasPrefix(in.Body.Kind, "file_") {
+				var f struct {
+					Path string `json:"path"`
+				}
+				_ = json.Unmarshal(in.Body.Payload, &f)
+				if _, err := cleanPath(f.Path); err != nil {
+					return nil, err
+				}
+			}
 			cmd, err := d.Devices.Enqueue(ctx, in.ID, in.Body.Kind, in.Body.Payload, p.UserID)
 			if errors.Is(err, devices.ErrNotFound) {
 				return nil, huma.Error404NotFound("not found")
@@ -180,7 +191,15 @@ func registerDevices(api huma.API, d *Deps) {
 			if d.Hub != nil {
 				d.Hub.Deliver(context.WithoutCancel(ctx), cmd)
 			}
-			d.Audit(ctx, "device.command."+in.Body.Kind, "device/"+in.ID, map[string]string{"command": cmd.ID})
+			details := map[string]string{"command": cmd.ID}
+			if strings.HasPrefix(in.Body.Kind, "file_") {
+				var f struct {
+					Path string `json:"path"`
+				}
+				_ = json.Unmarshal(in.Body.Payload, &f)
+				details["path"] = f.Path
+			}
+			d.Audit(ctx, "device.command."+in.Body.Kind, "device/"+in.ID, details)
 			r := devices.Redacted(*cmd)
 			return &struct{ Body *devices.Command }{&r}, nil
 		})

@@ -4,6 +4,8 @@ import * as E from '../entities';
 import { Agents } from '../pages/Agents';
 import { NotificationSettings } from '../pages/Notifications';
 import { ActivityReport, LearningReport, PolicyReport, UsageReport } from '../pages/Reports';
+import { LocationReport } from '../pages/LocationReport';
+import { Requests } from '../pages/Requests';
 import { AuditLog } from '../pages/AuditLog';
 import { Dashboard } from '../pages/Dashboard';
 import { ReconnectCard } from '../pages/ReconnectCard';
@@ -26,7 +28,7 @@ export const appTree: TreeGroup[] = [
         labelKey: tk('nav.children'),
         icon: IconUsers,
         perm: 'children.view',
-        tabs: [tab('children', tk('tabs.children'), undefined, () => <E.child.Tab />), tab('chores', tk('tabs.chores'), 'chores.manage', () => <E.chore.Tab />), tab('requests', tk('tabs.requests'), 'requests.decide')],
+        tabs: [tab('children', tk('tabs.children'), undefined, () => <E.child.Tab />), tab('chores', tk('tabs.chores'), 'chores.manage', () => <E.chore.Tab />), tab('requests', tk('tabs.requests'), 'requests.decide', Requests)],
       },
       {
         id: 'devices',
@@ -84,7 +86,7 @@ export const appTree: TreeGroup[] = [
         icon: IconChartBar,
         perm: 'reports.view',
         tabs: [tab('usage', tk('tabs.usage'), undefined, UsageReport), tab('activity', tk('tabs.activity'), undefined, ActivityReport), tab('learning', tk('tabs.learningReport'), undefined, LearningReport),
-          tab('policy', tk('tabs.policyReport'), 'policies.view', PolicyReport)],
+          tab('policy', tk('tabs.policyReport'), 'policies.view', PolicyReport), tab('location', tk('tabs.location'), undefined, LocationReport)],
       },
       {
         id: 'settings',

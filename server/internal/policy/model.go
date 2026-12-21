@@ -75,6 +75,7 @@ type WifiNetwork struct {
 type DomainGroup struct {
 	ID, Name string
 	Domains  []string
+	Lists    []string // hashes of downloaded list files
 }
 
 // PhoneGroup lists phone numbers.

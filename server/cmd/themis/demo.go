@@ -45,7 +45,8 @@ func demoCmd() *cobra.Command {
 					_, err = tx.ExecContext(ctx, q, args...)
 				}
 			}
-			device := ids.New()
+			device, place := ids.New(), ids.New()
+			exec(`INSERT INTO place (id, name, lat, lon) VALUES (?, 'School', 43.6629, -79.3957)`, place)
 			exec(`INSERT INTO device (id, name, os, model, public_key, last_seen_at) VALUES (?, 'Kitchen tablet', 'android', 'Sample tablet', x'00', ?)`, device, entity.Timestamp(time.Now()))
 			exec(`INSERT INTO device_assignment (device_id, login_mode) VALUES (?, 'ask')`, device)
 			now, seq := time.Now().UTC(), 0
@@ -73,6 +74,14 @@ func demoCmd() *cobra.Command {
 					exec(`INSERT INTO time_ledger (id, child_id, device_id, kind, seconds, occurred_at, device_seq) VALUES (?, ?, ?, 'earned', 240, ?, ?)`, ids.New(), child, device, entity.Timestamp(at), seq)
 				}
 			}
+			start := time.Now().UTC().Add(-2 * time.Hour)
+			for i := range 12 {
+				exec(`INSERT INTO location_point (id, device_id, lat, lon, accuracy_m, at) VALUES (?, ?, ?, ?, 20, ?)`,
+					ids.New(), device, 43.6560+float64(i)*0.00063, -79.4040+float64(i)*0.00075, entity.Timestamp(start.Add(time.Duration(i)*5*time.Minute)))
+			}
+			exec(`INSERT INTO place_event (id, place_id, device_id, kind, at) VALUES (?, ?, ?, 'arrive', ?)`, ids.New(), place, device, entity.Timestamp(start.Add(time.Hour)))
+			exec(`INSERT INTO time_request (id, child_id, device_id, minutes, reason) SELECT ?, id, ?, 20, 'Finishing a drawing' FROM child WHERE name = 'Alex'`, ids.New(), device)
+			exec(`INSERT INTO app_request (id, child_id, device_id, package_name, label) SELECT ?, id, ?, 'org.example.chess', 'Chess' FROM child WHERE name = 'Sam'`, ids.New(), device)
 			if err != nil {
 				return err
 			}

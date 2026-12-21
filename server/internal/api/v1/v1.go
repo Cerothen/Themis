@@ -65,6 +65,10 @@ func Register(api huma.API, d *Deps) {
 	registerNotify(api, d)
 	registerOps(api, d)
 	registerReports(api, d)
+	registerLists(api, d)
+	registerRequests(api, d)
+	registerFiles(api, d)
+	registerPlaces(api, d)
 }
 
 // Audit writes an activity log row for the signed-in user.
@@ -244,19 +248,11 @@ func registerEntities(api huma.API, d *Deps) {
 			var out []DomainEntry
 			for _, e := range g.Domains {
 				dom := strings.Trim(strings.ToLower(strings.TrimSpace(e.Domain)), ".")
-				if dom == "" || seen[dom] || e.FromSource {
+				if dom == "" || seen[dom] {
 					continue
 				}
 				seen[dom] = true
 				out = append(out, DomainEntry{Domain: dom})
-			}
-			if old != nil && old.SourceURL == g.SourceURL {
-				for _, e := range old.Domains {
-					if e.FromSource && !seen[e.Domain] {
-						seen[e.Domain] = true
-						out = append(out, e)
-					}
-				}
 			}
 			if g.SourceURL != "" && !strings.HasPrefix(g.SourceURL, "https://") {
 				return unprocessable("the source list must be an https:// address")
