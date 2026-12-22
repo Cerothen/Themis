@@ -1,8 +1,8 @@
 name: CI
+# Started by hand only, to stay within the account's Actions limit:
+# Actions > CI > Run workflow, then choose the branch.
 on:
-  push:
-    branches: [dev, main]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
