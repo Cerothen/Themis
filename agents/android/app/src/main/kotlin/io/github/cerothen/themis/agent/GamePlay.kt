@@ -131,9 +131,11 @@ class GamePaneState {
 @Composable
 fun CustomGamePane(
     pkg: CustomPackage,
+    childId: String,
     config: String,
     bridge: GameBridge,
     controller: GameController,
+    features: GameFeatures,
     state: GamePaneState,
     onRetry: () -> Unit,
     onSkip: () -> Unit,
@@ -150,7 +152,7 @@ fun CustomGamePane(
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             val err = state.failed
             if (err == null) {
-                CustomGameView(pkg, config, bridge, controller, Modifier.fillMaxSize())
+                CustomGameView(pkg, childId, config, bridge, controller, features, Modifier.fillMaxSize())
                 if (state.loading) CircularProgressIndicator()
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {

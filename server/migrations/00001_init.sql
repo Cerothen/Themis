@@ -590,8 +590,10 @@ CREATE TABLE place (
 
 -- ============================================================ learning
 CREATE TABLE custom_game (
-    id         TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
-    created_at TEXT NOT NULL
+    id           TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
+    created_at   TEXT NOT NULL,
+    -- What a parent decided about the permissions its versions ask for: {"camera": true, "internet:example.org": false}.
+    allowed_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(allowed_json))
 );
 
 CREATE TABLE custom_game_version (

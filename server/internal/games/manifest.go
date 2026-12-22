@@ -43,85 +43,44 @@ type SettingField struct {
 	Options      []Option        `json:"options,omitempty" required:"false"`
 }
 
-// SeedContract describes how a package uses the seed.
-type SeedContract struct {
-	SeedMode             string   `json:"seedMode,omitempty" required:"false" enum:"NONE,INITIAL_LAYOUT,FULL_DETERMINISTIC" doc:"2.0: how far the seed fixes the round; 1.x packages are FULL_DETERMINISTIC"`
-	PRNG                 string   `json:"prng,omitempty" required:"false"`
-	DeterministicInputs  []string `json:"deterministicInputs,omitempty" required:"false"`
-	ReplayDescription    string   `json:"replayDescription,omitempty" required:"false" doc:"1.x"`
-	TelemetryKeys        []string `json:"telemetryKeys,omitempty" required:"false" doc:"2.0: keys the game reports in submitAnswer"`
-	TelemetryDescription string   `json:"telemetryDescription,omitempty" required:"false" doc:"2.0"`
-}
-
-// HostChrome says which controls the host draws (2.0).
+// HostChrome says which controls the host draws around the game.
 type HostChrome struct {
 	ShowSkip  bool `json:"showSkip"`
 	ShowMute  bool `json:"showMute"`
 	ShowPause bool `json:"showPause"`
 }
 
-// Accessibility says what a game adapts to (2.0).
-type Accessibility struct {
-	SupportsReducedMotion  bool `json:"supportsReducedMotion"`
-	SupportsColorblindMode bool `json:"supportsColorblindMode"`
-	RequiresAudio          bool `json:"requiresAudio"`
-}
+// How far a replay shows what the child saw.
+const (
+	ReplayExact = "EXACT" // seed, grade and settings rebuild the round
+	ReplayStart = "START" // they rebuild how it began
+	ReplayNone  = "NONE"
+)
 
-// ContentSchema declares question content a game accepts in contentPayload (2.0).
-type ContentSchema struct {
-	SupportedTypes   []string `json:"supportedTypes"`
-	MinItems         int      `json:"minItems"`
-	MaxItems         int      `json:"maxItems"`
-	FallbackToArcade bool     `json:"fallbackToArcade"`
-}
-
-// Manifest is a package's manifest.json.
+// Manifest is what Themis understood of a package's manifest.json, whichever spec version it was
+// written for. Keys it doesn't know are ignored, and Notes says what was left out or corrected.
 type Manifest struct {
 	SpecVersion       string         `json:"specVersion"`
 	ID                string         `json:"id"`
 	Name              string         `json:"name"`
 	Version           string         `json:"version"`
+	Kind              string         `json:"kind" enum:"LEARNING,ARCADE" doc:"ARCADE games have no learning goal and earn nothing by themselves"`
 	Description       string         `json:"description,omitempty" required:"false"`
 	SupportedGrades   []string       `json:"supportedGrades"`
 	CurriculumStrands []string       `json:"curriculumStrands,omitempty" required:"false"`
-	TTSPolicy         string         `json:"ttsPolicy" enum:"ALLOWED,DISABLED_READING_TEST,HOST_MANAGED,DISABLED" doc:"2.0: ALLOWED, HOST_MANAGED or DISABLED (default ALLOWED); 1.x: ALLOWED or DISABLED_READING_TEST"`
-	ViewportPolicy    string         `json:"viewportPolicy" enum:"SINGLE_SCREEN_LOCKED,SCROLLABLE_PASSAGE_G4_PLUS"`
-	SeedContract      SeedContract   `json:"seedContract"`
+	SupportedLocales  []string       `json:"supportedLocales"`
+	Orientation       string         `json:"orientation" enum:"LANDSCAPE,PORTRAIT,ANY"`
+	Replay            string         `json:"replay" enum:"EXACT,START,NONE"`
+	MinSeconds        int            `json:"minSecondsPerPuzzle" doc:"Rounds finished faster earn nothing"`
+	HostChrome        HostChrome     `json:"hostChrome"`
+	RequiresAudio     bool           `json:"requiresAudio"`
+	Permissions       []Permission   `json:"permissions" doc:"What the game asks for beyond a browser page"`
 	SettingsSchema    []SettingField `json:"settingsSchema"`
-
-	// 2.0 fields; empty for 1.x packages.
-	SupportedLocales    []string       `json:"supportedLocales,omitempty" required:"false" doc:"BCP 47 tags; default [\"en\"]"`
-	Orientation         string         `json:"orientation,omitempty" required:"false" enum:"LANDSCAPE,PORTRAIT,ANY" doc:"Default LANDSCAPE"`
-	GraphicsBackend     string         `json:"graphicsBackend,omitempty" required:"false" enum:"CANVAS_2D,WEBGL2,DOM" doc:"Default CANVAS_2D"`
-	MinSecondsPerPuzzle *float64       `json:"minSecondsPerPuzzle,omitempty" required:"false" doc:"2.0: the default for the per-child minimum (3 to 600)"`
-	PreloadAssets       []string       `json:"preloadAssets,omitempty" required:"false"`
-	HostChrome          *HostChrome    `json:"hostChrome,omitempty" required:"false"`
-	InputProfile        []string       `json:"inputProfile,omitempty" required:"false"`
-	Accessibility       *Accessibility `json:"accessibility,omitempty" required:"false"`
-	ContentSchema       *ContentSchema `json:"contentSchema,omitempty" required:"false"`
+	Notes             []string       `json:"notes" doc:"Things in the package that were ignored or look wrong"`
 }
 
-// V2 reports whether the package follows spec 2.x.
-func (m *Manifest) V2() bool { return strings.HasPrefix(m.SpecVersion, "2.") }
-
-// SeedMode is how far the seed fixes a round: 1.x packages are always fully deterministic.
-func (m *Manifest) SeedMode() string {
-	if !m.V2() {
-		return "FULL_DETERMINISTIC"
-	}
-	return m.SeedContract.SeedMode
-}
-
-// Arcade reports a game with no learning goal (curriculumStrands ARCADE_REWARD).
-func (m *Manifest) Arcade() bool { return slices.Contains(m.CurriculumStrands, "ARCADE_REWARD") }
-
-// DefaultMinSeconds is the package's own default minimum seconds per puzzle.
-func (m *Manifest) DefaultMinSeconds() int {
-	if m.MinSecondsPerPuzzle != nil {
-		return int(min(max(*m.MinSecondsPerPuzzle, 3), 600))
-	}
-	return DefaultMinSeconds
-}
+// Arcade reports a game with no learning goal.
+func (m *Manifest) Arcade() bool { return m.Kind == "ARCADE" }
 
 // InvalidError explains why a package or settings were refused.
 type InvalidError struct{ Msg string }
@@ -135,177 +94,159 @@ var (
 	idRe      = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	versionRe = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$`)
 	keyRe     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,39}$`)
-	strandRe  = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,39}$`)
 )
 
-// ParseManifest decodes and checks manifest.json.
+// raw reads manifest keys one by one, so that a wrong optional key costs a note, not the package.
+type raw struct {
+	keys  map[string]json.RawMessage
+	notes *[]string
+}
+
+func (r raw) note(f string, a ...any) { *r.notes = append(*r.notes, fmt.Sprintf(f, a...)) }
+
+// optional decodes a key, or keeps the default when it is absent or has the wrong type.
+func optional[T any](r raw, key string, def T) T {
+	b, ok := r.keys[key]
+	if !ok || string(b) == "null" {
+		return def
+	}
+	var v T
+	if json.Unmarshal(b, &v) != nil {
+		r.note("%s has the wrong type and was ignored", key)
+		return def
+	}
+	return v
+}
+
+func (r raw) object(key string) raw {
+	return raw{optional(r, key, map[string]json.RawMessage{}), r.notes}
+}
+
+// choice reads a key with a fixed set of values.
+func (r raw) choice(key, def string, ok ...string) string {
+	v := optional(r, key, def)
+	if v != def && !slices.Contains(ok, v) {
+		r.note("%s: %q is not one of %s; %s is used", key, v, strings.Join(ok, ", "), def)
+		return def
+	}
+	return v
+}
+
+// ParseManifest decodes manifest.json. Only what Themis can't do without is refused: a readable
+// file of a known spec, id, name, version, grades, and settings that can be drawn.
 func ParseManifest(b []byte) (*Manifest, error) {
-	var m Manifest
-	if err := json.Unmarshal(b, &m); err != nil {
+	m := Manifest{Notes: []string{}, Permissions: []Permission{}, SettingsSchema: []SettingField{}}
+	r := raw{notes: &m.Notes}
+	if err := json.Unmarshal(b, &r.keys); err != nil {
 		return nil, invalid("manifest.json is not valid JSON: %v", err)
 	}
-	if err := m.Check(); err != nil {
-		return nil, err
+	m.SpecVersion = optional(r, "specVersion", "")
+	major, _, _ := strings.Cut(m.SpecVersion, ".")
+	if major != "1" && major != "2" && major != "3" {
+		return nil, invalid("specVersion %q is not supported (this server reads 1.x, 2.x and 3.x)", m.SpecVersion)
 	}
-	return &m, nil
-}
-
-// Check validates every field.
-func (m *Manifest) Check() error {
-	if !strings.HasPrefix(m.SpecVersion, "1.") && !m.V2() {
-		return invalid("specVersion %q is not supported (this server reads 1.x and 2.x)", m.SpecVersion)
-	}
-	if m.V2() {
-		if err := m.checkV2(); err != nil {
-			return err
-		}
-	}
+	m.ID, m.Version = optional(r, "id", ""), optional(r, "version", "")
+	m.Name = strings.TrimSpace(optional(r, "name", ""))
+	m.Description = cut(optional(r, "description", ""), 1000)
 	switch {
 	case len(m.ID) > 64 || !idRe.MatchString(m.ID):
-		return invalid("id must be kebab-case letters and digits, at most 64 characters")
+		return nil, invalid("id must be kebab-case letters and digits, at most 64 characters")
 	case !versionRe.MatchString(m.Version):
-		return invalid("version must be 1 to 32 characters of letters, digits, '.', '+' or '-'")
-	case strings.TrimSpace(m.Name) == "" || len([]rune(m.Name)) > 80:
-		return invalid("name must be 1 to 80 characters")
-	case len([]rune(m.Description)) > 500:
-		return invalid("description is longer than 500 characters")
-	case len(m.SupportedGrades) == 0:
-		return invalid("supportedGrades is empty")
-	case !m.V2() && m.TTSPolicy != "ALLOWED" && m.TTSPolicy != "DISABLED_READING_TEST":
-		return invalid("ttsPolicy must be ALLOWED or DISABLED_READING_TEST")
-	case !m.V2() && m.ViewportPolicy != "SINGLE_SCREEN_LOCKED" && m.ViewportPolicy != "SCROLLABLE_PASSAGE_G4_PLUS":
-		return invalid("viewportPolicy must be SINGLE_SCREEN_LOCKED or SCROLLABLE_PASSAGE_G4_PLUS")
-	case !m.V2() && (m.SeedContract.PRNG == "" || len(m.SeedContract.PRNG) > 40):
-		return invalid("seedContract.prng must name the PRNG")
-	case len(m.SeedContract.ReplayDescription) > 1000:
-		return invalid("seedContract.replayDescription is longer than 1000 characters")
-	case len(m.CurriculumStrands) > 20:
-		return invalid("curriculumStrands has more than 20 entries")
-	case len(m.SettingsSchema) > 30:
-		return invalid("settingsSchema has more than 30 fields")
+		return nil, invalid("version must be 1 to 32 characters of letters, digits, '.', '+' or '-'")
+	case m.Name == "" || len([]rune(m.Name)) > 80:
+		return nil, invalid("name must be 1 to 80 characters")
 	}
-	seen := map[string]bool{}
-	for _, g := range m.SupportedGrades {
-		i := slices.Index(Grades, g)
-		if i < 0 || seen[g] {
-			return invalid("supportedGrades: %q is unknown or repeated (use JK, SK, G1..G8)", g)
-		}
-		if m.ViewportPolicy == "SCROLLABLE_PASSAGE_G4_PLUS" && i < slices.Index(Grades, "G4") {
-			return invalid("SCROLLABLE_PASSAGE_G4_PLUS is only for grades 4 to 8, not %s", g)
-		}
-		seen[g] = true
-	}
-	for _, s := range m.CurriculumStrands {
-		if !strandRe.MatchString(s) {
-			return invalid("curriculumStrands: %q must be UPPER_SNAKE_CASE", s)
+	for _, g := range optional(r, "supportedGrades", []string{}) {
+		if !slices.Contains(Grades, g) {
+			r.note("supportedGrades: %q is unknown (use JK, SK, G1 to G8)", g)
+		} else if !slices.Contains(m.SupportedGrades, g) {
+			m.SupportedGrades = append(m.SupportedGrades, g)
 		}
 	}
-	keys := map[string]bool{}
-	for _, f := range m.SettingsSchema {
-		if !keyRe.MatchString(f.Key) || keys[f.Key] {
-			return invalid("settingsSchema: key %q is invalid or repeated", f.Key)
-		}
-		if f.Key == "minSecondsPerPuzzle" {
-			return invalid("settingsSchema: minSecondsPerPuzzle is a host setting and can't be redefined")
-		}
-		keys[f.Key] = true
-		if strings.TrimSpace(f.Label) == "" || len([]rune(f.Label)) > 80 || len([]rune(f.Description)) > 300 {
-			return invalid("settingsSchema %s: label must be 1 to 80 characters, description at most 300", f.Key)
-		}
-		if err := f.check(); err != nil {
-			return err
-		}
+	if len(m.SupportedGrades) == 0 {
+		return nil, invalid("supportedGrades must name at least one of JK, SK, G1 to G8")
 	}
-	return nil
-}
-
-// checkV2 checks the 2.0 fields and fills in their defaults.
-func (m *Manifest) checkV2() error {
-	oneOf := func(field, v string, ok ...string) error {
-		if !slices.Contains(ok, v) {
-			return invalid("%s must be one of %s, not %q", field, strings.Join(ok, ", "), v)
+	strands := optional(r, "curriculumStrands", []string{})
+	m.CurriculumStrands = strands[:min(len(strands), 50)]
+	m.Kind = "LEARNING"
+	if slices.Contains(m.CurriculumStrands, "ARCADE_REWARD") {
+		m.Kind = "ARCADE"
+	}
+	m.Kind = r.choice("kind", m.Kind, "LEARNING", "ARCADE")
+	for _, l := range optional(r, "supportedLocales", []string{"en"}) {
+		if localeRe.MatchString(l) {
+			m.SupportedLocales = append(m.SupportedLocales, l)
+		} else {
+			r.note("supportedLocales: %q is not a language tag", l)
 		}
-		return nil
-	}
-	if m.TTSPolicy == "" {
-		m.TTSPolicy = "ALLOWED"
-	}
-	if m.Orientation == "" {
-		m.Orientation = "LANDSCAPE"
-	}
-	if m.GraphicsBackend == "" {
-		m.GraphicsBackend = "CANVAS_2D"
 	}
 	if len(m.SupportedLocales) == 0 {
 		m.SupportedLocales = []string{"en"}
 	}
-	if m.SeedContract.SeedMode == "" {
-		m.SeedContract.SeedMode = "NONE"
-		if m.SeedContract.PRNG != "" {
-			m.SeedContract.SeedMode = "INITIAL_LAYOUT"
+	orientation := map[string]string{"1": "ANY", "2": "LANDSCAPE", "3": "ANY"}[major]
+	m.Orientation = r.choice("orientation", orientation, "LANDSCAPE", "PORTRAIT", "ANY")
+	m.MinSeconds = int(min(max(optional(r, "minSecondsPerPuzzle", float64(DefaultMinSeconds)), 0), 600))
+	chrome := r.object("hostChrome")
+	m.HostChrome = HostChrome{ShowSkip: optional(chrome, "showSkip", true), ShowMute: optional(chrome, "showMute", false), ShowPause: optional(chrome, "showPause", false)}
+	m.RequiresAudio = optional(r, "requiresAudio", optional(r.object("accessibility"), "requiresAudio", false))
+	if major == "3" {
+		m.Replay = r.choice("replay", ReplayNone, ReplayExact, ReplayStart, ReplayNone)
+		m.Permissions = r.permissions()
+	} else {
+		m.Replay = oldReplay(major, r.object("seedContract"))
+		m.Permissions = oldPermissions(optional(r, "ttsPolicy", "ALLOWED"))
+	}
+	if b, ok := r.keys["settingsSchema"]; ok && string(b) != "null" {
+		if err := json.Unmarshal(b, &m.SettingsSchema); err != nil {
+			return nil, invalid("settingsSchema: %v", err)
 		}
 	}
-	if m.HostChrome == nil {
-		m.HostChrome = &HostChrome{ShowSkip: true}
+	return &m, m.checkSettings()
+}
+
+// oldReplay is what the 1.x and 2.x seedContract says about replays.
+func oldReplay(major string, c raw) string {
+	if major == "1" {
+		return ReplayExact
 	}
-	if m.Accessibility == nil {
-		m.Accessibility = &Accessibility{}
+	def := "NONE"
+	if optional(c, "prng", "") != "" {
+		def = "INITIAL_LAYOUT"
 	}
-	for _, e := range []error{
-		oneOf("ttsPolicy", m.TTSPolicy, "ALLOWED", "HOST_MANAGED", "DISABLED"),
-		oneOf("viewportPolicy", m.ViewportPolicy, "SINGLE_SCREEN_LOCKED"),
-		oneOf("orientation", m.Orientation, "LANDSCAPE", "PORTRAIT", "ANY"),
-		oneOf("graphicsBackend", m.GraphicsBackend, "CANVAS_2D", "WEBGL2", "DOM"),
-		oneOf("seedContract.seedMode", m.SeedContract.SeedMode, "NONE", "INITIAL_LAYOUT", "FULL_DETERMINISTIC"),
-	} {
-		if e != nil {
-			return e
+	switch optional(c, "seedMode", def) {
+	case "FULL_DETERMINISTIC":
+		return ReplayExact
+	case "INITIAL_LAYOUT":
+		return ReplayStart
+	}
+	return ReplayNone
+}
+
+func cut(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
+}
+
+// checkSettings checks the fields a parent will be shown.
+func (m *Manifest) checkSettings() error {
+	if len(m.SettingsSchema) > 100 {
+		return invalid("settingsSchema has more than 100 fields")
+	}
+	seen := map[string]bool{}
+	for i := range m.SettingsSchema {
+		f := &m.SettingsSchema[i]
+		if !keyRe.MatchString(f.Key) || seen[f.Key] {
+			return invalid("settingsSchema: key %q is invalid or repeated", f.Key)
 		}
-	}
-	switch {
-	case strings.TrimSpace(m.Description) == "":
-		return invalid("description is required in 2.0")
-	case len(m.CurriculumStrands) == 0:
-		return invalid("curriculumStrands is required in 2.0 (use [\"ARCADE_REWARD\"] for a game with no learning goal)")
-	case len(m.SupportedLocales) > 20:
-		return invalid("supportedLocales has more than 20 entries")
-	case m.MinSecondsPerPuzzle != nil && (*m.MinSecondsPerPuzzle < 0 || *m.MinSecondsPerPuzzle > 600):
-		return invalid("minSecondsPerPuzzle must be 0 to 600")
-	case len(m.PreloadAssets) > 200:
-		return invalid("preloadAssets has more than 200 entries")
-	case len(m.InputProfile) > 10:
-		return invalid("inputProfile has more than 10 entries")
-	case len(m.SeedContract.PRNG) > 40 || len(m.SeedContract.TelemetryKeys) > 50 || len(m.SeedContract.TelemetryDescription) > 1000:
-		return invalid("seedContract: prng at most 40 characters, at most 50 telemetryKeys, telemetryDescription at most 1000 characters")
-	}
-	for _, l := range m.SupportedLocales {
-		if !localeRe.MatchString(l) {
-			return invalid("supportedLocales: %q is not a BCP 47 tag", l)
+		seen[f.Key] = true
+		if f.Label = cut(strings.TrimSpace(f.Label), 80); f.Label == "" {
+			f.Label = f.Key
 		}
-	}
-	for _, p := range m.InputProfile {
-		if !strandRe.MatchString(p) {
-			return invalid("inputProfile: %q must be UPPER_SNAKE_CASE (MULTI_TOUCH, POINTER_DRAG, KEYBOARD)", p)
-		}
-	}
-	for _, k := range m.SeedContract.TelemetryKeys {
-		if !keyRe.MatchString(k) {
-			return invalid("seedContract.telemetryKeys: %q is not a valid key", k)
-		}
-	}
-	for _, p := range m.PreloadAssets {
-		if c, ok := cleanName(strings.TrimPrefix(p, "./")); !ok || c == "" || strings.HasPrefix(p, "/") {
-			return invalid("preloadAssets: %q must be a relative path inside the package", p)
-		}
-	}
-	if c := m.ContentSchema; c != nil {
-		if len(c.SupportedTypes) == 0 || len(c.SupportedTypes) > 20 || c.MinItems < 0 || c.MaxItems < max(c.MinItems, 1) || c.MaxItems > 200 {
-			return invalid("contentSchema: 1 to 20 supportedTypes and 0 <= minItems <= maxItems <= 200")
-		}
-		for _, t := range c.SupportedTypes {
-			if !strandRe.MatchString(t) {
-				return invalid("contentSchema.supportedTypes: %q must be UPPER_SNAKE_CASE", t)
-			}
+		f.Description = cut(f.Description, 500)
+		if err := f.check(); err != nil {
+			return err
 		}
 	}
 	return nil

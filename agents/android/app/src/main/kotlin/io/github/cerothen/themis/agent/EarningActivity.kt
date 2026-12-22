@@ -51,6 +51,10 @@ import io.github.cerothen.themis.domain.Slot
 import io.github.cerothen.themis.domain.TimeAccount
 import io.github.cerothen.themis.domain.games.CustomConfig
 import io.github.cerothen.themis.domain.games.CustomPackage
+import io.github.cerothen.themis.domain.games.GamePermission
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
 import io.github.cerothen.themis.domain.games.CustomResult
 import io.github.cerothen.themis.domain.games.CustomReward
 import io.github.cerothen.themis.domain.games.CustomSession
@@ -63,7 +67,10 @@ import java.time.Instant
 import kotlin.random.asKotlinRandom
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlin.coroutines.resume
 
 /**
  * Plays the built-in and custom games: to earn time in a window that allows it, or as a
@@ -77,12 +84,12 @@ class EarningActivity : ComponentActivity() {
     /** A custom game round, shown instead of [question]. */
     private var custom by mutableStateOf<CustomRound?>(null)
 
-    private class CustomRound(val pkg: CustomPackage, val grade: String, val seed: String, val config: String) {
+    private class CustomRound(val pkg: CustomPackage, val grade: String, val seed: String, val config: String, val features: GameFeatures) {
         var loadedAt: Instant = Instant.now()
         var done = false
         val pane = GamePaneState()
         val controller = GameController()
-        fun again() = CustomRound(pkg, grade, seed, config)
+        fun again() = CustomRound(pkg, grade, seed, config, features)
     }
     private var typed by mutableStateOf("")
     private var feedback by mutableStateOf<Pair<Boolean, String>?>(null)
@@ -109,6 +116,22 @@ class EarningActivity : ComponentActivity() {
     private var single: Single? = null
     private val free get() = single?.lab == false
     private val lab get() = single?.lab == true
+
+    /** Answers one Android permission question a game's feature needs. */
+    private var permissionAnswer: ((Boolean) -> Unit)? = null
+    private val permissionQuestion = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> permissionAnswer?.invoke(ok); permissionAnswer = null }
+
+    /** Device Owner grants it silently; otherwise Android asks. */
+    private suspend fun androidPermission(name: String): Boolean {
+        fun have() = ContextCompat.checkSelfPermission(this, name) == PackageManager.PERMISSION_GRANTED
+        if (!have() && app.enforcer.isDeviceOwner) runCatching { app.enforcer.grantSelf(name) }
+        if (have()) return true
+        if (permissionAnswer != null) return false
+        return suspendCancellableCoroutine { c ->
+            permissionAnswer = { if (c.isActive) c.resume(it) }
+            permissionQuestion.launch(name)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -157,8 +180,8 @@ class EarningActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         // Leaving mid-question voids it, so answers can't be looked up elsewhere.
-        if (feedback == null) leftScreen = true
-        custom?.controller?.pause()
+        if (feedback == null && permissionAnswer == null) leftScreen = true
+        custom?.run { controller.pause(); features.release() }
         playing = null
     }
 
@@ -262,6 +285,8 @@ class EarningActivity : ComponentActivity() {
         val pg = CustomPackage.packageGrade(grade)
         val dm = resources.displayMetrics
         val child = app.enforcer.policy()?.child
+        custom?.features?.release()
+        val features = GameFeatures(this, pkg, tts, readAloud, lifecycleScope, ::androidPermission)
         val config = CustomConfig.build(
             seed = seed, grade = pg, settings = pkg.settings,
             locale = CustomConfig.locale(java.util.Locale.getDefault().toLanguageTag(), pkg.locales),
@@ -269,8 +294,9 @@ class EarningActivity : ComponentActivity() {
             savedState = child?.let { GameStates.get(this, it.id, pkg.gameId) } ?: JsonObject(emptyMap()),
             accessibility = child?.accessibility ?: GameAccessibility(),
             insets = safeInsets(),
+            permissions = features.available(),
         )
-        return CustomRound(pkg, pg, seed, config.toString())
+        return CustomRound(pkg, pg, seed, config.toString(), features)
     }
 
     /** Records what [seconds] a right answer earns now and returns them. */
@@ -297,6 +323,7 @@ class EarningActivity : ComponentActivity() {
     private fun customSubmit(round: CustomRound, passed: Boolean, state: String) {
         if (round.done || custom !== round) return
         round.done = true
+        round.features.release()
         val graded = CustomResult.parse(state)
         val now = Instant.now()
         val credit = if (single == null && CustomReward.eligible(passed, round.loadedAt, now, round.pkg.minSeconds, leftScreen)) pay(true, round.loadedAt, now) else 0L
@@ -505,9 +532,9 @@ class EarningActivity : ComponentActivity() {
         Text(round.pkg.name, fontSize = 22.sp, textAlign = TextAlign.Center)
         if (fb == null) {
             val bridge = remember(round) {
-                GameBridge(object : GameHost {
+                GameBridge(round.controller, object : GameHost {
                     override fun ready() { if (round.pane.loading) { round.pane.loading = false; round.loadedAt = Instant.now() } }
-                    override fun speak(text: String) { if (round.pkg.ttsAllowed && readAloud) tts.read(text) }
+                    override fun request(name: String, args: JsonObject, reply: (Result<JsonElement>) -> Unit) = round.features.request(name, args, reply)
                     override fun submit(passed: Boolean, result: String) = customSubmit(round, passed, result)
                     override fun skip() = this@EarningActivity.skip()
                     override fun save(state: String) {
@@ -516,7 +543,7 @@ class EarningActivity : ComponentActivity() {
                         GameStates.save(this@EarningActivity, child, round.pkg.gameId, state)
                         lifecycleScope.launch { runCatching { GameStates.uploadPending(this@EarningActivity, app.client) } }
                     }
-                    override fun haptic(style: String) = gameHaptic(style)
+                    override fun haptic(style: String) { if (GamePermission.VIBRATE in round.pkg.permissions) gameHaptic(style) }
                     override fun error(message: String, fatal: Boolean) {
                         DebugLog.w("CustomGame", "${round.pkg.gameId}: $message")
                         if (fatal && !round.done) round.pane.failed = message
@@ -524,7 +551,7 @@ class EarningActivity : ComponentActivity() {
                 })
             }
             CustomGamePane(
-                round.pkg, round.config, bridge, round.controller, round.pane,
+                round.pkg, app.enforcer.childId().orEmpty(), round.config, bridge, round.controller, round.features, round.pane,
                 onRetry = { custom = round.again() },
                 // A broken game costs no skip.
                 onSkip = { nextQuestion() },

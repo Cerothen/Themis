@@ -19,13 +19,12 @@ data class CustomPackage(
     val packageHash: String,
     val name: String = "",
     val supportedGrades: List<String> = emptyList(),
-    val ttsPolicy: String = "ALLOWED",
-    val viewportPolicy: String = "SINGLE_SCREEN_LOCKED",
-    val specVersion: String = "1.0",
+    /** What it asked for and a parent allowed, as [GamePermission] names. */
+    val permissions: List<String> = emptyList(),
+    /** The only hosts it can reach; "*.example.org" covers the subdomains. */
+    val hosts: List<String> = emptyList(),
     /** LANDSCAPE, PORTRAIT or ANY. */
     val orientation: String = "ANY",
-    /** NONE, INITIAL_LAYOUT or FULL_DETERMINISTIC: how exactly a replay shows the round. */
-    val seedMode: String = "FULL_DETERMINISTIC",
     val locales: List<String> = listOf("en"),
     val showSkip: Boolean = true,
     val showMute: Boolean = false,
@@ -37,7 +36,21 @@ data class CustomPackage(
     val minSeconds: Int = 10,
     val settings: JsonObject = JsonObject(emptyMap()),
 ) {
-    val ttsAllowed get() = ttsPolicy != "DISABLED_READING_TEST" && ttsPolicy != "DISABLED"
+    /** Whether the game may load from [host]. */
+    fun reaches(host: String): Boolean = hosts.any { if (it.startsWith("*.")) host.endsWith(it.drop(1), ignoreCase = true) else host.equals(it, ignoreCase = true) }
+
+    /**
+     * The game's address: one per game and child, so that a browser keeps their storage apart.
+     * ".invalid" never exists on the internet.
+     */
+    fun origin(childId: String): String = TarPackage.sha256("$childId|$gameId".toByteArray()).take(24) + ".invalid"
+
+    /** What the page may load, as in the server's viewer (internal/games/replay.go). */
+    fun csp(): String {
+        val from = "'self' data: blob:" + hosts.joinToString("") { " https://$it wss://$it" }
+        return "default-src $from; script-src 'self' blob: 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src $from 'unsafe-inline'; worker-src 'self' blob:; " +
+            "connect-src $from; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    }
 
     /** Whether the package supports a child's grade (the bundle uses "JK", "SK", "1".."8"; packages "JK", "SK", "G1".."G8"). */
     fun supports(grade: String): Boolean = packageGrade(grade) in supportedGrades
@@ -46,6 +59,19 @@ data class CustomPackage(
         const val PREFIX = "custom:"
         fun packageGrade(grade: String): String = if (grade.firstOrNull()?.isDigit() == true) "G$grade" else grade.uppercase()
     }
+}
+
+/** What a game can ask for beyond a web page (docs/spec/game-packages.md). */
+object GamePermission {
+    const val SPEAK = "speak"
+    const val LISTEN = "listen"
+    const val VIBRATE = "vibrate"
+    const val KEEP_AWAKE = "keepAwake"
+    const val BRIGHTNESS = "brightness"
+    const val FLASHLIGHT = "flashlight"
+    const val CAMERA = "camera"
+    const val MICROPHONE = "microphone"
+    const val LOCATION = "location"
 }
 
 /** One played puzzle, uploaded for the session log and replays. */
@@ -253,6 +279,7 @@ object CustomConfig {
         accessibility: GameAccessibility = GameAccessibility(),
         insets: Insets = Insets(),
         replayMode: Boolean = false,
+        permissions: List<String> = emptyList(),
     ): JsonObject = kotlinx.serialization.json.buildJsonObject {
         put("seed", kotlinx.serialization.json.JsonPrimitive(seed))
         put("grade", kotlinx.serialization.json.JsonPrimitive(grade))
@@ -260,6 +287,7 @@ object CustomConfig {
         put("levelIndex", kotlinx.serialization.json.JsonPrimitive(0))
         put("settings", settings)
         put("contentPayload", kotlinx.serialization.json.JsonArray(emptyList()))
+        put("permissions", kotlinx.serialization.json.JsonArray(permissions.map { kotlinx.serialization.json.JsonPrimitive(it) }))
         put("savedState", savedState)
         put("accessibilityPrefs", kotlinx.serialization.json.buildJsonObject {
             put("reducedMotion", kotlinx.serialization.json.JsonPrimitive(accessibility.reducedMotion))

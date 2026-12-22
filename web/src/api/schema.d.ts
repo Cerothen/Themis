@@ -1147,6 +1147,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/custom-games/{id}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Decide what a game may do beyond a browser page */
+        put: operations["allow-custom-game-permissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/custom-games/{id}/versions/{version}": {
         parameters: {
             query?: never;
@@ -3068,6 +3085,18 @@ export interface components {
             /** Format: int64 */
             versionCode?: number;
         };
+        "Allow-custom-game-permissionsRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Allow-custom-game-permissionsRequest.json
+             */
+            readonly $schema?: string;
+            /** @description By permission name, or internet:<host>. Ones left out stay as they are */
+            allowed: {
+                [key: string]: boolean;
+            };
+        };
         AppRequest: {
             childId: string;
             childName: string;
@@ -4158,23 +4187,16 @@ export interface components {
             /** Format: int64 */
             readonly position: number;
         };
-        GamesAccessibility: {
-            requiresAudio: boolean;
-            supportsColorblindMode: boolean;
-            supportsReducedMotion: boolean;
-        };
-        GamesContentSchema: {
-            fallbackToArcade: boolean;
-            /** Format: int64 */
-            maxItems: number;
-            /** Format: int64 */
-            minItems: number;
-            supportedTypes: string[] | null;
-        };
         GamesGame: {
+            /** @description Decisions by permission name, or internet:<host> */
+            allowed: {
+                [key: string]: boolean;
+            };
             id: string;
             /** @description From the newest version */
             name: string;
+            /** @description Asked for by the newest version, off until decided */
+            undecided: string[] | null;
             versions: components["schemas"]["GamesVersion"][] | null;
         };
         GamesHostChrome: {
@@ -4183,48 +4205,47 @@ export interface components {
             showSkip: boolean;
         };
         GamesManifest: {
-            accessibility?: components["schemas"]["GamesAccessibility"];
-            contentSchema?: components["schemas"]["GamesContentSchema"];
             curriculumStrands?: string[] | null;
             description?: string;
-            /**
-             * @description Default CANVAS_2D
-             * @enum {string}
-             */
-            graphicsBackend?: "CANVAS_2D" | "WEBGL2" | "DOM";
-            hostChrome?: components["schemas"]["GamesHostChrome"];
+            hostChrome: components["schemas"]["GamesHostChrome"];
             id: string;
-            inputProfile?: string[] | null;
             /**
-             * Format: double
-             * @description 2.0: the default for the per-child minimum (3 to 600)
-             */
-            minSecondsPerPuzzle?: number;
-            name: string;
-            /**
-             * @description Default LANDSCAPE
+             * @description ARCADE games have no learning goal and earn nothing by themselves
              * @enum {string}
              */
-            orientation?: "LANDSCAPE" | "PORTRAIT" | "ANY";
-            preloadAssets?: string[] | null;
-            seedContract: components["schemas"]["GamesSeedContract"];
+            kind: "LEARNING" | "ARCADE";
+            /**
+             * Format: int64
+             * @description Rounds finished faster earn nothing
+             */
+            minSecondsPerPuzzle: number;
+            name: string;
+            /** @description Things in the package that were ignored or look wrong */
+            notes: string[] | null;
+            /** @enum {string} */
+            orientation: "LANDSCAPE" | "PORTRAIT" | "ANY";
+            /** @description What the game asks for beyond a browser page */
+            permissions: components["schemas"]["GamesPermission"][] | null;
+            /** @enum {string} */
+            replay: "EXACT" | "START" | "NONE";
+            requiresAudio: boolean;
             settingsSchema: components["schemas"]["GamesSettingField"][] | null;
             specVersion: string;
             supportedGrades: string[] | null;
-            /** @description BCP 47 tags; default ["en"] */
-            supportedLocales?: string[] | null;
-            /**
-             * @description 2.0: ALLOWED, HOST_MANAGED or DISABLED (default ALLOWED); 1.x: ALLOWED or DISABLED_READING_TEST
-             * @enum {string}
-             */
-            ttsPolicy: "ALLOWED" | "DISABLED_READING_TEST" | "HOST_MANAGED" | "DISABLED";
+            supportedLocales: string[] | null;
             version: string;
-            /** @enum {string} */
-            viewportPolicy: "SINGLE_SCREEN_LOCKED" | "SCROLLABLE_PASSAGE_G4_PLUS";
         };
         GamesOption: {
             label: string;
             value: string;
+        };
+        GamesPermission: {
+            /** @description internet: the only hosts the game can reach, by https and wss */
+            hosts?: string[] | null;
+            /** @enum {string} */
+            name: "speak" | "listen" | "vibrate" | "keepAwake" | "brightness" | "flashlight" | "camera" | "microphone" | "location" | "internet";
+            /** @description Why, in the author's words */
+            reason?: string;
         };
         GamesSavedState: {
             /**
@@ -4237,21 +4258,6 @@ export interface components {
             state: string;
             /** Format: date-time */
             updatedAt: string;
-        };
-        GamesSeedContract: {
-            deterministicInputs?: string[] | null;
-            prng?: string;
-            /** @description 1.x */
-            replayDescription?: string;
-            /**
-             * @description 2.0: how far the seed fixes the round; 1.x packages are FULL_DETERMINISTIC
-             * @enum {string}
-             */
-            seedMode?: "NONE" | "INITIAL_LAYOUT" | "FULL_DETERMINISTIC";
-            /** @description 2.0 */
-            telemetryDescription?: string;
-            /** @description 2.0: keys the game reports in submitAnswer */
-            telemetryKeys?: string[] | null;
         };
         GamesSession: {
             /** Format: int64 */
@@ -4280,7 +4286,7 @@ export interface components {
             };
             /** Format: int64 */
             stars?: number;
-            /** @description The game's telemetryKeys values */
+            /** @description Whatever else the game reported */
             telemetry?: {
                 [key: string]: unknown;
             };
@@ -4988,6 +4994,7 @@ export interface components {
         };
         PolicyCustomGame: {
             arcade: boolean;
+            hosts: string[] | null;
             id: string;
             key: string;
             locales: string[] | null;
@@ -4996,19 +5003,16 @@ export interface components {
             name: string;
             orientation: string;
             packageHash: string;
+            permissions: string[] | null;
             requiresAudio: boolean;
-            seedMode: string;
             settings: {
                 [key: string]: unknown;
             };
             showMute: boolean;
             showPause: boolean;
             showSkip: boolean;
-            specVersion: string;
             supportedGrades: string[] | null;
-            ttsPolicy: string;
             version: string;
-            viewportPolicy: string;
         };
         PolicyEarningProfile: {
             arcadeToLearning: boolean;
@@ -8668,6 +8672,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GamesSession"][] | null;
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "allow-custom-game-permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Allow-custom-game-permissionsRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

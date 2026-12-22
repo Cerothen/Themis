@@ -14,29 +14,14 @@ import (
 // KeyPrefix starts the game key of every uploaded game, e.g. custom:<id>.
 const KeyPrefix = "custom:"
 
-// BundleGameOf describes one stored version for devices, with the settings a parent chose.
-func BundleGameOf(v Version, chosen map[string]any) policy.CustomGame {
+// BundleGameOf describes one stored version for devices, with the settings and permissions a parent chose.
+func BundleGameOf(v Version, chosen map[string]any, allowed Allowed) policy.CustomGame {
 	m := v.Manifest
-	b := policy.CustomGame{Key: KeyPrefix + v.GameID, ID: v.GameID, Version: v.Version, PackageHash: v.PackageHash, Name: m.Name,
-		SupportedGrades: m.SupportedGrades, TTSPolicy: m.TTSPolicy, ViewportPolicy: m.ViewportPolicy, SpecVersion: m.SpecVersion,
-		Orientation: "ANY", SeedMode: m.SeedMode(), Locales: m.SupportedLocales, ShowSkip: true, Arcade: m.Arcade(), MinSeconds: m.DefaultMinSeconds()}
-	b.Settings = m.Settled(chosen)
-	if m.V2() {
-		b.Orientation = m.Orientation
-		if m.HostChrome != nil {
-			b.ShowSkip, b.ShowMute, b.ShowPause = m.HostChrome.ShowSkip, m.HostChrome.ShowMute, m.HostChrome.ShowPause
-		}
-		if m.Accessibility != nil {
-			b.RequiresAudio = m.Accessibility.RequiresAudio
-		}
-	}
-	if len(b.Locales) == 0 {
-		b.Locales = []string{"en"}
-	}
-	if b.SupportedGrades == nil {
-		b.SupportedGrades = []string{}
-	}
-	return b
+	names, hosts := m.Granted(allowed)
+	return policy.CustomGame{Key: KeyPrefix + v.GameID, ID: v.GameID, Version: v.Version, PackageHash: v.PackageHash, Name: m.Name,
+		SupportedGrades: m.SupportedGrades, Orientation: m.Orientation, Permissions: names, Hosts: hosts, Locales: m.SupportedLocales,
+		ShowSkip: m.HostChrome.ShowSkip, ShowMute: m.HostChrome.ShowMute, ShowPause: m.HostChrome.ShowPause,
+		RequiresAudio: m.RequiresAudio, Arcade: m.Arcade(), MinSeconds: m.MinSeconds, Settings: m.Settled(chosen)}
 }
 
 type querier interface {
@@ -56,19 +41,21 @@ func Newest(ctx context.Context, q querier, id string) (*Manifest, error) {
 // BundleGames is the newest version of every stored game, by id.
 func BundleGames(ctx context.Context, q querier) ([]policy.CustomGame, error) {
 	chosen := map[string]map[string]any{}
-	rows, err := q.QueryContext(ctx, `SELECT custom_game_id, settings_json FROM game WHERE type = 'custom' AND settings_json <> '{}'`)
+	allowed := map[string]Allowed{}
+	rows, err := q.QueryContext(ctx, `SELECT c.id, coalesce(g.settings_json, '{}'), c.allowed_json FROM custom_game c LEFT JOIN game g ON g.custom_game_id = c.id`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
-		var id, raw string
-		if err := rows.Scan(&id, &raw); err != nil {
+		var id, sj, aj string
+		if err := rows.Scan(&id, &sj, &aj); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		var v map[string]any
-		_ = json.Unmarshal([]byte(raw), &v)
-		chosen[id] = v
+		var a Allowed
+		_, _ = json.Unmarshal([]byte(sj), &v), json.Unmarshal([]byte(aj), &a)
+		chosen[id], allowed[id] = v, a
 	}
 	rows.Close()
 	if rows, err = q.QueryContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v ORDER BY v.game_id, v.uploaded_at DESC, v.rowid DESC`); err != nil {
@@ -82,7 +69,7 @@ func BundleGames(ctx context.Context, q querier) ([]policy.CustomGame, error) {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != v.GameID {
-			out = append(out, BundleGameOf(v, chosen[v.GameID]))
+			out = append(out, BundleGameOf(v, chosen[v.GameID], allowed[v.GameID]))
 		}
 	}
 	return out, rows.Err()
@@ -103,12 +90,12 @@ type Session struct {
 	Passed          bool           `json:"passed"`
 	AwardedSeconds  int            `json:"awardedSeconds" minimum:"0" maximum:"3600"`
 	PlayedAt        string         `json:"playedAt" format:"date-time"`
-	// Spec 2.0 graded results, reported by the game; never used for the reward.
+	// Graded results, reported by the game; never used for the reward.
 	Score      *float64       `json:"score,omitempty" required:"false"`
 	MaxScore   *float64       `json:"maxScore,omitempty" required:"false"`
 	Stars      *int           `json:"stars,omitempty" required:"false" minimum:"0" maximum:"5"`
 	DurationMs *int64         `json:"durationMs,omitempty" required:"false" minimum:"0"`
-	Telemetry  map[string]any `json:"telemetry,omitempty" required:"false" doc:"The game's telemetryKeys values"`
+	Telemetry  map[string]any `json:"telemetry,omitempty" required:"false" doc:"Whatever else the game reported"`
 }
 
 const sessionCols = `id, coalesce(child_id, ''), coalesce(device_id, ''), game_id, version, package_hash, grade, seed, settings_json,

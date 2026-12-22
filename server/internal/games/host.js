@@ -1,10 +1,14 @@
 /*
- * Host script for custom games (spec 1.x and 2.0). Themis loads it before the game's own scripts,
+ * Host script for games (spec 1.x, 2.x and 3.x, docs/spec/game-packages.md). Themis loads it before the game's own scripts,
  * on the tablet (WebView) and in the web console's sandboxed Try/Replay viewer. It is the one
  * place that turns the host's commands into the game's API and the game's calls into the host's.
  *
  *  - window.MDMBridge for the game: onReady, reportProgress, submitAnswer, saveState, speak,
  *    haptic, reportError, requestSkip. Objects are accepted and sent on as JSON text.
+ *  - For what needs a permission: request(name, args) and its short forms listen, flashlight,
+ *    keepAwake, brightness and stopSpeaking. They and speak return promises; a refusal has the
+ *    code NOT_ALLOWED, NOT_AVAILABLE or FAILED. permissions lists what works here.
+ *  - random(seed): the seeded generator every Themis host has, the same everywhere.
  *  - Game -> host messages (MDM_READY, MDM_SUBMIT_ANSWER, ...) posted to this window are handled
  *    the same way.
  *  - Host -> game: window.__themisHost.send({type: 'MDM_INIT', payload: config}) and MDM_PAUSE,
@@ -32,12 +36,60 @@
     if (v === undefined || v === null) return '';
     return typeof v === 'string' ? v : JSON.stringify(v);
   }
+  // Calls that wait for an answer.
+  var waiting = {}, calls = 0;
+  function ask(m) {
+    m.id = ++calls;
+    return new Promise(function (done, fail) {
+      waiting[m.id] = { done: done, fail: fail };
+      out(m);
+    });
+  }
+  // Promises a game may ignore must not end up in its error trap.
+  function quiet(p) { p.catch(function () {}); return p; }
+  function request(name, args) { return quiet(ask({ type: 'request', name: String(name), args: args || {} })); }
+  // Text to 128 bits of state (cyrb128) and numbers from it (sfc32): the same rounds on every platform.
+  function random(seed) {
+    var t = String(seed), a = 1779033703, b = 3144134277, c = 1013904242, d = 2773480762;
+    for (var i = 0; i < t.length; i++) {
+      var k = t.charCodeAt(i);
+      a = b ^ Math.imul(a ^ k, 597399067);
+      b = c ^ Math.imul(b ^ k, 2869860233);
+      c = d ^ Math.imul(c ^ k, 951274213);
+      d = a ^ Math.imul(d ^ k, 2716044179);
+    }
+    a = Math.imul(c ^ (a >>> 18), 597399067);
+    b = Math.imul(d ^ (b >>> 22), 2869860233);
+    c = Math.imul(a ^ (c >>> 17), 951274213);
+    d = Math.imul(b ^ (d >>> 19), 2716044179);
+    a ^= b ^ c ^ d; b ^= a; c ^= a; d ^= a;
+    function next() {
+      a |= 0; b |= 0; c |= 0; d |= 0;
+      var n = (((a + b) | 0) + d) | 0;
+      d = (d + 1) | 0;
+      a = b ^ (b >>> 9);
+      b = (c + (c << 3)) | 0;
+      c = (c << 21) | (c >>> 11);
+      c = (c + n) | 0;
+      return (n >>> 0) / 4294967296;
+    }
+    for (i = 0; i < 12; i++) next();
+    return next;
+  }
   var bridge = {
+    permissions: [],
+    request: request,
+    listen: function (opts) { return request('listen', opts); },
+    flashlight: function (on) { return request('flashlight', { on: !!on }); },
+    keepAwake: function (on) { return request('keepAwake', { on: !!on }); },
+    brightness: function (level) { return request('brightness', { level: level === undefined ? null : level }); },
+    stopSpeaking: function () { return request('stopSpeaking'); },
+    random: random,
     onReady: function () { out({ type: 'ready' }); },
     reportProgress: function (data) { out({ type: 'progress', data: text(data) }); },
     submitAnswer: function (passed, result) { out({ type: 'submit', passed: !!passed, result: text(result) }); },
     saveState: function (state) { out({ type: 'save', state: text(state) }); },
-    speak: function (t, opts) { out({ type: 'speak', text: String(t || ''), opts: text(opts) }); },
+    speak: function (t, opts) { return quiet(ask({ type: 'speak', text: String(t || ''), opts: text(opts) })); },
     haptic: function (style) { out({ type: 'haptic', style: String(style || 'LIGHT') }); },
     reportError: function (err) {
       err = err || {};
@@ -72,6 +124,15 @@
   // Host -> game.
   var methods = { MDM_INIT: 'init', MDM_PAUSE: 'pause', MDM_RESUME: 'resume', MDM_MUTE: 'setMuted', MDM_DESTROY: 'destroy' };
   function send(cmd) {
+    if (cmd.type === 'MDM_REPLY') {
+      var w = waiting[cmd.id];
+      delete waiting[cmd.id];
+      if (!w) return;
+      if (cmd.ok) return w.done(cmd.value);
+      var e = new Error(String(cmd.message || cmd.code));
+      e.code = cmd.code;
+      return w.fail(e);
+    }
     var name = methods[cmd.type];
     if (!name) return;
     var g = window.MDM;
@@ -90,6 +151,7 @@
   // MDM_INIT waits until the game has defined window.MDM (scripts may still be loading) and the
   // page has a size (a WebView can finish loading before it is laid out), for up to 5 s.
   function start(config) {
+    [].push.apply(bridge.permissions, config.permissions || []);
     var tries = 0;
     (function go() {
       var sized = window.innerWidth >= 100 && window.innerHeight >= 100;
@@ -132,6 +194,26 @@
   });
   window.addEventListener('unhandledrejection', function (e) {
     bridge.reportError({ code: 'UNHANDLED_REJECTION', message: String(e.reason && e.reason.message || e.reason), fatal: false });
+  });
+  // Storage of its own: the tablet gives each game and child a real one. The console's sandbox has
+  // none and throws, so there it lasts as long as the page.
+  function memory() {
+    var m = new Map();
+    return {
+      getItem: function (k) { k = String(k); return m.has(k) ? m.get(k) : null; },
+      setItem: function (k, v) { m.set(String(k), String(v)); },
+      removeItem: function (k) { m.delete(String(k)); },
+      clear: function () { m.clear(); },
+      key: function (i) { return Array.from(m.keys())[i] || null; },
+      get length() { return m.size; }
+    };
+  }
+  ['localStorage', 'sessionStorage'].forEach(function (n) {
+    try { window[n].length; } catch (e) { Object.defineProperty(window, n, { value: memory() }); }
+  });
+  // Ways around the sandbox: direct connections and pages that outlive the game.
+  ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport'].forEach(function (n) {
+    try { Object.defineProperty(window, n, { value: undefined, writable: false, configurable: false }); } catch (e) {}
   });
   // Games must not open dialogs or windows.
   window.alert = window.confirm = window.prompt = function () { return null; };

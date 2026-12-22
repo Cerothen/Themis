@@ -8,7 +8,7 @@ Android SDK (ANDROID_HOME). It starts its own server with sample data and remove
 
   emulator.py --server dist/themis --apk app/build/outputs/apk/debug/app-debug.apk [--only step,step]
 """
-import argparse, base64, glob, http.cookiejar, json, os, re, shutil, signal, ssl, subprocess, sys, tempfile, time
+import argparse, base64, glob, http.cookiejar, json, os, re, shutil, signal, socket, ssl, subprocess, sys, tempfile, time
 import urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -100,7 +100,9 @@ def reset():
     if "package:" not in sh(f"pm path {PKG}"):
         return
     if "ComponentInfo{" + PKG not in sh("dumpsys device_policy | grep -A3 'Device Owner'"):
-        adb("shell", f"pm disable-user {PKG}; dpm remove-active-admin {PKG}/.agent.AdminReceiver")
+        sh(f"dpm remove-active-admin {PKG}/.agent.AdminReceiver")
+        # Uninstalled before Android is done, the admin stays "being removed" and can't be set again.
+        wait(lambda: PKG not in sh("dumpsys device_policy | grep -A9 'Enabled Device Admins'"), 60, 2)
         if "Success" in adb("uninstall", PKG):
             return
     print("-- removing the app of an earlier run", flush=True)

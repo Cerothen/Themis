@@ -30,11 +30,9 @@ type CustomGame struct {
 	PackageHash     string   `json:"packageHash"`
 	Name            string   `json:"name"`
 	SupportedGrades []string `json:"supportedGrades"`
-	TTSPolicy       string   `json:"ttsPolicy"`
-	ViewportPolicy  string   `json:"viewportPolicy"`
-	SpecVersion     string   `json:"specVersion"`
 	Orientation     string   `json:"orientation"`
-	SeedMode        string   `json:"seedMode"`
+	Permissions     []string `json:"permissions"` // asked for and allowed
+	Hosts           []string `json:"hosts"`       // the only ones the game can reach
 	Locales         []string `json:"locales"`
 	ShowSkip        bool     `json:"showSkip"`
 	ShowMute        bool     `json:"showMute"`

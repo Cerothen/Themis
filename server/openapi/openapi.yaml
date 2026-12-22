@@ -78,6 +78,24 @@ components:
         - isDefault
         - createdAt
       type: object
+    Allow-custom-game-permissionsRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Allow-custom-game-permissionsRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        allowed:
+          additionalProperties:
+            type: boolean
+          description: By permission name, or internet:<host>. Ones left out stay as they are
+          type: object
+      required:
+        - allowed
+      type: object
     AppRequest:
       additionalProperties: false
       properties:
@@ -2458,51 +2476,26 @@ components:
         - position
         - gameId
       type: object
-    GamesAccessibility:
-      additionalProperties: false
-      properties:
-        requiresAudio:
-          type: boolean
-        supportsColorblindMode:
-          type: boolean
-        supportsReducedMotion:
-          type: boolean
-      required:
-        - supportsReducedMotion
-        - supportsColorblindMode
-        - requiresAudio
-      type: object
-    GamesContentSchema:
-      additionalProperties: false
-      properties:
-        fallbackToArcade:
-          type: boolean
-        maxItems:
-          format: int64
-          type: integer
-        minItems:
-          format: int64
-          type: integer
-        supportedTypes:
-          items:
-            type: string
-          type:
-            - array
-            - "null"
-      required:
-        - supportedTypes
-        - minItems
-        - maxItems
-        - fallbackToArcade
-      type: object
     GamesGame:
       additionalProperties: false
       properties:
+        allowed:
+          additionalProperties:
+            type: boolean
+          description: Decisions by permission name, or internet:<host>
+          type: object
         id:
           type: string
         name:
           description: From the newest version
           type: string
+        undecided:
+          description: Asked for by the newest version, off until decided
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         versions:
           items:
             $ref: "#/components/schemas/GamesVersion"
@@ -2513,6 +2506,8 @@ components:
         - id
         - name
         - versions
+        - allowed
+        - undecided
       type: object
     GamesHostChrome:
       additionalProperties: false
@@ -2531,10 +2526,6 @@ components:
     GamesManifest:
       additionalProperties: false
       properties:
-        accessibility:
-          $ref: "#/components/schemas/GamesAccessibility"
-        contentSchema:
-          $ref: "#/components/schemas/GamesContentSchema"
         curriculumStrands:
           items:
             type: string
@@ -2543,44 +2534,50 @@ components:
             - "null"
         description:
           type: string
-        graphicsBackend:
-          description: Default CANVAS_2D
-          enum:
-            - CANVAS_2D
-            - WEBGL2
-            - DOM
-          type: string
         hostChrome:
           $ref: "#/components/schemas/GamesHostChrome"
         id:
           type: string
-        inputProfile:
+        kind:
+          description: ARCADE games have no learning goal and earn nothing by themselves
+          enum:
+            - LEARNING
+            - ARCADE
+          type: string
+        minSecondsPerPuzzle:
+          description: Rounds finished faster earn nothing
+          format: int64
+          type: integer
+        name:
+          type: string
+        notes:
+          description: Things in the package that were ignored or look wrong
           items:
             type: string
           type:
             - array
             - "null"
-        minSecondsPerPuzzle:
-          description: "2.0: the default for the per-child minimum (3 to 600)"
-          format: double
-          type: number
-        name:
-          type: string
         orientation:
-          description: Default LANDSCAPE
           enum:
             - LANDSCAPE
             - PORTRAIT
             - ANY
           type: string
-        preloadAssets:
+        permissions:
+          description: What the game asks for beyond a browser page
           items:
-            type: string
+            $ref: "#/components/schemas/GamesPermission"
           type:
             - array
             - "null"
-        seedContract:
-          $ref: "#/components/schemas/GamesSeedContract"
+        replay:
+          enum:
+            - EXACT
+            - START
+            - NONE
+          type: string
+        requiresAudio:
+          type: boolean
         settingsSchema:
           items:
             $ref: "#/components/schemas/GamesSettingField"
@@ -2596,37 +2593,29 @@ components:
             - array
             - "null"
         supportedLocales:
-          description: BCP 47 tags; default ["en"]
           items:
             type: string
           type:
             - array
             - "null"
-        ttsPolicy:
-          description: "2.0: ALLOWED, HOST_MANAGED or DISABLED (default ALLOWED); 1.x: ALLOWED or DISABLED_READING_TEST"
-          enum:
-            - ALLOWED
-            - DISABLED_READING_TEST
-            - HOST_MANAGED
-            - DISABLED
-          type: string
         version:
-          type: string
-        viewportPolicy:
-          enum:
-            - SINGLE_SCREEN_LOCKED
-            - SCROLLABLE_PASSAGE_G4_PLUS
           type: string
       required:
         - specVersion
         - id
         - name
         - version
+        - kind
         - supportedGrades
-        - ttsPolicy
-        - viewportPolicy
-        - seedContract
+        - supportedLocales
+        - orientation
+        - replay
+        - minSecondsPerPuzzle
+        - hostChrome
+        - requiresAudio
+        - permissions
         - settingsSchema
+        - notes
       type: object
     GamesOption:
       additionalProperties: false
@@ -2638,6 +2627,35 @@ components:
       required:
         - value
         - label
+      type: object
+    GamesPermission:
+      additionalProperties: false
+      properties:
+        hosts:
+          description: "internet: the only hosts the game can reach, by https and wss"
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        name:
+          enum:
+            - speak
+            - listen
+            - vibrate
+            - keepAwake
+            - brightness
+            - flashlight
+            - camera
+            - microphone
+            - location
+            - internet
+          type: string
+        reason:
+          description: Why, in the author's words
+          type: string
+      required:
+        - name
       type: object
     GamesSavedState:
       additionalProperties: false
@@ -2659,38 +2677,6 @@ components:
       required:
         - state
         - updatedAt
-      type: object
-    GamesSeedContract:
-      additionalProperties: false
-      properties:
-        deterministicInputs:
-          items:
-            type: string
-          type:
-            - array
-            - "null"
-        prng:
-          type: string
-        replayDescription:
-          description: 1.x
-          type: string
-        seedMode:
-          description: "2.0: how far the seed fixes the round; 1.x packages are FULL_DETERMINISTIC"
-          enum:
-            - NONE
-            - INITIAL_LAYOUT
-            - FULL_DETERMINISTIC
-          type: string
-        telemetryDescription:
-          description: "2.0"
-          type: string
-        telemetryKeys:
-          description: "2.0: keys the game reports in submitAnswer"
-          items:
-            type: string
-          type:
-            - array
-            - "null"
       type: object
     GamesSession:
       additionalProperties: false
@@ -2748,7 +2734,7 @@ components:
           type: integer
         telemetry:
           additionalProperties: {}
-          description: The game's telemetryKeys values
+          description: Whatever else the game reported
           type: object
         version:
           type: string
@@ -4414,6 +4400,12 @@ components:
       properties:
         arcade:
           type: boolean
+        hosts:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         id:
           type: string
         key:
@@ -4433,10 +4425,14 @@ components:
           type: string
         packageHash:
           type: string
+        permissions:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         requiresAudio:
           type: boolean
-        seedMode:
-          type: string
         settings:
           additionalProperties: {}
           type: object
@@ -4446,19 +4442,13 @@ components:
           type: boolean
         showSkip:
           type: boolean
-        specVersion:
-          type: string
         supportedGrades:
           items:
             type: string
           type:
             - array
             - "null"
-        ttsPolicy:
-          type: string
         version:
-          type: string
-        viewportPolicy:
           type: string
       required:
         - key
@@ -4467,11 +4457,9 @@ components:
         - packageHash
         - name
         - supportedGrades
-        - ttsPolicy
-        - viewportPolicy
-        - specVersion
         - orientation
-        - seedMode
+        - permissions
+        - hosts
         - locales
         - showSkip
         - showMute
@@ -8867,6 +8855,34 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Played rounds with their replay data, newest first
+      tags:
+        - Custom games
+  /api/v1/custom-games/{id}/permissions:
+    put:
+      operationId: allow-custom-game-permissions
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Allow-custom-game-permissionsRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Decide what a game may do beyond a browser page
       tags:
         - Custom games
   /api/v1/custom-games/{id}/versions/{version}:

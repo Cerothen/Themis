@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -142,15 +143,7 @@ func Unpack(b []byte) (*Manifest, []file, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if m.V2() {
-		// 2.0 makes path hygiene a rule; 1.x packages keep loading as before.
-		if err := checkRefs(files); err != nil {
-			return nil, nil, err
-		}
-		if err := checkPreload(m, files); err != nil {
-			return nil, nil, err
-		}
-	}
+	noteRefs(m, files)
 	return m, files, nil
 }
 
@@ -212,6 +205,9 @@ type Game struct {
 	ID       string    `json:"id"`
 	Name     string    `json:"name" doc:"From the newest version"`
 	Versions []Version `json:"versions"`
+	// Permissions as decided by a parent, and what the newest version still waits for.
+	Allowed   map[string]bool `json:"allowed" doc:"Decisions by permission name, or internet:<host>"`
+	Undecided []string        `json:"undecided" doc:"Asked for by the newest version, off until decided"`
 }
 
 func now() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000Z") }
@@ -352,6 +348,10 @@ func (s *Store) Version(ctx context.Context, id, version string) (*Version, erro
 
 // List returns every game with its versions, newest upload first.
 func (s *Store) List(ctx context.Context) ([]Game, error) {
+	allowed, err := s.allowed(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v ORDER BY v.game_id, v.uploaded_at DESC, v.rowid DESC`)
 	if err != nil {
 		return nil, err
@@ -364,11 +364,53 @@ func (s *Store) List(ctx context.Context) ([]Game, error) {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != v.GameID {
-			out = append(out, Game{ID: v.GameID, Name: v.Manifest.Name})
+			a := allowed[v.GameID]
+			out = append(out, Game{ID: v.GameID, Name: v.Manifest.Name, Allowed: a, Undecided: v.Manifest.Undecided(a)})
 		}
 		out[len(out)-1].Versions = append(out[len(out)-1].Versions, v)
 	}
 	return out, rows.Err()
+}
+
+func (s *Store) allowed(ctx context.Context) (map[string]Allowed, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, allowed_json FROM custom_game`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]Allowed{}
+	for rows.Next() {
+		var id, j string
+		if err := rows.Scan(&id, &j); err != nil {
+			return nil, err
+		}
+		a := Allowed{}
+		if err := json.Unmarshal([]byte(j), &a); err != nil {
+			return nil, err
+		}
+		out[id] = a
+	}
+	return out, rows.Err()
+}
+
+// Allow records a parent's decisions about a game's permissions; the ones not named stay as they are.
+func (s *Store) Allow(ctx context.Context, id string, decided Allowed) error {
+	for k := range decided {
+		name, host, isHost := strings.Cut(k, ":")
+		if !slices.Contains(known, name) || (name == Internet) != isHost || (isHost && !hostRe.MatchString(host)) {
+			return invalid("%q is not a permission", k)
+		}
+	}
+	b, _ := json.Marshal(decided)
+	r, err := s.DB.ExecContext(ctx, `UPDATE custom_game SET allowed_json = json_patch(allowed_json, ?) WHERE id = ?`, string(b), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	s.changed(ctx)
+	return nil
 }
 
 // Delete removes a version no session refers to; the game goes with its last version.

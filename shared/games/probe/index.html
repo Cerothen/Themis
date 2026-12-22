@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sandbox probe</title></head>
+<body>
+<pre id="log">starting</pre>
+<script>
+// Used by the browser tests (web/e2e) and the emulator test (agents/android/e2e). Passes when every
+// check does; otherwise the failed ones are reported as an error.
+const wait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+const refused = (p) => wait(p, 8000).then(() => false, (e) => e.message !== 'timeout');
+const code = (p) => wait(p, 8000).then(() => 'allowed', (e) => e.code || e.message);
+const checks = {
+  'inline script and eval': () => new Function('return 6 * 7')() === 42,
+  'WebAssembly': async () => !!(await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]))),
+  'worker': () => wait(new Promise((done, no) => {
+    const w = new Worker(URL.createObjectURL(new Blob(['postMessage(1)'], { type: 'text/javascript' })));
+    w.onmessage = () => done(true); w.onerror = no;
+  }), 8000),
+  'own files': async () => (await (await fetch('data.json')).json()).ok,
+  'storage': () => { localStorage.setItem('probe', 'x'); return localStorage.getItem('probe') === 'x'; },
+  'WebGL or canvas': () => !!document.createElement('canvas').getContext('2d'),
+  'the same random numbers everywhere': () => Math.round(MDMBridge.random('8841209347125')() * 1e9) === 324362569,
+  'no fetch from the internet': () => refused(fetch('https://example.org/', { mode: 'no-cors' })),
+  'no image from the internet': () => refused(new Promise((ok, no) => { const i = new Image(); i.onload = ok; i.onerror = () => no(new Error('blocked')); i.src = 'https://example.org/a.png'; })),
+  'no socket to the internet': () => refused(new Promise((ok, no) => { const s = new WebSocket('wss://example.org/'); s.onopen = ok; s.onerror = () => no(new Error('blocked')); })),
+  'no direct connections': () => window.RTCPeerConnection === undefined && window.open('about:blank') === null,
+  'no look at the page around it': () => { try { return window.parent === window || !window.parent.document; } catch { return true; } },
+  'permission in the manifest and harmless': async () => (await code(MDMBridge.keepAwake(true))) === 'allowed',
+  'permission not in the manifest': async () => (await code(MDMBridge.flashlight(true))) === 'NOT_ALLOWED',
+  'permission nobody allowed': () => !MDMBridge.permissions.includes('camera') &&
+    (!navigator.mediaDevices || refused(navigator.mediaDevices.getUserMedia({ video: true }))),
+};
+window.MDM = {
+  async init(config) {
+    MDMBridge.onReady();
+    const failed = [];
+    for (const [name, check] of Object.entries(checks)) {
+      let ok = false;
+      try { ok = (await check()) === true; } catch (e) { console.log(name + ': ' + e.message); }
+      if (!ok) failed.push(name);
+    }
+    document.getElementById('log').textContent = failed.length ? 'failed: ' + failed.join(', ') : 'all passed';
+    if (failed.length) MDMBridge.reportError({ code: 'PROBE', message: 'Failed: ' + failed.join(', '), fatal: false });
+    MDMBridge.submitAnswer(failed.length === 0, { grade: config.grade, failed });
+  },
+};
+</script>
+</body>
+</html>

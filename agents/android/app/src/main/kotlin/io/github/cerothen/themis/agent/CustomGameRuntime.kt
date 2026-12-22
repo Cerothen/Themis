@@ -1,25 +1,39 @@
 package io.github.cerothen.themis.agent
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.ServiceWorkerClientCompat
+import androidx.webkit.ServiceWorkerControllerCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import androidx.webkit.WebViewFeature
 import io.github.cerothen.themis.domain.games.CustomPackage
+import io.github.cerothen.themis.domain.games.GamePermission
 import io.github.cerothen.themis.domain.games.PackageException
 import io.github.cerothen.themis.domain.games.TarPackage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import java.io.ByteArrayInputStream
 import java.io.File
 
@@ -94,7 +108,8 @@ interface GameHost {
     fun ready()
     fun submit(passed: Boolean, result: String)
     fun skip()
-    fun speak(text: String)
+    /** A call that waits for an answer: speak, listen, flashlight and so on. */
+    fun request(name: String, args: JsonObject, reply: (Result<JsonElement>) -> Unit)
     fun save(state: String) {}
     fun progress(data: String) {}
     fun haptic(style: String) {}
@@ -105,22 +120,23 @@ interface GameHost {
  * The app's side of shared/games/host.js: the script turns every MDMBridge call and MDM_* message
  * into one JSON message for [post]. Calls arrive on a WebView thread and are handed to the main thread.
  */
-class GameBridge(private val host: GameHost) {
+class GameBridge(private val controller: GameController, private val host: GameHost) {
     private val main = Handler(Looper.getMainLooper())
 
     @JavascriptInterface fun post(json: String?) {
-        val m = runCatching { kotlinx.serialization.json.Json.parseToJsonElement((json ?: "").take(200_000)) as? kotlinx.serialization.json.JsonObject }.getOrNull()
+        val m = runCatching { kotlinx.serialization.json.Json.parseToJsonElement((json ?: "").take(200_000)) as? JsonObject }.getOrNull()
         if (m == null) { DebugLog.w(TAG, "bridge: unreadable message ${(json ?: "null").take(300)}"); return }
-        val type = (m["type"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+        val type = (m["type"] as? JsonPrimitive)?.content
         if (type != "progress" && type != "save") DebugLog.i(TAG, "bridge: ${(json ?: "").take(500)}")
-        fun str(k: String) = (m[k] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: ""
+        fun str(k: String) = (m[k] as? JsonPrimitive)?.content ?: ""
         fun bool(k: String) = str(k) == "true"
         main.post {
             when (str("type")) {
                 "ready" -> host.ready()
                 "submit" -> host.submit(bool("passed"), str("result").take(65536))
                 "skip" -> host.skip()
-                "speak" -> str("text").take(2000).takeIf { it.isNotBlank() }?.let(host::speak)
+                "speak" -> ask(str("id"), "speak", JsonObject(mapOf("text" to JsonPrimitive(str("text")))))
+                "request" -> ask(str("id"), str("name"), m["args"] as? JsonObject ?: JsonObject(emptyMap()))
                 "save" -> str("state").takeIf { it.length <= 65536 }?.let(host::save)
                 "progress" -> host.progress(str("data").take(4096))
                 "haptic" -> host.haptic(str("style"))
@@ -128,6 +144,8 @@ class GameBridge(private val host: GameHost) {
             }
         }
     }
+
+    private fun ask(id: String, name: String, args: JsonObject) = host.request(name, args) { controller.reply(id, it) }
 }
 
 /** Sends the host's commands to a running game (MDM_PAUSE, MDM_RESUME, MDM_MUTE, MDM_DESTROY). */
@@ -135,6 +153,21 @@ class GameController {
     internal var view: WebView? = null
     var muted = false
         set(v) { field = v; send("""{"type":"MDM_MUTE","muted":$v}""") }
+
+    /** Answers a call of the game. */
+    fun reply(id: String, r: Result<JsonElement>) {
+        val e = r.exceptionOrNull()
+        send(buildJsonObject {
+            put("type", JsonPrimitive("MDM_REPLY"))
+            put("id", JsonPrimitive(id.toLongOrNull()))
+            put("ok", JsonPrimitive(e == null))
+            if (e == null) put("value", r.getOrThrow())
+            else {
+                put("code", JsonPrimitive((e as? GameRefusal)?.code ?: GameRefusal.FAILED))
+                put("message", JsonPrimitive(e.message))
+            }
+        }.toString())
+    }
 
     fun pause() = send("""{"type":"MDM_PAUSE"}""")
     fun resume() = send("""{"type":"MDM_RESUME"}""")
@@ -146,29 +179,36 @@ private const val TAG = "CustomGames"
 private const val HOST_SCRIPT = "__themis_host.js"
 private val headRe = Regex("<head[^>]*>", RegexOption.IGNORE_CASE)
 
-private const val HOST = "appassets.androidplatform.net"
-private const val ORIGIN = "https://$HOST"
-private const val CSP = "default-src 'self' $ORIGIN; img-src 'self' $ORIGIN data: blob:; media-src 'self' $ORIGIN data: blob:; script-src 'self' $ORIGIN; " +
-    "style-src 'self' $ORIGIN 'unsafe-inline'; font-src 'self' $ORIGIN data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
-
 private fun blocked(code: Int) = WebResourceResponse("text/plain", "utf-8", code, if (code == 403) "Blocked" else "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
+/** A service worker would outlive the game and load past shouldInterceptRequest: give them no network. */
+private fun noServiceWorkers() {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE)) return
+    ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(object : ServiceWorkerClientCompat() {
+        override fun shouldInterceptRequest(request: WebResourceRequest) = blocked(403)
+    })
+}
+
 /**
- * Runs a custom game offline: assets only from the unpacked package through WebViewAssetLoader,
- * every other host dropped, a strict CSP on every response, no file, content or location access.
- * index.html gets shared/games/host.js first, which gives the game window.MDMBridge.
+ * Runs a game in a sandbox: its files come from the unpacked package through WebViewAssetLoader, at
+ * an address of its own ([CustomPackage.origin]), so its storage is too. Every host a parent didn't
+ * allow is dropped, both here and by the CSP on every response, and camera, microphone and location
+ * answer only through [features]. index.html gets shared/games/host.js first, which gives the game window.MDMBridge.
  * [config] is the JSON passed to window.MDM.init.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, controller: GameController, modifier: Modifier = Modifier) {
+fun CustomGameView(pkg: CustomPackage, childId: String, config: String, bridge: GameBridge, controller: GameController, features: GameFeatures, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            val prefix = "/games/${pkg.gameId}/${pkg.version}/"
+            val host = pkg.origin(childId)
+            val csp = pkg.csp()
+            noServiceWorkers()
             val dir = CustomGameFiles.dir(ctx, pkg)
-            val loader = WebViewAssetLoader.Builder().setDomain(HOST)
-                .addPathHandler(prefix, WebViewAssetLoader.InternalStoragePathHandler(ctx, dir)).build()
+            val loader = WebViewAssetLoader.Builder().setDomain(host)
+                .addPathHandler("/", WebViewAssetLoader.InternalStoragePathHandler(ctx, dir)).build()
             val hostJs by lazy { ctx.assets.open("host.js").use { it.readBytes() } }
             WebView(ctx).apply {
                 // Compose gives an AndroidView WRAP_CONTENT layout params, and a WebView sized that way
@@ -178,10 +218,11 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                     javaScriptEnabled = true
                     allowFileAccess = false
                     allowContentAccess = false
-                    setGeolocationEnabled(false)
+                    setGeolocationEnabled(GamePermission.LOCATION in pkg.permissions)
+                    blockNetworkLoads = pkg.hosts.isEmpty()
                     javaScriptCanOpenWindowsAutomatically = false
                     setSupportMultipleWindows(false)
-                    domStorageEnabled = false
+                    domStorageEnabled = true
                     cacheMode = WebSettings.LOAD_NO_CACHE
                     mediaPlaybackRequiresUserGesture = false
                     setSupportZoom(false)
@@ -189,9 +230,26 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                     textZoom = 100
                     builtInZoomControls = false
                 }
-                isVerticalScrollBarEnabled = pkg.viewportPolicy != "SINGLE_SCREEN_LOCKED"
-                // Denies permission and location prompts, and dialogs, by default.
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
                 webChromeClient = object : WebChromeClient() {
+                    override fun onPermissionRequest(request: PermissionRequest) {
+                        scope.launch {
+                            val ok = request.resources.filter {
+                                when (it) {
+                                    PermissionRequest.RESOURCE_VIDEO_CAPTURE -> features.open(GamePermission.CAMERA, Manifest.permission.CAMERA)
+                                    PermissionRequest.RESOURCE_AUDIO_CAPTURE -> features.open(GamePermission.MICROPHONE, Manifest.permission.RECORD_AUDIO)
+                                    else -> false
+                                }
+                            }
+                            DebugLog.i(TAG, "${pkg.gameId} asks for ${request.resources.joinToString()}: ${ok.size} allowed")
+                            if (ok.size == request.resources.size) request.grant(ok.toTypedArray()) else request.deny()
+                        }
+                    }
+
+                    override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+                        scope.launch { callback.invoke(origin, features.open(GamePermission.LOCATION, Manifest.permission.ACCESS_FINE_LOCATION), false) }
+                    }
+
                     override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
                         val line = "console ${m.messageLevel()}: ${m.message()} (${m.sourceId()?.substringAfterLast('/')}:${m.lineNumber()})"
                         if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) DebugLog.e(TAG, line) else DebugLog.i(TAG, line)
@@ -199,14 +257,15 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                     }
                 }
                 webViewClient = object : WebViewClientCompat() {
-                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                         val url = request.url
-                        if (url.scheme != "https" || url.host != HOST || url.path?.startsWith(prefix) != true) {
-                            if (url.path != "/favicon.ico") DebugLog.w(TAG, "blocked (not in the package): $url")
+                        if (url.scheme != "https" || url.host != host) {
+                            if (url.scheme == "https" && pkg.reaches(url.host.orEmpty())) return null
+                            DebugLog.w(TAG, "blocked: $url")
                             return blocked(403)
                         }
-                        val rel = url.path!!.removePrefix(prefix)
-                        val headers = mapOf("Content-Security-Policy" to CSP, "X-Content-Type-Options" to "nosniff")
+                        val rel = url.path.orEmpty().removePrefix("/")
+                        val headers = mapOf("Content-Security-Policy" to csp, "X-Content-Type-Options" to "nosniff")
                         if (rel == HOST_SCRIPT) return WebResourceResponse("text/javascript", "utf-8", 200, "OK", headers, ByteArrayInputStream(hostJs))
                         if (rel == "index.html") {
                             val f = File(dir, "index.html")
@@ -217,7 +276,7 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                             return WebResourceResponse("text/html", "utf-8", 200, "OK", headers, ByteArrayInputStream(out.toByteArray()))
                         }
                         val r = loader.shouldInterceptRequest(url) ?: run {
-                            DebugLog.w(TAG, "not found in the package: $rel")
+                            if (rel != "favicon.ico") DebugLog.w(TAG, "not found in the package: $rel")
                             return blocked(404)
                         }
                         r.responseHeaders = (r.responseHeaders ?: emptyMap()) + headers
@@ -228,7 +287,7 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
 
                     // A crashed or killed renderer must not take the app down; the child can skip or retry.
                     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: androidx.webkit.WebResourceErrorCompat) {
-                        val what = if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_RESOURCE_ERROR_GET_DESCRIPTION)) error.description else "?"
+                        val what = if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_RESOURCE_ERROR_GET_DESCRIPTION)) error.description else "?"
                         DebugLog.e(TAG, "load error ${request.url}: $what")
                     }
 
@@ -257,7 +316,7 @@ fun CustomGameView(pkg: CustomPackage, config: String, bridge: GameBridge, contr
                 DebugLog.i(TAG, "loading ${pkg.gameId} ${pkg.version} from ${dir.path} (WebView ${androidx.webkit.WebViewCompat.getCurrentWebViewPackage(ctx)?.versionName})")
                 // Load only once the view has a size: a page loaded into an unlaid-out WebView keeps
                 // 100vh at 0, so games built on it lay out with no height.
-                val url = "$ORIGIN${prefix}index.html"
+                val url = "https://$host/index.html"
                 if (width > 0 && height > 0) loadUrl(url)
                 else addOnLayoutChangeListener(object : android.view.View.OnLayoutChangeListener {
                     override fun onLayoutChange(v: android.view.View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {

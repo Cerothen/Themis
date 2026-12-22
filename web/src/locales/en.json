@@ -876,7 +876,26 @@
     "resume": "Resume",
     "mute": "Mute",
     "settings": "Game settings",
-    "noSettings": "This game has no settings."
+    "noSettings": "This game has no settings.",
+    "notes": "Notes about this package",
+    "perm": {
+      "title": "Permissions",
+      "of": "What {{name}} may do",
+      "hint": "Without these the game only has its own page: no internet, camera or other device features. Each one can be changed at any time.",
+      "none": "This game asks for nothing beyond its own page.",
+      "waiting": "Waiting for you",
+      "count": "{{on}} of {{all}}",
+      "internet": "Reach {{host}} on the internet",
+      "speak": "Read text aloud",
+      "listen": "Turn speech into text, on the device",
+      "vibrate": "Vibrate",
+      "keepAwake": "Keep the screen on",
+      "brightness": "Change the screen brightness",
+      "flashlight": "Use the flashlight",
+      "camera": "Use the camera",
+      "microphone": "Use the microphone",
+      "location": "See where the device is"
+    }
   },
   "add": {
     "title": "Add device",

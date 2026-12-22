@@ -39,7 +39,7 @@ func TestExamplePackage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !m.V2() || m.SeedMode() != "FULL_DETERMINISTIC" {
+	if m.SpecVersion != "3.0" || m.Replay != ReplayExact || len(m.Notes) != 0 {
 		t.Fatalf("example manifest: %+v", m)
 	}
 }

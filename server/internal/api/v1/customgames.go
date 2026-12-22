@@ -72,6 +72,23 @@ func registerCustomGames(api huma.API, d *Deps) {
 			d.Audit(ctx, "custom_game.uploaded", "custom-game/"+v.GameID, map[string]string{"version": v.Version})
 			return &struct{ Body games.Version }{*v}, nil
 		})
+	huma.Register(api, huma.Operation{OperationID: "allow-custom-game-permissions", Method: http.MethodPut, Path: Prefix + "/custom-games/{id}/permissions", Tags: tags,
+		Summary: "Decide what a game may do beyond a browser page", DefaultStatus: http.StatusNoContent},
+		func(ctx context.Context, in *struct {
+			ID   string `path:"id" maxLength:"64"`
+			Body struct {
+				Allowed map[string]bool `json:"allowed" doc:"By permission name, or internet:<host>. Ones left out stay as they are"`
+			}
+		}) (*struct{}, error) {
+			if err := auth.Require(auth.FromContext(ctx), "learning.edit"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.Games.Allow(ctx, in.ID, in.Body.Allowed); err != nil {
+				return nil, GameErr(err)
+			}
+			d.Audit(ctx, "custom_game.permissions", "custom-game/"+in.ID, in.Body.Allowed)
+			return nil, nil
+		})
 	huma.Register(api, huma.Operation{OperationID: "delete-custom-game-version", Method: http.MethodDelete, Path: Prefix + "/custom-games/{id}/versions/{version}", Tags: tags,
 		Summary: "Delete a version (409 while played rounds refer to it)", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *GameVersionPath) (*struct{}, error) {

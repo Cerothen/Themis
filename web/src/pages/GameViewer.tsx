@@ -15,7 +15,7 @@ export interface GameConfig {
   locale?: string;
 }
 
-interface GameEvent { type: string; passed?: boolean; result?: string; text?: string; message?: string; fatal?: boolean }
+interface GameEvent { type: string; id?: number; name?: string; args?: Record<string, unknown>; passed?: boolean; result?: string; text?: string; message?: string; fatal?: boolean }
 
 const HEIGHT = 520;
 
@@ -32,11 +32,32 @@ function direct(m: Record<string, unknown>): GameEvent | null {
   }
 }
 
+/** What this page can do for a game; camera, microphone and location are the browser's own. */
+const SUPPORTED = ['speak', 'vibrate', 'keepAwake', 'camera', 'microphone', 'location', 'internet'];
+
+/** Answers a game's call that waits for one. The rest need a device. */
+async function answer(ev: GameEvent, allowed: string[], muted: boolean): Promise<void> {
+  const name = ev.type === 'speak' ? 'speak' : ev.name ?? '';
+  if (name === 'stopSpeaking') return window.speechSynthesis?.cancel();
+  if (!allowed.includes(name)) throw Object.assign(new Error(`${name} is not allowed for this game`), { code: 'NOT_ALLOWED' });
+  if (name === 'speak' && 'speechSynthesis' in window) {
+    speechSynthesis.cancel();
+    if (muted) return;
+    return new Promise((done) => {
+      const u = new SpeechSynthesisUtterance(ev.text ?? '');
+      u.onend = u.onerror = () => done();
+      speechSynthesis.speak(u);
+    });
+  }
+  if (name === 'keepAwake') return;
+  throw Object.assign(new Error(`${name} needs a device`), { code: 'NOT_AVAILABLE' });
+}
+
 /**
  * Plays a stored game version in an iframe with sandbox="allow-scripts" only: an opaque origin with
  * no cookies, storage or access to this page. Files come from a short-lived signed path.
  */
-export function GameViewer({ gameId, version, config, inexact }: { gameId: string; version: string; config: GameConfig; inexact?: boolean }) {
+export function GameViewer({ gameId, version, config, permissions, inexact }: { gameId: string; version: string; config: GameConfig; permissions: string[]; inexact?: boolean }) {
   const { t, i18n } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
   const [events, setEvents] = useState<GameEvent[]>([]);
@@ -58,16 +79,18 @@ export function GameViewer({ gameId, version, config, inexact }: { gameId: strin
         return;
       }
       if (!ev) return;
-      if (ev.type === 'speak' && ev.text && !muted && 'speechSynthesis' in window) {
-        speechSynthesis.cancel();
-        speechSynthesis.speak(new SpeechSynthesisUtterance(ev.text));
+      if (ev.type === 'speak' || ev.type === 'request') {
+        const id = ev.id;
+        const reply = (r: object) => frame.current?.contentWindow?.postMessage({ type: 'themis-cmd', cmd: { type: 'MDM_REPLY', id, ...r } }, '*');
+        void answer(ev, permissions, muted).then(() => reply({ ok: true, value: null }), (x: Error & { code?: string }) => reply({ ok: false, code: x.code ?? 'FAILED', message: x.message }));
+        return;
       }
       const got = ev;
       setEvents((list) => [...list.slice(-29), got]);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [muted]);
+  }, [muted, permissions]);
 
   const post = (m: unknown) => frame.current?.contentWindow?.postMessage(m, '*');
   const command = (cmd: Record<string, unknown>) => post({ type: 'themis-cmd', cmd });
@@ -81,6 +104,7 @@ export function GameViewer({ gameId, version, config, inexact }: { gameId: strin
         accessibilityPrefs: { reducedMotion: false, colorblindMode: false, highContrast: false },
         safeAreaInsets: { top: 0, bottom: 0, left: 0, right: 0 },
         viewport: { width: frame.current?.clientWidth ?? 800, height: HEIGHT },
+        permissions: permissions.filter((p) => SUPPORTED.includes(p)),
         ...config,
       },
     });
@@ -100,7 +124,7 @@ export function GameViewer({ gameId, version, config, inexact }: { gameId: strin
         src={link.data.url}
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
-        allow=""
+        allow={['camera', 'microphone', 'location'].filter((p) => permissions.includes(p)).map((p) => `${p === 'location' ? 'geolocation' : p} *`).join('; ')}
         onLoad={start}
         style={{ width: '100%', height: HEIGHT, border: '1px solid var(--mantine-color-default-border)', borderRadius: 8, background: '#fff' }}
       />

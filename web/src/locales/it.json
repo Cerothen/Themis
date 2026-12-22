@@ -876,7 +876,26 @@
     "resume": "Riprendi",
     "mute": "Muto",
     "settings": "Impostazioni del gioco",
-    "noSettings": "Questo gioco non ha impostazioni."
+    "noSettings": "Questo gioco non ha impostazioni.",
+    "notes": "Note su questo pacchetto",
+    "perm": {
+      "title": "Autorizzazioni",
+      "of": "Che cosa può fare {{name}}",
+      "hint": "Senza queste il gioco ha solo la propria pagina: niente internet, fotocamera o altre funzioni del dispositivo. Ognuna si può cambiare in qualsiasi momento.",
+      "none": "Questo gioco non chiede nulla oltre alla propria pagina.",
+      "waiting": "In attesa della tua decisione",
+      "count": "{{on}} su {{all}}",
+      "internet": "Raggiungere {{host}} su internet",
+      "speak": "Leggere il testo ad alta voce",
+      "listen": "Trasformare la voce in testo, sul dispositivo",
+      "vibrate": "Vibrare",
+      "keepAwake": "Tenere acceso lo schermo",
+      "brightness": "Cambiare la luminosità dello schermo",
+      "flashlight": "Usare la torcia",
+      "camera": "Usare la fotocamera",
+      "microphone": "Usare il microfono",
+      "location": "Vedere dove si trova il dispositivo"
+    }
   },
   "add": {
     "title": "Aggiungi dispositivo",

@@ -46,11 +46,19 @@ class CustomGamesV2Test {
     }
 
     @Test
-    fun oldBundlesStillRead() {
-        val p = Json { ignoreUnknownKeys = true }.decodeFromString(CustomPackage.serializer(), """{"id":"a","version":"1","packageHash":"h","ttsPolicy":"DISABLED"}""")
+    fun reachesOnlyAllowedHosts() {
+        val p = CustomPackage(gameId = "a", version = "1", packageHash = "h", hosts = listOf("api.example.org", "*.songs.org"))
+        assertEquals(listOf(true, false, false, true, false, false), listOf("API.example.org", "example.org", "api.example.org.evil.com", "x.songs.org", "songs.org", "xsongs.org").map(p::reaches))
+        assertEquals(p.origin("kid"), p.origin("kid"))
+        assertEquals(false, p.origin("kid") == p.origin("sister"))
+        assertEquals(true, "wss://api.example.org" in p.csp())
+    }
+
+    @Test
+    fun bundlesWithoutPermissionsGiveNone() {
+        val p = Json { ignoreUnknownKeys = true }.decodeFromString(CustomPackage.serializer(), """{"id":"a","version":"1","packageHash":"h","madeUp":1}""")
         assertEquals("ANY", p.orientation)
-        assertEquals("FULL_DETERMINISTIC", p.seedMode)
-        assertFalse(p.ttsAllowed)
+        assertEquals(emptyList<String>(), p.permissions + p.hosts)
         assertFalse(p.arcade)
     }
 }

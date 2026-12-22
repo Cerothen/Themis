@@ -876,7 +876,26 @@
     "resume": "Fortsetzen",
     "mute": "Stumm",
     "settings": "Spieleinstellungen",
-    "noSettings": "Dieses Spiel hat keine Einstellungen."
+    "noSettings": "Dieses Spiel hat keine Einstellungen.",
+    "notes": "Hinweise zu diesem Paket",
+    "perm": {
+      "title": "Berechtigungen",
+      "of": "Was {{name}} darf",
+      "hint": "Ohne diese hat das Spiel nur seine eigene Seite: kein Internet, keine Kamera und keine anderen Gerätefunktionen. Jede lässt sich jederzeit ändern.",
+      "none": "Dieses Spiel verlangt nichts über seine eigene Seite hinaus.",
+      "waiting": "Wartet auf Sie",
+      "count": "{{on}} von {{all}}",
+      "internet": "{{host}} im Internet erreichen",
+      "speak": "Text vorlesen",
+      "listen": "Sprache in Text umwandeln, auf dem Gerät",
+      "vibrate": "Vibrieren",
+      "keepAwake": "Den Bildschirm anlassen",
+      "brightness": "Die Bildschirmhelligkeit ändern",
+      "flashlight": "Die Taschenlampe benutzen",
+      "camera": "Die Kamera benutzen",
+      "microphone": "Das Mikrofon benutzen",
+      "location": "Sehen, wo das Gerät ist"
+    }
   },
   "add": {
     "title": "Gerät hinzufügen",
