@@ -280,3 +280,20 @@ func TestServices(t *testing.T) {
 		t.Error("unknown service built")
 	}
 }
+
+// A message links to what it is about; a browser also gets buttons in the reader's language.
+func TestLinksAndButtons(t *testing.T) {
+	s, hook := setup(t), newSink(t, false)
+	s.Origin = func(context.Context) string { return "https://home.example" }
+	s.add(t, "a", nil, "http", Config{"url": hook.URL + "/a"}, "low", "", "", "de", "time.requested")
+	m := Message{Event: "time.requested", Args: Args{"child": "Sam", "time": Count{5, "minutes"}, "reason": "please"}, URL: "/children/requests?request=1", Actions: Answer("/api/v1/requests/time/1")}
+	s.Notify(m)
+	s.Wait()
+	if got := hook.take(); len(got) != 1 || !strings.Contains(got[0], "https://home.example/children/requests?request=1") {
+		t.Errorf("no link in %q", got)
+	}
+	r := s.Render(m, "de")
+	if len(r.Actions) != 2 || r.Actions[0].Title != "Erlauben" || r.Actions[1].Done != "Abgelehnt" || r.Actions[1].Body["approve"] != false || r.Tag != m.URL {
+		t.Errorf("buttons: %+v", r)
+	}
+}

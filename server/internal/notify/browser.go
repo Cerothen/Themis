@@ -29,7 +29,8 @@ type pushMessage struct {
 	Tag   string `json:"tag,omitempty"`
 	Lang  string `json:"lang,omitempty"`
 	// Urgent asks the browser to vibrate hard and alert again (emergency calls).
-	Urgent bool `json:"urgent,omitempty"`
+	Urgent  bool     `json:"urgent,omitempty"`
+	Actions []Button `json:"actions,omitempty"`
 }
 
 func (s *Service) browser(ctx context.Context, c Config, m Rendered) error {
@@ -39,7 +40,7 @@ func (s *Service) browser(ctx context.Context, c Config, m Rendered) error {
 	if !strings.HasPrefix(c["endpoint"], "https://") {
 		return ErrBrowserEndpoint
 	}
-	body, err := json.Marshal(pushMessage{Title: m.Title, Body: m.Body, URL: m.URL, Tag: m.Tag, Lang: m.Lang, Urgent: m.Urgent})
+	body, err := json.Marshal(pushMessage{Title: m.Title, Body: m.Body, URL: m.URL, Tag: m.Tag, Lang: m.Lang, Urgent: m.Urgent, Actions: m.Actions})
 	if err != nil {
 		return err
 	}

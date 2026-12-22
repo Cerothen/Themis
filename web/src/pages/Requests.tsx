@@ -1,7 +1,7 @@
 import { Button, Card, Group, Modal, NumberInput, Select, Stack, Switch } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
@@ -9,6 +9,7 @@ import { useCan } from '../api/hooks';
 import { useOptions } from '../entities/rest';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
+import { linkParam } from '../lib/link';
 import { useFormat } from '../lib/format';
 
 type Time = Schemas['TimeRequest'];
@@ -33,6 +34,16 @@ export function Requests() {
   const decideTime = useMutation({ mutationFn: (v: { id: string; approve: boolean; minutes?: number }) => unwrap(api.POST('/api/v1/requests/time/{id}', { params: { path: { id: v.id } }, body: { approve: v.approve, minutes: v.minutes } })), onSuccess: done, onError: failed });
   const decideApp = useMutation({ mutationFn: (v: { id: string; approve: boolean; softwareGroupId?: string }) => unwrap(api.POST('/api/v1/requests/apps/{id}', { params: { path: { id: v.id } }, body: { approve: v.approve, softwareGroupId: v.softwareGroupId } })), onSuccess: done, onError: failed });
   const decideChore = useMutation({ mutationFn: (v: { id: string; approve: boolean }) => unwrap(api.POST('/api/v1/requests/chores/{id}', { params: { path: { id: v.id } }, body: { approve: v.approve } })), onSuccess: done, onError: failed });
+  // A link in a notification names a request: ask for what its approval needs.
+  const linked = useRef(linkParam('request'));
+  useEffect(() => {
+    if (!linked.current || !q.data) return;
+    const one = <T extends { id: string; status: string }>(l: T[] | null | undefined) => l?.find((r) => r.id === linked.current && r.status === 'pending');
+    const [a, b] = [one(q.data.time), one(q.data.apps)];
+    if (a) { setMinutes(a.minutes); setTime(a); }
+    if (b) { setGroup(null); setApp(b); }
+    linked.current = null;
+  }, [q.data]);
   const state = (s: string) => t(`req.${s}`);
   const answered = (r: { status: string }) => r.status !== 'pending';
   return (

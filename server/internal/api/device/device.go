@@ -249,14 +249,18 @@ func Register(api huma.API, d *Deps) {
 				if perr != nil || d.Now().Sub(time.Unix(t, 0)).Abs() > ca.MaxSkew || ca.VerifyChallengeB64(der, in.Body.Nonce, in.Body.Signature) != nil {
 					return nil, huma.NewError(http.StatusConflict, "unknown_device: sign the current Unix time as nonce to ask to reconnect")
 				}
-				_, isNew, err := ca.HandleUnknown(ctx, d.DB, ca.Request{DeviceID: st.DeviceID, Fingerprint: st.Fingerprint, Name: in.Body.Info.Name,
+				asked, isNew, err := ca.HandleUnknown(ctx, d.DB, ca.Request{DeviceID: st.DeviceID, Fingerprint: st.Fingerprint, Name: in.Body.Info.Name,
 					Model: in.Body.Info.Model, OS: orDefault(in.Body.Info.OS, "android"), AgentVersion: in.Body.Info.AgentVersion}, d.Now())
 				if err != nil {
 					return nil, err
 				}
 				if isNew {
 					audit(ctx, d, st.DeviceID, "device.reconnect_requested", nil)
-					d.Tell(notify.Message{Event: "device.reconnect_requested", DeviceID: st.DeviceID, Args: notify.Args{"device": notify.NameOr(in.Body.Info.Name, "a_device")}, URL: "/devices"})
+					d.Tell(notify.Message{Event: "device.reconnect_requested", DeviceID: st.DeviceID, Args: notify.Args{"device": notify.NameOr(in.Body.Info.Name, "a_device")}, URL: "/dashboard",
+						Actions: []notify.Action{
+							{Word: "approve", Path: "/api/v1/reconnect-requests/" + asked.ID + "/approve", Done: "approved"},
+							{Word: "refuse", Path: "/api/v1/reconnect-requests/" + asked.ID + "/reject", Done: "refused"},
+						}})
 					if d.Hub != nil {
 						d.Hub.Event("device.reconnect_requested", map[string]string{"deviceId": st.DeviceID, "name": in.Body.Info.Name})
 					}
@@ -347,7 +351,7 @@ func Register(api huma.API, d *Deps) {
 			}
 			if devices.TierDropped(prevTier, in.Body.ControlTier) {
 				audit(ctx, d, id, "device.tier_dropped", map[string]string{"from": prevTier, "to": in.Body.ControlTier})
-				d.Tell(notify.Message{Event: "device.tier_drop", DeviceID: id, Urgency: "high", Args: notify.Args{"device": deviceName(ctx, d.DB, id), "from": notify.Word("tier." + prevTier), "to": notify.Word("tier." + in.Body.ControlTier)}, URL: "/devices"})
+				d.Tell(notify.Message{Event: "device.tier_drop", DeviceID: id, Urgency: "high", Args: notify.Args{"device": deviceName(ctx, d.DB, id), "from": notify.Word("tier." + prevTier), "to": notify.Word("tier." + in.Body.ControlTier)}, URL: "/devices?open=device:" + id})
 			}
 			out := CheckinResult{Pending: n, Handshake: version.Check(in.Body.AgentVersion, in.Body.MinServer), Wake: d.Wake.Offer(ctx, id)}
 			if err := d.DB.QueryRowContext(ctx, `SELECT revision FROM rules_revision WHERE id = 1`).Scan(&out.Revision); err != nil {

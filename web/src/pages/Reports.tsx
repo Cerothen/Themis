@@ -11,6 +11,7 @@ import { useRegistryText } from '../lib/registryText';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useFormat } from '../lib/format';
+import { linkParam } from '../lib/link';
 import { ReplayModal, reported, useGamePackages } from './GamePlay';
 
 /** A date as YYYY-MM-DD in a time zone. */
@@ -20,7 +21,7 @@ const day = (d: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { ti
 function Ranged({ children }: { children: (q: Query) => ReactNode }) {
   const { t } = useTranslation();
   const kids = useOptions('/children');
-  const [childId, setChild] = useState<string | null>(null);
+  const [childId, setChild] = useState(() => linkParam('child'));
   const tz = useMe().data?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [from, setFrom] = useState(() => day(new Date(Date.now() - 6 * 86400_000), tz));
   const [to, setTo] = useState(() => day(new Date(), tz));

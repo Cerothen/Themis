@@ -54,7 +54,7 @@ func (d *Deps) WarnLockout(ctx context.Context) error {
 		if old, ok := sent[v.ID]; ok && old == step {
 			continue
 		}
-		m := notify.Message{Event: "device.lockout_expiring", DeviceID: v.ID, URL: "/devices", Args: notify.Args{"device": v.Name, "left": notify.Count{N: left, Unit: "days"}}}
+		m := notify.Message{Event: "device.lockout_expiring", DeviceID: v.ID, URL: "/devices?open=device:" + v.ID, Args: notify.Args{"device": v.Name, "left": notify.Count{N: left, Unit: "days"}}}
 		if step == 1 {
 			m.Urgency = "high"
 		}

@@ -7,6 +7,7 @@ import { useOptions } from '../entities/rest';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { KtMap } from '../kit/KtMap';
+import { linkParam } from '../lib/link';
 import { useFormat } from '../lib/format';
 
 const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -16,7 +17,7 @@ export function LocationReport() {
   const { t } = useTranslation();
   const fmt = useFormat();
   const devices = useOptions('/devices');
-  const [picked, setDevice] = useState<string | null>(null);
+  const [picked, setDevice] = useState(() => linkParam('device'));
   const [from, setFrom] = useState(() => local(new Date(Date.now() - 86400_000)));
   const [to, setTo] = useState(() => local(new Date()));
   const id = picked ?? devices[0]?.value;

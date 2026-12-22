@@ -356,7 +356,7 @@ func registerAgent(api huma.API, d *Deps, tags []string) {
 			}
 			if n, _ := r.RowsAffected(); n > 0 {
 				audit(ctx, d, dev, "child.temp_window", t)
-				d.Tell(notify.Message{Event: "window.started", ChildID: t.ChildID, Urgency: "low", Text: "window.started_on_device", Args: notify.Args{"device": deviceName(ctx, d.DB, dev)}, URL: "/children"})
+				d.Tell(notify.Message{Event: "window.started", ChildID: t.ChildID, Urgency: "low", Text: "window.started_on_device", Args: notify.Args{"device": deviceName(ctx, d.DB, dev)}, URL: "/children?open=child:" + t.ChildID})
 				d.Changed(ctx, "child", t.ChildID)
 			}
 			return nil, nil

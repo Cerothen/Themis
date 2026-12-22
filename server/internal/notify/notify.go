@@ -40,8 +40,27 @@ type Message struct {
 	// Args fills the text in: a string as it is, or a Word, Count or Span of
 	// the server's own, which each reader gets in their language.
 	Args    Args
-	URL     string // path in the web app, for browsers
+	URL     string // path in the web app of what it is about
+	Actions []Action
 	Urgency string // low, normal (default) or high
+}
+
+// Action is a button on a browser's notification: a request made for the reader with their
+// sign-in, or a page to open when Path is empty.
+type Action struct {
+	Word Word // the button's text
+	Path string
+	Body map[string]any
+	Done Word // said when the request went through
+	URL  string
+}
+
+// Answer are the buttons that approve or refuse a request.
+func Answer(path string) []Action {
+	return []Action{
+		{Word: "approve", Path: path, Body: map[string]any{"approve": true}, Done: "approved"},
+		{Word: "refuse", Path: path, Body: map[string]any{"approve": false}, Done: "refused"},
+	}
 }
 
 // Service sends messages.
@@ -54,6 +73,8 @@ type Service struct {
 	// AllowPrivate lets services with their own client reach private addresses (security.allowPrivateFetch).
 	AllowPrivate bool
 	Now          func() time.Time
+	// Origin is the address of the web app as people reach it, or "": then messages carry no link.
+	Origin func(ctx context.Context) string
 
 	wg sync.WaitGroup
 }
@@ -117,7 +138,13 @@ func (s *Service) Deliver(ctx context.Context, service string, c Config, m Rende
 	if err == nil {
 		notifier := lib.NewWithOptions()
 		notifier.UseServices(n)
-		err = notifier.Send(ctx, m.Title, m.Body)
+		body := m.Body
+		if m.URL != "" && s.Origin != nil {
+			if at := s.Origin(ctx); at != "" {
+				body = strings.TrimSpace(body + "\n" + at + m.URL)
+			}
+		}
+		err = notifier.Send(ctx, m.Title, body)
 	}
 	if err != nil {
 		return errors.New(scrub(err.Error(), c))

@@ -35,6 +35,16 @@ func NameOr(name string, w Word) any {
 type Rendered struct {
 	Title, Body, URL, Tag, Lang string
 	Urgent                      bool
+	Actions                     []Button
+}
+
+// Button is an Action in one language, as the service worker gets it (web/public/push-sw.js).
+type Button struct {
+	Title string         `json:"title"`
+	Path  string         `json:"path,omitempty"`
+	Body  map[string]any `json:"body,omitempty"`
+	Done  string         `json:"done,omitempty"`
+	URL   string         `json:"url,omitempty"`
 }
 
 const fallbackLanguage = "en"
@@ -66,8 +76,20 @@ func (s *Service) Render(m Message, lang string) Rendered {
 		pairs = append(pairs, "{"+k+"}", value(t, v, lang))
 	}
 	r := strings.NewReplacer(pairs...)
-	return Rendered{Title: strings.TrimSpace(r.Replace(text.Title)), Body: strings.TrimSpace(r.Replace(text.Body)),
-		URL: m.URL, Tag: m.Event, Lang: lang, Urgent: m.Urgency == "high"}
+	var buttons []Button
+	for _, a := range m.Actions {
+		b := Button{Title: value(t, a.Word, lang), Path: a.Path, Body: a.Body, URL: a.URL}
+		if a.Done != "" {
+			b.Done = value(t, a.Done, lang)
+		}
+		buttons = append(buttons, b)
+	}
+	tag := m.Event
+	if len(buttons) > 0 {
+		tag = m.URL // each request keeps a notification of its own
+	}
+	return Rendered{Actions: buttons, Title: strings.TrimSpace(r.Replace(text.Title)), Body: strings.TrimSpace(r.Replace(text.Body)),
+		URL: m.URL, Tag: tag, Lang: lang, Urgent: m.Urgency == "high"}
 }
 
 func value(t *policyspec.NotifyTexts, v any, lang string) string {

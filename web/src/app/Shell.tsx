@@ -1,11 +1,11 @@
 import { ActionIcon, AppShell, Avatar, Breadcrumbs, Burger, Group, Menu, NavLink, ScrollArea, Text, Anchor } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconLogout, IconSearch, IconUserCog } from '@tabler/icons-react';
-import { Outlet, useNavigate, useParams } from '@tanstack/react-router';
-import { useState } from 'react';
+import { Outlet, useLocation, useNavigate, useParams } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan, useLogout, useMe } from '../api/hooks';
-import { KtEditorStack } from '../kit/KtEditorStack';
+import { KtEditorStack, useEditor } from '../kit/KtEditorStack';
 import { appTree, pageById } from '../tree/appTree';
 import { useLiveEvents } from './live';
 import { PersonalSettings } from './PersonalSettings';
@@ -82,6 +82,7 @@ export function Shell() {
       </AppShell.Navbar>
       <AppShell.Main>
         <KtEditorStack>
+          <OpenFromLink />
           <Outlet />
           <SearchPalette opened={search} setOpened={setSearch} />
         </KtEditorStack>
@@ -89,4 +90,18 @@ export function Shell() {
       <PersonalSettings opened={personal} onClose={() => setPersonal(false)} />
     </AppShell>
   );
+}
+
+/** Opens the item a link names, such as ?open=device:ID in a notification. */
+function OpenFromLink() {
+  const ed = useEditor();
+  const nav = useNavigate();
+  const { search, pathname } = useLocation();
+  const what = (search as { open?: string }).open;
+  useEffect(() => {
+    const [kind, id] = String(what ?? '').split(':');
+    if (!kind || !id) return;
+    void nav({ to: pathname, search: {}, replace: true }).then(() => ed.open(kind, id));
+  }, [what]);
+  return null;
 }

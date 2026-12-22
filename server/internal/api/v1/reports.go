@@ -316,7 +316,7 @@ func (d *Deps) WeeklySummary(ctx context.Context) error {
 		return err
 	}
 	for _, c := range children {
-		m := notify.Message{Event: "summary.weekly", ChildID: c.ID, Args: notify.Args{"child": c.Name, "used": notify.Span(time.Duration(c.Seconds) * time.Second)}, URL: "/reports/usage"}
+		m := notify.Message{Event: "summary.weekly", ChildID: c.ID, Args: notify.Args{"child": c.Name, "used": notify.Span(time.Duration(c.Seconds) * time.Second)}, URL: "/reports/usage?child=" + c.ID}
 		if c.Earned > 0 {
 			m.Text, m.Args["earned"] = "summary.weekly_earned", notify.Span(time.Duration(c.Earned)*time.Second)
 		}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -236,6 +237,7 @@ func registerNotify(api huma.API, d *Deps) {
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, strings.TrimSpace(b.Name), now, now, p.UserID, p.UserID, owner, b.Service, d.Notify.Seal(b.Config), string(events), b.Enabled, b.QuietStart, b.QuietEnd, b.MinUrgency, b.Language); err != nil {
 				return nil, err
 			}
+			d.noteOrigin(ctx, p.UserID)
 			d.Audit(ctx, "notify.target_created", "notify/"+id, map[string]string{"service": b.Service})
 			t, _, err := d.loadTarget(ctx, id)
 			if err != nil {
@@ -314,6 +316,7 @@ func registerNotify(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
+			d.noteOrigin(ctx, p.UserID)
 			lang := t.Language
 			if lang == "" && t.owner.Valid {
 				_ = d.DB.QueryRowContext(ctx, `SELECT language FROM user WHERE id = ?`, p.UserID).Scan(&lang)
@@ -336,6 +339,27 @@ func registerNotify(api huma.API, d *Deps) {
 			}
 			return &struct{ Body PushKey }{PushKey{d.Notify.Push.PublicKey}}, nil
 		})
+}
+
+const originKey = "web.origin"
+
+// noteOrigin remembers the address a person set up notifications from, for links in them when the
+// configuration has no public address.
+func (d *Deps) noteOrigin(ctx context.Context, userID string) {
+	now, old := auth.Origin(d.Cfg.PublicURL, requestFrom(ctx)), ""
+	if _, err := GetSetting(ctx, d.DB, originKey, &old); err == nil && old != now {
+		_ = PutSetting(ctx, d.DB, originKey, userID, now, d.Now())
+	}
+}
+
+// WebOrigin is the address of the web app as people reach it, or "" when it isn't known.
+func (d *Deps) WebOrigin(ctx context.Context) string {
+	if u, err := url.Parse(d.Cfg.PublicURL); err == nil && u.Scheme != "" && u.Host != "" {
+		return u.Scheme + "://" + u.Host
+	}
+	at := ""
+	_, _ = GetSetting(ctx, d.DB, originKey, &at)
+	return at
 }
 
 // Tell sends a notification if notifications are configured.

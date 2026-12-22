@@ -122,6 +122,13 @@ words:
   tier.accessibility: { en: Accessibility, fr: Accessibilité, de: Bedienungshilfe, it: Accessibilità }
   tier.device_admin: { en: Device admin, fr: "Administrateur de l'appareil", de: Geräteadministrator, it: Amministratore del dispositivo }
   tier.device_owner: { en: Device owner, fr: "Propriétaire de l'appareil", de: Geräteeigentümer, it: Proprietario del dispositivo }
+  approve: { en: Approve, fr: Accepter, de: Erlauben, it: Approva }
+  approved: { en: Approved, fr: Accepté, de: Erlaubt, it: Approvato }
+  refuse: { en: Reject, fr: Refuser, de: Ablehnen, it: Rifiuta }
+  refused: { en: Rejected, fr: Refusé, de: Abgelehnt, it: Rifiutato }
+  choose_group: { en: Approve…, fr: Accepter…, de: Erlauben …, it: Approva… }
+  wake: { en: Wake it, fr: Réveiller, de: Wecken, it: Riattiva }
+  waking: { en: Wake-up sent, fr: Réveil envoyé, de: Wecksignal gesendet, it: Segnale inviato }
 
 counts:
   minutes:

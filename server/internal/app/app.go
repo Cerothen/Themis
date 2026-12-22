@@ -136,6 +136,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	if err != nil {
 		return fail(err)
 	}
+	a.notify.Origin = func(ctx context.Context) string { return a.Deps.WebOrigin(ctx) }
 	a.Deps = &v1.Deps{DB: d, Cfg: cfg, Spec: spec, Matrix: capabilities.Get(), Sealer: sealer, Auth: a.Auth, CA: authority, Hub: h, Devices: devSvc, Notify: a.notify,
 		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir, Signing: signing.New(cfg.DataDir, "Themis", sealer, time.Now)}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, TLSFingerprint: tlsFingerprint, ListsDue: make(chan struct{}, 1), Now: time.Now}
 	if err := a.Deps.LoadSignIn(ctx); err != nil {
@@ -352,7 +353,8 @@ func (a *App) SweepSilent(ctx context.Context) error {
 		_, _ = a.DB.ExecContext(ctx, `INSERT INTO audit_log (id, actor_kind, actor_id, action, target, details_json) VALUES (?, 'device', ?, ?, ?, json_object('lastSeen', ?))`,
 			ids.New(), q.ID, action, q.ID, q.LastSeen)
 		if action == "device.silent" {
-			m := notify.Message{Event: "device.quiet", DeviceID: q.ID, Args: notify.Args{"device": q.Name, "ago": ago(q.LastSeen)}, URL: "/devices"}
+			m := notify.Message{Event: "device.quiet", DeviceID: q.ID, Args: notify.Args{"device": q.Name, "ago": ago(q.LastSeen)}, URL: "/devices?open=device:" + q.ID,
+				Actions: []notify.Action{{Word: "wake", Path: "/api/v1/devices/" + q.ID + "/wake", Done: "waking"}}}
 			if q.Battery != nil {
 				m.Text, m.Args["battery"] = "device.quiet_battery", *q.Battery
 			}
