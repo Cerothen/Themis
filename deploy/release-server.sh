@@ -3,7 +3,7 @@
 # and Windows, .deb packages, and checksums.txt.
 #   VERSION=s26.12.150130 deploy/release-server.sh
 # TARGETS="linux/amd64 windows/amd64" builds only those.
-# Needs Go, Node (for the web UI) and nfpm (go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest).
+# Needs Go, Node (for the web UI and the games) and nfpm (go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION="${VERSION:-s$(date -u +%y.%m.%d%H%M)}"
@@ -12,6 +12,7 @@ COMMIT=$(git rev-parse --short HEAD)
 OUT=dist/release
 rm -rf "$OUT" && mkdir -p "$OUT"
 
+(cd games && npm ci && npm run build)
 (cd web && npm ci && npm run build)
 
 LDFLAGS="-s -w -X github.com/Cerothen/themis/server/internal/version.Version=$VERSION -X github.com/Cerothen/themis/server/internal/version.Commit=$COMMIT -X github.com/Cerothen/themis/server/internal/version.BuiltAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)"

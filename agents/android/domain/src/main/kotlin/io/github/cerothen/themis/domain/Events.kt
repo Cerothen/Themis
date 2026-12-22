@@ -26,16 +26,6 @@ data class DeviceEvent(
     val direction: String? = null,
     val durationS: Long? = null,
     val emergency: Boolean? = null,
-    val question: String? = null,
-    val grade: String? = null,
-    val seed: Long? = null,
-    val prompt: String? = null,
-    val expected: String? = null,
-    val given: String? = null,
-    val outcome: String? = null,
-    val arcade: Boolean? = null,
-    val creditedSeconds: Long? = null,
-    val answerMs: Long? = null,
     val minutes: Int? = null,
     val reason: String? = null,
     val choreId: String? = null,
@@ -51,7 +41,6 @@ data class DeviceEvent(
         const val DNS = "dns"
         const val WEB = "web"
         const val CALL = "call"
-        const val ATTEMPT = "attempt"
         const val TIME_REQUEST = "time_request"
         const val CHORE_DONE = "chore_done"
         const val APP_REQUEST = "app_request"

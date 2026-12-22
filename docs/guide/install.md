@@ -27,7 +27,7 @@ Download the zip for your platform from the [GitHub releases](https://github.com
 themis serve --data-dir C:\themis-data
 ```
 
-There are no macOS server builds; use Docker or build from source (`make web server`).
+There are no macOS server builds; use Docker or build from source (`make`).
 
 ## HTTPS and reverse proxy
 

@@ -117,13 +117,14 @@ type NotifyTexts struct {
 	Counts    map[string]map[string]Plural `yaml:"counts"`
 }
 
-// Game is a built-in game; Key is the question type the device generates.
+// Game is a built-in game; Key is its folder in games/src/games.
 type Game struct {
-	Key      string `yaml:"key" json:"key"`
-	Name     string `yaml:"name" json:"name"`
-	Category string `yaml:"category" json:"category"`
-	GradeMin int    `yaml:"gradeMin" json:"gradeMin"`
-	GradeMax int    `yaml:"gradeMax" json:"gradeMax"`
+	Key       string `yaml:"key" json:"key"`
+	Name      string `yaml:"name" json:"name"`
+	Category  string `yaml:"category" json:"category"`
+	GradeMin  int    `yaml:"gradeMin" json:"gradeMin"`
+	GradeMax  int    `yaml:"gradeMax" json:"gradeMax"`
+	FreeSkips bool   `yaml:"freeSkips" json:"freeSkips"`
 }
 
 // Spec is everything the registries define.

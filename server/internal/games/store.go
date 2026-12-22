@@ -288,15 +288,16 @@ func (s *Store) add(ctx context.Context, b []byte, guardianID string, own bool) 
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, m.ID, m.Version, hash, len(b), unpacked, len(files), string(mj), now(), by); err != nil {
 		return nil, err
 	}
-	// The learning pages list it like any other game.
+	// The learning pages list it like any other game. One that must be heard starts with free
+	// skips: a device's voice doesn't say every word clearly.
 	lo, hi := gradeRange(m.SupportedGrades)
 	kind := "custom"
 	if own {
 		kind = "builtin"
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO game (id, name, type, key, category, grade_min, grade_max, custom_game_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO game (id, name, type, key, category, grade_min, grade_max, custom_game_id, free_skips) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (key) DO UPDATE SET grade_min = excluded.grade_min, grade_max = excluded.grade_max, custom_game_id = excluded.custom_game_id`,
-		ids.New(), m.Name, kind, KeyOf(m.ID), kind, lo, hi, m.ID); err != nil {
+		ids.New(), m.Name, kind, KeyOf(m.ID), kind, lo, hi, m.ID, m.RequiresAudio); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {

@@ -12,10 +12,12 @@ const gradeName = (n: unknown) => (n === -1 ? 'JK' : n === 0 ? 'SK' : String(n))
 
 export function GameForm(p: FormProps) {
   const { t } = useTranslation();
+  const b = useBind(p);
   return (
     <Stack gap="xs">
       <Group gap="xs"><Text size="sm" c="dimmed">{t('f.category')}:</Text><Badge variant="light">{t(`game.${p.d.category}`)}</Badge></Group>
       <Text size="sm">{t('f.grades')}: {gradeName(p.d.gradeMin)} – {gradeName(p.d.gradeMax)}</Text>
+      {b.bool('freeSkips', t('f.freeSkips'), t('f.freeSkipsHint'))}
       {p.d.type !== 'custom' && <Text size="xs" c="dimmed">{t('f.gameReadOnly')}</Text>}
       {p.d.type === 'custom' && <GameSettings schema={(p.d.settingsSchema as Schemas['GamesSettingField'][] | null) ?? []} values={(p.d.settings as Record<string, unknown> | null) ?? {}} onChange={(v) => p.set('settings', v)} ro={p.ro} />}
     </Stack>

@@ -75,6 +75,8 @@
     <string name="earn_closed">Tu ne peux pas gagner de temps en ce moment.</string>
     <string name="earn_full">Tu as gagné tout le temps possible pour l’instant.</string>
     <string name="earn_no_games">Aucun jeu n’est prêt pour ton niveau. Demande à un parent.</string>
+    <string name="games_loading">Les jeux se préparent. Un petit instant.</string>
+    <string name="earned_of">%1$s sur %2$s gagnées</string>
     <string name="game_not_ready">Ce jeu n’est pas encore téléchargé.</string>
     <string name="solved">Bravo !</string>
     <string name="solved_left">Bravo, mais tu as quitté l’écran, alors ça ne compte pas.</string>
@@ -90,12 +92,7 @@
     <string name="skip">Passer</string>
     <string name="skip_left">Passer (reste %1$d)</string>
     <string name="no_skips">Plus de passes pour l’instant</string>
-    <string name="hear_word">Écouter le mot</string>
-    <string name="no_sound">Pas de son</string>
-    <string name="read_it">Lire</string>
     <string name="next_question">Suivant</string>
-    <string name="word_search_hint">Touche la première lettre d’un mot, puis la dernière.</string>
-    <string name="check">Vérifier</string>
     <string name="resume">Reprendre</string>
     <string name="pause">Pause</string>
     <string name="sound_on">Activer le son</string>
@@ -201,8 +198,7 @@
     <string name="data_location">Où se trouve l’appareil</string>
     <string name="data_location_history">Où l’appareil est allé</string>
     <string name="data_places">Arrivées et départs de lieux</string>
-    <string name="data_answers">Réponses aux questions</string>
-    <string name="data_games">Parties de jeux personnalisés</string>
+    <string name="data_games">Jeux joués et réponses</string>
     <string name="data_screenshots">Captures d’écran faites par un parent</string>
     <string name="data_files">Fichiers copiés par un parent</string>
     <string name="setup_title">Connecter cet appareil</string>

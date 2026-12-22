@@ -123,7 +123,6 @@ class LiveServerTest {
             DeviceEvent(DeviceEvent.DNS, child, day = day, domain = "example.com", app = "", queries = 3, blocked = 1),
             DeviceEvent(DeviceEvent.WEB, child, now, seq = app.store.takeSeq(), url = "https://example.com/a", browser = "com.android.chrome"),
             DeviceEvent(DeviceEvent.CALL, child, now, seq = 7, number = "555", direction = "incoming", durationS = 5, emergency = false),
-            DeviceEvent(DeviceEvent.ATTEMPT, child, now, seq = app.store.takeSeq(), question = "arithmetic", grade = "3", seed = 5, prompt = "1+1", expected = "2", given = "2", outcome = "correct", creditedSeconds = 60, answerMs = 4000),
             DeviceEvent(DeviceEvent.LOCATION, child, now, lat = 43.6, lon = -79.4, accuracyM = 10.0, history = true),
             DeviceEvent(DeviceEvent.OVERUSE, child, now, seconds = 120),
             DeviceEvent(DeviceEvent.SERVER_UNTRUSTED, at = now),

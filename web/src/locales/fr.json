@@ -221,7 +221,7 @@
     "forChildren": "Pour ces enfants",
     "freeTimeGames": "Jeux de temps libre",
     "fromSource": "{{count}} domaine(s) de la liste",
-    "gameReadOnly": "Les jeux intégrés sont gérés par le serveur. Vous pouvez les renommer et les colorer.",
+    "gameReadOnly": "Les jeux intégrés viennent avec le serveur. Vous pouvez les renommer et les colorer.",
     "games": "Jeux",
     "grade": "Niveau",
     "grades": "Niveaux",
@@ -334,7 +334,9 @@
     "notRefreshed": "Pas encore téléchargée",
     "refreshNow": "Télécharger maintenant",
     "chooseEarning": "Choisissez les questions et les taux à appliquer",
-    "lockedBy": "En cours de modification par"
+    "lockedBy": "En cours de modification par",
+    "freeSkips": "Passages gratuits",
+    "freeSkipsHint": "Passer ce jeu n’utilise aucun passage et marche même s’il n’en reste plus. Pratique quand un mot est difficile à comprendre."
   },
   "links": {
     "createNew": "Créer...",
@@ -650,7 +652,9 @@
       "hardware_missing": "Matériel absent",
       "permission_missing": "Autorisation manquante",
       "not_reported": "Non signalé par l'appareil"
-    }
+    },
+    "rounds": "Parties jouées",
+    "freeTime": "Temps libre"
   },
   "loc": {
     "search": "Rechercher une adresse",
@@ -858,7 +862,7 @@
     "setSignIn": "Définir la connexion"
   },
   "cg": {
-    "hint": "Jeux hors ligne au format .tar (ou un .zip contenant le .tar). Les appareils téléchargent la dernière version de chacun.",
+    "hint": "Vos propres jeux hors ligne, en .tar (ou un .zip contenant le .tar). Les appareils téléchargent la version la plus récente de chacun. Les parties jouées sont sous Rapports, Apprentissage.",
     "upload": "Importer un jeu",
     "delete": "Supprimer cette version ?",
     "sessions": "Parties jouées",
@@ -895,7 +899,11 @@
       "camera": "Utiliser la caméra",
       "microphone": "Utiliser le micro",
       "location": "Voir où se trouve l’appareil"
-    }
+    },
+    "task": "Exercice",
+    "given": "Réponse de l’enfant",
+    "answer": "Bonne réponse",
+    "missing": "Cette version du jeu n’est plus sur le serveur."
   },
   "add": {
     "title": "Ajouter un appareil",

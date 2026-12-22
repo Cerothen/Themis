@@ -1,6 +1,6 @@
-# Custom games (.tar packages)
+# Games on the server and the device
 
-What a package holds, what a game may do and how it talks to its host is in [game-packages.md](game-packages.md) (3.0). This file is how Themis runs them. The older specs, as the Themis team wrote them, are [1.0](custom-games-source.md) and [2.0](custom-games-source-v2.md).
+What a package holds, what a game may do and how it talks to its host is in [game-packages.md](game-packages.md) (3.0). This file is how Themis runs them. The built-in games are packages too ([earning.md](earning.md#built-in-games)); their ids start with `builtin-`, and only the server itself can add or remove them. The older specs, as the Themis team wrote them, are [1.0](custom-games-source.md) and [2.0](custom-games-source-v2.md).
 
 - **One host script**, `shared/games/host.js`, is loaded first in every game, on the tablet and in the console viewer (the server copies it with `go generate`, the app adds `shared/games` to its assets). It defines `window.MDMBridge`, maps game-posted `MDM_*` messages onto it, and delivers host commands to `window.MDM.<method>` when defined, else as a posted message, never both. Calls that wait for an answer carry an id and get `MDM_REPLY`.
 - **Arcade games** don't earn time unless an earning profile allows free-time games. While one runs the agent counts it as the app `arcade:<id>`, so it uses window time and stops when a block applies.
@@ -32,23 +32,19 @@ What a package holds, what a game may do and how it talks to its host is in [gam
   - The SHA-256 must equal the bundle's hash.
   - Unpacking follows the same rules as the server: wrapper stripped, canonical-path tar-slip check, 15 MB cap.
   - Versions no longer in the bundle are removed.
-- The debug game lab lists every game in the bundle; one not yet downloaded shows greyed out until the next sync. It is shown in a WebView that loads only through `WebViewAssetLoader` at `https://appassets.androidplatform.net/games/<id>/<version>/`.
-  - `shouldInterceptRequest` drops every other host and adds the strict CSP from the source spec.
-  - File and content access, geolocation, popups and multiple windows are off.
-  - JavaScript runs, but there is no network.
-- `MDMBridge` (a `@JavascriptInterface`):
-  - `onReady` hides the loading state.
-  - `speak(text)` uses the offline TextToSpeech, and does nothing when `ttsPolicy` is `DISABLED_READING_TEST` or the child's read-aloud setting is off.
-  - `requestSkip` uses one skip from the child's allowance.
-  - `submitAnswer(passed, replayStateJson)` ends the puzzle. The game never decides the reward. The device pays the profile's usual time only when `passed` is true, at least `minSecondsPerPuzzle` seconds have passed since the puzzle loaded, and the window's cap has room. Every submission is logged as a session with its seed, a random unsigned 64-bit number.
+- A game runs in a WebView at an address of its own, `https://<24 hex digits>.invalid/`, made from the game and the child. `.invalid` never exists on the internet, and a browser keeps the storage of two addresses apart, so games and children never see each other's data.
+  - Every request goes through the app: the game's own files, and the hosts a parent allowed. The same CSP header as in the web viewer closes the rest. WebRTC, which a CSP can't stop, is taken away by the host script.
+  - File and content access, popups and multiple windows are off.
+  - Camera, microphone and location are answered from the parent's choice, and Android's own permission is asked for or granted only then.
+- `GameFeatures.kt` does what a game can ask of the device: voice, speech to text, vibration, screen, brightness and flashlight. A call without the permission is refused with `NOT_ALLOWED`.
+- `submitAnswer(passed, result)` ends the round. The game never decides the reward ([earning.md](earning.md#what-a-round-earns)). Every round is logged with its seed, a random unsigned 64-bit number; a skipped one with `skipped`, a free-time one with `arcade`.
 
 ## Web app
 
-Learning › Custom games:
+- **Learning › Games:** every game. **Try** plays the newest version with any grade and seed; nothing is saved. Name, colour, Free skips and the game's own settings are in its editor.
+- **Learning › Custom games:** uploaded packages with their versions. **Permissions** shows what a game asks for and why. A version is deleted only when no round refers to it.
+- **Reports › Learning:** the rounds, with **Replay**.
 
-- **Packages:** upload a .tar; every version with its grades, size, hash and session count. **Try** plays a version in the sandboxed viewer with any grade and seed. **Delete** is offered only for versions no session refers to.
-- **Sessions:** played puzzles, newest first. **Replay** opens the viewer with the logged values and `replayMode: true`.
+The viewer is an iframe with `sandbox="allow-scripts"` only and `referrerPolicy="no-referrer"`. It sends `themis-init` on load and shows ready, submit and error events from the game. Camera, microphone and location are delegated to it only when allowed; flashlight, brightness and speech to text answer `NOT_AVAILABLE`.
 
-The viewer is an iframe with `sandbox="allow-scripts"` only and `referrerPolicy="no-referrer"`. It sends `themis-init` on load and shows ready, submit and error events from the game.
-
-An example package lives in `docs/examples/custom-game/` (Number Line Hop).
+`shared/games/probe` is a package that tries to break out. It runs in the browser tests and on the emulator. An example for authors is in `docs/examples/custom-game/` (Number Line Hop).

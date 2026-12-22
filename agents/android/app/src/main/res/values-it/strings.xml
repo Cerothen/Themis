@@ -75,6 +75,8 @@
     <string name="earn_closed">In questo momento non puoi guadagnare tempo.</string>
     <string name="earn_full">Per ora hai guadagnato tutto il tempo possibile.</string>
     <string name="earn_no_games">Nessun gioco è pronto per la tua classe. Chiedi a un genitore.</string>
+    <string name="games_loading">Stiamo preparando i giochi. Ci vuole un momento.</string>
+    <string name="earned_of">%1$s di %2$s guadagnati</string>
     <string name="game_not_ready">Questo gioco non è ancora stato scaricato.</string>
     <string name="solved">Giusto!</string>
     <string name="solved_left">Giusto, ma hai lasciato lo schermo, quindi non conta.</string>
@@ -90,12 +92,7 @@
     <string name="skip">Salta</string>
     <string name="skip_left">Salta (ne restano %1$d)</string>
     <string name="no_skips">Per ora non puoi più saltare</string>
-    <string name="hear_word">Ascolta la parola</string>
-    <string name="no_sound">Nessun suono</string>
-    <string name="read_it">Leggi</string>
     <string name="next_question">Avanti</string>
-    <string name="word_search_hint">Tocca la prima lettera di una parola, poi l’ultima.</string>
-    <string name="check">Controlla</string>
     <string name="resume">Riprendi</string>
     <string name="pause">Pausa</string>
     <string name="sound_on">Attiva audio</string>
@@ -201,8 +198,7 @@
     <string name="data_location">Dove si trova il dispositivo</string>
     <string name="data_location_history">Dove è stato il dispositivo</string>
     <string name="data_places">Arrivi e partenze dai luoghi</string>
-    <string name="data_answers">Risposte alle domande</string>
-    <string name="data_games">Partite dei giochi personalizzati</string>
+    <string name="data_games">Giochi giocati e risposte</string>
     <string name="data_screenshots">Screenshot fatti da un genitore</string>
     <string name="data_files">File copiati da un genitore</string>
     <string name="setup_title">Collega questo dispositivo</string>

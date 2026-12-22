@@ -10,6 +10,7 @@ import { LocationReport } from '../pages/LocationReport';
 import { Requests } from '../pages/Requests';
 import { AuditLog } from '../pages/AuditLog';
 import { CustomGames } from '../pages/CustomGames';
+import { GamesTab } from '../pages/GamePlay';
 import { Dashboard } from '../pages/Dashboard';
 import { PolicyImport } from '../pages/PolicyImport';
 import { ReconnectCard } from '../pages/ReconnectCard';
@@ -76,7 +77,7 @@ export const appTree: TreeGroup[] = [
         labelKey: tk('nav.learning'),
         icon: IconSchool,
         perm: 'learning.edit',
-        tabs: [tab('games', tk('tabs.games'), undefined, () => <E.game.Tab />), tab('customGames', tk('tabs.customGames'), undefined, CustomGames), tab('gameGroups', tk('tabs.gameGroups'), undefined, () => <E.gameGroup.Tab />), tab('earning', tk('tabs.earning'), undefined, () => <E.earning.Tab />)],
+        tabs: [tab('games', tk('tabs.games'), undefined, GamesTab), tab('customGames', tk('tabs.customGames'), undefined, CustomGames), tab('gameGroups', tk('tabs.gameGroups'), undefined, () => <E.gameGroup.Tab />), tab('earning', tk('tabs.earning'), undefined, () => <E.earning.Tab />)],
       },
     ],
   },

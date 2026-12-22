@@ -37,7 +37,7 @@ Downloads: [GitHub releases](https://github.com/Cerothen/themis/releases) (serve
 | `deploy/` | Packaging: .deb, systemd, Docker, install script |
 | `docs/` | [User guide](docs/README.md) and the [design spec](docs/spec/README.md) |
 
-`make web server` builds the server with the web app inside (`dist/themis`), `make test` runs the server and web checks, `make test-browser` drives the web app in a browser, `make test-agent` runs the Android app's tests (needs the Android SDK), and `make test-emulator` runs the app on an emulator. See [CLAUDE.md](CLAUDE.md) for contributor rules: development happens on `dev`, and `main` gets releases.
+`make` builds the server with the web app and the games inside (`dist/themis`), `make test` runs the server and web checks, `make test-games` plays every built-in game, `make test-browser` drives the web app in a browser, `make test-agent` runs the Android app's tests (needs the Android SDK), and `make test-emulator` runs the app on an emulator. See [CLAUDE.md](CLAUDE.md) for contributor rules: development happens on `dev`, and `main` gets releases.
 
 ## License
 

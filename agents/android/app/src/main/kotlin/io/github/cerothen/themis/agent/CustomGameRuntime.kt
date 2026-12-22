@@ -135,7 +135,7 @@ class GameBridge(private val controller: GameController, private val host: GameH
                 "ready" -> host.ready()
                 "submit" -> host.submit(bool("passed"), str("result").take(65536))
                 "skip" -> host.skip()
-                "speak" -> ask(str("id"), "speak", JsonObject(mapOf("text" to JsonPrimitive(str("text")))))
+                "speak" -> ask(str("id"), "speak", JsonObject(listOf("text", "rate").mapNotNull { k -> m[k]?.let { k to it } }.toMap()))
                 "request" -> ask(str("id"), str("name"), m["args"] as? JsonObject ?: JsonObject(emptyMap()))
                 "save" -> str("state").takeIf { it.length <= 65536 }?.let(host::save)
                 "progress" -> host.progress(str("data").take(4096))

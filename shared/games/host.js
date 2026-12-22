@@ -89,7 +89,7 @@
     reportProgress: function (data) { out({ type: 'progress', data: text(data) }); },
     submitAnswer: function (passed, result) { out({ type: 'submit', passed: !!passed, result: text(result) }); },
     saveState: function (state) { out({ type: 'save', state: text(state) }); },
-    speak: function (t, opts) { return quiet(ask({ type: 'speak', text: String(t || ''), opts: text(opts) })); },
+    speak: function (t, opts) { return quiet(ask({ type: 'speak', text: String(t || ''), rate: Number(opts && opts.rate) || 1 })); },
     haptic: function (style) { out({ type: 'haptic', style: String(style || 'LIGHT') }); },
     reportError: function (err) {
       err = err || {};

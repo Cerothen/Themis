@@ -65,12 +65,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            web/package-lock.json
+            games/package-lock.json
       - name: Install, compile the server's libraries meanwhile
         run: |
           (cd server && go build modernc.org/sqlite) &
+          compile=$!
+          (cd games && npm ci && npm run build) & games=$!
           (cd web && npm ci)
-          wait $!
+          wait $games
+          wait $compile
       - name: API types are up to date
         working-directory: web
         run: |
@@ -91,6 +96,22 @@ jobs:
           make server
           cd web
           npm run test:browser
+
+  games:
+    if: inputs.version || inputs.what == 'everything' || inputs.what == 'checks'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: games/package-lock.json
+      - name: Every puzzle can be solved and every screen fits
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: make test-games
 
   packages:
     # The archives and .deb packages of a release.
@@ -113,7 +134,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            web/package-lock.json
+            games/package-lock.json
       - name: Tool for .deb packages
         env:
           NFPM: 2.49.2

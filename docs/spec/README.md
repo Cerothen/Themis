@@ -10,12 +10,12 @@ Themis is self-hosted parental control for Android tablets and phones: a Go serv
 | [data-model.md](data-model.md) | Entities and their relationships |
 | [api.md](api.md) | Map of the REST and WebSocket API, conventions, commands |
 | [rules-and-time.md](rules-and-time.md) | Policies, how a value is found, schedules, time, offline, anti-lockout |
-| [earning.md](earning.md) | Earning-time minigames and question generation |
+| [earning.md](earning.md) | Earning time, the built-in games and what a round pays |
 | [device-onboarding.md](device-onboarding.md) | Control types, Device Owner promotion, WebUSB wizard, preconfigured APKs |
 | [web-ui.md](web-ui.md) | Pages, editors, device window, component kit, translations |
 | [versioning.md](versioning.md) | Version format and branches |
 | [platforms.md](platforms.md) | Plan for iOS, Windows and macOS after Android |
-| [custom-games.md](custom-games.md) | Custom game packages |
+| [custom-games.md](custom-games.md) | How games are stored, delivered, sandboxed and replayed |
 | [../../shared/capabilities/](../../shared/capabilities/) | Machine-readable capability matrix |
 
 ## Decisions log

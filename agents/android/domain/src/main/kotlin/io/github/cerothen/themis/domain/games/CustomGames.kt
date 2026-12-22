@@ -34,6 +34,8 @@ data class CustomPackage(
     val arcade: Boolean = false,
     /** Rounds solved faster than this earn nothing. */
     val minSeconds: Int = 10,
+    /** Skipping it costs none of the skips an earning profile gives. */
+    val freeSkips: Boolean = false,
     val settings: JsonObject = JsonObject(emptyMap()),
 ) {
     /** Whether the game may load from [host]. */
@@ -96,6 +98,10 @@ data class CustomSession(
     val stars: Int? = null,
     val durationMs: Long? = null,
     val telemetry: JsonObject? = null,
+    /** The child asked for another puzzle instead. */
+    val skipped: Boolean = false,
+    /** Played as a free-time game. */
+    val arcade: Boolean = false,
 )
 
 /**

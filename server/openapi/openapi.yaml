@@ -2140,15 +2140,9 @@ components:
           format: double
           minimum: 0
           type: number
-        answerMs:
-          format: int64
-          minimum: 0
-          type: integer
         app:
           maxLength: 255
           type: string
-        arcade:
-          type: boolean
         at:
           description: "Default: now"
           format: date-time
@@ -2165,10 +2159,6 @@ components:
           type: string
         choreId:
           type: string
-        creditedSeconds:
-          format: int64
-          minimum: 0
-          type: integer
         day:
           description: "usage, dns, chore_done: the device's local day"
           format: date
@@ -2191,17 +2181,6 @@ components:
           type: integer
         emergency:
           type: boolean
-        expected:
-          maxLength: 500
-          type: string
-        gameId:
-          type: string
-        given:
-          maxLength: 500
-          type: string
-        grade:
-          maxLength: 4
-          type: string
         history:
           description: "location: also keep it in the location history (device.location_history)"
           type: boolean
@@ -2226,29 +2205,15 @@ components:
         number:
           maxLength: 40
           type: string
-        outcome:
-          enum:
-            - ""
-            - correct
-            - wrong
-            - skipped
-          type: string
         package:
           maxLength: 255
           type: string
         placeId:
           type: string
-        prompt:
-          maxLength: 2000
-          type: string
         queries:
           format: int64
           minimum: 0
           type: integer
-        question:
-          description: "attempt: question type"
-          maxLength: 100
-          type: string
         reason:
           maxLength: 500
           type: string
@@ -2257,11 +2222,8 @@ components:
           format: int64
           minimum: 0
           type: integer
-        seed:
-          format: int64
-          type: integer
         seq:
-          description: "web, call, attempt: the device's own id, so re-uploads are ignored"
+          description: "web, call: the device's own id, so re-uploads are ignored"
           format: int64
           type: integer
         transition:
@@ -2276,7 +2238,6 @@ components:
             - dns
             - web
             - call
-            - attempt
             - time_request
             - chore_done
             - app_request
@@ -2359,6 +2320,9 @@ components:
         createdBy:
           readOnly: true
           type: string
+        freeSkips:
+          description: Skipping this game costs none of an earning profile's skips
+          type: boolean
         gradeMax:
           format: int64
           readOnly: true
@@ -2412,6 +2376,7 @@ components:
         - category
         - gradeMin
         - gradeMax
+        - freeSkips
         - name
       type: object
     GameGroup:
@@ -2484,7 +2449,13 @@ components:
             type: boolean
           description: Decisions by permission name, or internet:<host>
           type: object
+        builtin:
+          description: Comes with the server; can't be deleted
+          type: boolean
         id:
+          type: string
+        key:
+          description: Its key in the list of games
           type: string
         name:
           description: From the newest version
@@ -2504,6 +2475,8 @@ components:
             - "null"
       required:
         - id
+        - key
+        - builtin
         - name
         - versions
         - allowed
@@ -2681,6 +2654,9 @@ components:
     GamesSession:
       additionalProperties: false
       properties:
+        arcade:
+          description: Played in free time, for fun
+          type: boolean
         awardedSeconds:
           format: int64
           maximum: 3600
@@ -2727,6 +2703,9 @@ components:
         settings:
           additionalProperties: {}
           type: object
+        skipped:
+          description: The child asked for another puzzle instead
+          type: boolean
         stars:
           format: int64
           maximum: 5
@@ -3226,6 +3205,13 @@ components:
           type:
             - array
             - "null"
+        rounds:
+          description: Newest first, at most 500
+          items:
+            $ref: "#/components/schemas/GamesSession"
+          type:
+            - array
+            - "null"
         types:
           items:
             $ref: "#/components/schemas/LearningType"
@@ -3235,6 +3221,7 @@ components:
       required:
         - days
         - types
+        - rounds
       type: object
     LearningType:
       additionalProperties: false
@@ -3246,6 +3233,7 @@ components:
           format: int64
           type: integer
         type:
+          description: The game's key
           type: string
         wrong:
           format: int64
@@ -4400,6 +4388,8 @@ components:
       properties:
         arcade:
           type: boolean
+        freeSkips:
+          type: boolean
         hosts:
           items:
             type: string
@@ -4467,6 +4457,7 @@ components:
         - requiresAudio
         - arcade
         - minSeconds
+        - freeSkips
         - settings
       type: object
     PolicyEarningProfile:

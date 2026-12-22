@@ -1,7 +1,6 @@
 import type { ViewProps } from '../../kit/game';
-import { Button } from '../../kit/ui';
+import { Button, Hear } from '../../kit/ui';
 import { game } from '../../kit/game';
-import { speak } from '../../kit/host';
 import { misspellings } from '../../kit/spelling';
 import words from '../../kit/words.json';
 
@@ -10,7 +9,7 @@ interface Puzzle { word: string; choices: string[] }
 function View({ p, s, finish, live }: ViewProps<Puzzle, string>) {
   return (
     <>
-      <Button kind="soft hear" onTap={() => void speak(p.word)}>🔊 Hear the word</Button>
+      <Hear word={p.word} />
       <div class="choices words">{p.choices.map((c) => <Button key={c} kind={!live && c === s ? 'on' : undefined} onTap={() => finish(c)}>{c}</Button>)}</div>
     </>
   );

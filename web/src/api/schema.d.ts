@@ -4038,10 +4038,7 @@ export interface components {
         Event: {
             /** Format: double */
             accuracyM?: number;
-            /** Format: int64 */
-            answerMs?: number;
             app?: string;
-            arcade?: boolean;
             /**
              * Format: date-time
              * @description Default: now
@@ -4053,8 +4050,6 @@ export interface components {
             /** @description Required except for call, location, place and server_untrusted */
             childId?: string;
             choreId?: string;
-            /** Format: int64 */
-            creditedSeconds?: number;
             /**
              * Format: date
              * @description usage, dns, chore_done: the device's local day
@@ -4066,10 +4061,6 @@ export interface components {
             /** Format: int64 */
             durationS?: number;
             emergency?: boolean;
-            expected?: string;
-            gameId?: string;
-            given?: string;
-            grade?: string;
             /** @description location: also keep it in the location history (device.location_history) */
             history?: boolean;
             label?: string;
@@ -4080,32 +4071,25 @@ export interface components {
             /** Format: int64 */
             minutes?: number;
             number?: string;
-            /** @enum {string} */
-            outcome?: "" | "correct" | "wrong" | "skipped";
             package?: string;
             placeId?: string;
-            prompt?: string;
             /** Format: int64 */
             queries?: number;
-            /** @description attempt: question type */
-            question?: string;
             reason?: string;
             /**
              * Format: int64
              * @description usage: total for the day; overuse: seconds over
              */
             seconds?: number;
-            /** Format: int64 */
-            seed?: number;
             /**
              * Format: int64
-             * @description web, call, attempt: the device's own id, so re-uploads are ignored
+             * @description web, call: the device's own id, so re-uploads are ignored
              */
             seq?: number;
             /** @enum {string} */
             transition?: "" | "arrive" | "leave";
             /** @enum {string} */
-            type: "usage" | "dns" | "web" | "call" | "attempt" | "time_request" | "chore_done" | "app_request" | "overuse" | "location" | "place" | "server_untrusted";
+            type: "usage" | "dns" | "web" | "call" | "time_request" | "chore_done" | "app_request" | "overuse" | "location" | "place" | "server_untrusted";
             url?: string;
         };
         EventsResult: {
@@ -4142,6 +4126,8 @@ export interface components {
             color?: string;
             readonly createdAt?: string;
             readonly createdBy?: string;
+            /** @description Skipping this game costs none of an earning profile's skips */
+            freeSkips: boolean;
             /** Format: int64 */
             readonly gradeMax: number;
             /**
@@ -4192,7 +4178,11 @@ export interface components {
             allowed: {
                 [key: string]: boolean;
             };
+            /** @description Comes with the server; can't be deleted */
+            builtin: boolean;
             id: string;
+            /** @description Its key in the list of games */
+            key: string;
             /** @description From the newest version */
             name: string;
             /** @description Asked for by the newest version, off until decided */
@@ -4260,6 +4250,8 @@ export interface components {
             updatedAt: string;
         };
         GamesSession: {
+            /** @description Played in free time, for fun */
+            arcade?: boolean;
             /** Format: int64 */
             awardedSeconds: number;
             childId: string;
@@ -4284,6 +4276,8 @@ export interface components {
             settings: {
                 [key: string]: unknown;
             };
+            /** @description The child asked for another puzzle instead */
+            skipped?: boolean;
             /** Format: int64 */
             stars?: number;
             /** @description Whatever else the game reported */
@@ -4500,6 +4494,8 @@ export interface components {
              */
             readonly $schema?: string;
             days: components["schemas"]["LearningDay"][] | null;
+            /** @description Newest first, at most 500 */
+            rounds: components["schemas"]["GamesSession"][] | null;
             types: components["schemas"]["LearningType"][] | null;
         };
         LearningType: {
@@ -4507,6 +4503,7 @@ export interface components {
             correct: number;
             /** Format: int64 */
             skipped: number;
+            /** @description The game's key */
             type: string;
             /** Format: int64 */
             wrong: number;
@@ -4994,6 +4991,7 @@ export interface components {
         };
         PolicyCustomGame: {
             arcade: boolean;
+            freeSkips: boolean;
             hosts: string[] | null;
             id: string;
             key: string;

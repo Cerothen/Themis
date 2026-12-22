@@ -36,10 +36,10 @@ object EarningMix {
 
     /**
      * The games of [profile] this device can play at the child's grade: those [playable] accepts
-     * at the shifted grade. An empty profile means every built-in game in [all].
+     * at the shifted grade.
      */
-    fun games(profile: EarningProfile, grade: String, all: List<String>, playable: (key: String, grade: String) -> Boolean): List<WeightedGame> =
-        profile.games.ifEmpty { all.map { WeightedGame(it) } }.filter { it.weight > 0 && playable(it.key, level(grade, it.gradeOffset)) }
+    fun games(profile: EarningProfile, grade: String, playable: (key: String, grade: String) -> Boolean): List<WeightedGame> =
+        profile.games.filter { it.weight > 0 && playable(it.key, level(grade, it.gradeOffset)) }
 
     /** One game, at random by weight, avoiding [last] when there is another. */
     fun pick(games: List<WeightedGame>, random: Random, last: String? = null): WeightedGame? {

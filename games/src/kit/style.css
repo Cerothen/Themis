@@ -147,10 +147,10 @@ h1.long { font-size: clamp(16px, 3vmin, 24px); font-weight: 500; }
 .chain { width: 100%; max-width: 900px; display: flex; align-items: center; justify-content: center; }
 .link { flex: 1 1 0; min-width: 0; max-width: 170px; text-align: center; }
 .link small { display: block; min-height: 2.4em; font-size: clamp(11px, 2.2vmin, 18px); color: var(--dim); line-height: 1.2; }
-.slot { width: 100%; box-sizing: border-box; min-height: clamp(76px, 20vmin, 170px); border: 3px dashed var(--line); border-radius: 14px; display: flex; align-items: center; justify-content: center; }
-.slot.right { border: 3px solid #8bd17c; }
-.slot.wrong { border: 3px solid var(--bad); }
-.slot .drag { max-width: 100%; }
+.place { width: 100%; box-sizing: border-box; min-height: clamp(76px, 20vmin, 170px); border: 3px dashed var(--line); border-radius: 14px; display: flex; align-items: center; justify-content: center; }
+.place.right { border: 3px solid #8bd17c; }
+.place.wrong { border: 3px solid var(--bad); }
+.place .drag { max-width: 100%; }
 .arrow { flex: none; padding: 0 2px; color: var(--gold); font-weight: 700; }
 .organism { display: flex; flex-direction: column; align-items: center; font-size: clamp(11px, 2.4vmin, 20px); line-height: 1.1; text-align: center; max-width: 7em; }
 .organism b { font-size: 2.6em; line-height: 1.1; font-weight: 400; }

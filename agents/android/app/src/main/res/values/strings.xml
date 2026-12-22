@@ -75,6 +75,8 @@
     <string name="earn_closed">You can’t earn time right now.</string>
     <string name="earn_full">You’ve earned all the time you can for now.</string>
     <string name="earn_no_games">No games are ready for your grade. Ask a parent.</string>
+    <string name="games_loading">Getting the games ready. This takes a moment.</string>
+    <string name="earned_of">%1$s of %2$s earned</string>
     <string name="game_not_ready">This game hasn’t been downloaded yet.</string>
     <string name="solved">Right!</string>
     <string name="solved_left">Right, but you left the screen, so this one doesn’t count.</string>
@@ -90,12 +92,7 @@
     <string name="skip">Skip</string>
     <string name="skip_left">Skip (%1$d left)</string>
     <string name="no_skips">No skips left for now</string>
-    <string name="hear_word">Hear the word</string>
-    <string name="no_sound">No sound</string>
-    <string name="read_it">Read it</string>
     <string name="next_question">Next</string>
-    <string name="word_search_hint">Tap the first letter of a word, then its last letter.</string>
-    <string name="check">Check</string>
     <string name="resume">Resume</string>
     <string name="pause">Pause</string>
     <string name="sound_on">Sound on</string>
@@ -201,8 +198,7 @@
     <string name="data_location">Where the device is now</string>
     <string name="data_location_history">Where the device has been</string>
     <string name="data_places">Arriving at and leaving places</string>
-    <string name="data_answers">Answers to questions</string>
-    <string name="data_games">Custom game rounds</string>
+    <string name="data_games">Games played and answers</string>
     <string name="data_screenshots">Screenshots a parent takes</string>
     <string name="data_files">Files a parent copies</string>
     <string name="setup_title">Connect this device</string>

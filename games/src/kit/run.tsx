@@ -74,7 +74,7 @@ function Round<P, S>({ g, config, p }: { g: Game<P, S>; config: Config; p: P }) 
     <div class={cx('page', prefs.reducedMotion && 'still', prefs.highContrast && 'contrast', missed && 'missed')}
       style={i && { paddingTop: i.top + 8, paddingBottom: i.bottom + 8, paddingLeft: i.left + 12, paddingRight: i.right + 12 }}>
       {config.replayMode && (
-        <div class="row tabs" role="tablist">
+        <div class="row tabs" role="group">
           {left && <Button kind={view === 'child' ? 'go' : 'soft'} onTap={() => show('child')}>What was answered</Button>}
           <Button kind={view === 'answer' ? 'go' : 'soft'} onTap={() => show('answer')}>Right answer</Button>
           <Button kind={view === 'play' ? 'go' : 'soft'} onTap={() => show('play')}>Play it</Button>

@@ -221,7 +221,7 @@
     "forChildren": "For these children",
     "freeTimeGames": "Free-time games",
     "fromSource": "{{count}} domains from the list",
-    "gameReadOnly": "Built-in games are managed by the server. You can rename and color them.",
+    "gameReadOnly": "Built-in games come with the server. You can rename and color them.",
     "games": "Games",
     "grade": "Grade",
     "grades": "Grades",
@@ -334,7 +334,9 @@
     "notRefreshed": "Not fetched yet",
     "refreshNow": "Fetch now",
     "chooseEarning": "Choose which questions and rates apply",
-    "lockedBy": "Being edited by"
+    "lockedBy": "Being edited by",
+    "freeSkips": "Free skips",
+    "freeSkipsHint": "Skipping this game never uses up a skip and works with none left. Handy when a word can be hard to make out."
   },
   "links": {
     "createNew": "Create new...",
@@ -650,7 +652,9 @@
       "hardware_missing": "The device lacks the hardware",
       "permission_missing": "A permission is missing",
       "not_reported": "The device has not reported it"
-    }
+    },
+    "rounds": "Rounds played",
+    "freeTime": "Free time"
   },
   "loc": {
     "search": "Search for an address",
@@ -858,7 +862,7 @@
     "setSignIn": "Set sign-in"
   },
   "cg": {
-    "hint": "Offline games packaged as .tar (or a .zip holding the .tar). Devices download the newest version of each.",
+    "hint": "Your own offline games, packaged as .tar (or a .zip holding the .tar). Devices download the newest version of each. Rounds played are under Reports, Learning.",
     "upload": "Upload a game",
     "delete": "Delete this version?",
     "sessions": "Rounds played",
@@ -895,7 +899,11 @@
       "camera": "Use the camera",
       "microphone": "Use the microphone",
       "location": "See where the device is"
-    }
+    },
+    "task": "Task",
+    "given": "Child’s answer",
+    "answer": "Right answer",
+    "missing": "This version of the game is no longer on the server."
   },
   "add": {
     "title": "Add device",

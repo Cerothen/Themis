@@ -1,7 +1,7 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { calculate, calculatorKeys, formatNumber } from './calculator';
-import { haptic } from './host';
+import { haptic, speak } from './host';
 
 export const COLORS = ['#ffc857', '#8bd17c', '#8fb8ff', '#ff8fb1', '#c3a6ff', '#ff9f5a'];
 
@@ -122,6 +122,16 @@ export function Stepper({ value, min, max, step = 1, onChange, text, name, leap,
       <output aria-label={name}>{text ?? value}</output>
       <Button onTap={() => to(value + step)} disabled={disabled || value >= max} label={`${name}: more`}>+</Button>
       {leap && <Button kind="soft" onTap={() => to(value + leap)} disabled={disabled || value >= max} label={`${name}: ${leap} more`}>+{leap}</Button>}
+    </div>
+  );
+}
+
+/** Says a word again, as it is or slowly. */
+export function Hear({ word }: { word: string }) {
+  return (
+    <div class="row">
+      <Button kind="soft hear" onTap={() => void speak(word)}>🔊 Hear the word</Button>
+      <Button kind="soft hear" onTap={() => void speak(word, 0.5)}>🐢 Slowly</Button>
     </div>
   );
 }

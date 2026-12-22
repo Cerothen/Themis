@@ -1,29 +1,19 @@
-import { Alert, Badge, Button, FileButton, Group, Modal, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { Alert, Badge, Button, FileButton, Group, Modal, Stack, Switch, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
-import { GameSettings } from '../entities/forms/gameSettings';
-import { useList, useOptions, type Ent } from '../entities/rest';
+import { useList, type Ent } from '../entities/rest';
 import { useEditor } from '../kit/KtEditorStack';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
-import { KtFieldset } from '../kit/KtFieldset';
 import { useFormat } from '../lib/format';
-import { GameViewer, type GameConfig } from './GameViewer';
+import { asks, granted, isAllowed, TryModal, useGamePackages } from './GamePlay';
 
 type Version = Schemas['GamesVersion'];
-type Session = Schemas['GamesSession'];
 type Game = Schemas['GamesGame'];
-
-/** The permissions of one version with their keys: a host is decided about on its own. */
-const asks = (v: Version) => (v.manifest.permissions ?? []).flatMap((p) =>
-  p.name === 'internet' ? (p.hosts ?? []).map((h) => ({ key: `internet:${h}`, name: p.name, host: h, reason: p.reason })) : [{ key: p.name as string, name: p.name, host: '', reason: p.reason }]);
-const isAllowed = (g: Game, key: string) => g.allowed?.[key] ?? ['speak', 'vibrate', 'keepAwake'].includes(key);
-/** What is asked for and allowed, as devices get it. */
-const granted = (g: Game | undefined, v: Version | undefined) => (g && v ? [...new Set(asks(v).filter((a) => isAllowed(g, a.key)).map((a) => a.name as string))] : []);
 
 /** A parent decides what a game may do beyond a web page. */
 function Permissions({ game, version, onClose }: { game: Game; version: Version; onClose: () => void }) {
@@ -60,53 +50,19 @@ function Permissions({ game, version, onClose }: { game: Game; version: Version;
 }
 
 const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
-const randomSeed = () => crypto.getRandomValues(new BigUint64Array(1))[0].toString();
-/** Plays one version with a chosen grade, seed and settings; nothing is saved. */
-function Try({ v, chosen, permissions }: { v: Version; chosen: Record<string, unknown>; permissions: string[] }) {
-  const { t } = useTranslation();
-  const [grade, setGrade] = useState(v.manifest.supportedGrades?.[0] ?? '');
-  const [seed, setSeed] = useState(randomSeed);
-  const schema = v.manifest.settingsSchema ?? [];
-  const [values, setValues] = useState(chosen);
-  const settings = Object.fromEntries(schema.map((f) => [f.key, values[f.key] ?? f.defaultValue]));
-  const config: GameConfig = { seed, grade, settings, replayMode: false, replayState: null };
-  return (
-    <Stack>
-      <Group align="flex-end">
-        <Select label={t('f.grade')} data={v.manifest.supportedGrades ?? []} value={grade} allowDeselect={false} onChange={(g) => g && setGrade(g)} w={100} />
-        <TextInput label={t('cg.seed')} value={seed} onChange={(e) => setSeed(e.currentTarget.value.replace(/\D/g, '').slice(0, 20))} />
-        <Button variant="default" onClick={() => setSeed(randomSeed())}>{t('cg.newSeed')}</Button>
-      </Group>
-      <GameViewer gameId={v.gameId} version={v.version} config={config} permissions={permissions} />
-      {schema.length > 0 && <GameSettings schema={schema} values={values} onChange={setValues} />}
-    </Stack>
-  );
-}
-
-function replayState(s: Session): unknown {
-  try {
-    return JSON.parse(s.replayStateJson);
-  } catch {
-    return s.replayStateJson;
-  }
-}
-
-/** Learning > Custom games: packages, and what children played, which can be replayed. */
+/** Learning > Custom games: uploaded packages and what they may do. */
 export function CustomGames() {
   const { t } = useTranslation();
   const fmt = useFormat();
   const confirm = useConfirm();
   const qc = useQueryClient();
-  const children = useOptions('/children');
   // The package's entry in the game lists holds its name, colour and chosen settings.
   const listed = useList<Ent>('/games').data;
   const entity = (gameId: string) => listed?.find((g) => g.key === `custom:${gameId}`);
   const ed = useEditor();
-  const games = useQuery({ queryKey: ['custom-games'], queryFn: () => unwrap(api.GET('/api/v1/custom-games')) });
-  const sessions = useQuery({ queryKey: ['custom-game-sessions'], queryFn: () => unwrap(api.GET('/api/v1/custom-games/sessions', { params: { query: { limit: 100 } } })) });
+  const games = useGamePackages();
   const [trying, setTrying] = useState<Version | null>(null);
   const [deciding, setDeciding] = useState<Version | null>(null);
-  const [replay, setReplay] = useState<Session | null>(null);
   // Games made from packages also appear in the game lists.
   const reload = () => void qc.invalidateQueries();
   const upload = useMutation({
@@ -119,11 +75,8 @@ export function CustomGames() {
     if (!(await confirm({ title: t('cg.delete'), body: `${v.manifest.name} ${v.version}`, confirmLabel: t('common.delete'), danger: true }))) return;
     await unwrap(api.DELETE('/api/v1/custom-games/{id}/versions/{version}', { params: { path: { id: v.gameId, version: v.version } } })).then(reload, failed);
   };
-  const versions = (games.data ?? []).flatMap((g) => g.versions ?? []);
-  const childName = (id: string) => children.find((c) => c.value === id)?.label ?? '–';
-  const gameName = (id: string) => games.data?.find((g) => g.id === id)?.name ?? id;
+  const versions = (games.data ?? []).filter((g) => !g.builtin).flatMap((g) => g.versions ?? []);
   const game = (id: string) => games.data?.find((g) => g.id === id);
-  const versionOf = (s: Session) => versions.find((v) => v.gameId === s.gameId && v.version === s.version);
   const newest = (v: Version) => game(v.gameId)?.versions?.[0]?.version === v.version;
   return (
     <Stack>
@@ -147,30 +100,10 @@ export function CustomGames() {
         ]}
         actions={[{ label: t('cg.settings'), hidden: (v) => !entity(v.gameId), onClick: (v) => ed.open('game', entity(v.gameId)!.id) }, { label: t('cg.perm.title'), hidden: (v) => !newest(v), onClick: setDeciding }, { label: t('cg.try'), onClick: setTrying }, { label: t('common.delete'), color: 'red', onClick: (v) => void remove(v) }]}
       />
-      <KtFieldset legend={t('cg.sessions')}>
-        <KtDataTable
-          rows={sessions.data ?? []}
-          id={(s) => s.id}
-          loading={sessions.isLoading}
-          columns={[
-            { key: 'game', title: t('f.name'), card: 'title', filter: 'select', value: (s) => gameName(s.gameId) },
-            { key: 'child', title: t('f.defaultChildLabel'), card: 'kv', filter: 'select', value: (s) => childName(s.childId) },
-            { key: 'playedAt', title: t('f.when'), card: 'kv', value: (s) => s.playedAt, render: (s) => fmt.dateTime(s.playedAt) },
-            { key: 'grade', title: t('f.grade'), card: 'kv', value: (s) => s.grade },
-            { key: 'passed', title: t('cg.result'), card: 'badge', filter: 'select', value: (s) => t(s.passed ? 'cg.passed' : 'cg.notPassed') },
-            { key: 'awarded', title: t('f.earning'), card: 'kv', value: (s) => s.awardedSeconds ?? 0, render: (s) => fmt.duration(s.awardedSeconds ?? 0) },
-          ]}
-          onOpen={setReplay}
-          openLabel={t('cg.replay')}
-        />
-      </KtFieldset>
       <Modal opened={!!deciding && !!game(deciding.gameId)} onClose={() => setDeciding(null)} title={deciding ? t('cg.perm.of', { name: deciding.manifest.name }) : ''}>
         {deciding && game(deciding.gameId) && <Permissions key={deciding.gameId + deciding.version} game={game(deciding.gameId)!} version={deciding} onClose={() => setDeciding(null)} />}
       </Modal>
-      <Modal opened={!!trying} onClose={() => setTrying(null)} title={trying ? `${trying.manifest.name} ${trying.version}` : ''} size="xl">{trying && <Try v={trying} permissions={granted(game(trying.gameId), trying)} chosen={(entity(trying.gameId)?.settings as Record<string, unknown> | undefined) ?? {}} />}</Modal>
-      <Modal opened={!!replay} onClose={() => setReplay(null)} title={replay ? `${gameName(replay.gameId)} ${replay.version}` : ''} size="xl">
-        {replay && <GameViewer gameId={replay.gameId} version={replay.version} permissions={granted(game(replay.gameId), versionOf(replay))} inexact={versionOf(replay)?.manifest.replay !== 'EXACT'} config={{ seed: replay.seed, grade: replay.grade, settings: replay.settings ?? {}, replayMode: true, replayState: replayState(replay) }} />}
-      </Modal>
+      <TryModal version={trying ?? undefined} entry={trying ? entity(trying.gameId) : undefined} onClose={() => setTrying(null)} />
     </Stack>
   );
 }

@@ -75,6 +75,8 @@
     <string name="earn_closed">Du kannst gerade keine Zeit verdienen.</string>
     <string name="earn_full">Du hast für jetzt alle mögliche Zeit verdient.</string>
     <string name="earn_no_games">Für deine Klasse ist kein Spiel bereit. Frag einen Elternteil.</string>
+    <string name="games_loading">Die Spiele werden vorbereitet. Das dauert einen Moment.</string>
+    <string name="earned_of">%1$s von %2$s verdient</string>
     <string name="game_not_ready">Dieses Spiel ist noch nicht heruntergeladen.</string>
     <string name="solved">Richtig!</string>
     <string name="solved_left">Richtig, aber du hast den Bildschirm verlassen, also zählt es nicht.</string>
@@ -90,12 +92,7 @@
     <string name="skip">Überspringen</string>
     <string name="skip_left">Überspringen (noch %1$d)</string>
     <string name="no_skips">Gerade kein Überspringen mehr</string>
-    <string name="hear_word">Wort anhören</string>
-    <string name="no_sound">Kein Ton</string>
-    <string name="read_it">Vorlesen</string>
     <string name="next_question">Weiter</string>
-    <string name="word_search_hint">Tippe auf den ersten Buchstaben eines Wortes, dann auf den letzten.</string>
-    <string name="check">Prüfen</string>
     <string name="resume">Fortsetzen</string>
     <string name="pause">Pause</string>
     <string name="sound_on">Ton an</string>
@@ -201,8 +198,7 @@
     <string name="data_location">Wo das Gerät gerade ist</string>
     <string name="data_location_history">Wo das Gerät war</string>
     <string name="data_places">Ankommen und Verlassen von Orten</string>
-    <string name="data_answers">Antworten auf Fragen</string>
-    <string name="data_games">Runden in eigenen Spielen</string>
+    <string name="data_games">Gespielte Spiele und Antworten</string>
     <string name="data_screenshots">Screenshots eines Elternteils</string>
     <string name="data_files">Dateien, die ein Elternteil kopiert</string>
     <string name="setup_title">Dieses Gerät verbinden</string>

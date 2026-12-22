@@ -35,7 +35,7 @@ Learning: `game` (built-in and custom; `settings_json` holds a custom game's set
 | App time | `usage_daily` (also `arcade:<key>`) |
 | Web pages, domains | `web_visit`, `dns_daily`, `dns_hidden` |
 | Calls | `call_log` |
-| Answers | `question_attempt` |
+| Rounds played | `custom_game_session` |
 | Screenshots | `screenshot`, files in `media/` |
 | Positions | `location_point`, `place_event` |
 | Changes by parents | `audit_log` |

@@ -6,8 +6,6 @@ import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,14 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -38,11 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
-import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.EarningMix
 import io.github.cerothen.themis.domain.EarningProfile
 import io.github.cerothen.themis.domain.EarningRules
@@ -59,9 +49,6 @@ import io.github.cerothen.themis.domain.games.CustomResult
 import io.github.cerothen.themis.domain.games.CustomReward
 import io.github.cerothen.themis.domain.games.CustomSession
 import io.github.cerothen.themis.domain.games.GameAccessibility
-import io.github.cerothen.themis.domain.questions.BotRouterTemplate
-import io.github.cerothen.themis.domain.questions.Question
-import io.github.cerothen.themis.domain.questions.Questions
 import java.security.SecureRandom
 import java.time.Instant
 import kotlin.random.asKotlinRandom
@@ -73,15 +60,13 @@ import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.resume
 
 /**
- * Plays the built-in and custom games: to earn time in a window that allows it, or as a
- * free-time game, which uses screen time and never earns. Time spent earning isn't counted.
+ * Plays game packages: to earn time in a window that allows it, or as a free-time game, which
+ * uses screen time and never earns. Time spent earning isn't counted.
  */
 class EarningActivity : ComponentActivity() {
     private val app get() = AgentApp.from(this)
     private val random = SecureRandom()
 
-    private var question by mutableStateOf<Question?>(null)
-    /** A custom game round, shown instead of [question]. */
     private var custom by mutableStateOf<CustomRound?>(null)
 
     private class CustomRound(val pkg: CustomPackage, val grade: String, val seed: String, val config: String, val features: GameFeatures) {
@@ -91,22 +76,17 @@ class EarningActivity : ComponentActivity() {
         val controller = GameController()
         fun again() = CustomRound(pkg, grade, seed, config, features)
     }
-    private var typed by mutableStateOf("")
     private var feedback by mutableStateOf<Pair<Boolean, String>?>(null)
     private var earnable by mutableStateOf(0L)
     private var windowCap by mutableStateOf(0L)
     private var skipsLeft by mutableStateOf(0)
     private var closedReason by mutableStateOf<String?>(null)
 
-    private var shownAt = Instant.now()
     /** How many times the current puzzle was retried after a miss: 1 earns half, 2 or more nothing. */
     private var retries by mutableStateOf(0)
-    /** Bumped on retry so the game starts over with the same puzzle. */
-    private var attempt by mutableStateOf(0)
     private val creditFactor get() = when (retries) { 0 -> 1.0; 1 -> 0.5; else -> 0.0 }
     private lateinit var tts: TtsSpeaker
-    private val ttsReady get() = tts.ready
-    /** Whether non-reading questions get a "Read it" button. */
+    /** Whether games may read their tasks aloud. */
     private var readAloud by mutableStateOf(false)
     private var leftScreen = false
     private var lastGame: String? = null
@@ -135,7 +115,7 @@ class EarningActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        tts = TtsSpeaker(this) { speak() }
+        tts = TtsSpeaker(this)
         intent.getStringExtra(EXTRA_KEY)?.let { key ->
             val lab = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_LAB, false)
             single = Single(key, intent.getStringExtra(EXTRA_GRADE) ?: "3", intent.getStringExtra(EXTRA_SEED)?.toLongOrNull(), lab)
@@ -147,11 +127,18 @@ class EarningActivity : ComponentActivity() {
             val games = app.store.rules?.customGames.orEmpty().map { it.gameId }
             if (games.isNotEmpty()) lifecycleScope.launch { runCatching { GameStates.sync(this@EarningActivity, app.client, child, games) } }
         }
+        // The games come after the first rules: start as soon as one is here.
+        lifecycleScope.launch {
+            while (true) {
+                delay(2_000)
+                if (downloading) { refresh(); if (closedReason == null) nextQuestion() }
+            }
+        }
         // Screen time keeps running in a free-time game: leave when it runs out.
         if (free) lifecycleScope.launch {
             while (true) {
                 delay(2_000)
-                freeBlocked()?.let { closedReason = it; custom?.controller?.pause(); custom = null; question = null; playing = null }
+                freeBlocked()?.let { closedReason = it; custom?.controller?.pause(); custom = null; playing = null }
             }
         }
         setContent {
@@ -170,12 +157,6 @@ class EarningActivity : ComponentActivity() {
         tts.shutdown()
         super.onDestroy()
     }
-
-    /** Reads the word aloud for spelling questions. */
-    private fun speak() { question?.speak?.let(tts::say) }
-
-    /** Reads a question aloud; symbols become words so maths sounds right. */
-    private fun readOut(text: String) = tts.read(text)
 
     override fun onPause() {
         super.onPause()
@@ -237,47 +218,48 @@ class EarningActivity : ComponentActivity() {
 
     private fun packageFor(key: String): CustomPackage? = app.store.rules?.customGames?.firstOrNull { it.key == key }
 
-    /** Whether this device can play [key] at [grade] now. */
-    private fun playable(key: String, grade: String, profile: EarningProfile): Boolean {
+    /** Whether this device can play [key] at [grade]; [soon] also counts games it still has to download. */
+    private fun playable(key: String, grade: String, profile: EarningProfile, soon: Boolean = false): Boolean {
         val pkg = packageFor(key)
-        if (pkg == null && key in Questions.TYPES) return true
         val why = when {
             pkg == null -> "not on this device"
             pkg.arcade && !profile.arcadeToLearning -> "a free-time game, which this earning profile doesn't pay for"
             !pkg.supports(grade) -> "doesn't support grade $grade (supports ${pkg.supportedGrades})"
-            !CustomGameFiles.ready(this, pkg) -> "not downloaded yet"
+            !soon && !CustomGameFiles.ready(this, pkg) -> "not downloaded yet"
             else -> return true
         }
         DebugLog.i("Earning", "$key skipped: $why")
         return false
     }
 
+    /** There are games, but none of them is on the device yet. */
+    private var downloading = false
+
+    private fun close(reason: Int, soon: Boolean) {
+        if (soon && !downloading) AgentService.checkinNow(this)
+        downloading = soon
+        custom = null
+        closedReason = getString(if (soon) R.string.games_loading else reason)
+    }
+
     private fun nextQuestion() {
-        typed = ""
         feedback = null
         leftScreen = false
         retries = 0
-        shownAt = Instant.now()
         val one = single
         val (key, grade) = if (one != null) one.key to one.grade else {
             val (_, _, profile) = earning() ?: return
             val own = app.enforcer.policy()?.child?.grade.orEmpty().ifEmpty { "1" }
-            val g = EarningMix.pick(EarningMix.games(profile, own, Questions.TYPES) { k, at -> playable(k, at, profile) }, random.asKotlinRandom(), lastGame)
-            if (g == null) { closedReason = getString(R.string.earn_no_games); question = null; custom = null; return }
+            val g = EarningMix.pick(EarningMix.games(profile, own) { k, at -> playable(k, at, profile) }, random.asKotlinRandom(), lastGame)
+                ?: return close(R.string.earn_no_games, EarningMix.games(profile, own) { k, at -> playable(k, at, profile, soon = true) }.isNotEmpty())
             g.key to EarningMix.level(own, g.gradeOffset)
         }
         lastGame = key
-        val seed = one?.seed ?: random.nextLong()
+        val pkg = packageFor(key)
+        if (pkg == null || !CustomGameFiles.ready(this, pkg)) return close(R.string.game_not_ready, pkg != null)
+        downloading = false
+        custom = newRound(pkg, grade, one?.seed ?: random.nextLong())
         one?.seed = null // later rounds get new seeds
-        if (key.startsWith(CustomPackage.PREFIX) || packageFor(key) != null) {
-            question = null
-            custom = packageFor(key)?.takeIf { CustomGameFiles.ready(this, it) }?.let { newRound(it, grade, seed) }
-            if (custom == null) closedReason = getString(R.string.game_not_ready)
-        } else {
-            custom = null
-            question = Questions.generate(key, grade, seed)
-            speak()
-        }
     }
 
     private fun newRound(pkg: CustomPackage, grade: String, seedValue: Long): CustomRound {
@@ -327,16 +309,7 @@ class EarningActivity : ComponentActivity() {
         val graded = CustomResult.parse(state)
         val now = Instant.now()
         val credit = if (single == null && CustomReward.eligible(passed, round.loadedAt, now, round.pkg.minSeconds, leftScreen)) pay(true, round.loadedAt, now) else 0L
-        if (!lab) app.enforcer.childId()?.let { child ->
-            app.store.addCustomSession(
-                CustomSession(
-                    id = java.util.UUID.randomUUID().toString(), childId = child, gameId = round.pkg.gameId, version = round.pkg.version,
-                    packageHash = round.pkg.packageHash, grade = round.grade, seed = round.seed, settings = round.pkg.settings,
-                    replayStateJson = state, passed = passed, awardedSeconds = credit, playedAt = now.toString(),
-                    score = graded.score, maxScore = graded.maxScore, stars = graded.stars, durationMs = graded.durationMs, telemetry = graded.telemetry,
-                ),
-            )
-        }
+        log(round, passed, state, credit, graded)
         val score = if (single == null) null else listOfNotNull(
             graded.score?.let { s -> getString(R.string.score, s.toLong().toString() + (graded.maxScore?.let { " / ${it.toLong()}" } ?: "")) },
             graded.stars?.let { "★".repeat(it.coerceIn(0, 10)) },
@@ -346,31 +319,27 @@ class EarningActivity : ComponentActivity() {
         refresh()
     }
 
-    private fun answer(input: String) {
-        val q = question ?: return
-        if (feedback != null) return
-        val correct = q.check(input)
-        val credit = if (single == null) pay(correct, shownAt, Instant.now()) else 0L
-        if (!lab) log(q, if (correct) "correct" else "wrong", input, credit)
-        feedback = when {
-            correct -> true to praise(credit)
-            q.bot != null -> false to getString(R.string.not_this_time) + "\n" + BotRouterTemplate.text(q.bot!!.solution)
-            q.answer == "solved" -> false to getString(R.string.not_this_time)
-            else -> false to getString(R.string.wrong_answer, q.answer)
-        }
-        refresh()
+    /** Queues a round for the learning report, with what it takes to replay it. */
+    private fun log(round: CustomRound, passed: Boolean, state: String, credit: Long, graded: CustomResult, skipped: Boolean = false) {
+        val child = app.enforcer.childId() ?: return
+        if (lab) return
+        app.store.addCustomSession(
+            CustomSession(
+                id = java.util.UUID.randomUUID().toString(), childId = child, gameId = round.pkg.gameId, version = round.pkg.version,
+                packageHash = round.pkg.packageHash, grade = round.grade, seed = round.seed, settings = round.pkg.settings,
+                replayStateJson = state, passed = passed, awardedSeconds = credit, playedAt = Instant.now().toString(),
+                score = graded.score, maxScore = graded.maxScore, stars = graded.stars, durationMs = graded.durationMs, telemetry = graded.telemetry,
+                skipped = skipped, arcade = free,
+            ),
+        )
     }
 
     /** Plays the same puzzle again after a miss: half credit the first time, none after that. */
     private fun retry() {
         retries++
-        attempt++
-        typed = ""
         feedback = null
         leftScreen = false
-        shownAt = Instant.now()
         custom?.let { c -> custom = c.again() }
-        question?.let { speak() }
     }
 
     @Composable
@@ -379,34 +348,26 @@ class EarningActivity : ComponentActivity() {
         OutlinedButton(onClick = { retry() }) { Text(stringResource(if (single != null) R.string.try_again else if (retries == 0) R.string.try_again_half else R.string.try_again_none)) }
     }
 
-    private fun skip() {
-        custom?.done = true
-        if (single != null) return nextQuestion()
-        val (child, _, profile) = earning() ?: return refresh()
-        if (EarningRules.skipsLeft(profile, skips(child), Instant.now()) <= 0) return
-        app.store.skips = app.store.skips.takeLast(200) + "$child|${Instant.now()}"
-        question?.let { log(it, "skipped", "", 0) }
-        refresh()
-        nextQuestion()
-    }
+    /** Skips that cost nothing: free-time games, and games a parent set so. */
+    private fun freeSkip(round: CustomRound) = single != null || round.pkg.freeSkips
 
-    /** Queues the answer for the learning report. */
-    private fun log(q: Question, outcome: String, given: String, credit: Long) {
-        val child = app.enforcer.childId() ?: return
-        val now = Instant.now()
-        app.store.addEvent(
-            DeviceEvent(
-                DeviceEvent.ATTEMPT, child, now.toString(), seq = app.store.takeSeq(), question = q.type, grade = q.grade, seed = q.seed,
-                prompt = q.prompt.take(500), expected = q.answer.take(200), given = given.take(50), outcome = outcome, arcade = free,
-                creditedSeconds = credit, answerMs = java.time.Duration.between(shownAt, now).toMillis().coerceAtLeast(0),
-            ),
-        )
+    private fun skip() {
+        val round = custom ?: return
+        if (round.done) return
+        if (!freeSkip(round)) {
+            val (child, _, profile) = earning() ?: return refresh()
+            if (EarningRules.skipsLeft(profile, skips(child), Instant.now()) <= 0) return
+            app.store.skips = app.store.skips.takeLast(200) + "$child|${Instant.now()}"
+        }
+        round.done = true
+        log(round, passed = false, state = "{}", credit = 0, graded = CustomResult(), skipped = true)
+        refresh()
+        if (closedReason == null) nextQuestion()
     }
 
     @Composable
     private fun Screen() {
-        // Everything fits on one screen: the game gets the space left after the header and skip row,
-        // and sizes itself to it (GameLayout), in portrait or landscape.
+        // Everything fits on one screen: the game gets the space left after the header and skip row.
         Column(
             Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -414,11 +375,11 @@ class EarningActivity : ComponentActivity() {
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (single == null) stringResource(R.string.earn_time) else GameNames.title(app, single!!.key), style = MaterialTheme.typography.titleLarge)
-                if (closedReason == null && single == null) EarnTank(windowCap - earnable, windowCap, skipsLeft, Modifier.weight(1f, fill = false).padding(start = 16.dp))
+                if (closedReason == null && single == null) EarnTank(windowCap - earnable, windowCap, Modifier.weight(1f, fill = false).padding(start = 16.dp))
                 if (single != null) TextButton(onClick = { finish() }) { Text(stringResource(R.string.close)) }
             }
             val reason = closedReason
-            if (reason != null && (question == null && custom == null || feedback != null)) {
+            if (reason != null && (custom == null || feedback != null)) {
                 feedback?.let { Text(it.second, fontSize = 22.sp, textAlign = TextAlign.Center) }
                 Spacer(Modifier.weight(1f))
                 Text(reason, textAlign = TextAlign.Center)
@@ -426,105 +387,15 @@ class EarningActivity : ComponentActivity() {
                 Spacer(Modifier.weight(1f))
                 return@Column
             }
-            custom?.let { round ->
-                CustomScreen(round)
-                return@Column
-            }
-            val q = question ?: return@Column
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                val title = when {
-                    q.balance != null -> "Balance the scale!"
-                    q.bot != null -> "Get the robot to the battery!"
-                    q.mirror != null -> "Mirror the pattern across the laser!"
-                    q.forge != null -> "Build the word you hear!"
-                    q.matrix != null -> "Turn and flip to open the lock!"
-                    q.map != null -> "Drop the pin on the map!"
-                    q.cannon != null -> "Launch the ball into the hoop!"
-                    q.potion != null -> io.github.cerothen.themis.domain.questions.Questions.potionText(q.potion!!)
-                    q.timing != null -> "Time the drive so every light is green!"
-                    q.logic != null -> "Line up the circus performers!"
-                    q.bolts != null -> "Bolt the scaffold together!"
-                    q.sentence != null -> "Switch the tracks to build the sentence!"
-                    q.lab != null -> io.github.cerothen.themis.domain.questions.Questions.labText(q.lab!!)
-                    q.trace != null -> q.prompt
-                    q.bars != null -> q.bars!!.text()
-                    q.foodChain != null -> "Build the ${q.foodChain!!.habitat} food chain!"
-                    q.circuit != null -> q.prompt + "!"
-                    q.tangram != null -> q.prompt + "!"
-                    q.market != null -> q.market!!.let { if (it.price > 0) "Give ${io.github.cerothen.themis.domain.questions.MarketPuzzle.cents(it.target)} change" else it.text }
-                    else -> null
-                }
-                if (title != null) Text(title, fontSize = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
-                else Text(q.prompt, fontSize = if (q.prompt.length > 40) 24.sp else 40.sp, textAlign = TextAlign.Center, lineHeight = 46.sp, modifier = Modifier.weight(1f, fill = false))
-                if (q.speak != null) OutlinedButton(onClick = { speak() }, enabled = ttsReady) { Text(if (ttsReady) "🔊 " + stringResource(R.string.hear_word) else stringResource(R.string.no_sound)) }
-                else if (readAloud && q.tts?.enabled != false) OutlinedButton(onClick = { readOut(q.tts?.text ?: title ?: q.prompt) }, enabled = ttsReady) { Text("🔊 " + stringResource(R.string.read_it)) }
-                if (io.github.cerothen.themis.domain.questions.Calculator.offered(q.type, q.grade)) {
-                    var calc by remember { mutableStateOf(false) }
-                    OutlinedButton(onClick = { calc = true }) { Text("🧮") }
-                    if (calc) CalculatorDialog(q.grade) { calc = false }
-                }
-            }
-            val fb = feedback
-            if (fb == null) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    when {
-                        q.balance != null -> BalanceGame(q) { answer(it) }
-                        q.bot != null -> BotRouterGame(q) { answer(it) }
-                        q.market != null -> MarketGame(q) { answer(it) }
-                        q.mirror != null -> MirrorGame(q) { answer(it) }
-                        q.forge != null -> WordForgeGame(q) { answer(it) }
-                        q.matrix != null -> MatrixLockGame(q) { answer(it) }
-                        q.map != null -> MapPinGame(q) { answer(it) }
-                        q.cannon != null -> CannonGame(q) { answer(it) }
-                        q.potion != null -> PotionGame(q) { answer(it) }
-                        q.timing != null -> TimingGame(q) { answer(it) }
-                        q.logic != null -> LogicGame(q) { answer(it) }
-                        q.bolts != null -> BoltsGame(q) { answer(it) }
-                        q.sentence != null -> SentenceGame(q) { answer(it) }
-                        q.lab != null -> LabGame(q) { answer(it) }
-                        q.trace != null -> TraceGame(q) { answer(it) }
-                        q.bars != null -> DataBarsGame(q) { answer(it) }
-                        q.foodChain != null -> FoodChainGame(q) { answer(it) }
-                        q.circuit != null -> CircuitGame(q) { answer(it) }
-                        q.tangram != null -> TangramGame(q) { answer(it) }
-                        q.pairs.isNotEmpty() -> MatchingGame(q) { answer(it) }
-                        else -> Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                            q.figure?.let { FigureView(it) }
-                            when {
-                                q.grid.isNotEmpty() -> WordSearch(q)
-                                q.choices.isNotEmpty() -> Choices(q.choices)
-                                else -> Keypad()
-                            }
-                        }
-                    }
-                }
-                TextButton(onClick = { skip() }, enabled = skipsLeft > 0) {
-                    Text(if (single != null) stringResource(R.string.other_question) else if (skipsLeft > 0) stringResource(R.string.skip_left, skipsLeft) else stringResource(R.string.no_skips))
-                }
-            } else {
-                Spacer(Modifier.weight(1f))
-                Text(fb.second, color = if (fb.first) Color(0xFF8BD17C) else Color(0xFFFF8A80), fontSize = 22.sp, textAlign = TextAlign.Center)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    RetryButton(fb)
-                    if (closedReason == null) Button(onClick = { nextQuestion() }) { Text(stringResource(R.string.next_question)) }
-                    OutlinedButton(onClick = { finish() }) { Text(stringResource(R.string.done)) }
-                }
-                Spacer(Modifier.weight(1f))
-            }
+            custom?.let { CustomScreen(it) }
         }
     }
 
     /** Small game name and seed in the corner, so a puzzle can be reported and replayed. */
     @Composable
     private fun Marker(modifier: Modifier) {
-        val c = custom
-        val q = question
-        val label = when {
-            c != null -> "${c.pkg.name} ${c.pkg.version} · ${c.grade} · seed ${c.seed}"
-            q != null -> "${GameNames.of(q.type)} · ${q.grade} · seed ${q.seed}"
-            else -> return
-        }
-        Text((if (lab) "LAB · " else "") + label, fontSize = 11.sp, color = Color(0x99B0BEC5), modifier = modifier)
+        val c = custom ?: return
+        Text((if (lab) "LAB · " else "") + "${c.pkg.name} ${c.pkg.version} · ${c.grade} · seed ${c.seed}", fontSize = 11.sp, color = Color(0x99B0BEC5), modifier = modifier)
     }
 
     @Composable
@@ -558,8 +429,9 @@ class EarningActivity : ComponentActivity() {
                 onSkip = { nextQuestion() },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
-            if (round.pkg.showSkip) TextButton(onClick = { skip() }, enabled = skipsLeft > 0) {
-                Text(if (single != null) stringResource(R.string.other_question) else if (skipsLeft > 0) stringResource(R.string.skip_left, skipsLeft) else stringResource(R.string.no_skips))
+            val free = freeSkip(round)
+            if (round.pkg.showSkip || free) TextButton(onClick = { skip() }, enabled = free || skipsLeft > 0) {
+                Text(if (single != null) stringResource(R.string.other_question) else if (free) stringResource(R.string.skip) else if (skipsLeft > 0) stringResource(R.string.skip_left, skipsLeft) else stringResource(R.string.no_skips))
             }
         } else {
             Spacer(Modifier.weight(1f))
@@ -570,94 +442,6 @@ class EarningActivity : ComponentActivity() {
                 OutlinedButton(onClick = { finish() }) { Text(stringResource(R.string.done)) }
             }
             Spacer(Modifier.weight(1f))
-        }
-    }
-
-    @Composable
-    private fun Choices(choices: List<String>) {
-        if (choices.any { it.length > 3 }) {
-            // Words and longer answers: one wide button per row.
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                choices.forEach { c ->
-                    FilledTonalButton(onClick = { answer(c) }, modifier = Modifier.fillMaxWidth(0.7f).height(72.dp)) { Text(c, fontSize = 28.sp) }
-                }
-            }
-            return
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            choices.forEach { c ->
-                FilledTonalButton(onClick = { answer(c) }, modifier = Modifier.size(96.dp)) { Text(c, fontSize = 32.sp) }
-            }
-        }
-    }
-
-    /** Tap the first letter of a word, then its last letter. Done when every word is found. */
-    @Composable
-    private fun WordSearch(q: Question) {
-        var start by remember(q) { mutableStateOf<Pair<Int, Int>?>(null) }
-        var found by remember(q) { mutableStateOf(mapOf<String, List<Pair<Int, Int>>>()) }
-        val foundCells = found.values.flatten().toSet()
-        val n = q.grid.size
-        val cell = if (n > 8) 44.dp else 52.dp
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            q.grid.forEachIndexed { r, row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    row.forEachIndexed { c, ch ->
-                        val here = r to c
-                        val bg = when {
-                            start == here -> MaterialTheme.colorScheme.primary
-                            here in foundCells -> Color(0xFF2E6B3A)
-                            else -> MaterialTheme.colorScheme.surfaceVariant
-                        }
-                        Box(
-                            Modifier.size(cell).background(bg, RoundedCornerShape(6.dp)).clickable {
-                                val s0 = start
-                                if (s0 == null || s0 == here) { start = if (s0 == here) null else here; return@clickable }
-                                start = null
-                                val word = Questions.lineWord(q.grid, s0.first, s0.second, r, c) ?: return@clickable
-                                if (word in q.hidden && word !in found) {
-                                    val len = word.length
-                                    val dr = Integer.signum(r - s0.first); val dc = Integer.signum(c - s0.second)
-                                    found = found + (word to (0 until len).map { i -> (s0.first + dr * i) to (s0.second + dc * i) })
-                                    if (found.size == q.hidden.size) answer(q.answer)
-                                }
-                            },
-                            contentAlignment = Alignment.Center,
-                        ) { Text(ch.toString(), fontSize = 22.sp) }
-                    }
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            q.hidden.forEach { w ->
-                Text(w, fontSize = 20.sp, textDecoration = if (w in found) TextDecoration.LineThrough else null, color = if (w in found) Color(0xFF8BD17C) else Color.Unspecified)
-            }
-        }
-        Text(stringResource(R.string.word_search_hint), style = MaterialTheme.typography.bodyMedium)
-    }
-
-    @Composable
-    private fun Keypad() {
-        Text(typed.ifEmpty { " " }, fontSize = 40.sp)
-        val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("−", "0", "⌫"))
-        rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { k ->
-                    FilledTonalButton(
-                        onClick = {
-                            typed = when (k) {
-                                "⌫" -> typed.dropLast(1)
-                                "−" -> if (typed.startsWith("-")) typed.drop(1) else "-$typed"
-                                else -> (typed + k).take(9)
-                            }
-                        },
-                        modifier = Modifier.size(width = 88.dp, height = 64.dp),
-                    ) { Text(k, fontSize = 26.sp) }
-                }
-            }
-        }
-        Button(onClick = { answer(typed) }, enabled = typed.isNotEmpty() && typed != "-", modifier = Modifier.height(56.dp)) {
-            Text(stringResource(R.string.check), fontSize = 20.sp)
         }
     }
 

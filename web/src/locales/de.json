@@ -221,7 +221,7 @@
     "forChildren": "Für diese Kinder",
     "freeTimeGames": "Freizeitspiele",
     "fromSource": "{{count}} Domains aus der Liste",
-    "gameReadOnly": "Eingebaute Spiele werden vom Server verwaltet. Sie können sie umbenennen und einfärben.",
+    "gameReadOnly": "Eingebaute Spiele gehören zum Server. Sie können sie umbenennen und einfärben.",
     "games": "Spiele",
     "grade": "Stufe",
     "grades": "Stufen",
@@ -334,7 +334,9 @@
     "notRefreshed": "Noch nicht abgerufen",
     "refreshNow": "Jetzt abrufen",
     "chooseEarning": "Wählen Sie, welche Fragen und Werte gelten",
-    "lockedBy": "Wird bearbeitet von"
+    "lockedBy": "Wird bearbeitet von",
+    "freeSkips": "Freies Überspringen",
+    "freeSkipsHint": "Dieses Spiel zu überspringen verbraucht nichts und geht auch, wenn nichts mehr übrig ist. Praktisch, wenn ein Wort schwer zu verstehen ist."
   },
   "links": {
     "createNew": "Neu erstellen ...",
@@ -650,7 +652,9 @@
       "hardware_missing": "Hardware fehlt",
       "permission_missing": "Berechtigung fehlt",
       "not_reported": "Vom Gerät nicht gemeldet"
-    }
+    },
+    "rounds": "Gespielte Runden",
+    "freeTime": "Freizeit"
   },
   "loc": {
     "search": "Adresse suchen",
@@ -858,7 +862,7 @@
     "setSignIn": "Anmeldung festlegen"
   },
   "cg": {
-    "hint": "Offline-Spiele als .tar (oder .zip mit dem .tar darin). Geräte laden jeweils die neueste Version.",
+    "hint": "Eigene Offline-Spiele als .tar (oder .zip mit dem .tar darin). Geräte laden jeweils die neueste Version. Gespielte Runden stehen unter Berichte, Lernen.",
     "upload": "Spiel hochladen",
     "delete": "Diese Version löschen?",
     "sessions": "Gespielte Runden",
@@ -895,7 +899,11 @@
       "camera": "Die Kamera benutzen",
       "microphone": "Das Mikrofon benutzen",
       "location": "Sehen, wo das Gerät ist"
-    }
+    },
+    "task": "Aufgabe",
+    "given": "Antwort des Kindes",
+    "answer": "Richtige Antwort",
+    "missing": "Diese Version des Spiels ist nicht mehr auf dem Server."
   },
   "add": {
     "title": "Gerät hinzufügen",

@@ -15,7 +15,7 @@ export interface GameConfig {
   locale?: string;
 }
 
-interface GameEvent { type: string; id?: number; name?: string; args?: Record<string, unknown>; passed?: boolean; result?: string; text?: string; message?: string; fatal?: boolean }
+interface GameEvent { type: string; id?: number; name?: string; args?: Record<string, unknown>; passed?: boolean; result?: string; text?: string; rate?: number; message?: string; fatal?: boolean }
 
 const HEIGHT = 520;
 
@@ -45,6 +45,7 @@ async function answer(ev: GameEvent, allowed: string[], muted: boolean): Promise
     if (muted) return;
     return new Promise((done) => {
       const u = new SpeechSynthesisUtterance(ev.text ?? '');
+      u.rate = ev.rate ?? 1;
       u.onend = u.onerror = () => done();
       speechSynthesis.speak(u);
     });
@@ -126,7 +127,7 @@ export function GameViewer({ gameId, version, config, permissions, inexact }: { 
         referrerPolicy="no-referrer"
         allow={['camera', 'microphone', 'location'].filter((p) => permissions.includes(p)).map((p) => `${p === 'location' ? 'geolocation' : p} *`).join('; ')}
         onLoad={start}
-        style={{ width: '100%', height: HEIGHT, border: '1px solid var(--mantine-color-default-border)', borderRadius: 8, background: '#fff' }}
+        style={{ width: '100%', height: HEIGHT, border: '1px solid var(--mantine-color-default-border)', borderRadius: 8, background: '#10161f', colorScheme: 'normal' }}
       />
       <Group gap="xs">
         <Badge color={last('ready') ? 'green' : 'gray'}>{t(last('ready') ? 'cg.ready' : 'cg.loading')}</Badge>

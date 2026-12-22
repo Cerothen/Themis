@@ -71,10 +71,10 @@ func Seed(ctx context.Context, d *sql.DB) error {
 		return err
 	}
 	for _, g := range spec.Games {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO game (id, name, type, key, category, grade_min, grade_max)
-			VALUES (?, ?, 'builtin', ?, ?, ?, ?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO game (id, name, type, key, category, grade_min, grade_max, free_skips)
+			VALUES (?, ?, 'builtin', ?, ?, ?, ?, ?)
 			ON CONFLICT (key) DO UPDATE SET category = excluded.category, grade_min = excluded.grade_min, grade_max = excluded.grade_max`,
-			ids.New(), g.Name, g.Key, g.Category, g.GradeMin, g.GradeMax); err != nil {
+			ids.New(), g.Name, g.Key, g.Category, g.GradeMin, g.GradeMax, g.FreeSkips); err != nil {
 			return fmt.Errorf("game %s: %w", g.Key, err)
 		}
 	}

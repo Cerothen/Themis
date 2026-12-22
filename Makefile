@@ -18,7 +18,7 @@ games:
 	cd games && npm ci && npm run build
 
 test-games:
-	cd games && npm run typecheck && npm test && npm run layout
+	cd games && npm ci && npm run typecheck && npm run build && (npm test & t=$$!; npm run layout && wait $$t)
 
 server:
 	cd server && CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o ../dist/themis ./cmd/themis

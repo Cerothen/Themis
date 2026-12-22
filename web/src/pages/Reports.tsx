@@ -2,7 +2,7 @@ import { Button, Card, Group, Select, Stack, Text, TextInput } from '@mantine/co
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, unwrap } from '../api/client';
+import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { useMe, useRegistry } from '../api/hooks';
 import { useList, useOptions, type Ent } from '../entities/rest';
@@ -11,6 +11,7 @@ import { useRegistryText } from '../lib/registryText';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useFormat } from '../lib/format';
+import { ReplayModal, reported, useGamePackages } from './GamePlay';
 
 /** A date as YYYY-MM-DD in a time zone. */
 const day = (d: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
@@ -104,7 +105,11 @@ function Activity({ query }: { query: Query }) {
 function Learning({ query }: { query: Query }) {
   const { t } = useTranslation();
   const fmt = useFormat();
+  const [replay, setReplay] = useState<Schemas['GamesSession'] | null>(null);
   const games = new Map((useList<Ent>('/games').data ?? []).map((g) => [String(g.key), g.name]));
+  const name = (key: string) => games.get(key) ?? key;
+  const packages = useGamePackages().data;
+  const keyOf = (id: string) => packages?.find((g) => g.id === id)?.key ?? id;
   const q = useQuery({ queryKey: ['report-learning', query], queryFn: () => unwrap(api.GET('/api/v1/reports/learning', { params: { query } })) });
   const counts = <T extends { correct: number; wrong: number; skipped: number }>() => [
     { key: 'correct', title: t('rep.correct'), card: 'kv' as const, value: (r: T) => r.correct },
@@ -122,10 +127,23 @@ function Learning({ query }: { query: Query }) {
       </Block>
       <Block title={t('rep.byType')}>
         <KtDataTable csvName="learning-by-type" loading={q.isLoading} rows={q.data?.types ?? []} id={(r) => r.type} columns={[
-          { key: 'type', title: t('rep.type'), card: 'title', filter: 'text', value: (r) => games.get(r.type) ?? r.type },
+          { key: 'type', title: t('rep.type'), card: 'title', filter: 'text', value: (r) => name(r.type) },
           ...counts(),
         ]} />
       </Block>
+      <Block title={t('rep.rounds')}>
+        <KtDataTable csvName="rounds" loading={q.isLoading} rows={(q.data?.rounds ?? []).map((r) => ({ ...r, ...reported(r) }))} id={(r) => r.id} onOpen={setReplay} openLabel={t('cg.replay')} columns={[
+          { key: 'playedAt', title: t('f.when'), card: 'kv', value: (r) => r.playedAt, render: (r) => fmt.dateTime(r.playedAt) },
+          { key: 'game', title: t('rep.type'), card: 'title', filter: 'select', value: (r) => name(keyOf(r.gameId)) },
+          { key: 'grade', title: t('f.grade'), card: 'kv', value: (r) => r.grade },
+          { key: 'prompt', title: t('cg.task'), card: 'kv', filter: 'text', value: (r) => r.prompt ?? '' },
+          { key: 'given', title: t('cg.given'), card: 'kv', value: (r) => r.given ?? '' },
+          { key: 'answer', title: t('cg.answer'), card: 'kv', value: (r) => r.answer ?? '' },
+          { key: 'result', title: t('cg.result'), card: 'badge', filter: 'select', value: (r) => t(r.skipped ? 'rep.skipped' : r.passed ? 'rep.correct' : 'rep.wrong') },
+          { key: 'awarded', title: t('rep.earned'), card: 'kv', value: (r) => r.awardedSeconds ?? 0, render: (r) => (r.arcade ? t('rep.freeTime') : fmt.duration(r.awardedSeconds ?? 0)) },
+        ]} />
+      </Block>
+      <ReplayModal round={replay} onClose={() => setReplay(null)} />
     </>
   );
 }

@@ -1,12 +1,10 @@
 // Opens the built games in Chromium at the sizes children have and fails when one doesn't fit:
 // `node layout.mjs [game,game]`. Leaves a picture per game in out/ (rows: grades, columns: sizes).
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { chromium } from 'playwright-core';
 import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-let chromium;
-try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { ({ chromium } = createRequire(`${here}../web/`)('playwright')); }
 const packages = `${here}../server/internal/games/builtin`;
 const host = readFileSync(`${here}../shared/games/host.js`, 'utf8');
 const only = process.argv[2]?.split(',');
@@ -42,7 +40,7 @@ function problems() {
   return [...new Set(out)];
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 mkdirSync(`${here}out`, { recursive: true });
 let bad = 0;
 await Promise.all(readdirSync(packages).filter((f) => f.endsWith('.tar')).map((f) => f.slice(0, -4)).filter((k) => !only || only.includes(k)).reduce((lanes, k, i) => (lanes[i % 3].push(k), lanes), [[], [], []]).map(async (keys) => {

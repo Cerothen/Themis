@@ -25,7 +25,7 @@ function View({ p, s, set, live }: ViewProps<Puzzle, State>) {
           <Fragment key={i}>
             {i > 0 && <span class="arrow">➜</span>}
             <div class="link">
-              <div class={cx('slot', !live && name !== null && (name === right[i] ? 'right' : 'wrong'))} data-drop={i}>
+              <div class={cx('place', !live && name !== null && (name === right[i] ? 'right' : 'wrong'))} data-drop={i}>
                 {name !== null && <Drag disabled={!live} label={name} onDrop={(d) => put(name, Number(d))} onTap={() => set((old) => old.map((v, k) => (k === i ? null : v)))}>{show(name)}</Drag>}
               </div>
               <small>{p.roles ? role(p, i) : i === 0 ? 'is eaten by' : i === s.length - 1 ? 'top eater' : 'is eaten by'}</small>

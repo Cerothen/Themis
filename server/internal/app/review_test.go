@@ -98,15 +98,15 @@ func TestCustomGameSettings(t *testing.T) {
 		}
 	}
 	c.do("POST", "/api/v1/locks", obj{"kind": "game", "id": id}, 200, nil)
-	c.do("PUT", "/api/v1/games/"+id, obj{"name": "Hop", "settings": obj{"hops": 99}}, 422, nil)
-	c.do("PUT", "/api/v1/games/"+id, obj{"name": "Hop", "settings": obj{"hops": 5, "showTicks": true}}, 200, nil)
+	c.do("PUT", "/api/v1/games/"+id, obj{"name": "Hop", "freeSkips": false, "settings": obj{"hops": 99}}, 422, nil)
+	c.do("PUT", "/api/v1/games/"+id, obj{"name": "Hop", "freeSkips": true, "settings": obj{"hops": 5, "showTicks": true}}, 200, nil)
 	var saved string
 	if err := a.DB.QueryRow(`SELECT settings_json FROM game WHERE id = ?`, id).Scan(&saved); err != nil || saved != `{"hops":5}` {
 		t.Fatalf("stored %s (%v), want only what differs from the defaults", saved, err)
 	}
 	b, err := games.BundleGames(t.Context(), a.DB)
 	b = slices.DeleteFunc(b, func(g policy.CustomGame) bool { return !strings.HasPrefix(g.Key, games.KeyPrefix) })
-	if err != nil || len(b) != 1 || b[0].Settings["hops"] != 5.0 || b[0].Settings["tries"] != "3" {
+	if err != nil || len(b) != 1 || !b[0].FreeSkips || b[0].Settings["hops"] != 5.0 || b[0].Settings["tries"] != "3" {
 		t.Fatalf("bundle: %+v %v", b, err)
 	}
 }

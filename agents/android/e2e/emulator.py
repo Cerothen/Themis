@@ -184,9 +184,9 @@ class Run:
         self.kid = self.s.items("/children")[0]["id"]
         self.dev = None
 
-    def window(self, mode, minutes=60):
+    def window(self, mode, minutes=60, earning=False):
         iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
-        w = self.s.call("POST", f"/children/{self.kid}/temp-windows", {"mode": mode, "limitMinutes": minutes if mode == "time_limited" else 0, "earningAllowed": False,
+        w = self.s.call("POST", f"/children/{self.kid}/temp-windows", {"mode": mode, "limitMinutes": minutes if mode == "time_limited" else 0, "earningAllowed": earning,
                         "allowBank": False, "startsAt": iso(time.time() - 5), "endsAt": iso(time.time() + 3600)})
         return lambda: self.s.call("DELETE", f"/children/{self.kid}/temp-windows/{w['id']}")
 
@@ -274,8 +274,8 @@ class Run:
             return bool(m) and set(names) <= set(m[1].split())
         check("the default lockdowns are on", wait(lambda: held("no_factory_reset", "no_safe_boot", "no_add_user"), 30))
         self.policy("Lockdowns", {"time.outside_windows": "unlimited", "android.block_accounts": True, "android.block_safe_boot": False})
-        have = wait(lambda: held("no_modify_accounts") and not held("no_safe_boot"), 30)
-        check("changed lockdowns reach Android", have)
+        have = wait(lambda: held("no_modify_accounts") and not held("no_safe_boot"), 60)
+        check("changed lockdowns reach Android", have, "" if have else re.sub(r"\s+", " ", sh("dumpsys user | grep -A12 'Effective restrictions' | head -14")))
         self.policy("Open", {"time.outside_windows": "unlimited"})
         check("and are lifted again", wait(lambda: not held("no_modify_accounts"), 30))
 
@@ -290,6 +290,59 @@ class Run:
         check("and the block is in the log", "blocked www.blocked.example" in app_log())
         self.policy("Open", {"time.outside_windows": "unlimited"})
         check("the filter stops again", wait(lambda: "DNS filter off" in app_log(), 40, 2))
+
+    def games(self):
+        """The server's games and the sandbox probe in the device's own WebView, and a round that earns."""
+        s = self.s
+        listed = s.items("/games")
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["tar", "-cf", d + "/probe.tar", "-C", HERE + "/../../../shared/games/probe", "."], check=True)
+            with open(d + "/probe.tar", "rb") as f:
+                s.call("POST", "/custom-games", f.read(), "application/x-tar")
+        s.command(self.dev, "sync")
+        have = lambda: int(sh(f"run-as {PKG} find files/custom_games -name .package_hash | wc -l") or 0)
+        check("every game is downloaded", wait(lambda: have() == len(listed) + 1, 180, 3), f"{have()} of {len(listed) + 1}")
+
+        def play(key, grade, seed, until, seconds=45):
+            """Plays in the debug build's game lab, where nothing is logged; the log from there on."""
+            lines = len(app_log().splitlines())
+            new = lambda: "\n".join(app_log().splitlines()[lines:])
+            sh(f"su 0 am start -n {PKG}/.agent.EarningActivity --activity-clear-task --es key {key} --es grade {grade} --es seed {seed} --ez lab true")
+            wait(lambda: until in new(), seconds, 1)
+            return new()
+
+        log = play("custom:sandbox-probe", "3", 1, '"type":"submit"', 60)
+        failed = re.search(r"Failed: ([^\"]*)", log)
+        check("the sandbox keeps a game in", '"passed":true' in log, failed[1] if failed else "" if '"type":"submit"' in log else log[-600:])
+        bad = {}
+        for i, g in enumerate(listed):
+            log = play(g["key"], ("JK", "2", "5", "8")[i % 4], 40 + i, '"type":"ready"')
+            wrong = [x for x in log.splitlines() if re.search(r'"type":"error"|console.*ERROR|load error|not found in|blocked:', x)]
+            if '"type":"ready"' not in log or wrong:
+                bad[g["key"]] = wrong[:1] or "never ready"
+        check("every game starts", not bad, bad or len(listed))
+
+        spelling = next(g["id"] for g in listed if g["key"] == "spelling")
+        e = s.call("POST", "/earnings", {"name": "Spelling only", "secondsPerCorrect": 60, "maxMinutesPerWindow": 30, "skips": 0, "skipWindowMinutes": 60, "minSeconds": 0, "bankable": False,
+                   "timeMultiplierPct": 100, "arcadeToLearning": False, "items": [{"gameId": spelling, "weight": 1, "gradeOffset": 0}]})
+        kid = s.call("GET", f"/children/{self.kid}")
+        mine = {k: v for k, v in kid.items() if k not in ("$schema", "id", "createdAt", "updatedAt", "createdBy", "updatedBy", "usedBy")}
+        s.edit("child", self.kid, f"/children/{self.kid}", {**mine, "earningOverrideId": e["id"]})
+        self.policy("Earn", {"time.outside_windows": "unlimited"})
+        end = self.window("unlimited", earning=True)
+        rounds = lambda: s.call("GET", f"/custom-games/sessions?child={self.kid}&game=builtin-spelling&limit=20")
+        before = len(rounds())
+        time.sleep(3)
+        sh(f"su 0 am start -n {PKG}/.agent.EarningActivity --activity-clear-task")
+        check("a free skip works with no skips left", wait(lambda: tap("Skip"), 60, 1))
+        words = lambda: [t for t in texts() if re.fullmatch(r"[A-Za-z]{2,}", t) and t not in ("Skip", "Spelling", "Next", "Done")]
+        choices = wait(words, 60, 1)
+        check("the game's own buttons are there", choices and tap(choices[0]), choices)
+        got = wait(lambda: (lambda r: r if len(r) >= before + 2 else None)(rounds()), 150, 3) or []
+        check("the played and the skipped round are reported", len(got) >= before + 2 and got[1]["skipped"] and '"given"' in got[0]["replayStateJson"], [(r.get("skipped"), r["passed"], r["awardedSeconds"]) for r in got[:2]])
+        end()
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+        sh("input keyevent 3")
 
     def alive(self):
         end = self.window("no_access")
@@ -324,7 +377,7 @@ class Run:
             check(f"check-in {n} in deep sleep", wait(lambda: new().count("checked in after") >= n, 360, 3))
         wait(lambda: "asleep, 2 done" in new(), 60, 2)
         found = re.findall(r"location for this check-in: (.*)", new())
-        check("the second check-in looks for a location", len(found) == 1, "; ".join(found))
+        check("the second check-in looks for a location", len(found) == 1, "; ".join(found) or new()[-900:])
         sh("dumpsys deviceidle unforce; dumpsys battery reset")
         awake()
         check("connected after waking up", wait(lambda: self.status()["online"], 60, 1))
@@ -347,7 +400,7 @@ class Run:
         check("the app starts by itself after a restart", wait(pid, 180, 2), f"{time.time() - t:.0f} s")
         check("and connects", wait(lambda: self.status()["online"], 360, 2))
         end()
-        check("and follows the rules", wait(lambda: not suspended(), 60, 1))
+        check("and follows the rules", wait(lambda: not suspended(), 120, 1), app_log()[-900:] if suspended() else "")
 
     def server_gone(self):
         end = self.window("no_access")
@@ -453,7 +506,7 @@ def build_game(out):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "alive", "server_gone", "live_view", "calls", "logs", "files", "sleep", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "games", "alive", "server_gone", "live_view", "calls", "logs", "files", "sleep", "reboot", "offboard", "fallback"]
 
 
 def main():

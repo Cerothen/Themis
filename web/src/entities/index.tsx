@@ -95,7 +95,7 @@ export const place = defineEntity({
 
 export const game = defineEntity({
   kind: 'game', path: '/games', one: tk('e.game.one'), many: tk('e.game.many'), viewPerm: 'policies.view', editPerm: 'learning.edit', noCreate: true, noDelete: true,
-  columns: (t) => [{ key: 'category', title: t('f.category'), filter: 'select', card: 'badge', value: (r) => t(`game.${r.category}`) }],
+  columns: (t) => [{ key: 'category', title: t('f.category'), filter: 'select', card: 'badge', value: (r) => t(`game.${r.category}`) }, { key: 'freeSkips', title: t('f.freeSkips'), filter: 'select', card: 'kv', value: (r) => t(r.freeSkips ? 'dev.yes' : 'dev.no') }],
   blank: () => ({ name: '' }), Form: GameForm, serverKeys: ['type', 'key', 'category', 'gradeMin', 'gradeMax', 'settingsSchema'],
 });
 export const gameGroup = defineEntity({

@@ -41,6 +41,7 @@ type CustomGame struct {
 	RequiresAudio   bool     `json:"requiresAudio"`
 	Arcade          bool     `json:"arcade"` // no learning goal: earns only with arcadeToLearning
 	MinSeconds      int      `json:"minSeconds"`
+	FreeSkips       bool     `json:"freeSkips"` // a parent's choice: skipping it costs no skip
 	// Settings are the game's own settings with their defaults filled in.
 	Settings map[string]any `json:"settings"`
 }

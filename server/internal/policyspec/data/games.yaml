@@ -1,10 +1,9 @@
 # Themis built-in game registry.
 #
-# Seeds the `game` table (type builtin). `key` is the question type the device
-# generates (agents/android/domain questions); custom games are uploaded and
-# get type custom. gradeMin and gradeMax are the widest range; the per-game
-# grade table in the agent narrows it. Grades: -1 = JK, 0 = SK, 1 to 8.
-# All built-in games can earn time; the arcade list uses the same games.
+# Seeds the `game` table (type builtin). `key` is the folder in games/src/games that makes the
+# game's package; uploaded games get type custom. Grades: -1 = JK, 0 = SK, 1 to 8. freeSkips is
+# only the first value of that switch: on for games that depend on hearing a word well.
+# All built-in games can earn time; the free-time list uses the same games.
 
 schemaVersion: 1
 
@@ -14,7 +13,7 @@ games:
   - { key: patterns, name: Patterns, category: math, gradeMin: -1, gradeMax: 8 }
   - { key: fractions, name: Fractions, category: math, gradeMin: -1, gradeMax: 8 }
   - { key: word_problems, name: Word problems, category: math, gradeMin: -1, gradeMax: 8 }
-  - { key: spelling, name: Spelling, category: language, gradeMin: -1, gradeMax: 8 }
+  - { key: spelling, name: Spelling, category: language, gradeMin: -1, gradeMax: 8, freeSkips: true }
   - { key: measurement, name: Measurement, category: math, gradeMin: -1, gradeMax: 8 }
   - { key: shapes, name: Shapes, category: math, gradeMin: -1, gradeMax: 8 }
   - { key: matching, name: Matching, category: math, gradeMin: -1, gradeMax: 8 }
@@ -23,7 +22,7 @@ games:
   - { key: coding, name: Bot Router, category: coding, gradeMin: -1, gradeMax: 8 }
   - { key: money, name: Market & Vault, category: math, gradeMin: -1, gradeMax: 8 }
   - { key: symmetry, name: Laser Mirror, category: spatial, gradeMin: -1, gradeMax: 8 }
-  - { key: word_forge, name: Word Forge, category: language, gradeMin: -1, gradeMax: 8 }
+  - { key: word_forge, name: Word Forge, category: language, gradeMin: -1, gradeMax: 8, freeSkips: true }
   - { key: rotation, name: Matrix Lock, category: spatial, gradeMin: -1, gradeMax: 8 }
   - { key: map_grid, name: Map Pin, category: science, gradeMin: -1, gradeMax: 8 }
   - { key: cannon, name: Cannon & Hoop, category: math, gradeMin: -1, gradeMax: 8 }

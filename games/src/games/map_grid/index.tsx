@@ -49,5 +49,6 @@ export default game<Puzzle, State>({
   tries: 2,
   help: (p) => (p.min === null ? 'Tap the square' : 'Tap the point'),
   hint: (p, s) => `That is ${label(p, s!)}. One more try.`,
+  calculator: true,
   View,
 });

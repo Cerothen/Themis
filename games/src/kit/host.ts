@@ -12,7 +12,7 @@ interface Bridge {
   permissions: string[];
   onReady(): void;
   submitAnswer(passed: boolean, result: unknown): void;
-  speak(text: string): Promise<unknown>;
+  speak(text: string, opts?: { rate?: number }): Promise<unknown>;
   stopSpeaking(): Promise<unknown>;
   haptic(style: 'LIGHT' | 'MEDIUM' | 'SUCCESS' | 'ERROR'): void;
   random(seed: string): () => number;
@@ -26,4 +26,4 @@ export const haptic = (style: Parameters<Bridge['haptic']>[0]) => bridge()?.hapt
 
 const words: [RegExp, string][] = [[/(\d)\s*−\s*(?=\d)/g, '$1 minus '], [/−/g, 'minus '], [/\+/g, ' plus '], [/×/g, ' times '], [/÷/g, ' divided by '], [/ = \?/g, ' equals what'], [/=/g, ' equals '], [/(^|\s)\?(?=\s|$)/g, '$1what'], [/¢/g, ' cents'], [/\bx\b/g, 'ex']];
 /** Reads a text aloud, with maths signs as words. */
-export const speak = (text: string) => bridge()?.speak(words.reduce((t, [from, to]) => t.replace(from, to), text));
+export const speak = (text: string, rate = 1) => bridge()?.speak(words.reduce((t, [from, to]) => t.replace(from, to), text), { rate });

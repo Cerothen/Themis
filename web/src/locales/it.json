@@ -221,7 +221,7 @@
     "forChildren": "Per questi bambini",
     "freeTimeGames": "Giochi del tempo libero",
     "fromSource": "{{count}} domini dalla lista",
-    "gameReadOnly": "I giochi integrati sono gestiti dal server. Puoi rinominarli e colorarli.",
+    "gameReadOnly": "I giochi integrati arrivano con il server. Puoi rinominarli e colorarli.",
     "games": "Giochi",
     "grade": "Classe",
     "grades": "Classi",
@@ -334,7 +334,9 @@
     "notRefreshed": "Non ancora scaricato",
     "refreshNow": "Scarica ora",
     "chooseEarning": "Scegli quali domande e valori applicare",
-    "lockedBy": "In modifica da"
+    "lockedBy": "In modifica da",
+    "freeSkips": "Salti gratuiti",
+    "freeSkipsHint": "Saltare questo gioco non consuma salti e funziona anche se non ne restano. Utile quando una parola è difficile da capire."
   },
   "links": {
     "createNew": "Crea nuovo...",
@@ -650,7 +652,9 @@
       "hardware_missing": "Hardware mancante",
       "permission_missing": "Autorizzazione mancante",
       "not_reported": "Non comunicato dal dispositivo"
-    }
+    },
+    "rounds": "Partite giocate",
+    "freeTime": "Tempo libero"
   },
   "loc": {
     "search": "Cerca un indirizzo",
@@ -858,7 +862,7 @@
     "setSignIn": "Imposta accesso"
   },
   "cg": {
-    "hint": "Giochi offline in formato .tar (o un .zip che contiene il .tar). I dispositivi scaricano l'ultima versione di ciascuno.",
+    "hint": "I tuoi giochi offline, come .tar (o un .zip con il .tar). I dispositivi scaricano la versione più recente di ognuno. Le partite giocate sono in Rapporti, Apprendimento.",
     "upload": "Carica un gioco",
     "delete": "Eliminare questa versione?",
     "sessions": "Partite giocate",
@@ -895,7 +899,11 @@
       "camera": "Usare la fotocamera",
       "microphone": "Usare il microfono",
       "location": "Vedere dove si trova il dispositivo"
-    }
+    },
+    "task": "Esercizio",
+    "given": "Risposta del bambino",
+    "answer": "Risposta giusta",
+    "missing": "Questa versione del gioco non è più sul server."
   },
   "add": {
     "title": "Aggiungi dispositivo",

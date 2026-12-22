@@ -177,7 +177,7 @@ export function defineEntity(def: EntityDef) {
   registerEditor(def.kind, Editor);
 
   /** The list tab for this entity. */
-  function Tab({ query, extra, filter }: { query?: Record<string, string>; extra?: ReactNode; filter?: (r: Ent) => boolean }) {
+  function Tab({ query, extra, filter, actions = [] }: { query?: Record<string, string>; extra?: ReactNode; filter?: (r: Ent) => boolean; actions?: KtRowAction<Ent>[] }) {
     const { t } = useTranslation();
     const can = useCan();
     const confirm = useConfirm();
@@ -253,7 +253,7 @@ export function defineEntity(def: EntityDef) {
           columns={cols}
           onOpen={(r) => ed.open(def.kind, r.id)}
           openLabel={canEdit ? t('common.edit') : t('common.open')}
-          actions={[...(def.rowActions?.(t) ?? []), ...(def.noDelete || !canEdit ? [] : [{ label: t('common.delete'), color: 'red', onClick: (r: Ent) => void remove([r]) }])]}
+          actions={[...actions, ...(def.rowActions?.(t) ?? []), ...(def.noDelete || !canEdit ? [] : [{ label: t('common.delete'), color: 'red', onClick: (r: Ent) => void remove([r]) }])]}
           onBulkEdit={canEdit ? (rows) => setBulkColor({ ids: rows.map((r) => r.id), color: '' }) : undefined}
           onBulkDelete={canEdit && !def.noDelete ? (rows) => void remove(rows) : undefined}
         />

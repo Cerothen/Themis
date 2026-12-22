@@ -43,18 +43,21 @@ func Newest(ctx context.Context, q querier, key string) (*Manifest, error) {
 func BundleGames(ctx context.Context, q querier) ([]policy.CustomGame, error) {
 	chosen := map[string]map[string]any{}
 	allowed := map[string]Allowed{}
-	rows, err := q.QueryContext(ctx, `SELECT c.id, coalesce(g.settings_json, '{}'), c.allowed_json FROM custom_game c LEFT JOIN game g ON g.custom_game_id = c.id`)
+	free := map[string]bool{}
+	rows, err := q.QueryContext(ctx, `SELECT c.id, coalesce(g.settings_json, '{}'), c.allowed_json, coalesce(g.free_skips, 0) FROM custom_game c LEFT JOIN game g ON g.custom_game_id = c.id`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var id, sj, aj string
-		if err := rows.Scan(&id, &sj, &aj); err != nil {
+		var f bool
+		if err := rows.Scan(&id, &sj, &aj, &f); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		var v map[string]any
 		var a Allowed
+		free[id] = f
 		_, _ = json.Unmarshal([]byte(sj), &v), json.Unmarshal([]byte(aj), &a)
 		chosen[id], allowed[id] = v, a
 	}
@@ -70,7 +73,9 @@ func BundleGames(ctx context.Context, q querier) ([]policy.CustomGame, error) {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != v.GameID {
-			out = append(out, BundleGameOf(v, chosen[v.GameID], allowed[v.GameID]))
+			g := BundleGameOf(v, chosen[v.GameID], allowed[v.GameID])
+			g.FreeSkips = free[v.GameID]
+			out = append(out, g)
 		}
 	}
 	return out, rows.Err()

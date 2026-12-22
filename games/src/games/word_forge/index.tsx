@@ -1,6 +1,5 @@
 import { game, type ViewProps } from '../../kit/game';
-import { speak } from '../../kit/host';
-import { Button, Drag } from '../../kit/ui';
+import { Drag, Hear } from '../../kit/ui';
 import words from '../../kit/words.json';
 
 interface Puzzle { word: string; tiles: string[] }
@@ -16,7 +15,7 @@ function View({ p, s, set, live }: ViewProps<Puzzle, State>) {
   const tap = (tile: number) => { const free = s.indexOf(null); if (free >= 0) put(tile, free); };
   return (
     <div class="forge">
-      <Button kind="soft hear" onTap={() => void speak(p.word)}>🔊 Hear the word</Button>
+      <Hear word={p.word} />
       <div class="tray slots">
         {s.map((t, i) => <button type="button" key={i} class="slot" data-drop={i} aria-label={`Letter ${i + 1}`} style={!live ? { borderColor: t !== null && p.tiles[t] === p.word[i] ? '#8bd17c' : '#ff8a80' } : undefined} onClick={() => set((old) => old.map((v, k) => (k === i ? null : v)))}>{t !== null && p.tiles[t]}</button>)}
       </div>

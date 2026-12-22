@@ -397,7 +397,6 @@ fun MainActivity.PrivacyPage() {
         item(R.string.data_location, r.flag("device.location", true), null)
         item(R.string.data_location_history, r.flag("device.location_history"), "locations")
         if (r.places.isNotEmpty()) item(R.string.data_places, true, "place_events")
-        item(R.string.data_answers, true, "question_attempts")
         item(R.string.data_games, true, "game_sessions")
         item(R.string.data_screenshots, true, "screenshots")
         item(R.string.data_files, DeviceFiles.allowed(this@PrivacyPage), "file_transfers")

@@ -143,7 +143,7 @@ class PolicyTest {
     @Test
     fun mixUsesOffsetsAndWeights() {
         val e = EarningProfile("e", games = listOf(WeightedGame("math", 3, 1), WeightedGame("custom:x", 1), WeightedGame("off", 0)))
-        val games = EarningMix.games(e, "3", listOf("math")) { key, grade -> key != "math" || grade == "4" }
+        val games = EarningMix.games(e, "3") { key, grade -> key != "math" || grade == "4" }
         assertEquals(listOf("math", "custom:x"), games.map { it.key })
         assertEquals("custom:x", EarningMix.pick(games, Random(1), last = "math")!!.key)
         assertEquals("8", EarningMix.level("8", 2))
