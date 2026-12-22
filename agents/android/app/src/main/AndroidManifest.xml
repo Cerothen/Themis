@@ -212,6 +212,7 @@
 
         <receiver
             android:name=".AdminReceiver"
+            android:directBootAware="true"
             android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data

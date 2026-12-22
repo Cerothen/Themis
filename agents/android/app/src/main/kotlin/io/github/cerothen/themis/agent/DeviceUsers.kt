@@ -7,12 +7,14 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.provider.Settings
+import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -118,15 +120,24 @@ object DeviceUsers {
 
     // --- In the new account -----------------------------------------------------------------
 
-    /** The new account starts for the first time. */
-    fun received(ctx: Context, extras: PersistableBundle) {
-        val text = extras.getString(SETUP) ?: return
-        val app = AgentApp.from(ctx)
-        if (app.store.enrolled) return
-        DebugLog.i(TAG, "this is a new account of a device")
-        app.store.pendingAccount = text
-        app.store.behind = true
-        resume(ctx)
+    /** Storage that can be read before the account is unlocked. */
+    private fun early(ctx: Context) = ctx.createDeviceProtectedStorageContext().getSharedPreferences(SETUP, Context.MODE_PRIVATE)
+
+    /** The new account starts for the first time, maybe still locked: keeps the extras of [create], which come in [intent] itself. */
+    fun keep(ctx: Context, intent: Intent) {
+        intent.getStringExtra(SETUP)?.let { early(ctx).edit(commit = true) { putString(SETUP, it) } }
+    }
+
+    /** Moves what [keep] got to the app's own storage. */
+    private fun take(ctx: Context) {
+        val text = early(ctx).getString(SETUP, null) ?: return
+        val s = AgentApp.from(ctx).store
+        if (!s.enrolled) {
+            DebugLog.i(TAG, "this is a new account of a device")
+            s.pendingAccount = text
+            s.behind = true
+        }
+        early(ctx).edit(commit = true) { clear() }
     }
 
     /**
@@ -134,6 +145,7 @@ object DeviceUsers {
      * without a service in the background seconds after it was started.
      */
     fun resume(ctx: Context) {
+        take(ctx)
         if (AgentApp.from(ctx).store.pendingAccount == null) return
         val jobs = ctx.getSystemService(JobScheduler::class.java)
         if (jobs.getPendingJob(JOIN_JOB) != null) return // starting the job also brings the app here

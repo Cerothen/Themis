@@ -81,6 +81,7 @@ class AgentService : Service(), Commands.Host {
 
     override fun onCreate() {
         super.onCreate()
+        app.begin()
         running = this
         DebugLog.i(TAG, "service created")
         // First of all: Android ends an app that takes more than a few seconds to show this notice.
@@ -227,7 +228,7 @@ class AgentService : Service(), Commands.Host {
             val pm = getSystemService(PowerManager::class.java)
             DebugLog.i(TAG, "${intent.action?.substringAfterLast('.')}${if (pm.isDeviceIdleMode) ", dozing" else ""}${if (pm.isPowerSaveMode) ", battery saver" else ""}")
             when (intent.action) {
-                Intent.ACTION_USER_FOREGROUND -> app.store.behind = false
+                Intent.ACTION_USER_FOREGROUND, Intent.ACTION_USER_PRESENT -> app.store.behind = false
                 Intent.ACTION_USER_BACKGROUND -> app.store.behind = true
             }
             when (intent.action) {

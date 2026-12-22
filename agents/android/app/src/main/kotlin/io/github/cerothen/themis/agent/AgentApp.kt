@@ -3,7 +3,11 @@ package io.github.cerothen.themis.agent
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.UserManager
 
 class AgentApp : Application() {
     val store by lazy { Store(this) }
@@ -12,8 +16,24 @@ class AgentApp : Application() {
     /** DNS filter lookups not yet merged into [Store.dns]. */
     val dnsLog = io.github.cerothen.themis.domain.DnsLog()
 
+    private var begun = false
+
+    /** Whether this user account's own storage can be read, which it can't before the first unlock. */
+    val unlocked: Boolean get() = getSystemService(UserManager::class.java).isUserUnlocked
+
     override fun onCreate() {
         super.onCreate()
+        // Before the first unlock only [AdminReceiver] runs, and there is no storage yet.
+        if (!unlocked) registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = begin()
+        }, IntentFilter(Intent.ACTION_USER_UNLOCKED))
+        begin()
+    }
+
+    /** What the app does when it starts, once the account is unlocked. */
+    fun begin() {
+        if (begun || !unlocked) return
+        begun = true
         DebugLog.init(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(

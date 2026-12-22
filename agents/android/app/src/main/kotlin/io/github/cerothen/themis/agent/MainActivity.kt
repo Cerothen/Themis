@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        app.begin()
         // A preconfigured APK carries its enrolment ticket in the signing block.
         if (!app.store.enrolled) ticket = runCatching { ApkStamp.read(File(applicationInfo.sourceDir)) }.getOrNull()?.let(EnrollmentTicket::parse)
         show(intent)
@@ -108,6 +109,7 @@ class MainActivity : ComponentActivity() {
     /** Opening the app syncs at once when it is set up. */
     override fun onResume() {
         super.onResume()
+        app.store.behind = false
         DebugLog.d("Main") { "shown, page $page" }
         if (app.store.enrolled) runCatching { AgentService.checkinNow(this) }
         if (page.admin && !unlocked) page = Page.HOME

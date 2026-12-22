@@ -106,7 +106,7 @@ def reset():
     adb("wait-for-device")
     sh("stop; rm -f /data/system/device_owner_2.xml /data/system/device_policies.xml /data/system/device_policy_state.xml; "
        # Android 14 keeps what a device owner forbade in the main user's own file too.
-       "cd /data/system/users; if which abx2xml; then abx2xml 0.xml - | grep -v '<device_policy' > /data/local/tmp/0.xml && xml2abx /data/local/tmp/0.xml 0.xml; cp 0.xml 0.xml.reservecopy; "
+       "cd /data/system/users; if which abx2xml; then abx2xml 0.xml - | grep -v '<device_policy' > /data/local/tmp/0.xml && rm -f 0.xml 0.xml.reservecopy && xml2abx /data/local/tmp/0.xml 0.xml; cp 0.xml 0.xml.reservecopy; "
        "chown system:system 0.xml 0.xml.reservecopy; chmod 600 0.xml 0.xml.reservecopy; fi; sync; reboot")
     time.sleep(5)
     adb("wait-for-device", timeout=600)
@@ -225,6 +225,7 @@ class Run:
             if c["required"] and re.search(r"(?i)exception|error|not allowed", out):
                 failed.append(c["id"] + ": " + out[:200])
         check("setup commands", not failed, "; ".join(failed))
+        wait(lambda: " 0% packet loss" in sh("ping -c1 -W2 10.0.2.2"), 180, 3)  # the network comes up well after the start
         before = {d["id"] for d in s.items("/devices")}
         sh(f"am start -W -n {PKG}/.agent.MainActivity")
         new = None
