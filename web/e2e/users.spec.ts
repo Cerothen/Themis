@@ -9,7 +9,11 @@ test('user accounts of a device: a child and an app list for each', async ({ app
   await expect(account.getByText('Homework', { exact: true })).toBeVisible();
   await expect(page.getByTestId('user-0').getByText('Main user')).toBeVisible();
   await expect(page.getByTestId('user-11').getByText('Not controlled')).toBeVisible();
-  await account.getByRole('combobox', { name: 'Child' }).click();
+  // A test beside this one may have the same tablet open.
+  const child = account.getByRole('combobox', { name: 'Child' });
+  await expect(child.and(page.locator(':enabled')).or(app.button('Take over')).first()).toBeVisible();
+  if (await app.button('Take over').isVisible()) await app.button('Take over').click();
+  await child.click();
   await page.getByRole('option', { name: 'Sam' }).click();
   await account.getByRole('combobox', { name: 'Only allow the apps of' }).click();
   await page.getByRole('option', { name: 'Homework apps' }).click();

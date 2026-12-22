@@ -386,6 +386,8 @@ class Run:
         u = wait(lambda: (lambda u: u if u and u["deviceId"] else None)(second()), 400, 5)
         check("the app in the new user joins its device", u and u["managed"], u)
         if not u:
+            print(sh(f"am get-current-user; ps -A -o USER,PID,NAME | grep {PKG}; su 0 tail -n 25 /data/user/{id}/{PKG}/files/debug.log; logcat -d -s AndroidRuntime DevicePolicyManager ActivityManager | grep -i 'u{id}\\|{PKG}' | tail -25"))
+            sh("am switch-user 0")
             return
         check("it isn't a device of its own in the list", len([d for d in s.items("/devices") if d["id"] == u["deviceId"] and not d.get("parentId")]) == 0)
         apps = s.call("POST", "/software-groups", {"name": "Second's apps", "os": "android", "packages": [{"packageName": "org.nothing"}]})

@@ -337,7 +337,9 @@
     "lockedBy": "Wird bearbeitet von",
     "freeSkips": "Freies Überspringen",
     "freeSkipsHint": "Dieses Spiel zu überspringen verbraucht nichts und geht auch, wenn nichts mehr übrig ist. Praktisch, wenn ein Wort schwer zu verstehen ist.",
-    "whoUsesHint": "Kinder, die das Gerät benutzen dürfen. Auf der Startseite der App kann jederzeit zu einem anderen gewechselt werden, auch wenn das Gerät ein Standardkind hat."
+    "whoUsesHint": "Kinder, die das Gerät benutzen dürfen. Auf der Startseite der App kann jederzeit zu einem anderen gewechselt werden, auch wenn das Gerät ein Standardkind hat.",
+    "packagesHintPc": "Dateinamen von Programmen wie minecraft.exe (Umbenennen hilft nicht), Paketnamen von Store-Apps, ein Ordner mit allem darin (C:\\Games\\*) oder publisher:Name für alles, was eine Firma signiert hat.",
+    "programName": "Programm"
   },
   "links": {
     "createNew": "Neu erstellen ...",
@@ -852,7 +854,13 @@
     "addUser": "Benutzer hinzufügen",
     "removeUser": "Benutzer entfernen",
     "removeUserBody": "{{name}} und alles darin (Apps, Bilder, Spielstände) wird vom Gerät gelöscht. Das lässt sich nicht rückgängig machen.",
-    "isAccount": "Dies ist ein Benutzerkonto eines anderen Geräts. Es hat dessen Richtlinien und Kinder; Kind und Apps wählen Sie bei jenem Gerät unter „Regeln“."
+    "isAccount": "Dies ist ein Benutzerkonto eines anderen Geräts. Es hat dessen Richtlinien und Kinder; Kind und Apps wählen Sie bei jenem Gerät unter „Regeln“.",
+    "noRules": "Keine Regeln in diesem Konto",
+    "noRulesHint": "Für das Konto eines Elternteils.",
+    "adminUser": "Administrator",
+    "adminUserHint": "Ein Administrator kann jedes Programm entfernen, auch dieses. Regeln für dieses Konto gelten nur, solange sein Besitzer sie hinnimmt. Für ein Kind ist ein Standardkonto besser.",
+    "usersHintPc": "Die Windows-Konten dieses Computers. Ein Konto, das mit einem Kind verknüpft ist, startet mit diesem Kind. Eines ohne Kind benutzt das Standardkind oben oder fragt, wer da ist. Das Kind kann jederzeit gewechselt werden; nach der nächsten Bildschirmsperre gilt wieder der Standard.",
+    "newUserPcHint": "Fügt ein Standardkonto ohne Kennwort hinzu. Ein Kennwort setzen Sie unter Aktionen, während es angemeldet ist."
   },
   "kid": {
     "picture": "Bild hochladen",
@@ -954,7 +962,12 @@
     "expires": "Läuft ab in {{time}}",
     "type": "Oder in der App eintippen: Serveradresse, Code, Zertifikat-Fingerabdruck.",
     "appHint": "Oder die App mit eingebautem Server und Einmalcode herunterladen.",
-    "app": "Vorkonfigurierte App laden"
+    "app": "Vorkonfigurierte App laden",
+    "winApp": "Installationsprogramm herunterladen",
+    "winNone": "Unter Einstellungen, Agenten wurde keine Windows-App hochgeladen.",
+    "winCodeHint": "Mit dem einfachen Installationsprogramm von dieser Adresse geben Sie auf seiner Seite Folgendes ein: Serveradresse, Code, Fingerabdruck des Zertifikats.",
+    "winQuiet": "Oder führen Sie dies in einer Eingabeaufforderung als Administrator aus, im Ordner des Installationsprogramms:",
+    "winHand": "Mit eingetipptem Code installieren"
   },
   "usb": {
     "unsupported": "Dieser Browser kann keine USB-Geräte nutzen. Verwenden Sie Chrome oder Edge am Computer oder die Befehle unten.",

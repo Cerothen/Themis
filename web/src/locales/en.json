@@ -337,7 +337,9 @@
     "lockedBy": "Being edited by",
     "freeSkips": "Free skips",
     "freeSkipsHint": "Skipping this game never uses up a skip and works with none left. Handy when a word can be hard to make out.",
-    "whoUsesHint": "Children who may use the device. Anyone can switch to another of them on the device’s home page, also when it has a default child."
+    "whoUsesHint": "Children who may use the device. Anyone can switch to another of them on the device’s home page, also when it has a default child.",
+    "packagesHintPc": "File names of programs such as minecraft.exe (renaming the file doesn’t help), package names of Store apps, a folder with everything in it (C:\\Games\\*), or publisher:Name for everything signed by one company.",
+    "programName": "Program"
   },
   "links": {
     "createNew": "Create new...",
@@ -852,7 +854,13 @@
     "addUser": "Add user",
     "removeUser": "Remove user",
     "removeUserBody": "{{name}} and everything in it (apps, pictures, saved games) will be erased from the device. This can’t be undone.",
-    "isAccount": "This is a user account of another device. It has that device’s policies and children; choose its child and apps in that device, under Rules."
+    "isAccount": "This is a user account of another device. It has that device’s policies and children; choose its child and apps in that device, under Rules.",
+    "noRules": "No rules in this account",
+    "noRulesHint": "For the account of a parent.",
+    "adminUser": "Administrator",
+    "adminUserHint": "An administrator can remove any program, this one too. Rules for this account only hold as long as its owner accepts them. A child is better off with a standard account.",
+    "usersHintPc": "The Windows accounts of this computer. An account linked to a child starts with that child. One without a child uses the default child above, or asks who is using it. The child can be switched at any time and is back to the default after the next screen lock.",
+    "newUserPcHint": "Adds a standard account without a password. Set one under Actions while it is signed in."
   },
   "kid": {
     "picture": "Upload a picture",
@@ -954,7 +962,12 @@
     "expires": "Expires in {{time}}",
     "type": "Or type these into the app: server address, code, certificate fingerprint.",
     "appHint": "Or download the app with this server and a single-use code built in.",
-    "app": "Download preconfigured app"
+    "app": "Download preconfigured app",
+    "winApp": "Download installer",
+    "winNone": "No Windows app has been uploaded in Settings, Agents.",
+    "winCodeHint": "With the plain installer from this address, type these into its page: server address, code, certificate fingerprint.",
+    "winQuiet": "Or run this in an administrator’s command window, in the folder of the installer:",
+    "winHand": "Install with a typed code"
   },
   "usb": {
     "unsupported": "This browser can't use USB devices. Use Chrome or Edge on a computer, or run the commands below.",

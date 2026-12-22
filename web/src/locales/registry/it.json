@@ -247,5 +247,11 @@
   "Web browsers": "Browser web",
   "Block private windows in browsers": "Blocca le finestre private nei browser",
   "Chrome, Edge, Firefox, Brave and Vivaldi. Private windows would leave no web history.": "Chrome, Edge, Firefox, Brave e Vivaldi. Le finestre private non lascerebbero cronologia web.",
-  "The child shares a Play Store link, or asks on the page that says a program is blocked; a parent approves it into a software group.": "Il bambino condivide un link del Play Store, o lo chiede nella pagina che segnala un programma bloccato; un genitore lo aggiunge a un gruppo di app."
+  "The child shares a Play Store link, or asks on the page that says a program is blocked; a parent approves it into a software group.": "Il bambino condivide un link del Play Store, o lo chiede nella pagina che segnala un programma bloccato; un genitore lo aggiunge a un gruppo di app.",
+  "The child needs a Windows account of their own, of the type Standard user. An administrator can remove any program, this one too.": "Il bambino ha bisogno di un proprio account Windows, di tipo Utente standard. Un amministratore può rimuovere qualsiasi programma, anche questo.",
+  "Download the installer below, on that computer or on another one and carry it over. It knows this server and works once, for 30 minutes.": "Scarichi il programma di installazione qui sotto, su quel computer o su un altro per poi copiarlo. Conosce questo server e funziona una sola volta, per 30 minuti.",
+  "Open it. Windows may say that it protected your PC, because it doesn't know this family's server: choose More info, then Run anyway.": "Lo apra. Windows può dire di aver protetto il PC, perché non conosce il server di questa famiglia: scelga Ulteriori informazioni, poi Esegui comunque.",
+  "Allow the changes with an administrator's password. The app then starts by itself in every account.": "Consenta le modifiche con la password di un amministratore. Poi l’app si avvia da sola in ogni account.",
+  "The computer appears under Devices. Open it there and choose which child uses which account.": "Il computer compare in Dispositivi. Lo apra e scelga quale bambino usa quale account.",
+  "If Windows blocks the installer without a way to run it, Smart App Control is on. It only allows programs from known companies. It is turned off under Windows Security, App & browser control.": "Se Windows blocca il programma senza offrire di eseguirlo, è attivo Smart App Control, che accetta solo programmi di aziende note. Si disattiva in Sicurezza di Windows, Controllo delle app e del browser."
 }

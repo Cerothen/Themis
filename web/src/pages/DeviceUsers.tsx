@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Paper, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Badge, Button, Group, Paper, Select, SimpleGrid, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../api/client';
@@ -12,7 +12,8 @@ export type DeviceUser = Schemas['DeviceUser'];
 
 /**
  * The user accounts of a device: who uses each by default, and the only apps allowed in it. The
- * main account's child is the device's own, set above.
+ * main account's child is the device's own, set above. On a computer, accounts can also be left
+ * without rules.
  */
 export function DeviceUsers({ id, os, users, ro, onChange }: { id?: string; os: string; users: DeviceUser[]; ro?: boolean; onChange: (users: DeviceUser[]) => void }) {
   const { t } = useTranslation();
@@ -22,27 +23,31 @@ export function DeviceUsers({ id, os, users, ro, onChange }: { id?: string; os: 
   const children = useOptions('/children');
   const lists = useOptions('/software-groups', undefined, { os });
   const [name, setName] = useState('');
+  const pc = os !== 'android';
   const set = (u: DeviceUser, patch: Partial<DeviceUser>) => onChange(users.map((x) => (x.key === u.key ? { ...x, ...patch } : x)));
   const title = (u: DeviceUser) => (u.kind === 'main' ? t('dev.mainUser') : u.name || t('dev.userNo', { n: u.key }));
   return (
     <KtFieldset legend={t('dev.users')}>
       <Stack gap="xs">
-        <Text size="xs" c="dimmed">{t('dev.usersHint')}</Text>
+        <Text size="xs" c="dimmed">{t(pc ? 'dev.usersHintPc' : 'dev.usersHint')}</Text>
         {users.map((u) => (
           <Paper key={u.key} withBorder p="sm" data-testid={`user-${u.key}`}>
             <Group justify="space-between" mb="xs">
               <Group gap="xs">
                 <Text fw={600}>{title(u)}</Text>
                 {!u.managed && <Badge color="orange" variant="light">{t('dev.userNotManaged')}</Badge>}
-                {u.managed && u.kind !== 'main' && !u.deviceId && <Badge color="gray" variant="light">{t('dev.userNotStarted')}</Badge>}
+                {u.kind === 'admin' && <Badge color="orange" variant="light">{t('dev.adminUser')}</Badge>}
+                {!pc && u.managed && u.kind !== 'main' && !u.deviceId && <Badge color="gray" variant="light">{t('dev.userNotStarted')}</Badge>}
               </Group>
-              {u.kind !== 'main' && !ro && can('devices.remove') && (
+              {u.kind !== 'main' && u.kind !== 'admin' && !ro && can('devices.remove') && (
                 <Button size="compact-sm" variant="subtle" color="red" onClick={async () => { if (await confirm({ title: t('dev.removeUser'), body: t('dev.removeUserBody', { name: title(u) }), confirmLabel: t('dev.removeUser'), danger: true })) send.mutate({ kind: 'remove_user', payload: { key: u.key } }); }}>
                   {t('dev.removeUser')}
                 </Button>
               )}
             </Group>
-            {u.managed ? (
+            {pc && <Switch mb="xs" label={t('dev.noRules')} description={t('dev.noRulesHint')} checked={!!u.exempt} disabled={ro} onChange={(e) => set(u, { exempt: e.currentTarget.checked })} />}
+            {u.kind === 'admin' && !u.exempt && <Alert color="orange" mb="xs">{t('dev.adminUserHint')}</Alert>}
+            {u.exempt ? null : u.managed ? (
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 {u.kind !== 'main' && <Select label={t('f.defaultChildLabel')} placeholder={t('f.askWhoIsUsing')} data={children} value={u.childId ?? null} onChange={(v) => set(u, { childId: v ?? undefined })} disabled={ro} clearable searchable />}
                 <Select label={t('dev.onlyApps')} placeholder={t('dev.onlyAppsNone')} data={lists} value={u.softwareGroupId ?? null} onChange={(v) => set(u, { softwareGroupId: v ?? undefined })} disabled={ro} clearable searchable />
@@ -53,7 +58,7 @@ export function DeviceUsers({ id, os, users, ro, onChange }: { id?: string; os: 
         {users.some((u) => u.softwareGroupId) && <Text size="xs" c="dimmed">{t('dev.onlyAppsHint')}</Text>}
         {!ro && id && can('devices.enroll') && (
           <Group align="flex-end">
-            <TextInput label={t('dev.newUser')} value={name} maxLength={60} onChange={(e) => setName(e.currentTarget.value)} style={{ flex: 1 }} />
+            <TextInput label={t('dev.newUser')} description={pc ? t('dev.newUserPcHint') : undefined} value={name} maxLength={60} onChange={(e) => setName(e.currentTarget.value)} style={{ flex: 1 }} />
             <Button variant="light" disabled={!name.trim()} loading={send.isPending} onClick={() => send.mutate({ kind: 'create_user', payload: { name: name.trim() } }, { onSuccess: () => setName('') })}>{t('dev.addUser')}</Button>
           </Group>
         )}

@@ -337,7 +337,9 @@
     "lockedBy": "In modifica da",
     "freeSkips": "Salti gratuiti",
     "freeSkipsHint": "Saltare questo gioco non consuma salti e funziona anche se non ne restano. Utile quando una parola è difficile da capire.",
-    "whoUsesHint": "Bambini che possono usare il dispositivo. Dalla pagina iniziale dell’app si può passare a un altro, anche se il dispositivo ha un bambino predefinito."
+    "whoUsesHint": "Bambini che possono usare il dispositivo. Dalla pagina iniziale dell’app si può passare a un altro, anche se il dispositivo ha un bambino predefinito.",
+    "packagesHintPc": "Nomi di file di programmi come minecraft.exe (rinominare il file non serve), nomi di pacchetto di app dello Store, una cartella con tutto il contenuto (C:\\Games\\*), oppure publisher:Nome per tutto ciò che un’azienda ha firmato.",
+    "programName": "Programma"
   },
   "links": {
     "createNew": "Crea nuovo...",
@@ -852,7 +854,13 @@
     "addUser": "Aggiungi utente",
     "removeUser": "Rimuovi utente",
     "removeUserBody": "{{name}} e tutto il suo contenuto (app, immagini, partite salvate) verranno cancellati dal dispositivo. L’operazione non si può annullare.",
-    "isAccount": "Questo è un account utente di un altro dispositivo. Ne ha le regole e i bambini; scelga il bambino e le app in quel dispositivo, alla voce Regole."
+    "isAccount": "Questo è un account utente di un altro dispositivo. Ne ha le regole e i bambini; scelga il bambino e le app in quel dispositivo, alla voce Regole.",
+    "noRules": "Nessuna regola in questo account",
+    "noRulesHint": "Per l’account di un genitore.",
+    "adminUser": "Amministratore",
+    "adminUserHint": "Un amministratore può rimuovere qualsiasi programma, anche questo. Le regole per questo account valgono solo finché il proprietario le accetta. Per un bambino è meglio un account standard.",
+    "usersHintPc": "Gli account Windows di questo computer. Un account collegato a un bambino parte con quel bambino. Uno senza bambino usa quello predefinito qui sopra, oppure chiede chi c’è. Il bambino si può cambiare in ogni momento; al prossimo blocco dello schermo torna quello predefinito.",
+    "newUserPcHint": "Aggiunge un account standard senza password. Ne imposti una in Azioni mentre l’account è connesso."
   },
   "kid": {
     "picture": "Carica una foto",
@@ -954,7 +962,12 @@
     "expires": "Scade tra {{time}}",
     "type": "Oppure digita nell'app: indirizzo del server, codice, impronta del certificato.",
     "appHint": "Oppure scarica l'app con questo server e un codice monouso già inseriti.",
-    "app": "Scarica app preconfigurata"
+    "app": "Scarica app preconfigurata",
+    "winApp": "Scarica il programma di installazione",
+    "winNone": "Nessuna app Windows caricata in Impostazioni, Agenti.",
+    "winCodeHint": "Con il programma semplice da questo indirizzo, inserisca nella sua pagina: indirizzo del server, codice, impronta del certificato.",
+    "winQuiet": "Oppure esegua questo in un prompt dei comandi da amministratore, nella cartella del programma:",
+    "winHand": "Installa digitando un codice"
   },
   "usb": {
     "unsupported": "Questo browser non supporta l'USB. Usa Chrome o Edge su un computer, o i comandi qui sotto.",

@@ -36,7 +36,7 @@ export const deviceAssignment: Related = {
   key: 'assignment',
   url: (id) => `/devices/${id}/assignment`,
   fromServer: (b) => ({ loginMode: b.loginMode, defaultChildId: b.defaultChildId, childIds: b.childIds ?? [], users: b.users ?? [] }),
-  toServer: (v) => ({ ...(v as Assignment), users: (v as Assignment).users.map(({ key, childId, softwareGroupId }) => ({ key, childId, softwareGroupId })) }),
+  toServer: (v) => ({ ...(v as Assignment), users: (v as Assignment).users.map(({ key, childId, exempt, softwareGroupId }) => ({ key, childId, exempt, softwareGroupId })) }),
   empty: { loginMode: 'default_child', childIds: [], users: [] },
 };
 

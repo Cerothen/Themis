@@ -10,6 +10,8 @@ import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useFormat } from '../lib/format';
 
+/** These carry their version inside. */
+const VERSIONED = ['android', 'windows'];
 const OSES = ['android', 'windows', 'macos', 'ios'] as const;
 
 /** The key every app is signed with: the server's own, or one a parent provides. */
@@ -80,7 +82,7 @@ export function Agents() {
     mutationFn: () => {
       const form = new FormData();
       form.set('os', os);
-      if (os !== 'android') form.set('version', version);
+      if (!VERSIONED.includes(os)) form.set('version', version);
       form.set('file', file!);
       // openapi-fetch sends a FormData body as multipart.
       return unwrap(api.POST('/api/v1/agents', { body: form as never, bodySerializer: (b) => b as unknown as FormData }));
@@ -95,9 +97,9 @@ export function Agents() {
       <KtFieldset legend={t('ops.upload')}>
         <Group align="flex-end">
           <Select label={t('ops.system')} allowDeselect={false} data={OSES.map((o) => ({ value: o, label: t(`os.${o}`) }))} value={os} onChange={(v) => v && setOs(v)} />
-          {os !== 'android' && <TextInput label={t('ops.version')} value={version} onChange={(e) => setVersion(e.currentTarget.value)} />}
+          {!VERSIONED.includes(os) && <TextInput label={t('ops.version')} value={version} onChange={(e) => setVersion(e.currentTarget.value)} />}
           <FileInput label={t('ops.file')} value={file} onChange={setFile} style={{ flex: 1, minWidth: 200 }} />
-          <Button disabled={!file || (os !== 'android' && !version.trim())} loading={upload.isPending} onClick={() => upload.mutate()}>{t('ops.upload')}</Button>
+          <Button disabled={!file || (!VERSIONED.includes(os) && !version.trim())} loading={upload.isPending} onClick={() => upload.mutate()}>{t('ops.upload')}</Button>
         </Group>
         <Text size="xs" c="dimmed">{t('ops.downloadAt')} <Anchor href="/app" size="xs">{`${location.origin}/app`}</Anchor></Text>
       </KtFieldset>

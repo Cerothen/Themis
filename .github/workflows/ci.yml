@@ -11,7 +11,7 @@ on:
       what:
         description: What to run
         type: choice
-        options: [everything, checks, android, server packages]
+        options: [everything, checks, android, windows app, server packages]
         default: everything
   workflow_call:
     inputs:
@@ -162,6 +162,47 @@ jobs:
         with:
           name: server-${{ matrix.name }}
           path: dist/release/*
+          compression-level: 0
+          retention-days: 3
+
+  windows:
+    if: inputs.version || inputs.what == 'everything' || inputs.what == 'checks' || inputs.what == 'windows app'
+    name: windows (tests and app)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/go
+        with:
+          cache: windows-app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            games/package-lock.json
+            agents/windows/ui/package-lock.json
+      - name: A server with its games to test against
+        run: |
+          make games & games=$!
+          (cd server && go build modernc.org/sqlite)
+          wait $games
+          make server
+      - name: Tests
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: make test-windows
+      - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          export version="${VERSION:-s$(TZ=UTC git log -1 --date=format-local:%y.%m.%d%H%M --format=%cd)}"
+          agents/windows/build.sh "d${version#s}" dist/windows/app-setup.exe
+          test -n "$VERSION" || agents/windows/build.sh "d${version#s}" dist/windows/app-setup-debug.exe debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-app
+          path: dist/windows/*.exe
           compression-level: 0
           retention-days: 3
 

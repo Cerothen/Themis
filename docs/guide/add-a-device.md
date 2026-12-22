@@ -1,4 +1,6 @@
-# Add a tablet or phone
+# Add a device
+
+A tablet or phone: read on. A Windows computer: [below](#a-windows-computer).
 
 The Android app works on Android 8 and later; most features want Android 11 or later. The web app shows which features work on each device and why others don't.
 
@@ -43,6 +45,29 @@ The device's **Status** tab shows which one is used under **Push wake-up**. With
 ## On the device
 
 Tap **Admin** at the top left of the app and enter the override PIN, which is shown in the device's **Actions** tab. From there you can pause the rules, start a temporary window, see the sync state, or stop managing the device. It works offline.
+
+## A Windows computer
+
+Windows 10 or 11 on a 64-bit PC, Home included. The page needs Microsoft's WebView2 runtime; Windows 11 has it, and the installer fetches it otherwise.
+
+1. Give each child a Windows account of the type **Standard user**. An administrator can remove any program, this one too.
+2. Upload the Windows app of the release under **Settings › Agents** once. The server signs it with its own key.
+3. Open **Devices › Windows › Add device** and press **Download installer**. It knows your server and works once, for 30 minutes.
+4. Run it on the computer. Windows doesn't know your server's key, so it may say it protected your PC: **More info**, then **Run anyway**. With Smart App Control on there is no such choice; it has to be turned off first.
+5. Open the computer in the web app, tab **Rules**. It lists the Windows accounts. Choose the child for each; an account without one uses the default child or asks who is there. Accounts of administrators have **No rules** until you change that.
+
+What a child sees:
+
+- An icon beside the clock and an entry in the Start menu open the pages: time left, the bank, games, asking for time, chores, and what parents can see.
+- When time is up a page covers the whole screen. Programs stay open behind it, so nothing is lost. **Lock** and **Sign out** always work.
+- A program that isn't allowed closes when it starts, and the page says why.
+
+Good to know:
+
+- Programs go into a **software group** by file name (`minecraft.exe`), as a folder (`C:\Games\*`) or as `publisher:Name`. The device's **Apps** tab shows what is installed.
+- Command windows, the Registry Editor, Task Manager and private browser windows are closed to children unless a policy allows them.
+- A standard user can change the time zone; Windows can't prevent it.
+- To remove the app: **Stop managing** in the web app, the PIN on the computer, or **Installed apps** in Windows as an administrator. Every rule is undone first.
 
 ## Taking a device out
 

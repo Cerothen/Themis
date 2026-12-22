@@ -337,7 +337,9 @@
     "lockedBy": "En cours de modification par",
     "freeSkips": "Passages gratuits",
     "freeSkipsHint": "Passer ce jeu n’utilise aucun passage et marche même s’il n’en reste plus. Pratique quand un mot est difficile à comprendre.",
-    "whoUsesHint": "Enfants autorisés à utiliser l’appareil. On peut passer à un autre depuis la page d’accueil de l’app, même si l’appareil a un enfant par défaut."
+    "whoUsesHint": "Enfants autorisés à utiliser l’appareil. On peut passer à un autre depuis la page d’accueil de l’app, même si l’appareil a un enfant par défaut.",
+    "packagesHintPc": "Noms de fichiers de programmes comme minecraft.exe (renommer le fichier ne sert à rien), noms de paquets d’applications du Store, un dossier avec tout son contenu (C:\\Games\\*), ou publisher:Nom pour tout ce qu’une entreprise a signé.",
+    "programName": "Programme"
   },
   "links": {
     "createNew": "Créer...",
@@ -852,7 +854,13 @@
     "addUser": "Ajouter un utilisateur",
     "removeUser": "Supprimer l’utilisateur",
     "removeUserBody": "{{name}} et tout son contenu (apps, images, parties enregistrées) seront effacés de l’appareil. Cette action est irréversible.",
-    "isAccount": "Ceci est un compte utilisateur d’un autre appareil. Il en a les règles et les enfants ; choisissez son enfant et ses apps dans cet appareil, sous Règles."
+    "isAccount": "Ceci est un compte utilisateur d’un autre appareil. Il en a les règles et les enfants ; choisissez son enfant et ses apps dans cet appareil, sous Règles.",
+    "noRules": "Aucune règle dans ce compte",
+    "noRulesHint": "Pour le compte d’un parent.",
+    "adminUser": "Administrateur",
+    "adminUserHint": "Un administrateur peut supprimer n’importe quel programme, celui-ci aussi. Les règles de ce compte ne tiennent que si son propriétaire les accepte. Un compte standard convient mieux à un enfant.",
+    "usersHintPc": "Les comptes Windows de cet ordinateur. Un compte lié à un enfant démarre avec cet enfant. Un compte sans enfant utilise l’enfant par défaut ci-dessus, ou demande qui l’utilise. On peut changer d’enfant à tout moment ; le choix par défaut revient au prochain verrouillage de l’écran.",
+    "newUserPcHint": "Ajoute un compte standard sans mot de passe. Définissez-en un dans Actions pendant que sa session est ouverte."
   },
   "kid": {
     "picture": "Importer une photo",
@@ -954,7 +962,12 @@
     "expires": "Expire dans {{time}}",
     "type": "Ou saisissez dans l'application : adresse du serveur, code, empreinte du certificat.",
     "appHint": "Ou téléchargez l'application avec ce serveur et un code à usage unique intégrés.",
-    "app": "Télécharger l'application préconfigurée"
+    "app": "Télécharger l'application préconfigurée",
+    "winApp": "Télécharger le programme d’installation",
+    "winNone": "Aucune application Windows n’a été ajoutée dans Paramètres, Agents.",
+    "winCodeHint": "Avec le programme simple de cette adresse, saisissez ceci dans sa page : adresse du serveur, code, empreinte du certificat.",
+    "winQuiet": "Ou exécutez ceci dans une invite de commandes d’administrateur, dans le dossier du programme :",
+    "winHand": "Installer en saisissant un code"
   },
   "usb": {
     "unsupported": "Ce navigateur ne gère pas l'USB. Utilisez Chrome ou Edge sur un ordinateur, ou les commandes ci-dessous.",

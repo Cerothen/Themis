@@ -1,6 +1,6 @@
 # Themis
 
-Self-hosted parental controls for Android tablets and phones. Windows, macOS and iOS agents are planned ([plan](docs/spec/platforms.md)).
+Self-hosted parental controls for Android tablets and phones and Windows computers. macOS and iOS agents are planned ([plan](docs/spec/platforms.md)).
 
 > **Alpha.** Usable, but much of it is not yet tested on real devices. Read the [alpha notes](docs/guide/alpha-notes.md) first.
 
@@ -19,7 +19,7 @@ Self-hosted parental controls for Android tablets and phones. Windows, macOS and
 ## Get started
 
 1. [Install the server](docs/guide/install.md) (Debian package, Docker, or a Windows zip).
-2. [Add a tablet or phone](docs/guide/add-a-device.md). "Full control" is set up from the device itself over wireless debugging, or from the web app over USB. No factory reset is needed.
+2. [Add a device](docs/guide/add-a-device.md). On Android, "full control" is set up from the device itself over wireless debugging, or from the web app over USB. No factory reset is needed.
 3. [Everyday use](docs/guide/everyday-use.md).
 
 To look around first, `themis demo --data-dir demo` fills an empty folder with a made-up family, then `themis serve --data-dir demo` runs it (sign in as `demo`, password `demo-demo-demo`).

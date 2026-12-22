@@ -1,4 +1,4 @@
-import { Accordion, Anchor, Button, Center, Group, Modal, Stack, Text } from '@mantine/core';
+import { Accordion, Anchor, Button, Center, Group, List, Modal, Stack, Tabs, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
@@ -9,54 +9,104 @@ import { api, unwrap } from '../api/client';
 import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { KtCommandBlock } from '../kit/KtCommandBlock';
+import { useRegistryText } from '../lib/registryText';
 import { ManualCommands } from './ManualCommands';
+import windows from '../../../shared/guides/windows.json';
 
 const UsbSetup = lazy(() => import('./UsbSetup').then((m) => ({ default: m.UsbSetup })));
 const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
 
-/** A single-use enrolment code: scan it, type it, or download the app with it built in. */
-function Code() {
+type System = 'android' | 'windows';
+
+/** An installer with this server and a single-use code built in. */
+function useApp(os: System) {
+  const { t } = useTranslation();
+  return useMutation({
+    mutationFn: async () => {
+      const r = await api.POST('/api/v1/enrollments/app', { body: { os }, parseAs: 'blob' });
+      if (!r.response.ok) throw new Error(t(r.response.status !== 404 ? 'errors.unknown' : os === 'windows' ? 'add.winNone' : 'usb.noPackage'));
+      const url = URL.createObjectURL(r.data as unknown as Blob);
+      Object.assign(document.createElement('a'), { href: url, download: os === 'windows' ? 'app-setup.exe' : 'app-preconfigured.apk' }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    },
+    onError: failed,
+  });
+}
+
+/** A single-use enrolment code, to scan or to type. */
+function Code({ os }: { os: System }) {
   const { t } = useTranslation();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const make = useMutation({ mutationFn: () => unwrap(api.POST('/api/v1/enrollments', { body: { os: 'android' } })), onError: failed });
-  const app = useMutation({
-    mutationFn: async () => {
-      const r = await api.POST('/api/v1/enrollments/app', { body: { os: 'android' }, parseAs: 'blob' });
-      if (!r.response.ok) throw new Error(t(r.response.status === 404 ? 'usb.noPackage' : 'errors.unknown'));
-      const url = URL.createObjectURL(r.data as unknown as Blob);
-      Object.assign(document.createElement('a'), { href: url, download: 'app-preconfigured.apk' }).click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    },
-    onError: failed,
-  });
+  const make = useMutation({ mutationFn: () => unwrap(api.POST('/api/v1/enrollments', { body: { os } })), onError: failed });
   const e = make.data;
   const left = e ? Math.max(0, Math.round((Date.parse(e.expiresAt) - now) / 1000)) : 0;
+  if (!e || left <= 0) return <Group><Button variant={os === 'windows' ? 'light' : 'filled'} loading={make.isPending} onClick={() => make.mutate()}>{t(e ? 'add.newCode' : 'add.code')}</Button></Group>;
   return (
-    <Stack>
-      <Text size="sm">
-        {t('add.intro')} <Anchor href="/app/android" size="sm">{`${location.origin}/app/android`}</Anchor>
-      </Text>
-      {e && left > 0 ? (
-        <Stack align="flex-start">
-          <Center p="md" bg="white" style={{ borderRadius: 8 }}><QRCodeSVG value={e.qr} size={220} marginSize={0} /></Center>
-          <Text size="sm" c="dimmed">{t('add.expires', { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` })}</Text>
-          <Text size="sm">{t('add.type')}</Text>
-          <KtCommandBlock command={e.serverUrl} />
-          <KtCommandBlock command={e.token} />
-          <KtCommandBlock command={e.caFingerprint} />
-        </Stack>
-      ) : <Group><Button loading={make.isPending} onClick={() => make.mutate()}>{t(e ? 'add.newCode' : 'add.code')}</Button></Group>}
-      <Text size="sm">{t('add.appHint')}</Text>
-      <Group><Button variant="light" loading={app.isPending} onClick={() => app.mutate()}>{t('add.app')}</Button></Group>
+    <Stack align="flex-start">
+      {os === 'android' && <Center p="md" bg="white" style={{ borderRadius: 8 }}><QRCodeSVG value={e.qr} size={220} marginSize={0} /></Center>}
+      <Text size="sm" c="dimmed">{t('add.expires', { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` })}</Text>
+      {os === 'android' && <Text size="sm">{t('add.type')}</Text>}
+      <KtCommandBlock command={e.serverUrl} />
+      <KtCommandBlock command={e.token} />
+      <KtCommandBlock command={e.caFingerprint} />
+      {os === 'windows' && <><Text size="sm">{t('add.winQuiet')}</Text><KtCommandBlock command={windows.command.replace('{{server}}', e.serverUrl).replace('{{code}}', e.token).replace('{{ca}}', e.caFingerprint)} /></>}
     </Stack>
   );
 }
 
-/** Adding an Android device: by code, over USB from this browser, or with commands from a computer. */
+function Android({ opened }: { opened: boolean }) {
+  const { t } = useTranslation();
+  const app = useApp('android');
+  return (
+    <Accordion defaultValue="code" variant="separated">
+      <Accordion.Item value="code">
+        <Accordion.Control>{t('add.byCode')}</Accordion.Control>
+        <Accordion.Panel>
+          {opened && (
+            <Stack>
+              <Text size="sm">{t('add.intro')} <Anchor href="/app/android" size="sm">{`${location.origin}/app/android`}</Anchor></Text>
+              <Code os="android" />
+              <Text size="sm">{t('add.appHint')}</Text>
+              <Group><Button variant="light" loading={app.isPending} onClick={() => app.mutate()}>{t('add.app')}</Button></Group>
+            </Stack>
+          )}
+        </Accordion.Panel>
+      </Accordion.Item>
+      <Accordion.Item value="usb"><Accordion.Control>{t('add.byUsb')}</Accordion.Control><Accordion.Panel>{opened && <Suspense><UsbSetup /></Suspense>}</Accordion.Panel></Accordion.Item>
+      <Accordion.Item value="manual"><Accordion.Control>{t('add.byHand')}</Accordion.Control><Accordion.Panel><ManualCommands /></Accordion.Panel></Accordion.Item>
+    </Accordion>
+  );
+}
+
+function Windows() {
+  const { t } = useTranslation();
+  const word = useRegistryText();
+  const app = useApp('windows');
+  return (
+    <Stack>
+      <List type="ordered" size="sm" spacing="xs">{windows.steps.map((s) => <List.Item key={s.id}>{word(s.text)}</List.Item>)}</List>
+      <Group><Button loading={app.isPending} onClick={() => app.mutate()}>{t('add.winApp')}</Button></Group>
+      <Text size="xs" c="dimmed">{word(windows.smartAppControl)}</Text>
+      <Accordion variant="separated">
+        <Accordion.Item value="hand">
+          <Accordion.Control>{t('add.winHand')}</Accordion.Control>
+          <Accordion.Panel>
+            <Stack>
+              <Text size="sm">{t('add.winCodeHint')} <Anchor href="/app/windows" size="sm">{`${location.origin}/app/windows`}</Anchor></Text>
+              <Code os="windows" />
+            </Stack>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>
+    </Stack>
+  );
+}
+
+/** Adding a device: Android by code, over USB from this browser or with commands; Windows with an installer. */
 export function AddDevice() {
   const { t } = useTranslation();
   const can = useCan();
@@ -66,11 +116,14 @@ export function AddDevice() {
     <>
       <Button leftSection={<IconPlus size={16} />} onClick={() => setOpened(true)}>{t('add.title')}</Button>
       <Modal opened={opened} onClose={() => setOpened(false)} title={t('add.title')} size="lg">
-        <Accordion defaultValue="code" variant="separated">
-          <Accordion.Item value="code"><Accordion.Control>{t('add.byCode')}</Accordion.Control><Accordion.Panel>{opened && <Code />}</Accordion.Panel></Accordion.Item>
-          <Accordion.Item value="usb"><Accordion.Control>{t('add.byUsb')}</Accordion.Control><Accordion.Panel>{opened && <Suspense><UsbSetup /></Suspense>}</Accordion.Panel></Accordion.Item>
-          <Accordion.Item value="manual"><Accordion.Control>{t('add.byHand')}</Accordion.Control><Accordion.Panel><ManualCommands /></Accordion.Panel></Accordion.Item>
-        </Accordion>
+        <Tabs defaultValue="android">
+          <Tabs.List mb="md">
+            <Tabs.Tab value="android">{t('os.android')}</Tabs.Tab>
+            <Tabs.Tab value="windows">{t('os.windows')}</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="android"><Android opened={opened} /></Tabs.Panel>
+          <Tabs.Panel value="windows"><Windows /></Tabs.Panel>
+        </Tabs>
       </Modal>
     </>
   );

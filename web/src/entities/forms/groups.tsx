@@ -21,8 +21,9 @@ export function SoftwareForm(p: FormProps) {
     <Stack>
       <SimpleGrid cols={{ base: 1, sm: 2 }}>{b.pick('os', t('f.os'), osOptions(t))}</SimpleGrid>
       <KtFieldset legend={t('f.apps')}>
+        {p.d.os === 'windows' && <Text size="xs" c="dimmed">{t('f.packagesHintPc')}</Text>}
         <RowList ro={p.ro} rows={rowsOf(p.d, 'packages')} onChange={(r) => p.set('packages', r)} blank={() => ({ packageName: '' })} addLabel={t('f.addApp')}
-          render={(r, set) => <TextInput label={t('f.packageName')} value={String(r.packageName ?? '')} onChange={(e) => set('packageName', e.currentTarget.value)} disabled={p.ro} style={{ flex: 1 }} />} />
+          render={(r, set) => <TextInput label={t(p.d.os === 'windows' ? 'f.programName' : 'f.packageName')} value={String(r.packageName ?? '')} onChange={(e) => set('packageName', e.currentTarget.value)} disabled={p.ro} style={{ flex: 1 }} />} />
       </KtFieldset>
     </Stack>
   );
