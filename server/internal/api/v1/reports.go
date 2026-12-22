@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -307,11 +306,11 @@ func (d *Deps) WeeklySummary(ctx context.Context) error {
 		return err
 	}
 	for _, c := range children {
-		body := []string{fmt.Sprintf("Screen time: %dh %02dm", c.Seconds/3600, c.Seconds/60%60)}
+		m := notify.Message{Event: "summary.weekly", ChildID: c.ID, Args: notify.Args{"child": c.Name, "used": notify.Span(time.Duration(c.Seconds) * time.Second)}, URL: "/reports/usage"}
 		if c.Earned > 0 {
-			body = append(body, fmt.Sprintf("Earned by learning: %d min", c.Earned/60))
+			m.Text, m.Args["earned"] = "summary.weekly_earned", notify.Span(time.Duration(c.Earned)*time.Second)
 		}
-		d.Tell(notify.Message{Event: "summary.weekly", ChildID: c.ID, Title: c.Name + "'s week", Body: strings.Join(body, "\n"), URL: "/reports/usage"})
+		d.Tell(m)
 	}
 	return PutSetting(ctx, d.DB, "summary.week", "", week, now)
 }

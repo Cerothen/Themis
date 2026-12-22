@@ -306,4 +306,6 @@
     <string name="adb_failed">Volle Kontrolle nicht möglich:</string>
     <string name="adb_accounts">Entferne alle Konten unter Einstellungen > Konten und versuche es erneut.</string>
     <string name="a11y_description">Erkennt, welche App zu sehen ist, um Bildschirmzeitregeln anzuwenden, und liest die Adresszeile von Browsern für den Webverlauf.</string>
+    <string name="vpn_session">DNS-Filter</string>
+    <string name="wake_channel">Weckt dieses Gerät, wenn ein Elternteil etwas sendet</string>
 </resources>

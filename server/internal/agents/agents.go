@@ -18,7 +18,7 @@ import (
 )
 
 // MaxSize bounds an upload.
-const MaxSize = release.MaxSize
+const MaxSize = 200 << 20
 
 // Package is one stored agent build.
 type Package struct {

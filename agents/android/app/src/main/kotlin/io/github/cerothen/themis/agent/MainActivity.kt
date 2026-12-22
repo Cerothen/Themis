@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
     /** Opening the app syncs at once when it is set up. */
     override fun onResume() {
         super.onResume()
+        DebugLog.d("Main") { "shown, page $page" }
         if (app.store.enrolled) runCatching { AgentService.checkinNow(this) }
         if (page.admin && !unlocked) page = Page.HOME
     }
@@ -128,6 +129,6 @@ class MainActivity : ComponentActivity() {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
         /** Opens [page] from the background, where Android allows it. */
-        fun open(ctx: Context, page: Page = Page.HOME) { runCatching { ctx.startActivity(intent(ctx, page)) } }
+        fun open(ctx: Context, page: Page = Page.HOME) { runCatching { ctx.startActivity(intent(ctx, page)) }.onFailure { DebugLog.w("Main", "could not open $page", it) } }
     }
 }

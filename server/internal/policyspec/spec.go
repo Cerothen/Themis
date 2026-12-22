@@ -96,6 +96,27 @@ type Event struct {
 	Always bool   `yaml:"always,omitempty" json:"always,omitempty"`
 }
 
+// Text is one notification in one language; {name} marks a value.
+type Text struct {
+	Title string `yaml:"title"`
+	Body  string `yaml:"body"`
+}
+
+// Plural is a count in one language; {n} is the number.
+type Plural struct {
+	One   string `yaml:"one"`
+	Other string `yaml:"other"`
+}
+
+// NotifyTexts is what the server's notifications say, id to language to text.
+type NotifyTexts struct {
+	Version   int                          `yaml:"schemaVersion"`
+	Languages []string                     `yaml:"languages"`
+	Texts     map[string]map[string]Text   `yaml:"texts"`
+	Words     map[string]map[string]string `yaml:"words"`
+	Counts    map[string]map[string]Plural `yaml:"counts"`
+}
+
 // Game is a built-in game; Key is the question type the device generates.
 type Game struct {
 	Key      string `yaml:"key" json:"key"`
@@ -113,6 +134,7 @@ type Spec struct {
 	Permissions []Permission
 	Services    []Service
 	Events      []Event
+	NotifyTexts NotifyTexts
 	Games       []Game
 }
 
@@ -156,7 +178,7 @@ func Load() (Spec, error) {
 	for _, d := range []struct {
 		file string
 		out  any
-	}{{"settings.yaml", &settings}, {"hardware.yaml", &hw}, {"permissions.yaml", &perms}, {"notify.yaml", &notify}, {"games.yaml", &games}} {
+	}{{"settings.yaml", &settings}, {"hardware.yaml", &hw}, {"permissions.yaml", &perms}, {"notify.yaml", &notify}, {"notify-texts.yaml", &sp.NotifyTexts}, {"games.yaml", &games}} {
 		if err := decode(d.file, d.out); err != nil {
 			return sp, err
 		}

@@ -23,7 +23,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"os"
 )
 
 // ConfigID is the pair ID used for the stamped configuration.
@@ -195,21 +194,3 @@ func Stamp(apk, config []byte) ([]byte, error) {
 	binary.LittleEndian.PutUint32(res[newEOCD+16:], uint32(newCD))
 	return res, nil
 }
-
-// StampFile reads src, stamps it and writes dst.
-func StampFile(src, dst string, config []byte) error {
-	in, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	out, err := Stamp(in, config)
-	if err != nil {
-		return err
-	}
-	tmp := dst + ".tmp"
-	if err := os.WriteFile(tmp, out, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, dst)
-}
-

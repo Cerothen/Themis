@@ -21,6 +21,7 @@ permissions:
   - { id: devices.pin, group: Devices, name: "View and rotate override PINs" }
   - { id: devices.screen, group: Devices, name: "Take screenshots and view the live screen" }
   - { id: devices.control, group: Devices, name: "Control the live screen remotely" }
+  - { id: devices.logs, group: Devices, name: "Read the app log of devices on a debug build" }
   - { id: devices.remove, group: Devices, name: "Offboard devices and force delete them from the server" }
   - { id: devices.erase, group: Devices, name: "Erase devices" }
   - { id: devices.files, group: Devices, name: "Browse and download files on devices" }

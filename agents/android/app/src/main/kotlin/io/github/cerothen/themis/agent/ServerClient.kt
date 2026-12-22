@@ -65,6 +65,7 @@ data class DeviceStatus(
     /** The SIM's number, "" when it has none; null leaves the server's value. */
     val phoneNumber: String? = null,
     val capabilities: List<Capability> = emptyList(),
+    val debug: Boolean = false,
     /** The oldest server this app can use. */
     val minServer: String = BuildConfig.MIN_SERVER,
 )
@@ -195,10 +196,12 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         try {
             var a = exchange(method, path, body, type, bearer(), sink)
             if (a.code == 401) { token = null; a = exchange(method, path, body, type, bearer(), sink) }
+            if (path != "/logs") DebugLog.d("Server") { "$method ${path.substringBefore('?')}: HTTP ${a.code}, ${a.bytes.size} bytes" }
             if (a.code !in 200..299) throw refused(a)
             a
         } catch (e: UntrustedServerException) {
             store.untrustedUnreported = true
+            DebugLog.w("Server", "not trusted: ${e.message}")
             throw e
         }
     }
@@ -430,6 +433,14 @@ class ServerClient(private val store: Store, private val appVersion: String) {
 
     /** Sends one live-share frame; false means nobody is watching and sharing should stop. */
     suspend fun sendLiveFrame(jpeg: ByteArray): Boolean = json.decodeFromString<LiveAnswer>(call("POST", "/live/frame", jpeg, "image/jpeg").text).keepSharing
+    @Serializable
+    private data class LogLines(val restart: Boolean, val lines: List<String>)
+
+    @Serializable
+    private data class LogsAnswer(val keepSending: Boolean)
+
+    /** Debug builds only. False when nobody reads the log any more. */
+    suspend fun sendLogs(restart: Boolean, lines: List<String>): Boolean = json.decodeFromString<LogsAnswer>(send("POST", "/logs", LogLines(restart, lines))).keepSending
     suspend fun stopLive() { call("DELETE", "/live/frame") }
 
     // --- App updates and games ----------------------------------------------------------------------

@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -94,7 +93,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 		h.OriginPatterns = []string{p.Host}
 	}
 	a.hub, a.devices = h, devSvc
-	if a.push, err = push.New(d, cfg.DataDir, cfg.PublicURL); err != nil {
+	if a.push, err = push.New(cfg.DataDir, cfg.PublicURL); err != nil {
 		return fail(err)
 	}
 	if a.wake, err = wake.New(ctx, d, a.push, cfg.Wake); err != nil {
@@ -351,38 +350,38 @@ func (a *App) SweepSilent(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	tell := func(q devices.Quiet, action, title, body string) {
+	tell := func(q devices.Quiet, action string) {
 		_, _ = a.DB.ExecContext(ctx, `INSERT INTO audit_log (id, actor_kind, actor_id, action, target, details_json) VALUES (?, 'device', ?, ?, ?, json_object('lastSeen', ?))`,
 			ids.New(), q.ID, action, q.ID, q.LastSeen)
 		if action == "device.silent" {
-			a.notify.Notify(notify.Message{Event: "device.quiet", DeviceID: q.ID, Title: title, Body: body, URL: "/devices"})
+			m := notify.Message{Event: "device.quiet", DeviceID: q.ID, Args: notify.Args{"device": q.Name, "ago": ago(q.LastSeen)}, URL: "/devices"}
+			if q.Battery != nil {
+				m.Text, m.Args["battery"] = "device.quiet_battery", *q.Battery
+			}
+			a.notify.Notify(m)
 		}
-		a.hub.Event(action, map[string]any{"id": q.ID, "name": q.Name, "lastSeenAt": q.LastSeen, "title": title, "body": body})
+		a.hub.Event(action, map[string]any{"id": q.ID, "name": q.Name, "lastSeenAt": q.LastSeen})
 	}
 	for _, q := range silent {
-		body := "Not heard from for " + ago(q.LastSeen) + ". It may be off, out of battery, offline, or the app was stopped."
-		if q.Battery != nil {
-			body += " Battery was " + strconv.Itoa(*q.Battery) + "%."
-		}
-		tell(q, "device.silent", q.Name+" has gone quiet", body)
+		tell(q, "device.silent")
 	}
 	for _, q := range back {
-		tell(q, "device.back", q.Name+" is back", "It checked in again.")
+		tell(q, "device.back")
 	}
 	return nil
 }
 
 // ago says how long ago an RFC 3339 time was, in minutes or hours.
-func ago(at string) string {
+func ago(at string) any {
 	t, err := time.Parse(time.RFC3339Nano, at)
 	if err != nil {
-		return "a while"
+		return notify.Word("a_while")
 	}
 	d := time.Since(t)
 	if d < 2*time.Hour {
-		return strconv.Itoa(int(d.Minutes())) + " minutes"
+		return notify.Count{N: int(d.Minutes()), Unit: "minutes"}
 	}
-	return strconv.Itoa(int(d.Hours())) + " hours"
+	return notify.Count{N: int(d.Hours()), Unit: "hours"}
 }
 
 // Close releases resources.

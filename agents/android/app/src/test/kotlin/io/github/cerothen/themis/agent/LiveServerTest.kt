@@ -180,6 +180,30 @@ class LiveServerTest {
     }
 
     @Test
+    fun sendsItsLogWhileSomebodyReads(): Unit = runBlocking {
+        val id = enrol()
+        app.client.checkin(status.copy(debug = true))
+        fun page(after: String = "") = admin("GET", "/devices/$id/logs$after").jsonObject
+        fun JsonObject.lines() = (get("lines") as? kotlinx.serialization.json.JsonArray).orEmpty().map { it.jsonPrimitive.content }
+        page()
+        DebugLog.i("Test", "kept from before")
+        val stream = LogStream(app, app.client, this, everyMs = 50)
+        assertTrue(stream.start())
+        try {
+            suspend fun waitFor(text: String, after: () -> String = { "" }) = kotlinx.coroutines.withTimeout(15_000) {
+                while (true) { val p = page(after()); if (p.lines().any { text in it }) return@withTimeout p; kotlinx.coroutines.delay(100) }
+                @Suppress("UNREACHABLE_CODE") error("")
+            }
+            val first = waitFor("kept from before")
+            DebugLog.i("Test", "while reading")
+            val next = waitFor("while reading") { "?epoch=${first["epoch"]}&after=${first["next"]}" }
+            assertTrue("only what is new", next.lines().none { "kept from before" in it })
+        } finally {
+            stream.stop()
+        }
+    }
+
+    @Test
     fun refusesAnotherServer(): Unit = runBlocking {
         enrol()
         app.client.checkin(status)

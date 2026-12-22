@@ -10,7 +10,8 @@ import { useConfirm } from '../../kit/KtConfirm';
 import { KtFieldset } from '../../kit/KtFieldset';
 import { ChildAvatar, ChildSignIn, ChildTempWindows, ChildTime } from '../../pages/ChildWindow';
 import { DeviceFiles } from '../../pages/DeviceFiles';
-import { DeviceActionsPanel, DeviceAppsPanel, DeviceNetworkPanel, DeviceScreenPanel, DeviceStatusPanel } from '../../pages/DeviceWindow';
+import { DeviceLogsPanel } from '../../pages/DeviceLogs';
+import { DeviceActionsPanel, DeviceAppsPanel, DeviceNetworkPanel, DeviceScreenPanel, DeviceStatusPanel, useDeviceStatus } from '../../pages/DeviceWindow';
 import type { FormProps, Related } from '../define';
 import { useOptions } from '../rest';
 import { errorText } from '../../api/errors';
@@ -116,6 +117,7 @@ export function ChildForm(p: FormProps) {
 
 export function DeviceForm(p: FormProps) {
   const { t } = useTranslation();
+  const status = useDeviceStatus(p.id);
   const can = useCan();
   const [tab, setTab] = useState('status');
   const children = useOptions('/children');
@@ -144,6 +146,7 @@ export function DeviceForm(p: FormProps) {
     ['apps', true, () => <DeviceAppsPanel id={id} />],
     ['files', can('devices.files'), () => <DeviceFiles id={id} />],
     ['network', true, () => <DeviceNetworkPanel id={id} />],
+    ['logs', !!status.data?.debugBuild && can('devices.logs'), () => <DeviceLogsPanel id={id} name={String(p.d.name ?? '')} />],
   ];
   const shown = panels.filter(([, ok]) => ok);
   return (

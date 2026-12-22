@@ -5,11 +5,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
-import { useCan } from '../api/hooks';
+import { useCan, useMe } from '../api/hooks';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
+import { LANGUAGES } from '../i18n';
 import { useFormat } from '../lib/format';
+import { currentEndpoint, pushSupported, subscribe, unsubscribe } from '../lib/push';
+import { useRegistryText } from '../lib/registryText';
 
 type Target = Schemas['NotifyTarget'];
 type Body = Schemas['NotifyTargetBody'];
@@ -18,61 +21,45 @@ type Catalogue = Schemas['NotifyCatalogue'];
 const blank: Body = { name: '', service: 'smtp', config: {}, events: [], enabled: true, minUrgency: 'low' };
 const saved = (t: (k: string) => string) => notifications.show({ message: t('common.saved'), color: 'green' });
 
-function bytes(key: string) {
-  const b = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((key.length + 3) % 4));
-  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+/** An error stored on a target: the server's own codes are translated, a service's words stay as they are. */
+export function targetError(t: (k: string) => string, e?: string) {
+  if (e === 'browser_gone') return t('n.browserGone');
+  if (e === 'browser_endpoint') return t('n.browserBad');
+  return e ?? '';
 }
 
-/** Web Push for the browser in front of the person. */
-function ThisBrowser() {
+/** Picks the browser in front of the person as the place to send to. */
+function BrowserFields({ config, onChange }: { config: Body['config']; onChange: (c: Body['config']) => void }) {
   const { t } = useTranslation();
-  const qc = useQueryClient();
-  const supported = 'serviceWorker' in navigator && 'PushManager' in window;
-  const sub = useQuery({
-    queryKey: ['push-subscription'],
-    enabled: supported,
-    queryFn: async () => (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()) ?? null,
-  });
-  const toggle = useMutation({
-    mutationFn: async (on: boolean) => {
-      const reg = await navigator.serviceWorker.ready;
-      if (on) {
-        const key = await unwrap(api.GET('/api/v1/notify/push'));
-        const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key.publicKey) });
-        const j = s.toJSON();
-        await unwrap(api.POST('/api/v1/notify/push/subscription', { body: { endpoint: s.endpoint, keys: { p256dh: j.keys?.p256dh ?? '', auth: j.keys?.auth ?? '' } } }));
-      } else {
-        const s = await reg.pushManager.getSubscription();
-        if (!s) return;
-        await unwrap(api.DELETE('/api/v1/notify/push/subscription', { params: { query: { endpoint: s.endpoint } } }));
-        await s.unsubscribe();
-      }
-    },
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['push-subscription'] }),
+  const here = useQuery({ queryKey: ['push-endpoint'], queryFn: currentEndpoint });
+  const use = useMutation({
+    mutationFn: subscribe,
+    onSuccess: (c) => onChange(c),
     onError: () => notifications.show({ message: t('n.pushFailed'), color: 'red' }),
+    onSettled: () => void here.refetch(),
   });
+  const isHere = !!config.endpoint && config.endpoint === here.data;
   return (
-    <KtFieldset legend={t('n.thisBrowser')}>
-      {supported ? (
-        <Switch label={t('n.pushHere')} checked={!!sub.data} disabled={toggle.isPending} onChange={(e) => toggle.mutate(e.currentTarget.checked)} />
-      ) : (
-        <Text size="sm" c="dimmed">{t('n.pushUnsupported')}</Text>
-      )}
-    </KtFieldset>
+    <Stack gap="xs">
+      {config.endpoint && <Text size="sm">{config.browser}{isHere && ` (${t('n.thisBrowser')})`}</Text>}
+      {!pushSupported() ? <Text size="sm" c="dimmed">{t('n.pushUnsupported')}</Text>
+        : !isHere && <Group><Button variant="light" loading={use.isPending} onClick={() => use.mutate()}>{t('n.useThisBrowser')}</Button></Group>}
+    </Stack>
   );
 }
 
-function Editor({ target, cat, onClose }: { target: Target | null; cat: Catalogue; onClose: () => void }) {
+function Editor({ target, start, cat, onClose }: { target: Target | null; start: Body; cat: Catalogue; onClose: () => void }) {
   const { t } = useTranslation();
+  const word = useRegistryText();
   const can = useCan();
   const qc = useQueryClient();
-  const [b, setB] = useState<Body>(() => (target ? { ...target, config: { ...target.config } } : blank));
+  const [b, setB] = useState<Body>(() => (target ? { ...target, config: { ...target.config } } : start));
   const set = <K extends keyof Body>(k: K, v: Body[K]) => setB((x) => ({ ...x, [k]: v }));
   const service = cat.services?.find((s) => s.id === b.service);
   const save = useMutation({
     mutationFn: () => {
       // Response-only fields are not accepted back.
-      const body: Body = { name: b.name, service: b.service, config: b.config, events: b.events, enabled: b.enabled, minUrgency: b.minUrgency, quietStart: b.quietStart ?? '', quietEnd: b.quietEnd ?? '', global: b.global };
+      const body: Body = { name: b.name, service: b.service, config: b.config, events: b.events, enabled: b.enabled, minUrgency: b.minUrgency, quietStart: b.quietStart ?? '', quietEnd: b.quietEnd ?? '', language: b.language ?? '', global: b.global };
       return target ? unwrap(api.PUT('/api/v1/notify/targets/{id}', { params: { path: { id: target.id } }, body })) : unwrap(api.POST('/api/v1/notify/targets', { body }));
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['notify-targets'] }); saved(t); onClose(); },
@@ -84,14 +71,14 @@ function Editor({ target, cat, onClose }: { target: Target | null; cat: Catalogu
       <Stack>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <TextInput label={t('f.name')} value={b.name} onChange={(e) => set('name', e.currentTarget.value)} required />
-          <Select label={t('n.service')} searchable allowDeselect={false} data={(cat.services ?? []).map((s) => ({ value: s.id, label: s.name }))} value={b.service} onChange={(v) => v && setB((x) => ({ ...x, service: v, config: {} }))} />
+          <Select label={t('n.service')} searchable allowDeselect={false} data={(cat.services ?? []).map((s) => ({ value: s.id, label: word(s.name) }))} value={b.service} onChange={(v) => v && setB((x) => ({ ...x, service: v, config: {} }))} />
         </SimpleGrid>
         <KtFieldset legend={t('n.settings')}>
-          {(service?.fields ?? []).map((f) => {
+          {b.service === 'browser' ? <BrowserFields config={b.config} onChange={(config) => setB((x) => ({ ...x, config, name: x.name || config.browser }))} /> : (service?.fields ?? []).map((f) => {
             const kept = !!target && target.service === b.service && !!target.secretsSet?.includes(f.id);
             const props = {
               key: f.id,
-              label: f.name,
+              label: word(f.name),
               description: kept ? t('n.secretKept') : f.kind === 'list' ? t('n.listHint') : undefined,
               required: !f.optional && !kept,
               value: b.config[f.id] ?? '',
@@ -120,26 +107,39 @@ function Editor({ target, cat, onClose }: { target: Target | null; cat: Catalogu
             <Select label={t('n.minUrgency')} allowDeselect={false} data={[{ value: 'low', label: t('n.low') }, { value: 'normal', label: t('n.normal') }, { value: 'high', label: t('n.high') }]} value={b.minUrgency} onChange={(v) => v && set('minUrgency', v as Body['minUrgency'])} />
           </SimpleGrid>
         </KtFieldset>
+        <Select label={t('personal.language')} allowDeselect={false} data={[{ value: '', label: t(b.global ? 'n.languageDefault' : 'n.languageMine') }, ...LANGUAGES.map((l) => ({ value: l.id, label: l.name }))]} value={b.language ?? ''} onChange={(v) => set('language', (v ?? '') as Body['language'])} />
         <Switch label={t('n.enabled')} checked={b.enabled} onChange={(e) => set('enabled', e.currentTarget.checked)} />
         {can('notify.global') && <Switch label={t('n.household')} description={t('n.householdHint')} disabled={!!target} checked={!!b.global} onChange={(e) => set('global', e.currentTarget.checked)} />}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button loading={save.isPending} disabled={!b.name.trim()} onClick={() => save.mutate()}>{t('common.save')}</Button>
+          <Button loading={save.isPending} disabled={!b.name.trim() || (b.service === 'browser' && !b.config.endpoint)} onClick={() => save.mutate()}>{t('common.save')}</Button>
         </Group>
       </Stack>
     </Modal>
   );
 }
 
-/** Notification targets and Web Push, used in Settings and in the personal settings window. */
+/** Notification targets, browsers included, used in Settings and in the personal settings window. */
 export function NotificationSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const me = useMe();
   const fmt = useFormat();
   const confirm = useConfirm();
+  const word = useRegistryText();
   const qc = useQueryClient();
   const cat = useQuery({ queryKey: ['notify-services'], queryFn: () => unwrap(api.GET('/api/v1/notify/services')), staleTime: Infinity });
   const q = useQuery({ queryKey: ['notify-targets'], queryFn: () => unwrap(api.GET('/api/v1/notify/targets')) });
-  const [edit, setEdit] = useState<Target | 'new' | null>(null);
+  const here = useQuery({ queryKey: ['push-endpoint'], queryFn: currentEndpoint });
+  const [edit, setEdit] = useState<Target | Body | null>(null);
+  // Without a saved language the web app follows the browser, which the server can't know.
+  const fresh: Body = { ...blank, language: me.data?.language ? '' : (i18n.language as Body['language']) };
+  const thisBrowser = q.data?.find((x) => x.service === 'browser' && x.config.endpoint === here.data);
+  const addBrowser = useMutation({
+    mutationFn: subscribe,
+    onSuccess: (config) => setEdit({ ...fresh, name: config.browser, service: 'browser', config, events: (cat.data?.events ?? []).map((e) => e.id) }),
+    onError: () => notifications.show({ message: t('n.pushFailed'), color: 'red' }),
+    onSettled: () => void here.refetch(),
+  });
   const reload = () => void qc.invalidateQueries({ queryKey: ['notify-targets'] });
   const test = useMutation({
     mutationFn: (id: string) => unwrap(api.POST('/api/v1/notify/targets/{id}/test', { params: { path: { id } } })),
@@ -147,16 +147,26 @@ export function NotificationSettings() {
     onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
     onSettled: reload,
   });
-  const remove = useMutation({ mutationFn: (id: string) => unwrap(api.DELETE('/api/v1/notify/targets/{id}', { params: { path: { id } } })), onSuccess: reload });
-  const serviceName = (id: string) => cat.data?.services?.find((s) => s.id === id)?.name ?? id;
+  const remove = useMutation({
+    mutationFn: async (x: Target) => {
+      await unwrap(api.DELETE('/api/v1/notify/targets/{id}', { params: { path: { id: x.id } } }));
+      if (x.service === 'browser') await unsubscribe(x.config.endpoint ?? '');
+    },
+    onSuccess: reload,
+    onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
+    onSettled: () => void here.refetch(),
+  });
+  const serviceName = (id: string) => word(cat.data?.services?.find((s) => s.id === id)?.name ?? id);
   return (
     <Stack>
-      <ThisBrowser />
       <Card withBorder>
         <Stack>
           <Group justify="space-between">
             <Text size="sm" c="dimmed">{t('n.hint')}</Text>
-            <Button onClick={() => setEdit('new')} disabled={!cat.data}>{t('n.add')}</Button>
+            <Group>
+              {pushSupported() && !here.isLoading && !thisBrowser && <Button variant="light" loading={addBrowser.isPending} onClick={() => addBrowser.mutate()} disabled={!cat.data}>{t('n.pushHere')}</Button>}
+              <Button onClick={() => setEdit(fresh)} disabled={!cat.data}>{t('n.add')}</Button>
+            </Group>
           </Group>
           {q.data?.some((x) => x.lastError) && <Alert color="red">{t('n.someFailing')}</Alert>}
           <KtDataTable
@@ -166,17 +176,17 @@ export function NotificationSettings() {
             onOpen={(r) => setEdit(r)}
             columns={[
               { key: 'name', title: t('f.name'), card: 'title', value: (r) => r.name },
-              { key: 'service', title: t('n.service'), card: 'badge', value: (r) => serviceName(r.service) },
-              { key: 'state', title: t('n.state'), card: 'kv', value: (r) => (!r.enabled ? t('n.off') : r.lastError || (r.lastOkAt ? fmt.relative(r.lastOkAt) : '')) },
+              { key: 'service', title: t('n.service'), card: 'badge', value: (r) => (r === thisBrowser ? t('n.thisBrowser') : serviceName(r.service)) },
+              { key: 'state', title: t('n.state'), card: 'kv', value: (r) => (!r.enabled ? t('n.off') : targetError(t, r.lastError) || (r.lastOkAt ? fmt.relative(r.lastOkAt) : '')) },
             ]}
             actions={[
               { label: t('n.test'), onClick: (r) => test.mutate(r.id) },
-              { label: t('common.delete'), color: 'red', onClick: async (r) => { if (await confirm({ title: t('n.deleteTitle'), body: r.name, confirmLabel: t('common.delete'), danger: true })) remove.mutate(r.id); } },
+              { label: t('common.delete'), color: 'red', onClick: async (r) => { if (await confirm({ title: t('n.deleteTitle'), body: r.name, confirmLabel: t('common.delete'), danger: true })) remove.mutate(r); } },
             ]}
           />
         </Stack>
       </Card>
-      {edit && cat.data && <Editor target={edit === 'new' ? null : edit} cat={cat.data} onClose={() => setEdit(null)} />}
+      {edit && cat.data && <Editor target={'id' in edit ? edit : null} start={edit} cat={cat.data} onClose={() => setEdit(null)} />}
     </Stack>
   );
 }

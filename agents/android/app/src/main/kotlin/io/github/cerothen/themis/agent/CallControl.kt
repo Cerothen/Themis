@@ -16,7 +16,6 @@ import android.telecom.CallScreeningService
 import android.telecom.PhoneAccountHandle
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
-import android.util.Log
 import androidx.annotation.RequiresApi
 import io.github.cerothen.themis.domain.CallPolicy
 import io.github.cerothen.themis.domain.ChildRules
@@ -35,7 +34,7 @@ object CallControl {
     /** Device Owner grants itself the phone permissions it needs. */
     fun selfGrant(e: Enforcer) {
         if (!e.isDeviceOwner) return
-        for (p in PERMISSIONS) runCatching { e.grantSelf(p) }.onFailure { Log.w(TAG, "could not grant $p", it) }
+        for (p in PERMISSIONS) runCatching { e.grantSelf(p) }.onFailure { DebugLog.w(TAG, "could not grant $p", it) }
     }
 
     @SuppressLint("MissingPermission") // isEmergencyNumber needs none in practice; failures fall back below
@@ -72,7 +71,7 @@ object CallControl {
                     )
                 }
             }
-        }.onFailure { Log.w(TAG, "call log", it) }
+        }.onFailure { DebugLog.w(TAG, "call log", it) }
         return out
     }
 
@@ -121,10 +120,12 @@ object CallControl {
     }
 
     fun allows(ctx: Context, number: String?, incoming: Boolean): Boolean {
-        val rules = rulesNow(ctx) ?: return true
+        val rules = rulesNow(ctx) ?: return true.also { DebugLog.d(TAG) { "${if (incoming) "incoming" else "outgoing"} call: no call rules in force" } }
         val app = AgentApp.from(ctx)
-        val ok = CallPolicy.allows(rules, number, incoming, isContact(ctx, number), isEmergency(ctx, number), lastEmergencyAt(ctx, app.store), System.currentTimeMillis())
-        if (!ok) Log.i(TAG, "blocked ${if (incoming) "incoming" else "outgoing"} call")
+        val contact = isContact(ctx, number)
+        val emergency = isEmergency(ctx, number)
+        val ok = CallPolicy.allows(rules, number, incoming, contact, emergency, lastEmergencyAt(ctx, app.store), System.currentTimeMillis())
+        DebugLog.i(TAG, "${if (ok) "allowed" else "blocked"} ${if (incoming) "incoming" else "outgoing"} call (number known: ${!number.isNullOrBlank()}, contact: $contact, emergency: $emergency)")
         return ok
     }
 

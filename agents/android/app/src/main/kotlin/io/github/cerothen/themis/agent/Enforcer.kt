@@ -227,13 +227,16 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             val full = prev == null || now - lastFullSync > 10 * 60_000L
             val plan = SuspendPlan.of(prev, want, launchable, full)
             if (full) lastFullSync = now
+            if (prev != want) DebugLog.i(TAG, "blocked apps: ${want.size} of ${launchable.size}" +
+                (want - prev.orEmpty()).takeIf { it.isNotEmpty() }?.let { "; now blocked: ${it.sorted().joinToString()}" }.orEmpty() +
+                (prev.orEmpty() - want).takeIf { it.isNotEmpty() }?.let { "; now open: ${it.sorted().joinToString()}" }.orEmpty())
             if (plan.suspend.isNotEmpty()) dpm.setPackagesSuspended(admin, plan.suspend.toTypedArray(), true)
-                .takeIf { it.isNotEmpty() }?.let { android.util.Log.w("Enforcer", "could not suspend: ${it.joinToString()}") }
+                .takeIf { it.isNotEmpty() }?.let { DebugLog.w(TAG, "could not suspend: ${it.joinToString()}") }
             if (plan.unsuspend.isNotEmpty()) dpm.setPackagesSuspended(admin, plan.unsuspend.toTypedArray(), false)
             lastSuspended = want
             val lockBar = !locked && policy?.lockStatusBar == true
             if (lockBar != lastStatusBarLocked) {
-                dpm.setStatusBarDisabled(admin, lockBar)
+                DebugLog.i(TAG, "status bar ${if (lockBar) "locked" else "open"}, accepted: ${dpm.setStatusBarDisabled(admin, lockBar)}")
                 lastStatusBarLocked = lockBar
             }
             if (full) dpm.setShortSupportMessage(admin, ctx.getString(R.string.support_message, ctx.getString(R.string.app_name)))
@@ -258,6 +261,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     /** Lifts every restriction this agent placed. Stays Device Owner. */
     fun liftAll() {
         if (!isDeviceOwner || lifted) return
+        DebugLog.i(TAG, "lifting every restriction")
         dpm.setPackagesSuspended(admin, launchablePackages().toTypedArray(), false)
         dpm.setStatusBarDisabled(admin, false)
         device.lift()
@@ -397,6 +401,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     }
 
     companion object {
+        private const val TAG = "Enforcer"
         const val PLAY_STORE = "com.android.vending"
 
         /** Matrix features that only need Device Owner, with their first Android version. */

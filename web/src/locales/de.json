@@ -130,7 +130,10 @@
     "too_many_attempts": "Zu viele Versuche. Bitte später erneut versuchen.",
     "unauthenticated": "Bitte anmelden, um fortzufahren.",
     "unavailable": "Der Server ist nicht erreichbar.",
-    "unknown": "Etwas ist schiefgelaufen."
+    "unknown": "Etwas ist schiefgelaufen.",
+    "browser_exists": "Dieser Browser erhält bereits Benachrichtigungen.",
+    "browser_gone": "Dieser Browser nimmt keine Benachrichtigungen mehr an. Schalten Sie sie dort wieder ein.",
+    "not_debug_build": "Nur Geräte mit einem Debug-Build führen ein Protokoll."
   },
   "f": {
     "accessibility": "Barrierefreiheit",
@@ -500,7 +503,7 @@
     "deleteTitle": "Dieses Ziel löschen?",
     "someFailing": "Bei einigen Zielen ist die letzte Nachricht fehlgeschlagen.",
     "thisBrowser": "Dieser Browser",
-    "pushHere": "Benachrichtigungen auf diesem Gerät anzeigen",
+    "pushHere": "Diesen Browser benachrichtigen",
     "pushUnsupported": "Dieser Browser kann keine Benachrichtigungen empfangen.",
     "pushFailed": "Benachrichtigungen konnten nicht geändert werden. Prüfe die Browserberechtigung.",
     "event": {
@@ -519,7 +522,12 @@
       "device_server_untrusted": "Gerät konnte Server nicht prüfen",
       "device_lockout_expiring": "Sperrschutz läuft bald ab",
       "device_lockout_released": "Gerät nach Ablauf freigegeben"
-    }
+    },
+    "useThisBrowser": "Diesen Browser verwenden",
+    "browserGone": "Dieser Browser nimmt keine Benachrichtigungen mehr an. Schalten Sie sie dort wieder ein.",
+    "browserBad": "Der Browser hat keine nutzbare Push-Adresse geliefert.",
+    "languageMine": "Meine Sprache",
+    "languageDefault": "Englisch (Standard)"
   },
   "ops": {
     "upload": "Hochladen",
@@ -703,7 +711,8 @@
       "screen": "Bildschirm",
       "apps": "Apps",
       "files": "Dateien",
-      "network": "Netzwerk"
+      "network": "Netzwerk",
+      "logs": "Protokolle"
     },
     "sent": "An das Gerät gesendet",
     "queued": "Wartet, bis sich das Gerät verbindet",
@@ -780,7 +789,27 @@
     "wireguardHint": "Tunnel-Konfiguration dieses Geräts einfügen. Eine Richtlinie schaltet den Tunnel ein.",
     "wireguardSet": "Konfiguration gespeichert am {{when}}. Sie wird nicht mehr angezeigt.",
     "wireguardConfig": "Konfiguration",
-    "wireguardRemove": "Entfernen"
+    "wireguardRemove": "Entfernen",
+    "logs": {
+      "live": "Live",
+      "waiting": "Warten auf das Gerät",
+      "ask": "Erneut anfragen",
+      "lines_one": "{{count}} Zeile",
+      "lines_other": "{{count}} Zeilen",
+      "copyAll": "Alles kopieren",
+      "copied_one": "{{count}} Zeile kopiert",
+      "copied_other": "{{count}} Zeilen kopiert",
+      "copyFailed": "Der Browser hat das Kopieren verweigert. Laden Sie das Protokoll stattdessen herunter.",
+      "download": "Herunterladen",
+      "find": "Im Protokoll suchen",
+      "level": "Stufe",
+      "level_D": "Alles",
+      "level_I": "Ohne Details",
+      "level_W": "Warnungen und Fehler",
+      "level_E": "Nur Fehler",
+      "newest": "Zur neuesten Zeile",
+      "hint": "Zeiten sind in UTC. Das Protokoll kann Namen von Websites und Apps enthalten, aber keine PINs oder Passwörter. Das Gerät hört auf zu senden, wenn Sie diesen Tab verlassen."
+    }
   },
   "kid": {
     "picture": "Bild hochladen",

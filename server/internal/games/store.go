@@ -350,15 +350,6 @@ func (s *Store) Version(ctx context.Context, id, version string) (*Version, erro
 	return &v, err
 }
 
-// Latest returns the newest upload of a game.
-func (s *Store) Latest(ctx context.Context, id string) (*Version, error) {
-	v, err := scanVersion(s.DB.QueryRowContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v WHERE v.game_id = ? ORDER BY v.uploaded_at DESC, v.rowid DESC LIMIT 1`, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	return &v, err
-}
-
 // List returns every game with its versions, newest upload first.
 func (s *Store) List(ctx context.Context) ([]Game, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v ORDER BY v.game_id, v.uploaded_at DESC, v.rowid DESC`)

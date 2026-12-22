@@ -12,6 +12,7 @@ Thumbs.db
 # Node / web
 node_modules/
 /web/dist/
+/web/test-results/
 *.tsbuildinfo
 
 # Android
@@ -19,6 +20,8 @@ node_modules/
 /agents/android/**/build/
 /agents/android/local.properties
 *.apk
+!server/internal/app/testdata/small.apk
+/e2e-device.log
 *.aab
 *.keystore
 !agents/android/app/debug.keystore

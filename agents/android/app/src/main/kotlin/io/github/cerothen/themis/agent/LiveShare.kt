@@ -2,7 +2,6 @@ package io.github.cerothen.themis.agent
 
 import android.content.Context
 import android.os.SystemClock
-import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -25,20 +24,23 @@ class LiveShare(private val ctx: Context, private val scope: CoroutineScope, pri
         this.control = control
         notices.live(control)
         if (active) return
+        DebugLog.i(TAG, "started, control: $control")
         job = scope.launch {
             val until = SystemClock.elapsedRealtime() + MAX_MS
             try {
                 var failures = 0
+                var frames = 0
                 while (SystemClock.elapsedRealtime() < until && failures < 3) {
                     val started = SystemClock.elapsedRealtime()
                     val keep = runCatching {
                         val jpeg = app.enforcer.device.capturing { ScreenCapture.frame(ctx, maxSide = 1024, quality = 50) }
-                        app.client.sendLiveFrame(jpeg).also { failures = 0 }
-                    }.getOrElse { e -> Log.w("LiveShare", "live frame failed", e); failures++; true }
-                    if (!keep) break
+                        app.client.sendLiveFrame(jpeg).also { failures = 0; if (frames++ == 0) DebugLog.i(TAG, "first frame sent, ${jpeg.size / 1024} KB") }
+                    }.getOrElse { e -> DebugLog.w(TAG, "live frame failed", e); failures++; true }
+                    if (!keep) { DebugLog.i(TAG, "nobody is watching any more, $frames frames sent"); break }
                     delay((1000 - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(350))
                 }
             } finally {
+                DebugLog.i(TAG, "stopped")
                 this@LiveShare.control = false
                 notices.live(null)
                 ScreenCapture.done(ctx)
@@ -49,5 +51,8 @@ class LiveShare(private val ctx: Context, private val scope: CoroutineScope, pri
 
     fun stop() { job?.cancel() }
 
-    private companion object { const val MAX_MS = 15 * 60_000L }
+    private companion object {
+        const val TAG = "LiveShare"
+        const val MAX_MS = 15 * 60_000L
+    }
 }

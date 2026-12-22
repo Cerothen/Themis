@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +46,7 @@ object Updater {
         if (!silent && !force && app.store.offeredVersion >= latest.versionCode) {
             return Outcome.UpToDate("${latest.version} was already offered")
         }
+        DebugLog.i(TAG, "updating from $own to ${latest.versionCode} (${latest.version}), silent: $silent")
         val apk = File(ctx.cacheDir, "update.apk")
         try {
             app.client.downloadApp(apk)
@@ -103,7 +103,9 @@ object Updater {
     internal fun onResult(ctx: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+        if (status == PackageInstaller.STATUS_SUCCESS) DebugLog.i(TAG, "update installed")
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            DebugLog.i(TAG, "Android wants a tap to install the update")
             @Suppress("DEPRECATION")
             val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
             val tap = PendingIntent.getActivity(ctx, 0, confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -116,7 +118,7 @@ object Updater {
                 .build()
             ctx.getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, n)
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
-            Log.w(TAG, "update failed: $status $msg")
+            DebugLog.w(TAG, "update failed: $status $msg")
         }
     }
 }

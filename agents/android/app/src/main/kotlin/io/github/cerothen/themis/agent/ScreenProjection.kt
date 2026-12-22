@@ -19,7 +19,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CompletableDeferred
@@ -55,7 +54,7 @@ class ScreenProjection : Service() {
             val m = resources.displayMetrics
             val r = ImageReader.newInstance(m.widthPixels, m.heightPixels, PixelFormat.RGBA_8888, 2)
             p.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() { release(); stopSelf() }
+                override fun onStop() { DebugLog.i(TAG, "ended"); release(); stopSelf() }
             }, Handler(Looper.getMainLooper()))
             display = p.createVirtualDisplay("capture", m.widthPixels, m.heightPixels, m.densityDpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, null)
@@ -63,8 +62,9 @@ class ScreenProjection : Service() {
             reader = r
             active = this
             ready?.complete(Unit)
+            DebugLog.i(TAG, "capturing ${m.widthPixels}x${m.heightPixels}")
         } catch (e: Exception) {
-            Log.w(TAG, "projection failed", e)
+            DebugLog.w(TAG, "projection failed", e)
             ready?.completeExceptionally(e)
             release()
             stopSelf()
@@ -137,6 +137,7 @@ class ScreenProjection : Service() {
             } else {
                 ready?.completeExceptionally(IllegalStateException("The child didn't allow screen capture"))
             }
+            DebugLog.i(TAG, "consent answer: ${if (resultCode == RESULT_OK) "allowed" else "refused"}")
             finish()
         }
     }
@@ -159,7 +160,7 @@ class ScreenProjection : Service() {
             try {
                 ctx.startActivity(consent)
             } catch (e: Exception) {
-                Log.w(TAG, "could not open the consent screen", e)
+                DebugLog.w(TAG, "could not open the consent screen", e)
             }
             // A background start can be refused; a tap on this notice opens the same screen.
             run {

@@ -26,8 +26,9 @@ object LockPassword {
             if (store.lockResetToken == null) {
                 val token = ByteArray(32).also(SecureRandom()::nextBytes)
                 if (dpm.setResetPasswordToken(admin, token)) store.lockResetToken = Base64.encodeToString(token, Base64.NO_WRAP)
+                else DebugLog.w("LockPassword", "Android refused the reset token")
             }
-        }
+        }.onFailure { DebugLog.w("LockPassword", "reset token", it) }
     }
 
     /**

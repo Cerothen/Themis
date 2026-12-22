@@ -95,7 +95,7 @@ func registerFiles(api huma.API, d *Deps) {
 		if err := auth.Require(p, perm); err != nil {
 			return nil, crud.Err(err)
 		}
-		if err := d.canSeeDevice(ctx, p, deviceID); err != nil && !p.IsAdmin {
+		if err := d.canSeeDevice(ctx, p, deviceID); err != nil {
 			return nil, crud.Err(err)
 		}
 		return p, nil

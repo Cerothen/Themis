@@ -9,7 +9,6 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
-import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import io.github.cerothen.themis.domain.ChildRules
@@ -45,6 +44,7 @@ class LocationReporter(private val ctx: Context, private val app: AgentApp, priv
             else -> rules.int("device.location_interval_minutes", 15).coerceIn(1, 120)
         }
         if (want == listening) return
+        DebugLog.i(TAG, "location: ${when (want) { null -> "off (allowed on the device: ${allowed()})"; 0 -> "passive"; else -> "every $want min from ${provider()}" }}")
         lm.removeUpdates(listener)
         listening = null
         if (want == null) return
@@ -54,7 +54,7 @@ class LocationReporter(private val ctx: Context, private val app: AgentApp, priv
             listening = want
             lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER)?.let { offer(it, force = false) }
         } catch (e: Exception) {
-            Log.w(TAG, "location unavailable", e)
+            DebugLog.w(TAG, "location unavailable", e)
         }
     }
 
@@ -109,7 +109,7 @@ class LocationReporter(private val ctx: Context, private val app: AgentApp, priv
             val perms = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION) +
                 if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                 else listOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            for (p in perms) runCatching { enforcer.grantSelf(p) }.onFailure { Log.w(TAG, "could not grant $p", it) }
+            for (p in perms) runCatching { enforcer.grantSelf(p) }.onFailure { DebugLog.w(TAG, "could not grant $p", it) }
         }
     }
 }

@@ -18,7 +18,11 @@ import kotlin.coroutines.resumeWithException
  * Owner. As Device Owner it only tracks; suspension does the blocking.
  */
 class BlockerAccessibilityService : AccessibilityService() {
-    override fun onServiceConnected() { instance = this }
+    override fun onServiceConnected() {
+        instance = this
+        DebugLog.i(TAG, "accessibility service connected")
+        AgentService.poke(this)
+    }
 
     private val webTracker = io.github.cerothen.themis.domain.WebVisitTracker()
     private var lastBarRead = 0L
@@ -33,6 +37,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         if (pkg == currentPackage) return
         currentPackage = pkg
+        DebugLog.d(TAG) { "in front: $pkg" }
         AgentService.poke(this)
     }
 
@@ -63,6 +68,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (root.packageName?.toString() != pkg) return
         val name = applicationInfo.loadLabel(packageManager).toString()
         if (!SettingsGuard.showsAgent(texts(root), name)) return
+        DebugLog.i(TAG, "sent out of $pkg, which showed this app's settings")
         performGlobalAction(GLOBAL_ACTION_BACK)
         performGlobalAction(GLOBAL_ACTION_HOME)
         android.widget.Toast.makeText(this, getString(R.string.settings_guarded), android.widget.Toast.LENGTH_LONG).show()
@@ -80,11 +86,13 @@ class BlockerAccessibilityService : AccessibilityService() {
         }
     }
 
-    override fun onInterrupt() {}
+    override fun onInterrupt() = DebugLog.d(TAG) { "interrupted" }
 
-    override fun onDestroy() { instance = null; currentPackage = null; super.onDestroy() }
+    override fun onDestroy() { DebugLog.w(TAG, "accessibility service stopped"); instance = null; currentPackage = null; super.onDestroy() }
 
     companion object {
+        private const val TAG = "Accessibility"
+
         /** Address bar view IDs of supported browsers; they can change between browser versions. */
         private val BROWSER_BARS = mapOf(
             "com.android.chrome" to listOf("url_bar"),
@@ -109,9 +117,10 @@ class BlockerAccessibilityService : AccessibilityService() {
 
         /** Sends the child home from a blocked app and explains why. */
         fun block(why: io.github.cerothen.themis.domain.Verdict.Block?, label: String?) {
-            val s = instance ?: return
+            val s = instance ?: return DebugLog.w(TAG, "cannot block $label: the accessibility service is not running")
+            DebugLog.i(TAG, "sent home from $label: ${why?.reason}")
             s.performGlobalAction(GLOBAL_ACTION_HOME)
-            runCatching { BlockedActivity.show(s, why, label) }
+            runCatching { BlockedActivity.show(s, why, label) }.onFailure { DebugLog.w(TAG, "blocked screen not shown", it) }
         }
 
         /** Why [capture] can't run here, or null when it can. */

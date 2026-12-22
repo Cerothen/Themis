@@ -36,6 +36,7 @@ object DeviceFiles {
         val p = cmd.payload as? JsonObject ?: throw IOException("no path given")
         fun text(k: String) = (p[k] as? JsonPrimitive)?.contentOrNull ?: throw IOException("$k is missing")
         val file = safe(ctx, text("path"))
+        DebugLog.d("DeviceFiles") { "${cmd.kind} ${file.path}" }
         when (cmd.kind) {
             "file_list" -> return list(file)
             "file_mkdir" -> if (!file.isDirectory && !file.mkdirs()) throw IOException("the folder could not be created")

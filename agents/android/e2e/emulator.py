@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+"""Runs the real app on an Android emulator against a real server: setup, blocking, staying alive,
+live view, calls, logs and removal. Everything runs for real except the maker's own changes to
+Android, which only a real device has.
+
+Needs: a booted emulator (adb sees exactly one device), the server binary, a debug APK, and the
+Android SDK (ANDROID_HOME). It starts its own server with sample data and removes the app at the end.
+
+  emulator.py --server dist/themis --apk app/build/outputs/apk/debug/app-debug.apk [--only step,step]
+"""
+import argparse, base64, glob, http.cookiejar, json, os, re, shutil, signal, ssl, subprocess, sys, tempfile, time
+import urllib.error, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PKG = "io.github.cerothen.themis"
+GAME = "com.example.game"
+PORT = 18991
+SDK = os.environ.get("ANDROID_HOME", "/opt/android-sdk")
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append((name, bool(ok)))
+    print(f"{'ok  ' if ok else 'FAIL'} {name}{f' ({detail})' if detail else ''}", flush=True)
+    return ok
+
+
+def wait(want, seconds=30, every=0.5):
+    """Polls until want() is true; the value it ended with."""
+    end = time.time() + seconds
+    while True:
+        v = want()
+        if v or time.time() > end:
+            return v
+        time.sleep(every)
+
+
+# --- device -----------------------------------------------------------------------------------
+def adb(*args, timeout=120):
+    r = subprocess.run([f"{SDK}/platform-tools/adb", *args], capture_output=True, text=True, timeout=timeout, errors="replace")
+    return (r.stdout + r.stderr).strip()
+
+
+def sh(command, timeout=120):
+    return adb("shell", command, timeout=timeout)
+
+
+def nodes():
+    sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
+    return re.findall(r"<node [^>]*?>", sh("cat /sdcard/ui.xml"))
+
+
+def texts():
+    return [m for n in nodes() for m in re.findall(r' (?:text|content-desc)="([^"]+)"', n)]
+
+
+def tap(label):
+    for n in nodes():
+        if f'text="{label}"' in n or f'content-desc="{label}"' in n:
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", re.search(r'bounds="([^"]+)"', n)[1]))
+            sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+            return True
+    return False
+
+
+def app_log():
+    return sh(f"run-as {PKG} cat files/debug.log")
+
+
+def pid():
+    return sh(f"pidof {PKG}").split(" ")[0]
+
+
+def suspended():
+    m = re.search(r"User 0:.*suspended=(\w+)", sh(f"dumpsys package {GAME}"))
+    return m and m[1] == "true"
+
+
+def front():
+    m = re.search(r"mResumedActivity.*? (\S+)/", sh("dumpsys activity activities"))
+    return m[1] if m else ""
+
+
+def open_game(host=None):
+    sh(f"am force-stop {GAME}; am start -W -n {GAME}/.Main" + (f" --es host {host}" if host else ""))
+
+
+def booted():
+    return wait(lambda: sh("getprop sys.boot_completed") == "1" and sh("pm path android").startswith("package:") and "Device" in sh("dumpsys device_policy"), 600, 2)
+
+
+def reset():
+    """Takes an earlier run's app off, Device Owner included. Needs an emulator image that allows root."""
+    if "package:" not in sh(f"pm path {PKG}"):
+        return
+    print("-- removing the app of an earlier run", flush=True)
+    adb("root")
+    adb("wait-for-device")
+    sh("stop; rm -f /data/system/device_owner_2.xml /data/system/device_policies.xml; setprop sys.boot_completed 0; start")
+    booted()
+    adb("unroot")
+    adb("wait-for-device")
+    adb("uninstall", PKG)
+
+
+# --- server -----------------------------------------------------------------------------------
+class Server:
+    base = f"https://127.0.0.1:{PORT}"
+
+    def __init__(self, binary):
+        self.binary, self.dir, self.proc = binary, tempfile.mkdtemp(prefix="themis-e2e-"), None
+        subprocess.run([binary, "demo", "--data-dir", self.dir + "/data"], check=True, capture_output=True)
+        self.start()
+        self.http = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl._create_unverified_context()), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.call("POST", "/auth/login", {"username": "demo", "password": "demo-demo-demo"})
+
+    def start(self):
+        # 10.0.2.2 is this computer as seen from the emulator. Self-signed: devices pin the authority.
+        env = {**os.environ, "THEMIS_LISTEN_ADDRESS": f"127.0.0.1:{PORT}", "THEMIS_LISTEN_TLS": "self-signed", "THEMIS_PUBLIC_URL": f"https://10.0.2.2:{PORT}"}
+        self.proc = subprocess.Popen([self.binary, "serve", "--data-dir", self.dir + "/data"], env=env, stdout=open(self.dir + "/log", "a"), stderr=subprocess.STDOUT)
+        time.sleep(2)
+
+    def stop(self):
+        self.proc.send_signal(signal.SIGTERM)
+        self.proc.wait(15)
+
+    def close(self):
+        self.stop()
+        shutil.rmtree(self.dir)
+
+    def raw(self, method, path, body=None, kind="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(self.base + "/api/v1" + path, data=data, method=method,
+                                     headers={"Content-Type": kind, "Host": f"10.0.2.2:{PORT}", "Origin": f"https://10.0.2.2:{PORT}"})
+        try:
+            with self.http.open(req, timeout=60) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+
+    def call(self, method, path, body=None, kind="application/json"):
+        status, out = self.raw(method, path, body, kind)
+        if status >= 300:
+            raise RuntimeError(f"{method} {path}: {status} {out[:300]}")
+        return json.loads(out) if out[:1] in (b"{", b"[") else out
+
+    def items(self, path):
+        r = self.call("GET", path)
+        return r if isinstance(r, list) else r["items"]
+
+    def edit(self, kind, id, path, body):
+        """Changes something the way the web app does: under an edit lock."""
+        self.call("POST", "/locks", {"kind": kind, "id": id})
+        try:
+            return self.call("PUT", path, body)
+        finally:
+            self.call("DELETE", f"/locks/{kind}/{id}")
+
+    def command(self, device, kind, payload=None, seconds=60):
+        c = self.call("POST", f"/devices/{device}/commands", {"kind": kind, "payload": payload or {}})
+        done = lambda: (lambda x: x if x["status"] in ("done", "failed") else None)(self.call("GET", f"/devices/{device}/commands/{c['id']}"))
+        return wait(done, seconds, 1) or {"status": "no answer"}
+
+
+# --- steps ------------------------------------------------------------------------------------
+class Run:
+    def __init__(self, a):
+        self.a, self.s = a, Server(a.server)
+        self.kid = self.s.items("/children")[0]["id"]
+        self.dev = None
+
+    def window(self, mode, minutes=60):
+        iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+        w = self.s.call("POST", f"/children/{self.kid}/temp-windows", {"mode": mode, "limitMinutes": minutes if mode == "time_limited" else 0, "earningAllowed": False,
+                        "allowBank": False, "startsAt": iso(time.time() - 5), "endsAt": iso(time.time() + 3600)})
+        return lambda: self.s.call("DELETE", f"/children/{self.kid}/temp-windows/{w['id']}")
+
+    def policy(self, name, settings, items=()):
+        """The one policy of the child, replacing what was linked before."""
+        p = self.s.call("POST", "/policies", {"name": name, "kind": "child", "settings": settings, "items": list(items)})
+        self.s.edit("child", self.kid, f"/children/{self.kid}/policies", {"policyIds": [p["id"]]})
+
+    def enroll(self, owner=True):
+        """A preconfigured APK, installed over ADB, promoted with the commands of the shared guide."""
+        s = self.s
+        if not s.items("/agents"):
+            mark = "e2e"
+            body = (f'--{mark}\r\nContent-Disposition: form-data; name="os"\r\n\r\nandroid\r\n--{mark}\r\nContent-Disposition: form-data; name="file"; filename="a.apk"\r\n'
+                    "Content-Type: application/vnd.android.package-archive\r\n\r\n").encode() + open(self.a.apk, "rb").read() + f"\r\n--{mark}--\r\n".encode()
+            s.call("POST", "/agents", body, f"multipart/form-data; boundary={mark}")
+        apk = s.dir + "/app.apk"
+        with open(apk, "wb") as f:
+            f.write(s.call("POST", "/enrollments/app", {"os": "android", "preset": {}}))
+        out = adb("install", "-r", "-t", apk)
+        check("install the preconfigured app", "Success" in out, "" if "Success" in out else out[-300:])
+        failed = []
+        for c in json.load(open(HERE + "/../../../shared/guides/device-owner.json"))["commands"]:
+            if not owner and c["id"] == "device_owner":
+                continue
+            out = sh(c["command"].replace("{{package}}", PKG))
+            if c["required"] and re.search(r"(?i)exception|error|not allowed", out):
+                failed.append(c["id"] + ": " + out[:200])
+        check("setup commands", not failed, "; ".join(failed))
+        before = {d["id"] for d in s.items("/devices")}
+        sh(f"am start -W -n {PKG}/.agent.MainActivity")
+        wait(lambda: tap("Connect"), 60)
+        new = wait(lambda: [d["id"] for d in s.items("/devices") if d["id"] not in before], 60, 1)
+        if not check("the app reads its settings and connects over a self-signed certificate", new, "" if new else "; ".join(texts()[:3])):
+            sys.exit(1)
+        self.dev = new[0]
+        s.edit("device", self.dev, f"/devices/{self.dev}/assignment", {"loginMode": "default_child", "defaultChildId": self.kid, "childIds": [self.kid]})
+        want = "device_owner" if owner else "accessibility"
+        st = wait(lambda: (lambda d: d if d["controlTier"] == want and d["online"] else None)(self.status()), 60, 1)
+        check(f"control level {want}, live connection", st)
+        check("the server knows it is a debug build", self.status()["debugBuild"])
+
+    def status(self):
+        return self.s.call("GET", f"/devices/{self.dev}/status")
+
+    def blocking(self):
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+        check("apps open without limits", wait(lambda: not suspended()))
+        end = self.window("no_access")
+        t = time.time()
+        check("a no-access window blocks the app", wait(suspended, 30), f"{time.time() - t:.1f} s")
+        open_game()
+        check("a blocked app does not open", front() != GAME, front())
+        end()
+        t = time.time()
+        check("ending the window opens it again", wait(lambda: not suspended(), 30), f"{time.time() - t:.1f} s")
+        open_game()
+        check("an allowed app opens", wait(lambda: front() == GAME, 10), front())
+
+    def time_limit(self):
+        end = self.window("time_limited", 1)
+        open_game()
+        t = time.time()
+        check("a used-up minute blocks the app", wait(suspended, 110, 2), f"{time.time() - t:.0f} s")
+        end()
+        wait(lambda: not suspended())
+
+    def lockdowns(self):
+        held = lambda *names: all(n in sh("dumpsys device_policy") for n in names)
+        check("the default lockdowns are on", wait(lambda: held("no_factory_reset", "no_safe_boot", "no_add_user"), 30))
+        self.policy("Lockdowns", {"time.outside_windows": "unlimited", "android.block_accounts": True, "android.block_safe_boot": False})
+        have = wait(lambda: held("no_modify_accounts") and not held("no_safe_boot"), 30)
+        check("changed lockdowns reach Android", have)
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+        check("and are lifted again", wait(lambda: not held("no_modify_accounts"), 30))
+
+    def dns(self):
+        g = self.s.call("POST", "/domain-groups", {"name": "Blocked sites", "sourceUrl": "", "sourceFormat": "plain", "refreshHours": 24, "domains": [{"domain": "blocked.example"}]})
+        self.policy("DNS", {"time.outside_windows": "unlimited", "web.network_mode": "dns_filter"}, [{"kind": "domain", "domainGroupId": g["id"], "action": "deny", "limitMinutes": 0}])
+        check("the DNS filter starts without a tap", wait(lambda: "DNS filter on" in app_log(), 40, 2))
+        sh("logcat -c")
+        open_game("www.blocked.example")
+        got = wait(lambda: re.search(r"blocked\.example=(\S+)", sh("logcat -d -s TESTDNS")), 40, 2)
+        check("a blocked site gets no address", got and got[1] in ("0.0.0.0", "::", "none"), got and got[1])
+        check("and the block is in the log", "blocked www.blocked.example" in app_log())
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+        check("the filter stops again", wait(lambda: "DNS filter off" in app_log(), 40, 2))
+
+    def alive(self):
+        end = self.window("no_access")
+        wait(suspended)
+        old = pid()
+        sh(f"su 0 kill -9 {old}")
+        t = time.time()
+        check("Android restarts the app after its process is killed", wait(lambda: pid() not in ("", old), 90, 1), f"{time.time() - t:.0f} s")
+        check("blocking holds meanwhile", suspended())
+        check("it connects again", wait(lambda: self.status()["online"], 60, 1))
+        # Deep sleep with the screen off: commands wait for a check-in or a wake-up push.
+        sh("input keyevent 223; dumpsys battery unplug; dumpsys deviceidle force-idle")
+        check("still blocked in deep sleep", suspended())
+        check("still running in deep sleep", pid())
+        sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent 224; wm dismiss-keyguard")
+        check("connected after waking up", wait(lambda: self.status()["online"], 60, 1))
+        end()
+        check("news arrives after waking up", wait(lambda: not suspended(), 60, 1))
+
+    def reboot(self):
+        end = self.window("no_access")
+        wait(suspended)
+        adb("reboot")
+        time.sleep(5)
+        subprocess.run([f"{SDK}/platform-tools/adb", "wait-for-device"], timeout=600)
+        booted()
+        check("blocked right after a restart", suspended())
+        t = time.time()
+        check("the app starts by itself after a restart", wait(pid, 180, 2), f"{time.time() - t:.0f} s")
+        check("and connects", wait(lambda: self.status()["online"], 180, 2))
+        end()
+        check("and follows the rules", wait(lambda: not suspended(), 60, 1))
+
+    def server_gone(self):
+        end = self.window("no_access")
+        wait(suspended)
+        self.s.stop()
+        time.sleep(20)
+        check("blocking holds without the server", suspended())
+        self.s.start()
+        check("it reconnects when the server is back", wait(lambda: self.status()["online"], 90, 1))
+        end()
+        check("and gets the news", wait(lambda: not suspended(), 60, 1))
+
+    def live_view(self):
+        sh("input keyevent 224; wm dismiss-keyguard")
+        r = self.s.command(self.dev, "screenshot")
+        check("screenshot", r["status"] == "done", r.get("result"))
+        self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "start_live_share", "payload": {"control": True}})
+        frame = wait(lambda: (lambda x: x[1] if x[0] == 200 else None)(self.s.raw("GET", f"/devices/{self.dev}/live")), 40, 1)
+        check("live view sends pictures", frame and frame[:2] == b"\xff\xd8", f"{len(frame or b'') // 1024} KB")
+        open_game()
+        self.s.call("POST", f"/devices/{self.dev}/live/input", {"kind": "home"})
+        check("remote control reaches the device", wait(lambda: "home sent" in app_log(), 20, 1))
+        self.s.command(self.dev, "stop_live_share")
+        check("live view stops", wait(lambda: "LiveShare: stopped" in app_log(), 20, 1))
+
+    def calls(self):
+        if "android.hardware.telephony" not in sh("pm list features"):
+            return check("calls: skipped, no phone in this emulator", True)
+        g = self.s.call("POST", "/phone-groups", {"name": "Family", "numbers": [{"number": "+16505550100", "label": "Parent"}]})
+        self.policy("Calls", {"time.outside_windows": "unlimited", "calling.restrict_incoming": True, "calling.restrict_outgoing": True, "calling.unknown_calls": "both"},
+                    [{"kind": "phone", "phoneGroupId": g["id"], "action": "allow", "limitMinutes": 0}])
+        wait(lambda: "rules" in app_log())
+        time.sleep(5)
+
+        def ring(number):
+            seen = len(app_log())
+            adb("emu", "gsm", "call", number)
+            out = wait(lambda: re.search(r"(allowed|blocked) incoming call", app_log()[seen:]), 30, 1)
+            adb("emu", "gsm", "cancel", number)
+            return out and out[1]
+
+        check("a stranger's call is blocked", ring("6505550199") == "blocked")
+        check("a listed number rings", ring("+16505550100") == "allowed")
+
+        def dial(number):
+            seen = len(app_log())
+            sh(f"am start -a android.intent.action.CALL{'_EMERGENCY' if number in ('911', '112') else ''} -d tel:{number}")
+            out = wait(lambda: re.search(r"(allowed|blocked) outgoing call", app_log()[seen:]), 12, 1)
+            active = "mCallState=2" in sh("dumpsys telephony.registry")
+            sh("input keyevent 6")
+            return (out and out[1]), active
+
+        check("a stranger can't be called", dial("6505550199")[0] == "blocked")
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+
+    def logs(self):
+        self.s.command(self.dev, "start_logs")
+        page = wait(lambda: (lambda p: p if p["lines"] else None)(self.s.call("GET", f"/devices/{self.dev}/logs?epoch=0&after=0")), 30, 1)
+        check("the web app gets the kept log", page and len(page["lines"]) > 50, f"{len((page or {'lines': []})['lines'])} lines")
+        open_game()
+        more = lambda: any(GAME in x for x in self.s.call("GET", f"/devices/{self.dev}/logs?epoch={page['epoch']}&after={page['next']}")["lines"])
+        check("new lines follow live", wait(more, 30, 1))
+        check("no secrets in the log", not re.search(r"(?i)bearer |password=|\bpin[=:] ?\d", "\n".join(page["lines"])))
+
+    def files(self):
+        self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "file_mkdir", "payload": {"path": "/sdcard/e2e"}})
+        check("folder made on the device", wait(lambda: "e2e" in sh("ls /sdcard"), 30, 1))
+        r = self.s.command(self.dev, "file_list", {"path": "/sdcard"})
+        check("folder listed", "e2e" in json.dumps(r.get("result", {})))
+        self.s.command(self.dev, "file_delete", {"path": "/sdcard/e2e"})
+
+    def fallback(self):
+        """The level below Device Owner: the accessibility service sends the child home."""
+        self.enroll(owner=False)
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+        end = self.window("no_access")
+        time.sleep(6)
+        open_game()
+        check("without Device Owner: sent home from a blocked app", wait(lambda: front() != GAME, 20), front())
+        check("and told why", wait(lambda: "sent home from" in app_log(), 10))
+        end()
+        sh("settings put secure enabled_accessibility_services ''")
+        check("parents hear when accessibility is turned off", wait(lambda: self.status()["controlTier"] != "accessibility", 60, 1), self.status()["controlTier"])
+
+    def offboard(self):
+        self.window("no_access")
+        wait(suspended)
+        self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "offboard", "payload": {}})
+        check("the server forgets the device", wait(lambda: self.s.raw("GET", f"/devices/{self.dev}")[0] == 404, 60, 1))
+        check("offboarding frees every app", wait(lambda: not suspended(), 60, 1))
+        check("and gives up Device Owner", wait(lambda: PKG not in sh("dpm list-owners 2>/dev/null; dumpsys device_policy | grep -A3 'Device Owner:'"), 30, 1))
+
+
+def build_game(out):
+    """Compiles the small app that gets blocked."""
+    tools, platform = sorted(glob.glob(f"{SDK}/build-tools/*"))[-1], sorted(glob.glob(f"{SDK}/platforms/*"))[-1] + "/android.jar"
+    src, quiet = HERE + "/target", {"check": True, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    subprocess.run(["javac", "-source", "11", "-target", "11", "-cp", platform, "-d", out, src + "/src/com/example/game/Main.java"], **quiet)
+    subprocess.run([f"{tools}/d8", "--lib", platform, "--min-api", "26", "--output", out, *glob.glob(out + "/com/example/game/*.class")], **quiet)
+    subprocess.run([f"{tools}/aapt2", "link", "-I", platform, "--manifest", src + "/AndroidManifest.xml", "-o", out + "/a.apk"], **quiet)
+    subprocess.run(["zip", "-qj", out + "/a.apk", out + "/classes.dex"], **quiet)
+    subprocess.run([f"{tools}/zipalign", "-f", "4", out + "/a.apk", out + "/game.apk"], **quiet)
+    subprocess.run([f"{tools}/apksigner", "sign", "--ks", HERE + "/../app/debug.keystore", "--ks-pass", "pass:android", out + "/game.apk"], **quiet)
+    return out + "/game.apk"
+
+
+STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "alive", "server_gone", "live_view", "calls", "logs", "files", "reboot", "offboard", "fallback"]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--server", required=True)
+    p.add_argument("--apk", required=True)
+    p.add_argument("--only", help="comma-separated steps, after enroll: " + ", ".join(STEPS[1:]))
+    a = p.parse_args()
+    booted()
+    reset()
+    with tempfile.TemporaryDirectory() as d:
+        adb("install", "-r", build_game(d))
+    run = Run(a)
+    try:
+        for step in ["enroll", *a.only.split(",")] if a.only else STEPS:
+            print(f"-- {step}", flush=True)
+            try:
+                getattr(run, step)()
+            except Exception as e:  # one broken step must not hide the others
+                check(step, False, f"{type(e).__name__}: {e}")
+    finally:
+        with open("e2e-device.log", "w") as f:
+            f.write(app_log())
+        run.s.close()
+    bad = [n for n, ok in results if not ok]
+    print(f"{len(results) - len(bad)} of {len(results)} checks passed")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

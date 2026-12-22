@@ -1,0 +1,206 @@
+package io.github.cerothen.themis.agent
+
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInfo
+import io.github.cerothen.themis.domain.BundleDevice
+import io.github.cerothen.themis.domain.ChildRules
+import io.github.cerothen.themis.domain.Mode
+import io.github.cerothen.themis.domain.RulesBundle
+import io.github.cerothen.themis.domain.Segment
+import io.github.cerothen.themis.domain.Source
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import java.io.File
+import java.time.Instant
+import javax.xml.parsers.DocumentBuilderFactory
+
+/** What the app does to Android itself: apps blocked as Device Owner, calls, start after boot, its log. */
+@ConscryptMode(ConscryptMode.Mode.OFF)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = AgentApp::class)
+class EnforcementTest {
+    private val app get() = RuntimeEnvironment.getApplication() as AgentApp
+    private val dpm get() = app.getSystemService(DevicePolicyManager::class.java)
+
+    private fun rules(vararg settings: Pair<String, Any>, mode: Mode = Mode.UNLIMITED) = RulesBundle(
+        revision = 1, generatedAt = Instant.now().toString(), device = BundleDevice("dev", loginMode = "default_child", defaultChildId = "c"),
+        children = listOf(ChildRules("c", "Sam", settings = settings.associate { (k, v) -> k to if (v is Boolean) JsonPrimitive(v) else JsonPrimitive(v.toString()) },
+            segments = listOf(Segment(Instant.now().minusSeconds(3600).toString(), Instant.now().plusSeconds(3600).toString(), mode, windowRef = "s/w/1", source = Source("p", "Week", "s", "Day"))))),
+    )
+
+    private fun install(pkg: String) {
+        val pm = shadowOf(app.packageManager)
+        pm.installPackage(PackageInfo().apply { packageName = pkg; applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = pkg; name = pkg } })
+        val main = ComponentName(pkg, "$pkg.Main")
+        pm.addActivityIfNotPresent(main)
+        pm.addIntentFilterForActivity(main, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+    }
+
+    @Before
+    fun setUp() {
+        FakeKeystore.install()
+        app.store.clear()
+        install(GAME)
+        install("com.android.phone")
+        shadowOf(dpm).setDeviceOwner(app.enforcer.admin)
+    }
+
+    @After
+    fun tearDown() = DebugLog.unfollow()
+
+    private fun apply() = app.enforcer.apply(app.enforcer.policy(), GAME, screenOn = true)
+
+    private fun suspended(pkg: String) = dpm.isPackageSuspended(app.enforcer.admin, pkg)
+
+    @Test
+    fun `without time every app is blocked except the ones a child must always have`() {
+        app.store.rules = rules(mode = Mode.NO_ACCESS)
+        assertTrue(apply())
+        assertTrue(suspended(GAME))
+        assertFalse("the phone app stays for emergency calls", suspended("com.android.phone"))
+        assertFalse(suspended(app.packageName))
+
+        app.store.rules = rules()
+        assertFalse(apply())
+        assertFalse(suspended(GAME))
+    }
+
+    @Test
+    fun `an app blocked by a parent stays blocked, and lifting frees everything`() {
+        app.store.rules = rules()
+        app.store.manualSuspended = setOf(GAME, "com.android.phone")
+        assertTrue(apply())
+        assertTrue(suspended(GAME))
+        assertFalse("not even by name", suspended("com.android.phone"))
+        app.enforcer.liftAll()
+        assertFalse(suspended(GAME))
+    }
+
+    @Test
+    fun `a pause lifts blocking for its time only`() {
+        app.store.rules = rules(mode = Mode.NO_ACCESS)
+        app.store.pausedUntil = System.currentTimeMillis() + 60_000
+        assertFalse(apply())
+        app.store.pausedUntil = System.currentTimeMillis() - 1
+        assertTrue(apply())
+    }
+
+    @Test
+    fun `nothing is blocked before rules arrive`() {
+        assertNull(app.enforcer.policy())
+        assertFalse(apply())
+        assertFalse(suspended(GAME))
+    }
+
+    @Test
+    fun `call rules never stop an emergency call`() {
+        app.store.rules = rules("calling.restrict_incoming" to true, "calling.restrict_outgoing" to true, "calling.all_calls" to "both", "calling.unknown_calls" to "both")
+        for (incoming in listOf(true, false)) {
+            assertFalse(CallControl.allows(app, "6505550199", incoming))
+            assertFalse("hidden number", CallControl.allows(app, null, incoming))
+            for (n in listOf("911", "112", "999", "+911")) assertTrue("$n incoming $incoming", CallControl.allows(app, n, incoming))
+        }
+        // After one, everybody can be called and can call back for two hours.
+        app.store.lastEmergencyCallAt = System.currentTimeMillis() - 60_000
+        assertTrue(CallControl.allows(app, "6505550199", incoming = true))
+        app.store.lastEmergencyCallAt = System.currentTimeMillis() - 3 * 3_600_000L
+        assertFalse(CallControl.allows(app, "6505550199", incoming = true))
+    }
+
+    @Test
+    fun `calls are free without call rules and during a pause`() {
+        app.store.rules = rules("calling.all_calls" to "both")
+        assertTrue("nothing restricted", CallControl.allows(app, "6505550199", incoming = true))
+        app.store.rules = rules("calling.restrict_incoming" to true, "calling.all_calls" to "both")
+        app.store.pausedUntil = System.currentTimeMillis() + 60_000
+        assertTrue(CallControl.allows(app, "6505550199", incoming = true))
+    }
+
+    @Test
+    fun `the service starts after boot and after an update, once enrolled`() {
+        fun boot(action: String): Intent? { BootReceiver().onReceive(app, Intent(action)); return shadowOf(app).nextStartedService }
+        while (shadowOf(app).nextStartedService != null) Unit
+        assertNull("not set up yet", boot(Intent.ACTION_BOOT_COMPLETED))
+        app.store.serverUrl = "https://example.org"
+        app.store.deviceId = "dev"
+        assertTrue(app.store.enrolled)
+        for (a in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) assertNotNull(a, boot(a))
+        assertNull(boot(Intent.ACTION_TIME_CHANGED))
+    }
+
+    @Test
+    fun `the log keeps everything, repeats nothing and stays small`() {
+        DebugLog.clear()
+        val seen = mutableListOf<String>()
+        DebugLog.i("A", "before")
+        val kept = DebugLog.follow { seen += it }
+        assertTrue(kept.trimEnd().endsWith(" I A: before"))
+        repeat(3) { DebugLog.change("B") { "same" } }
+        DebugLog.w("C", "failed", IllegalStateException("why"))
+        assertEquals(2, seen.size)
+        assertTrue(seen[1].contains("IllegalStateException: why"))
+        DebugLog.unfollow()
+        repeat(12_000) { DebugLog.d("D") { "$it ".repeat(20) } }
+        val text = DebugLog.read()
+        assertTrue("${text.length}", text.length in 300_000..1024 * 1024 + 1000)
+        assertTrue("cut at a line", Regex("""^\d{4}-\d\d-\d\dT""").containsMatchIn(text))
+        assertTrue("the newest stay", text.contains("11999 11999"))
+        assertEquals(2, seen.size)
+    }
+
+    @Test
+    fun `the state snapshot answers every question without failing`() {
+        app.store.rules = rules()
+        DebugLog.clear()
+        DebugLog.state(app)
+        val text = DebugLog.read()
+        for (line in listOf("device", "control", "battery", "background", "notices", "permissions refused", "network", "VPN wanted", "rules", "phone", "not available")) assertTrue(line, " D State: $line:" in text)
+        assertFalse(text, "State: rules: ?" in text)
+    }
+
+    @Test
+    fun `the log stream needs a debug build`() =
+        assertEquals(BuildConfig.DEBUG, LogStream(app, app.client, CoroutineScope(Dispatchers.Unconfined)).run { start().also { stop() } })
+
+    @Test
+    fun `every text exists in every language with the same blanks`() {
+        fun texts(dir: String): Map<String, String> {
+            val out = sortedMapOf<String, String>()
+            for (f in File("src/main/res/$dir").listFiles { f -> f.name.startsWith("strings") }!!) {
+                val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(f).documentElement
+                for (tag in listOf("string", "plurals")) root.getElementsByTagName(tag).let { l ->
+                    for (i in 0 until l.length) l.item(i).let { n -> if (n.attributes.getNamedItem("translatable")?.nodeValue != "false") out[n.attributes.getNamedItem("name").nodeValue] = n.textContent }
+                }
+            }
+            return out
+        }
+        fun blanks(s: String) = Regex("""%(\d+\$)?[sd]""").findAll(s).map { it.value }.toSortedSet().toList()
+        val en = texts("values")
+        assertTrue(en.size > 100)
+        for (l in listOf("de", "fr", "it")) {
+            val other = texts("values-$l")
+            assertEquals(l, en.keys, other.keys)
+            for ((k, v) in en) assertEquals("$l $k", blanks(v), blanks(other.getValue(k)))
+        }
+    }
+
+    private companion object { const val GAME = "com.example.game" }
+}

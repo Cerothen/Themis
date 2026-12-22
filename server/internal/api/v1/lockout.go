@@ -2,7 +2,6 @@ package v1
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"github.com/Cerothen/themis/server/internal/notify"
@@ -55,26 +54,17 @@ func (d *Deps) WarnLockout(ctx context.Context) error {
 		if old, ok := sent[v.ID]; ok && old == step {
 			continue
 		}
-		m := notify.Message{Event: "device.lockout_expiring", DeviceID: v.ID, URL: "/devices", Title: v.Name + " has not been in contact",
-			Body: "Its anti-lockout expiry is in " + plural(left, "day") + ". Connect it to the server's network to reset the countdown."}
+		m := notify.Message{Event: "device.lockout_expiring", DeviceID: v.ID, URL: "/devices", Args: notify.Args{"device": v.Name, "left": notify.Count{N: left, Unit: "days"}}}
 		if step == 1 {
 			m.Urgency = "high"
 		}
 		if step == 0 {
-			m.Event, m.Title = "device.lockout_released", v.Name+" reached its anti-lockout expiry"
-			m.Body = "It has lifted its restrictions until it reaches the server again."
+			m.Event = "device.lockout_released"
 			if s.Lockout.WipeOnExpiry {
-				m.Body = "It is locked and offers to reconnect or be erased."
+				m.Text = "device.lockout_locked"
 			}
 		}
 		d.Tell(m)
 	}
 	return PutSetting(ctx, d.DB, "lockout.warned", "", next, d.Now())
-}
-
-func plural(n int, unit string) string {
-	if n != 1 {
-		unit += "s"
-	}
-	return strconv.Itoa(n) + " " + unit
 }

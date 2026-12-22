@@ -1,7 +1,6 @@
 package io.github.cerothen.themis.agent
 
 import android.content.Context
-import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -25,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap
 class Commands(private val ctx: Context, private val scope: CoroutineScope, private val host: Host) {
     interface Host {
         val live: LiveShare
+        val logs: LogStream
         val notices: Notices
         val location: LocationReporter
         /** Check in again now. */
@@ -49,6 +49,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
         done.keys.retainAll(waiting.mapTo(mutableSetOf()) { it.id })
         for (cmd in waiting) {
             if (!running.add(cmd.id)) continue
+            DebugLog.i(TAG, "running ${cmd.kind} (${cmd.id})")
             scope.launch {
                 try { handle(cmd) } finally { running -= cmd.id }
             }
@@ -62,12 +63,13 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "${cmd.kind} failed", e)
+            DebugLog.w(TAG, "${cmd.kind} failed", e)
             Result(false, buildJsonObject { put("error", e.message ?: e.javaClass.simpleName) })
         }
+        if (r.ok) DebugLog.i(TAG, "${cmd.kind} done${(r.body["message"] as? JsonPrimitive)?.contentOrNull?.let { ": $it" } ?: ""}")
         done[cmd.id] = r
         host.poke()
-        runCatching { app.client.commandResult(cmd.id, r.ok, r.body) }.onFailure { Log.w(TAG, "result of ${cmd.kind} not sent yet", it) }
+        runCatching { app.client.commandResult(cmd.id, r.ok, r.body) }.onFailure { DebugLog.w(TAG, "result of ${cmd.kind} not sent yet", it) }
     }
 
     private fun message(text: String?) = buildJsonObject { text?.let { put("message", it) } }
@@ -124,6 +126,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
                 if (flag("control") && !control) return message("View only: control needs the accessibility service on")
             }
             "stop_live_share" -> host.live.stop()
+            "start_logs" -> if (!host.logs.start()) throw IllegalStateException("Only debug builds keep a log")
             "screenshot" -> {
                 val jpeg = try {
                     app.enforcer.device.capturing { ScreenCapture.frame(ctx) }
@@ -183,9 +186,10 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
         try {
             app.client.commandResult(cmd.id, true, message(how))
         } catch (e: Exception) {
-            Log.w(TAG, "could not confirm ${cmd.kind}; it is tried again at the next check-in", e)
+            DebugLog.w(TAG, "could not confirm ${cmd.kind}; it is tried again at the next check-in", e)
             return
         }
+        DebugLog.w(TAG, how)
         withContext(Dispatchers.IO) { if (wipe) Offboarding.wipe(ctx) else Offboarding.offboard(ctx) }
     }
 

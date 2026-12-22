@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.util.Log
 import androidx.core.app.NotificationCompat
 
 /**
@@ -48,7 +47,7 @@ object AppRemover {
                 .build()
             ctx.getSystemService(NotificationManager::class.java).notify(label.hashCode(), n)
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
-            Log.w(TAG, "uninstall of $label failed: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+            DebugLog.w(TAG, "uninstall of $label failed: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
         } else {
             AgentService.poke(ctx) // report the new app list soon
         }

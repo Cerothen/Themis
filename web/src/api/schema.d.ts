@@ -329,6 +329,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send log lines (debug builds only); stop when keepSending is false */
+        post: operations["device-logs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/now": {
         parameters: {
             query?: never;
@@ -1322,6 +1339,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/{id}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The agent's own log, from devices on a debug build. Send the start_logs command first; fetching keeps the device sending, and it stops 30 s after the last fetch */
+        get: operations["get-device-logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{id}/pin": {
         parameters: {
             query?: never;
@@ -2155,24 +2189,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notify/push/subscription": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Send this browser push notifications */
-        post: operations["add-push-subscription"];
-        /** Stop push notifications to a browser */
-        delete: operations["remove-push-subscription"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3311,6 +3327,8 @@ export interface components {
             capabilities?: components["schemas"]["ReportedCapability"][] | null;
             /** @enum {string} */
             controlTier: "notify" | "usage_access" | "accessibility" | "device_admin" | "device_owner";
+            /** @description The app is a debug build */
+            debug?: boolean;
             /** @description Oldest server this agent supports */
             minServer?: string;
             osVersion?: string;
@@ -3610,6 +3628,17 @@ export interface components {
             readonly $schema?: string;
             entries: components["schemas"]["LedgerEntry"][] | null;
         };
+        "Device-logsRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-logsRequest.json
+             */
+            readonly $schema?: string;
+            lines: string[] | null;
+            /** @description These are the first lines of the whole log */
+            restart?: boolean;
+        };
         DeviceLive: {
             /** Format: int64 */
             battery?: number;
@@ -3639,6 +3668,8 @@ export interface components {
              */
             connection: "online" | "asleep" | "offline";
             controlTier: string;
+            /** @description The app is a debug build, which keeps a log (GET /devices/{id}/logs) */
+            debugBuild: boolean;
             /** Format: date-time */
             enrolledAt: string;
             id: string;
@@ -3803,6 +3834,32 @@ export interface components {
             size: number;
             /** Format: date-time */
             takenAt: string;
+        };
+        DevlogPage: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/DevlogPage.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date-time
+             * @description When the last lines arrived
+             */
+            at?: string;
+            /**
+             * Format: int64
+             * @description Changes when the device sends its log from the start again; drop the lines you hold then
+             */
+            epoch: number;
+            lines: string[] | null;
+            /**
+             * Format: int64
+             * @description Pass as after to get only newer lines
+             */
+            next: number;
+            /** @description The device is sending right now */
+            receiving: boolean;
         };
         DomainCount: {
             /** Format: int64 */
@@ -4583,6 +4640,15 @@ export interface components {
             /** @description Identity provider sign-out page to open next */
             redirect?: string;
         };
+        LogsResult: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/LogsResult.json
+             */
+            readonly $schema?: string;
+            keepSending: boolean;
+        };
         MapConfig: {
             /**
              * Format: uri
@@ -4680,6 +4746,11 @@ export interface components {
             /** @description Shared by the household (needs notify.global); set on create only */
             global?: boolean;
             id: string;
+            /**
+             * @description Language of the messages; empty follows the owner's own setting
+             * @enum {string}
+             */
+            language?: "" | "en" | "fr" | "de" | "it";
             lastError?: string;
             lastOkAt?: string;
             /** @enum {string} */
@@ -4705,6 +4776,11 @@ export interface components {
             events: string[] | null;
             /** @description Shared by the household (needs notify.global); set on create only */
             global?: boolean;
+            /**
+             * @description Language of the messages; empty follows the owner's own setting
+             * @enum {string}
+             */
+            language?: "" | "en" | "fr" | "de" | "it";
             /** @enum {string} */
             minUrgency: "low" | "normal" | "high";
             name: string;
@@ -5229,17 +5305,6 @@ export interface components {
             readonly $schema?: string;
             publicKey: string;
         };
-        PushSubscription: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/api/schemas/PushSubscription.json
-             */
-            readonly $schema?: string;
-            /** Format: uri */
-            endpoint: string;
-            keys: components["schemas"]["SubscriptionKeysStruct"];
-        };
         PwInBody: {
             /**
              * Format: uri
@@ -5506,10 +5571,6 @@ export interface components {
             readonly updatedAt?: string;
             readonly updatedBy?: string;
             readonly usedBy?: components["schemas"]["UsedBy"];
-        };
-        SubscriptionKeysStruct: {
-            auth: string;
-            p256dh: string;
         };
         TempWindow: {
             /**
@@ -6493,6 +6554,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-logsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogsResult"];
+                };
             };
             /** @description Error */
             default: {
@@ -9096,6 +9190,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocationHistory"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-device-logs": {
+        parameters: {
+            query?: {
+                epoch?: number;
+                after?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevlogPage"];
                 };
             };
             /** @description Error */
@@ -11908,66 +12036,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PushKey"];
                 };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["V2ErrorModel"];
-                };
-            };
-        };
-    };
-    "add-push-subscription": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PushSubscription"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["V2ErrorModel"];
-                };
-            };
-        };
-    };
-    "remove-push-subscription": {
-        parameters: {
-            query: {
-                endpoint: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Error */
             default: {

@@ -167,7 +167,7 @@ settings:
     tab: calling
     section: Restrictions
     name: Restrict incoming calls
-    help: Emergency numbers are never blocked.
+    help: Choose under Rules whose calls are blocked. Emergency numbers are never blocked.
     type: bool
     os: [android]
     default: false
@@ -177,7 +177,7 @@ settings:
     tab: calling
     section: Restrictions
     name: Restrict outgoing calls
-    help: Emergency numbers are never blocked.
+    help: Choose under Rules whose calls are blocked. Emergency numbers are never blocked.
     type: bool
     os: [android]
     default: false

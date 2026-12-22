@@ -38,13 +38,21 @@ function useAnswer(id: string, command: string | null) {
   });
 }
 
+/** What the device last reported; nothing while it is still being added. */
+export const useDeviceStatus = (id?: string | null) => useQuery({
+  queryKey: ['device-status', id],
+  enabled: !!id,
+  queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/status', { params: { path: { id: id! } } })),
+  refetchInterval: 30_000,
+});
+
 /** Everything the device reports about itself. */
 export function DeviceStatusPanel({ id }: { id: string }) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const word = useRegistryText();
   const caps = useCapabilities();
-  const q = useQuery({ queryKey: ['device-status', id], queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/status', { params: { path: { id } } })), refetchInterval: 30_000 });
+  const q = useDeviceStatus(id);
   const s = q.data;
   if (!s) return <Loader size="sm" />;
   const names = new Map((caps.data?.features ?? []).map((f) => [f.id, f.name]));

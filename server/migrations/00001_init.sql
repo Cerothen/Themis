@@ -115,14 +115,6 @@ CREATE TABLE login_attempt (
     updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
-CREATE TABLE push_subscription (
-    endpoint   TEXT PRIMARY KEY CHECK (endpoint LIKE 'https://%'),
-    user_id    TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
-    p256dh     TEXT NOT NULL,
-    auth       TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-
 -- ============================================================ primaries
 CREATE TABLE child (
     id                  TEXT PRIMARY KEY,
@@ -173,6 +165,7 @@ CREATE TABLE device (
     os_version       TEXT NOT NULL DEFAULT '',
     sdk              INTEGER NOT NULL DEFAULT 0,
     agent_version    TEXT NOT NULL DEFAULT '',
+    debug_build      INTEGER NOT NULL DEFAULT 0 CHECK (debug_build IN (0, 1)),
     control_tier     TEXT NOT NULL DEFAULT 'notify',
     public_key       BLOB NOT NULL,
     timezone         TEXT NOT NULL DEFAULT '',
@@ -888,6 +881,7 @@ CREATE TABLE notify_target (
     enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
     quiet_start   TEXT NOT NULL DEFAULT '' CHECK (quiet_start = '' OR quiet_start GLOB '[0-2][0-9]:[0-5][0-9]'),
     quiet_end     TEXT NOT NULL DEFAULT '' CHECK (quiet_end = '' OR quiet_end GLOB '[0-2][0-9]:[0-5][0-9]'),
+    language      TEXT NOT NULL DEFAULT '' CHECK (language IN ('', 'en', 'fr', 'de', 'it')),
     min_urgency   TEXT NOT NULL DEFAULT 'low' CHECK (min_urgency IN ('low', 'normal', 'high')),
     last_ok_at    TEXT,
     last_error    TEXT NOT NULL DEFAULT ''

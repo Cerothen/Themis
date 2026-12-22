@@ -7,11 +7,16 @@
 # Fields: id, name, library (notify subpackage), fields[{id,name,secret?,optional?,kind?}].
 # Left out on purpose: WhatsApp (broken upstream), LINE Notify (shut down),
 # Twitter/X and Reddit (gated APIs), Viber and WeChat (commercial accounts),
-# FCM and webpush (internal transports), DingTalk and Lark.
+# FCM (internal transport), DingTalk and Lark. `browser` is Web Push, sent by the server itself;
+# the web app fills its fields in from the browser it runs in. Message texts are in texts.yaml.
 
 schemaVersion: 1
 
 services:
+  - id: browser
+    name: Browser
+    library: webpush
+    fields: [{id: browser, name: Browser, optional: true}, {id: endpoint, name: Push address}, {id: p256dh, name: Public key, secret: true}, {id: auth, name: Shared secret, secret: true}]
   - id: smtp
     name: Email (SMTP)
     library: mail

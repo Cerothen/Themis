@@ -9,7 +9,6 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
-import android.util.Log
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
@@ -33,7 +32,7 @@ object NetworkControl {
     private var tunnelText: String? = null
     private val tunnel = object : Tunnel {
         override fun getName() = "managed"
-        override fun onStateChange(newState: Tunnel.State) { Log.i(TAG, "tunnel $newState") }
+        override fun onStateChange(newState: Tunnel.State) { DebugLog.i(TAG, "tunnel $newState") }
     }
 
     enum class Mode { NONE, DNS, WIREGUARD }
@@ -76,6 +75,8 @@ object NetworkControl {
     fun stop(ctx: Context) = apply(ctx, Mode.NONE, false, "")
 
     private fun apply(ctx: Context, mode: Mode, lockdown: Boolean, wireguard: String) {
+        val consent = needsConsent(ctx)
+        DebugLog.i(TAG, "VPN wanted: $mode, lockdown: $lockdown, needs a tap to allow: $consent")
         GoBackend.setAlwaysOnCallback { Thread { reapply(ctx.applicationContext) }.start() }
         devicePolicy(ctx, mode, lockdown)
         if (mode != Mode.WIREGUARD) tunnelDown(ctx)
@@ -97,7 +98,7 @@ object NetworkControl {
             b.setState(tunnel, Tunnel.State.UP, cfg)
             tunnelText = text
         } catch (e: Exception) {
-            Log.w(TAG, "WireGuard tunnel failed", e)
+            DebugLog.w(TAG, "WireGuard tunnel failed", e)
             tunnelText = null
         }
     }
@@ -105,7 +106,7 @@ object NetworkControl {
     private fun tunnelDown(ctx: Context) {
         if (tunnelText == null) return
         runCatching { (backend ?: GoBackend(ctx.applicationContext)).setState(tunnel, Tunnel.State.DOWN, null) }
-            .onFailure { Log.w(TAG, "stopping the tunnel", it) }
+            .onFailure { DebugLog.w(TAG, "stopping the tunnel", it) }
         tunnelText = null
     }
 
@@ -126,10 +127,11 @@ object NetworkControl {
                     dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
                 }
             }
+            DebugLog.d(TAG) { "always-on VPN: ${dpm.getAlwaysOnVpnPackage(admin)}" }
             for (browser in CHROMIUM) {
                 dpm.setApplicationRestrictions(admin, browser, if (dns) Bundle().apply { putString("DnsOverHttpsMode", "off") } else Bundle())
             }
-        }.onFailure { Log.w(TAG, "network policy", it) }
+        }.onFailure { DebugLog.w(TAG, "network policy", it) }
     }
 
     /** For Android's VPN consent screen. */

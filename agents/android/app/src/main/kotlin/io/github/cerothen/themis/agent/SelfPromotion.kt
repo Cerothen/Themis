@@ -30,6 +30,7 @@ object SelfPromotion {
     const val PAIRING_SERVICE = "_adb-tls-pairing._tcp"
     const val CONNECT_SERVICE = "_adb-tls-connect._tcp"
     private const val NOTIFY_ID = 10
+    private const val TAG = "SelfPromotion"
 
     /** What the setup screen shows. */
     data class State(val host: String? = null, val pairingPort: Int? = null, val connectPort: Int? = null, val step: String = "")
@@ -65,10 +66,11 @@ object SelfPromotion {
                 override fun onServiceFound(info: NsdServiceInfo) {
                     @Suppress("DEPRECATION")
                     nsd.resolveService(info, object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(i: NsdServiceInfo, code: Int) {}
+                        override fun onResolveFailed(i: NsdServiceInfo, code: Int) = DebugLog.w(TAG, "could not resolve $type: $code")
                         override fun onServiceResolved(i: NsdServiceInfo) {
                             // Other devices on the Wi-Fi advertise too; keep only this device's own daemon.
-                            if (i.host?.hostAddress !in localAddresses()) return
+                            if (i.host?.hostAddress !in localAddresses()) return DebugLog.d(TAG) { "ignored another device's $type" }
+                            DebugLog.i(TAG, "found $type on port ${i.port}")
                             _state.value = if (type == PAIRING_SERVICE) {
                                 showPairingPrompt(ctx)
                                 _state.value.copy(host = i.host.hostAddress, pairingPort = i.port, step = ctx.getString(R.string.adb_type_code))
@@ -79,9 +81,9 @@ object SelfPromotion {
                     })
                 }
                 override fun onServiceLost(info: NsdServiceInfo) {}
-                override fun onDiscoveryStarted(t: String) {}
+                override fun onDiscoveryStarted(t: String) = DebugLog.i(TAG, "looking for $t")
                 override fun onDiscoveryStopped(t: String) {}
-                override fun onStartDiscoveryFailed(t: String, code: Int) {}
+                override fun onStartDiscoveryFailed(t: String, code: Int) = DebugLog.w(TAG, "looking for $t failed: $code")
                 override fun onStopDiscoveryFailed(t: String, code: Int) {}
             }
             nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, l)
@@ -131,10 +133,11 @@ object SelfPromotion {
         fun step(text: String) { _state.value = _state.value.copy(step = text) }
         try {
             LocalAdb(ctx).use { adb ->
-                if (!adb.pair(host, pairingPort, code)) { step(ctx.getString(R.string.adb_pair_failed)); return }
+                if (!adb.pair(host, pairingPort, code)) { DebugLog.w(TAG, "pairing refused"); step(ctx.getString(R.string.adb_pair_failed)); return }
                 step(ctx.getString(R.string.connecting))
                 val port = _state.value.connectPort
                 val connected = if (port != null) adb.connect(host, port) else adb.connectTls(ctx, 15_000)
+                DebugLog.i(TAG, "connected: $connected (port ${port ?: "searched for"})")
                 if (!connected) { step(ctx.getString(R.string.adb_no_connect)); return }
                 val failures = mutableListOf<String>()
                 val skipped = mutableListOf<String>()
@@ -144,6 +147,7 @@ object SelfPromotion {
                 for (cmd in commands(ctx).filter { !(owner && it.command.startsWith("dpm set-device-owner")) }) {
                     step("${cmd.label}…")
                     val out = runCatching { adb.shell(cmd.command) }.getOrElse { it.message ?: "error" }
+                    DebugLog.i(TAG, "${cmd.command}\n  -> ${out.ifEmpty { "(no output)" }}")
                     // Optional steps may be refused by some brands, Android versions or devices without a SIM.
                     if (failed.containsMatchIn(out)) { if (cmd.required) failures += "${cmd.command}\n$out" else skipped += cmd.label }
                 }
@@ -162,6 +166,7 @@ object SelfPromotion {
                 AgentService.poke(ctx)
             }
         } catch (e: Exception) {
+            DebugLog.w(TAG, "setup failed", e)
             step(ctx.getString(R.string.setup_failed, e.message ?: e.javaClass.simpleName))
         } finally {
             stop(ctx)

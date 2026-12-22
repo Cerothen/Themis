@@ -14,7 +14,7 @@ Self-hosted parental controls for Android tablets and phones. Windows, macOS and
 - **Reports:** screen time, web pages, domains per app, calls, learning, places.
 - **Phones:** who can call and be called. Emergency numbers always work, with an urgent alert to parents.
 - **For the family:** permission groups decide which adult sees and does what; children can see what is collected about them. English, French, German and Italian.
-- **Self-hosted:** one Go binary with SQLite; built-in accounts, OIDC or forward auth; encrypted backups; notifications by browser push or 23 services. No cloud service is required.
+- **Self-hosted:** one Go binary with SQLite; built-in accounts, OIDC or forward auth; encrypted backups; notifications in the browser or by 23 services. No cloud service is required.
 
 ## Get started
 
@@ -37,7 +37,7 @@ Downloads: [GitHub releases](https://github.com/Cerothen/themis/releases) (serve
 | `deploy/` | Packaging: .deb, systemd, Docker, install script |
 | `docs/` | [User guide](docs/README.md) and the [design spec](docs/spec/README.md) |
 
-`make web server` builds the server with the web app inside (`dist/themis`), `make test` runs the server and web checks, and `make test-agent` runs the Android app's tests (needs the Android SDK). See [CLAUDE.md](CLAUDE.md) for contributor rules: development happens on `dev`, and `main` gets releases.
+`make web server` builds the server with the web app inside (`dist/themis`), `make test` runs the server and web checks, `make test-browser` drives the web app in a browser, `make test-agent` runs the Android app's tests (needs the Android SDK), and `make test-emulator` runs the app on an emulator. See [CLAUDE.md](CLAUDE.md) for contributor rules: development happens on `dev`, and `main` gets releases.
 
 ## License
 

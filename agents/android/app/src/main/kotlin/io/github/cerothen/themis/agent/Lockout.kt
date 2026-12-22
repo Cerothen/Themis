@@ -1,7 +1,6 @@
 package io.github.cerothen.themis.agent
 
 import android.os.SystemClock
-import android.util.Log
 import org.apache.commons.net.ntp.NTPUDPClient
 import java.net.InetAddress
 import java.time.Duration
@@ -40,7 +39,9 @@ object Lockout {
             lastNtp = elapsed
             network = store.rules?.device?.lockout?.ntpServer?.takeIf { it.isNotBlank() }?.let(::networkTime)
         }
+        val before = state(store)
         store.clock = store.clock.tick(System.currentTimeMillis(), elapsed, network)
+        if (state(store) != before) DebugLog.w(TAG, "anti-lockout: $before to ${state(store)}")
     }
 
     private fun networkTime(host: String): Long? = runCatching {
@@ -51,5 +52,5 @@ object Lockout {
                 info.message.transmitTimeStamp.time
             } finally { close() }
         }
-    }.onFailure { Log.i(TAG, "no network time: ${it.message}") }.getOrNull()
+    }.onFailure { DebugLog.i(TAG, "no network time: ${it.message}") }.getOrNull()
 }

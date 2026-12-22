@@ -150,7 +150,7 @@ func registerPlaces(api huma.API, d *Deps) {
 			if err := auth.Require(p, "reports.view"); err != nil {
 				return nil, crud.Err(err)
 			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			to := d.Now()

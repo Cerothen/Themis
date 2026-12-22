@@ -1,6 +1,6 @@
 # Alpha notes
 
-This alpha is tested by machine: the rules engine on both sides against the same fixtures, the app against a real server in a simulated Android, and the web app in a browser. Much of it has **not yet been tried on real devices**. Expect rough edges and report them in GitHub issues.
+This alpha is tested by machine: the rules engine on both sides against the same fixtures, the app against a real server in a simulated Android, the web app in a browser, and the app on an emulated Android 11 device. Much of it has **not yet been tried on real devices**. Expect rough edges and report them in GitHub issues.
 
 ## Start fresh
 
@@ -8,11 +8,14 @@ This version has a new database and a new way for devices to prove who they are.
 
 ## Not yet tested on a real device
 
-- Enrolment, reconnecting and certificate renewal on real keystores.
-- Blocking, schedules and the lockdowns on different makes of device.
-- Calls: log, blocking, emergency-call handling.
-- Live view and remote control; files; USB setup.
-- DNS filter and WireGuard on one device; SafeSearch; domains per app.
+An emulated plain Android passes setup with the guide's commands, blocking, time limits, lockdowns, the DNS filter, call rules, live view, remote control, files, sleep, restart and removal. What it can't show:
+
+- Staying alive on different makes of device. Many makers stop apps in the background in their own way.
+- USB setup from the browser with a cable, and the app promoting itself over wireless debugging.
+- Calls with a real SIM, and a real emergency call. Check the call rules with an ordinary number; never test with an emergency number.
+- The picture of live view on a real screen, and protected apps in it.
+- Reconnecting and certificate renewal on real keystores.
+- WireGuard; SafeSearch; domains per app.
 - Places and location history; text to speech; reading browser address bars.
 - Most notification services, and wake-ups through UnifiedPush and Firebase.
 
@@ -24,7 +27,7 @@ This version has a new database and a new way for devices to prove who they are.
 - Files need "All files access". Other apps' private folders stay hidden on Android 11 and later.
 - There is no remote install from the Play Store. Children ask for an app and a parent allows it.
 - Exported policies hold no Wi-Fi passwords. After an import, type them again.
-- Debug builds of the app accept the development PIN `123456`; release builds never do. Use release builds for real use.
+- Debug builds of the app accept the development PIN `123456`; release builds never do. They also keep a detailed log, shown in the device window's **Logs** tab. Use release builds for real use.
 
 ## Upgrading
 

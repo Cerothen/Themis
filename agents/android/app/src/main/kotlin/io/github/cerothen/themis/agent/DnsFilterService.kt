@@ -6,7 +6,6 @@ import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.util.Log
 import io.github.cerothen.themis.domain.DnsMessage
 import io.github.cerothen.themis.domain.DnsPacket
 import io.github.cerothen.themis.domain.ChildRules
@@ -45,11 +44,13 @@ class DnsFilterService : VpnService() {
             if (tun == null) stopSelf()
             return START_NOT_STICKY
         }
-        if (tun == null) runCatching { open() }.onFailure { Log.w(TAG, "could not start the DNS filter", it) }
+        DebugLog.d(TAG) { "start (${intent?.action ?: "always-on"}), open already: ${tun != null}" }
+        if (tun == null) runCatching { open() }.onFailure { DebugLog.w(TAG, "could not start the DNS filter", it) }
         return START_STICKY
     }
 
     override fun onRevoke() {
+        DebugLog.w(TAG, "the VPN was taken away by Android or another VPN app")
         close()
         super.onRevoke()
     }
@@ -62,7 +63,7 @@ class DnsFilterService : VpnService() {
 
     private fun open() {
         val b = Builder()
-            .setSession("DNS filter")
+            .setSession(getString(R.string.vpn_session))
             .addAddress(CLIENT_V4, 32)
             .addRoute(FILTER_V4, 32)
             .addDnsServer(FILTER_V4)
@@ -70,13 +71,15 @@ class DnsFilterService : VpnService() {
         runCatching { b.addAddress(CLIENT_V6, 128).addRoute(FILTER_V6, 128).addDnsServer(FILTER_V6) }
         b.addDisallowedApplication(packageName)
         if (Build.VERSION.SDK_INT >= 29) b.setMetered(false)
-        val fd = b.establish() ?: run { Log.w(TAG, "VPN not prepared"); return }
+        val fd = b.establish() ?: run { DebugLog.w(TAG, "VPN not prepared"); return }
         tun = fd
         running = true
+        DebugLog.i(TAG, "DNS filter on")
         reader = Thread({ loop(fd) }, "dns-filter").also { it.start() }
     }
 
     private fun close() {
+        if (tun != null) DebugLog.i(TAG, "DNS filter off")
         running = false
         reader?.interrupt()
         reader = null
@@ -106,6 +109,7 @@ class DnsFilterService : VpnService() {
         val rules = app.enforcer.rulesNow()?.takeUnless { app.enforcer.pausedNow() }
         val name = q.name.lowercase().trimEnd('.')
         val blocked = rules != null && filter(rules).blocks(name)
+        if (blocked) DebugLog.d(TAG) { "blocked $name (${owner ?: "unknown app"})" }
         app.dnsLog.record(LocalDate.now().toString(), app.enforcer.childId(), name, blocked, owner)
         if (blocked) return DnsMessage.blockedReply(query, q)
         val safe = rules?.let { SafeSearch.target(name, it.flag("web.safe_search"), it.text("web.youtube", "off")) } ?: return forward(query)
@@ -158,7 +162,7 @@ class DnsFilterService : VpnService() {
                     return buf.copyOf(p.length)
                 }
             } catch (e: Exception) {
-                Log.d(TAG, "DNS via $server failed: ${e.message}")
+                DebugLog.d(TAG) { "DNS via $server failed: ${e.message}" }
             }
         }
         return null

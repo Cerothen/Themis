@@ -130,7 +130,10 @@
     "too_many_attempts": "Too many attempts. Try again later.",
     "unauthenticated": "Sign in to continue.",
     "unavailable": "The server is not available.",
-    "unknown": "Something went wrong."
+    "unknown": "Something went wrong.",
+    "browser_exists": "This browser already gets notifications.",
+    "browser_gone": "This browser no longer accepts notifications. Turn them on there again.",
+    "not_debug_build": "Only devices with a debug build keep a log."
   },
   "f": {
     "accessibility": "Accessibility",
@@ -500,7 +503,7 @@
     "deleteTitle": "Delete this target?",
     "someFailing": "Some targets failed on their last message.",
     "thisBrowser": "This browser",
-    "pushHere": "Show notifications on this device",
+    "pushHere": "Notify this browser",
     "pushUnsupported": "This browser can't receive notifications.",
     "pushFailed": "Notifications could not be changed. Check the browser's permission.",
     "event": {
@@ -519,7 +522,12 @@
       "device_server_untrusted": "Device could not verify the server",
       "device_lockout_expiring": "Device close to lock-out expiry",
       "device_lockout_released": "Device released after expiry"
-    }
+    },
+    "useThisBrowser": "Use this browser",
+    "browserGone": "This browser no longer accepts notifications. Turn them on there again.",
+    "browserBad": "The browser gave no usable push address.",
+    "languageMine": "My own language",
+    "languageDefault": "English (default)"
   },
   "ops": {
     "upload": "Upload",
@@ -703,7 +711,8 @@
       "screen": "Screen",
       "apps": "Apps",
       "files": "Files",
-      "network": "Network"
+      "network": "Network",
+      "logs": "Logs"
     },
     "sent": "Sent to the device",
     "queued": "Waiting until the device connects",
@@ -780,7 +789,27 @@
     "wireguardHint": "Paste this device's tunnel configuration. A policy turns the tunnel on.",
     "wireguardSet": "Configuration saved {{when}}. It is never shown again.",
     "wireguardConfig": "Configuration",
-    "wireguardRemove": "Remove"
+    "wireguardRemove": "Remove",
+    "logs": {
+      "live": "Live",
+      "waiting": "Waiting for the device",
+      "ask": "Ask again",
+      "lines_one": "{{count}} line",
+      "lines_other": "{{count}} lines",
+      "copyAll": "Copy all",
+      "copied_one": "{{count}} line copied",
+      "copied_other": "{{count}} lines copied",
+      "copyFailed": "The browser refused to copy. Download the log instead.",
+      "download": "Download",
+      "find": "Find in the log",
+      "level": "Level",
+      "level_D": "Everything",
+      "level_I": "No details",
+      "level_W": "Warnings and errors",
+      "level_E": "Errors only",
+      "newest": "Jump to the newest line",
+      "hint": "Times are in UTC. The log can hold web and app names, but no PINs or passwords. The device stops sending when you leave this tab."
+    }
   },
   "kid": {
     "picture": "Upload a picture",

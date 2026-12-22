@@ -518,7 +518,7 @@ class EarningActivity : ComponentActivity() {
                     }
                     override fun haptic(style: String) = gameHaptic(style)
                     override fun error(message: String, fatal: Boolean) {
-                        android.util.Log.w("CustomGame", "${round.pkg.gameId}: $message")
+                        DebugLog.w("CustomGame", "${round.pkg.gameId}: $message")
                         if (fatal && !round.done) round.pane.failed = message
                     }
                 })

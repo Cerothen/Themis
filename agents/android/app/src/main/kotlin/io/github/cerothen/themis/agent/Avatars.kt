@@ -2,7 +2,6 @@ package io.github.cerothen.themis.agent
 
 import android.content.Context
 import android.graphics.BitmapFactory
-import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.cerothen.themis.domain.ChildRules
@@ -25,7 +24,7 @@ object Avatars {
             if (f.exists()) continue
             runCatching { client.avatar(c.id) }
                 .onSuccess { b -> if (b != null) File(f.path + ".tmp").apply { writeBytes(b) }.renameTo(f) }
-                .onFailure { Log.w("Avatars", "could not fetch ${c.id}", it) }
+                .onFailure { DebugLog.w("Avatars", "could not fetch ${c.id}", it) }
         }
     }
 

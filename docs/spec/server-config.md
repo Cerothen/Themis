@@ -10,7 +10,7 @@ dataDir: /var/lib/themis        # required; everything Themis stores goes here
 listen:
   address: ":8080"
   # "proxy": plain HTTP behind the user's reverse proxy (default)
-  # "self-signed": serve HTTPS with a certificate generated in dataDir/tls
+  # "self-signed": serve HTTPS with a certificate generated in dataDir/tls (made anew at a start with less than a year left; devices trust its authority)
   # "files": serve HTTPS with the cert/key below
   tls: proxy
   certFile: ""

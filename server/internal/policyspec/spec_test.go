@@ -9,11 +9,12 @@ import (
 )
 
 var copies = map[string]string{
-	"settings.yaml":    "../../../shared/policy/settings.yaml",
-	"hardware.yaml":    "../../../shared/hardware/features.yaml",
-	"permissions.yaml": "../../../shared/permissions.yaml",
-	"notify.yaml":      "../../../shared/notify/services.yaml",
-	"games.yaml":       "../../../shared/games/registry.yaml",
+	"settings.yaml":     "../../../shared/policy/settings.yaml",
+	"hardware.yaml":     "../../../shared/hardware/features.yaml",
+	"permissions.yaml":  "../../../shared/permissions.yaml",
+	"notify.yaml":       "../../../shared/notify/services.yaml",
+	"notify-texts.yaml": "../../../shared/notify/texts.yaml",
+	"games.yaml":        "../../../shared/games/registry.yaml",
 }
 
 func TestCopiesAreCurrent(t *testing.T) {
@@ -168,8 +169,8 @@ func TestNotifyAndGames(t *testing.T) {
 		}
 		ids[s.ID] = true
 	}
-	if len(sp.Services) != 23 {
-		t.Errorf("expected 23 services, have %d", len(sp.Services))
+	if len(sp.Services) != 24 {
+		t.Errorf("expected 24 services, have %d", len(sp.Services))
 	}
 	ev := map[string]bool{}
 	for _, e := range sp.Events {

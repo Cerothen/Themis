@@ -168,7 +168,9 @@ func sharedState(ctx context.Context, d *Deps, dev string) (*SharedState, error)
 		}
 		for _, u := range c.Usage {
 			if out.Devices[u.DeviceID] == "" {
-				out.Devices[u.DeviceID] = deviceName(ctx, d, u.DeviceID)
+				var name string
+				_ = d.DB.QueryRowContext(ctx, `SELECT name FROM device WHERE id = ?`, u.DeviceID).Scan(&name)
+				out.Devices[u.DeviceID] = name
 			}
 		}
 		out.Children = append(out.Children, c)
@@ -354,7 +356,7 @@ func registerAgent(api huma.API, d *Deps, tags []string) {
 			}
 			if n, _ := r.RowsAffected(); n > 0 {
 				audit(ctx, d, dev, "child.temp_window", t)
-				d.Tell(notify.Message{Event: "window.started", ChildID: t.ChildID, Urgency: "low", Title: "Temporary window started on " + deviceName(ctx, d, dev), Body: "Started with the override PIN.", URL: "/children"})
+				d.Tell(notify.Message{Event: "window.started", ChildID: t.ChildID, Urgency: "low", Text: "window.started_on_device", Args: notify.Args{"device": deviceName(ctx, d.DB, dev)}, URL: "/children"})
 				d.Changed(ctx, "child", t.ChildID)
 			}
 			return nil, nil

@@ -1,0 +1,476 @@
+package app
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"io"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+	jose "github.com/go-jose/go-jose/v4"
+
+	"github.com/Cerothen/themis/server/internal/config"
+	"github.com/Cerothen/themis/server/internal/entity"
+)
+
+// openWith starts a server with other settings and signs the first parent in.
+func openWith(t *testing.T, change func(*config.Config)) (*App, *client) {
+	t.Helper()
+	cfg := config.Defaults()
+	cfg.DataDir = t.TempDir()
+	cfg.Security.AllowPrivateFetch = true // everything these tests talk to is on localhost
+	change(&cfg)
+	a, err := Open(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewTLSServer(a.Handler)
+	t.Cleanup(func() { srv.Close(); a.Close() })
+	c := &client{t: t, base: srv.URL, http: srv.Client()}
+	c.http.Jar, _ = cookiejar.New(nil)
+	c.do("POST", "/api/v1/auth/first-run", obj{"username": "parent", "password": "correct horse", "name": "Parent"}, 200, nil)
+	return a, c
+}
+
+// inbox is a notification target that remembers what it was sent.
+type inbox struct {
+	mu  sync.Mutex
+	got []string
+}
+
+func newInbox(t *testing.T, c *client, language string) *inbox {
+	t.Helper()
+	in := &inbox{}
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		in.mu.Lock()
+		defer in.mu.Unlock()
+		in.got = append(in.got, string(b))
+	}))
+	t.Cleanup(srv.Close)
+	c.do("POST", "/api/v1/notify/targets", obj{"name": "Hook", "service": "http", "config": obj{"url": srv.URL}, "language": language,
+		"events": []string{"device.quiet", "device.lockout_expiring", "device.lockout_released"}, "enabled": true, "minUrgency": "low"}, 201, nil)
+	return in
+}
+
+// take waits until everything is sent, then returns it and starts over.
+func (in *inbox) take(a *App) []string {
+	a.notify.Wait()
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	got := in.got
+	in.got = nil
+	return got
+}
+
+func dialWS(t *testing.T, c *client, path string) *websocket.Conn {
+	t.Helper()
+	h := http.Header{}
+	if c.token != "" {
+		h.Set("Authorization", "Bearer "+c.token)
+	}
+	ws, _, err := websocket.Dial(t.Context(), c.base+path, &websocket.DialOptions{HTTPClient: c.http, HTTPHeader: h})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ws.CloseNow() })
+	return ws
+}
+
+// next reads until a message of this type arrives.
+func next(t *testing.T, ws *websocket.Conn, typ string) obj {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	for {
+		var m obj
+		if err := wsjson.Read(ctx, ws, &m); err != nil {
+			t.Fatalf("waiting for %s: %v", typ, err)
+		}
+		if m["type"] == typ {
+			return m
+		}
+	}
+}
+
+// eventually polls for something another goroutine does.
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for range 200 {
+		if ok() {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("never happened: " + what)
+}
+
+// Commands reach a connected device at once, a device that comes back gets what it missed, and
+// the web app hears about both.
+func TestLiveConnections(t *testing.T) {
+	a, c := startWithAdmin(t)
+	d := enrolTablet(t, c)
+	web := dialWS(t, c, "/api/v1/ws")
+	online := func(want bool) func() bool {
+		return func() bool {
+			var st obj
+			c.do("GET", "/api/v1/devices/"+d.id+"/status", nil, 200, &st)
+			return st["online"] == want
+		}
+	}
+
+	c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "sync", "payload": obj{}}, 201, nil)
+	ws := dialWS(t, d.client, "/api/device/v1/ws")
+	if m := next(t, ws, "command"); m["data"].(obj)["kind"] != "sync" {
+		t.Fatalf("the waiting command did not come: %v", m)
+	}
+	eventually(t, "online", online(true))
+	c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "ring", "payload": obj{}}, 201, nil)
+	if m := next(t, ws, "command"); m["data"].(obj)["kind"] != "ring" {
+		t.Fatalf("got %v", m)
+	}
+
+	// A status over the socket is a check-in.
+	_ = wsjson.Write(t.Context(), ws, obj{"type": "status", "data": obj{"controlTier": "accessibility", "timezone": "America/Toronto", "agentVersion": "d26.12.210000", "battery": 42}})
+	for {
+		if m := next(t, web, "device.status"); m["data"].(obj)["controlTier"] == "accessibility" {
+			break
+		}
+	}
+
+	// A second connection of the same device replaces the first.
+	ws2 := dialWS(t, d.client, "/api/device/v1/ws")
+	if err := wsjson.Read(t.Context(), ws, &obj{}); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+		t.Fatalf("the old connection stayed: %v", err)
+	}
+	eventually(t, "still online", online(true))
+	newChild(c, "Sam")
+	a.Deps.Changed(t.Context(), "child", "")
+	ws2.Close(websocket.StatusNormalClosure, "")
+	eventually(t, "offline", online(false))
+
+	// Nobody listens in without signing in.
+	stranger := &http.Client{Transport: c.http.Transport}
+	for _, p := range []string{"/api/v1/ws", "/api/device/v1/ws"} {
+		if _, res, err := websocket.Dial(t.Context(), c.base+p, &websocket.DialOptions{HTTPClient: stranger}); err == nil || res == nil || res.StatusCode != 401 {
+			t.Errorf("%s open to a stranger: %v", p, err)
+		}
+	}
+}
+
+// Parents hear once when a device goes quiet, in their language, and the warnings before
+// anti-lockout expiry come once per step.
+func TestQuietDevicesAndLockoutWarnings(t *testing.T) {
+	a, c := openWith(t, func(*config.Config) {})
+	in := newInbox(t, c, "de")
+	d := enrolTablet(t, c)
+	seen := func(ago time.Duration) {
+		if _, err := a.DB.Exec(`UPDATE device SET last_seen_at = ? WHERE id = ?`, entity.Timestamp(time.Now().Add(-ago)), d.id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sweep := func() []string {
+		if err := a.SweepSilent(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		return in.take(a)
+	}
+	seen(3 * time.Hour)
+	got := sweep()
+	if len(got) != 1 || !strings.Contains(got[0], "3 Stunden") || !strings.Contains(got[0], "Tablet") {
+		t.Fatalf("quiet message: %q", got)
+	}
+	if got = sweep(); len(got) != 0 {
+		t.Fatalf("told twice: %q", got)
+	}
+	seen(0)
+	sweep()
+	seen(5 * time.Hour)
+	if got = sweep(); len(got) != 1 {
+		t.Fatalf("a device that came back and left again was not reported: %q", got)
+	}
+
+	warn := func(days int) []string {
+		seen(time.Duration(days)*24*time.Hour + time.Hour)
+		if err := a.Deps.WarnLockout(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		return in.take(a)
+	}
+	for _, x := range []struct{ days, want int }{{2, 0}, {59, 0}, {60, 1}, {61, 0}, {76, 1}, {83, 1}, {89, 1}, {90, 1}, {95, 0}, {1, 0}, {60, 1}} {
+		if got := warn(x.days); len(got) != x.want {
+			t.Errorf("after %d days: %d messages, want %d: %q", x.days, len(got), x.want, got)
+		}
+	}
+}
+
+// The log of a debug build goes device → server → Logs tab; a release build has none.
+func TestDeviceLogs(t *testing.T) {
+	_, c := startWithAdmin(t)
+	release, d := enrolTablet(t, c), enrolTablet(t, c, "debug", true)
+	c.do("GET", "/api/v1/devices/"+release.id+"/logs", nil, 409, nil)
+	release.do("POST", "/api/device/v1/logs", obj{"lines": []string{"x"}}, 409, nil)
+
+	var page struct {
+		Epoch, Next int
+		Lines       []string
+	}
+	var keep struct{ KeepSending bool }
+	// The tab asks the device to send when nothing comes.
+	c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "start_logs", "payload": obj{}}, 201, nil)
+	c.do("POST", "/api/v1/devices/"+release.id+"/commands", obj{"kind": "start_logs", "payload": obj{}}, 409, nil)
+	c.do("GET", "/api/v1/devices/"+d.id+"/logs", nil, 200, &page)
+	var cmds []obj
+	d.do("GET", "/api/device/v1/commands", nil, 200, &cmds)
+	if len(cmds) != 1 || cmds[0]["kind"] != "start_logs" {
+		t.Fatalf("the device was not asked for its log: %v", cmds)
+	}
+	d.do("POST", "/api/device/v1/logs", obj{"restart": true, "lines": []string{"one", "two"}}, 200, &keep)
+	if !keep.KeepSending {
+		t.Fatal("told to stop while somebody reads")
+	}
+	c.do("GET", "/api/v1/devices/"+d.id+"/logs", nil, 200, &page)
+	if len(page.Lines) != 2 {
+		t.Fatalf("got %v", page)
+	}
+	d.do("POST", "/api/device/v1/logs", obj{"lines": []string{"three"}}, 200, &keep)
+	c.do("GET", "/api/v1/devices/"+d.id+"/logs?epoch="+itoa(page.Epoch)+"&after="+itoa(page.Next), nil, 200, &page)
+	if len(page.Lines) != 1 || page.Lines[0] != "three" {
+		t.Fatalf("only the new line should come: %v", page)
+	}
+}
+
+func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
+
+// A browser is a target like any other: once per person, and it moves to whoever set it up last.
+func TestBrowserAsTarget(t *testing.T) {
+	_, c := startWithAdmin(t)
+	var key struct{ PublicKey string }
+	c.do("GET", "/api/v1/notify/push", nil, 200, &key)
+	if len(key.PublicKey) < 80 {
+		t.Fatalf("no push key: %q", key.PublicKey)
+	}
+	target := func(endpoint string) obj {
+		return obj{"name": "Laptop", "service": "browser", "events": []string{"device.quiet"}, "enabled": true, "minUrgency": "low",
+			"config": obj{"browser": "Firefox, Linux", "endpoint": endpoint, "p256dh": "BPub", "auth": "c2VjcmV0"}}
+	}
+	c.do("POST", "/api/v1/notify/targets", target("http://push.example/1"), 422, nil)
+	var made obj
+	c.do("POST", "/api/v1/notify/targets", target("https://push.example/1"), 201, &made)
+	if h := c.do("GET", "/api/v1/notify/targets", nil, 200, nil); strings.Contains(h.Get("X-Body"), "c2VjcmV0") {
+		t.Error("the list shows the browser's secret")
+	}
+	c.do("POST", "/api/v1/notify/targets", target("https://push.example/1"), 409, nil)
+	c.do("PUT", "/api/v1/notify/targets/"+made["id"].(string), target("https://push.example/1"), 200, nil) // itself is no duplicate
+	c.do("POST", "/api/v1/notify/targets", target("https://push.example/2"), 201, nil)
+
+	c.do("POST", "/api/v1/users/builtin", obj{"username": "other", "name": "Other", "email": "", "password": "correct horse", "isAdmin": false, "groups": []string{}}, 201, nil)
+	other := &client{t: t, base: c.base, http: &http.Client{Transport: c.http.Transport}}
+	other.http.Jar, _ = cookiejar.New(nil)
+	other.do("POST", "/api/v1/auth/login", obj{"username": "other", "password": "correct horse"}, 200, nil)
+	other.do("POST", "/api/v1/notify/targets", target("https://push.example/1"), 201, nil)
+	var mine []obj
+	c.do("GET", "/api/v1/notify/targets", nil, 200, &mine)
+	if len(mine) != 1 {
+		t.Errorf("the first person still gets messages in the other's browser: %v", mine)
+	}
+	// Nobody manages somebody else's target.
+	other.do("DELETE", "/api/v1/notify/targets/"+mine[0]["id"].(string), nil, 404, nil)
+	c.do("DELETE", "/api/v1/notify/targets/"+mine[0]["id"].(string), nil, 204, nil)
+}
+
+// provider is a small OpenID Connect server.
+func provider(t *testing.T, claims map[string]any) *httptest.Server {
+	t.Helper()
+	key, _ := rsa.GenerateKey(rand.Reader, 2048)
+	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: jose.JSONWebKey{Key: key, KeyID: "k"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	nonces := map[string]string{}
+	reply := func(w http.ResponseWriter, v any) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(v)
+	}
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, obj{"issuer": srv.URL, "authorization_endpoint": srv.URL + "/auth", "token_endpoint": srv.URL + "/token", "jwks_uri": srv.URL + "/keys",
+			"end_session_endpoint": srv.URL + "/end", "id_token_signing_alg_values_supported": []string{"RS256"}})
+	})
+	mux.HandleFunc("/keys", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: key.Public(), KeyID: "k", Algorithm: "RS256", Use: "sig"}}})
+	})
+	mux.HandleFunc("/auth", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("code_challenge_method") != "S256" {
+			http.Error(w, "PKCE missing", 400)
+			return
+		}
+		nonces["code"] = q.Get("nonce")
+		http.Redirect(w, r, q.Get("redirect_uri")+"?code=code&state="+url.QueryEscape(q.Get("state")), http.StatusFound)
+	})
+	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+		if r.FormValue("code_verifier") == "" {
+			http.Error(w, "PKCE missing", 400)
+			return
+		}
+		c := map[string]any{"iss": srv.URL, "aud": "themis", "sub": "42", "iat": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix(), "nonce": nonces["code"]}
+		for k, v := range claims {
+			c[k] = v
+		}
+		b, _ := json.Marshal(c)
+		s, _ := signer.Sign(b)
+		tok, _ := s.CompactSerialize()
+		reply(w, obj{"access_token": "a", "token_type": "Bearer", "id_token": tok})
+	})
+	return srv
+}
+
+// Signing in through an identity provider: account made on first use, groups from the claim,
+// back to the page asked for, and every tampered step refused.
+func TestSignInWithProvider(t *testing.T) {
+	claims := map[string]any{"preferred_username": "sam", "name": "Sam", "email": "sam@example.org", "email_verified": true, "groups": []string{"parents"}}
+	idp := provider(t, claims)
+	front := httptest.NewUnstartedServer(nil) // its address must be known before the app opens
+	front.StartTLS()
+	t.Cleanup(front.Close)
+	a, admin := openWith(t, func(c *config.Config) {
+		c.PublicURL = front.URL
+		c.Auth.OIDC.Enabled, c.Auth.OIDC.Issuer, c.Auth.OIDC.ClientID, c.Auth.OIDC.ClientSecret = true, idp.URL, "themis", "s3cret"
+		c.Auth.OIDC.AutoCreateUsers, c.Auth.OIDC.EndSessionLogout = true, true
+	})
+	front.Config.Handler = a.Handler
+	admin.do("POST", "/api/v1/groups", obj{"name": "Parents", "idpClaim": "parents", "rules": []obj{{"permission": "children.view", "effect": "allow"}}, "children": []obj{}}, 201, nil)
+
+	person := func() *client {
+		c := &client{t: t, base: front.URL, http: &http.Client{Transport: front.Client().Transport}}
+		c.http.Jar, _ = cookiejar.New(nil)
+		return c
+	}
+	sam := person()
+	var landed string
+	sam.http.CheckRedirect = func(r *http.Request, _ []*http.Request) error {
+		if !strings.HasPrefix(r.URL.String(), idp.URL) && !strings.HasPrefix(r.URL.Path, "/api/") {
+			landed = r.URL.Path
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
+	sam.do("GET", "/api/v1/auth/oidc/start?returnTo=%2Freports", nil, 302, nil)
+	if landed != "/reports" {
+		t.Fatalf("landed on %q", landed)
+	}
+	var me obj
+	sam.do("GET", "/api/v1/me", nil, 200, &me)
+	sam.do("GET", "/api/v1/children", nil, 200, nil) // through the group of the claim
+	sam.do("GET", "/api/v1/users", nil, 403, nil)
+
+	// A callback that this browser did not start is refused, and lands on the sign-in page.
+	other := person()
+	other.http.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	other.do("GET", "/api/v1/auth/oidc/callback?state=made-up&code=code", nil, 302, nil)
+	other.do("GET", "/api/v1/me", nil, 401, nil)
+	if h := other.do("GET", "/api/v1/auth/oidc/start?returnTo=%2F%2Fevil.example", nil, 302, nil); !strings.HasPrefix(h.Get("Location"), idp.URL+"/auth?") {
+		t.Fatalf("start sends to %q", h.Get("Location"))
+	}
+
+	h := sam.do("POST", "/api/v1/auth/logout", nil, 200, nil)
+	if !strings.Contains(h.Get("X-Body"), idp.URL+"/end") {
+		t.Errorf("logout does not end the provider's session: %s", h.Get("X-Body"))
+	}
+	sam.do("GET", "/api/v1/me", nil, 401, nil)
+}
+
+// The real listener with a self-signed certificate: a client that only knows the authority from
+// the setup code must be able to connect, because the server sends the whole chain.
+func TestServeSelfSigned(t *testing.T) {
+	l, _ := net.Listen("tcp", "127.0.0.1:0")
+	addr := l.Addr().String()
+	l.Close()
+	cfg := config.Defaults()
+	cfg.DataDir, cfg.Listen.Address, cfg.Listen.TLS, cfg.PublicURL = t.TempDir(), addr, config.TLSSelfSigned, "https://"+addr
+	a, err := Open(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- a.Serve(ctx) }()
+
+	pool := x509.NewCertPool()
+	files, _ := filepath.Glob(filepath.Join(cfg.DataDir, "tls", "*ca*"))
+	for _, f := range files {
+		b, _ := os.ReadFile(f)
+		if p, _ := pem.Decode(b); p != nil && p.Type == "CERTIFICATE" {
+			pool.AppendCertsFromPEM(b)
+		}
+	}
+	hc := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}}
+	eventually(t, "answers over TLS", func() bool {
+		res, err := hc.Get("https://" + addr + "/healthz")
+		if err != nil {
+			return false
+		}
+		res.Body.Close()
+		return res.StatusCode == 200 && len(res.TLS.PeerCertificates) == 2
+	})
+	hc.CloseIdleConnections()
+	stop()
+	if err := <-done; err != nil {
+		t.Errorf("shutdown: %v", err)
+	}
+}
+
+// Searching an address goes through the server, is remembered, and tells the search service
+// nothing about the household.
+func TestAddressSearch(t *testing.T) {
+	var asked []*http.Request
+	geo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r)
+		_, _ = w.Write([]byte(`[{"display_name": "Main Street 1", "lat": "43.6", "lon": "-79.4"}, {"display_name": "broken", "lat": "x", "lon": "y"}]`))
+	}))
+	defer geo.Close()
+	_, c := openWith(t, func(cfg *config.Config) { cfg.Maps.SearchURL = geo.URL + "/search" })
+	var got []obj
+	for range 2 {
+		c.do("GET", "/api/v1/maps/search?q=main+street", nil, 200, &got)
+	}
+	if len(got) != 1 || got[0]["name"] != "Main Street 1" || got[0]["lat"] != 43.6 {
+		t.Errorf("got %v", got)
+	}
+	if len(asked) != 1 || asked[0].Header.Get("Cookie") != "" || asked[0].Header.Get("Referer") != "" {
+		t.Errorf("asked %d times: %v", len(asked), asked[0].Header)
+	}
+}
+
+// A live picture goes to whoever watches, and the device is told when nobody does any more.
+func TestLiveView(t *testing.T) {
+	_, c := startWithAdmin(t)
+	d := enrolTablet(t, c)
+	jpeg := append([]byte{0xff, 0xd8, 0xff}, make([]byte, 100)...)
+	d.raw("POST", "/api/device/v1/live/frame", "image/jpeg", jpeg, 200)
+	if got := c.raw("GET", "/api/v1/devices/"+d.id+"/live", "", nil, 200); base64.StdEncoding.EncodeToString(got) != base64.StdEncoding.EncodeToString(jpeg) {
+		t.Errorf("got %d bytes", len(got))
+	}
+	c.do("POST", "/api/v1/devices/"+d.id+"/live/input", obj{"kind": "home"}, 409, nil) // no connection to send it over
+}

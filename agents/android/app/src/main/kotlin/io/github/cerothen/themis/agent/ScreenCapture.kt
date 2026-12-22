@@ -10,8 +10,10 @@ import android.os.Build
 object ScreenCapture {
     private fun viaAccessibility() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && BlockerAccessibilityService.captureUnavailable() == null
 
+    private var last: Boolean? = null
+
     suspend fun frame(ctx: Context, maxSide: Int = 1600, quality: Int = 70): ByteArray =
-        if (viaAccessibility()) BlockerAccessibilityService.capture(maxSide, quality) else ScreenProjection.capture(ctx, maxSide, quality)
+        if (viaAccessibility().also { ok -> if (ok != last) { last = ok; DebugLog.i("ScreenCapture", if (ok) "using the accessibility service" else "using screen projection: ${BlockerAccessibilityService.captureUnavailable()}") } }) BlockerAccessibilityService.capture(maxSide, quality) else ScreenProjection.capture(ctx, maxSide, quality)
 
     /** Ends a MediaProjection session, if one runs. */
     fun done(ctx: Context) = ScreenProjection.stop(ctx)

@@ -7,7 +7,7 @@ LDFLAGS := -s -w \
 	-X github.com/Cerothen/themis/server/internal/version.Commit=$(COMMIT) \
 	-X github.com/Cerothen/themis/server/internal/version.BuiltAt=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
-.PHONY: all web server openapi test generate test-agent test-agent-live
+.PHONY: all web server openapi test generate test-agent test-agent-live test-browser test-emulator
 all: web server
 
 web:
@@ -26,6 +26,17 @@ openapi:
 test:
 	cd server && go vet ./... && go test ./...
 	cd web && npm run typecheck && npm test
+
+# The web app in a browser against a server with sample data. Run `make web server` first, and once
+# `npx playwright install chromium` in web/ (or set CHROMIUM_PATH).
+test-browser:
+	cd web && npm run test:browser
+
+# The debug app on a booted Android emulator (adb must see exactly one device) against a server
+# with sample data. ONLY=calls,reboot runs single steps.
+APK ?= agents/android/app/build/outputs/apk/debug/app-debug.apk
+test-emulator:
+	python3 agents/android/e2e/emulator.py --server dist/themis --apk $(APK) $(if $(ONLY),--only $(ONLY))
 
 # The Android app: its rules, then its screens in a simulated Android.
 test-agent:

@@ -152,3 +152,10 @@ README, guides and spec rewritten in one pass. From here on, spec changes go in 
 
 ## Left for later
 Everything listed as untested on real devices in docs/guide/alpha-notes.md.
+
+## Second check, 2026-12-21
+Notification texts in four languages (`shared/notify/texts.yaml`), a browser as a normal target, detailed app log with a Logs tab for debug
+builds, and wider tests: every API route for permissions and bad input (`internal/app/routes_test.go`), live connections, sign-in with a
+provider, upkeep, Playwright (`web/e2e`), Robolectric enforcement tests, and the app on an emulator (`agents/android/e2e`).
+Bugs these found and fixed: devices could not enrol on a `self-signed` server; the answer to `offboard` and `wipe` failed, so a device
+stayed locked down; uploads to an unknown device answered 500.

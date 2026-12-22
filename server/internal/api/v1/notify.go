@@ -16,7 +16,6 @@ import (
 	"github.com/Cerothen/themis/server/internal/ids"
 	"github.com/Cerothen/themis/server/internal/notify"
 	"github.com/Cerothen/themis/server/internal/policyspec"
-	"github.com/Cerothen/themis/server/internal/push"
 )
 
 // NotifyCatalogue lists the services a target can use and the events it can follow.
@@ -35,6 +34,7 @@ type NotifyTargetBody struct {
 	QuietStart string            `json:"quietStart,omitempty" pattern:"^$|^([01][0-9]|2[0-3]):[0-5][0-9]$"`
 	QuietEnd   string            `json:"quietEnd,omitempty" pattern:"^$|^([01][0-9]|2[0-3]):[0-5][0-9]$"`
 	MinUrgency string            `json:"minUrgency" enum:"low,normal,high"`
+	Language   string            `json:"language,omitempty" enum:",en,fr,de,it" doc:"Language of the messages; empty follows the owner's own setting"`
 	Global     bool              `json:"global,omitempty" doc:"Shared by the household (needs notify.global); set on create only"`
 }
 
@@ -58,12 +58,12 @@ type targetRow struct {
 	sealed []byte
 }
 
-const targetCols = `id, name, service, owner_user_id, config_sealed, events_json, enabled, quiet_start, quiet_end, min_urgency, last_ok_at, last_error`
+const targetCols = `id, name, service, owner_user_id, config_sealed, events_json, enabled, quiet_start, quiet_end, min_urgency, language, last_ok_at, last_error`
 
 func scanTarget(sc interface{ Scan(...any) error }) (targetRow, error) {
 	var t targetRow
 	var events string
-	err := sc.Scan(&t.ID, &t.Name, &t.Service, &t.owner, &t.sealed, &events, &t.Enabled, &t.QuietStart, &t.QuietEnd, &t.MinUrgency, &t.LastOKAt, &t.LastError)
+	err := sc.Scan(&t.ID, &t.Name, &t.Service, &t.owner, &t.sealed, &events, &t.Enabled, &t.QuietStart, &t.QuietEnd, &t.MinUrgency, &t.Language, &t.LastOKAt, &t.LastError)
 	t.Global = !t.owner.Valid
 	_ = json.Unmarshal([]byte(events), &t.Events)
 	return t, err
@@ -113,6 +113,41 @@ func (d *Deps) loadTarget(ctx context.Context, id string) (targetRow, *auth.Prin
 		return t, p, huma.Error403Forbidden("permission denied")
 	}
 	return t, p, nil
+}
+
+// claimBrowser keeps one target per browser: a second one of the same person is
+// refused, and one of somebody else who used this browser before is removed, so
+// their messages stop appearing in it.
+func (d *Deps) claimBrowser(ctx context.Context, user, id string, b *NotifyTargetBody) error {
+	if b.Service != notify.Browser {
+		return nil
+	}
+	if !strings.HasPrefix(b.Config["endpoint"], "https://") {
+		return huma.Error422UnprocessableEntity(notify.ErrBrowserEndpoint.Error())
+	}
+	type row struct {
+		ID, Owner string
+		Sealed    []byte
+	}
+	list, err := query(ctx, d, func(r *row) []any { return []any{&r.ID, &r.Owner, &r.Sealed} },
+		`SELECT id, coalesce(owner_user_id, ''), config_sealed FROM notify_target WHERE service = ? AND id <> ?`, notify.Browser, id)
+	if err != nil {
+		return err
+	}
+	for _, r := range list {
+		c, err := d.Notify.Open(r.Sealed)
+		if err != nil || c["endpoint"] != b.Config["endpoint"] {
+			continue
+		}
+		if r.Owner == user || r.Owner == "" {
+			return huma.Error409Conflict("browser_exists")
+		}
+		if _, err := d.DB.ExecContext(ctx, `DELETE FROM notify_target WHERE id = ?`, r.ID); err != nil {
+			return err
+		}
+		d.Audit(ctx, "notify.target_deleted", "notify/"+r.ID, map[string]string{"service": notify.Browser})
+	}
+	return nil
 }
 
 func (d *Deps) checkTarget(b *NotifyTargetBody) error {
@@ -192,10 +227,13 @@ func registerNotify(api huma.API, d *Deps) {
 			if err := d.checkTarget(&b); err != nil {
 				return nil, err
 			}
+			if err := d.claimBrowser(ctx, p.UserID, "", &b); err != nil {
+				return nil, err
+			}
 			events, _ := json.Marshal(b.Events)
 			id, now := ids.New(), entity.Timestamp(d.Now())
-			if _, err := d.DB.ExecContext(ctx, `INSERT INTO notify_target (id, name, created_at, updated_at, created_by, updated_by, owner_user_id, service, config_sealed, events_json, enabled, quiet_start, quiet_end, min_urgency)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, strings.TrimSpace(b.Name), now, now, p.UserID, p.UserID, owner, b.Service, d.Notify.Seal(b.Config), string(events), b.Enabled, b.QuietStart, b.QuietEnd, b.MinUrgency); err != nil {
+			if _, err := d.DB.ExecContext(ctx, `INSERT INTO notify_target (id, name, created_at, updated_at, created_by, updated_by, owner_user_id, service, config_sealed, events_json, enabled, quiet_start, quiet_end, min_urgency, language)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, strings.TrimSpace(b.Name), now, now, p.UserID, p.UserID, owner, b.Service, d.Notify.Seal(b.Config), string(events), b.Enabled, b.QuietStart, b.QuietEnd, b.MinUrgency, b.Language); err != nil {
 				return nil, err
 			}
 			d.Audit(ctx, "notify.target_created", "notify/"+id, map[string]string{"service": b.Service})
@@ -234,9 +272,12 @@ func registerNotify(api huma.API, d *Deps) {
 			if err := d.checkTarget(&b); err != nil {
 				return nil, err
 			}
+			if err := d.claimBrowser(ctx, p.UserID, in.ID, &b); err != nil {
+				return nil, err
+			}
 			events, _ := json.Marshal(b.Events)
-			if _, err := d.DB.ExecContext(ctx, `UPDATE notify_target SET name = ?, updated_at = ?, updated_by = ?, service = ?, config_sealed = ?, events_json = ?, enabled = ?, quiet_start = ?, quiet_end = ?, min_urgency = ?, last_error = '' WHERE id = ?`,
-				strings.TrimSpace(b.Name), entity.Timestamp(d.Now()), p.UserID, b.Service, d.Notify.Seal(b.Config), string(events), b.Enabled, b.QuietStart, b.QuietEnd, b.MinUrgency, in.ID); err != nil {
+			if _, err := d.DB.ExecContext(ctx, `UPDATE notify_target SET name = ?, updated_at = ?, updated_by = ?, service = ?, config_sealed = ?, events_json = ?, enabled = ?, quiet_start = ?, quiet_end = ?, min_urgency = ?, language = ?, last_error = '' WHERE id = ?`,
+				strings.TrimSpace(b.Name), entity.Timestamp(d.Now()), p.UserID, b.Service, d.Notify.Seal(b.Config), string(events), b.Enabled, b.QuietStart, b.QuietEnd, b.MinUrgency, b.Language, in.ID); err != nil {
 				return nil, err
 			}
 			d.Audit(ctx, "notify.target_updated", "notify/"+in.ID, map[string]string{"service": b.Service})
@@ -265,7 +306,7 @@ func registerNotify(api huma.API, d *Deps) {
 		func(ctx context.Context, in *struct {
 			ID string `path:"id"`
 		}) (*struct{}, error) {
-			t, _, err := d.loadTarget(ctx, in.ID)
+			t, p, err := d.loadTarget(ctx, in.ID)
 			if err != nil {
 				return nil, err
 			}
@@ -273,7 +314,11 @@ func registerNotify(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
-			err = d.Notify.Deliver(ctx, t.Service, c, "Test notification", "If you can read this, the target works.")
+			lang := t.Language
+			if lang == "" && t.owner.Valid {
+				_ = d.DB.QueryRowContext(ctx, `SELECT language FROM user WHERE id = ?`, p.UserID).Scan(&lang)
+			}
+			err = d.Notify.Deliver(ctx, t.Service, c, d.Notify.Render(notify.Message{Event: "test", URL: "/"}, lang))
 			d.Notify.Record(ctx, in.ID, err)
 			if err != nil {
 				return nil, huma.Error502BadGateway(err.Error())
@@ -290,33 +335,6 @@ func registerNotify(api huma.API, d *Deps) {
 				return nil, huma.Error404NotFound("not found")
 			}
 			return &struct{ Body PushKey }{PushKey{d.Notify.Push.PublicKey}}, nil
-		})
-	huma.Register(api, op("add-push-subscription", http.MethodPost, "/notify/push/subscription", "Send this browser push notifications"),
-		func(ctx context.Context, in *struct{ Body push.Subscription }) (*struct{}, error) {
-			p, err := signedIn(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if d.Notify.Push == nil {
-				return nil, huma.Error404NotFound("not found")
-			}
-			if err := d.Notify.Push.Subscribe(ctx, p.UserID, in.Body); err != nil {
-				return nil, huma.Error422UnprocessableEntity(err.Error())
-			}
-			return nil, nil
-		})
-	huma.Register(api, op("remove-push-subscription", http.MethodDelete, "/notify/push/subscription", "Stop push notifications to a browser"),
-		func(ctx context.Context, in *struct {
-			Endpoint string `query:"endpoint" required:"true"`
-		}) (*struct{}, error) {
-			p, err := signedIn(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if d.Notify.Push == nil {
-				return nil, nil
-			}
-			return nil, d.Notify.Push.Unsubscribe(ctx, p.UserID, in.Endpoint)
 		})
 }
 

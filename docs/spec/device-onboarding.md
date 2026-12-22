@@ -71,6 +71,12 @@ Android refuses to uninstall an active device admin, and a plain app needs a per
 
 **Force delete** removes the device from the server without telling it. If it turns up again with a valid certificate it waits for approval to reconnect. For a server that is gone for good, see anti-lockout in [rules-and-time.md](rules-and-time.md).
 
+## Finding problems on a device
+
+Debug builds write what they do to a log of up to 1 MB on the device: every blocking decision, check-in, command, call decision, VPN change, screen and power event, setup step and crash, why Android ended the app before, and a snapshot of everything that keeps it alive (battery exemption, standby bucket, permissions). It never holds PINs, passwords, tokens or phone numbers. Read it in the device window's **Logs** tab (live, with scroll-back, filter, copy and download) or in the app's admin pages. Release builds write none of it.
+
+`agents/android/e2e/emulator.py` (`make test-emulator`) runs the app on an Android emulator against a real server: setup with the guide's own commands, blocking, time limits, lockdowns, DNS filter, calls, live view, files, logs, a killed process, deep sleep, a lost server, a restart, offboarding, and the level without Device Owner. It works without hardware acceleration, slowly.
+
 ## Screen lock PIN or password
 
 Device Owner only (`device.screen_lock_password`). The app registers a random reset token with `setResetPasswordToken` as soon as it is Device Owner (at start and every check-in) and keeps it in its private storage. An admin's `set_lock_password` command (`{"password": "..."}`; empty removes the lock) calls `resetPasswordWithToken`. When the device already had a screen lock before the token was registered, Android activates the token only after the next unlock with that lock, so the first attempt can fail with that reason. Patterns can be replaced or removed, not set. The server never shows the password back and replaces it with `{"remove": bool}` once the device answers.

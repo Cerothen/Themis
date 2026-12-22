@@ -44,4 +44,4 @@ Learning: `game` (built-in and custom; `settings_json` holds a custom game's set
 
 ## Server
 
-`setting`, `edit_lock`, `rules_revision`, `notify_target`, `push_subscription`, `agent_package`, `backup_run`, `app` and `app_icon` (every app seen anywhere).
+`setting`, `edit_lock`, `rules_revision`, `notify_target` (a browser is one too), `agent_package`, `backup_run`, `app` and `app_icon` (every app seen anywhere).

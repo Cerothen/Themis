@@ -62,7 +62,7 @@ object SignIn {
         lock.withLock {
             val decoded = hash?.let(PinHash::decodeOrNull) ?: return@withContext null
             val guard = guards[id]?.takeIf { it.first == hash }?.second ?: PinGuard(decoded, failures).also { guards[id] = hash to it }
-            guard.check(secret, SystemClock.elapsedRealtime()).also { keep(guard.failures) }
+            guard.check(secret, SystemClock.elapsedRealtime()).also { keep(guard.failures); DebugLog.i("SignIn", "${if (id == "device") "device PIN" else "child sign-in"}: ${it.javaClass.simpleName}, ${guard.failures} wrong in a row") }
         }
     }
 

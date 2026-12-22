@@ -20,6 +20,11 @@ type LiveResult struct {
 	KeepSharing bool `json:"keepSharing"`
 }
 
+// LogsResult tells the device whether anyone still reads its log.
+type LogsResult struct {
+	KeepSending bool `json:"keepSending"`
+}
+
 // sendFile streams a file.
 func sendFile(path, contentType string) (*huma.StreamResponse, error) {
 	f, err := os.Open(path)
@@ -103,6 +108,27 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 				d.Hub.Event("live.stopped", map[string]string{"deviceId": dev})
 			}
 			return nil, nil
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "device-logs", Method: http.MethodPost, Path: Prefix + "/logs", Tags: tags, Summary: "Send log lines (debug builds only); stop when keepSending is false", MaxBodyBytes: 4 << 20},
+		func(ctx context.Context, in *struct {
+			Body struct {
+				Restart bool     `json:"restart,omitempty" doc:"These are the first lines of the whole log"`
+				Lines   []string `json:"lines" maxItems:"5000"`
+			}
+		}) (*struct{ Body LogsResult }, error) {
+			dev, err := need(ctx)
+			if err != nil {
+				return nil, err
+			}
+			got, err := d.Devices.Get(ctx, dev)
+			if err != nil {
+				return nil, err
+			}
+			if !got.DebugBuild {
+				return nil, huma.Error409Conflict("not_debug_build")
+			}
+			return &struct{ Body LogsResult }{LogsResult{d.Logs.Put(dev, in.Body.Lines, in.Body.Restart, d.Now())}}, nil
 		})
 
 	// The agent package this device's system should run.

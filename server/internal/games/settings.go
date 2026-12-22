@@ -182,15 +182,6 @@ func (s *Store) Sessions(ctx context.Context, childID, gameID string, limit int)
 	return out, rows.Err()
 }
 
-// Session returns one session.
-func (s *Store) Session(ctx context.Context, id string) (*Session, error) {
-	x, err := scanSession(s.DB.QueryRowContext(ctx, `SELECT `+sessionCols+` FROM custom_game_session WHERE id = ?`, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	return &x, err
-}
-
 // SavedState is a game's saved state for one child (spec 2.0 saveState), shared by their devices.
 type SavedState struct {
 	State     string `json:"state" maxLength:"65536" doc:"The JSON text the game saved"`

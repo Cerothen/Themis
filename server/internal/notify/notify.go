@@ -1,6 +1,7 @@
 // Package notify delivers events to the notification targets parents set up
-// (nikoksr/notify services) and to their browsers (Web Push). Target settings
-// are sealed at rest; quiet hours and a minimum urgency are applied per target.
+// (nikoksr/notify services, and browsers over Web Push). Target settings are
+// sealed at rest; events, quiet hours, a minimum urgency and the language
+// apply per target.
 package notify
 
 import (
@@ -34,10 +35,13 @@ type Message struct {
 	// DeviceID limits delivery to administrators and people who see a child on
 	// this device. Not used when ChildID is set.
 	DeviceID string
-	Title    string
-	Body     string
-	URL      string // path in the web app, for Web Push
-	Urgency  string // low, normal (default) or high
+	// Text is the id in shared/notify/texts.yaml, the event's own id when empty.
+	Text string
+	// Args fills the text in: a string as it is, or a Word, Count or Span of
+	// the server's own, which each reader gets in their language.
+	Args    Args
+	URL     string // path in the web app, for browsers
+	Urgency string // low, normal (default) or high
 }
 
 // Service sends messages.
@@ -99,9 +103,12 @@ func (s *Service) Validate(service string, c Config) error {
 }
 
 // Deliver sends to one service now and returns its error without secrets.
-func (s *Service) Deliver(ctx context.Context, service string, c Config, title, body string) error {
+func (s *Service) Deliver(ctx context.Context, service string, c Config, m Rendered) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
+	if service == Browser {
+		return s.browser(ctx, c, m)
+	}
 	var n lib.Notifier
 	err := s.checkHost(ctx, service, c)
 	if err == nil {
@@ -110,7 +117,7 @@ func (s *Service) Deliver(ctx context.Context, service string, c Config, title, 
 	if err == nil {
 		notifier := lib.NewWithOptions()
 		notifier.UseServices(n)
-		err = notifier.Send(ctx, title, body)
+		err = notifier.Send(ctx, m.Title, m.Body)
 	}
 	if err != nil {
 		return errors.New(scrub(err.Error(), c))
@@ -132,7 +139,7 @@ func scrub(msg string, c Config) string {
 	return msg
 }
 
-// Notify sends a message to every subscribed target and browser. It returns
+// Notify sends a message to every subscribed target in its owner's language. It returns
 // at once; delivery happens in the background.
 func (s *Service) Notify(m Message) {
 	s.wg.Add(1)
@@ -148,8 +155,8 @@ func (s *Service) Notify(m Message) {
 func (s *Service) Wait() { s.wg.Wait() }
 
 type target struct {
-	id, service, owner, events, quietStart, quietEnd, minUrgency, tz string
-	sealed                                                           []byte
+	id, service, owner, events, quietStart, quietEnd, minUrgency, tz, lang string
+	sealed                                                                 []byte
 }
 
 func (s *Service) always(event string) bool {
@@ -177,16 +184,13 @@ func (s *Service) send(ctx context.Context, m Message) {
 	if m.Urgency == "" {
 		m.Urgency = "normal"
 	}
-	// Browsers hear first and nothing waits for a slow service.
+	// All at once, so nothing waits for a slow service.
 	var wg sync.WaitGroup
 	defer wg.Wait()
-	if s.Push != nil {
-		wg.Go(func() { s.push(ctx, m) })
-	}
 	always := s.always(m.Event)
 	who, args := m.audience()
 	rows, err := s.DB.QueryContext(ctx, `SELECT t.id, t.service, coalesce(t.owner_user_id, ''), t.events_json, t.quiet_start, t.quiet_end, t.min_urgency,
-		coalesce(u.timezone, ''), t.config_sealed
+		coalesce(u.timezone, ''), coalesce(nullif(t.language, ''), u.language, ''), t.config_sealed
 		FROM notify_target t LEFT JOIN user u ON u.id = t.owner_user_id
 		WHERE t.enabled = 1 AND (t.owner_user_id IS NULL OR (u.disabled = 0 AND `+who+`))`, args...)
 	if err != nil {
@@ -196,7 +200,7 @@ func (s *Service) send(ctx context.Context, m Message) {
 	var targets []target
 	for rows.Next() {
 		var t target
-		if err := rows.Scan(&t.id, &t.service, &t.owner, &t.events, &t.quietStart, &t.quietEnd, &t.minUrgency, &t.tz, &t.sealed); err != nil {
+		if err := rows.Scan(&t.id, &t.service, &t.owner, &t.events, &t.quietStart, &t.quietEnd, &t.minUrgency, &t.tz, &t.lang, &t.sealed); err != nil {
 			slog.Warn("notify: read target", "err", err)
 			continue
 		}
@@ -215,7 +219,7 @@ func (s *Service) send(ctx context.Context, m Message) {
 		wg.Go(func() {
 			c, err := s.Open(t.sealed)
 			if err == nil {
-				err = s.Deliver(ctx, t.service, c, m.Title, m.Body)
+				err = s.Deliver(ctx, t.service, c, s.Render(m, t.lang))
 			}
 			s.Record(ctx, t.id, err)
 		})
@@ -231,24 +235,6 @@ func (s *Service) Record(ctx context.Context, targetID string, err error) {
 		return
 	}
 	_, _ = s.DB.ExecContext(ctx, `UPDATE notify_target SET last_ok_at = ?, last_error = '' WHERE id = ?`, now, targetID)
-}
-
-func (s *Service) push(ctx context.Context, m Message) {
-	who, args := m.audience()
-	rows, err := s.DB.QueryContext(ctx, `SELECT u.id FROM user u WHERE u.disabled = 0 AND `+who, args...)
-	if err != nil {
-		slog.Warn("notify: list users", "err", err)
-		return
-	}
-	var users []string
-	for rows.Next() {
-		var id string
-		if rows.Scan(&id) == nil {
-			users = append(users, id)
-		}
-	}
-	rows.Close()
-	s.Push.Send(ctx, users, push.Message{Title: m.Title, Body: m.Body, URL: m.URL, Tag: m.Event, Urgent: m.Urgency == "high"})
 }
 
 // Quiet reports whether now falls in the quiet hours [start, end) in tz.

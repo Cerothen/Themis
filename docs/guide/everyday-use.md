@@ -47,7 +47,7 @@ Open a device for its status, commands (lock, unlock, ring, find, message, pause
 
 ## Notifications
 
-**Settings › Notifications** has global targets and **Personal settings** your own: browser push, email, Discord, Telegram, Matrix, a webhook and more. Pick the events and quiet hours for each; browser push sends every event as it happens. Emergency calls ignore quiet hours.
+**Settings › Notifications** has global targets and **Personal settings** your own: a browser, email, Discord, Telegram, Matrix, a webhook and more. Pick the events and quiet hours for each; messages come in the language you choose. To get them in the browser you are using, press **Notify this browser**; it is then listed with the others. Emergency calls ignore quiet hours.
 
 ## Other adults
 

@@ -130,7 +130,10 @@
     "too_many_attempts": "Trop de tentatives. Réessayez plus tard.",
     "unauthenticated": "Connectez-vous pour continuer.",
     "unavailable": "Le serveur n'est pas disponible.",
-    "unknown": "Une erreur s'est produite."
+    "unknown": "Une erreur s'est produite.",
+    "browser_exists": "Ce navigateur reçoit déjà les notifications.",
+    "browser_gone": "Ce navigateur n'accepte plus les notifications. Réactivez-les depuis celui-ci.",
+    "not_debug_build": "Seuls les appareils avec une version de débogage tiennent un journal."
   },
   "f": {
     "accessibility": "Accessibilité",
@@ -500,7 +503,7 @@
     "deleteTitle": "Supprimer cette destination ?",
     "someFailing": "Certaines destinations ont échoué au dernier envoi.",
     "thisBrowser": "Ce navigateur",
-    "pushHere": "Afficher les notifications sur cet appareil",
+    "pushHere": "Notifier ce navigateur",
     "pushUnsupported": "Ce navigateur ne peut pas recevoir de notifications.",
     "pushFailed": "Impossible de modifier les notifications. Vérifiez l'autorisation du navigateur.",
     "event": {
@@ -519,7 +522,12 @@
       "device_server_untrusted": "Appareil ne pouvant vérifier le serveur",
       "device_lockout_expiring": "Verrouillage bientôt expiré",
       "device_lockout_released": "Appareil libéré après expiration"
-    }
+    },
+    "useThisBrowser": "Utiliser ce navigateur",
+    "browserGone": "Ce navigateur n'accepte plus les notifications. Réactivez-les depuis celui-ci.",
+    "browserBad": "Le navigateur n'a pas donné d'adresse utilisable.",
+    "languageMine": "Ma langue",
+    "languageDefault": "Anglais (par défaut)"
   },
   "ops": {
     "upload": "Téléverser",
@@ -703,7 +711,8 @@
       "screen": "Écran",
       "apps": "Applications",
       "files": "Fichiers",
-      "network": "Réseau"
+      "network": "Réseau",
+      "logs": "Journaux"
     },
     "sent": "Envoyé à l'appareil",
     "queued": "En attente de la connexion de l'appareil",
@@ -780,7 +789,27 @@
     "wireguardHint": "Collez la configuration du tunnel de cet appareil. Une règle active le tunnel.",
     "wireguardSet": "Configuration enregistrée le {{when}}. Elle n'est plus jamais affichée.",
     "wireguardConfig": "Configuration",
-    "wireguardRemove": "Retirer"
+    "wireguardRemove": "Retirer",
+    "logs": {
+      "live": "En direct",
+      "waiting": "En attente de l'appareil",
+      "ask": "Redemander",
+      "lines_one": "{{count}} ligne",
+      "lines_other": "{{count}} lignes",
+      "copyAll": "Tout copier",
+      "copied_one": "{{count}} ligne copiée",
+      "copied_other": "{{count}} lignes copiées",
+      "copyFailed": "Le navigateur a refusé la copie. Téléchargez plutôt le journal.",
+      "download": "Télécharger",
+      "find": "Chercher dans le journal",
+      "level": "Niveau",
+      "level_D": "Tout",
+      "level_I": "Sans les détails",
+      "level_W": "Avertissements et erreurs",
+      "level_E": "Erreurs seulement",
+      "newest": "Aller à la dernière ligne",
+      "hint": "Les heures sont en UTC. Le journal peut contenir des noms de sites et d'applications, mais ni codes ni mots de passe. L'appareil cesse d'envoyer quand vous quittez cet onglet."
+    }
   },
   "kid": {
     "picture": "Importer une photo",

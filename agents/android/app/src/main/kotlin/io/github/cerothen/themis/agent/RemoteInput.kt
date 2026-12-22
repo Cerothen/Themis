@@ -31,10 +31,10 @@ object RemoteControl {
     }
 
     fun perform(ctx: Context, i: RemoteInput): Boolean {
-        val s = BlockerAccessibilityService.service() ?: return false
+        val s = BlockerAccessibilityService.service() ?: return false.also { DebugLog.w("RemoteControl", "${i.kind} ignored: the accessibility service is off") }
         val (w, h) = screen(ctx)
         fun px(f: Double, size: Float) = (f.coerceIn(0.0, 1.0) * (size - 1)).toFloat()
-        return when (i.kind) {
+        val done = when (i.kind) {
             "back" -> s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             "home" -> s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
             "recents" -> s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
@@ -53,5 +53,7 @@ object RemoteControl {
             }
             else -> false
         }
+        DebugLog.d("RemoteControl") { "${i.kind} ${if (done) "sent" else "refused by Android"}" }
+        return done
     }
 }

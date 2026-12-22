@@ -40,6 +40,7 @@ The **policy editor** draws its fields from `GET /settings/registry`. Each setti
 | Apps | Installed apps: suspend, uninstall |
 | Files | Browse, fetch, send, delete |
 | Network | The device's own WireGuard tunnel |
+| Logs | Only for a debug build of the app: its log, live, with scroll-back, filter, copy all and download |
 
 Live view asks for a new frame about once a second and sharing stops 30 seconds after the last request, so a closed tab can't leave it running. With control on, a click taps, holding presses long and dragging swipes.
 

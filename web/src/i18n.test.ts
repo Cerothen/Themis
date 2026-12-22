@@ -17,12 +17,16 @@ const flat = (o: Record<string, unknown>, p = ''): string[] =>
   Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? flat(v as Record<string, unknown>, p + k + '.') : [p + k]));
 const enKeys = flat(en);
 
+// Counted texts are used by their plain key.
+const plain = (k: string) => k.replace(/_(one|other)$/, '');
+const enPlain = new Set([...enKeys, ...enKeys.map(plain)]);
+
 describe('i18n catalogues', () => {
   it('has every key the code uses', () => {
-    expect([...literal].filter((k) => !enKeys.includes(k))).toEqual([]);
+    expect([...literal].filter((k) => !enPlain.has(k))).toEqual([]);
   });
   it('has no unused keys', () => {
-    expect(enKeys.filter((k) => !literal.has(k) && !prefixes.some((p) => k.startsWith(p)))).toEqual([]);
+    expect(enKeys.filter((k) => !literal.has(k) && !literal.has(plain(k)) && !prefixes.some((p) => k.startsWith(p)))).toEqual([]);
   });
   for (const [name, cat] of Object.entries({ fr, de, it: it_ })) {
     it(`${name} matches en once translated`, () => {
@@ -33,7 +37,7 @@ describe('i18n catalogues', () => {
     });
   }
   // A setting renamed in shared/ needs its new English text here as well.
-  const shared = Object.values(import.meta.glob(['../../shared/policy/settings.yaml', '../../shared/hardware/features.yaml', '../../shared/permissions.yaml'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>).join('\n');
+  const shared = Object.values(import.meta.glob(['../../shared/policy/settings.yaml', '../../shared/hardware/features.yaml', '../../shared/permissions.yaml', '../../shared/notify/services.yaml'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map((x) => x.split('\nevents:')[0]).join('\n'); // events have their own keys (n.event.*)
   const field = '\\b(?:name|help|group|section): ';
   const texts = shared.split('\n').flatMap((l) => [...l.matchAll(new RegExp(l.includes('{') ? `${field}(?:"([^"]*)"|([^,}]*))` : `^[\\s-]*${field}(?:"([^"]*)"|([^#>|]+))`, 'g'))]).map((m) => (m[1] ?? m[2]).trim()).filter(Boolean);
   for (const [name, cat] of Object.entries({ fr: regFr, de: regDe, it: regIt })) {

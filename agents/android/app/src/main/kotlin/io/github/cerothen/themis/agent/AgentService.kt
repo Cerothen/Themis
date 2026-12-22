@@ -14,7 +14,6 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
-import android.util.Log
 import androidx.core.app.ServiceCompat
 import io.github.cerothen.themis.domain.AppUsageMeter
 import io.github.cerothen.themis.domain.ChildRules
@@ -58,7 +57,7 @@ class AgentService : Service(), Commands.Host {
     private val socketWake = Channel<Unit>(Channel.CONFLATED)
     /** Keep the socket open until this time (elapsedRealtime) even with the screen off. */
     @Volatile private var socketUntil = 0L
-    private val socketWanted get() = screenOn || live.active || SystemClock.elapsedRealtime() < socketUntil
+    private val socketWanted get() = screenOn || live.active || logs.active || SystemClock.elapsedRealtime() < socketUntil
     private val app get() = AgentApp.from(this)
     private val meter = UsageMeter()
     private val appUsage = AppUsageMeter()
@@ -67,6 +66,7 @@ class AgentService : Service(), Commands.Host {
     private val uploads = Mutex()
     private val rulesFetch = Mutex()
 
+    override val logs by lazy { LogStream(this, app.client, scope) }
     override val notices by lazy { Notices(this) }
     override val live by lazy { LiveShare(this, scope, notices) }
     override val location by lazy { LocationReporter(this, app) { uploadDue = true; wake.trySend(Unit) } }
@@ -77,12 +77,20 @@ class AgentService : Service(), Commands.Host {
     override fun onCreate() {
         super.onCreate()
         running = this
+        DebugLog.i(TAG, "service created")
+        DebugLog.state(this)
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, Notices.STATUS_ID, notices.status(app.enforcer.policy()), type)
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            if (DebugLog.enabled) {
+                addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
+                addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+                addAction(Intent.ACTION_POWER_CONNECTED)
+                addAction(Intent.ACTION_POWER_DISCONNECTED)
+            }
         })
         scope.launch { runCatching { LockPassword.ensureToken(this@AgentService) } }
         LocationReporter.selfGrant(app.enforcer)
@@ -98,6 +106,8 @@ class AgentService : Service(), Commands.Host {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // A null intent means that Android restarted the service after ending the process.
+        if (intent == null) DebugLog.w(TAG, "restarted by Android")
         when (intent?.action) {
             ACTION_CHECKIN -> checkin()
             ACTION_UPLOAD -> uploadDue = true
@@ -106,7 +116,18 @@ class AgentService : Service(), Commands.Host {
         return START_STICKY
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        DebugLog.i(TAG, "the app was swiped away; the service goes on")
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        DebugLog.d(TAG) { "memory is short, level $level" }
+        super.onTrimMemory(level)
+    }
+
     override fun onDestroy() {
+        DebugLog.w(TAG, "service destroyed")
         runCatching { unregisterReceiver(screenReceiver) }
         location.follow(null)
         running = null
@@ -130,7 +151,10 @@ class AgentService : Service(), Commands.Host {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val e = app.enforcer
+            val pm = getSystemService(PowerManager::class.java)
+            DebugLog.i(TAG, "${intent.action?.substringAfterLast('.')}${if (pm.isDeviceIdleMode) ", dozing" else ""}${if (pm.isPowerSaveMode) ", battery saver" else ""}")
             when (intent.action) {
+                PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED, PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED -> return
                 Intent.ACTION_SCREEN_OFF -> {
                     socketUntil = SystemClock.elapsedRealtime() + SOCKET_LINGER_MS
                     if (e.asksForChild) app.store.sessionChildId = null
@@ -159,11 +183,11 @@ class AgentService : Service(), Commands.Host {
 
     private suspend fun enforceLoop() {
         while (true) {
-            try { tick() } catch (e: Exception) { Log.w(TAG, "tick failed", e) }
+            try { tick() } catch (e: Exception) { DebugLog.w(TAG, "tick failed", e) }
             when {
                 SystemClock.elapsedRealtime() >= nextCheckinAt -> syncAll()
                 else -> {
-                    if (sharedDue) { sharedDue = false; runCatching { syncShared() }.onFailure { Log.w(TAG, "shared time", it) } }
+                    if (sharedDue) { sharedDue = false; runCatching { syncShared() }.onFailure { DebugLog.w(TAG, "shared time", it) } }
                     quickUpload()
                 }
             }
@@ -193,6 +217,7 @@ class AgentService : Service(), Commands.Host {
         // Lost control (e.g. accessibility turned off): check in now so parents hear about it.
         val tier = e.tier
         if (lastTier != null && tier < lastTier!!) nextCheckinAt = 0
+        if (tier != lastTier) DebugLog.i(TAG, "control level: ${lastTier ?: "unknown"} to $tier")
         lastTier = tier
         var policy = e.policy()
         if (policy != null && !policy.paused && e.bankStep(policy)) policy = e.policy()
@@ -200,7 +225,7 @@ class AgentService : Service(), Commands.Host {
         val now = Triple(s.rules, e.childId(), Lockout.state(s))
         if (now != lastScope) {
             lastScope = now
-            scope.launch(Dispatchers.IO) { runCatching { NetworkControl.reapply(this@AgentService) }.onFailure { Log.w(TAG, "network", it) } }
+            scope.launch(Dispatchers.IO) { runCatching { NetworkControl.reapply(this@AgentService) }.onFailure { DebugLog.w(TAG, "network", it) } }
             withContext(Dispatchers.Main) { location.follow(e.rulesNow()) }
             if (now.third != Lockout.State.NORMAL) notices.tell(getString(R.string.lockout_title), getString(if (now.third == Lockout.State.LOCKED) R.string.notice_lockout else R.string.notice_released), Notices.LOCKOUT_ID, MainActivity.intent(this, Page.HOME))
         }
@@ -213,7 +238,11 @@ class AgentService : Service(), Commands.Host {
         meter.observe(SystemClock.elapsedRealtime(), if (fg != null && fg == game) policy?.counting == true && policy.blockReason == null else verdict is Verdict.Allow && verdict.counted, policy?.slot?.ref, screenOn)
         e.recordUsed(meter.drain())
         recordUsage(fg, policy?.rules)
-        e.apply(policy, if (fg == game) null else fg, screenOn)
+        val blockedNow = e.apply(policy, if (fg == game) null else fg, screenOn)
+        DebugLog.change(TAG) {
+            "child ${policy?.childId ?: "nobody"}, window ${policy?.slot?.ref ?: "none"}, ${policy?.blockReason?.let { "locked: $it" } ?: if (policy == null) "no rules yet" else "open"}" +
+                "${if (policy?.paused == true) ", paused" else ""}, app ${fg ?: "unknown"}${if (blockedNow) " blocked" else ""}"
+        }
         if (policy != null) e.noteOveruse(policy)
         val remaining = policy?.remainingSeconds
         // A new window starts its own countdown.
@@ -254,7 +283,7 @@ class AgentService : Service(), Commands.Host {
         lastNow = now
         lastNowAt = SystemClock.elapsedRealtime()
         scope.launch {
-            try { app.client.putNow(now) } catch (ex: Exception) { lastNow = null; Log.w(TAG, "now report failed", ex) }
+            try { app.client.putNow(now) } catch (ex: Exception) { lastNow = null; DebugLog.w(TAG, "now report failed", ex) }
         }
     }
 
@@ -289,11 +318,13 @@ class AgentService : Service(), Commands.Host {
     private suspend fun syncAll() {
         val s = app.store
         SyncStatus.running = true
+        val began = SystemClock.elapsedRealtime()
         val name = getString(R.string.step_checkin)
         try {
             val r = app.client.checkin(status())
             SyncStatus.record(name, null)
             SyncStatus.lastCheckinAt = System.currentTimeMillis()
+            DebugLog.i(TAG, "checked in after ${SystemClock.elapsedRealtime() - began} ms: rules ${r.revision} (have ${s.rules?.revision ?: "none"}), ${r.pendingCommands} commands${s.handshake?.let { ", $it" } ?: ""}")
             if (s.untrustedUnreported) {
                 s.untrustedUnreported = false
                 s.addEvent(DeviceEvent(DeviceEvent.SERVER_UNTRUSTED, at = Instant.now().toString()))
@@ -324,17 +355,18 @@ class AgentService : Service(), Commands.Host {
             if (app.enforcer.rulesNow()?.flag("device.auto_update", true) != false) step(R.string.step_update) { Updater.check(this, force = false) }
         } catch (e: RevokedException) {
             // A parent removed this device from the server: let go of it.
-            Log.i(TAG, "removed by the server")
+            DebugLog.i(TAG, "removed by the server")
             withContext(Dispatchers.IO) { Offboarding.offboard(this@AgentService) }
         } catch (e: Exception) {
             SyncStatus.record(name, e)
-            Log.w(TAG, "check-in failed", e)
+            DebugLog.w(TAG, "check-in failed", e)
             if (untrusted(e)) warnUntrusted()
         } finally {
             SyncStatus.running = false
             val rules = app.enforcer.rulesNow()
             val min = if (screenOn) rules?.int("device.checkin_screen_on_minutes", 5) else rules?.int("device.checkin_minutes", 20)
             nextCheckinAt = SystemClock.elapsedRealtime() + (min ?: 5).coerceIn(1, 24 * 60) * 60_000L
+            DebugLog.d(TAG) { "next check-in in ${min ?: 5} min" }
         }
     }
 
@@ -369,6 +401,7 @@ class AgentService : Service(), Commands.Host {
             sdk = Build.VERSION.SDK_INT,
             phoneNumber = CallControl.ownNumber(this),
             capabilities = e.capabilities(),
+            debug = BuildConfig.DEBUG,
         )
     }
 
@@ -377,6 +410,7 @@ class AgentService : Service(), Commands.Host {
         if (s.handshake == "update_agent") return@withLock
         val b = app.client.bundle()
         s.rules = b
+        DebugLog.i(TAG, "rules ${b.revision} stored: ${b.children.size} children, asks who: ${b.asks}")
         SyncStatus.lastRulesChangeAt = System.currentTimeMillis()
         // The rules carry these windows now.
         s.localTemp = s.localTemp.filter { !it.uploaded }
@@ -426,7 +460,7 @@ class AgentService : Service(), Commands.Host {
         val now = SystemClock.elapsedRealtime()
         val limited = screenOn && now - lastQuickUpload >= 60_000 && app.enforcer.policy()?.let { p -> p.child != null && (p.counting || p.rules.software.any { it.limitMinutes > 0 }) } == true
         if (!limited && !uploadDue) return
-        runCatching { upload() }.onFailure { Log.w(TAG, "quick upload", it) }
+        runCatching { upload() }.onFailure { DebugLog.w(TAG, "quick upload", it) }
     }
 
     private var sentTotals: Set<DeviceEvent> = emptySet()
@@ -489,7 +523,7 @@ class AgentService : Service(), Commands.Host {
         val missing = app.client.putApps(apps)
         for (pkg in missing.take(200)) {
             val png = app.enforcer.iconPng(pkg) ?: continue
-            runCatching { app.client.putIcon(pkg, png) }.onFailure { Log.w(TAG, "icon upload failed for $pkg", it) }
+            runCatching { app.client.putIcon(pkg, png) }.onFailure { DebugLog.w(TAG, "icon upload failed for $pkg", it) }
         }
         app.store.appsHash = hash
     }
@@ -504,16 +538,16 @@ class AgentService : Service(), Commands.Host {
             val closed = Channel<Unit>(1)
             try {
                 socket = app.client.openSocket(object : WebSocketListener() {
-                    override fun onOpen(webSocket: WebSocket, response: Response) { backoff = 5_000L; SyncStatus.socketConnected = true }
+                    override fun onOpen(webSocket: WebSocket, response: Response) { backoff = 5_000L; SyncStatus.socketConnected = true; DebugLog.i(TAG, "socket open") }
                     override fun onMessage(webSocket: WebSocket, text: String) { scope.launch { onSocketMessage(text) } }
-                    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { closed.trySend(Unit) }
-                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { closed.trySend(Unit) }
+                    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { DebugLog.i(TAG, "socket closed: $code $reason"); closed.trySend(Unit) }
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { DebugLog.w(TAG, "socket lost: ${t.message ?: t.javaClass.simpleName}${response?.let { " (HTTP ${it.code})" } ?: ""}"); closed.trySend(Unit) }
                 })
                 closed.receive()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "socket failed", e)
+                DebugLog.w(TAG, "socket failed", e)
             }
             socket = null
             SyncStatus.socketConnected = false
@@ -526,6 +560,7 @@ class AgentService : Service(), Commands.Host {
     /** Messages are hints only: what they announce is fetched with a signed answer. */
     private suspend fun onSocketMessage(text: String) {
         val env = runCatching { app.client.json.decodeFromString(Envelope.serializer(), text) }.getOrNull() ?: return
+        if (env.type != "ping" && env.type != "live_input") DebugLog.d(TAG) { "server says ${env.type}" }
         try {
             when (env.type) {
                 "command" -> commands.fetch()
@@ -536,7 +571,7 @@ class AgentService : Service(), Commands.Host {
                 "ping" -> socket?.send(app.client.json.encodeToString(Envelope.serializer(), Envelope("pong", env.id)))
             }
         } catch (e: Exception) {
-            Log.w(TAG, "after ${env.type}", e)
+            DebugLog.w(TAG, "after ${env.type}", e)
         }
     }
 

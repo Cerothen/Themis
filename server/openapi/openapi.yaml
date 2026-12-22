@@ -680,6 +680,9 @@ components:
             - device_admin
             - device_owner
           type: string
+        debug:
+          description: The app is a debug build
+          type: boolean
         minServer:
           description: Oldest server this agent supports
           type: string
@@ -1342,6 +1345,29 @@ components:
       required:
         - entries
       type: object
+    Device-logsRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-logsRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        lines:
+          items:
+            type: string
+          maxItems: 5000
+          type:
+            - array
+            - "null"
+        restart:
+          description: These are the first lines of the whole log
+          type: boolean
+      required:
+        - lines
+      type: object
     DeviceLive:
       additionalProperties: false
       properties:
@@ -1399,6 +1425,9 @@ components:
           type: string
         controlTier:
           type: string
+        debugBuild:
+          description: The app is a debug build, which keeps a log (GET /devices/{id}/logs)
+          type: boolean
         enrolledAt:
           format: date-time
           type: string
@@ -1465,6 +1494,7 @@ components:
         - osVersion
         - sdk
         - agentVersion
+        - debugBuild
         - controlTier
         - timezone
         - enrolledAt
@@ -1710,6 +1740,43 @@ components:
         - takenAt
         - contentType
         - size
+      type: object
+    DevlogPage:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/DevlogPage.json
+          format: uri
+          readOnly: true
+          type: string
+        at:
+          description: When the last lines arrived
+          format: date-time
+          type: string
+        epoch:
+          description: Changes when the device sends its log from the start again; drop the lines you hold then
+          format: int64
+          type: integer
+        lines:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        next:
+          description: Pass as after to get only newer lines
+          format: int64
+          type: integer
+        receiving:
+          description: The device is sending right now
+          type: boolean
+      required:
+        - epoch
+        - next
+        - lines
+        - receiving
       type: object
     DomainCount:
       additionalProperties: false
@@ -3497,6 +3564,21 @@ components:
           description: Identity provider sign-out page to open next
           type: string
       type: object
+    LogsResult:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/LogsResult.json
+          format: uri
+          readOnly: true
+          type: string
+        keepSending:
+          type: boolean
+      required:
+        - keepSending
+      type: object
     MapConfig:
       additionalProperties: false
       properties:
@@ -3717,6 +3799,15 @@ components:
           type: boolean
         id:
           type: string
+        language:
+          description: Language of the messages; empty follows the owner's own setting
+          enum:
+            - ""
+            - en
+            - fr
+            - de
+            - it
+          type: string
         lastError:
           type: string
         lastOkAt:
@@ -3781,6 +3872,15 @@ components:
         global:
           description: Shared by the household (needs notify.global); set on create only
           type: boolean
+        language:
+          description: Language of the messages; empty follows the owner's own setting
+          enum:
+            - ""
+            - en
+            - fr
+            - de
+            - it
+          type: string
         minUrgency:
           enum:
             - low
@@ -5138,26 +5238,6 @@ components:
       required:
         - publicKey
       type: object
-    PushSubscription:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/api/schemas/PushSubscription.json
-          format: uri
-          readOnly: true
-          type: string
-        endpoint:
-          format: uri
-          maxLength: 2000
-          type: string
-        keys:
-          $ref: "#/components/schemas/SubscriptionKeysStruct"
-      required:
-        - endpoint
-        - keys
-      type: object
     PwInBody:
       additionalProperties: false
       properties:
@@ -5729,19 +5809,6 @@ components:
         - os
         - packages
         - name
-      type: object
-    SubscriptionKeysStruct:
-      additionalProperties: false
-      properties:
-        auth:
-          maxLength: 100
-          type: string
-        p256dh:
-          maxLength: 200
-          type: string
-      required:
-        - p256dh
-        - auth
       type: object
     TempWindow:
       additionalProperties: false
@@ -6975,6 +7042,31 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Send one live-screen frame; stop when keepSharing is false
+      tags:
+        - Device API
+  /api/device/v1/logs:
+    post:
+      operationId: device-logs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Device-logsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogsResult"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Send log lines (debug builds only); stop when keepSending is false
       tags:
         - Device API
   /api/device/v1/now:
@@ -9274,6 +9366,43 @@ paths:
       summary: Where a device was, and its arrivals and departures
       tags:
         - Reports
+  /api/v1/devices/{id}/logs:
+    get:
+      operationId: get-device-logs
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: epoch
+          schema:
+            format: int64
+            type: integer
+        - explode: false
+          in: query
+          name: after
+          schema:
+            format: int64
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DevlogPage"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: The agent's own log, from devices on a debug build. Send the start_logs command first; fetching keeps the device sending, and it stops 30 s after the last fetch
+      tags:
+        - Devices
   /api/v1/devices/{id}/pin:
     get:
       operationId: get-device-pin
@@ -11806,48 +11935,6 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: The key browsers subscribe with
-      tags:
-        - Notifications
-  /api/v1/notify/push/subscription:
-    delete:
-      operationId: remove-push-subscription
-      parameters:
-        - explode: false
-          in: query
-          name: endpoint
-          required: true
-          schema:
-            type: string
-      responses:
-        "204":
-          description: No Content
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/V2ErrorModel"
-          description: Error
-      summary: Stop push notifications to a browser
-      tags:
-        - Notifications
-    post:
-      operationId: add-push-subscription
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PushSubscription"
-        required: true
-      responses:
-        "204":
-          description: No Content
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/V2ErrorModel"
-          description: Error
-      summary: Send this browser push notifications
       tags:
         - Notifications
   /api/v1/notify/services:

@@ -11,7 +11,6 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.util.Log
 
 /**
  * Find my tablet: plays the alarm sound on a loop at full alarm volume, and vibrates, until it is
@@ -49,11 +48,12 @@ object Ringer {
                     start()
                 }
             } catch (e: Exception) {
-                Log.w("Ringer", "no alarm sound", e)
+                DebugLog.w("Ringer", "no alarm sound", e)
                 null
             }
             vibrator(c)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 400), 0))
             state.value = true
+            DebugLog.i("Ringer", "ringing, alarm volume was $savedVolume")
             main.removeCallbacks(timeout)
             main.postDelayed(timeout, MAX_MS)
         }
@@ -66,6 +66,7 @@ object Ringer {
         main.removeCallbacks(timeout)
         player?.let { runCatching { it.stop() }; it.release() }
         player = null
+        if (ringing) DebugLog.i("Ringer", "stopped")
         state.value = false
         vibrator(c)?.cancel()
         if (savedVolume >= 0) {

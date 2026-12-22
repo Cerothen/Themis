@@ -130,7 +130,10 @@
     "too_many_attempts": "Troppi tentativi. Riprova più tardi.",
     "unauthenticated": "Accedi per continuare.",
     "unavailable": "Il server non è disponibile.",
-    "unknown": "Qualcosa non ha funzionato."
+    "unknown": "Qualcosa non ha funzionato.",
+    "browser_exists": "Questo browser riceve già le notifiche.",
+    "browser_gone": "Questo browser non accetta più le notifiche. Le riattivi da lì.",
+    "not_debug_build": "Solo i dispositivi con una versione di debug tengono un registro."
   },
   "f": {
     "accessibility": "Accessibilità",
@@ -500,7 +503,7 @@
     "deleteTitle": "Eliminare questa destinazione?",
     "someFailing": "Alcune destinazioni hanno fallito l'ultimo invio.",
     "thisBrowser": "Questo browser",
-    "pushHere": "Mostra notifiche su questo dispositivo",
+    "pushHere": "Notifica questo browser",
     "pushUnsupported": "Questo browser non può ricevere notifiche.",
     "pushFailed": "Impossibile modificare le notifiche. Controlla l'autorizzazione del browser.",
     "event": {
@@ -519,7 +522,12 @@
       "device_server_untrusted": "Il dispositivo non ha verificato il server",
       "device_lockout_expiring": "Blocco di sicurezza in scadenza",
       "device_lockout_released": "Dispositivo rilasciato dopo la scadenza"
-    }
+    },
+    "useThisBrowser": "Usa questo browser",
+    "browserGone": "Questo browser non accetta più le notifiche. Le riattivi da lì.",
+    "browserBad": "Il browser non ha fornito un indirizzo utilizzabile.",
+    "languageMine": "La mia lingua",
+    "languageDefault": "Inglese (predefinito)"
   },
   "ops": {
     "upload": "Carica",
@@ -703,7 +711,8 @@
       "screen": "Schermo",
       "apps": "App",
       "files": "File",
-      "network": "Rete"
+      "network": "Rete",
+      "logs": "Registri"
     },
     "sent": "Inviato al dispositivo",
     "queued": "In attesa che il dispositivo si connetta",
@@ -780,7 +789,27 @@
     "wireguardHint": "Incolla la configurazione del tunnel di questo dispositivo. Una regola attiva il tunnel.",
     "wireguardSet": "Configurazione salvata il {{when}}. Non viene più mostrata.",
     "wireguardConfig": "Configurazione",
-    "wireguardRemove": "Rimuovi"
+    "wireguardRemove": "Rimuovi",
+    "logs": {
+      "live": "In diretta",
+      "waiting": "In attesa del dispositivo",
+      "ask": "Richiedi di nuovo",
+      "lines_one": "{{count}} riga",
+      "lines_other": "{{count}} righe",
+      "copyAll": "Copia tutto",
+      "copied_one": "{{count}} riga copiata",
+      "copied_other": "{{count}} righe copiate",
+      "copyFailed": "Il browser ha rifiutato la copia. Scarichi invece il registro.",
+      "download": "Scarica",
+      "find": "Cerca nel registro",
+      "level": "Livello",
+      "level_D": "Tutto",
+      "level_I": "Senza dettagli",
+      "level_W": "Avvisi ed errori",
+      "level_E": "Solo errori",
+      "newest": "Vai alla riga più recente",
+      "hint": "Gli orari sono in UTC. Il registro può contenere nomi di siti e app, ma non PIN né password. Il dispositivo smette di inviare quando lascia questa scheda."
+    }
   },
   "kid": {
     "picture": "Carica una foto",

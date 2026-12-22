@@ -28,6 +28,7 @@ var commandPermission = map[string]string{
 	"message": "devices.command", "uninstall_app": "devices.command", "update_app": "devices.command",
 	"suspend_app": "devices.command", "unsuspend_app": "devices.command", "set_lock_password": "devices.command",
 	"screenshot": "devices.screen", "start_live_share": "devices.screen", "stop_live_share": "devices.screen",
+	"start_logs": "devices.logs",
 	"rotate_pin": "devices.pin", "offboard": "devices.remove", "wipe": "devices.erase",
 	"file_list": "devices.files", "file_delete": "devices.files.write", "file_mkdir": "devices.files.write",
 }
@@ -196,7 +197,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if err := auth.Require(p, "devices.view"); err != nil {
 				return nil, crud.Err(err)
 			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			if d.Devices == nil {
@@ -223,7 +224,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if err := auth.Require(p, "devices.view"); err != nil {
 				return nil, crud.Err(err)
 			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			list, err := d.Devices.Commands(ctx, in.ID, false, 100)
@@ -248,7 +249,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if adminOnlyCommands[in.Body.Kind] && !p.IsAdmin {
 				return nil, huma.Error403Forbidden("administrators only")
 			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			if strings.HasPrefix(in.Body.Kind, "file_") {
@@ -257,6 +258,11 @@ func registerDevices(api huma.API, d *Deps) {
 				}
 				_ = json.Unmarshal(in.Body.Payload, &f)
 				if _, err := cleanPath(f.Path); err != nil {
+					return nil, err
+				}
+			}
+			if in.Body.Kind == "start_logs" {
+				if err := d.debugBuild(ctx, in.ID); err != nil {
 					return nil, err
 				}
 			}
@@ -289,7 +295,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if err := auth.Require(p, "devices.pin"); err != nil {
 				return nil, crud.Err(err)
 			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			o, err := d.readPIN(ctx, in.ID)
@@ -305,7 +311,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if err := auth.Require(p, "devices.pin"); err != nil {
 				return nil, crud.Err(err)
 			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			if _, err := d.RotatePIN(ctx, d.DB, in.ID); err != nil {
@@ -330,7 +336,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if err := auth.Require(p, "devices.pin"); err != nil {
 				return nil, crud.Err(err)
 			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			o, err := d.readPIN(ctx, in.ID)
@@ -344,6 +350,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if uses == nil {
 				uses = []entity.Use{}
 			}
+			d.Logs.Forget(in.ID)
 			d.Audit(ctx, "device.force_deleted", "device/"+in.ID, map[string]any{"removedFrom": uses})
 			d.Changed(ctx, "device", in.ID)
 			return &struct{ Body crud.DeleteResult }{crud.DeleteResult{RemovedFrom: uses}}, nil

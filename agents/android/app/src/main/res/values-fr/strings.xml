@@ -306,4 +306,6 @@
     <string name="adb_failed">Impossible de prendre le contrôle total :</string>
     <string name="adb_accounts">Supprimez tous les comptes dans Paramètres > Comptes et réessayez.</string>
     <string name="a11y_description">Détecte l’application affichée pour appliquer les règles de temps d’écran et lit la barre d’adresse des navigateurs pour l’historique web.</string>
+    <string name="vpn_session">Filtre DNS</string>
+    <string name="wake_channel">Réveille cet appareil quand un parent envoie quelque chose</string>
 </resources>

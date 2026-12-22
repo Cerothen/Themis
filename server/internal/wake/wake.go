@@ -175,7 +175,7 @@ func (s *Service) WakeNow(ctx context.Context, deviceID string) error {
 	var status int
 	switch {
 	case kind == UnifiedPush && s.unifiedPush:
-		status, err = s.Push.SendRaw(ctx, target, p256dh, auth, []byte(`{"wake":1}`), 300)
+		status, err = s.Push.SendRaw(ctx, nil, target, p256dh, auth, []byte(`{"wake":1}`), 300)
 	case kind == FCM && s.fcm != nil:
 		status, err = s.sendFCM(ctx, target)
 	default:

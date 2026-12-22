@@ -13,7 +13,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import java.io.File
 
@@ -47,7 +46,8 @@ object Offboarding {
      */
     fun offboard(ctx: Context) {
         val app = AgentApp.from(ctx)
-        runCatching { app.enforcer.releaseDeviceOwner() }.onFailure { Log.w(TAG, "release", it) }
+        DebugLog.w(TAG, "offboarding; can remove itself unattended: ${canRemoveSilently(ctx)}")
+        runCatching { app.enforcer.releaseDeviceOwner() }.onFailure { DebugLog.w(TAG, "release", it) }
         runCatching { NetworkControl.stop(ctx) }
         app.store.clear()
         DeviceKey.reset()
@@ -68,6 +68,7 @@ object Offboarding {
         Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 1)
         LocalAdb(ctx).use { adb ->
             if (!adb.connectTls(ctx, 20_000)) {
+                DebugLog.w(TAG, "no wireless debugging connection; asking for a tap instead")
                 false
             } else {
                 // Turn wireless debugging back off in the same shell, then remove the app (this ends our process).
@@ -76,7 +77,7 @@ object Offboarding {
             }
         }
     } catch (e: Exception) {
-        Log.w(TAG, "silent removal failed", e)
+        DebugLog.w(TAG, "silent removal failed", e)
         runCatching { Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 0) }
         false
     }

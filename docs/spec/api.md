@@ -17,12 +17,12 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 | Sign-in | `/auth/config`, `/auth/first-run`, `/auth/login`, `/auth/logout`, `/auth/oidc/*`, `/me`, `/me/password`, `/me/sessions`, `/me/tokens` |
 | Entities | `/children`, `/devices` (no create), `/policies`, `/software-groups`, `/hardware-groups`, `/wifi-groups`, `/domain-groups` (`/{id}/refresh`), `/phone-groups`, `/schedules`, `/holidays`, `/places`, `/games`, `/game-groups`, `/earnings`, `/chores`, `/users` (`/builtin`, `/{id}/password`), `/groups` |
 | Child | `/children/{id}/policies`, `/credential`, `/avatar`, `/time` (read; give or take `seconds` for `now` or the `bank`), `/temp-windows`, `/export`, `/data` (delete what was collected) |
-| Device | `/devices/{id}/policies`, `/assignment`, `/status` (everything it reports), `/apps`, `/pin`, `/pin/rotate`, `/commands`, `/screenshots`, `/live`, `/live/input`, `/locations`, `/transfers`, `/uploads`, `/wireguard`; `DELETE ?pin=` is force delete |
+| Device | `/devices/{id}/policies`, `/assignment`, `/status` (everything it reports), `/apps`, `/pin`, `/pin/rotate`, `/commands`, `/screenshots`, `/live`, `/live/input`, `/logs` (debug builds), `/locations`, `/transfers`, `/uploads`, `/wireguard`; `DELETE ?pin=` is force delete |
 | Adding devices | `/enrollments` (ticket), `/enrollments/app` (app with a ticket built in), `/reconnect-requests`, `/agents` (packages) |
 | Requests | `/requests`, `/requests/time/{id}`, `/requests/apps/{id}`, `/requests/chores/{id}` |
 | What applies | `/settings/registry`, `/templates`, `/policies/{id}/export`, `/policies/import` (a file or a template; missing building blocks are created, same names reused), `/preview`, `/capabilities`, `/live` (who is using what right now) |
 | Custom games | `/custom-games`, `/custom-games/sessions`, `…/versions/{version}`, `…/replay-url`, `/children/{child}/custom-games/{id}/state` |
-| Notifications | `/notify/services`, `/notify/targets` (`/{id}/test`), `/notify/push`, `/notify/push/subscription` |
+| Notifications | `/notify/services`, `/notify/targets` (`/{id}/test`), `/notify/push` (the key a browser needs to subscribe; the result is saved as a target of the service `browser`) |
 | Reports | `/reports/usage`, `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps`, `/apps/{id}/icon`, `/maps`, `/maps/search` |
 | Server | `/settings/server`, `/retention`, `/ca`, `/ca/rotate`, `/backups`, `/health`, `/audit`, `/permissions`, `/locks` |
 | Live | `/ws`: events that tell the page to fetch again; data always comes from REST |
@@ -37,12 +37,17 @@ Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets
 | --- | --- |
 | `devices.command` | `lock`, `unlock_screen`, `sync`, `pause_restrictions {minutes}`, `resume_restrictions`, `ring`, `stop_ring`, `locate`, `message {title, body, fullScreen}`, `suspend_app`, `unsuspend_app`, `uninstall_app {package}`, `update_app`, `set_lock_password {password}` (administrators) |
 | `devices.screen` | `screenshot`, `start_live_share {control}`, `stop_live_share` |
+| `devices.logs` | `start_logs` (debug builds only) |
 | `devices.files`, `devices.files.write` | `file_list {path}`; `file_delete`, `file_mkdir` |
 | `devices.remove`, `devices.erase` | `offboard`; `wipe` |
 
 The server queues these itself: `rotate_pin`, `answer_time_request`, `adjust_time`, `allow_install`, `file_get`, `file_put`.
 
 There is no command to install an app: Android lets an agent install only what it can get as a file, and children ask for store apps instead.
+
+### Device logs
+
+A debug build of the app keeps a detailed log of what it does and why. `start_logs` asks the device to send it: first everything it kept, then new lines about once a second to `POST /api/device/v1/logs`. `GET /devices/{id}/logs?epoch&after` returns the lines after a position; a new `epoch` means that the device started over. Reading keeps the device sending, and it stops 30 seconds after the last read. The server holds at most 4 MB per device, in memory only. A release build has no log, and every one of these calls answers 409 `not_debug_build`.
 
 ### Files
 
@@ -64,6 +69,7 @@ Every request carries `X-Request-Nonce`. Every answer carries `X-Themis-Time`, `
 | `PUT /temp-windows`, `DELETE /temp-windows/{id}` | Temporary windows started on the device |
 | `PUT /children/{id}/credential`, `GET /children/{id}/avatar` | A child's own new sign-in (hash only); their picture |
 | `PUT /apps`, `PUT /apps/{package}/icon` | Installed apps |
+| `POST /logs` | Log lines of a debug build while somebody reads them |
 | `POST /screenshots`, `POST/DELETE /live/frame`, `GET/PUT /transfers/{id}` | Screen and files |
 | `GET /custom-games/{id}/versions/{version}/package`, `POST /custom-games/sessions`, `GET/PUT /custom-games/{id}/state` | Custom games |
 | `GET /app/latest`, `GET /app/package` | Updates |

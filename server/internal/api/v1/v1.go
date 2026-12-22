@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -23,6 +22,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/capabilities"
 	"github.com/Cerothen/themis/server/internal/config"
 	"github.com/Cerothen/themis/server/internal/devices"
+	"github.com/Cerothen/themis/server/internal/devlog"
 	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/games"
 	"github.com/Cerothen/themis/server/internal/hub"
@@ -53,6 +53,7 @@ type Deps struct {
 	Games   *games.Store
 	Wake    *wake.Service
 	Live    *live.Frames
+	Logs    *devlog.Logs
 	// TLSFingerprint is the SHA-256 of the self-signed TLS authority, when there is one.
 	TLSFingerprint string
 	// ListsDue wakes the domain list loop after a group was saved.
@@ -70,7 +71,11 @@ func Register(api huma.API, d *Deps) {
 	if d.Live == nil {
 		d.Live = &live.Frames{}
 	}
+	if d.Logs == nil {
+		d.Logs = &devlog.Logs{}
+	}
 	registerEntities(api, d)
+	registerLogs(api, d)
 	registerAuth(api, d)
 	registerLinks(api, d)
 	registerSystem(api, d)
@@ -514,13 +519,4 @@ func (d *Deps) prepareWifi(ctx context.Context, tx *sql.Tx, p *auth.Principal, o
 		n.Password = nil
 	}
 	return nil
-}
-
-// statusOf maps an error to an HTTP status for non-Huma handlers.
-func statusOf(err error) int {
-	var se huma.StatusError
-	if errors.As(crud.Err(err), &se) {
-		return se.GetStatus()
-	}
-	return http.StatusInternalServerError
 }

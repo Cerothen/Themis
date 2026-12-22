@@ -213,7 +213,7 @@ func registerLinks(api huma.API, d *Deps) {
 			if err := auth.Require(p, "devices.edit"); err != nil {
 				return nil, crud.Err(err)
 			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil && !p.IsAdmin {
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
 				// Unassigned devices are only visible to administrators.
 				return nil, crud.Err(err)
 			}
@@ -337,7 +337,7 @@ func registerLinks(api huma.API, d *Deps) {
 			d.Audit(ctx, "child.temp_window", "child/"+in.ID, t)
 			var child string
 			_ = d.DB.QueryRowContext(ctx, `SELECT name FROM child WHERE id = ?`, in.ID).Scan(&child)
-			d.Tell(notify.Message{Event: "window.started", ChildID: in.ID, Urgency: "low", Title: "Temporary window for " + child, Body: "A temporary window has started.", URL: "/children"})
+			d.Tell(notify.Message{Event: "window.started", ChildID: in.ID, Urgency: "low", Args: notify.Args{"child": child}, URL: "/children"})
 			d.Changed(ctx, "child", in.ID)
 			return &struct{ Body TempWindow }{t}, nil
 		})
@@ -368,7 +368,7 @@ func registerLinks(api huma.API, d *Deps) {
 				return nil, crud.Err(err)
 			}
 			b := in.Body
-			if err := d.canSeeDevice(ctx, p, b.DeviceID); err != nil && !p.IsAdmin {
+			if err := d.canSeeDevice(ctx, p, b.DeviceID); err != nil {
 				return nil, crud.Err(err)
 			}
 			if b.ChildID != "" {

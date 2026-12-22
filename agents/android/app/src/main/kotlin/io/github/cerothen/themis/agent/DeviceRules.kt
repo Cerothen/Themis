@@ -10,7 +10,6 @@ import android.net.wifi.WifiManager
 import android.net.wifi.WifiSsid
 import android.os.Build
 import android.os.UserManager
-import android.util.Log
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.WifiDecision
 
@@ -74,6 +73,7 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
             if (before != null && (key in before) == (key in want)) continue
             attempt(key) { if (key in want) dpm.addUserRestriction(admin, key) else dpm.clearUserRestriction(admin, key) }
         }
+        if (before != want) DebugLog.i(TAG, "restrictions: ${want.sorted().joinToString().ifEmpty { "none" }}${if (paused) " (paused)" else ""}${if (inCall) " (in a call)" else ""}")
         restrictions = want
         blocked("camera").let { if (it != cameraOff) { attempt("camera") { dpm.setCameraDisabled(admin, it) }; cameraOff = it } }
         blocked("screen_capture").let { if (it != captureOff) { attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, it) }; captureOff = it } }
@@ -114,7 +114,7 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
     }
 
     private inline fun attempt(what: String, block: () -> Unit) {
-        try { block() } catch (e: Exception) { Log.w(TAG, "could not set $what: ${e.message}") }
+        try { block() } catch (e: Exception) { DebugLog.w(TAG, "could not set $what: ${e.message}") }
     }
 
     /**
@@ -144,7 +144,8 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
             if (done[n.ssid] == n.hashCode() && n.ssid in saved) continue
             saved[n.ssid]?.let { wm.removeNetwork(it.networkId) }
             val id = wm.addNetwork(config(n))
-            if (id == -1) { Log.w(TAG, "could not add a Wi-Fi network"); continue }
+            if (id == -1) { DebugLog.w(TAG, "could not add Wi-Fi network ${n.ssid}"); continue }
+            DebugLog.i(TAG, "added Wi-Fi network ${n.ssid}")
             wm.enableNetwork(id, false)
             done[n.ssid] = n.hashCode()
         }

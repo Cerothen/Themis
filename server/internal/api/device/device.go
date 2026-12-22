@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/x509"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -248,7 +249,7 @@ func Register(api huma.API, d *Deps) {
 				}
 				if isNew {
 					audit(ctx, d, st.DeviceID, "device.reconnect_requested", nil)
-					d.Tell(notify.Message{Event: "device.reconnect_requested", DeviceID: st.DeviceID, Title: "A device wants to reconnect", Body: in.Body.Info.Name + " is waiting for approval.", URL: "/devices"})
+					d.Tell(notify.Message{Event: "device.reconnect_requested", DeviceID: st.DeviceID, Args: notify.Args{"device": notify.NameOr(in.Body.Info.Name, "a_device")}, URL: "/devices"})
 					if d.Hub != nil {
 						d.Hub.Event("device.reconnect_requested", map[string]string{"deviceId": st.DeviceID, "name": in.Body.Info.Name})
 					}
@@ -317,7 +318,7 @@ func Register(api huma.API, d *Deps) {
 			}
 			if devices.TierDropped(prevTier, in.Body.ControlTier) {
 				audit(ctx, d, id, "device.tier_dropped", map[string]string{"from": prevTier, "to": in.Body.ControlTier})
-				d.Tell(notify.Message{Event: "device.tier_drop", DeviceID: id, Urgency: "high", Title: deviceName(ctx, d, id) + ": control level dropped", Body: "From " + prevTier + " to " + in.Body.ControlTier + ".", URL: "/devices"})
+				d.Tell(notify.Message{Event: "device.tier_drop", DeviceID: id, Urgency: "high", Args: notify.Args{"device": deviceName(ctx, d.DB, id), "from": notify.Word("tier." + prevTier), "to": notify.Word("tier." + in.Body.ControlTier)}, URL: "/devices"})
 			}
 			out := CheckinResult{Pending: n, Handshake: version.Check(in.Body.AgentVersion, in.Body.MinServer), Wake: d.Wake.Offer(ctx, id)}
 			if err := d.DB.QueryRowContext(ctx, `SELECT revision FROM rules_revision WHERE id = 1`).Scan(&out.Revision); err != nil {
@@ -386,6 +387,7 @@ func Register(api huma.API, d *Deps) {
 				if _, err := entity.Delete(ctx, d.DB, "device", dev); err != nil {
 					return nil, err
 				}
+				d.Logs.Forget(dev)
 				d.Changed(ctx, "device", dev)
 			}
 			if err := finishTransfer(ctx, d, cmd, in.Body.OK, in.Body.Result); err != nil {
@@ -399,10 +401,12 @@ func Register(api huma.API, d *Deps) {
 		})
 }
 
-func deviceName(ctx context.Context, d *Deps, id string) string {
-	name := "A device"
-	_ = d.DB.QueryRowContext(ctx, `SELECT name FROM device WHERE id = ?`, id).Scan(&name)
-	return name
+func deviceName(ctx context.Context, db interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, id string) any {
+	var name string
+	_ = db.QueryRowContext(ctx, `SELECT name FROM device WHERE id = ?`, id).Scan(&name)
+	return notify.NameOr(name, "a_device")
 }
 
 func orDefault(s, def string) string {

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -233,11 +232,7 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 		if err != nil || n == 0 || !e.Emergency {
 			return nil, err
 		}
-		who := child
-		if who == "" {
-			who = "Someone"
-		}
-		return &notify.Message{Event: "call.emergency", ChildID: e.ChildID, Urgency: "high", Title: who + " made an emergency call", DeviceID: dev, Body: "Number " + e.Number + ".", URL: "/reports"}, nil
+		return &notify.Message{Event: "call.emergency", ChildID: e.ChildID, Urgency: "high", DeviceID: dev, Args: notify.Args{"child": notify.NameOr(child, "someone"), "number": e.Number}, URL: "/reports"}, nil
 	case "attempt":
 		if e.Seq == 0 || e.Outcome == "" || (e.Arcade && e.Credited != 0) {
 			return nil, errInvalid
@@ -263,7 +258,7 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 		if _, err := exec(`INSERT INTO time_request (id, child_id, device_id, minutes, reason) VALUES (?, ?, ?, ?, ?)`, ids.New(), e.ChildID, dev, e.Minutes, e.Reason); err != nil {
 			return nil, err
 		}
-		return &notify.Message{Event: "time.requested", ChildID: e.ChildID, Title: child + " asks for more time", Body: strconv.Itoa(e.Minutes) + " minutes. " + e.Reason, URL: "/children/requests"}, nil
+		return &notify.Message{Event: "time.requested", ChildID: e.ChildID, Args: notify.Args{"child": child, "time": notify.Count{N: e.Minutes, Unit: "minutes"}, "reason": e.Reason}, URL: "/children/requests"}, nil
 	case "chore_done":
 		var name string
 		if err := tx.QueryRowContext(ctx, `SELECT c.name FROM chore c JOIN chore_child cc ON cc.chore_id = c.id WHERE c.id = ? AND cc.child_id = ?`, e.ChoreID, e.ChildID).Scan(&name); err != nil {
@@ -274,7 +269,7 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 		if err != nil || n == 0 {
 			return nil, err
 		}
-		return &notify.Message{Event: "chore.ticked", ChildID: e.ChildID, Title: child + " ticked a chore", Body: name, URL: "/children/requests"}, nil
+		return &notify.Message{Event: "chore.ticked", ChildID: e.ChildID, Args: notify.Args{"child": child, "chore": name}, URL: "/children/requests"}, nil
 	case "app_request":
 		if e.Package == "" {
 			return nil, errInvalid
@@ -289,7 +284,7 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 		if app == "" {
 			app = e.Package
 		}
-		return &notify.Message{Event: "app.requested", ChildID: e.ChildID, Title: child + " asks to install an app", Body: app, URL: "/children/requests"}, nil
+		return &notify.Message{Event: "app.requested", ChildID: e.ChildID, Args: notify.Args{"child": child, "app": app}, URL: "/children/requests"}, nil
 	case "location":
 		if e.Lat == nil || e.Lon == nil {
 			return nil, errInvalid
@@ -315,14 +310,11 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 		if err != nil || n == 0 {
 			return nil, err
 		}
-		who, event, verb := child, "place.arrived", " arrived at "
-		if who == "" {
-			who = "A device"
-		}
+		event := "place.arrived"
 		if e.Transition == "leave" {
-			event, verb = "place.left", " left "
+			event = "place.left"
 		}
-		return &notify.Message{Event: event, ChildID: e.ChildID, DeviceID: dev, Title: who + verb + place, Body: who + verb + place + ".", URL: "/reports/location"}, nil
+		return &notify.Message{Event: event, ChildID: e.ChildID, DeviceID: dev, Args: notify.Args{"child": notify.NameOr(child, "a_device"), "place": place}, URL: "/reports/location"}, nil
 	case "server_untrusted":
 		// One alert a day per device is enough.
 		n, err := exec(`INSERT INTO audit_log (id, actor_kind, actor_id, action, target, at) SELECT ?, 'device', ?, 'device.server_untrusted', ?, ?
@@ -331,10 +323,9 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 		if err != nil || n == 0 {
 			return nil, err
 		}
-		return &notify.Message{Event: "device.server_untrusted", DeviceID: dev, Urgency: "high", Title: "A device could not verify the server",
-			Body: "Something answered in the server's place. Check the device's network.", URL: "/devices"}, nil
+		return &notify.Message{Event: "device.server_untrusted", DeviceID: dev, Urgency: "high", Args: notify.Args{"device": deviceName(ctx, tx, dev)}, URL: "/devices"}, nil
 	case "overuse":
-		return &notify.Message{Event: "time.overuse", ChildID: e.ChildID, Title: child + " used more time than allowed", Body: strconv.Itoa(e.Seconds/60) + " minutes over, while offline.", URL: "/children"}, nil
+		return &notify.Message{Event: "time.overuse", ChildID: e.ChildID, Args: notify.Args{"child": child, "time": notify.Count{N: e.Seconds / 60, Unit: "minutes"}}, URL: "/children"}, nil
 	}
 	return nil, errInvalid
 }

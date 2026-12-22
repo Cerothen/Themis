@@ -306,4 +306,6 @@
     <string name="adb_failed">Couldn’t take full control:</string>
     <string name="adb_accounts">Remove every account in Settings > Accounts and try again.</string>
     <string name="a11y_description">Notices which app is on screen so screen-time rules can be applied, and reads the address bar of web browsers for the web history report.</string>
+    <string name="vpn_session">DNS filter</string>
+    <string name="wake_channel">Wakes this device when a parent sends something</string>
 </resources>
