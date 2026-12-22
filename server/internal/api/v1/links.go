@@ -43,17 +43,18 @@ type Assignment struct {
 	LoginMode      string       `json:"loginMode" enum:"default_child,ask"`
 	DefaultChildID *string      `json:"defaultChildId,omitempty"`
 	ChildIDs       []string     `json:"childIds" doc:"Children allowed on the device. The device can always be switched to another of them, also when it has a default child"`
-	Users          []DeviceUser `json:"users,omitempty" doc:"The device's user accounts. Only key, childId and softwareGroupId can be set; accounts left out stay as they are"`
+	Users          []DeviceUser `json:"users,omitempty" doc:"The device's user accounts. Only key, childId, exempt and softwareGroupId can be set; accounts left out stay as they are"`
 }
 
 // DeviceUser is a user account on a device.
 type DeviceUser struct {
 	Key             string  `json:"key"`
 	Name            string  `json:"name,omitempty" readOnly:"true"`
-	Kind            string  `json:"kind,omitempty" enum:"main,user,guest,restricted" readOnly:"true"`
+	Kind            string  `json:"kind,omitempty" enum:"main,user,admin,guest,restricted" readOnly:"true" doc:"admin: an administrator of the computer, who can get around the app"`
 	Managed         bool    `json:"managed,omitempty" readOnly:"true" doc:"The app controls this account; the choices below have no effect otherwise"`
 	DeviceID        string  `json:"deviceId,omitempty" readOnly:"true" doc:"The account's own entry among the devices, once the app runs in it"`
 	ChildID         *string `json:"childId,omitempty" doc:"Who uses this account unless somebody else signs in; without one it asks. The main account uses defaultChildId"`
+	Exempt          bool    `json:"exempt,omitempty" doc:"No rules apply in this account: a parent's own on a shared computer (Windows, macOS). New administrator accounts start this way"`
 	SoftwareGroupID *string `json:"softwareGroupId,omitempty" doc:"Only the apps of this software group (and the system's own) are allowed in this account"`
 }
 
@@ -208,7 +209,7 @@ func registerLinks(api huma.API, d *Deps) {
 			return nil, err
 		}
 		rows.Close()
-		users, err := d.DB.QueryContext(ctx, `SELECT u.key, u.name, u.kind, u.managed, coalesce(d.id, ''), u.child_id, u.software_group_id
+		users, err := d.DB.QueryContext(ctx, `SELECT u.key, u.name, u.kind, u.managed, coalesce(d.id, ''), u.child_id, u.exempt, u.software_group_id
 			FROM device_user u LEFT JOIN device d ON d.parent_id = u.device_id AND d.user_key = u.key
 			WHERE u.device_id = ? ORDER BY u.kind <> 'main', u.name, u.key`, id)
 		if err != nil {
@@ -217,7 +218,7 @@ func registerLinks(api huma.API, d *Deps) {
 		defer users.Close()
 		for users.Next() {
 			var u DeviceUser
-			if err := users.Scan(&u.Key, &u.Name, &u.Kind, &u.Managed, &u.DeviceID, &u.ChildID, &u.SoftwareGroupID); err != nil {
+			if err := users.Scan(&u.Key, &u.Name, &u.Kind, &u.Managed, &u.DeviceID, &u.ChildID, &u.Exempt, &u.SoftwareGroupID); err != nil {
 				return nil, err
 			}
 			a.Users = append(a.Users, u)
@@ -291,7 +292,7 @@ func registerLinks(api huma.API, d *Deps) {
 				}
 			}
 			for _, u := range in.Body.Users {
-				if _, err := tx.ExecContext(ctx, `UPDATE device_user SET child_id = ?, software_group_id = ? WHERE device_id = ? AND key = ?`, u.ChildID, u.SoftwareGroupID, in.ID, u.Key); err != nil {
+				if _, err := tx.ExecContext(ctx, `UPDATE device_user SET child_id = ?, exempt = ?, software_group_id = ? WHERE device_id = ? AND key = ?`, u.ChildID, u.Exempt, u.SoftwareGroupID, in.ID, u.Key); err != nil {
 					return nil, crud.Err(err)
 				}
 			}

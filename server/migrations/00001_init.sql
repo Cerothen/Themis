@@ -198,9 +198,11 @@ CREATE TABLE device_user (
     device_id TEXT NOT NULL REFERENCES device(id) ON DELETE CASCADE,
     key       TEXT NOT NULL CHECK (key <> ''),
     name      TEXT NOT NULL DEFAULT '',
-    kind      TEXT NOT NULL CHECK (kind IN ('main', 'user', 'guest', 'restricted')),
+    kind      TEXT NOT NULL CHECK (kind IN ('main', 'user', 'admin', 'guest', 'restricted')),
     managed   INTEGER NOT NULL DEFAULT 0 CHECK (managed IN (0, 1)),
     child_id  TEXT REFERENCES child(id) ON DELETE SET NULL,
+    -- No rules in this account: a parent's own on a shared computer.
+    exempt    INTEGER NOT NULL DEFAULT 0 CHECK (exempt IN (0, 1)),
     -- Only these apps (and the system's own) are allowed in this account.
     software_group_id TEXT REFERENCES software_group(id) ON DELETE SET NULL,
     PRIMARY KEY (device_id, key)

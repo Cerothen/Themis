@@ -33,8 +33,12 @@ func enrolWith(t *testing.T, c *client, token any, info obj, checkin ...any) *ta
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	csr, _ := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: "tablet"}}, key)
 	d := &tablet{client: &client{t: t, base: c.base, http: &http.Client{Transport: c.http.Transport}}, key: key}
+	system := "android"
+	if s, ok := info["os"].(string); ok {
+		system = s
+	}
 	d.do("POST", "/api/device/v1/enroll", obj{"token": token, "csr": base64.StdEncoding.EncodeToString(csr),
-		"info": with(info, "os", "android", "model", "Tab", "sdk", 34, "agentVersion", "d26.12.210000")}, 200, &ident)
+		"info": with(info, "os", system, "model", "Tab", "sdk", 34, "agentVersion", "d26.12.210000")}, 200, &ident)
 	d.id, d.cert = ident["deviceId"].(string), ident["certificate"].(string)
 	d.token = d.session(200)
 	d.do("POST", "/api/device/v1/checkin", with(obj{"controlTier": "device_owner", "timezone": "America/Toronto", "agentVersion": "d26.12.210000"}, checkin...), 200, &ci)

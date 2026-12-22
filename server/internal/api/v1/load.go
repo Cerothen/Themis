@@ -318,6 +318,27 @@ func retentionDays(ctx context.Context, q entity.Querier) (map[string]int, error
 	return out, rows.Err()
 }
 
+func loadAccounts(ctx context.Context, q entity.Querier, deviceID string, groups map[string]policy.SoftwareGroup) ([]policy.BundleAccount, error) {
+	rows, err := q.QueryContext(ctx, `SELECT key, coalesce(child_id, ''), exempt, coalesce(software_group_id, '') FROM device_user WHERE device_id = ? ORDER BY key`, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []policy.BundleAccount
+	for rows.Next() {
+		var a policy.BundleAccount
+		var group string
+		if err := rows.Scan(&a.Key, &a.ChildID, &a.Exempt, &group); err != nil {
+			return nil, err
+		}
+		if g, ok := groups[group]; ok {
+			a.OnlyApps = &policy.OnlyApps{ID: g.ID, Name: g.Name, Packages: append([]string{}, g.Packages...)}
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
 // LoadBundleInput gathers everything BuildBundle needs for a device.
 func LoadBundleInput(ctx context.Context, q entity.Querier, s *seal.Sealer, deviceID string, now time.Time) (policy.BundleInput, error) {
 	var bi policy.BundleInput
@@ -347,6 +368,11 @@ func LoadBundleInput(ctx context.Context, q entity.Querier, s *seal.Sealer, devi
 	}
 	if g, ok := base.Library.Software[only.String]; ok {
 		bi.OnlyApps = &g
+	}
+	if base.Device.OS != "android" {
+		if bi.Accounts, err = loadAccounts(ctx, q, deviceID, base.Library.Software); err != nil {
+			return bi, err
+		}
 	}
 	bi.Lockout = policy.Lockout{ExpireDays: 90, NTPServer: "time.android.com"}
 	var lk struct {

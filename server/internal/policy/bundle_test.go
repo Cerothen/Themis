@@ -145,3 +145,18 @@ func TestBundleShape(t *testing.T) {
 		t.Error("settings must be plain resolved values")
 	}
 }
+
+// Arithmetic goes along whenever there is anything to play, for a device on which nothing else runs.
+func TestBasicGameAlwaysTravels(t *testing.T) {
+	i := in(&Policy{ID: "pc", Name: "Kids", Settings: map[string]any{"games.arcade": true}}, nil)
+	i.Child.Arcade = []ArcadeEntry{{GameID: "g1"}}
+	b, err := BuildBundle(spec, capabilities.Get(), BundleInput{Base: i, LoginMode: "ask", Caps: DeviceCaps{OS: "windows"},
+		Children:    []BundleChildInput{{Child: *i.Child}},
+		CustomGames: []CustomGame{{Key: BasicGame}, {Key: "never-used"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b.CustomGames) != 1 || b.CustomGames[0].Key != BasicGame {
+		t.Errorf("games: %+v", b.CustomGames)
+	}
+}

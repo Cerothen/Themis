@@ -206,7 +206,7 @@ func TestAgentPackages(t *testing.T) {
 	}
 	upload(t, c, "android", "", []byte("not an apk"), 422)
 	first := upload(t, c, "android", "", apk, 201)
-	win := upload(t, c, "windows", "d26.12.210000", []byte("MZ installer"), 201)
+	win := upload(t, c, "macos", "d26.12.210000", []byte("MZ installer"), 201)
 	if first["packageName"] != "com.example.game" || first["isDefault"] != true || win["isDefault"] != true {
 		t.Fatalf("read from the package: %v", first)
 	}
@@ -215,8 +215,8 @@ func TestAgentPackages(t *testing.T) {
 	if latest["id"] != first["id"] || float64(len(d.raw("GET", "/api/device/v1/app/package", "", nil, 200))) != latest["size"] {
 		t.Errorf("offered to the device: %v", latest)
 	}
-	if got := stranger.raw("GET", "/app/windows", "", nil, 200); string(got) != "MZ installer" {
-		t.Errorf("/app/windows: %q", got)
+	if got := stranger.raw("GET", "/app/macos", "", nil, 200); string(got) != "MZ installer" {
+		t.Errorf("/app/macos: %q", got)
 	}
 	for ua, os := range map[string]string{"Mozilla/5.0 (Linux; Android 14)": "android", "Mozilla/5.0 (Windows NT 10.0)": "windows", "Mozilla/5.0 (iPhone; CPU iPhone OS 18 like Mac OS X)": "ios", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)": "macos", "curl/8": "android"} {
 		if got := osFromAgent(ua); got != os {
@@ -224,14 +224,14 @@ func TestAgentPackages(t *testing.T) {
 		}
 	}
 	// A second one waits until it is made the default; the default can't go while others exist.
-	second := upload(t, c, "windows", "d26.12.220000", []byte("MZ newer"), 201)
+	second := upload(t, c, "macos", "d26.12.220000", []byte("MZ newer"), 201)
 	if second["isDefault"] == true && win["id"] != second["id"] {
 		c.do("PUT", "/api/v1/agents/"+win["id"].(string)+"/default", nil, 204, nil)
 	}
 	c.do("DELETE", "/api/v1/agents/"+win["id"].(string), nil, 422, nil)
 	c.do("PUT", "/api/v1/agents/"+second["id"].(string)+"/default", nil, 204, nil)
 	c.do("DELETE", "/api/v1/agents/"+win["id"].(string), nil, 204, nil)
-	if got := stranger.raw("GET", "/app/windows", "", nil, 200); string(got) != "MZ newer" {
+	if got := stranger.raw("GET", "/app/macos", "", nil, 200); string(got) != "MZ newer" {
 		t.Errorf("after the change: %q", got)
 	}
 }

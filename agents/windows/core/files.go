@@ -1,0 +1,206 @@
+package core
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/Cerothen/themis/agents/windows/api"
+)
+
+const chunk = 1 << 20
+
+// safe turns a path from the web app into one of this computer; never one of the agent's own files,
+// however it is written.
+func (a *Agent) safe(path string) (string, error) {
+	p := filepath.Clean(filepath.FromSlash(path))
+	if runtime.GOOS == "windows" {
+		p = filepath.Clean(strings.TrimLeft(filepath.FromSlash(path), `\`))
+		if len(p) == 2 && p[1] == ':' {
+			p += `\`
+		}
+		// Only plain drive paths: no network shares, devices or second streams of a file.
+		if len(p) < 3 || p[1] != ':' || strings.Contains(p[2:], ":") {
+			return "", errors.New("give a path on one of the drives, such as C:/Users")
+		}
+	}
+	if !filepath.IsAbs(p) {
+		return "", errors.New("give a full path")
+	}
+	real := p
+	for at := p; ; at = filepath.Dir(at) {
+		if r, err := filepath.EvalSymlinks(at); err == nil {
+			real = r + strings.TrimPrefix(p, at)
+			break
+		}
+		if filepath.Dir(at) == at {
+			break
+		}
+	}
+	own, err := filepath.EvalSymlinks(a.dir)
+	if err != nil {
+		own = a.dir
+	}
+	for _, x := range []string{p, real} {
+		if x = strings.ToLower(x); x == strings.ToLower(own) || strings.HasPrefix(x, strings.ToLower(own)+string(filepath.Separator)) {
+			return "", errors.New("this folder is off limits")
+		}
+	}
+	return p, nil
+}
+
+// drives lists what "/" holds on Windows.
+func drives() []map[string]any {
+	var out []map[string]any
+	for c := 'A'; c <= 'Z'; c++ {
+		if fi, err := os.Stat(string(c) + `:\`); err == nil {
+			out = append(out, map[string]any{"name": string(c) + ":", "dir": true, "size": 0, "modified": fi.ModTime().UTC().Format(time.RFC3339)})
+		}
+	}
+	return out
+}
+
+func (a *Agent) files(ctx context.Context, kind string, p payload) (map[string]any, error) {
+	if kind == "file_list" && runtime.GOOS == "windows" && strings.Trim(p.Path, `/\`) == "" {
+		return map[string]any{"entries": drives()}, nil
+	}
+	path, err := a.safe(p.Path)
+	if err != nil {
+		return nil, err
+	}
+	a.tell("files_title", "files_text")
+	switch kind {
+	case "file_list":
+		return list(path)
+	case "file_mkdir":
+		return said(""), os.MkdirAll(path, 0o755)
+	case "file_delete":
+		if filepath.Dir(path) == path {
+			return nil, errors.New("a whole drive can't be deleted")
+		}
+		if _, err := os.Lstat(path); err != nil {
+			return nil, errors.New("it isn't there")
+		}
+		return said(""), os.RemoveAll(path)
+	case "file_get":
+		return said(""), a.sendFile(ctx, p.TransferID, path)
+	case "file_put":
+		return said(""), a.takeFile(ctx, p.TransferID, path, p.Size, p.SHA256)
+	}
+	return nil, errors.New("not supported by this version")
+}
+
+func list(dir string) (map[string]any, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, errors.New("the folder can't be read")
+	}
+	slices.SortFunc(entries, func(a, b os.DirEntry) int {
+		if a.IsDir() != b.IsDir() {
+			if a.IsDir() {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(strings.ToLower(a.Name()), strings.ToLower(b.Name()))
+	})
+	out := []map[string]any{}
+	for _, e := range entries[:min(len(entries), 5000)] {
+		m := map[string]any{"name": e.Name(), "dir": e.IsDir(), "size": 0}
+		if fi, err := e.Info(); err == nil {
+			m["modified"] = fi.ModTime().UTC().Format(time.RFC3339)
+			if !e.IsDir() {
+				m["size"] = fi.Size()
+			}
+		}
+		out = append(out, m)
+	}
+	return map[string]any{"entries": out}, nil
+}
+
+// again tries a dropped connection a few times; an answer from the server is final.
+func again[T any](ctx context.Context, f func() (T, error)) (T, error) {
+	for wait := 2 * time.Second; ; wait *= 2 {
+		v, err := f()
+		var no *api.Refused
+		if err == nil || errors.As(err, &no) || errors.Is(err, api.ErrRevoked) || wait > 16*time.Second {
+			return v, err
+		}
+		select {
+		case <-ctx.Done():
+			return v, ctx.Err()
+		case <-time.After(wait):
+		}
+	}
+}
+
+func (a *Agent) sendFile(ctx context.Context, id, path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return errors.New("the file can't be read")
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() {
+		return errors.New("only files can be copied")
+	}
+	total := fi.Size()
+	for at := int64(0); ; {
+		buf := make([]byte, min(chunk, total-at))
+		if _, err := f.ReadAt(buf, at); err != nil && !(errors.Is(err, io.EOF) && len(buf) == 0) {
+			return errors.New("the file changed while it was read")
+		}
+		next, err := again(ctx, func() (int64, error) { return a.Client.PutChunk(ctx, id, at, total, buf) })
+		if err != nil {
+			return err
+		}
+		if next >= total {
+			return nil
+		}
+		if next == at {
+			return errors.New("the transfer is stuck")
+		}
+		at = next
+	}
+}
+
+func (a *Agent) takeFile(ctx context.Context, id, path string, size int64, sum string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), ".part-*")
+	if err != nil {
+		return errors.New("the file can't be saved there")
+	}
+	defer os.Remove(f.Name())
+	defer f.Close()
+	h := sha256.New()
+	for at := int64(0); at < size; {
+		b, err := again(ctx, func() ([]byte, error) { return a.Client.GetChunk(ctx, id, at) })
+		if err != nil {
+			return err
+		}
+		if len(b) == 0 {
+			return errors.New("the file ended early")
+		}
+		if _, err := io.MultiWriter(f, h).Write(b); err != nil {
+			return err
+		}
+		at += int64(len(b))
+	}
+	if hex.EncodeToString(h.Sum(nil)) != strings.ToLower(sum) {
+		return errors.New("the file was damaged on the way")
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}

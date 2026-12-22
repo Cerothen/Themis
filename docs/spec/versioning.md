@@ -4,7 +4,7 @@ Every component is versioned by its build time, in UTC, with a leading letter fo
 
 | Component | Letter | Example |
 | --- | --- | --- |
-| Device app (Android) | `d` | `d26.12.142002` |
+| Device apps (Android, Windows) | `d` | `d26.12.142002` |
 | Server | `s` | `s26.12.142002` |
 | Web UI | `w` | `w26.12.142002` |
 

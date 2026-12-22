@@ -69,7 +69,8 @@ This is a self-hosted home app, so nobody needs to buy a certificate. One key si
 
 - The server makes the key on first use (RSA 3072, self-signed for 30 years, `internal/signing`). It is sealed in `<dataDir>/signing/key` and part of backups.
 - A parent can provide their own instead in Settings › Agents (`PUT /signing-key`): a PKCS #12 keystore with one key, or PEM. `POST /signing-key/new` goes back to a server-made key.
-- Android packages are signed at upload with APK Signature Scheme v2 (`internal/apkstamp`, checked against Google's `apksigner`); every Android the app supports accepts it. Other systems follow with their agents.
+- Android packages are signed at upload with APK Signature Scheme v2 (`internal/apkstamp`, checked against Google's `apksigner`); every Android the app supports accepts it.
+- The Windows program gets an Authenticode signature (`internal/exestamp`, SHA-256, no timestamp). Its version is read from the file, and its enrolment settings sit before the signature, so they are covered by it. See [platforms.md](platforms.md#windows).
 - After a change of key all stored packages are signed again, also at the next start if that was cut short. Devices report the certificate of their installed app (`signedBy` at check-in). One that differs can't update until the device is set up again; the web app says how many that affects before the change, and marks such devices afterwards.
 
 ## User accounts on a device

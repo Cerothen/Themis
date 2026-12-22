@@ -17,7 +17,7 @@ import (
 type ReportedUser struct {
 	Key     string `json:"key" minLength:"1" maxLength:"100" doc:"The system's stable name for it: the serial number on Android, the SID on Windows, the UID on macOS"`
 	Name    string `json:"name,omitempty" maxLength:"100"`
-	Kind    string `json:"kind" enum:"main,user,guest,restricted" doc:"main: the account the app was set up in, on systems where that one is special"`
+	Kind    string `json:"kind" enum:"main,user,admin,guest,restricted" doc:"main: the account the app was set up in, on systems where that one is special. admin: an administrator, on systems where the app controls every account"`
 	Managed bool   `json:"managed,omitempty" doc:"The app controls this account"`
 }
 
@@ -85,9 +85,10 @@ func reportUsers(ctx context.Context, tx *sql.Tx, deviceID string, users []Repor
 	rows.Close()
 	for _, u := range users {
 		delete(left, u.Key)
-		if _, err := tx.ExecContext(ctx, `INSERT INTO device_user (device_id, key, name, kind, managed) VALUES (?, ?, ?, ?, ?)
+		// A computer's administrator is most likely a parent, who must not be locked out of it.
+		if _, err := tx.ExecContext(ctx, `INSERT INTO device_user (device_id, key, name, kind, managed, exempt) VALUES (?, ?, ?, ?, ?, ?)
 			ON CONFLICT (device_id, key) DO UPDATE SET name = excluded.name, kind = excluded.kind, managed = excluded.managed`,
-			deviceID, u.Key, u.Name, u.Kind, u.Managed); err != nil {
+			deviceID, u.Key, u.Name, u.Kind, u.Managed, u.Kind == "admin"); err != nil {
 			return nil, err
 		}
 	}

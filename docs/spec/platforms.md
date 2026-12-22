@@ -1,6 +1,6 @@
-# Other platforms: iOS, Windows, macOS
+# Other platforms: Windows, macOS, iOS
 
-Android is the first and primary target. This file keeps the plan for the other platforms so today's design doesn't block them. Per-feature support is in `shared/capabilities/capabilities.yaml` (`ios`, `windows`, `macos`); this file explains the approach behind it.
+Android is the first and primary target; Windows is the second and is built. This file explains how the Windows app works and keeps the plan for macOS and iOS. Per-feature support is in `shared/capabilities/capabilities.yaml` (`ios`, `windows`, `macos`).
 
 ## Phones as well as tablets
 
@@ -10,39 +10,66 @@ The agent may run on Android phones (and later iPhones), not just tablets. Every
 
 - One child, one time pool, whichever device or computer they use. A user account of the computer or tablet can have a child linked to it; another child can always sign in instead.
 - Devices enroll with the same token flow, key and certificate, and talk to the same `/api/device/v1` API and WebSocket.
-- Every agent reports the accounts of its device (`users` in the status: a key that is never reused, name, kind, whether it is managed). The web app links a child and an app list to each. On Android each account is enrolled as a device of its own under its parent ([device-onboarding.md](device-onboarding.md#user-accounts-on-a-device)); on Windows and macOS one privileged agent serves every account and gets the links in its bundle.
+- Every agent reports the accounts of its device (`users` in the status: a key that is never reused, name, kind, whether it is managed). The web app links a child and an app list to each. On Android each account is enrolled as a device of its own under its parent ([device-onboarding.md](device-onboarding.md#user-accounts-on-a-device)); on Windows and macOS one privileged agent serves every account and gets the links in its bundle (`device.accounts`).
 - Rules bundles, ledger events and check-in intervals are platform-neutral JSON. The device's `os` field picks which capability column applies.
 - Rules behaviour is pinned by shared conformance fixtures (`shared/fixtures/bundle-v2/`, inputs and expected decisions as JSON) that every agent implementation must pass.
 
-## Windows and macOS: one desktop agent in Go
+## Windows
 
-| Part | Windows | macOS |
-| --- | --- | --- |
-| Privileged part | Windows service running as SYSTEM | launchd daemon running as root |
-| Per-user part | Tray agent in each signed-in session | LaunchAgent in each GUI session (menu bar item) |
-| Install | Signed MSI | Signed, notarised .pkg |
-| Requirement | Child uses a standard (non-admin) account | Child uses a standard account |
+`agents/windows` is one Go program, `app-setup.exe`, for Windows 10 and later on 64-bit PCs.
 
-Go is the planned language: the server's rules engine and API client are Go packages the agent can share, it cross-compiles to both platforms, and `kardianos/service` plus `golang.org/x/sys` cover service setup. The per-user part talks to the privileged part over a local named pipe (Windows) or Unix socket (macOS).
+| Part | What it does |
+| --- | --- |
+| `rules` | The rules engine: windows, limits, bank, apps, domains. Tested against the shared fixtures |
+| `api` | The device protocol: enrolment, signed answers, sessions, the live connection |
+| `core` | Everything that isn't Windows: counting time, check-ins, commands, games, the DNS filter and the child's pages. It reaches the system through the `Platform` interface only, so it runs and is tested on any computer |
+| `ui` | The child's pages (Preact). Their texts come from the Android app's `strings.xml` at build time, plus `texts.yaml` for what only Windows needs |
+| `win` | `Platform` for Windows: service, helper, installer |
+| `fake` | `Platform` for tests, and the real server run for them |
 
-### Time limits
+### Service and helper
 
-- The per-user agent samples the foreground app every few seconds (foreground window process on Windows, frontmost application on macOS) and reports session lock, unlock and idle.
-- The privileged part runs the rules engine and enforces: warnings at 10, 5 and 1 minutes, then locks the session or signs the child out when time is up. Blocked apps are closed as soon as they start; Windows can also use AppLocker for hard blocks, with rules for each account, which is how an account's app list is enforced; before Windows 10 version 2004 the Home edition ignores them, and the agent closes the apps instead. Windows itself, sign-in and the agent are always allowed.
-- Schedules use the computer's time zone. Standard accounts can't change the clock, and usage is measured on a monotonic clock anyway.
-- Earning time works the same way, with the same HTML games in the system's web view ([game-packages.md](game-packages.md)).
+- The **service** runs as SYSTEM and holds the rules, the keys and the server connection. Its folder `%ProgramData%\Themis` opens for SYSTEM and administrators only. Windows starts it again when it stops, and in safe mode too.
+- In each signed-in account the service starts a **helper** as that user, the same program, which shows the pages, sees which program is in front, and takes screenshots. A standard user can't end it: its process only allows that to SYSTEM and administrators. If it goes away anyway, the service starts it again within a second or two.
+- Both talk over a named pipe with a random name, open to that user only; the service checks that the process at the other end is the one it started. The helper never decides anything. A child who controlled it could hide which program is in front, so the service also looks at the running programs itself.
+- The pages are served on `127.0.0.1` by the service. A window only gets answers with the key it was opened with, any other host name is refused, and every game has an origin of its own.
 
-### Browsing history
+### Accounts
 
-| Approach | Covers | Notes |
-| --- | --- | --- |
-| Browser extension (main) | Full URLs and titles in Chrome, Edge, Firefox | Force-installed by policy: registry policies on Windows, managed preferences on macOS, `policies.json` for Firefox. Policies also disable private browsing and block other browsers. Chrome and Edge only force-install extensions from their stores on unmanaged machines, so the extension is published there |
-| Safari Web Extension (macOS) | Safari | Must be built and signed with an Apple developer account |
-| DNS (supplement) | Domains for every app | Local DNS proxy in the service, or DNS pointed at a self-hosted resolver |
+One service serves every account of the computer, unlike Android. It reports them (key: the SID) and gets a list back in its bundle: the child linked to each, an app list, and whether the account is exempt from rules. Accounts of administrators are exempt when they are first reported, because an administrator can remove any program, this one included; the web app says so. A child needs a standard account. An account without a link uses the device's default child, or asks who is there. Another child can always sign in on the page; the account goes back to its usual child when the screen is locked.
 
-### Screenshots and live view
+### Time and apps
 
-Windows: captured by the per-user agent, no prompt. macOS: needs the Screen Recording permission approved once by an admin (it cannot be pre-granted without MDM). The child is notified either way.
+- Time counts while the account is in front, unlocked and somebody uses it: after 10 minutes without a key, the mouse or a program that keeps the screen on, it stops. A computer that sleeps doesn't count.
+- When time is up, a **full-screen page** covers every monitor, on top of everything. It says why, offers earning, asking and the bank, lists the programs that are still allowed, and always has **Lock** and **Sign out**. Programs aren't closed, so nothing unsaved is lost.
+- A program that a parent turned off, that used up its own limit, or that isn't on the account's app list, is closed when it starts: first politely, then by force after a few seconds. The page says what was closed and lets the child ask for it.
+- Programs are named by file name or the name in their version details (renaming doesn't help), Store apps by their package family name. A software group may also hold a folder (`C:\Games\*`) or `publisher:Name`. Windows itself, sign-in, accessibility tools and Themis always run.
+- AppLocker isn't used: it needs a service that Home editions only have since version 2004, and a mistake in its rules can lock everyone out.
+
+### Web
+
+- With **DNS filter**, the service answers the computer's DNS and points the network adapters to itself, whatever network they join. With the lockdown setting, the firewall also stops the child's account from asking other DNS servers.
+- Browser policies in the child's account turn off encrypted DNS inside Chrome, Edge, Firefox, Brave, Opera and Vivaldi, and private windows unless allowed. Other browsers can be blocked with a software group.
+- Web history comes from the address bar of the browser in front, read through UI Automation. It has addresses, no titles, and misses pages in the background.
+- **WireGuard** uses WireGuard for Windows when it is installed; Themis doesn't bring it.
+
+### Setting up, signing, updating
+
+- A parent downloads the program under Add device. The server puts its address, its CA's fingerprint and a single-use ticket into it and signs it (`internal/exestamp`); or it is downloaded plain from `/app/windows` and the address and code are typed in.
+- Running it asks for administrator rights once, copies it to `%ProgramFiles%\Themis`, registers the service and enrols.
+- Signed with the server's own key, it is unknown to Windows, so SmartScreen says "unrecognised app" once: More info, Run anyway. Smart App Control (some new Windows 11 installs) refuses such programs until it is turned off. After setup the certificate is added to the computer's trusted publishers.
+- An update is downloaded, checked against the SHA-256 and the signing certificate the server announced, and must have a valid signature by it. The service then swaps the file and restarts.
+- **Removing:** from the web app, with the PIN on the computer, or by an administrator under Installed apps. All restrictions are undone first.
+
+### Known gaps
+
+- A standard account can change the time zone. Windows has no per-user switch for that; a change shows in the device's status.
+- The computer isn't woken for a command; it gets it when it wakes. PCs with ARM processors run the program in emulation, which wasn't tried.
+- A child who knows an administrator's password can remove everything.
+
+## macOS (planned)
+
+The same Go program with another `Platform`: a launchd daemon as root, a LaunchAgent in each session, a notarised .pkg. `rules`, `api`, `core` and `ui` stay as they are. Safari history needs a Safari Web Extension signed with an Apple developer account. Screenshots need the Screen Recording permission, approved once by an administrator.
 
 ## iOS and iPadOS
 
@@ -59,9 +86,8 @@ The Android `domain` modules stay free of Android imports, so the rules engine c
 
 ## Order after Android
 
-1. Windows agent (largest gain: full time limits and browsing history).
-2. macOS agent (same Go codebase).
-3. iOS app (depends on the Apple entitlement).
+1. macOS agent (same Go codebase as Windows).
+2. iOS app (depends on the Apple entitlement).
 
 
 ## Rules every agent follows

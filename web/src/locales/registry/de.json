@@ -89,7 +89,6 @@
   "Request slider step": "Schrittweite des Anfragereglers",
   "Install requests": "Installationsanfragen",
   "Children can ask to install an app": "Kinder können um die Installation einer App bitten",
-  "The child shares a Play Store link; a parent approves it into a software group.": "Das Kind teilt einen Play-Store-Link; ein Elternteil nimmt ihn in eine App-Gruppe auf.",
   "SafeSearch and YouTube": "SafeSearch und YouTube",
   "Force SafeSearch": "SafeSearch erzwingen",
   "Answers Google, Bing and DuckDuckGo with their safe endpoints. Needs network filtering set to DNS filter.": "Leitet Google, Bing und DuckDuckGo auf deren sichere Adressen. Der Netzwerkfilter muss auf „DNS-Filter“ stehen.",
@@ -242,5 +241,11 @@
   "Pushbullet": "Pushbullet",
   "Bark": "Bark",
   "PagerDuty": "PagerDuty",
-  "Syslog (Linux)": "Syslog (Linux)"
+  "Syslog (Linux)": "Syslog (Linux)",
+  "Block command windows and the Registry Editor": "Befehlsfenster und Registrierungs-Editor sperren",
+  "Command Prompt, PowerShell, Windows Terminal, script hosts and the Registry Editor. Turn it off for a child who learns programming.": "Eingabeaufforderung, PowerShell, Windows-Terminal, Skript-Hosts und Registrierungs-Editor. Schalten Sie dies für ein Kind aus, das programmieren lernt.",
+  "Web browsers": "Webbrowser",
+  "Block private windows in browsers": "Private Fenster in Browsern sperren",
+  "Chrome, Edge, Firefox, Brave, Opera and Vivaldi. Private windows would leave no web history.": "Chrome, Edge, Firefox, Brave, Opera und Vivaldi. Private Fenster würden keinen Webverlauf hinterlassen.",
+  "The child shares a Play Store link, or asks on the page that says a program is blocked; a parent approves it into a software group.": "Das Kind teilt einen Play-Store-Link oder fragt auf der Seite, die ein gesperrtes Programm meldet; ein Elternteil nimmt es in eine App-Gruppe auf."
 }

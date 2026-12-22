@@ -14,8 +14,8 @@
 #   verify     true = taken from documentation, still to be confirmed on real
 #              hardware before the feature ships.
 #   ios, windows, macos
-#              Planned support on iPhone/iPad, Windows and macOS: full,
-#              partial or none (not possible with the planned approach).
+#              Support on Windows, and planned support on iPhone/iPad and
+#              macOS: full, partial or none.
 #              See docs/spec/platforms.md.
 
 schemaVersion: 1
@@ -29,7 +29,6 @@ platforms:
     planned: true
   windows:
     name: Windows
-    planned: true
   macos:
     name: macOS
     planned: true
@@ -103,7 +102,7 @@ features:
       notes: DeviceActivity reports render on the device only; Apple does not allow raw totals to leave the device.
     windows:
       support: full
-      notes: Session lock, unlock and idle events from the agent
+      notes: "Session lock, unlock and idle time"
     macos:
       support: full
       notes: Screen lock and sleep notifications from the agent
@@ -121,7 +120,7 @@ features:
       notes: DeviceActivity report extension inside the app.
     windows:
       support: full
-      notes: Tray window from the per-user agent
+      notes: "The app's window"
     macos:
       support: full
       notes: Menu bar window from the agent
@@ -139,7 +138,7 @@ features:
       notes: On-device DeviceActivityReport only.
     windows:
       support: full
-      notes: Foreground window process sampled by the per-user agent
+      notes: "The program in front"
     macos:
       support: full
       notes: Frontmost application from NSWorkspace
@@ -176,8 +175,8 @@ features:
     ios:
       support: none
     windows:
-      support: full
-      notes: Browser extension force-installed by policy (Chrome, Edge, Firefox); private browsing disabled by policy
+      support: partial
+      notes: "Read from the address bar of Chrome, Edge, Firefox, Brave, Opera and Vivaldi; private windows can be blocked"
     macos:
       support: partial
       notes: Chrome, Edge and Firefox extensions via managed preferences; Safari needs a signed Safari Web Extension
@@ -200,7 +199,7 @@ features:
       support: none
     windows:
       support: partial
-      notes: Local DNS proxy run by the service, or DNS pointed at a self-hosted resolver
+      notes: "While the DNS filter is on"
     macos:
       support: partial
       notes: Network Extension DNS proxy (needs system extension approval) or a self-hosted resolver
@@ -224,7 +223,7 @@ features:
       notes: ManagedSettings shields.
     windows:
       support: full
-      notes: Service closes blocked processes; AppLocker on Pro and Enterprise for hard blocks
+      notes: "The service closes blocked programs as they start"
     macos:
       support: full
       notes: Agent closes blocked apps
@@ -245,7 +244,7 @@ features:
       notes: DeviceActivity thresholds.
     windows:
       support: full
-      notes: Rules engine; locks or signs out the child's session when time is up
+      notes: "A full-screen page covers the screen when time is up; programs keep running behind it"
     macos:
       support: full
       notes: Rules engine; locks the screen or logs out
@@ -405,8 +404,7 @@ features:
       support: partial
       notes: Guided Access set by hand, or Single App Mode with supervised MDM.
     windows:
-      support: partial
-      notes: Assigned Access (Pro and Enterprise)
+      support: none
     macos:
       support: none
 
@@ -428,7 +426,6 @@ features:
       support: none
     windows:
       support: full
-      notes: Captured by the per-user agent
     macos:
       support: partial
       notes: ScreenCaptureKit; Screen Recording permission approved once by an admin
@@ -470,7 +467,6 @@ features:
       notes: Not possible for third-party apps
     windows:
       support: full
-      notes: SendInput from the desktop agent
     macos:
       support: partial
       notes: CGEvent posting needs the Accessibility permission
@@ -510,7 +506,7 @@ features:
       support: none
     windows:
       support: partial
-      notes: winget run by the service
+      notes: "Store apps, and programs that can be removed without questions"
     macos:
       support: partial
       notes: Daemon removes the app bundle
@@ -552,7 +548,7 @@ features:
       notes: WKWebView with a custom URL scheme handler
     windows:
       support: full
-      notes: WebView2 with virtual host mapping
+      notes: "Needs the WebView2 runtime, which Windows 11 has and Windows 10 gets with Edge"
     macos:
       support: full
       notes: WKWebView with a custom URL scheme handler
@@ -569,8 +565,8 @@ features:
       support: partial
       notes: APNs MDM push wakes the device for MDM commands
     windows:
-      support: full
-      notes: Desktop agent keeps a live connection while the computer is awake
+      support: partial
+      notes: "A live connection while the computer is awake; a sleeping computer isn't woken"
     macos:
       support: full
       notes: Desktop agent keeps a live connection while the computer is awake
@@ -603,8 +599,7 @@ features:
       support: partial
       notes: MDM Lost Mode location on supervised devices
     windows:
-      support: partial
-      notes: Windows location service, when turned on
+      support: none
     macos:
       support: partial
       notes: CoreLocation with the user's consent
@@ -668,7 +663,7 @@ features:
       support: none
     windows:
       support: partial
-      notes: Child uses a standard account, which cannot add or change accounts
+      notes: "A standard account can't add Windows accounts"
     macos:
       support: partial
       notes: Child uses a standard account
@@ -701,8 +696,8 @@ features:
     ios:
       support: none
     windows:
-      support: partial
-      notes: Local accounts managed by the service
+      support: full
+      notes: "Local standard accounts"
     macos:
       support: partial
       notes: sysadminctl run by the daemon
@@ -722,8 +717,8 @@ features:
     ios:
       support: none
     windows:
-      support: partial
-      notes: AppLocker rules for each account; before Windows 10 version 2004 not in the Home edition, where the agent closes other apps
+      support: full
+      notes: "The service closes every other program in that account; Windows itself always works"
     macos:
       support: partial
       notes: The daemon closes other apps in the account's session
@@ -776,7 +771,7 @@ features:
       support: none
     windows:
       support: full
-      notes: Standard accounts cannot change the clock; service keeps automatic time on
+      notes: "A standard account can't change the clock, but it can change the time zone"
     macos:
       support: full
       notes: Standard accounts cannot change the clock
@@ -831,7 +826,7 @@ features:
       notes: NEDNSProxyProvider or a DNS settings profile on supervised devices
     windows:
       support: full
-      notes: Local DNS resolver run by the agent service
+      notes: "DNS server in the service; the network adapters are pointed to it"
     macos:
       support: full
       notes: Network extension DNS proxy
@@ -910,8 +905,7 @@ features:
       support: none
       notes: Not planned
     windows:
-      support: full
-      notes: ETW DNS client events carry the process id
+      support: none
     macos:
       support: full
       notes: NEDNSProxyProvider flows carry the source app's audit token
@@ -932,8 +926,8 @@ features:
       support: partial
       notes: WireGuard app with an on-demand configuration profile on supervised devices
     windows:
-      support: full
-      notes: WireGuard for Windows tunnel service
+      support: partial
+      notes: "Needs WireGuard for Windows installed"
     macos:
       support: partial
       notes: WireGuard network extension
@@ -976,7 +970,7 @@ features:
       support: none
     windows:
       support: full
-      notes: Tray icon from the per-user agent
+      notes: "Icon beside the clock"
     macos:
       support: full
       notes: Menu bar item from the per-user agent
@@ -1019,7 +1013,7 @@ features:
       notes: Screen Time passcode protects the settings instead.
     windows:
       support: full
-      notes: Standard accounts cannot stop the SYSTEM service.
+      notes: "A standard account can't stop the service; Task Manager, command windows and the Registry Editor can be blocked"
     macos:
       support: full
 
@@ -1037,8 +1031,8 @@ features:
     ios:
       support: partial
     windows:
-      support: full
-      notes: Service watchdog, clock changes, missed check-ins
+      support: partial
+      notes: "Missed check-ins"
     macos:
       support: full
       notes: Daemon watchdog, clock changes, missed check-ins
@@ -1193,7 +1187,8 @@ features:
     ios:
       support: none
     windows:
-      support: none
+      support: full
+      notes: "With the DNS filter"
     macos:
       support: none
     verify: true
@@ -1208,7 +1203,8 @@ features:
     ios:
       support: none
     windows:
-      support: none
+      support: partial
+      notes: "Asked from the page that says a program is blocked"
     macos:
       support: none
     verify: true
@@ -1323,7 +1319,7 @@ features:
     ios:
       support: none
     windows:
-      support: none
+      support: full
     macos:
       support: none
     verify: true
@@ -1338,7 +1334,7 @@ features:
     ios:
       support: none
     windows:
-      support: none
+      support: full
     macos:
       support: none
     verify: true
@@ -1353,7 +1349,7 @@ features:
     ios:
       support: none
     windows:
-      support: none
+      support: full
     macos:
       support: none
     verify: true
@@ -1369,7 +1365,7 @@ features:
     ios:
       support: none
     windows:
-      support: none
+      support: full
     macos:
       support: none
     verify: true

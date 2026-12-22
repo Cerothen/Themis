@@ -198,7 +198,7 @@ components:
             - ask
           type: string
         users:
-          description: The device's user accounts. Only key, childId and softwareGroupId can be set; accounts left out stay as they are
+          description: The device's user accounts. Only key, childId, exempt and softwareGroupId can be set; accounts left out stay as they are
           items:
             $ref: "#/components/schemas/DeviceUser"
           type:
@@ -1625,12 +1625,17 @@ components:
           description: The account's own entry among the devices, once the app runs in it
           readOnly: true
           type: string
+        exempt:
+          description: "No rules apply in this account: a parent's own on a shared computer (Windows, macOS). New administrator accounts start this way"
+          type: boolean
         key:
           type: string
         kind:
+          description: "admin: an administrator of the computer, who can get around the app"
           enum:
             - main
             - user
+            - admin
             - guest
             - restricted
           readOnly: true
@@ -1825,10 +1830,11 @@ components:
           minLength: 1
           type: string
         kind:
-          description: "main: the account the app was set up in, on systems where that one is special"
+          description: "main: the account the app was set up in, on systems where that one is special. admin: an administrator, on systems where the app controls every account"
           enum:
             - main
             - user
+            - admin
             - guest
             - restricted
           type: string
@@ -4321,6 +4327,20 @@ components:
         - children
         - customGames
       type: object
+    PolicyBundleAccount:
+      additionalProperties: false
+      properties:
+        childId:
+          type: string
+        exempt:
+          type: boolean
+        key:
+          type: string
+        onlyApps:
+          $ref: "#/components/schemas/PolicyOnlyApps"
+      required:
+        - key
+      type: object
     PolicyBundleChild:
       additionalProperties: false
       properties:
@@ -4436,6 +4456,12 @@ components:
     PolicyBundleDevice:
       additionalProperties: false
       properties:
+        accounts:
+          items:
+            $ref: "#/components/schemas/PolicyBundleAccount"
+          type:
+            - array
+            - "null"
         allowUntrustedCerts:
           type: boolean
         defaultChildId:
@@ -10559,7 +10585,8 @@ paths:
         "200":
           content:
             application/vnd.android.package-archive: {}
-          description: The APK
+            application/vnd.microsoft.portable-executable: {}
+          description: The APK or program
           headers:
             Content-Disposition:
               schema:
@@ -10573,7 +10600,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Download the Android app with this server and a new single-use ticket built in
+      summary: Download the Android or Windows app with this server and a new single-use ticket built in
       tags:
         - Devices
   /api/v1/game-groups:

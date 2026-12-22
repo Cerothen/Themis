@@ -128,7 +128,7 @@ settings:
       - { value: "off", name: "Off" }
       - { value: dns_filter, name: DNS filter }
       - { value: wireguard, name: WireGuard tunnel }
-    os: [android]
+    os: [android, windows]
     default: "off"
     feature: connectivity.dns_filter
 
@@ -137,7 +137,7 @@ settings:
     section: Filtering
     name: Block traffic outside the filter (lockdown)
     type: bool
-    os: [android]
+    os: [android, windows]
     default: false
     feature: connectivity.dns_filter
 
@@ -149,7 +149,7 @@ settings:
     options:
       - { value: allow, name: Allowed }
       - { value: deny, name: Blocked }
-    os: [android]
+    os: [android, windows]
     default: allow
     feature: connectivity.dns_filter
 
@@ -158,7 +158,7 @@ settings:
     section: Reporting
     name: Record web history from browser address bars
     type: bool
-    os: [android]
+    os: [android, windows]
     default: true
     feature: usage.web_history_browser
 
@@ -223,7 +223,7 @@ settings:
     name: Free-time games (arcade) available
     help: Linked games can be played outside earning; playing uses available time.
     type: bool
-    os: [android]
+    os: [android, windows]
     default: false
 
   - key: games.read_aloud
@@ -235,7 +235,7 @@ settings:
       - { value: auto, name: By grade (JK to 2) }
       - { value: "on", name: Always }
       - { value: "off", name: Never }
-    os: [android]
+    os: [android, windows]
     default: auto
 
   # ---- Device (every OS) ----------------------------------------------------
@@ -377,9 +377,9 @@ settings:
     tab: software
     section: Install requests
     name: Children can ask to install an app
-    help: The child shares a Play Store link; a parent approves it into a software group.
+    help: The child shares a Play Store link, or asks on the page that says a program is blocked; a parent approves it into a software group.
     type: bool
-    os: [android]
+    os: [android, windows]
     default: false
     feature: apps.install_requests
 
@@ -389,7 +389,7 @@ settings:
     name: Force SafeSearch
     help: Answers Google, Bing and DuckDuckGo with their safe endpoints. Needs network filtering set to DNS filter.
     type: bool
-    os: [android]
+    os: [android, windows]
     default: false
     feature: connectivity.safe_search
 
@@ -403,7 +403,7 @@ settings:
       - { value: "off", name: "Off" }
       - { value: moderate, name: Moderate }
       - { value: strict, name: Strict }
-    os: [android]
+    os: [android, windows]
     default: "off"
     feature: connectivity.safe_search
 
@@ -441,7 +441,7 @@ settings:
     options:
       - { value: sign_in_only, name: "Only sign-in, Home and emergency calls" }
       - { value: unrestricted, name: Device policies only }
-    os: [android]
+    os: [android, windows]
     default: sign_in_only
 
   - key: device.show_block_reason
@@ -449,7 +449,7 @@ settings:
     section: Block reason
     name: Show why something is blocked
     type: bool
-    os: [android]
+    os: [android, windows]
     default: true
 
   - key: device.location_interval_minutes
@@ -519,7 +519,27 @@ settings:
     type: bool
     os: [windows]
     default: true
-    planned: true
+    feature: integrity.settings_guard
+
+  - key: windows.block_tools
+    tab: windows
+    section: Tamper protection
+    name: Block command windows and the Registry Editor
+    help: Command Prompt, PowerShell, Windows Terminal, script hosts and the Registry Editor. Turn it off for a child who learns programming.
+    type: bool
+    os: [windows]
+    default: true
+    feature: integrity.settings_guard
+
+  - key: windows.block_private_browsing
+    tab: windows
+    section: Web browsers
+    name: Block private windows in browsers
+    help: Chrome, Edge, Firefox, Brave, Opera and Vivaldi. Private windows would leave no web history.
+    type: bool
+    os: [windows]
+    default: true
+    feature: usage.web_history_browser
 
   - key: macos.block_system_settings
     tab: macos

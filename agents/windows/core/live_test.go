@@ -1,0 +1,286 @@
+package core_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/miekg/dns"
+
+	"github.com/Cerothen/themis/agents/windows/core"
+	"github.com/Cerothen/themis/agents/windows/fake"
+)
+
+type obj = fake.Obj
+
+// page is a window of ours: it looks at the state and presses things.
+type page struct {
+	t         *testing.T
+	base, key string
+}
+
+func open(t *testing.T, a *core.Agent) page {
+	u := a.URL(1, "home")
+	base, rest, _ := strings.Cut(u, "/#k=")
+	key, _, _ := strings.Cut(rest, "&")
+	return page{t, base, key}
+}
+
+func (p page) view() obj {
+	p.t.Helper()
+	r, err := http.Get(p.base + "/api/state?k=" + p.key)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	defer r.Body.Close()
+	var v struct{ View obj }
+	if err := json.NewDecoder(r.Body).Decode(&v); err != nil {
+		p.t.Fatal(err)
+	}
+	return v.View
+}
+
+func (p page) do(name string, in obj) obj {
+	p.t.Helper()
+	b, _ := json.Marshal(in)
+	req, _ := http.NewRequest("POST", p.base+"/api/"+name, strings.NewReader(string(b)))
+	req.Header.Set("X-Key", p.key)
+	r, err := http.DefaultClient.Do(req)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	defer r.Body.Close()
+	b, _ = io.ReadAll(r.Body)
+	var out obj
+	if err := json.Unmarshal(b, &out); err != nil {
+		p.t.Fatalf("%s: %s %s", name, r.Status, b)
+	}
+	return out
+}
+
+// TestLive runs the agent on a computer that is only pretended, against the real server.
+// Set THEMIS_SERVER to the server program.
+func TestLive(t *testing.T) {
+	bin := os.Getenv("THEMIS_SERVER")
+	if bin == "" {
+		t.Skip("THEMIS_SERVER isn't set")
+	}
+	core.DNSAddr, core.Version = "127.0.0.1:15353", "d26.12.220900"
+	s, err := fake.StartServer(bin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	defer func() {
+		if t.Failed() {
+			t.Log(s.Log())
+		}
+	}()
+	pc, kid, other := fake.New(), s.Kids[0], s.Kids[1]
+	ctx, cancel := context.WithCancel(t.Context())
+	out := io.Discard
+	if testing.Verbose() {
+		out = os.Stderr
+	}
+	a := core.New(t.TempDir(), pc, core.NewLog(out))
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	wait := func(what string, f func() bool) {
+		t.Helper()
+		for end := time.Now().Add(15 * time.Second); !f(); time.Sleep(50 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("not seen: %s (page: %v; done: %v)", what, open(t, a).view(), pc.Events)
+			}
+		}
+	}
+	must(a.Pages(ctx))
+	stopped := make(chan struct{})
+	go func() { a.Run(ctx); close(stopped) }()
+	defer func() { cancel(); <-stopped }()
+	p := open(t, a)
+
+	// Setting up.
+	if v := p.view(); v["enrolled"] != false {
+		t.Fatalf("before setup: %v", v)
+	}
+	set, err := s.Ticket()
+	must(err)
+	if r := p.do("setup", obj{"setup": obj{"server": set.Server, "token": set.Token, "ca": strings.Repeat("0", 64)}}); r["error"] != nil {
+		t.Fatal(r)
+	}
+	wait("another server is refused", func() bool { return p.view()["link"] == "untrusted" })
+	set, err = s.Ticket() // the first one is used up
+	must(err)
+	must(a.Use(*set))
+	wait("enrolled", a.Enrolled)
+	if r := p.do("setup", obj{"setup": obj{"server": set.Server, "token": "x"}}); r["error"] == nil {
+		t.Error("a computer that is set up can be set up again")
+	}
+	var devs any
+	must(s.Call("GET", "/devices", nil, &devs))
+	dev := ""
+	for _, d := range fake.Items(devs) {
+		if d["os"] == "windows" && d["name"] == "Family PC" {
+			dev = d["id"].(string)
+		}
+	}
+	if dev == "" {
+		t.Fatalf("the server doesn't list the computer: %v", devs)
+	}
+	var asg struct{ Users []obj }
+	wait("accounts reach the server", func() bool {
+		must(s.Call("GET", "/devices/"+dev+"/assignment", nil, &asg))
+		return len(asg.Users) == 2
+	})
+
+	// Who it is.
+	assign := func(def string, users ...obj) {
+		t.Helper()
+		if users == nil {
+			users = []obj{}
+		}
+		in := obj{"loginMode": "ask", "childIds": []string{kid, other}, "users": users}
+		if def != "" {
+			in["loginMode"], in["defaultChildId"] = "default_child", def
+		}
+		must(s.Edit("device", dev, "/devices/"+dev+"/assignment", in))
+	}
+	must(s.Policy(kid, obj{"time.outside_windows": "unlimited"}))
+	name := func() string {
+		c, _ := p.view()["child"].(obj)
+		s, _ := c["id"].(string)
+		return s
+	}
+	assign("", obj{"key": fake.Child, "childId": kid})
+	wait("the account's child", func() bool { return name() == kid })
+	pc.Change(func(s *coreSeat) { s.Account = fake.Parent })
+	wait("a parent's account has no rules", func() bool { return p.view()["exempt"] == true })
+	pc.Change(func(s *coreSeat) { s.Account = fake.Child })
+	assign("", obj{"key": fake.Child})
+	wait("nobody is known", func() bool { return p.view()["asks"] == true && name() == "" })
+	pc.Change(func(s *coreSeat) { s.Locked = true })
+	wait("locked", func() bool { return p.view()["away"] == true })
+	pc.Change(func(s *coreSeat) { s.Locked = false })
+	wait("it asks who is there", func() bool { return pc.Did("open who") })
+	must(s.Edit("child", other, "/children/"+other+"/credential", obj{"kind": "pin", "secret": "4711"}))
+	wait("the PIN arrives", func() bool { r := p.do("signin", obj{"child": other, "secret": "0"}); return r["wrong"] == true })
+	if r := p.do("signin", obj{"child": other, "secret": "4711"}); r["wrong"] != nil || name() != other {
+		t.Fatalf("sign in: %v, %q", r, name())
+	}
+	assign(kid, obj{"key": fake.Child})
+	wait("a switched child stays", func() bool { return name() == other })
+	pc.Change(func(s *coreSeat) { s.Locked = true })
+	wait("locked", func() bool { return p.view()["away"] == true })
+	pc.Change(func(s *coreSeat) { s.Locked = false })
+	wait("back to the usual child", func() bool { return name() == kid })
+
+	// Time.
+	pc.Show("minecraft.exe")
+	end, err := s.Window(kid, "time_limited", 1, nil)
+	must(err)
+	wait("a minute left", func() bool {
+		d, _ := p.view()["day"].(obj)
+		r, ok := d["remaining"].(float64)
+		return ok && r <= 60
+	})
+	for range 35 {
+		pc.Pass(2 * time.Second)
+		a.Tick()
+	}
+	wait("time is up", func() bool { return pc.Plan().Cover == "time_up" })
+	if pc.Plan().Block(fake.Program("minecraft.exe", "").App) {
+		t.Error("running out of time ends programs")
+	}
+	if _, err := s.Command(dev, "sync", nil); err != nil {
+		t.Fatal(err)
+	}
+	wait("parents see the time used", func() bool {
+		var u obj
+		must(s.Call("GET", "/reports/usage?childId="+kid, nil, &u))
+		b, _ := json.Marshal(u)
+		return strings.Contains(string(b), "minecraft.exe") || strings.Contains(string(b), "Minecraft")
+	})
+	var sample struct {
+		Time []struct{ ID, ChildID string }
+	}
+	must(s.Call("GET", "/requests", nil, &sample))
+	for _, x := range sample.Time {
+		if x.ChildID == kid { // one at a time
+			must(s.Call("POST", "/requests/time/"+x.ID, obj{"approve": false}, nil))
+		}
+	}
+	if r := p.do("ask", obj{"minutes": 10, "reason": "Please"}); r["error"] != nil {
+		t.Fatal(r)
+	}
+	request := ""
+	wait("the request arrives", func() bool {
+		var r struct{ Time []struct{ ID, Reason string } }
+		must(s.Call("GET", "/requests", nil, &r))
+		for _, x := range r.Time {
+			if x.Reason == "Please" {
+				request = x.ID
+			}
+		}
+		return request != ""
+	})
+	must(s.Call("POST", "/requests/time/"+request, obj{"approve": true, "minutes": 10}, nil))
+	wait("ten more minutes", func() bool { return pc.Plan().Cover == "" })
+	must(end())
+
+	// Apps, the web filter and commands.
+	group, err := s.Create("/software-groups", obj{"name": "PC games", "os": "windows", "packages": []obj{{"packageName": "minecraft.exe"}}})
+	must(err)
+	sites, err := s.Create("/domain-groups", obj{"name": "Bad", "sourceUrl": "", "sourceFormat": "plain", "refreshHours": 24, "domains": []obj{{"domain": "blocked.example"}}})
+	must(err)
+	must(s.Policy(kid, obj{"time.outside_windows": "unlimited", "web.network_mode": "dns_filter"}, obj{"kind": "software", "softwareGroupId": group, "action": "deny", "limitMinutes": 0}, obj{"kind": "domain", "domainGroupId": sites, "action": "deny", "limitMinutes": 0}))
+	game := fake.Program("minecraft.exe", "Minecraft")
+	wait("a denied program is closed", func() bool {
+		f := pc.Plan().Block
+		return f != nil && f(game.App) && !f(fake.Program("winword.exe", "").App)
+	})
+	a.Blocked(game)
+	if b, _ := p.view()["blocked"].(obj); b == nil || b["label"] != "Minecraft" || !pc.Did("open blocked") {
+		t.Errorf("blocked page: %v", b)
+	}
+	wait("a blocked site gets no address", func() bool {
+		q := new(dns.Msg)
+		q.SetQuestion("www.blocked.example.", dns.TypeA)
+		r, err := dns.Exchange(q, core.DNSAddr)
+		return err == nil && (r.Rcode == dns.RcodeNameError || len(r.Answer) == 1 && strings.Contains(r.Answer[0].String(), "0.0.0.0"))
+	})
+	for _, c := range []struct {
+		kind string
+		in   obj
+		did  string
+	}{{"lock", nil, "lock"}, {"message", obj{"title": "Dinner", "body": "Now", "fullScreen": true}, "open message"}, {"screenshot", nil, ""}, {"create_user", obj{"name": "Guest"}, ""},
+		{"set_lock_password", obj{"password": "abc123"}, "password abc123"}, {"uninstall_app", obj{"package": "chrome.exe"}, "uninstall chrome.exe"}, {"ring", nil, "ring"}} {
+		r, err := s.Command(dev, c.kind, c.in)
+		must(err)
+		if r["status"] != "done" || c.did != "" && !pc.Did(c.did) {
+			t.Errorf("%s: %v; done: %v", c.kind, r, pc.Events)
+		}
+	}
+	wait("the installed programs arrive", func() bool {
+		var apps any
+		must(s.Call("GET", "/devices/"+dev+"/apps", nil, &apps))
+		return len(fake.Items(apps)) >= 2
+	})
+
+	// Letting go.
+	if _, err := s.Create("/devices/"+dev+"/commands", obj{"kind": "offboard", "payload": obj{}}); err != nil {
+		t.Fatal(err)
+	}
+	wait("it lets go", func() bool { return pc.Did("lift") && pc.Did("remove") })
+	wait("the server forgets it", func() bool { return s.Call("GET", "/devices/"+dev, nil, nil) != nil })
+}
+
+type coreSeat = core.Seat

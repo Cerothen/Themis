@@ -1701,7 +1701,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Download the Android app with this server and a new single-use ticket built in */
+        /** Download the Android or Windows app with this server and a new single-use ticket built in */
         post: operations["download-preconfigured-app"];
         delete?: never;
         options?: never;
@@ -3216,7 +3216,7 @@ export interface components {
             defaultChildId?: string;
             /** @enum {string} */
             loginMode: "default_child" | "ask";
-            /** @description The device's user accounts. Only key, childId and softwareGroupId can be set; accounts left out stay as they are */
+            /** @description The device's user accounts. Only key, childId, exempt and softwareGroupId can be set; accounts left out stay as they are */
             users?: components["schemas"]["DeviceUser"][] | null;
         };
         AuditEntry: {
@@ -3881,9 +3881,14 @@ export interface components {
             childId?: string;
             /** @description The account's own entry among the devices, once the app runs in it */
             readonly deviceId?: string;
+            /** @description No rules apply in this account: a parent's own on a shared computer (Windows, macOS). New administrator accounts start this way */
+            exempt?: boolean;
             key: string;
-            /** @enum {string} */
-            readonly kind?: "main" | "user" | "guest" | "restricted";
+            /**
+             * @description admin: an administrator of the computer, who can get around the app
+             * @enum {string}
+             */
+            readonly kind?: "main" | "user" | "admin" | "guest" | "restricted";
             /** @description The app controls this account; the choices below have no effect otherwise */
             readonly managed?: boolean;
             readonly name?: string;
@@ -3977,10 +3982,10 @@ export interface components {
             /** @description The system's stable name for it: the serial number on Android, the SID on Windows, the UID on macOS */
             key: string;
             /**
-             * @description main: the account the app was set up in, on systems where that one is special
+             * @description main: the account the app was set up in, on systems where that one is special. admin: an administrator, on systems where the app controls every account
              * @enum {string}
              */
-            kind: "main" | "user" | "guest" | "restricted";
+            kind: "main" | "user" | "admin" | "guest" | "restricted";
             /** @description The app controls this account */
             managed?: boolean;
             name?: string;
@@ -5066,6 +5071,12 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        PolicyBundleAccount: {
+            childId?: string;
+            exempt?: boolean;
+            key: string;
+            onlyApps?: components["schemas"]["PolicyOnlyApps"];
+        };
         PolicyBundleChild: {
             accessibility: components["schemas"]["PolicyAccessibility"];
             arcade: components["schemas"]["PolicyArcadeGame"][] | null;
@@ -5100,6 +5111,7 @@ export interface components {
             };
         };
         PolicyBundleDevice: {
+            accounts?: components["schemas"]["PolicyBundleAccount"][] | null;
             allowUntrustedCerts?: boolean;
             defaultChildId?: string;
             id: string;
@@ -10501,7 +10513,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The APK */
+            /** @description The APK or program */
             200: {
                 headers: {
                     "Content-Disposition"?: string;
@@ -10510,6 +10522,7 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.android.package-archive": unknown;
+                    "application/vnd.microsoft.portable-executable": unknown;
                 };
             };
             /** @description Error */

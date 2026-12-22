@@ -48,7 +48,7 @@ themis/
     internal/auth ca seal guard version   sign-in, device certificates, sealing, outbound requests, version handshake
     internal/hub live push wake notify    WebSockets, live view, wake-ups, notifications
     internal/domainlist games agents backup   list fetching, game packages, app packages, backups
-    internal/signing apkstamp                 the key every app is signed with; signing APKs and adding a ticket
+    internal/signing apkstamp exestamp        the key every app is signed with; signing the Android and Windows apps and adding a ticket
     migrations/         one SQL migration (goose)
     openapi/            generated openapi.yaml (committed, checked in CI)
   web/                  Vite + React + TypeScript
@@ -72,13 +72,15 @@ themis/
 
 ## Libraries
 
-**Server (Go):** Huma v2 on chi (API and OpenAPI 3.1), cobra + koanf (CLI, YAML, environment), modernc.org/sqlite (pure Go, so cross-compiling needs no C toolchain), goose, coder/websocket, go-oidc + x/oauth2, alexedwards/scs (sessions), argon2id, webpush-go, nikoksr/notify and mautrix (notification services), filippo.io/age (encrypted backups), ulid, sslmate go-pkcs12 (a provided signing key), klauspost/compress and ulikunitz/xz (uploaded games in .tar.zst and .tar.xz), shogo82148/androidbinary (reads an APK's package and version), golang.org/x/image (profile pictures). Certificates and signatures use the standard library.
+**Server (Go):** Huma v2 on chi (API and OpenAPI 3.1), cobra + koanf (CLI, YAML, environment), modernc.org/sqlite (pure Go, so cross-compiling needs no C toolchain), goose, coder/websocket, go-oidc + x/oauth2, alexedwards/scs (sessions), argon2id, webpush-go, nikoksr/notify and mautrix (notification services), filippo.io/age (encrypted backups), ulid, sslmate go-pkcs12 (a provided signing key), klauspost/compress and ulikunitz/xz (uploaded games in .tar.zst and .tar.xz), shogo82148/androidbinary (reads an APK's package and version), sassoftware/relic (Authenticode signatures), golang.org/x/image (profile pictures). Certificates and signatures use the standard library.
 
 **Web:** React, Mantine, mantine-datatable, @dnd-kit, TanStack Router, Query and Virtual (the device log), openapi-typescript + openapi-fetch, i18next, Leaflet (used directly; react-leaflet's licence isn't compatible), qrcode.react, vite-plugin-pwa, Tango ADB (`@yume-chan/*`) for USB setup. Tests: Vitest, and Playwright (Apache-2.0) for the whole app in a browser; ESLint with i18next's literal-string rule.
 
 **Built-in games** (`games/`): Preact, esbuild, yaml; Vitest and Playwright for their tests.
 
 **Android:** Jetpack Compose, OkHttp, kotlinx.serialization, ZXing (`zxing-android-embedded`) for QR codes, androidx.webkit (custom games), commons-net (network time), libadb-android 3.1.1 (own wireless ADB; Apache-2.0 option, published only on JitPack, so the build allows jitpack.io for that group alone) with Conscrypt and BouncyCastle, the WireGuard tunnel library (about 14 MB of native code), the UnifiedPush connector, and Firebase Cloud Messaging. Firebase is never set up from a bundled file: the app starts it only when the server offers its own project, with analytics and auto-init off. Data is kept in files and preferences, sealed where it matters. Tests: JUnit 5 for `domain`, Robolectric (MIT) with JUnit 4 for the app. Every shipped library is listed in `Licenses.kt`.
+
+**Windows:** Go with golang.org/x/sys, miekg/dns (the DNS filter), coder/websocket, go-winio (named pipes) and go-webview2 (the web view); the child's pages use Preact and esbuild. See [platforms.md](platforms.md#windows).
 
 libadb-android depends on spake2-android, which is LGPL-3.0. It is a separate library linked unmodified, which LGPL allows in an Apache-2.0 app; the APK's license notice must name it and point to its source.
 

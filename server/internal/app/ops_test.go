@@ -61,9 +61,9 @@ func opsAndReports(t *testing.T, c, dc *client, base, child string) {
 
 	var buf bytes.Buffer
 	m := multipart.NewWriter(&buf)
-	_ = m.WriteField("os", "windows")
+	_ = m.WriteField("os", "macos")
 	_ = m.WriteField("version", "1.0")
-	f, _ := m.CreateFormFile("file", "agent.msi")
+	f, _ := m.CreateFormFile("file", "agent.pkg")
 	_, _ = f.Write([]byte("installer"))
 	_ = m.Close()
 	req, _ := http.NewRequest("POST", base+"/api/v1/agents", &buf)
@@ -78,7 +78,7 @@ func opsAndReports(t *testing.T, c, dc *client, base, child string) {
 		t.Fatalf("agent upload: %d %s", up.StatusCode, b)
 	}
 	anon := &client{t: t, base: base, http: &http.Client{}}
-	h = anon.do("GET", "/app/windows", nil, 200, nil)
+	h = anon.do("GET", "/app/macos", nil, 200, nil)
 	if h.Get("X-Body") != "installer" {
 		t.Fatal("wrong package served")
 	}

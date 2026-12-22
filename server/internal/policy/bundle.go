@@ -56,9 +56,11 @@ type BundleDevice struct {
 	DefaultChildID string `json:"defaultChildId,omitempty"`
 	// OnlyApps are the only apps allowed in the user account this device is, whoever uses it; the
 	// system's own are always allowed. Absent without such a list.
-	OnlyApps        *OnlyApps `json:"onlyApps,omitempty"`
-	OverridePinHash string    `json:"overridePinHash,omitempty"`
-	Lockout         Lockout   `json:"lockout"`
+	OnlyApps *OnlyApps `json:"onlyApps,omitempty"`
+	// Accounts are the user accounts of a device whose app controls all of them (Windows).
+	Accounts        []BundleAccount `json:"accounts,omitempty"`
+	OverridePinHash string          `json:"overridePinHash,omitempty"`
+	Lockout         Lockout         `json:"lockout"`
 	// Retention is how many days each kind of collected data is kept (0 = until deleted);
 	// the device shows it to the child.
 	Retention map[string]int `json:"retention"`
@@ -66,6 +68,16 @@ type BundleDevice struct {
 	WireGuard string `json:"wireguard,omitempty"`
 	// AllowUntrustedCerts lets the device accept any TLS certificate; signed responses are still checked.
 	AllowUntrustedCerts bool `json:"allowUntrustedCerts,omitempty"`
+}
+
+// BundleAccount is what a parent chose for one user account.
+type BundleAccount struct {
+	Key string `json:"key"`
+	// ChildID uses the account unless somebody else signs in.
+	ChildID string `json:"childId,omitempty"`
+	// Exempt: no rules apply in it.
+	Exempt   bool      `json:"exempt,omitempty"`
+	OnlyApps *OnlyApps `json:"onlyApps,omitempty"`
 }
 
 // OnlyApps is a software group used as the list of allowed apps.
@@ -163,6 +175,7 @@ type BundleInput struct {
 	Retention       map[string]int
 	WireGuard       string
 	OnlyApps        *SoftwareGroup
+	Accounts        []BundleAccount
 	AllowUntrusted  bool
 	CustomGames     []CustomGame // every uploaded package; only the ones in use are sent
 }
@@ -173,7 +186,7 @@ const BasicGame = "arithmetic"
 // BuildBundle resolves every allowed child, and nobody, on the device.
 func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (Bundle, error) {
 	b := Bundle{Version: BundleVersion, Revision: bi.Revision, GeneratedAt: bi.Base.Now.UTC(),
-		Device: BundleDevice{ID: bi.Base.Device.ID, OS: bi.Base.Device.OS, Timezone: bi.Base.Device.Timezone, LoginMode: bi.LoginMode,
+		Device: BundleDevice{ID: bi.Base.Device.ID, OS: bi.Base.Device.OS, Timezone: bi.Base.Device.Timezone, LoginMode: bi.LoginMode, Accounts: bi.Accounts,
 			DefaultChildID: bi.DefaultChildID, OverridePinHash: bi.OverridePinHash, Lockout: bi.Lockout, Retention: bi.Retention, WireGuard: bi.WireGuard, AllowUntrustedCerts: bi.AllowUntrusted},
 		Children: []BundleChild{}, CustomGames: []CustomGame{}}
 	if b.Device.Retention == nil {

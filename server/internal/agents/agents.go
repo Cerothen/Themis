@@ -16,6 +16,7 @@ import (
 	"sync"
 
 	"github.com/Cerothen/themis/server/internal/apkstamp"
+	"github.com/Cerothen/themis/server/internal/exestamp"
 	"github.com/Cerothen/themis/server/internal/ids"
 	"github.com/Cerothen/themis/server/internal/release"
 	"github.com/Cerothen/themis/server/internal/signing"
@@ -60,7 +61,10 @@ type Store struct {
 // File is where a package's bytes are kept.
 func (s *Store) File(id string) string { return filepath.Join(s.DataDir, "agents", id) }
 
-// Add stores an upload. Android APKs are inspected for their version; other
+// Signed reports whether the server signs the packages of an OS, and reads their version itself.
+func Signed(osName string) bool { return osName == "android" || osName == "windows" }
+
+// Add stores an upload. The Android and Windows apps are inspected for their version; other
 // platforms need one typed in. The first package of an OS becomes its default.
 func (s *Store) Add(ctx context.Context, osName, name, version, user string, r io.Reader) (*Package, error) {
 	if err := os.MkdirAll(filepath.Join(s.DataDir, "agents"), 0o700); err != nil {
@@ -101,7 +105,18 @@ func (s *Store) Add(ctx context.Context, osName, name, version, user string, r i
 		if !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
 		}
-		if err := s.sign(tmp, &p); err != nil {
+	}
+	if osName == "windows" {
+		b, err := os.ReadFile(tmp)
+		if err != nil {
+			return nil, err
+		}
+		if p.Version, err = exestamp.Version(b); err != nil {
+			return nil, errors.Join(ErrInvalid, err)
+		}
+	}
+	if Signed(osName) {
+		if err := s.sign(ctx, tmp, &p); err != nil {
 			return nil, errors.Join(ErrInvalid, err)
 		}
 	}
@@ -128,8 +143,8 @@ func (s *Store) Add(ctx context.Context, osName, name, version, user string, r i
 	return s.Get(ctx, id)
 }
 
-// sign signs the APK at path with the server's key, in place, and notes what changed in p.
-func (s *Store) sign(path string, p *Package) error {
+// sign signs the app at path with the server's key, in place, and notes what changed in p.
+func (s *Store) sign(ctx context.Context, path string, p *Package) error {
 	cert, key, err := s.Signing.Get()
 	if err != nil {
 		return err
@@ -138,7 +153,12 @@ func (s *Store) sign(path string, p *Package) error {
 	if err != nil {
 		return err
 	}
-	if b, err = apkstamp.Sign(b, cert, key); err != nil {
+	if p.OS == "windows" {
+		b, err = exestamp.Sign(ctx, b, nil, cert, key)
+	} else {
+		b, err = apkstamp.Sign(b, cert, key)
+	}
+	if err != nil {
 		return err
 	}
 	tmp := path + ".signed"
@@ -168,10 +188,10 @@ func (s *Store) Resign(ctx context.Context) error {
 		return err
 	}
 	for _, p := range l {
-		if p.OS != "android" || p.SignedBy == info.Fingerprint {
+		if !Signed(p.OS) || p.SignedBy == info.Fingerprint {
 			continue
 		}
-		if err := s.sign(s.File(p.ID), &p); err != nil {
+		if err := s.sign(ctx, s.File(p.ID), &p); err != nil {
 			return fmt.Errorf("sign %s: %w", p.Name, err)
 		}
 		if _, err := s.DB.ExecContext(ctx, `UPDATE agent_package SET sha256 = ?, size = ?, signed_by = ? WHERE id = ?`, p.SHA256, p.Size, p.SignedBy, p.ID); err != nil {
@@ -277,7 +297,7 @@ func (s *Store) Download(osName string, w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "could not read the package", http.StatusInternalServerError)
 		return
 	}
-	ext := map[string]string{"android": ".apk", "windows": ".msi", "macos": ".pkg", "ios": ".ipa"}[p.OS]
+	ext := map[string]string{"android": ".apk", "windows": ".exe", "macos": ".pkg", "ios": ".ipa"}[p.OS]
 	if p.OS == "android" {
 		w.Header().Set("Content-Type", "application/vnd.android.package-archive")
 	}
@@ -294,4 +314,28 @@ func (s *Store) Download(osName string, w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	http.ServeContent(w, r, "", fi.ModTime(), f)
+}
+
+// Preconfigured is an OS's default app with a server's address and an enrolment ticket built in.
+func (s *Store) Preconfigured(ctx context.Context, osName string, settings []byte) ([]byte, error) {
+	p, err := s.Default(ctx, osName)
+	if err != nil {
+		return nil, err
+	}
+	b, err := os.ReadFile(s.File(p.ID))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if osName != "windows" {
+		// The settings of an APK sit beside its signature.
+		return apkstamp.Stamp(b, settings)
+	}
+	cert, key, err := s.Signing.Get()
+	if err != nil {
+		return nil, err
+	}
+	return exestamp.Sign(ctx, b, settings, cert, key)
 }

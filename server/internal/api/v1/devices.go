@@ -9,13 +9,12 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
-	"os"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/Cerothen/themis/server/internal/agents"
 	"github.com/Cerothen/themis/server/internal/api/crud"
-	"github.com/Cerothen/themis/server/internal/apkstamp"
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/entity"
@@ -160,34 +159,35 @@ func registerDevices(api huma.API, d *Deps) {
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "download-preconfigured-app", Method: http.MethodPost, Path: Prefix + "/enrollments/app", Tags: tags,
-		Summary: "Download the Android app with this server and a new single-use ticket built in", MaxBodyBytes: 1 << 16,
-		Responses: map[string]*huma.Response{"200": {Description: "The APK", Content: map[string]*huma.MediaType{"application/vnd.android.package-archive": {}}}}},
+		Summary: "Download the Android or Windows app with this server and a new single-use ticket built in", MaxBodyBytes: 1 << 16,
+		Responses: map[string]*huma.Response{"200": {Description: "The APK or program", Content: map[string]*huma.MediaType{"application/vnd.android.package-archive": {}, "application/vnd.microsoft.portable-executable": {}}}}},
 		func(ctx context.Context, in *EnrollmentInput) (*AppFile, error) {
 			p := auth.FromContext(ctx)
 			if err := auth.Require(p, "devices.enroll"); err != nil {
 				return nil, crud.Err(err)
 			}
-			if in.Body.OS != "android" {
-				return nil, unprocessable("only the Android app can carry its settings")
+			if !agents.Signed(in.Body.OS) {
+				return nil, unprocessable("only the Android and Windows apps can carry their settings")
 			}
-			pkg, err := d.Agents.Default(ctx, "android")
-			if err != nil {
-				return nil, huma.Error404NotFound("no Android app package has been uploaded")
+			if _, err := d.Agents.Default(ctx, in.Body.OS); err != nil {
+				return nil, huma.Error404NotFound("no app package has been uploaded for this system")
 			}
-			src, err := os.ReadFile(d.Agents.File(pkg.ID))
-			if err != nil {
-				return nil, huma.Error404NotFound("the package file is missing")
-			}
-			e, err := d.Devices.CreateEnrollment(ctx, p.UserID, "android", in.Body.Preset)
+			e, err := d.Devices.CreateEnrollment(ctx, p.UserID, in.Body.OS, in.Body.Preset)
 			if err != nil {
 				return nil, crud.Err(err)
 			}
 			cfg, _ := json.Marshal(d.ticketConfig(d.deviceURL(in), e.Token))
-			out, err := apkstamp.Stamp(src, cfg)
+			out, err := d.Agents.Preconfigured(ctx, in.Body.OS, cfg)
+			if errors.Is(err, agents.ErrNotFound) {
+				return nil, huma.Error404NotFound("the package file is missing")
+			}
 			if err != nil {
 				return nil, unprocessable("%s", err)
 			}
-			d.Audit(ctx, "device.enrollment_created", "enrollment/"+e.ID, map[string]string{"os": "android", "how": "app"})
+			d.Audit(ctx, "device.enrollment_created", "enrollment/"+e.ID, map[string]string{"os": in.Body.OS, "how": "app"})
+			if in.Body.OS == "windows" {
+				return &AppFile{ContentType: "application/vnd.microsoft.portable-executable", Disposition: `attachment; filename="app-setup.exe"`, Body: out}, nil
+			}
 			return &AppFile{ContentType: "application/vnd.android.package-archive", Disposition: `attachment; filename="app-preconfigured.apk"`, Body: out}, nil
 		})
 
