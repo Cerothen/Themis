@@ -7,7 +7,7 @@ LDFLAGS := -s -w \
 	-X github.com/Cerothen/themis/server/internal/version.Commit=$(COMMIT) \
 	-X github.com/Cerothen/themis/server/internal/version.BuiltAt=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
-.PHONY: all web games server openapi test generate test-agent test-agent-live test-browser test-emulator test-games
+.PHONY: all web games server openapi test generate test-agent test-agent-live test-browser test-emulator test-games windows-app test-windows
 all: web games server
 
 web:
@@ -48,6 +48,18 @@ test-emulator:
 # The Android app: its rules, then its screens in a simulated Android.
 test-agent:
 	cd agents/android && ./gradlew :domain:test :app:testDebugUnitTest
+
+# The Windows app, unsigned: the server signs it when it is uploaded. Debug builds: KIND=debug.
+KIND ?= release
+windows-app:
+	agents/windows/build.sh d$(STAMP) dist/themis-windows-$(KIND).exe $(KIND)
+
+# Its rules and pages, the agent against a server on a pretended computer (run `make server` first),
+# and whether the Windows parts compile.
+test-windows:
+	cd agents/windows/ui && npm ci && npm run typecheck && npm run build
+	cd agents/windows && gofmt -l . && THEMIS_SERVER=$(CURDIR)/dist/themis go test ./... && GOOS=windows go build -o /dev/null ./cmd/agent && go build -o build/preview ./cmd/preview
+	cd agents/windows/ui && THEMIS_SERVER=$(CURDIR)/dist/themis npm test
 
 # The app's network code against a running server that holds demo data. Start one first:
 #   dist/themis demo --data-dir DIR

@@ -535,7 +535,7 @@ settings:
     tab: windows
     section: Web browsers
     name: Block private windows in browsers
-    help: Chrome, Edge, Firefox, Brave, Opera and Vivaldi. Private windows would leave no web history.
+    help: Chrome, Edge, Firefox, Brave and Vivaldi. Private windows would leave no web history.
     type: bool
     os: [windows]
     default: true

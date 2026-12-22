@@ -13,9 +13,6 @@ import (
 	"github.com/Cerothen/themis/agents/windows/api"
 )
 
-// Marker is how a server finds the version in this program (server/internal/exestamp).
-var Marker = "themis-agent-version:" + Version + "\x00"
-
 // Settings are how a computer finds its server the first time. The server puts them into the
 // program it hands out; they can also be typed in.
 type Settings struct {

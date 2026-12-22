@@ -121,6 +121,7 @@ export function PinGate({ onClose }: { onClose: () => void }) {
 
 export function AdminPage({ v, admin, onClose }: { v: View; admin: Admin; onClose: () => void }) {
   const [mode, setMode] = useState('unlimited'), [minutes, setMinutes] = useState(60), [limit, setLimit] = useState(30), [earn, setEarn] = useState(false), [bank, setBank] = useState(false);
+  const [licences, setLicences] = useState('');
   const { go, busy, problem } = useSend();
   const close = () => { void send('admin/close'); onClose(); };
   const num = (value: number, set: (n: number) => void, label: string) => <label>{label}<input type="number" min={1} max={1440} value={value} onInput={(e) => set(Number(e.currentTarget.value))} /></label>;
@@ -157,6 +158,7 @@ export function AdminPage({ v, admin, onClose }: { v: View; admin: Admin; onClos
           {(admin.problems ?? []).map((p) => <li key={p.feature}><span>{p.feature}</span><small>{p.reason}</small></li>)}
         </ul>
         <button disabled={busy} onClick={() => void go('admin/sync')}>{t('sync_now')}</button>
+        {licences ? <pre class="licences">{licences}</pre> : <button class="quiet" onClick={() => void fetch('licenses.txt').then((r) => r.text()).then(setLicences)}>{t('licenses')}</button>}
       </section>
       <section><h2>{t('change_address')}</h2><Address old={admin.server} /></section>
       <section><h2>{t('offboard')}</h2><Confirm text={t('offboard_admin_q')} label={t('offboard')} run={() => void go('admin/remove')} /></section>

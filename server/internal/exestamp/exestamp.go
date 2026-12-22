@@ -30,7 +30,7 @@ const (
 // ErrNotAgent means that a file isn't the Windows agent.
 var ErrNotAgent = errors.New("this isn't the Windows app")
 
-var versionRe = regexp.MustCompile(`themis-agent-version:(d\d\d\.\d\d\.\d{4,6})\x00`)
+var versionRe = regexp.MustCompile(`themis-agent-version:(d\d\d\.\d\d\.\d{4,6})[;\x00]`)
 
 // Version reads the version of an agent program.
 func Version(exe []byte) (string, error) {

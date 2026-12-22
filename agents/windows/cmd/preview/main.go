@@ -55,7 +55,7 @@ func main() {
 }
 
 func run(ctx context.Context, binary string, setUp, verbose bool) error {
-	core.Version, core.DNSAddr = "d26.12.220900", "127.0.0.1:0"
+	core.Version, core.DNSAddr, core.DNSAddr6 = "d26.12.220900", "127.0.0.1:0", ""
 	s, err := fake.StartServer(binary)
 	if err != nil {
 		return err

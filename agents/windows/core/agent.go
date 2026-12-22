@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -13,11 +14,15 @@ import (
 	"github.com/Cerothen/themis/agents/windows/rules"
 )
 
-// Version of this program ("dYY.MM.DDHHmm") and the oldest server it can use; set at build time.
+// Marker holds the version ("dYY.MM.DDHHmm") in the form a server looks for in the program
+// (server/internal/exestamp). MinServer is the oldest server it can use. Both are set at build time.
 var (
-	Version   = "d0"
+	Marker    = "themis-agent-version:d0;"
+	Version   string
 	MinServer = ""
 )
+
+func init() { Version = strings.TrimSuffix(Marker[strings.Index(Marker, ":")+1:], ";") }
 
 // idleAfter without a key, the mouse or a film, time isn't counted any more.
 const idleAfter = 10 * time.Minute

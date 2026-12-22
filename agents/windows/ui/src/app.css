@@ -82,3 +82,4 @@ main nav { flex: 1 1 100%; text-align: center; }
 .result.good { border-color: var(--good); }
 .plus { color: var(--good); }
 .marker { position: absolute; right: .5rem; bottom: .1rem; font-size: .62rem; opacity: .6; pointer-events: none; }
+.licences { white-space: pre-wrap; font-size: .75rem; max-height: 20rem; overflow: auto; }

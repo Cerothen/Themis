@@ -1,5 +1,6 @@
 // Builds the child's pages into ../core/web, which the program carries. Texts come from the
 // Android app, so both apps say the same; texts.yaml adds what only Windows needs.
+import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
 import { XMLParser } from 'fast-xml-parser';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -40,3 +41,13 @@ await build({
 writeFileSync(`${out}/texts.json`, JSON.stringify(texts));
 copyFileSync(`${root}shared/games/host.js`, `${out}/host.js`);
 writeFileSync(`${out}/index.html`, '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title></title><link rel="stylesheet" href="app.css"><div id="app"></div><script src="app.js"></script>\n');
+
+// The licences of what goes into the program ask to travel with it.
+const list = execFileSync('go', ['list', '-deps', '-f', '{{with .Module}}{{if not .Main}}{{.Path}}\t{{.Dir}}{{end}}{{end}}', './cmd/agent'], { cwd: `${here}..`, env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64' }, encoding: 'utf8' });
+const parts = [...new Set(list.split('\n').filter(Boolean))].sort().map((l) => l.split('\t'));
+parts.push(['Go', execFileSync('go', ['env', 'GOROOT'], { encoding: 'utf8' }).trim()], ['Preact', `${here}node_modules/preact`]);
+writeFileSync(`${out}/licenses.txt`, parts.map(([name, dir]) => {
+  const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)/i.test(f));
+  if (!files.length) throw new Error(`${name} has no licence file`);
+  return `${name}\n\n${files.map((f) => readFileSync(`${dir}/${f}`, 'utf8').trim()).join('\n\n')}`;
+}).join(`\n\n${'-'.repeat(72)}\n\n`));

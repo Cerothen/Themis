@@ -156,6 +156,8 @@ test('the PIN of parents', async ({ page, pc }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByText('Status and sync')).toBeVisible();
   await shot(page, 'admin');
+  await page.getByRole('button', { name: 'Open-source licences' }).click();
+  await expect(page.locator('.licences')).toContainText('github.com/miekg/dns');
   await page.getByRole('button', { name: '1 h', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Turn the rules back on' })).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();

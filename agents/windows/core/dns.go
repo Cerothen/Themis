@@ -14,6 +14,9 @@ import (
 // DNSAddr is where the filter listens. The platform points every network adapter to it.
 var DNSAddr = "127.0.0.1:53"
 
+// DNSAddr6 is the same for IPv6, unless it is empty. A computer may do without it.
+var DNSAddr6 = "[::1]:53"
+
 // filterDNS answers the computer's DNS questions: blocked names get an empty answer, the rest goes
 // to the servers of the network it is in. It always runs, so pointing the adapters to it and away
 // again never leaves the computer without an answer.
@@ -24,30 +27,42 @@ func (a *Agent) filterDNS(ctx context.Context) {
 			_ = w.WriteMsg(r)
 		}
 	})
-	for _, network := range []string{"udp", "tcp"} {
-		go func() {
-			for ctx.Err() == nil {
-				s := &dns.Server{Addr: DNSAddr, Net: network, Handler: h}
-				stop := context.AfterFunc(ctx, func() { _ = s.Shutdown() })
-				err := s.ListenAndServe()
-				stop()
-				if ctx.Err() == nil {
+	listen := func(network, addr string) {
+		for ctx.Err() == nil {
+			s := &dns.Server{Addr: addr, Net: network, Handler: h, NotifyStartedFunc: func() {
+				if addr == DNSAddr {
+					a.mu.Lock()
+					a.dnsErr = nil
+					a.mu.Unlock()
+				}
+			}}
+			stop := context.AfterFunc(ctx, func() { _ = s.Shutdown() })
+			err := s.ListenAndServe()
+			stop()
+			if ctx.Err() == nil {
+				if addr == DNSAddr {
 					a.mu.Lock()
 					a.dnsErr = err
 					a.mu.Unlock()
-					a.log.Warn("the DNS filter can't listen", "net", network, "err", err)
-					select {
-					case <-ctx.Done():
-					case <-time.After(time.Minute):
-					}
+				}
+				a.log.Warn("the DNS filter can't listen", "net", network, "addr", addr, "err", err)
+				select {
+				case <-ctx.Done():
+				case <-time.After(time.Minute):
 				}
 			}
-		}()
+		}
+	}
+	for _, network := range []string{"udp", "tcp"} {
+		go listen(network, DNSAddr)
+		if DNSAddr6 != "" {
+			go listen(network, DNSAddr6)
+		}
 	}
 	<-ctx.Done()
 }
 
-// FilterError is why the DNS filter doesn't run, or nil.
+// FilterError is why the DNS filter doesn't run, or nil once it does.
 func (a *Agent) FilterError() error {
 	a.mu.Lock()
 	defer a.mu.Unlock()

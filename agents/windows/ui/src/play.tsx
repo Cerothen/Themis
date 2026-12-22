@@ -103,7 +103,7 @@ export function Play({ play }: { play: Playing }) {
       </header>
       {play.trouble && !play.failed && !f && <p class="note">{t('trouble_free_skip')}</p>}
       {play.id ? (
-        <iframe key={play.id} ref={frame} src={play.url} title={play.name} allow={[['camera', 'camera'], ['microphone', 'microphone'], ['location', 'geolocation']].filter(([p]) => allowed.includes(p)).map(([, a]) => `${a} ${new URL(play.url).origin}`).concat(`autoplay ${new URL(play.url).origin}`).join('; ')}
+        <iframe key={play.id} ref={frame} src={play.url} title={play.name} sandbox="allow-scripts allow-same-origin" allow={[['camera', 'camera'], ['microphone', 'microphone'], ['location', 'geolocation']].filter(([p]) => allowed.includes(p)).map(([, a]) => `${a} ${new URL(play.url).origin}`).concat(`autoplay ${new URL(play.url).origin}`).join('; ')}
           onLoad={() => { post({ type: 'themis-init', config: play.config }); frame.current?.focus(); }} />
       ) : (
         <div class="center grow"><p class="big">{say(play.closed || 'one_moment')}</p><button class="main" onClick={() => go(play.closed === 'games_loading' ? 'next' : 'quit')}>{play.closed === 'games_loading' ? t('try_again') : t('close')}</button></div>

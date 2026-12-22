@@ -29,7 +29,7 @@ The agent may run on Android phones (and later iPhones), not just tablets. Every
 
 ### Service and helper
 
-- The **service** runs as SYSTEM and holds the rules, the keys and the server connection. Its folder `%ProgramData%\Themis` opens for SYSTEM and administrators only. Windows starts it again when it stops, and in safe mode too.
+- The **service** runs as SYSTEM and holds the rules, the keys and the server connection. Its folder `%ProgramData%\Themis` opens for SYSTEM and administrators only. Every change to Windows is written down there (`changes.json`) before it is made, so that the next start or the uninstaller can undo it. Windows starts it again when it stops, and in safe mode too.
 - In each signed-in account the service starts a **helper** as that user, the same program, which shows the pages, sees which program is in front, and takes screenshots. A standard user can't end it: its process only allows that to SYSTEM and administrators. If it goes away anyway, the service starts it again within a second or two.
 - Both talk over a named pipe with a random name, open to that user only; the service checks that the process at the other end is the one it started. The helper never decides anything. A child who controlled it could hide which program is in front, so the service also looks at the running programs itself.
 - The pages are served on `127.0.0.1` by the service. A window only gets answers with the key it was opened with, any other host name is refused, and every game has an origin of its own.
@@ -44,12 +44,14 @@ One service serves every account of the computer, unlike Android. It reports the
 - When time is up, a **full-screen page** covers every monitor, on top of everything. It says why, offers earning, asking and the bank, lists the programs that are still allowed, and always has **Lock** and **Sign out**. Programs aren't closed, so nothing unsaved is lost.
 - A program that a parent turned off, that used up its own limit, or that isn't on the account's app list, is closed when it starts: first politely, then by force after a few seconds. The page says what was closed and lets the child ask for it.
 - Programs are named by file name or the name in their version details (renaming doesn't help), Store apps by their package family name. A software group may also hold a folder (`C:\Games\*`) or `publisher:Name`. Windows itself, sign-in, accessibility tools and Themis always run.
+- Command windows and tools like the Registry Editor are closed when the child opens them. One that a game starts in passing stays.
+- When the page can't come up for 20 seconds, the computer goes to its lock screen instead. Without the WebView2 runtime the page is a plain text.
 - AppLocker isn't used: it needs a service that Home editions only have since version 2004, and a mistake in its rules can lock everyone out.
 
 ### Web
 
 - With **DNS filter**, the service answers the computer's DNS and points the network adapters to itself, whatever network they join. With the lockdown setting, the firewall also stops the child's account from asking other DNS servers.
-- Browser policies in the child's account turn off encrypted DNS inside Chrome, Edge, Firefox, Brave, Opera and Vivaldi, and private windows unless allowed. Other browsers can be blocked with a software group.
+- Browser policies in the child's account turn off encrypted DNS inside Chrome, Edge, Firefox, Brave and Vivaldi, and private windows unless allowed. Other browsers, Opera included, can be blocked with a software group.
 - Web history comes from the address bar of the browser in front, read through UI Automation. It has addresses, no titles, and misses pages in the background.
 - **WireGuard** uses WireGuard for Windows when it is installed; Themis doesn't bring it.
 
@@ -58,8 +60,14 @@ One service serves every account of the computer, unlike Android. It reports the
 - A parent downloads the program under Add device. The server puts its address, its CA's fingerprint and a single-use ticket into it and signs it (`internal/exestamp`); or it is downloaded plain from `/app/windows` and the address and code are typed in.
 - Running it asks for administrator rights once, copies it to `%ProgramFiles%\Themis`, registers the service and enrols.
 - Signed with the server's own key, it is unknown to Windows, so SmartScreen says "unrecognised app" once: More info, Run anyway. Smart App Control (some new Windows 11 installs) refuses such programs until it is turned off. After setup the certificate is added to the computer's trusted publishers.
-- An update is downloaded, checked against the SHA-256 and the signing certificate the server announced, and must have a valid signature by it. The service then swaps the file and restarts.
-- **Removing:** from the web app, with the PIN on the computer, or by an administrator under Installed apps. All restrictions are undone first.
+- An update is downloaded, checked against the SHA-256 and the signing certificate the server announced, and must have a valid signature by it. The new file must start (`check`) before it takes the old one's place; the service then ends with an error, so that Windows starts it again. A version that doesn't stay up for two minutes, five times, is replaced by the one before and refused from then on.
+- **Removing:** from the web app, with the PIN on the computer, or by an administrator under Installed apps. A copy of the program in Windows' temporary folder ends the service, undoes all restrictions and deletes the files; Windows deletes the copy at the next restart.
+
+### Building and trying it
+
+- `agents/windows/build.sh <version> <file.exe> [debug]` builds it on any system. The version goes into the program as `themis-agent-version:<version>;`, where the server finds it.
+- `make test-windows` runs the engine, the agent against a real server on a computer that is only pretended, and the pages in a browser.
+- A build with the tag `wine` replaces the named pipes, which Wine can't do, by local connections. With it the service, the full-screen page (as text), closing programs, policies, screenshots, updates and removal run in Wine. DNS, the firewall, WebView2, Store apps and accounts need a real Windows.
 
 ### Known gaps
 
