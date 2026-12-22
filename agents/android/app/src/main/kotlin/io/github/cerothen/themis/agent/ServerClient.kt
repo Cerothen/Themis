@@ -71,6 +71,8 @@ data class DeviceStatus(
     val debug: Boolean = false,
     /** Certificate (hex SHA-256) this app is signed with. */
     val signedBy: String? = null,
+    /** Chrome version of the web view that runs games, 0 when unknown. */
+    val webEngine: Int = 0,
     /** Every user account this app can see; only from the device's main one. */
     val users: List<ReportedUser>? = null,
     /** So the server knows how long silence is normal. */

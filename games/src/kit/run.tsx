@@ -1,3 +1,4 @@
+import './old';
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Game, Prefs } from './game';

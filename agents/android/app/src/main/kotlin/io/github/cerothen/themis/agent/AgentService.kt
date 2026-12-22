@@ -504,6 +504,7 @@ class AgentService : Service(), Commands.Host {
             debug = BuildConfig.DEBUG,
             users = DeviceUsers.report(this),
             signedBy = Updater.ownSigners(this).firstOrNull(),
+            webEngine = WebEngine.version(this),
             nextCheckinMinutes = nextCheckinMinutes,
         )
     }

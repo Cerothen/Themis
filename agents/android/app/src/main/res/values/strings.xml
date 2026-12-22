@@ -98,6 +98,8 @@
     <string name="sound_on">Sound on</string>
     <string name="mute">Mute</string>
     <string name="game_problem">This game ran into a problem.</string>
+    <string name="trouble_free_skip">This game ran into a problem, so skipping it is free.</string>
+    <string name="needs_newer_browser">Needs a newer Android System WebView (%1$d)</string>
     <string name="back">Back</string>
     <string name="close">Close</string>
     <string name="done">Done</string>

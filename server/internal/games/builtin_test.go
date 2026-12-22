@@ -39,6 +39,9 @@ func TestInstallBuiltin(t *testing.T) {
 		if !g.Builtin || len(g.Versions) != 1 || len(g.Undecided) > 0 || strings.Contains(g.Key, "-") {
 			t.Errorf("%+v", g)
 		}
+		if m := g.Versions[0].Manifest; m.EcmaVersion != OldestEcma || m.MinChrome != 0 {
+			t.Errorf("%s needs ES%d: the built-in games must run everywhere", g.ID, m.EcmaVersion)
+		}
 		if n := g.Versions[0].Manifest.Notes; len(n) > 0 {
 			t.Errorf("%s: %v", g.ID, n)
 		}

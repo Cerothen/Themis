@@ -120,6 +120,8 @@ class GamePaneState {
     var loading by mutableStateOf(true)
     /** A fatal error the game or the WebView reported; the child can retry or skip. */
     var failed by mutableStateOf<String?>(null)
+    /** Why this round can be skipped for free: the game broke down, or never got going. */
+    var trouble by mutableStateOf<String?>(null)
     var paused by mutableStateOf(false)
     var muted by mutableStateOf(false)
 }

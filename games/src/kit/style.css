@@ -88,7 +88,8 @@ h1.long { font-size: clamp(16px, 3vmin, 24px); font-weight: 500; }
 .beam { transition: transform .7s cubic-bezier(.3, 1.5, .5, 1); }
 .vault { flex: 1 1 0; min-height: 80px; width: 100%; max-width: 900px; border: 3px solid var(--blue); border-radius: 18px; background: var(--soft); display: flex; flex-wrap: wrap; align-content: center; justify-content: center; align-items: center; padding: 6px; color: var(--dim); font-size: 20px; }
 .vault > * { margin: 3px; }
-.money { height: var(--m, clamp(48px, 8vmin, 84px)); display: block; }
+.money { height: clamp(48px, 8vmin, 84px); display: block; }
+.vault .money { height: var(--m); }
 .cell { transition: fill .15s; }
 .coin { appearance: none; background: none; border: 0; padding: 0; cursor: pointer; }
 .grab { cursor: grab; }

@@ -275,7 +275,7 @@ fun MainActivity.StatusPage() {
     }
     if (!b?.customGames.isNullOrEmpty()) Section(stringResource(R.string.step_custom_games)) {
         b!!.customGames.forEach { g ->
-            val state = SyncStatus.downloads["${g.gameId} ${g.version}"] ?: if (CustomGameFiles.ready(this@StatusPage, g)) "Ready" else "…"
+            val state = if (!g.runsOn(WebEngine.version(this@StatusPage))) stringResource(R.string.needs_newer_browser, g.minChrome) else SyncStatus.downloads["${g.gameId} ${g.version}"] ?: if (CustomGameFiles.ready(this@StatusPage, g)) "Ready" else "…"
             Line("${g.name.ifBlank { g.gameId }} ${g.version}", state, state.startsWith("Failed"))
         }
     }

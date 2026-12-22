@@ -49,6 +49,30 @@ func TestManifestAccepted(t *testing.T) {
 	}
 }
 
+// The JavaScript version a game needs decides which devices offer it.
+func TestEcmaVersion(t *testing.T) {
+	read := func(spec, value string) (year, chrome, notes int) {
+		m, err := ParseManifest([]byte(`{"specVersion":"` + spec + `","id":"hop","name":"Hop","version":"1","supportedGrades":["G1"]` + value + `}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.EcmaVersion, MinChrome(m.EcmaVersion), len(m.Notes)
+	}
+	for _, c := range []struct {
+		spec, value         string
+		year, chrome, notes int
+	}{
+		{"3.0", "", 2022, 94, 0}, {"2.0", "", 2020, 80, 0}, {"1.0", "", 2018, 0, 0},
+		{"3.0", `,"ecmaVersion":2018`, 2018, 0, 0}, {"3.0", `,"ecmaVersion":2015`, 2018, 0, 0}, {"3.0", `,"ecmaVersion":2025`, 2025, 136, 0},
+		{"3.0", `,"ecmaVersion":"ES2021"`, 2021, 85, 0}, {"3.0", `,"ecmaVersion":13`, 2022, 94, 0}, {"3.0", `,"ecmaVersion":5`, 2018, 0, 0},
+		{"3.0", `,"ecmaVersion":2031`, 2025, 136, 1}, {"3.0", `,"ecmaVersion":"latest"`, 2022, 94, 1}, {"3.0", `,"ecmaVersion":[1]`, 2022, 94, 1},
+	} {
+		if y, ch, n := read(c.spec, c.value); y != c.year || ch != c.chrome || n != c.notes {
+			t.Errorf("%s%s: %d, Chrome %d, %d notes", c.spec, c.value, y, ch, n)
+		}
+	}
+}
+
 // Keys Themis doesn't need never stop an upload, whatever is in them.
 func TestManifestNotes(t *testing.T) {
 	m, err := ParseManifest(manifest("2.0", setting{"graphicsBackend": "FLASH", "inputProfile": 7, "madeUp": setting{"a": 1}, "contentSchema": "none",

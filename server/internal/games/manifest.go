@@ -71,6 +71,8 @@ type Manifest struct {
 	SupportedLocales  []string       `json:"supportedLocales"`
 	Orientation       string         `json:"orientation" enum:"LANDSCAPE,PORTRAIT,ANY"`
 	Replay            string         `json:"replay" enum:"EXACT,START,NONE"`
+	EcmaVersion       int            `json:"ecmaVersion" doc:"The oldest JavaScript version (year) that runs the game"`
+	MinChrome         int            `json:"minChrome" doc:"The first Chrome or Android System WebView with all of it; 0 is any. Devices with an older one don't offer the game"`
 	MinSeconds        int            `json:"minSecondsPerPuzzle" doc:"Rounds finished faster earn nothing"`
 	HostChrome        HostChrome     `json:"hostChrome"`
 	RequiresAudio     bool           `json:"requiresAudio"`
@@ -186,6 +188,8 @@ func ParseManifest(b []byte) (*Manifest, error) {
 	}
 	orientation := map[string]string{"1": "ANY", "2": "LANDSCAPE", "3": "ANY"}[major]
 	m.Orientation = r.choice("orientation", orientation, "LANDSCAPE", "PORTRAIT", "ANY")
+	// The 2.x text asked for ES2020; 1.x didn't say.
+	m.EcmaVersion = r.ecmaVersion(map[string]int{"1": OldestEcma, "2": 2020, "3": DefaultEcma}[major])
 	m.MinSeconds = int(min(max(optional(r, "minSecondsPerPuzzle", float64(DefaultMinSeconds)), 0), 600))
 	chrome := r.object("hostChrome")
 	m.HostChrome = HostChrome{ShowSkip: optional(chrome, "showSkip", true), ShowMute: optional(chrome, "showMute", false), ShowPause: optional(chrome, "showPause", false)}

@@ -593,6 +593,7 @@
     "otherKeyDevice": "L’app su questo dispositivo è firmata con una chiave diversa da quella di questo server. Non si può aggiornare finché il dispositivo non viene configurato di nuovo."
   },
   "rep": {
+    "crashed": "Gioco bloccato",
     "child": "Bambino",
     "device": "Dispositivo",
     "byDay": "Per giorno",
@@ -725,6 +726,8 @@
     }
   },
   "dev": {
+    "webEngine": "Motore del browser",
+    "gamesTooNew": "Non offerti qui, perché l'Android System WebView di questo dispositivo è troppo vecchio: {{games}}. Un aggiornamento da Google Play aiuta.",
     "tab": {
       "status": "Stato",
       "rules": "Regole",
@@ -893,6 +896,8 @@
     "setSignIn": "Imposta accesso"
   },
   "cg": {
+    "needs": "Richiede",
+    "minChrome": "Funziona con Chrome o Android System WebView {{version}} e successivi. I dispositivi più vecchi non lo offrono.",
     "hint": "I tuoi giochi: un file .zip, .tar, .tar.gz, .tar.zst, .tar.xz o .tar.bz2 con i file del gioco. La specifica spiega a te, o a un assistente IA come Claude, Gemini o Grok, come crearne uno. I dispositivi scaricano la versione più recente di ognuno. Le partite giocate sono in Rapporti, Apprendimento.",
     "spec": "Specifica per creare giochi",
     "upload": "Carica un gioco",

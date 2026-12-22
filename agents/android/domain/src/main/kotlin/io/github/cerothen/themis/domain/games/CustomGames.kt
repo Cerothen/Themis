@@ -34,6 +34,8 @@ data class CustomPackage(
     val arcade: Boolean = false,
     /** Rounds solved faster than this earn nothing. */
     val minSeconds: Int = 10,
+    /** The first Chrome version whose engine runs it; 0 is any. */
+    val minChrome: Int = 0,
     /** Skipping it costs none of the skips an earning profile gives. */
     val freeSkips: Boolean = false,
     val settings: JsonObject = JsonObject(emptyMap()),
@@ -56,6 +58,9 @@ data class CustomPackage(
 
     /** Whether the package supports a child's grade (the bundle uses "JK", "SK", "1".."8"; packages "JK", "SK", "G1".."G8"). */
     fun supports(grade: String): Boolean = packageGrade(grade) in supportedGrades
+
+    /** Whether a web view with this Chrome version runs it; an unknown one (0) gets the chance. */
+    fun runsOn(chrome: Int): Boolean = chrome == 0 || chrome >= minChrome
 
     companion object {
         const val PREFIX = "custom:"

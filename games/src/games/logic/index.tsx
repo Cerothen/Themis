@@ -48,7 +48,7 @@ const orders = (n: number): number[][] => (n === 0 ? [[]] : orders(n - 1).flatMa
 
 function Face({ who, n, small }: { who: Performer; n: number; small?: boolean }) {
   const size = (small ? 8 : 9) * (0.72 + (0.42 * who.size) / (n - 1));
-  return <span class="performer" style={{ fontSize: `clamp(28px, ${size}vmin, 84px)` }}><i style={{ background: HATS[who.hat] }} />{FACES[who.kind]}</span>;
+  return <span class="performer" style={{ fontSize: '28px' }} ref={(e) => { if (e) e.style.fontSize = `clamp(28px, ${size}vmin, 84px)`; }}><i style={{ background: HATS[who.hat] }} />{FACES[who.kind]}</span>;
 }
 
 function View({ p, s, set, live }: ViewProps<Puzzle, State>) {

@@ -74,7 +74,8 @@ class EarningActivity : ComponentActivity() {
         var done = false
         val pane = GamePaneState()
         val controller = GameController()
-        fun again() = CustomRound(pkg, grade, seed, config, features)
+        /** The same puzzle again; what went wrong before still makes skipping it free. */
+        fun again() = CustomRound(pkg, grade, seed, config, features).also { it.pane.trouble = pane.trouble }
     }
     private var feedback by mutableStateOf<Pair<Boolean, String>?>(null)
     private var earnable by mutableStateOf(0L)
@@ -90,6 +91,8 @@ class EarningActivity : ComponentActivity() {
     private var readAloud by mutableStateOf(false)
     private var leftScreen = false
     private var lastGame: String? = null
+    /** Games that broke down since this screen was opened. */
+    private val broken = mutableSetOf<String>()
 
     /** One game at one grade: a free-time game, or with [lab] a debug try-out that isn't logged. */
     private class Single(val key: String, val grade: String, var seed: Long?, val lab: Boolean)
@@ -179,7 +182,7 @@ class EarningActivity : ComponentActivity() {
         val child = p.child ?: return getString(R.string.nobody_signed_in)
         return when {
             p.paused -> null
-            !p.rules.flag("games.arcade") || child.arcade.none { it.key == single?.key } -> getString(R.string.games_off)
+            !p.rules.flag("games.arcade") || freeTimeGames(this, app, child).none { it.key == single?.key } -> getString(R.string.games_off)
             p.blockReason != null -> Notices.why(this, p.blockReason, null)
             else -> null
         }
@@ -224,6 +227,7 @@ class EarningActivity : ComponentActivity() {
         val why = when {
             pkg == null -> "not on this device"
             pkg.arcade && !profile.arcadeToLearning -> "a free-time game, which this earning profile doesn't pay for"
+            !pkg.runsOn(WebEngine.version(this)) -> "needs Chrome ${pkg.minChrome}, the web view here is ${WebEngine.version(this)}"
             !pkg.supports(grade) -> "doesn't support grade $grade (supports ${pkg.supportedGrades})"
             !soon && !CustomGameFiles.ready(this, pkg) -> "not downloaded yet"
             else -> return true
@@ -250,8 +254,10 @@ class EarningActivity : ComponentActivity() {
         val (key, grade) = if (one != null) one.key to one.grade else {
             val (_, _, profile) = earning() ?: return
             val own = app.enforcer.policy()?.child?.grade.orEmpty().ifEmpty { "1" }
-            val g = EarningMix.pick(EarningMix.games(profile, own) { k, at -> playable(k, at, profile) }, random.asKotlinRandom(), lastGame)
-                ?: return close(R.string.earn_no_games, EarningMix.games(profile, own) { k, at -> playable(k, at, profile, soon = true) }.isNotEmpty())
+            val basic = packageFor(EarningMix.BASIC)?.let { CustomGameFiles.ready(this, it) } == true
+            val games = EarningMix.offer(EarningMix.games(profile, own) { k, at -> playable(k, at, profile) }, broken, basic)
+            val g = EarningMix.pick(games, random.asKotlinRandom(), lastGame)
+                ?: return close(R.string.earn_no_games, packageFor(EarningMix.BASIC) != null || EarningMix.games(profile, own) { k, at -> playable(k, at, profile, soon = true) }.isNotEmpty())
             g.key to EarningMix.level(own, g.gradeOffset)
         }
         lastGame = key
@@ -348,8 +354,16 @@ class EarningActivity : ComponentActivity() {
         OutlinedButton(onClick = { retry() }) { Text(stringResource(if (single != null) R.string.try_again else if (retries == 0) R.string.try_again_half else R.string.try_again_none)) }
     }
 
-    /** Skips that cost nothing: free-time games, and games a parent set so. */
-    private fun freeSkip(round: CustomRound) = single != null || round.pkg.freeSkips
+    /** Skips that cost nothing: free-time games, games a parent set so, and games that broke down. */
+    private fun freeSkip(round: CustomRound) = single != null || round.pkg.freeSkips || round.pane.trouble != null
+
+    /** The game broke down in a way that shows: the round costs no skip, and other games go first. */
+    private fun trouble(round: CustomRound, why: String) {
+        if (round.done || custom !== round || round.pane.trouble != null) return
+        DebugLog.w("Earning", "${round.pkg.key} broke down: $why; skipping is free")
+        round.pane.trouble = why
+        broken += round.pkg.key
+    }
 
     private fun skip() {
         val round = custom ?: return
@@ -360,7 +374,9 @@ class EarningActivity : ComponentActivity() {
             app.store.skips = app.store.skips.takeLast(200) + "$child|${Instant.now()}"
         }
         round.done = true
-        log(round, passed = false, state = "{}", credit = 0, graded = CustomResult(), skipped = true)
+        // The learning report shows what went wrong.
+        val why = round.pane.trouble?.let { JsonObject(mapOf("crash" to kotlinx.serialization.json.JsonPrimitive(it))) }
+        log(round, passed = false, state = "{}", credit = 0, graded = CustomResult(telemetry = why), skipped = true)
         refresh()
         if (closedReason == null) nextQuestion()
     }
@@ -416,8 +432,9 @@ class EarningActivity : ComponentActivity() {
                         lifecycleScope.launch { runCatching { GameStates.uploadPending(this@EarningActivity, app.client) } }
                     }
                     override fun haptic(style: String) { if (GamePermission.VIBRATE in round.pkg.permissions) gameHaptic(style) }
-                    override fun error(message: String, fatal: Boolean) {
+                    override fun error(message: String, fatal: Boolean, crash: Boolean) {
                         DebugLog.w("CustomGame", "${round.pkg.gameId}: $message")
+                        if (fatal || crash) trouble(round, message)
                         if (fatal && !round.done) round.pane.failed = message
                     }
                 })
@@ -425,12 +442,17 @@ class EarningActivity : ComponentActivity() {
             CustomGamePane(
                 round.pkg, app.enforcer.childId().orEmpty(), round.config, bridge, round.controller, round.features, round.pane,
                 onRetry = { custom = round.again() },
-                // A broken game costs no skip.
-                onSkip = { nextQuestion() },
+                onSkip = { skip() },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
+            LaunchedEffect(round) {
+                delay(START_SECONDS * 1000L)
+                if (round.pane.loading) trouble(round, "Not ready after $START_SECONDS seconds")
+            }
+            if (round.pane.trouble != null && round.pane.failed == null && !round.pkg.freeSkips && single == null)
+                Text(stringResource(R.string.trouble_free_skip), color = Color(0xFFFFD27A), textAlign = TextAlign.Center)
             val free = freeSkip(round)
-            if (round.pkg.showSkip || free) TextButton(onClick = { skip() }, enabled = free || skipsLeft > 0) {
+            if (round.pane.failed == null && (round.pkg.showSkip || free)) TextButton(onClick = { skip() }, enabled = free || skipsLeft > 0) {
                 Text(if (single != null) stringResource(R.string.other_question) else if (free) stringResource(R.string.skip) else if (skipsLeft > 0) stringResource(R.string.skip_left, skipsLeft) else stringResource(R.string.no_skips))
             }
         } else {
@@ -449,6 +471,8 @@ class EarningActivity : ComponentActivity() {
         /** Free-time games are counted under this prefix, like an app. */
         const val ARCADE_PREFIX = "arcade:"
         private const val EXTRA_KEY = "key"
+        /** A game that shows nothing for this long can be skipped for free. */
+        private const val START_SECONDS = 15
         private const val EXTRA_GRADE = "grade"
         private const val EXTRA_SEED = "seed"
         private const val EXTRA_LAB = "lab"

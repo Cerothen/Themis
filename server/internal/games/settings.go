@@ -21,7 +21,7 @@ func BundleGameOf(v Version, chosen map[string]any, allowed Allowed) policy.Cust
 	return policy.CustomGame{Key: KeyOf(v.GameID), ID: v.GameID, Version: v.Version, PackageHash: v.PackageHash, Name: m.Name,
 		SupportedGrades: m.SupportedGrades, Orientation: m.Orientation, Permissions: names, Hosts: hosts, Locales: m.SupportedLocales,
 		ShowSkip: m.HostChrome.ShowSkip, ShowMute: m.HostChrome.ShowMute, ShowPause: m.HostChrome.ShowPause,
-		RequiresAudio: m.RequiresAudio, Arcade: m.Arcade(), MinSeconds: m.MinSeconds, Settings: m.Settled(chosen)}
+		RequiresAudio: m.RequiresAudio, Arcade: m.Arcade(), MinSeconds: m.MinSeconds, MinChrome: m.MinChrome, Settings: m.Settled(chosen)}
 }
 
 type querier interface {

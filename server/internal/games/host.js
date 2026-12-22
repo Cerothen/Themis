@@ -93,7 +93,7 @@
     haptic: function (style) { out({ type: 'haptic', style: String(style || 'LIGHT') }); },
     reportError: function (err) {
       err = err || {};
-      out({ type: 'error', code: String(err.code || ''), message: String(err.message || err), fatal: !!err.fatal });
+      out({ type: 'error', code: String(err.code || ''), message: String(err.message || err), fatal: !!err.fatal, crash: !!err.fatal || err.crash === true });
     },
     requestSkip: function () { out({ type: 'skip' }); }
   };
@@ -188,12 +188,15 @@
     else if (m.type === 'themis-cmd' && m.cmd && m.cmd.type !== 'MDM_INIT') send(m.cmd);
   });
 
-  // A broken asset or script must not leave the child on a blank screen.
+  // "crash" makes skipping free. A broken asset or script must not leave the child on a blank screen.
   window.addEventListener('error', function (e) {
-    bridge.reportError({ code: 'UNCAUGHT', message: String(e.message || 'error'), fatal: false });
+    bridge.reportError({ code: 'UNCAUGHT', message: String(e.message || 'error'), fatal: false, crash: !/^ResizeObserver loop/.test(e.message) });
   });
   window.addEventListener('unhandledrejection', function (e) {
-    bridge.reportError({ code: 'UNHANDLED_REJECTION', message: String(e.reason && e.reason.message || e.reason), fatal: false });
+    var r = e.reason;
+    // A refused permission or sound that may not start yet isn't the game breaking down.
+    var crash = r instanceof Error && typeof r.code !== 'string' && !(r instanceof DOMException);
+    bridge.reportError({ code: 'UNHANDLED_REJECTION', message: String(r && r.message || r), fatal: false, crash: crash });
   });
   // Storage of its own: the tablet gives each game and child a real one. The console's sandbox has
   // none and throws, so there it lasts as long as the page.

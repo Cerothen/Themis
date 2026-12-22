@@ -98,6 +98,8 @@
     <string name="sound_on">Ton an</string>
     <string name="mute">Ton aus</string>
     <string name="game_problem">Bei diesem Spiel ist ein Problem aufgetreten.</string>
+    <string name="trouble_free_skip">Bei diesem Spiel gab es ein Problem. Überspringen kostet nichts.</string>
+    <string name="needs_newer_browser">Braucht eine neuere Android System WebView (%1$d)</string>
     <string name="back">Zurück</string>
     <string name="close">Schließen</string>
     <string name="done">Fertig</string>

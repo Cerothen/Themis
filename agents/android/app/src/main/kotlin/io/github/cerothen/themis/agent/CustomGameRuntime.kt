@@ -113,7 +113,8 @@ interface GameHost {
     fun save(state: String) {}
     fun progress(data: String) {}
     fun haptic(style: String) {}
-    fun error(message: String, fatal: Boolean) {}
+    /** [crash]: it broke down by itself, rather than told about a problem. */
+    fun error(message: String, fatal: Boolean, crash: Boolean) {}
 }
 
 /**
@@ -140,12 +141,32 @@ class GameBridge(private val controller: GameController, private val host: GameH
                 "save" -> str("state").takeIf { it.length <= 65536 }?.let(host::save)
                 "progress" -> host.progress(str("data").take(4096))
                 "haptic" -> host.haptic(str("style"))
-                "error" -> host.error(str("message").take(500), bool("fatal"))
+                "error" -> host.error(str("message").take(500), bool("fatal"), bool("crash"))
             }
         }
     }
 
     private fun ask(id: String, name: String, args: JsonObject) = host.request(name, args) { controller.reply(id, it) }
+}
+
+/**
+ * The Chrome version the web view is made from, which decides which games run here. It is asked for
+ * once per web view version: asking loads all of it.
+ */
+object WebEngine {
+    private val chromeRe = Regex("Chrome/(\\d+)")
+
+    fun version(ctx: Context): Int = runCatching {
+        val p = androidx.webkit.WebViewCompat.getCurrentWebViewPackage(ctx) ?: return 0
+        val prefs = ctx.getSharedPreferences("web_engine", Context.MODE_PRIVATE)
+        val key = "${p.packageName} ${p.versionName}"
+        if (prefs.getString("for", null) == key) return prefs.getInt("chrome", 0)
+        // The package's own version number isn't always Chrome's: some makers count their own.
+        val v = chromeRe.find(android.webkit.WebSettings.getDefaultUserAgent(ctx))?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        prefs.edit().putString("for", key).putInt("chrome", v).apply()
+        DebugLog.i(TAG, "web view $key, Chrome $v")
+        v
+    }.getOrDefault(0)
 }
 
 /** Sends the host's commands to a running game (MDM_PAUSE, MDM_RESUME, MDM_MUTE, MDM_DESTROY). */
@@ -300,7 +321,7 @@ fun CustomGameView(pkg: CustomPackage, childId: String, config: String, bridge: 
                         (view.parent as? android.view.ViewGroup)?.removeView(view)
                         if (controller.view === view) controller.view = null
                         view.destroy()
-                        bridge.post("""{"type":"error","message":"The game stopped unexpectedly","fatal":true}""")
+                        bridge.post("""{"type":"error","message":"The game stopped unexpectedly","fatal":true,"crash":true}""")
                         return true
                     }
 
@@ -310,6 +331,14 @@ fun CustomGameView(pkg: CustomPackage, childId: String, config: String, bridge: 
                         view.evaluateJavascript("window.__themisHost&&window.__themisHost.start($config)", null)
                         if (controller.muted) controller.muted = true
                     }
+                }
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_VIEW_RENDERER_CLIENT_BASIC_USAGE)) {
+                    androidx.webkit.WebViewCompat.setWebViewRenderProcessClient(this, object : androidx.webkit.WebViewRenderProcessClient() {
+                        override fun onRenderProcessUnresponsive(view: WebView, renderer: androidx.webkit.WebViewRenderProcess?) {
+                            bridge.post("""{"type":"error","message":"The game doesn't answer","fatal":false,"crash":true}""")
+                        }
+                        override fun onRenderProcessResponsive(view: WebView, renderer: androidx.webkit.WebViewRenderProcess?) {}
+                    })
                 }
                 addJavascriptInterface(bridge, "__themisNative")
                 controller.view = this

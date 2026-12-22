@@ -3455,6 +3455,11 @@ export interface components {
             timezone?: string;
             /** @description Every user account the app can see, from the account it was set up in */
             users?: components["schemas"]["DevicesReportedUser"][] | null;
+            /**
+             * Format: int64
+             * @description Chrome version (major) of the web view that runs games
+             */
+            webEngine?: number;
         };
         CheckinResult: {
             /**
@@ -3844,6 +3849,11 @@ export interface components {
              * @enum {string}
              */
             wake?: "fcm" | "unifiedpush";
+            /**
+             * Format: int64
+             * @description Chrome version (major) of the web view that runs games. Games whose minChrome is higher aren't offered
+             */
+            webEngine?: number;
         };
         DeviceTemp: {
             /**
@@ -4315,6 +4325,11 @@ export interface components {
         GamesManifest: {
             curriculumStrands?: string[] | null;
             description?: string;
+            /**
+             * Format: int64
+             * @description The oldest JavaScript version (year) that runs the game
+             */
+            ecmaVersion: number;
             hostChrome: components["schemas"]["GamesHostChrome"];
             id: string;
             /**
@@ -4322,6 +4337,11 @@ export interface components {
              * @enum {string}
              */
             kind: "LEARNING" | "ARCADE";
+            /**
+             * Format: int64
+             * @description The first Chrome or Android System WebView with all of it; 0 is any. Devices with an older one don't offer the game
+             */
+            minChrome: number;
             /**
              * Format: int64
              * @description Rounds finished faster earn nothing
@@ -5115,6 +5135,8 @@ export interface components {
             id: string;
             key: string;
             locales: string[] | null;
+            /** Format: int64 */
+            minChrome: number;
             /** Format: int64 */
             minSeconds: number;
             name: string;

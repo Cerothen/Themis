@@ -302,6 +302,7 @@ func scanVersion(r interface{ Scan(...any) error }) (Version, error) {
 	err := r.Scan(&v.GameID, &v.Version, &v.PackageHash, &v.Size, &v.UnpackedSize, &v.Files, &v.UploadedAt, &mj, &v.Sessions)
 	if err == nil {
 		err = json.Unmarshal([]byte(mj), &v.Manifest)
+		v.Manifest.MinChrome = MinChrome(v.Manifest.EcmaVersion)
 	}
 	return v, err
 }

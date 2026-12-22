@@ -24,11 +24,18 @@ const result = await build({
       }));
     },
   }],
-  // The oldest WebView of Android 8 and 9 that Themis supports.
-  target: 'chrome66', bundle: true, minify: true, write: false, metafile: true, outdir: 'out', format: 'iife', legalComments: 'none',
+  // The oldest version of the game spec, so that every device has games. tsconfig.json has the same
+  // for the library functions, which esbuild doesn't replace.
+  target: ['es2018', 'chrome64'], bundle: true, minify: true, write: false, metafile: true, outdir: 'out', format: 'iife', legalComments: 'none',
   jsx: 'automatic', jsxImportSource: 'preact', loader: { '.json': 'json' }, logLevel: 'warning',
 });
 const read = (name) => result.outputFiles.find((f) => f.path.replaceAll('\\', '/').endsWith(`/out/${name}`)).text;
+
+/**
+ * clamp() and min() came with Chrome 79. An older one drops the whole declaration, so each gets one
+ * before it with the smallest size, which fits every screen.
+ */
+const oldSizes = (css) => css.replace(/([{;])([\w-]+:[^{};]*?\b(?:clamp|min)\([^{};]*)/g, (_, start, rule) => `${start}${rule.replace(/\b(?:clamp|min)\(([^,]+),[^)]*\)/g, '$1')};${rule}`);
 
 /** A plain .tar with no times or owners in it, so the same sources always give the same bytes. */
 function tar(files) {
@@ -48,10 +55,10 @@ mkdirSync(out, { recursive: true });
 for (const f of readdirSync(out)) if (f.endsWith('.tar')) rmSync(`${out}/${f}`);
 let size = 0;
 for (const g of games) {
-  const js = read(`${g.key}.js`), css = read(`${g.key}.css`);
+  const js = read(`${g.key}.js`), css = oldSizes(read(`${g.key}.css`));
   const html = `<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>${g.name}</title><style>${css}</style></head><body><div id="app"></div><script>${js.replaceAll('</script', '<\\/script')}</script></body></html>\n`;
   const manifest = {
-    specVersion: '3.0', id: `builtin-${g.key.replaceAll('_', '-')}`, name: g.name, version: '', kind: 'LEARNING', replay: 'EXACT', minSecondsPerPuzzle: 0,
+    specVersion: '3.0', id: `builtin-${g.key.replaceAll('_', '-')}`, name: g.name, version: '', kind: 'LEARNING', replay: 'EXACT', minSecondsPerPuzzle: 0, ecmaVersion: 2018,
     supportedGrades: GRADES.filter((_, i) => i - 1 >= g.gradeMin && i - 1 <= g.gradeMax),
     requiresAudio: /^ {2}audio: true/m.test(readFileSync(`${here}src/games/${g.key}/index.tsx`, 'utf8')), permissions: ['speak', 'vibrate'],
   };

@@ -593,6 +593,7 @@
     "otherKeyDevice": "Die App auf diesem Gerät ist mit einem anderen Schlüssel signiert als dem dieses Servers. Sie kann erst aktualisiert werden, wenn das Gerät neu eingerichtet wird."
   },
   "rep": {
+    "crashed": "Spiel abgestürzt",
     "child": "Kind",
     "device": "Gerät",
     "byDay": "Nach Tag",
@@ -725,6 +726,8 @@
     }
   },
   "dev": {
+    "webEngine": "Browser-Engine",
+    "gamesTooNew": "Hier nicht angeboten, weil die Android System WebView dieses Geräts zu alt ist: {{games}}. Ein Update in Google Play hilft.",
     "tab": {
       "status": "Status",
       "rules": "Regeln",
@@ -893,6 +896,8 @@
     "setSignIn": "Anmeldung festlegen"
   },
   "cg": {
+    "needs": "Benötigt",
+    "minChrome": "Läuft ab Chrome oder Android System WebView {{version}}. Ältere Geräte bieten es nicht an.",
     "hint": "Eigene Spiele: eine .zip-, .tar-, .tar.gz-, .tar.zst-, .tar.xz- oder .tar.bz2-Datei mit den Dateien des Spiels. Die Spezifikation erklärt Ihnen oder einem KI-Assistenten wie Claude, Gemini oder Grok, wie man eines erstellt. Geräte laden jeweils die neueste Version. Gespielte Runden stehen unter Berichte, Lernen.",
     "spec": "Spezifikation für eigene Spiele",
     "upload": "Spiel hochladen",

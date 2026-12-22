@@ -168,6 +168,8 @@ CREATE TABLE device (
     debug_build      INTEGER NOT NULL DEFAULT 0 CHECK (debug_build IN (0, 1)),
     -- Certificate (hex SHA-256) the installed app is signed with; updates need the same one.
     signed_by        TEXT NOT NULL DEFAULT '',
+    -- Chrome version of the web view that runs games, 0 when unknown.
+    web_engine       INTEGER NOT NULL DEFAULT 0,
     control_tier     TEXT NOT NULL DEFAULT 'notify',
     public_key       BLOB NOT NULL,
     timezone         TEXT NOT NULL DEFAULT '',

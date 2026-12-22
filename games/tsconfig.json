@@ -1,8 +1,8 @@
 {
   "compilerOptions": {
-    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "target": "ES2018", "module": "ESNext", "moduleResolution": "bundler", "lib": ["ES2018", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx", "jsxImportSource": "preact", "strict": true, "noUnusedLocals": true, "noUnusedParameters": true,
-    "isolatedModules": true, "skipLibCheck": true, "resolveJsonModule": true, "noEmit": true, "types": ["node"], "allowImportingTsExtensions": true
+    "isolatedModules": true, "skipLibCheck": true, "resolveJsonModule": true, "noEmit": true, "types": [], "allowImportingTsExtensions": true
   },
-  "include": ["src"]
+  "include": ["src"], "exclude": ["src/games.test.ts", "src/vite-env.d.ts"]
 }

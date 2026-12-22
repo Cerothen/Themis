@@ -45,7 +45,7 @@ export default game<Puzzle, State>({
     const [habitat, full] = r.pick(Object.entries(HABITATS).flatMap(([h, all]) => all.filter((c) => c.length >= length).map((c) => [h, c] as const)));
     // The first links of a chain are a chain too.
     const chain = full.slice(0, length), here = HABITATS[habitat].flat(), seen = new Set(here.map(([, n]) => n)), pictures = new Set(chain.map(([i]) => i));
-    const strangers = r.shuffle(Object.values(HABITATS).flat(2)).filter(([icon, name]) => !seen.has(name) && !pictures.has(icon) && !!seen.add(name) && !!pictures.add(icon)).slice(0, others);
+    const strangers = r.shuffle(Object.values(HABITATS).flat().flat()).filter(([icon, name]) => !seen.has(name) && !pictures.has(icon) && !!seen.add(name) && !!pictures.add(icon)).slice(0, others);
     return { habitat, chain, tray: r.shuffle([...chain, ...strangers]), roles: g.n >= 6 };
   },
   begin: (p) => p.chain.map(() => null),

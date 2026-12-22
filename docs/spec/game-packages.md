@@ -106,6 +106,7 @@ A wrong value here doesn't stop the upload: the default is used and the parent s
 | `supportedLocales` | array of strings | `["en"]` | Languages the game has text for, as language tags: `["en", "fr"]`. The first is the fallback |
 | `orientation` | string | `"ANY"` | `"ANY"`, `"LANDSCAPE"` or `"PORTRAIT"`. The app turns the screen; the web viewer doesn't |
 | `minSecondsPerPuzzle` | number | `10` | 0 to 600. A round finished sooner after `onReady()` earns nothing, which stops fast guessing. Set it below the time a quick child honestly needs |
+| `ecmaVersion` | number | `2022` | The oldest JavaScript version, as a year, that runs the game: `2018` to `2025`. A device whose browser is older doesn't offer the game. See [Browser versions](#8-design-rules) |
 | `replay` | string | `"START"` for a learning game, `"NONE"` for an arcade game | `"EXACT"`: seed, grade and settings rebuild the whole round. `"START"`: they rebuild the question and the win condition, not the play. `"NONE"`: they rebuild nothing. See [5.7](#57-choosing-replay) |
 | `hostChrome` | object | see right | Buttons the host draws around the game: `{"showSkip": true, "showMute": false, "showPause": false}` |
 | `requiresAudio` | boolean | `false` | `true` when the game can't be played without sound, such as a spelling game |
@@ -140,6 +141,7 @@ Every field has `key` (a letter, then letters, digits or `_`; at most 40 charact
   "curriculumStrands": ["LANGUAGE_PHONICS"],
   "supportedLocales": ["en", "fr"],
   "orientation": "ANY",
+  "ecmaVersion": 2022,
   "minSecondsPerPuzzle": 5,
   "replay": "EXACT",
   "hostChrome": { "showSkip": true, "showMute": true, "showPause": false },
@@ -227,7 +229,7 @@ These need no permission and return nothing, except `random`:
 | `requestSkip()` | The child wants another puzzle. The host already shows a Skip button, so you rarely need this. It can use up one of the child's skips |
 | `saveState(state)` | Keeps `state`, an object of at most 64 KB as JSON, for this child on all their devices. It replaces the last one. For stars or levels, never for the running round |
 | `reportProgress(data)` | A step within a round, at most 4 KB. For diagnosis only |
-| `reportError(error)` | `{"code": string, "message": string, "fatal": boolean}`. `fatal: true` replaces the game by a page with Try again and Skip. Errors you don't catch are reported by themselves, as not fatal |
+| `reportError(error)` | `{"code": string, "message": string, "fatal": boolean}`. `fatal: true` replaces the game by a page with Try again and Skip. Errors you don't catch are reported by themselves, as not fatal. After a fatal or uncaught error the child can skip the round for free |
 
 The functions that need a permission are in [section 6](#6-permissions).
 
@@ -388,7 +390,22 @@ The game runs alone. These don't work, whatever the manifest says:
 
 **Browser versions**
 
-- Supported devices go back to Android 8, and some never got browser updates. JavaScript SHOULD be ES2018 or older: no `?.`, `??`, `??=`, `.at()`, `.flat()`, `replaceAll`, `Object.fromEntries`, private `#fields` or `BigInt`. In CSS avoid `gap` in flexbox (use margins), `inset`, `aspect-ratio`, `:has()` and `dvh`. If you use a build tool, target `chrome66`.
+- **Prefer ES2022.** Nearly every device that gets browser updates runs it, and it is what a manifest without `ecmaVersion` means. Any version is allowed.
+- `ecmaVersion` is a promise about the whole game: syntax, library functions, CSS and other browser features. A device compares it with its browser engine, not with its Android version, and doesn't offer a game it can't run. The children who have an old device never see such a game, so don't ask for more than you use.
+- To reach every device write `"ecmaVersion": 2018`. Then leave out what came later: `?.`, `??`, `??=`, `.at()`, `.flat()`, `replaceAll`, `Object.fromEntries`, `#private` fields, `BigInt`, and in CSS `gap` in flexbox, `inset`, `aspect-ratio`, `clamp()`, `:has()` and `dvh`. An older browser skips a CSS line it doesn't know, so a plain value on the line before is enough: `font-size: 24px; font-size: clamp(24px, 9vmin, 72px)`. The built-in games do this.
+
+| `ecmaVersion` | First Chrome or Android System WebView | Came with it, or shortly before |
+| --- | --- | --- |
+| `2018` or less | any (Chrome 64) | object spread, `async` iteration, CSS grid and variables |
+| `2019` | 73 | `.flat()`, `.flatMap()`, `Object.fromEntries`, `catch {}` |
+| `2020` | 80 | `?.`, `??`, `BigInt`, `matchAll`, CSS `clamp()`, `min()` and `max()` |
+| `2021` | 85 | `??=`, `replaceAll`, `Promise.any`, CSS `gap` in flexbox |
+| `2022` | 94 | class fields, `#private`, `.at()`, `Object.hasOwn`, CSS `aspect-ratio` and `inset` |
+| `2023` | 110 | `toSorted`, `findLast`, `structuredClone`, CSS `:has()`, container queries and `dvh` |
+| `2024` | 119 | `Object.groupBy`, `Promise.withResolvers` |
+| `2025` | 136 | iterator helpers, `Set` methods, `Promise.try` |
+
+A build tool can do the syntax for you (`target: "es2022"` in esbuild or Vite), but it doesn't add missing library functions or CSS.
 
 **Children**
 
@@ -400,7 +417,7 @@ The game runs alone. These don't work, whatever the manifest says:
 
 **Robustness**
 
-- Never leave a blank screen. If something the round needs fails, call `reportError({code: "LOAD", message: "…", fatal: true})`.
+- Never leave a blank screen. The host lets the child skip for free after 15 seconds without `onReady()`, when the page stops answering, and after a fatal or uncaught error. A game that broke down isn't offered again until the child leaves the page, unless nothing else is left. If something the round needs fails, call `reportError({code: "LOAD", message: "…", fatal: true})`.
 - Call `submitAnswer` once: disable the buttons, or keep a flag.
 - When there is no host, because someone opened `index.html` in a browser, the game SHOULD start itself with a sample `config`. The example shows how.
 
@@ -422,6 +439,7 @@ Two files. Packed together they install and run as they are. Copy the structure 
   "curriculumStrands": ["MATH_NUMBER"],
   "supportedLocales": ["en", "fr"],
   "orientation": "ANY",
+  "ecmaVersion": 2018,
   "minSecondsPerPuzzle": 3,
   "replay": "EXACT",
   "permissions": [
@@ -457,13 +475,13 @@ Two files. Packed together they install and run as they are. Copy the structure 
   body { box-sizing: border-box; background: #14213d; color: #fff; font-family: system-ui, sans-serif; text-align: center;
          touch-action: manipulation; -webkit-user-select: none; user-select: none; }
   main { height: 100%; display: flex; flex-direction: column; justify-content: space-evenly; align-items: center; }
-  #task { font-size: clamp(24px, 9vmin, 72px); font-weight: 700; }
+  #task { font-size: 24px; font-size: clamp(24px, 9vmin, 72px); font-weight: 700; }
   #answers { display: flex; flex-wrap: wrap; justify-content: center; max-width: 95%; }
   button { min-width: 64px; min-height: 64px; margin: 8px; padding: 0 20px; border: 4px solid transparent; border-radius: 16px;
-           background: #fca311; color: #14213d; font-size: clamp(20px, 6vmin, 40px); font-weight: 700; }
+           background: #fca311; color: #14213d; font-size: 20px; font-size: clamp(20px, 6vmin, 40px); font-weight: 700; }
   button.right { border-color: #fff; background: #7bd389; }
   button.wrong { border-style: dashed; border-color: #fff; background: #ff9b9b; }
-  #note { min-height: 1.5em; font-size: clamp(16px, 4vmin, 28px); }
+  #note { min-height: 1.5em; font-size: 16px; font-size: clamp(16px, 4vmin, 28px); }
   .contrast { background: #000; }
   .contrast button { background: #ff0; color: #000; }
 </style>
@@ -620,7 +638,7 @@ Two files. Packed together they install and run as they are. Copy the structure 
 - [ ] A learning game: with `replayMode` the same question and the child's answer are visible, and `replay` is `EXACT` or `START`.
 - [ ] An action game: it pauses, runs at the same speed on every device, and can always be won.
 - [ ] It fits a small phone upright and a tablet sideways without scrolling.
-- [ ] The code is ES2018 and there is no `?.` or `??` in it.
+- [ ] `ecmaVersion` is the version the code really needs, library functions and CSS included.
 - [ ] `version` is higher than in the last delivery.
 
 **Testing.** **Try** in the web app plays the game with any grade and seed. In a learning game the same seed must give the same question twice. The permissions window lists notes about anything odd in the package.

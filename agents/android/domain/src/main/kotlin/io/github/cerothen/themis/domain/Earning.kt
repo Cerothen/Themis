@@ -41,6 +41,22 @@ object EarningMix {
     fun games(profile: EarningProfile, grade: String, playable: (key: String, grade: String) -> Boolean): List<WeightedGame> =
         profile.games.filter { it.weight > 0 && playable(it.key, level(grade, it.gradeOffset)) }
 
+    /** The game a device falls back on: plain sums, made for every grade and every browser. */
+    const val BASIC = "arithmetic"
+
+    /**
+     * What to play from the games that can be: not one that just broke down, unless nothing else is
+     * left, and [BASIC] when a profile leaves this device with nothing at all.
+     */
+    fun offer(games: List<WeightedGame>, broken: Set<String>, basicReady: Boolean): List<WeightedGame> {
+        val basic = if (basicReady) listOf(WeightedGame(BASIC)) else emptyList()
+        return games.filter { it.key !in broken }.ifEmpty { basic.filter { it.key !in broken } }.ifEmpty { games }.ifEmpty { basic }
+    }
+
+    /** A child's free-time list on a device: what [runs] there, or [BASIC] when the list has games and none does. */
+    fun freeTime(list: List<ArcadeGame>, runs: (key: String) -> Boolean): List<ArcadeGame> =
+        list.filter { runs(it.key) }.ifEmpty { if (list.isEmpty()) list else listOf(ArcadeGame(BASIC, "")) }
+
     /** One game, at random by weight, avoiding [last] when there is another. */
     fun pick(games: List<WeightedGame>, random: Random, last: String? = null): WeightedGame? {
         val pool = games.filter { it.key != last }.ifEmpty { games }

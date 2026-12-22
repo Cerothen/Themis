@@ -26,6 +26,12 @@ The [specification](../spec/game-packages.md) has everything, with a complete sm
 - An `ARCADE` game doesn't, unless a profile says free-time games may. Put it on a child's free-time list; playing it uses screen time.
 - The app decides what a round earns. The game only says whether it was right.
 
+## Old devices
+
+A game can say in its manifest which JavaScript version it needs (`ecmaVersion`). A device whose Android System WebView is older doesn't offer it; the device's **Status** tab names those games. Updating Android System WebView in Google Play usually solves it. The built-in games run everywhere, and a child who may earn time always gets at least Arithmetic.
+
+When a game crashes, hangs or doesn't start, skipping it is free, and **Reports › Learning** shows the round as *Game crashed*.
+
 ## Testing
 
 - **Try** in the web app has any grade and seed, the game's settings, pause and mute.

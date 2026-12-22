@@ -238,6 +238,7 @@ type Status struct {
 	PhoneNumber  *string        `json:"phoneNumber,omitempty" maxLength:"40" doc:"The device's own number, when it has a SIM and the number is known; empty clears it"`
 	Debug        bool           `json:"debug,omitempty" doc:"The app is a debug build"`
 	SignedBy     string         `json:"signedBy,omitempty" maxLength:"64" doc:"Hex SHA-256 of the certificate the installed app is signed with"`
+	WebEngine    int            `json:"webEngine,omitempty" minimum:"0" doc:"Chrome version (major) of the web view that runs games"`
 	Capabilities []Capability   `json:"capabilities,omitempty"`
 	Users        []ReportedUser `json:"users,omitempty" doc:"Every user account the app can see, from the account it was set up in"`
 	NextCheckin  int            `json:"nextCheckinMinutes,omitempty" minimum:"0" maximum:"1440" doc:"Minutes until the device plans to check in again. A sleeping device waits longer each time"`
@@ -268,8 +269,8 @@ func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int,
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE device SET control_tier = coalesce(nullif(?, ''), control_tier), timezone = coalesce(nullif(?, ''), timezone),
 		battery = ?, agent_version = coalesce(nullif(?, ''), agent_version), os_version = coalesce(nullif(?, ''), os_version),
-		debug_build = ?, signed_by = ?, sdk = CASE WHEN ? > 0 THEN ? ELSE sdk END, phone_number = coalesce(?, phone_number), last_seen_at = ?, next_checkin_at = ? WHERE id = ?`,
-		st.ControlTier, st.Timezone, st.Battery, st.AgentVersion, st.OSVersion, st.Debug, st.SignedBy, st.SDK, st.SDK, st.PhoneNumber, ts(s.now()), next, deviceID)
+		debug_build = ?, signed_by = ?, web_engine = ?, sdk = CASE WHEN ? > 0 THEN ? ELSE sdk END, phone_number = coalesce(?, phone_number), last_seen_at = ?, next_checkin_at = ? WHERE id = ?`,
+		st.ControlTier, st.Timezone, st.Battery, st.AgentVersion, st.OSVersion, st.Debug, st.SignedBy, st.WebEngine, st.SDK, st.SDK, st.PhoneNumber, ts(s.now()), next, deviceID)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -325,6 +326,7 @@ type Device struct {
 	AgentVersion string       `json:"agentVersion"`
 	DebugBuild   bool         `json:"debugBuild" doc:"The app is a debug build, which keeps a log (GET /devices/{id}/logs)"`
 	SignedBy     string       `json:"signedBy,omitempty" doc:"Certificate (hex SHA-256) the installed app is signed with. It only accepts updates signed with the same one: compare with GET /signing-key"`
+	WebEngine    int          `json:"webEngine,omitempty" doc:"Chrome version (major) of the web view that runs games. Games whose minChrome is higher aren't offered"`
 	ControlTier  string       `json:"controlTier"`
 	Timezone     string       `json:"timezone"`
 	Battery      *int         `json:"battery,omitempty"`
@@ -344,7 +346,7 @@ type Device struct {
 	Now          *DeviceNow   `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
 }
 
-const deviceCols = `id, name, os, coalesce(parent_id, ''), model, manufacturer, os_version, sdk, agent_version, debug_build, signed_by, control_tier, timezone, battery, phone_number, last_seen_at, next_checkin_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
+const deviceCols = `id, name, os, coalesce(parent_id, ''), model, manufacturer, os_version, sdk, agent_version, debug_build, signed_by, web_engine, control_tier, timezone, battery, phone_number, last_seen_at, next_checkin_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
 	device_location.lat, device_location.lon, device_location.accuracy_m, device_location.provider, device_location.located_at, coalesce(device_wake.kind, '')`
 
 // deviceFrom joins each device to its latest location.
@@ -357,7 +359,7 @@ func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var rev sql.NullInt64
 	var lat, lon, acc sql.NullFloat64
 	var provider, locAt sql.NullString
-	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.ParentID, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AgentVersion, &d.DebugBuild, &d.SignedBy, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.NextCheckin, &d.EnrolledAt,
+	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.ParentID, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AgentVersion, &d.DebugBuild, &d.SignedBy, &d.WebEngine, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.NextCheckin, &d.EnrolledAt,
 		&rulesAt, &rev, &uploadAt, &silent, &lat, &lon, &acc, &provider, &locAt, &d.Wake)
 	d.Location = scanLocation(lat, lon, acc, provider, locAt)
 	if silent.Valid {

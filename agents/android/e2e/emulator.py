@@ -101,12 +101,6 @@ def reset():
         sh(f"am switch-user 0; pm remove-user --set-ephemeral-if-in-use {user}")
     if "package:" not in sh(f"pm path {PKG}"):
         return
-    if "ComponentInfo{" + PKG not in sh("dumpsys device_policy | grep -A3 'Device Owner'"):
-        sh(f"dpm remove-active-admin {PKG}/.agent.AdminReceiver")
-        # Uninstalled before Android is done, the admin stays "being removed" and can't be set again.
-        gone = wait(lambda: PKG not in sh("dumpsys device_policy | grep -A9 'Enabled Device Admins'"), 120, 2)
-        if gone and "Success" in adb("uninstall", PKG):
-            return
     print("-- removing the app of an earlier run", flush=True)
     adb("root")
     adb("wait-for-device")
@@ -118,6 +112,10 @@ def reset():
     adb("wait-for-device", timeout=600)
     booted()
     adb("uninstall", PKG)
+    # Until it starts again, Android takes the admin for one that "is being removed".
+    sh("stop; sleep 3; start")
+    time.sleep(5)
+    booted()
 
 
 # --- server -----------------------------------------------------------------------------------
@@ -345,6 +343,36 @@ class Run:
         check("the game's own buttons are there", choices and tap(choices[0]), choices)
         got = wait(lambda: (lambda r: r if len(r) >= before + 2 else None)(rounds()), 150, 3) or []
         check("the played and the skipped round are reported", len(got) >= before + 2 and got[1]["skipped"] and '"given"' in got[0]["replayStateJson"], [(r.get("skipped"), r["passed"], r["awardedSeconds"]) for r in got[:2]])
+        def only(name, manifest, script):
+            """Uploads a game and makes it the only one that earns."""
+            with tempfile.TemporaryDirectory() as d:
+                for f, text in (("manifest.json", json.dumps({"specVersion": "3.0", "id": name, "name": name, "version": "1", "supportedGrades": GRADES, **manifest})),
+                                ("index.html", f"<html><head></head><body><script>{script}</script></body></html>")):
+                    with open(f"{d}/{f}", "w") as out:
+                        out.write(text)
+                subprocess.run(["tar", "-cf", d + "/game.tar", "-C", d, "manifest.json", "index.html"], check=True)
+                with open(d + "/game.tar", "rb") as f:
+                    s.call("POST", "/custom-games", f.read(), "application/x-tar")
+            game = next(g["id"] for g in s.items("/games") if g["key"] == f"custom:{name}")
+            body = {k: v for k, v in s.call("GET", f"/earnings/{e['id']}").items() if k in ("name", "secondsPerCorrect", "maxMinutesPerWindow", "skips", "skipWindowMinutes", "minSeconds", "bankable", "timeMultiplierPct", "arcadeToLearning")}
+            s.edit("earning", e["id"], f"/earnings/{e['id']}", {**body, "items": [{"gameId": game, "weight": 1, "gradeOffset": 0}]})
+            s.command(self.dev, "sync")
+            wait(lambda: f"custom_games/{name}" in sh(f"run-as {PKG} find files/custom_games -name .package_hash"), 90, 3)
+            time.sleep(3)
+            sh(f"su 0 am start -n {PKG}/.agent.EarningActivity --activity-clear-task")
+
+        GRADES = ["JK", "SK", *(f"G{i}" for i in range(1, 9))]
+        ready = "window.MDM = { init() { MDMBridge.onReady(); %s } };"
+        only("crasher", {"ecmaVersion": 2018}, ready % "setTimeout(() => { nothing.here(); }, 500);")
+        check("a game that crashed can be skipped for free", wait(lambda: any("skipping it is free" in t for t in texts()), 60, 1) and tap("Skip"), texts())
+        check("and basic math takes its place", wait(lambda: "Arithmetic" in texts(), 60, 1), texts())
+        crashed = wait(lambda: next((r for r in s.call("GET", f"/custom-games/sessions?child={self.kid}&game=crasher&limit=5")), None), 150, 3) or {}
+        check("the report says it crashed", "nothing" in str((crashed.get("telemetry") or {}).get("crash")), crashed.get("telemetry"))
+        engine = s.call("GET", f"/devices/{self.dev}").get("webEngine", 0)
+        check("the device reports its browser engine", engine > 60, engine)
+        if engine < 136:
+            only("too-new", {"ecmaVersion": 2025}, ready % "")
+            check("a game for newer browsers isn't offered, basic math is", wait(lambda: "Arithmetic" in texts(), 60, 1) and "too-new" not in texts(), texts())
         end()
         self.policy("Open", {"time.outside_windows": "unlimited"})
         sh("input keyevent 3")

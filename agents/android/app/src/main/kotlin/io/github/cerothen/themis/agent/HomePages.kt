@@ -1,5 +1,6 @@
 package io.github.cerothen.themis.agent
 
+import android.content.Context
 import android.provider.Settings
 import android.content.Intent
 import android.os.Build
@@ -72,12 +73,18 @@ object Chores {
 
 private fun clock(at: Instant): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(at.atZone(ZoneId.systemDefault()))
 
-/** The free-time games this device can play for [child]. */
-private fun MainActivity.freeGames(child: ChildRules?): List<ArcadeGame> {
+/** The free-time games of [child] that this device can run, downloaded or not. */
+fun freeTimeGames(ctx: Context, app: AgentApp, child: ChildRules?): List<ArcadeGame> {
     if (child == null || !child.flag("games.arcade")) return emptyList()
-    return child.arcade.filter { g ->
-        !g.key.startsWith(CustomPackage.PREFIX) || app.store.rules?.customGames?.firstOrNull { it.key == g.key }?.let { CustomGameFiles.ready(this, it) } == true
-    }
+    val chrome = WebEngine.version(ctx)
+    val packages = app.store.rules?.customGames.orEmpty().associateBy { it.key }
+    return EarningMix.freeTime(child.arcade) { packages[it]?.runsOn(chrome) != false }
+}
+
+private fun MainActivity.freeGames(child: ChildRules?): List<ArcadeGame> {
+    val packages = app.store.rules?.customGames.orEmpty().associateBy { it.key }
+    // A game of this server's that isn't here yet shows up once it is downloaded.
+    return freeTimeGames(this, app, child).filter { g -> packages[g.key]?.let { CustomGameFiles.ready(this, it) } ?: !g.key.startsWith(CustomPackage.PREFIX) }
 }
 
 @Composable

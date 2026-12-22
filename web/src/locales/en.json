@@ -593,6 +593,7 @@
     "otherKeyDevice": "The app on this device is signed with another key than this server's. It can't be updated until the device is set up again."
   },
   "rep": {
+    "crashed": "Game crashed",
     "child": "Child",
     "device": "Device",
     "byDay": "By day",
@@ -725,6 +726,8 @@
     }
   },
   "dev": {
+    "webEngine": "Browser engine",
+    "gamesTooNew": "Not offered here, because this device's Android System WebView is too old: {{games}}. An update in Google Play helps.",
     "tab": {
       "status": "Status",
       "rules": "Rules",
@@ -893,6 +896,8 @@
     "setSignIn": "Set sign-in"
   },
   "cg": {
+    "needs": "Needs",
+    "minChrome": "Runs with Chrome or Android System WebView {{version}} and later. Older devices don't offer it.",
     "hint": "Your own games: a .zip, .tar, .tar.gz, .tar.zst, .tar.xz or .tar.bz2 with the game’s files. The specification tells you, or an AI assistant such as Claude, Gemini or Grok, how to make one. Devices download the newest version of each. Rounds played are under Reports, Learning.",
     "spec": "Specification for making games",
     "upload": "Upload a game",

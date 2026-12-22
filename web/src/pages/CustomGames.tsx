@@ -33,6 +33,7 @@ function Permissions({ game, version, onClose }: { game: Game; version: Version;
   return (
     <Stack>
       <Text size="sm" c="dimmed">{list.length ? t('cg.perm.hint') : t('cg.perm.none')}</Text>
+      {version.manifest.minChrome > 0 && <Text size="sm" c="dimmed">{t('cg.minChrome', { version: version.manifest.minChrome })}</Text>}
       {list.map((a) => (
         <Switch
           key={a.key}
@@ -97,6 +98,7 @@ export function CustomGames() {
           { key: 'name', title: t('f.name'), card: 'title', filter: 'text', value: (v) => v.manifest.name },
           { key: 'version', title: t('ops.version'), card: 'kv', value: (v) => v.version },
           { key: 'grades', title: t('f.grades'), card: 'kv', value: (v) => (v.manifest.supportedGrades ?? []).join(', ') },
+          { key: 'ecma', title: t('cg.needs'), card: 'kv', value: (v) => v.manifest.ecmaVersion, render: (v) => <Text size="sm" title={t('cg.minChrome', { version: v.manifest.minChrome || '64' })}>{`ES${v.manifest.ecmaVersion}`}</Text> },
           { key: 'size', title: t('ops.size'), card: 'kv', value: (v) => v.size, render: (v) => fmt.number(v.size) },
           { key: 'sessions', title: t('cg.sessions'), card: 'kv', value: (v) => v.sessions },
           { key: 'permissions', title: t('cg.perm.title'), card: 'badge', value: (v) => granted(game(v.gameId), v).length,

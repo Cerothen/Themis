@@ -593,6 +593,7 @@
     "otherKeyDevice": "L’app de cet appareil est signée avec une autre clé que celle de ce serveur. Elle ne peut pas être mise à jour avant une nouvelle configuration de l’appareil."
   },
   "rep": {
+    "crashed": "Jeu planté",
     "child": "Enfant",
     "device": "Appareil",
     "byDay": "Par jour",
@@ -725,6 +726,8 @@
     }
   },
   "dev": {
+    "webEngine": "Moteur du navigateur",
+    "gamesTooNew": "Non proposés ici, car l'Android System WebView de cet appareil est trop ancien : {{games}}. Une mise à jour dans Google Play aide.",
     "tab": {
       "status": "État",
       "rules": "Règles",
@@ -893,6 +896,8 @@
     "setSignIn": "Définir la connexion"
   },
   "cg": {
+    "needs": "Nécessite",
+    "minChrome": "Fonctionne avec Chrome ou Android System WebView {{version}} et plus récent. Les appareils plus anciens ne le proposent pas.",
     "hint": "Vos propres jeux : un fichier .zip, .tar, .tar.gz, .tar.zst, .tar.xz ou .tar.bz2 avec les fichiers du jeu. La spécification vous explique, à vous ou à un assistant IA comme Claude, Gemini ou Grok, comment en créer un. Les appareils téléchargent la version la plus récente de chacun. Les parties jouées sont sous Rapports, Apprentissage.",
     "spec": "Spécification pour créer un jeu",
     "upload": "Importer un jeu",

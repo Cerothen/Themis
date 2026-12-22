@@ -21,18 +21,20 @@ The child's **grade** (JK to 8) is on the child. The level shift plays a game as
 
 Time spent answering is never charged. The same games can also be put on a child's free-time list: then they use screen time and earn nothing.
 
-A game can have **Free skips** (Learning › Games): skipping it then costs none of the profile's skips and works with none left. It is on from the start for games that must be heard (Spelling, Word Forge, uploaded games with `requiresAudio`), because a device's voice doesn't say every word clearly.
+A game can have **Free skips** (Learning › Games): skipping it then costs none of the profile's skips and works with none left. It is on from the start for games that must be heard (Spelling, Word Forge, uploaded games with `requiresAudio`), because a device's voice doesn't say every word clearly. Skipping is also free when a game breaks down ([custom-games.md](custom-games.md#device)).
+
+**There is always a game.** When a profile leaves a device with nothing to play, because of grades, browser versions, free-time games that may not earn or an empty list, the device offers the built-in Arithmetic. The same goes for a free-time list of which no game runs on the device; an empty list stays empty.
 
 ## Built-in games
 
-Built-in games are ordinary game packages (3.0, [game-packages.md](game-packages.md)) made from `games/` and carried inside the server. They use only what an uploaded game can use, so the same package runs in the app, under **Try** and in a replay, and later agents need a web view instead of 29 games of their own.
+Built-in games are ordinary game packages (3.0, [game-packages.md](game-packages.md)) made from `games/` and carried inside the server. They use only what an uploaded game can use, so the same package runs in the app, under **Try** and in a replay, and later agents need a web view instead of 29 games of their own. All of them are ES2018, so every device has games: `tsconfig.json` knows no newer library function, `kit/old.ts` adds the three they use, and the build gives every CSS `clamp()` a fixed size for older browsers.
 
 | Where | What |
 | --- | --- |
 | `shared/games/registry.yaml` | Key, name, category, grades and the first value of Free skips |
 | `games/src/games/<key>/index.tsx` | One game |
 | `games/src/kit/` | What games share: random numbers, grade ranges and word lists (JSON, not code), drag and drop, keypad, calculator, drawing, the runner |
-| `games/build.mjs` | Makes one self-contained page per game (about 40 KB, for browsers from Chrome 66) and packs it into `server/internal/games/builtin/<key>.tar`. `make games`; the packages are not in Git |
+| `games/build.mjs` | Makes one self-contained page per game (about 40 KB, for ES2018: Chrome 64 and later) and packs it into `server/internal/games/builtin/<key>.tar`. `make games`; the packages are not in Git |
 
 A game is one object (`games/src/kit/game.ts`):
 

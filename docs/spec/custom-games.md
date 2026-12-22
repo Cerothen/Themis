@@ -19,7 +19,7 @@ What a package holds, what a game may do and how it talks to its host is in [gam
 - Permissions (`internal/games/permissions.go`): `custom_game.allowed_json` holds a parent's decisions by permission name, or `internet:<host>`, set with `PUT /api/v1/custom-games/{id}/permissions`. They belong to the game, so a new version keeps them and only what it newly asks for is undecided. `speak`, `vibrate` and `keepAwake` count as allowed until a parent says no. The bundle carries what is asked for and allowed.
 - Versions: tables `custom_game` and `custom_game_version`. `custom_game_session` refers to `(game_id, version)` with `ON DELETE RESTRICT`, and `DELETE /api/v1/custom-games/{id}/versions/{version}` answers 409 while any session refers to it. A game disappears with its last version.
 - Custom games are used exactly like built-in games: upload adds a row to `game`, and earning profiles, game groups and a child's free-time list refer to it. A game group is the way to use one everywhere.
-- Delivery: the bundle's `customGames` lists the newest version of each game the device's children can play (id, version, hash, name, grades, orientation, locales, host chrome, permissions and hosts, settings chosen on the game with defaults filled in, shortest time). Uploading a package bumps the rules revision. Devices download `GET /api/device/v1/custom-games/{id}/versions/{version}/package`.
+- Delivery: the bundle's `customGames` lists the newest version of each game the device's children can play (id, version, hash, name, grades, orientation, locales, host chrome, permissions and hosts, settings chosen on the game with defaults filled in, shortest time, `minChrome`). Uploading a package bumps the rules revision. Devices download `GET /api/device/v1/custom-games/{id}/versions/{version}/package`.
 - Sessions: `POST /api/device/v1/custom-games/sessions`, idempotent by the tablet's session id. Each row holds the full replay tuple `(gameId, version, packageHash, grade, seed, settings, replayStateJson)`, plus passed, awarded seconds and played time. The seed is a full unsigned 64-bit decimal string. A session whose hash doesn't match the stored version is dropped. Guardians list sessions with `GET /api/v1/custom-games/sessions`.
 - Replay assets: `POST /api/v1/custom-games/{id}/versions/{version}/replay-url` returns `/api/replay-assets/<id>/<version>/<expiry>.<hmac>/index.html`, valid for one hour.
   - Why signed links: the replay iframe runs with `sandbox="allow-scripts"`, so it has an opaque origin and sends no cookies. An HMAC path token (key in `dataDir/games/replay.key`) is its only credential.
@@ -32,6 +32,8 @@ What a package holds, what a game may do and how it talks to its host is in [gam
   - The SHA-256 must equal the bundle's hash.
   - Unpacking follows the same rules as the server: wrapper stripped, canonical-path tar-slip check, 15 MB cap.
   - Versions no longer in the bundle are removed.
+- **Browser version.** The server turns a manifest's `ecmaVersion` into the first Chrome version with all of it (`internal/games/ecma.go`), `minChrome` in the bundle; 0 is any. The app compares that with the Chrome version in its web view's user agent (`WebEngine`), leaves games that are too new out of earning mixes and free-time lists, and reports its version at check-in (`webEngine`). An agent on another engine needs a table of its own.
+- **Breaking down.** A fatal or uncaught error, a page that stops answering, a crashed renderer, or no `onReady()` within 15 seconds makes skipping that round free. The round is reported as skipped with `telemetry.crash`, and the game goes to the end of the line until the child leaves the page.
 - A game runs in a WebView at an address of its own, `https://<24 hex digits>.invalid/`, made from the game and the child. `.invalid` never exists on the internet, and a browser keeps the storage of two addresses apart, so games and children never see each other's data.
   - Every request goes through the app: the game's own files, and the hosts a parent allowed. The same CSP header as in the web viewer closes the rest. WebRTC, which a CSP can't stop, is taken away by the host script.
   - File and content access, popups and multiple windows are off.
@@ -42,6 +44,7 @@ What a package holds, what a game may do and how it talks to its host is in [gam
 ## Web app
 
 - **Learning › Games:** every game. **Try** plays the newest version with any grade and seed; nothing is saved. Name, colour, Free skips and the game's own settings are in its editor.
+- **A device's Status tab** shows its browser engine and names the games it is too old for.
 - **Learning › Custom games:** the button for the specification saves [game-packages.md](game-packages.md), to hand to an AI assistant. Below are the uploaded packages with their versions. **Permissions** shows what a game asks for and why. A version is deleted only when no round refers to it.
 - **Reports › Learning:** the rounds, with **Replay**. For a game with `replay: "START"` it says that only the question is the same; one with `"NONE"` isn't opened, and only what it reported is shown.
 
@@ -55,6 +58,7 @@ The viewer is an iframe with `sandbox="allow-scripts"` only and `referrerPolicy=
 
 - `curriculumStrands: ["ARCADE_REWARD"]` means `ARCADE`.
 - `seedMode` `FULL_DETERMINISTIC` and every 1.x package mean `EXACT`; `INITIAL_LAYOUT` means `START`; `NONE` means `NONE`.
+- `ecmaVersion` counts here too. Without it a 1.x package means 2018 and a 2.x one 2020.
 - `accessibility.requiresAudio` means `requiresAudio`. The 2.x default for `orientation` stays `LANDSCAPE`.
 - They get `speak`, unless `ttsPolicy` turned it off, and `vibrate`: the two they could always use. A `permissions` key in them is ignored.
 - `viewportPolicy`, `graphicsBackend`, `inputProfile`, `preloadAssets`, `contentSchema`, `prng`, `deterministicInputs` and `telemetryKeys` never changed anything and are ignored.

@@ -10,6 +10,7 @@ import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
 import { useRegistryText } from '../lib/registryText';
 import { KtFieldset } from '../kit/KtFieldset';
+import { useGamePackages } from './GamePlay';
 import { KtTierBadge } from '../kit/KtTierBadge';
 import { minAndroid } from '../kit/support';
 import { useFormat } from '../lib/format';
@@ -54,14 +55,17 @@ export function DeviceStatusPanel({ id }: { id: string }) {
   const caps = useCapabilities();
   const q = useDeviceStatus(id);
   const key = useQuery({ queryKey: ['signing-key'], queryFn: () => unwrap(api.GET('/api/v1/signing-key')) });
+  const packages = useGamePackages();
   const s = q.data;
   if (!s) return <Loader size="sm" />;
+  const tooNew = s.webEngine ? (packages.data ?? []).filter((g) => (g.versions?.[0]?.manifest.minChrome ?? 0) > s.webEngine!).map((g) => g.versions![0].manifest.name) : [];
   const names = new Map((caps.data?.features ?? []).map((f) => [f.id, f.name]));
   const place = s.location;
   const rows: [string, string][] = [
     [t('f.model'), `${s.manufacturer} ${s.model}`],
     [t('f.os'), s.os === 'android' && s.sdk ? minAndroid(s.sdk) : `${t(`os.${s.os}`)} ${s.osVersion}`],
     [t('f.agentVersion'), s.agentVersion],
+    [t('dev.webEngine'), s.webEngine ? `Chrome ${s.webEngine}` : ''],
     [t('dev.battery'), s.battery === undefined ? '' : `${s.battery}%`],
     [t('dev.timezone'), s.timezone],
     [t('f.number'), s.phoneNumber ?? ''],
@@ -82,6 +86,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
       </Group>
       {s.silentSince && <Alert color="orange">{t('dev.silent', { when: fmt.relative(s.silentSince) })}</Alert>}
       {s.signedBy && key.data && s.signedBy !== key.data.fingerprint && <Alert color="orange">{t('ops.otherKeyDevice')}</Alert>}
+      {tooNew.length > 0 && <Alert color="yellow">{t('dev.gamesTooNew', { games: tooNew.join(', ') })}</Alert>}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
         {rows.filter(([, v]) => v.trim()).map(([k, v]) => <Group key={k} gap={6}><Text size="sm" c="dimmed">{`${k}:`}</Text><Text size="sm">{v}</Text></Group>)}
       </SimpleGrid>
