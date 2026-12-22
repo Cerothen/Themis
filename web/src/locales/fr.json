@@ -914,6 +914,7 @@
     "extras": "Activer tout le reste",
     "accounts": "Retirez d'abord ces comptes",
     "accountsHint": "Dans Paramètres, Comptes. Vous pourrez les remettre ensuite.",
+    "accountsStale": "Si vous les avez tous supprimés, redémarrez l’appareil, attendez deux minutes et réessayez : Android 14 et versions ultérieures comptent les comptes en arrière-plan.",
     "users": "Cet appareil a {{count}} utilisateurs ou un profil professionnel. Supprimez d'abord les autres (Paramètres, Système, Utilisateurs multiples).",
     "app": "Application à installer",
     "fromServer": "Depuis ce serveur, préconfigurée",

@@ -304,7 +304,7 @@
     <string name="adb_skipped">Not turned on here (there is a button for each below, where this device supports it):</string>
     <string name="adb_partly">Full control is set up, but some steps failed:</string>
     <string name="adb_failed">Couldn’t take full control:</string>
-    <string name="adb_accounts">Remove every account in Settings > Accounts and try again.</string>
+    <string name="adb_accounts">Remove every account in Settings > Accounts and try again. If you removed them all, restart the device, wait two minutes and try again: Android 14 and later count accounts in the background.</string>
     <string name="a11y_description">Notices which app is on screen so screen-time rules can be applied, and reads the address bar of web browsers for the web history report.</string>
     <string name="vpn_session">DNS filter</string>
     <string name="wake_channel">Wakes this device when a parent sends something</string>

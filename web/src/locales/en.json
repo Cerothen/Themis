@@ -914,6 +914,7 @@
     "extras": "Turn on everything else",
     "accounts": "Remove these accounts first",
     "accountsHint": "In Settings, Accounts. You can add them back after setup.",
+    "accountsStale": "If you removed them all, restart the device, wait two minutes and try again: Android 14 and later count accounts in the background.",
     "users": "This device has {{count}} users or a work profile. Remove the extra ones first (Settings, System, Multiple users).",
     "app": "App to install",
     "fromServer": "From this server, preconfigured",

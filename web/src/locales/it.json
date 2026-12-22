@@ -914,6 +914,7 @@
     "extras": "Attiva tutto il resto",
     "accounts": "Rimuovi prima questi account",
     "accountsHint": "In Impostazioni, Account. Potrai riaggiungerli dopo.",
+    "accountsStale": "Se li hai rimossi tutti, riavvia il dispositivo, attendi due minuti e riprova: Android 14 e versioni successive contano gli account in background.",
     "users": "Questo dispositivo ha {{count}} utenti o un profilo di lavoro. Rimuovi prima quelli in più (Impostazioni, Sistema, Utenti multipli).",
     "app": "App da installare",
     "fromServer": "Da questo server, preconfigurata",

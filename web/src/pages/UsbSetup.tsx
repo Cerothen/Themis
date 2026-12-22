@@ -111,7 +111,7 @@ export function UsbSetup() {
         say(`${c.label}…`);
         const out = await sh(a, c.command);
         if (looksFailed(out)) {
-          if (c.required) throw new Error(out);
+          if (c.required) throw new Error(out.includes('already some accounts') ? `${out.split('\n')[0]} ${t('usb.accountsStale')}` : out);
           skipped.push(c.label);
           say(t('usb.skipped', { why: out }), 'yellow');
         }

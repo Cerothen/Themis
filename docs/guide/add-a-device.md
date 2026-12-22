@@ -23,6 +23,8 @@ A code works once, for 30 minutes. The app package comes from **Settings › Age
 
 For **Full** on Android 11 and later the app walks you through wireless debugging and sets itself up with no computer. Otherwise use USB or the commands.
 
+If Android says "there are already some accounts" after you removed them all, restart the device, wait two minutes and try again. Android 14 and later count accounts in the background and refuse until that is done.
+
 ## 3. Say who uses it
 
 Open the device and its **Rules** tab: one child by default, or "ask" for a shared device, where each child taps their name and signs in the way set for them (nothing, PIN, password, symbol or pattern).

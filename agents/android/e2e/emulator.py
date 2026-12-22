@@ -99,6 +99,10 @@ def reset():
     """Takes an earlier run's app off, Device Owner included. Needs an emulator image that allows root."""
     if "package:" not in sh(f"pm path {PKG}"):
         return
+    if "ComponentInfo{" + PKG not in sh("dumpsys device_policy | grep -A3 'Device Owner'"):
+        adb("shell", f"pm disable-user {PKG}; dpm remove-active-admin {PKG}/.agent.AdminReceiver")
+        if "Success" in adb("uninstall", PKG):
+            return
     print("-- removing the app of an earlier run", flush=True)
     adb("root")
     adb("wait-for-device")
@@ -189,6 +193,7 @@ class Run:
     def enroll(self, owner=True):
         """A preconfigured APK, installed over ADB, promoted with the commands of the shared guide."""
         s = self.s
+        sh("settings put global hide_error_dialogs 1")  # a slow emulator covers the app with "not responding"
         if not s.items("/agents"):
             mark = "e2e"
             body = (f'--{mark}\r\nContent-Disposition: form-data; name="os"\r\n\r\nandroid\r\n--{mark}\r\nContent-Disposition: form-data; name="file"; filename="a.apk"\r\n'
@@ -203,7 +208,15 @@ class Run:
         for c in json.load(open(HERE + "/../../../shared/guides/device-owner.json"))["commands"]:
             if not owner and c["id"] == "device_owner":
                 continue
-            out = sh(c["command"].replace("{{package}}", PKG))
+            for _ in range(4):
+                out = sh(c["command"].replace("{{package}}", PKG))
+                if "already some accounts" not in out:
+                    break
+                # Android 14 counts accounts in the background and says this until it has; have it count again.
+                adb("root")
+                adb("wait-for-device")
+                sh("am broadcast -a android.accounts.LOGIN_ACCOUNTS_CHANGED")
+                time.sleep(15)
             if c["required"] and re.search(r"(?i)exception|error|not allowed", out):
                 failed.append(c["id"] + ": " + out[:200])
         check("setup commands", not failed, "; ".join(failed))
@@ -447,7 +460,7 @@ def main():
         adb("install", "-r", build_game(d))
     run = Run(a)
     try:
-        for step in ["enroll", *a.only.split(",")] if a.only else STEPS:
+        for step in ["enroll", *(x for x in a.only.split(",") if x != "enroll")] if a.only else STEPS:
             print(f"-- {step}", flush=True)
             try:
                 awake()

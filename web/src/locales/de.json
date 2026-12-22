@@ -914,6 +914,7 @@
     "extras": "Alles Weitere einschalten",
     "accounts": "Zuerst diese Konten entfernen",
     "accountsHint": "Unter Einstellungen, Konten. Danach können sie wieder hinzugefügt werden.",
+    "accountsStale": "Wenn Sie alle entfernt haben, starten Sie das Gerät neu, warten Sie zwei Minuten und versuchen Sie es erneut: Android 14 und neuer zählt die Konten im Hintergrund.",
     "users": "Dieses Gerät hat {{count}} Nutzer oder ein Arbeitsprofil. Zuerst die zusätzlichen entfernen (Einstellungen, System, Mehrere Nutzer).",
     "app": "Zu installierende App",
     "fromServer": "Von diesem Server, vorkonfiguriert",

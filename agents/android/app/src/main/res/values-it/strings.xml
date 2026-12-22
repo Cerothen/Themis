@@ -304,7 +304,7 @@
     <string name="adb_skipped">Non attivati qui (sotto c’è un pulsante per ciascuno, se il dispositivo lo supporta):</string>
     <string name="adb_partly">Il controllo completo è attivo, ma alcuni passaggi non sono riusciti:</string>
     <string name="adb_failed">Impossibile ottenere il controllo completo:</string>
-    <string name="adb_accounts">Rimuovi tutti gli account in Impostazioni > Account e riprova.</string>
+    <string name="adb_accounts">Rimuovi tutti gli account in Impostazioni > Account e riprova. Se li hai rimossi tutti, riavvia il dispositivo, attendi due minuti e riprova: Android 14 e versioni successive contano gli account in background.</string>
     <string name="a11y_description">Rileva quale app è sullo schermo per applicare le regole sul tempo e legge la barra degli indirizzi dei browser per la cronologia web.</string>
     <string name="vpn_session">Filtro DNS</string>
     <string name="wake_channel">Risveglia il dispositivo quando un genitore invia qualcosa</string>

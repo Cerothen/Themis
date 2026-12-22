@@ -304,7 +304,7 @@
     <string name="adb_skipped">Non activé ici (un bouton pour chacun ci-dessous, si l’appareil le permet) :</string>
     <string name="adb_partly">Le contrôle total est en place, mais certaines étapes ont échoué :</string>
     <string name="adb_failed">Impossible de prendre le contrôle total :</string>
-    <string name="adb_accounts">Supprimez tous les comptes dans Paramètres > Comptes et réessayez.</string>
+    <string name="adb_accounts">Supprimez tous les comptes dans Paramètres > Comptes et réessayez. Si vous les avez tous supprimés, redémarrez l’appareil, attendez deux minutes et réessayez : Android 14 et versions ultérieures comptent les comptes en arrière-plan.</string>
     <string name="a11y_description">Détecte l’application affichée pour appliquer les règles de temps d’écran et lit la barre d’adresse des navigateurs pour l’historique web.</string>
     <string name="vpn_session">Filtre DNS</string>
     <string name="wake_channel">Réveille cet appareil quand un parent envoie quelque chose</string>
