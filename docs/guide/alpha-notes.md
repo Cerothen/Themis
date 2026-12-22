@@ -1,6 +1,6 @@
 # Alpha notes
 
-This alpha is tested by machine: the rules engine on both sides against the same fixtures, the app against a real server in a simulated Android, the web app in a browser, and the app on an emulated Android 11 device. Much of it has **not yet been tried on real devices**. Expect rough edges and report them in GitHub issues.
+This alpha is tested by machine: the rules engine on both sides against the same fixtures, the app against a real server in a simulated Android, the web app in a browser, and the app on emulated Android 11 and 14 devices. Much of it has **not yet been tried on real devices**. Expect rough edges and report them in GitHub issues.
 
 ## Start fresh
 
@@ -16,6 +16,7 @@ An emulated plain Android passes setup with the guide's commands, blocking, time
 - The picture of live view on a real screen, and protected apps in it.
 - Reconnecting and certificate renewal on real keystores.
 - WireGuard; SafeSearch; domains per app.
+- Games on Android 9 and older with an old web view (Chrome 66). The emulated Android 9 gets basic sums wrong in its browser, so games can't be judged there. Setup, connection, lockdowns and game downloads pass on it.
 - Places and location history; text to speech; reading browser address bars.
 - Most notification services, and wake-ups through UnifiedPush and Firebase.
 
