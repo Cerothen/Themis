@@ -23,7 +23,6 @@ var DataKinds = []DataKind{
 	{ID: "dns_lookups", Table: "dns_daily", TimeColumn: "day", DateOnly: true, DefaultDays: 30},
 	{ID: "usage", Table: "usage_daily", TimeColumn: "day", DateOnly: true, DefaultDays: 30},
 	{ID: "calls", Table: "call_log", TimeColumn: "started_at", DefaultDays: 30},
-	{ID: "question_attempts", Table: "question_attempt", TimeColumn: "answered_at", DefaultDays: 30},
 	{ID: "game_sessions", Table: "custom_game_session", TimeColumn: "played_at", DefaultDays: 30},
 	{ID: "locations", Table: "location_point", TimeColumn: "at", DefaultDays: 30},
 	{ID: "place_events", Table: "place_event", TimeColumn: "at", DefaultDays: 30},

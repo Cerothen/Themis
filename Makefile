@@ -7,11 +7,18 @@ LDFLAGS := -s -w \
 	-X github.com/Cerothen/themis/server/internal/version.Commit=$(COMMIT) \
 	-X github.com/Cerothen/themis/server/internal/version.BuiltAt=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
-.PHONY: all web server openapi test generate test-agent test-agent-live test-browser test-emulator
-all: web server
+.PHONY: all web games server openapi test generate test-agent test-agent-live test-browser test-emulator test-games
+all: web games server
 
 web:
 	cd web && npm ci && npm run build
+
+# The built-in games, embedded in the server.
+games:
+	cd games && npm ci && npm run build
+
+test-games:
+	cd games && npm run typecheck && npm test && npm run layout
 
 server:
 	cd server && CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o ../dist/themis ./cmd/themis

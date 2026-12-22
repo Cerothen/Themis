@@ -18,11 +18,11 @@ import (
 
 // Event is something that happened on a device. Which fields matter depends on Type.
 type Event struct {
-	Type    string `json:"type" enum:"usage,dns,web,call,attempt,time_request,chore_done,app_request,overuse,location,place,server_untrusted"`
+	Type    string `json:"type" enum:"usage,dns,web,call,time_request,chore_done,app_request,overuse,location,place,server_untrusted"`
 	ChildID string `json:"childId,omitempty" doc:"Required except for call, location, place and server_untrusted"`
 	At      string `json:"at,omitempty" format:"date-time" doc:"Default: now"`
 	Day     string `json:"day,omitempty" format:"date" doc:"usage, dns, chore_done: the device's local day"`
-	Seq     int64  `json:"seq,omitempty" doc:"web, call, attempt: the device's own id, so re-uploads are ignored"`
+	Seq     int64  `json:"seq,omitempty" doc:"web, call: the device's own id, so re-uploads are ignored"`
 
 	Package string `json:"package,omitempty" maxLength:"255"`
 	Label   string `json:"label,omitempty" maxLength:"200"`
@@ -40,18 +40,6 @@ type Event struct {
 	Direction string `json:"direction,omitempty" enum:",incoming,outgoing,missed,rejected,blocked"`
 	Duration  int    `json:"durationS,omitempty" minimum:"0"`
 	Emergency bool   `json:"emergency,omitempty"`
-
-	GameID   string `json:"gameId,omitempty"`
-	Question string `json:"question,omitempty" maxLength:"100" doc:"attempt: question type"`
-	Grade    string `json:"grade,omitempty" maxLength:"4"`
-	Seed     int64  `json:"seed,omitempty"`
-	Prompt   string `json:"prompt,omitempty" maxLength:"2000"`
-	Expected string `json:"expected,omitempty" maxLength:"500"`
-	Given    string `json:"given,omitempty" maxLength:"500"`
-	Outcome  string `json:"outcome,omitempty" enum:",correct,wrong,skipped"`
-	Arcade   bool   `json:"arcade,omitempty"`
-	Credited int    `json:"creditedSeconds,omitempty" minimum:"0"`
-	AnswerMs int    `json:"answerMs,omitempty" minimum:"0"`
 
 	Minutes int    `json:"minutes,omitempty" minimum:"0" maximum:"240"`
 	Reason  string `json:"reason,omitempty" maxLength:"500"`
@@ -233,17 +221,6 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 			return nil, err
 		}
 		return &notify.Message{Event: "call.emergency", ChildID: e.ChildID, Urgency: "high", DeviceID: dev, Args: notify.Args{"child": notify.NameOr(child, "someone"), "number": e.Number}, URL: "/reports"}, nil
-	case "attempt":
-		if e.Seq == 0 || e.Outcome == "" || (e.Arcade && e.Credited != 0) {
-			return nil, errInvalid
-		}
-		var game any
-		if e.GameID != "" {
-			game = e.GameID
-		}
-		_, err := exec(`INSERT OR IGNORE INTO question_attempt (id, child_id, device_id, device_seq, game_id, type, grade, seed, prompt, expected, given, outcome, arcade, credited_seconds, answer_ms, answered_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ids.New(), e.ChildID, dev, e.Seq, game, e.Question, e.Grade, e.Seed, e.Prompt, e.Expected, e.Given, e.Outcome, e.Arcade, e.Credited, e.AnswerMs, ts)
-		return nil, err
 	case "time_request":
 		if e.Minutes < 1 {
 			return nil, errInvalid

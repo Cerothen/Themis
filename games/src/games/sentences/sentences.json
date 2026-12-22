@@ -1,0 +1,133 @@
+{
+  "$comment": "Sentences per grade. In [a|b] the first choice is the right one. Add sentences here, not in code.",
+  "grades": {
+    "JK": {
+      "skill": "sounds and words",
+      "sentences": [
+        "The [cat|bat] says meow.",
+        "A [dog|log] can bark.",
+        "The [sun|bun] is hot.",
+        "I see a [fish|dish] swim.",
+        "The [bee|tree] can buzz.",
+        "A [cow|bow] says moo."
+      ]
+    },
+    "SK": {
+      "skill": "sight words",
+      "sentences": [
+        "I [can|cat] run.",
+        "We [see|sea] the moon.",
+        "The ball [is|it] red.",
+        "I [like|lick] my bike.",
+        "[He|Me] has a hat.",
+        "Look [at|an] the bird."
+      ]
+    },
+    "G1": {
+      "skill": "end punctuation and naming words",
+      "sentences": [
+        "Can you help me[?|.]",
+        "The dog ran fast[.|?]",
+        "Watch out[!|?]",
+        "My [mom|run] reads a book.",
+        "The [frog|jump] sat on a log.",
+        "Where is my hat[?|!]",
+        "We [play|ball] at recess."
+      ]
+    },
+    "G2": {
+      "skill": "past tense and compound words",
+      "sentences": [
+        "Yesterday we [walked|walk] to the park.",
+        "Last night I [saw|see] a star.",
+        "She [went|goed] to the store.",
+        "We played [football|foot ball] at lunch.",
+        "He [jumped|jumps] over the puddle yesterday.",
+        "They [ate|eated] pizza last week."
+      ]
+    },
+    "G3": {
+      "skill": "homophones and quotation marks",
+      "sentences": [
+        "[Their|There|They're] dog is friendly.",
+        "I want to go [too|to|two].",
+        "[It's|Its] raining outside.",
+        "The bird flapped [its|it's] wings.",
+        "We ate [two|too|to] apples.",
+        "Mom said[, \"|. ]Time for bed.\"",
+        "[They're|Their|There] going to the beach."
+      ]
+    },
+    "G4": {
+      "skill": "prepositions and synonyms",
+      "sentences": [
+        "The cat hid [under|over] the bed so no one could see it.",
+        "A synonym for happy is [glad|sad].",
+        "We walked [across|into] the bridge.",
+        "An antonym for ancient is [modern|old].",
+        "The book is [on|in] the table, not in the bag.",
+        "Put the milk [in|on] the fridge.",
+        "The kitten crept [beneath|between|beside] the porch [because|but|or] it was scared of the thunder.",
+        "A synonym for enormous is [huge|tiny|quick], and an antonym is [small|giant|loud].",
+        "We hiked [through|under|across] the forest [until|unless|because] the sun went down."
+      ]
+    },
+    "G5": {
+      "skill": "conjunctions and complex sentences",
+      "sentences": [
+        "I stayed inside [because|although] it was raining.",
+        "[Although|Because] she was tired, she finished the race.",
+        "You can have juice [or|but] milk.",
+        "We waited [until|unless] the bus arrived.",
+        "He studied hard[, so|, but] he passed the test.",
+        "[When|Unless] the bell rings, line up.",
+        "[Although|Because|Since] the trail was muddy, we kept hiking [until|unless|so] we reached the lake.",
+        "You may bring a sandwich [or|nor|so] a salad[, but|; and|, because] not both.",
+        "[When|Unless|Although] the alarm rings, everyone walks [calmly|calm|calmer] to the door."
+      ]
+    },
+    "G6": {
+      "skill": "active and passive voice, commas",
+      "sentences": [
+        "The ball [was kicked|kicked] by Sam.",
+        "The cake [was eaten|ate] by the guests.",
+        "Sam [kicked|was kicked] the ball.",
+        "After lunch[,|;] we went outside.",
+        "The letter [was written|wrote] by my aunt.",
+        "My sister, who loves soccer[,|;] scored twice.",
+        "The mural [was painted|painted|was painting] by the grade six class[,|;|:] and it [was unveiled|unveiled|unveiling] on Friday.",
+        "After the game[,|;|:] the players, who were exhausted[,|;|.] [went|gone|goes] home.",
+        "The trophy [was won|won|winning] by our team, [which|who|whom] trained all winter."
+      ]
+    },
+    "G7": {
+      "skill": "clauses and semicolons",
+      "sentences": [
+        "I wanted to go[;|,] however, it was late.",
+        "The storm was strong[;|,] trees fell everywhere.",
+        "She studied hard[, and|; and] she passed.",
+        "We have three stops[:|;] Ottawa, Montreal and Quebec City.",
+        "He was tired[;|,] nevertheless, he kept going.",
+        "Bring a jacket[; it's|, its] cold outside.",
+        "The forecast called for snow[;|,|:] [however,|but,|and] the roads stayed clear.",
+        "We packed three things[:|;|,] a map, a compass[,|;|:] and a flashlight.",
+        "Heat travels by conduction[;|,|:] [therefore,|but,|or] the spoon in the soup got hot."
+      ]
+    },
+    "G8": {
+      "skill": "commonly confused words and tone",
+      "sentences": [
+        "The rain did not [affect|effect] the game.",
+        "There were [fewer|less] people than last year.",
+        "Whose turn is it? It's [your|you're] turn.",
+        "Her calm voice had a soothing [effect|affect].",
+        "\"Great, another flat tire,\" he said [sarcastically|happily].",
+        "The team [complemented|complimented] each other's skills perfectly.",
+        "Please [lie|lay] down and rest.",
+        "Fewer students [than|then|that] expected attended, which did not [affect|effect|infect] the vote.",
+        "\"What a lovely day,\" she muttered [sarcastically|cheerfully|quietly] as the rain [poured|pored|pawed] down.",
+        "The [principal|principle|principled] reminded us that [it's|its|its'] important to [accept|except|expect] feedback."
+      ]
+    }
+  }
+}

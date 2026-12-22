@@ -235,12 +235,12 @@ class EarningActivity : ComponentActivity() {
 
     private fun skips(child: String) = app.store.skips.mapNotNull { s -> s.split('|').takeIf { it.size == 2 && it[0] == child }?.let { runCatching { Instant.parse(it[1]) }.getOrNull() } }
 
-    private fun packageFor(key: String): CustomPackage? = app.store.rules?.customGames?.firstOrNull { it.key == key || CustomPackage.PREFIX + it.gameId == key }
+    private fun packageFor(key: String): CustomPackage? = app.store.rules?.customGames?.firstOrNull { it.key == key }
 
     /** Whether this device can play [key] at [grade] now. */
     private fun playable(key: String, grade: String, profile: EarningProfile): Boolean {
-        if (!key.startsWith(CustomPackage.PREFIX)) return key in Questions.TYPES
         val pkg = packageFor(key)
+        if (pkg == null && key in Questions.TYPES) return true
         val why = when {
             pkg == null -> "not on this device"
             pkg.arcade && !profile.arcadeToLearning -> "a free-time game, which this earning profile doesn't pay for"
@@ -269,7 +269,7 @@ class EarningActivity : ComponentActivity() {
         lastGame = key
         val seed = one?.seed ?: random.nextLong()
         one?.seed = null // later rounds get new seeds
-        if (key.startsWith(CustomPackage.PREFIX)) {
+        if (key.startsWith(CustomPackage.PREFIX) || packageFor(key) != null) {
             question = null
             custom = packageFor(key)?.takeIf { CustomGameFiles.ready(this, it) }?.let { newRound(it, grade, seed) }
             if (custom == null) closedReason = getString(R.string.game_not_ready)
@@ -341,7 +341,8 @@ class EarningActivity : ComponentActivity() {
             graded.score?.let { s -> getString(R.string.score, s.toLong().toString() + (graded.maxScore?.let { " / ${it.toLong()}" } ?: "")) },
             graded.stars?.let { "★".repeat(it.coerceIn(0, 10)) },
         ).joinToString("  ").ifEmpty { null }
-        feedback = passed to listOfNotNull(if (passed) praise(credit) else getString(R.string.not_this_time), score).joinToString("\n")
+        val miss = graded.answer?.let { getString(R.string.wrong_answer, it) } ?: getString(R.string.not_this_time)
+        feedback = passed to listOfNotNull(if (passed) praise(credit) else miss, score).joinToString("\n")
         refresh()
     }
 

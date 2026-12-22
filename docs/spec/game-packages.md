@@ -71,7 +71,7 @@ Whatever goes further needs a permission. A game with no `permissions` has none.
 
 | Permission | How the game uses it | Parent must allow |
 | --- | --- | --- |
-| `speak` | `MDMBridge.speak(text)`: the device's voice, offline. Only when read-aloud is on for the child | |
+| `speak` | `MDMBridge.speak(text)`: the device's voice, offline. Only when read-aloud is on for the child, or with `requiresAudio` | |
 | `vibrate` | `MDMBridge.haptic(style)`: `LIGHT`, `MEDIUM`, `SUCCESS` or `ERROR` | |
 | `keepAwake` | `MDMBridge.keepAwake(on)`: the screen stays on | |
 | `listen` | `MDMBridge.listen({locale})`: speech to text, on the device only | yes |

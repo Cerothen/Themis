@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -35,6 +37,9 @@ func demoCmd() *cobra.Command {
 			if _, err := a.Auth.CreateBuiltinUser(ctx, "demo", "Demo parent", demoPassword, true); err != nil {
 				return err
 			}
+			// Empty in a server built without its games.
+			var arithmetic string
+			_ = a.DB.QueryRowContext(ctx, `SELECT coalesce(custom_game_id, '') FROM game WHERE key = 'arithmetic'`).Scan(&arithmetic)
 			tx, err := a.DB.BeginTx(ctx, nil)
 			if err != nil {
 				return err
@@ -50,7 +55,13 @@ func demoCmd() *cobra.Command {
 			exec(`INSERT INTO device (id, name, os, model, public_key, last_seen_at) VALUES (?, 'Kitchen tablet', 'android', 'Sample tablet', x'00', ?)`, device, entity.Timestamp(time.Now()))
 			exec(`INSERT INTO device_assignment (device_id, login_mode) VALUES (?, 'ask')`, device)
 			now, seq := time.Now().UTC(), 0
-			for i, c := range []struct{ name, grade, color string }{{"Alex", "3", "#2f9e44"}, {"Sam", "6", "#1971c2"}} {
+			for i, c := range []struct {
+				name, grade, color string
+				asked              [6][2]string
+			}{
+				{"Alex", "3", "#2f9e44", [6][2]string{{"622 + 55 = ?", "677"}, {"5 × 2 = ?", "10"}, {"20 ÷ 5 = ?", "4"}, {"346 + 421 = ?", "767"}, {"319 − 89 = ?", "230"}, {"4 × 3 = ?", "12"}}},
+				{"Sam", "6", "#1971c2", [6][2]string{{"62228 + 5505 = ?", "67733"}, {"11 × 3 = ?", "33"}, {"110 ÷ 11 = ?", "10"}, {"34574 + 42062 = ?", "76636"}, {"31875 − 8952 = ?", "22923"}, {"9 × 8 = ?", "72"}}},
+			} {
 				child := ids.New()
 				exec(`INSERT INTO child (id, name, grade, color) VALUES (?, ?, ?, ?)`, child, c.name, c.grade, c.color)
 				exec(`INSERT INTO device_assignment_child (device_id, child_id) VALUES (?, ?)`, device, child)
@@ -62,13 +73,23 @@ func demoCmd() *cobra.Command {
 					}
 					exec(`INSERT INTO dns_daily (device_id, child_id, day, domain, queries, blocked) VALUES (?, ?, ?, 'example.org', ?, 0)`, device, child, day, 20+back)
 					for q := range 6 {
-						seq++
 						outcome, credit := "correct", 60
 						if (q+back+i)%3 == 0 {
 							outcome, credit = "wrong", 0
 						}
-						exec(`INSERT INTO question_attempt (id, child_id, device_id, device_seq, type, grade, seed, prompt, expected, given, outcome, credited_seconds, answered_at)
-							VALUES (?, ?, ?, ?, 'math', ?, ?, '6 + 7', '13', '13', ?, ?, ?)`, ids.New(), child, device, seq, c.grade, seq, outcome, credit, entity.Timestamp(at))
+						if arithmetic == "" {
+							continue
+						}
+						// What the arithmetic game asks for seeds 1 to 6 at this grade.
+						task := c.asked[q]
+						given := task[1]
+						if outcome == "wrong" {
+							given += "0"
+						}
+						state, _ := json.Marshal(map[string]string{"prompt": task[0], "answer": task[1], "given": given, "state": given})
+						exec(`INSERT INTO custom_game_session (id, child_id, device_id, game_id, version, package_hash, grade, seed, settings_json, replay_state_json, passed, awarded_seconds, played_at, received_at)
+							SELECT ?, ?, ?, game_id, version, package_hash, ?, ?, '{}', ?, ?, ?, ?, ? FROM custom_game_version WHERE game_id = ?`,
+							ids.New(), child, device, "G"+c.grade, strconv.Itoa(q+1), string(state), outcome == "correct", credit, entity.Timestamp(at.Add(-time.Duration(q)*time.Minute)), entity.Timestamp(at), arithmetic)
 					}
 					seq++
 					exec(`INSERT INTO time_ledger (id, child_id, device_id, kind, seconds, occurred_at, device_seq) VALUES (?, ?, ?, 'earned', 240, ?, ?)`, ids.New(), child, device, entity.Timestamp(at), seq)

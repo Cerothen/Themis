@@ -33,6 +33,7 @@ const (
 var (
 	ErrNotFound   = errors.New("no such game or version")
 	ErrReferenced = errors.New("sessions refer to this version; it is kept so they can be replayed")
+	ErrBuiltin    = errors.New("this game comes with the server; leave it out of the earnings and game lists instead")
 	ErrConflict   = errors.New("this game id and version were already uploaded with different content; raise the version")
 )
 
@@ -203,6 +204,8 @@ type Version struct {
 // Game is a package id with its versions, newest upload first.
 type Game struct {
 	ID       string    `json:"id"`
+	Key      string    `json:"key" doc:"Its key in the list of games"`
+	Builtin  bool      `json:"builtin" doc:"Comes with the server; can't be deleted"`
 	Name     string    `json:"name" doc:"From the newest version"`
 	Versions []Version `json:"versions"`
 	// Permissions as decided by a parent, and what the newest version still waits for.
@@ -225,21 +228,28 @@ func (s *Store) Add(ctx context.Context, b []byte, guardianID string) (*Version,
 	if err != nil {
 		return nil, err
 	}
+	return s.add(ctx, b, guardianID, false)
+}
+
+func (s *Store) add(ctx context.Context, b []byte, guardianID string, own bool) (*Version, error) {
 	m, files, err := Unpack(b)
 	if err != nil {
 		return nil, err
+	}
+	if IsBuiltin(m.ID) != own {
+		return nil, invalid("ids starting with %q are the server's own games", builtinPrefix)
 	}
 	sum := sha256.Sum256(b)
 	hash := hex.EncodeToString(sum[:])
 	var have string
 	err = s.DB.QueryRowContext(ctx, `SELECT package_hash FROM custom_game_version WHERE game_id = ? AND version = ?`, m.ID, m.Version).Scan(&have)
-	if err == nil {
-		if have != hash {
-			return nil, ErrConflict
-		}
+	if err == nil && have != hash {
+		return nil, ErrConflict
+	}
+	if err == nil && s.unpacked(m.ID, m.Version) {
 		return s.Version(ctx, m.ID, m.Version)
 	}
-	if !errors.Is(err, sql.ErrNoRows) {
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
 	if err := writeFile(s.Path(hash), b); err != nil {
@@ -275,14 +285,18 @@ func (s *Store) Add(ctx context.Context, b []byte, guardianID string) (*Version,
 		return nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO custom_game_version (game_id, version, package_hash, size, unpacked_size, files, manifest_json, uploaded_at, uploaded_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.ID, m.Version, hash, len(b), unpacked, len(files), string(mj), now(), by); err != nil {
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, m.ID, m.Version, hash, len(b), unpacked, len(files), string(mj), now(), by); err != nil {
 		return nil, err
 	}
 	// The learning pages list it like any other game.
 	lo, hi := gradeRange(m.SupportedGrades)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO game (id, name, type, key, category, grade_min, grade_max, custom_game_id) VALUES (?, ?, 'custom', ?, 'custom', ?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET grade_min = excluded.grade_min, grade_max = excluded.grade_max`,
-		ids.New(), m.Name, KeyPrefix+m.ID, lo, hi, m.ID); err != nil {
+	kind := "custom"
+	if own {
+		kind = "builtin"
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO game (id, name, type, key, category, grade_min, grade_max, custom_game_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (key) DO UPDATE SET grade_min = excluded.grade_min, grade_max = excluded.grade_max, custom_game_id = excluded.custom_game_id`,
+		ids.New(), m.Name, kind, KeyOf(m.ID), kind, lo, hi, m.ID); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -365,7 +379,7 @@ func (s *Store) List(ctx context.Context) ([]Game, error) {
 		}
 		if len(out) == 0 || out[len(out)-1].ID != v.GameID {
 			a := allowed[v.GameID]
-			out = append(out, Game{ID: v.GameID, Name: v.Manifest.Name, Allowed: a, Undecided: v.Manifest.Undecided(a)})
+			out = append(out, Game{ID: v.GameID, Key: KeyOf(v.GameID), Builtin: IsBuiltin(v.GameID), Name: v.Manifest.Name, Allowed: a, Undecided: v.Manifest.Undecided(a)})
 		}
 		out[len(out)-1].Versions = append(out[len(out)-1].Versions, v)
 	}
@@ -415,6 +429,13 @@ func (s *Store) Allow(ctx context.Context, id string, decided Allowed) error {
 
 // Delete removes a version no session refers to; the game goes with its last version.
 func (s *Store) Delete(ctx context.Context, id, version string) error {
+	if IsBuiltin(id) {
+		return ErrBuiltin
+	}
+	return s.remove(ctx, id, version)
+}
+
+func (s *Store) remove(ctx context.Context, id, version string) error {
 	v, err := s.Version(ctx, id, version)
 	if err != nil {
 		return err

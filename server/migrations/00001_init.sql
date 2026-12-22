@@ -630,6 +630,7 @@ CREATE TABLE custom_game_session (
     settings_json     TEXT NOT NULL,
     replay_state_json TEXT NOT NULL DEFAULT '',
     passed INTEGER NOT NULL DEFAULT 0 CHECK (passed IN (0, 1)),
+    skipped INTEGER NOT NULL DEFAULT 0 CHECK (skipped IN (0, 1) AND NOT (skipped AND passed)),
     arcade INTEGER NOT NULL DEFAULT 0 CHECK (arcade IN (0, 1)),
     awarded_seconds   INTEGER NOT NULL DEFAULT 0,
     score             REAL,
@@ -659,9 +660,9 @@ CREATE TABLE game (
     grade_min      INTEGER NOT NULL DEFAULT -1 CHECK (grade_min BETWEEN -1 AND 8),
     grade_max      INTEGER NOT NULL DEFAULT 8 CHECK (grade_max BETWEEN grade_min AND 8),
     custom_game_id TEXT REFERENCES custom_game(id) ON DELETE CASCADE,
-    -- Custom games only: values for the fields of the manifest's settingsSchema.
+    -- Values for the fields of the manifest's settingsSchema.
     settings_json  TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(settings_json)),
-    CHECK ((type = 'custom') = (custom_game_id IS NOT NULL))
+    CHECK (type <> 'custom' OR custom_game_id IS NOT NULL)
 );
 
 CREATE TABLE game_group (
@@ -961,28 +962,6 @@ CREATE TABLE audit_log (
     at           TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE INDEX audit_log_at ON audit_log (at);
-
-CREATE TABLE question_attempt (
-    id               TEXT PRIMARY KEY,
-    child_id         TEXT NOT NULL REFERENCES child(id) ON DELETE CASCADE,
-    device_id        TEXT REFERENCES device(id) ON DELETE SET NULL,
-    device_seq       INTEGER NOT NULL,
-    game_id          TEXT REFERENCES game(id) ON DELETE SET NULL,
-    type             TEXT NOT NULL,
-    grade            TEXT NOT NULL,
-    seed             INTEGER NOT NULL,
-    prompt           TEXT NOT NULL,
-    expected         TEXT NOT NULL,
-    given            TEXT NOT NULL DEFAULT '',
-    outcome          TEXT NOT NULL CHECK (outcome IN ('correct', 'wrong', 'skipped')),
-    arcade INTEGER NOT NULL DEFAULT 0 CHECK (arcade IN (0, 1)),
-    credited_seconds INTEGER NOT NULL DEFAULT 0 CHECK (credited_seconds >= 0),
-    answer_ms        INTEGER NOT NULL DEFAULT 0 CHECK (answer_ms >= 0),
-    answered_at      TEXT NOT NULL,
-    UNIQUE (device_id, device_seq),
-    CHECK (arcade = 0 OR credited_seconds = 0)
-);
-CREATE INDEX question_attempt_child ON question_attempt (child_id, answered_at);
 
 CREATE TABLE usage_daily (
     device_id    TEXT NOT NULL REFERENCES device(id) ON DELETE CASCADE,

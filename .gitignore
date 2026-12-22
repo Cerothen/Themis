@@ -9,6 +9,8 @@ Thumbs.db
 # Go
 /server/bin/
 /dist/
+/games/out/
+/server/internal/games/builtin/*.tar
 
 # Node / web
 node_modules/
@@ -39,3 +41,5 @@ node_modules/
 /server/internal/webui/dist/*
 !/server/internal/webui/dist/.gitkeep
 /dist/
+/games/out/
+/server/internal/games/builtin/*.tar

@@ -37,11 +37,10 @@ func opsAndReports(t *testing.T, c, dc *client, base, child string) {
 	dc.do("POST", "/api/device/v1/events", obj{"events": []obj{
 		{"type": "usage", "childId": child, "day": today, "package": "com.example.game", "seconds": 120},
 		{"type": "web", "childId": child, "seq": 1, "url": "https://example.org/a"},
-		{"type": "attempt", "childId": child, "seq": 2, "question": "math", "grade": "3", "seed": 1, "prompt": "1+1", "expected": "2", "given": "2", "outcome": "correct", "creditedSeconds": 60},
 		{"type": "time_request", "childId": child, "minutes": 15},
 		{"type": "usage", "childId": "someone-else", "day": today, "package": "x", "seconds": 1},
 	}}, 200, &res)
-	if res["accepted"] != float64(4) || res["rejected"] != float64(1) {
+	if res["accepted"] != float64(3) || res["rejected"] != float64(1) {
 		t.Fatalf("events: %v", res)
 	}
 	select {
@@ -53,7 +52,7 @@ func opsAndReports(t *testing.T, c, dc *client, base, child string) {
 		t.Fatal("time request was not notified")
 	}
 
-	for path, want := range map[string]string{"usage": "com.example.game", "activity": "example.org", "learning": `"correct":1`} {
+	for path, want := range map[string]string{"usage": "com.example.game", "activity": "example.org", "learning": `"rounds":[]`} {
 		h = c.do("GET", "/api/v1/reports/"+path+"?childId="+child, nil, 200, nil)
 		if !strings.Contains(h.Get("X-Body"), want) {
 			t.Fatalf("%s report: %s", path, h.Get("X-Body"))

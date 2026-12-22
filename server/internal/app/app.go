@@ -139,6 +139,9 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	a.Deps = &v1.Deps{DB: d, Cfg: cfg, Spec: spec, Matrix: capabilities.Get(), Sealer: sealer, Auth: a.Auth, CA: authority, Hub: h, Devices: devSvc, Notify: a.notify,
 		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, TLSFingerprint: tlsFingerprint, ListsDue: make(chan struct{}, 1), Now: time.Now}
 	gameStore.Changed = func(ctx context.Context) { a.Deps.Changed(ctx, "game", "") }
+	if err := gameStore.InstallBuiltin(ctx); err != nil {
+		return fail(fmt.Errorf("built-in games: %w", err))
+	}
 	a.Handler = Router(a.Deps)
 	return a, nil
 }

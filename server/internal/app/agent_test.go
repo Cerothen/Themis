@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -125,6 +126,7 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 	c.raw("POST", v+"/custom-games", "application/octet-stream", tarDir(t, "../../../docs/examples/custom-game/hop"), 201)
 	var gl []obj
 	c.do("GET", v+"/custom-games", nil, 200, &gl)
+	gl = slices.DeleteFunc(gl, func(g obj) bool { return g["builtin"].(bool) })
 	id := gl[0]["id"].(string)
 	ver := gl[0]["versions"].([]any)[0].(obj)["version"].(string)
 	var kind string

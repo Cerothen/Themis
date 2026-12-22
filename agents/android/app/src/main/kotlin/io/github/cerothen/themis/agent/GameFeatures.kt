@@ -60,7 +60,7 @@ class GameFeatures(
     /** The allowed permissions this device can honour, for MDMBridge.permissions. */
     fun available(): List<String> = pkg.permissions.filter {
         when (it) {
-            GamePermission.SPEAK -> readAloud
+            GamePermission.SPEAK -> readAloud || pkg.requiresAudio
             GamePermission.LISTEN -> Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)
             GamePermission.FLASHLIGHT -> torch != null
             GamePermission.CAMERA -> has(PackageManager.FEATURE_CAMERA_ANY)
@@ -88,7 +88,7 @@ class GameFeatures(
         if (name !in pkg.permissions) throw GameRefusal(GameRefusal.NOT_ALLOWED, "$name is not allowed for this game")
         if (name !in available()) throw GameRefusal(GameRefusal.NOT_AVAILABLE, "$name is not available here")
         when (name) {
-            GamePermission.SPEAK -> suspendCancellableCoroutine { c -> tts.read(arg("text")?.content.orEmpty().take(2000)) { if (c.isActive) c.resume(Unit) } }
+            GamePermission.SPEAK -> suspendCancellableCoroutine { c -> tts.say(arg("text")?.content.orEmpty().take(2000)) { if (c.isActive) c.resume(Unit) } }
             GamePermission.KEEP_AWAKE -> awake(arg("on")?.booleanOrNull == true)
             GamePermission.BRIGHTNESS -> bright(arg("level")?.floatOrNull?.coerceIn(0.01f, 1f))
             GamePermission.FLASHLIGHT -> torch(arg("on")?.booleanOrNull == true)

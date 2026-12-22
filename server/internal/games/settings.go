@@ -18,7 +18,7 @@ const KeyPrefix = "custom:"
 func BundleGameOf(v Version, chosen map[string]any, allowed Allowed) policy.CustomGame {
 	m := v.Manifest
 	names, hosts := m.Granted(allowed)
-	return policy.CustomGame{Key: KeyPrefix + v.GameID, ID: v.GameID, Version: v.Version, PackageHash: v.PackageHash, Name: m.Name,
+	return policy.CustomGame{Key: KeyOf(v.GameID), ID: v.GameID, Version: v.Version, PackageHash: v.PackageHash, Name: m.Name,
 		SupportedGrades: m.SupportedGrades, Orientation: m.Orientation, Permissions: names, Hosts: hosts, Locales: m.SupportedLocales,
 		ShowSkip: m.HostChrome.ShowSkip, ShowMute: m.HostChrome.ShowMute, ShowPause: m.HostChrome.ShowPause,
 		RequiresAudio: m.RequiresAudio, Arcade: m.Arcade(), MinSeconds: m.MinSeconds, Settings: m.Settled(chosen)}
@@ -29,9 +29,10 @@ type querier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// Newest is the manifest of a game's newest version.
-func Newest(ctx context.Context, q querier, id string) (*Manifest, error) {
-	v, err := scanVersion(q.QueryRowContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v WHERE v.game_id = ? ORDER BY v.uploaded_at DESC, v.rowid DESC LIMIT 1`, id))
+// Newest is the manifest of the newest version behind a key in the list of games.
+func Newest(ctx context.Context, q querier, key string) (*Manifest, error) {
+	v, err := scanVersion(q.QueryRowContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v WHERE v.game_id = (SELECT custom_game_id FROM game WHERE key = ?)
+		ORDER BY v.uploaded_at DESC, v.rowid DESC LIMIT 1`, key))
 	if errors.Is(err, sql.ErrNoRows) {
 		return &Manifest{}, nil // every version was deleted
 	}
@@ -88,6 +89,8 @@ type Session struct {
 	Settings        map[string]any `json:"settings"`
 	ReplayStateJSON string         `json:"replayStateJson" maxLength:"65536"`
 	Passed          bool           `json:"passed"`
+	Skipped         bool           `json:"skipped,omitempty" required:"false" doc:"The child asked for another puzzle instead"`
+	Arcade          bool           `json:"arcade,omitempty" required:"false" doc:"Played in free time, for fun"`
 	AwardedSeconds  int            `json:"awardedSeconds" minimum:"0" maximum:"3600"`
 	PlayedAt        string         `json:"playedAt" format:"date-time"`
 	// Graded results, reported by the game; never used for the reward.
@@ -99,13 +102,13 @@ type Session struct {
 }
 
 const sessionCols = `id, coalesce(child_id, ''), coalesce(device_id, ''), game_id, version, package_hash, grade, seed, settings_json,
-		replay_state_json, passed, awarded_seconds, played_at, score, max_score, stars, duration_ms, telemetry_json`
+		replay_state_json, passed, awarded_seconds, played_at, score, max_score, stars, duration_ms, telemetry_json, skipped, arcade`
 
 func scanSession(r interface{ Scan(...any) error }) (Session, error) {
 	var x Session
 	var sj, tj string
 	err := r.Scan(&x.ID, &x.ChildID, &x.DeviceID, &x.GameID, &x.Version, &x.PackageHash, &x.Grade, &x.Seed, &sj, &x.ReplayStateJSON,
-		&x.Passed, &x.AwardedSeconds, &x.PlayedAt, &x.Score, &x.MaxScore, &x.Stars, &x.DurationMs, &tj)
+		&x.Passed, &x.AwardedSeconds, &x.PlayedAt, &x.Score, &x.MaxScore, &x.Stars, &x.DurationMs, &tj, &x.Skipped, &x.Arcade)
 	if err == nil {
 		_ = json.Unmarshal([]byte(sj), &x.Settings)
 		if tj != "" {
@@ -136,10 +139,10 @@ func (s *Store) Record(ctx context.Context, deviceID string, items []Session) (s
 			}
 		}
 		res, err := s.DB.ExecContext(ctx, `INSERT INTO custom_game_session (id, child_id, device_id, game_id, version, package_hash, grade, seed, settings_json,
-			replay_state_json, passed, awarded_seconds, played_at, received_at, score, max_score, stars, duration_ms, telemetry_json)
-			SELECT ?, (SELECT id FROM child WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ON CONFLICT (id) DO NOTHING`,
+			replay_state_json, passed, awarded_seconds, played_at, received_at, score, max_score, stars, duration_ms, telemetry_json, skipped, arcade)
+			SELECT ?, (SELECT id FROM child WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ON CONFLICT (id) DO NOTHING`,
 			x.ID, x.ChildID, deviceID, x.GameID, x.Version, x.PackageHash, x.Grade, x.Seed, string(sj), x.ReplayStateJSON, x.Passed, x.AwardedSeconds, x.PlayedAt, now(),
-			x.Score, x.MaxScore, x.Stars, x.DurationMs, tj)
+			x.Score, x.MaxScore, x.Stars, x.DurationMs, tj, x.Skipped, x.Arcade)
 		if err != nil {
 			return stored, err
 		}
@@ -151,9 +154,10 @@ func (s *Store) Record(ctx context.Context, deviceID string, items []Session) (s
 }
 
 // Sessions lists sessions, newest first, optionally for one child and game.
-func (s *Store) Sessions(ctx context.Context, childID, gameID string, limit int) ([]Session, error) {
+func (s *Store) Sessions(ctx context.Context, childID, gameID, since, before string, limit int) ([]Session, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT `+sessionCols+` FROM custom_game_session
-		WHERE (? = '' OR child_id = ?) AND (? = '' OR game_id = ?) ORDER BY played_at DESC LIMIT ?`, childID, childID, gameID, gameID, limit)
+		WHERE (? = '' OR child_id = ?) AND (? = '' OR game_id = ?) AND played_at >= ? AND (? = '' OR played_at < ?)
+		ORDER BY played_at DESC LIMIT ?`, childID, childID, gameID, gameID, since, before, before, limit)
 	if err != nil {
 		return nil, err
 	}

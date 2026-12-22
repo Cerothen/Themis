@@ -21,7 +21,7 @@ func GameErr(err error) error {
 		return huma.Error422UnprocessableEntity(inv.Msg)
 	case errors.Is(err, games.ErrNotFound):
 		return huma.Error404NotFound(err.Error())
-	case errors.Is(err, games.ErrReferenced), errors.Is(err, games.ErrConflict):
+	case errors.Is(err, games.ErrReferenced), errors.Is(err, games.ErrConflict), errors.Is(err, games.ErrBuiltin):
 		return huma.Error409Conflict(err.Error())
 	}
 	return err
@@ -122,7 +122,7 @@ func registerCustomGames(api huma.API, d *Deps) {
 			if err := auth.Require(p, "reports.view"); err != nil {
 				return nil, crud.Err(err)
 			}
-			l, err := d.Games.Sessions(ctx, in.Child, in.Game, in.Limit)
+			l, err := d.Games.Sessions(ctx, in.Child, in.Game, "", "", in.Limit)
 			if err != nil {
 				return nil, err
 			}

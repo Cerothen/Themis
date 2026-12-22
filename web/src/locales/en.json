@@ -984,7 +984,6 @@
     "dns_lookups": "Website lookups",
     "usage": "Time per app",
     "calls": "Calls",
-    "question_attempts": "Answered questions",
     "game_sessions": "Custom game rounds",
     "locations": "Locations",
     "place_events": "Arrivals and departures",

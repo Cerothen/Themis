@@ -12,7 +12,7 @@ import java.time.Instant
 /** A custom game package in the policy bundle. See docs/spec/custom-games.md. */
 @Serializable
 data class CustomPackage(
-    /** The key in earning mixes and free-time lists: custom:<id>. */
+    /** The key in earning mixes and free-time lists: a built-in game's name, or custom:<id>. */
     val key: String = "",
     @SerialName("id") val gameId: String,
     val version: String,
@@ -236,6 +236,8 @@ data class CustomResult(
     val stars: Int? = null,
     val durationMs: Long? = null,
     val telemetry: JsonObject? = null,
+    /** The right answer in words, for the child who missed it. */
+    val answer: String? = null,
 ) {
     companion object {
         private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
@@ -250,6 +252,7 @@ data class CustomResult(
                 stars = num("stars")?.toInt()?.takeIf { it in 0..5 },
                 durationMs = num("durationMs")?.toLong()?.takeIf { it >= 0 },
                 telemetry = (o["telemetry"] as? JsonObject)?.takeIf { it.toString().length <= 16384 },
+                answer = (o["answer"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.take(200)?.ifEmpty { null },
             )
         }
     }

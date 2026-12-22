@@ -13,6 +13,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/entity"
+	"github.com/Cerothen/themis/server/internal/games"
 	"github.com/Cerothen/themis/server/internal/notify"
 )
 
@@ -75,9 +76,9 @@ type LearningDay struct {
 	CreditedSeconds int64  `json:"creditedSeconds"`
 }
 
-// LearningType is one question type over the range.
+// LearningType is one game over the range.
 type LearningType struct {
-	Type    string `json:"type"`
+	Type    string `json:"type" doc:"The game's key"`
 	Correct int64  `json:"correct"`
 	Wrong   int64  `json:"wrong"`
 	Skipped int64  `json:"skipped"`
@@ -87,6 +88,8 @@ type LearningType struct {
 type LearningReport struct {
 	Days  []LearningDay  `json:"days"`
 	Types []LearningType `json:"types"`
+	// Rounds can be replayed: they hold the game version, the seed, the grade and what the child did.
+	Rounds []games.Session `json:"rounds" doc:"Newest first, at most 500"`
 }
 
 type reportIn struct {
@@ -238,7 +241,7 @@ func registerReports(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
-			const counts = `sum(outcome = 'correct'), sum(outcome = 'wrong'), sum(outcome = 'skipped')`
+			const outcome = `iif(skipped, 'skipped', iif(passed, 'correct', 'wrong'))`
 			var r LearningReport
 			// Grouped here because SQLite does not know time zones.
 			type attempt struct {
@@ -246,7 +249,7 @@ func registerReports(api huma.API, d *Deps) {
 				Credited    int64
 			}
 			list, err := query(ctx, d, func(v *attempt) []any { return []any{&v.At, &v.Outcome, &v.Credited} },
-				`SELECT answered_at, outcome, credited_seconds FROM question_attempt WHERE child_id = ? AND answered_at >= ? AND answered_at < ? ORDER BY answered_at`, in.ChildID, span.Since, span.Before)
+				`SELECT played_at, `+outcome+`, awarded_seconds FROM custom_game_session WHERE child_id = ? AND played_at >= ? AND played_at < ? ORDER BY played_at`, in.ChildID, span.Since, span.Before)
 			if err != nil {
 				return nil, err
 			}
@@ -272,7 +275,14 @@ func registerReports(api huma.API, d *Deps) {
 				}
 			}
 			if r.Types, err = query(ctx, d, func(v *LearningType) []any { return []any{&v.Type, &v.Correct, &v.Wrong, &v.Skipped} },
-				`SELECT type, `+counts+` FROM question_attempt WHERE child_id = ? AND answered_at >= ? AND answered_at < ? GROUP BY type ORDER BY type`, in.ChildID, span.Since, span.Before); err != nil {
+				`SELECT game_id, sum(passed), sum(NOT passed AND NOT skipped), sum(skipped) FROM custom_game_session
+				WHERE child_id = ? AND played_at >= ? AND played_at < ? GROUP BY game_id ORDER BY game_id`, in.ChildID, span.Since, span.Before); err != nil {
+				return nil, err
+			}
+			for i := range r.Types {
+				r.Types[i].Type = games.KeyOf(r.Types[i].Type)
+			}
+			if r.Rounds, err = d.Games.Sessions(ctx, in.ChildID, "", span.Since, span.Before, 500); err != nil {
 				return nil, err
 			}
 			return &struct{ Body LearningReport }{r}, nil

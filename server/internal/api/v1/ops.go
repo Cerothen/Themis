@@ -175,7 +175,7 @@ func dirSize(dir string) int64 {
 }
 
 // childTables hold what was collected about a child; export and delete cover them.
-var childTables = []string{"time_ledger", "usage_daily", "dns_daily", "web_visit", "call_log", "question_attempt",
+var childTables = []string{"time_ledger", "usage_daily", "dns_daily", "web_visit", "call_log",
 	"custom_game_session", "custom_game_state", "time_request", "app_request", "chore_done", "location_point", "place_event"}
 
 func queryMaps(ctx context.Context, q entity.Querier, query string, args ...any) ([]map[string]any, error) {

@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"strings"
 	"time"
 
 	"github.com/Cerothen/themis/server/internal/capabilities"
@@ -24,7 +25,7 @@ type Bundle struct {
 
 // CustomGame is an uploaded game package the device keeps a copy of.
 type CustomGame struct {
-	Key             string   `json:"key"` // custom:<id>, as in earning mixes and free-time lists
+	Key             string   `json:"key"` // the name of a built-in game or custom:<id>, as in earning mixes and free-time lists
 	ID              string   `json:"id"`
 	Version         string   `json:"version"`
 	PackageHash     string   `json:"packageHash"`
@@ -213,19 +214,21 @@ func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (B
 		}
 		b.Children = append(b.Children, c)
 	}
-	used := map[string]bool{}
+	used, everyOwn := map[string]bool{}, false
 	for _, c := range b.Children {
 		for _, a := range c.Arcade {
 			used[a.Key] = true
 		}
 		for _, e := range c.Earnings {
+			// No list means every game that comes with the server.
+			everyOwn = everyOwn || len(e.Games) == 0
 			for _, g := range e.Games {
 				used[g.Key] = true
 			}
 		}
 	}
 	for _, g := range bi.CustomGames {
-		if used[g.Key] {
+		if used[g.Key] || (everyOwn && !strings.HasPrefix(g.Key, "custom:")) {
 			b.CustomGames = append(b.CustomGames, g)
 		}
 	}

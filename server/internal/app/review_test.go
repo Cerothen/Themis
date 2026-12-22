@@ -1,11 +1,13 @@
 package app
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Cerothen/themis/server/internal/games"
+	"github.com/Cerothen/themis/server/internal/policy"
 )
 
 // reviewed covers problems found when phases 10 and 11 were checked again.
@@ -41,16 +43,30 @@ func reviewed(t *testing.T, a *App, c, dc *client, child, devID string) {
 	tick("approved")
 
 	// 02:00 UTC is still the evening before in Toronto.
-	if _, err := a.DB.Exec(`INSERT INTO question_attempt (id, child_id, device_id, device_seq, type, grade, seed, prompt, expected, given, outcome, arcade, credited_seconds, answer_ms, answered_at)
-		VALUES ('tz', ?, ?, 990, 'add', 1, 1, '', '', '', 'correct', 0, 60, 10, '2026-03-11T02:00:00.000Z')`, child, devID); err != nil {
-		t.Fatal(err)
+	for _, q := range []string{
+		`INSERT INTO custom_game (id, created_at) VALUES ('adding', '2026-03-01T00:00:00.000Z')`,
+		`INSERT INTO custom_game_version (game_id, version, package_hash, size, unpacked_size, files, manifest_json, uploaded_at) VALUES ('adding', '1', '` + strings.Repeat("0", 64) + `', 1, 1, 1, '{}', '2026-03-01T00:00:00.000Z')`,
+		`INSERT INTO custom_game_session (id, child_id, device_id, game_id, version, package_hash, grade, seed, settings_json, passed, skipped, awarded_seconds, played_at, received_at)
+			VALUES ('tz', '` + child + `', '` + devID + `', 'adding', '1', '', 'G1', '1', '{}', 1, 0, 60, '2026-03-11T02:00:00.000Z', '')`,
+	} {
+		if _, err := a.DB.Exec(q); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, x := range []struct{ tz, day string }{{"America/Toronto", "2026-03-10"}, {"UTC", "2026-03-11"}} {
-		var r struct{ Days []struct{ Day string } }
-		c.do("GET", "/api/v1/reports/learning?childId="+child+"&from="+x.day+"&to="+x.day+"&tz="+x.tz, nil, 200, &r)
-		if len(r.Days) != 1 || r.Days[0].Day != x.day {
-			t.Errorf("learning in %s: %+v, want %s", x.tz, r.Days, x.day)
+		var r struct {
+			Days   []struct{ Day string }
+			Types  []struct{ Type string }
+			Rounds []struct{ Seed string }
 		}
+		c.do("GET", "/api/v1/reports/learning?childId="+child+"&from="+x.day+"&to="+x.day+"&tz="+x.tz, nil, 200, &r)
+		if len(r.Days) != 1 || r.Days[0].Day != x.day || len(r.Types) != 1 || r.Types[0].Type != "custom:adding" || len(r.Rounds) != 1 {
+			t.Errorf("learning in %s: %+v, want %s", x.tz, r, x.day)
+		}
+	}
+
+	if _, err := a.DB.Exec(`DELETE FROM custom_game_session; DELETE FROM custom_game WHERE id = 'adding'`); err != nil {
+		t.Fatal(err)
 	}
 
 	// The dashboard shows who is on the device.
@@ -89,6 +105,7 @@ func TestCustomGameSettings(t *testing.T) {
 		t.Fatalf("stored %s (%v), want only what differs from the defaults", saved, err)
 	}
 	b, err := games.BundleGames(t.Context(), a.DB)
+	b = slices.DeleteFunc(b, func(g policy.CustomGame) bool { return !strings.HasPrefix(g.Key, games.KeyPrefix) })
 	if err != nil || len(b) != 1 || b[0].Settings["hops"] != 5.0 || b[0].Settings["tries"] != "3" {
 		t.Fatalf("bundle: %+v %v", b, err)
 	}
