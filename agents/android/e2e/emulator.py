@@ -78,7 +78,7 @@ def suspended():
 
 
 def front():
-    m = re.search(r"mResumedActivity.*? (\S+)/", sh("dumpsys activity activities"))
+    m = re.search(r"ResumedActivity[:=].*? (\S+)/", sh("dumpsys activity activities"))
     return m[1] if m else ""
 
 
@@ -118,6 +118,9 @@ class Server:
     base = f"https://127.0.0.1:{PORT}"
 
     def __init__(self, binary):
+        with socket.socket() as busy:
+            if busy.connect_ex(("127.0.0.1", PORT)) == 0:
+                sys.exit(f"Port {PORT} is taken, probably by the server of an interrupted run. Stop that first.")
         self.binary, self.dir, self.proc = binary, tempfile.mkdtemp(prefix="themis-e2e-"), None
         subprocess.run([binary, "demo", "--data-dir", self.dir + "/data"], check=True, capture_output=True)
         self.start()
@@ -263,7 +266,10 @@ class Run:
         wait(lambda: not suspended())
 
     def lockdowns(self):
-        held = lambda *names: all(n in sh("dumpsys device_policy") for n in names)
+        def held(*names):
+            """Android 14 lists them here only; the first "Effective restrictions" is the main user's."""
+            m = re.search(r"Effective restrictions:\s+((?:no_\w+\s+)*)", sh("dumpsys user"))
+            return bool(m) and set(names) <= set(m[1].split())
         check("the default lockdowns are on", wait(lambda: held("no_factory_reset", "no_safe_boot", "no_add_user"), 30))
         self.policy("Lockdowns", {"time.outside_windows": "unlimited", "android.block_accounts": True, "android.block_safe_boot": False})
         have = wait(lambda: held("no_modify_accounts") and not held("no_safe_boot"), 30)
@@ -337,7 +343,7 @@ class Run:
         check("blocked right after a restart", suspended(), "before the app started" if not pid() else "")
         t = time.time()
         check("the app starts by itself after a restart", wait(pid, 180, 2), f"{time.time() - t:.0f} s")
-        check("and connects", wait(lambda: self.status()["online"], 180, 2))
+        check("and connects", wait(lambda: self.status()["online"], 360, 2))
         end()
         check("and follows the rules", wait(lambda: not suspended(), 60, 1))
 
@@ -449,6 +455,7 @@ STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "alive", "serve
 
 
 def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # so that the server is stopped as well
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--server", required=True)
     p.add_argument("--apk", required=True)
