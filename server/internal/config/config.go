@@ -41,6 +41,7 @@ type Config struct {
 	Storage        Storage   `koanf:"storage"`
 	Transfers      Transfers `koanf:"transfers"`
 	Maps           Maps      `koanf:"maps"`
+	Updates        Updates   `koanf:"updates"`
 	// Locked says which sign-in settings came from the file, environment or flags;
 	// the web app shows those but can't change them.
 	Locked Locked `koanf:"-"`
@@ -80,6 +81,13 @@ type Transfers struct {
 type Maps struct {
 	TileURL   string `koanf:"tileUrl"`
 	SearchURL string `koanf:"searchUrl"`
+}
+
+// Updates says where newer versions of this server are published.
+type Updates struct {
+	// ReleasesURL is a release list as GitHub, Gitea and Forgejo serve it. Empty turns updates
+	// from the web app off. The root helper reads it from the configuration file as well.
+	ReleasesURL string `koanf:"releasesUrl"`
 }
 
 // Wake lets the server wake sleeping tablets between check-ins. Check-ins stay the fallback.
@@ -221,6 +229,7 @@ func Defaults() Config {
 		Storage:   Storage{MaxGB: 20},
 		Transfers: Transfers{MaxMB: 500},
 		Maps:      Maps{TileURL: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", SearchURL: "https://nominatim.openstreetmap.org/search"},
+		Updates:   Updates{ReleasesURL: "https://api.github.com/repos/Cerothen/themis/releases?per_page=30"},
 	}
 }
 

@@ -112,6 +112,11 @@ texts:
     fr: { title: "{device} a atteint son délai anti-blocage", body: "L'appareil est verrouillé et propose de se reconnecter ou d'être effacé." }
     de: { title: "{device}: Aussperrschutz abgelaufen", body: "Das Gerät ist gesperrt und bietet an, sich wieder zu verbinden oder gelöscht zu werden." }
     it: { title: "{device} ha raggiunto la scadenza anti-blocco", body: "Il dispositivo è bloccato e propone di riconnettersi o di essere cancellato." }
+  server.update:
+    en: { title: "Version {version} is available", body: "This server runs {current}. The new version is under Settings, Updates." }
+    fr: { title: "La version {version} est disponible", body: "Ce serveur utilise {current}. La nouvelle version se trouve sous Paramètres, Mises à jour." }
+    de: { title: "Version {version} ist verfügbar", body: "Dieser Server läuft mit {current}. Die neue Version steht unter Einstellungen, Updates." }
+    it: { title: "È disponibile la versione {version}", body: "Questo server usa {current}. La nuova versione è in Impostazioni, Aggiornamenti." }
 
 words:
   someone: { en: Someone, fr: "Quelqu'un", de: Jemand, it: Qualcuno }
@@ -128,6 +133,8 @@ words:
   refused: { en: Rejected, fr: Refusé, de: Abgelehnt, it: Rifiutato }
   choose_group: { en: Approve…, fr: Accepter…, de: Erlauben …, it: Approva… }
   wake: { en: Wake it, fr: Réveiller, de: Wecken, it: Riattiva }
+  install: { en: Install, fr: Installer, de: Installieren, it: Installa }
+  installing: { en: Installing, fr: Installation en cours, de: Wird installiert, it: Installazione in corso }
   waking: { en: Wake-up sent, fr: Réveil envoyé, de: Wecksignal gesendet, it: Segnale inviato }
 
 counts:

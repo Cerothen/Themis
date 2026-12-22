@@ -24,6 +24,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/db"
 	"github.com/Cerothen/themis/server/internal/policyspec"
 	"github.com/Cerothen/themis/server/internal/store"
+	"github.com/Cerothen/themis/server/internal/updater"
 	"github.com/Cerothen/themis/server/internal/version"
 )
 
@@ -42,7 +43,7 @@ func root() *cobra.Command {
 		SilenceErrors: true,
 	}
 	config.RegisterFlags(cmd.PersistentFlags())
-	cmd.AddCommand(serveCmd(), migrateCmd(), userCmd(), versionCmd(), openapiCmd(), backupCmd(), restoreCmd(), demoCmd())
+	cmd.AddCommand(serveCmd(), migrateCmd(), userCmd(), versionCmd(), openapiCmd(), backupCmd(), restoreCmd(), demoCmd(), updateCmd())
 	return cmd
 }
 
@@ -80,16 +81,22 @@ func serveCmd() *cobra.Command {
 			}
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
+			exe := updater.Executable() // before an update moves it
 			a, err := app.Open(ctx, cfg)
 			if err != nil {
 				return err
 			}
-			defer a.Close()
 			n, _ := a.Auth.UserCount(ctx)
 			if n == 0 {
 				slog.Warn("no accounts yet: open the web UI to create the first admin, or run `themis user create`")
 			}
-			return a.Serve(ctx)
+			err = a.Serve(ctx)
+			if closed := a.Close(); !errors.Is(err, app.ErrRestart) {
+				return errors.Join(err, closed)
+			}
+			stop()
+			slog.Info("starting the new version")
+			return updater.Restart(exe)
 		},
 	}
 }

@@ -138,7 +138,13 @@
     "browser_exists": "Questo browser riceve già le notifiche.",
     "browser_gone": "Questo browser non accetta più le notifiche. Le riattivi da lì.",
     "not_debug_build": "Solo i dispositivi con una versione di debug tengono un registro.",
-    "set_in_file": "Questo è definito nel file di configurazione del server e non si può cambiare qui."
+    "set_in_file": "Questo è definito nel file di configurazione del server e non si può cambiare qui.",
+    "no_releases": "Non ci sono versioni da leggere. Il repository del progetto forse è ancora privato.",
+    "no_newer_release": "Non c’è niente di più recente da installare.",
+    "older_release": "Una versione più vecchia non può leggere questo database. Ripristini invece un backup con quella versione.",
+    "update_running": "È già in corso l’installazione di un aggiornamento.",
+    "update_by_hand": "Questo server non può aggiornarsi da solo. Il motivo è in Impostazioni, Aggiornamenti.",
+    "updates_off": "Gli aggiornamenti dall’app web sono disattivati nel file di configurazione."
   },
   "f": {
     "accessibility": "Accessibilità",
@@ -506,7 +512,8 @@
     "wifi": "Wi-Fi",
     "location": "Posizione",
     "customGames": "Giochi personalizzati",
-    "signIn": "Accesso"
+    "signIn": "Accesso",
+    "updates": "Aggiornamenti"
   },
   "n": {
     "add": "Aggiungi destinazione",
@@ -552,7 +559,8 @@
       "device_reconnect_requested": "Dispositivo in attesa di riconnessione",
       "device_server_untrusted": "Il dispositivo non ha verificato il server",
       "device_lockout_expiring": "Blocco di sicurezza in scadenza",
-      "device_lockout_released": "Dispositivo rilasciato dopo la scadenza"
+      "device_lockout_released": "Dispositivo rilasciato dopo la scadenza",
+      "server_update": "Nuova versione del server"
     },
     "useThisBrowser": "Usa questo browser",
     "browserGone": "Questo browser non accetta più le notifiche. Le riattivi da lì.",
@@ -1180,5 +1188,47 @@
     "nameHeader": "Header del nome",
     "emailHeader": "Header dell’email",
     "groupsHeader": "Header dei gruppi"
+  },
+  "up": {
+    "version": "Questo server",
+    "available": "Aggiornamento disponibile",
+    "newest": "Aggiornato",
+    "check": "Controlla ora",
+    "installVersion": "Installa {{version}}",
+    "install": "Installa",
+    "installTitle": "Installare {{version}}?",
+    "installBody": "Il server crea un backup, installa la nuova versione e si riavvia. L’app web non è disponibile per un momento. Intanto i dispositivi mantengono le loro regole.",
+    "installing": "Installazione di {{version}}",
+    "installingHint": "Questa pagina si ricarica quando la nuova versione è in funzione.",
+    "installFailed": "Non è stato possibile installare l’aggiornamento",
+    "checkFailed": "Il controllo non è riuscito.",
+    "checkedAt": "Controllato: {{time}}",
+    "neverChecked": "Non controllato dall’avvio del server.",
+    "manual": {
+      "container": "Il server è in un container. Per aggiornarlo scarichi la nuova immagine e ricrei il container.",
+      "development": "Questa è una versione di sviluppo. Non si può confrontare con quelle pubblicate.",
+      "no_permission": "Qui il server non può sostituire il proprio programma. Esegua invece questo sul server:"
+    },
+    "when": "Quando aggiornare",
+    "mode": "Nuove versioni",
+    "modes": {
+      "off": "Non fare niente",
+      "notify": "Avvisa gli amministratori",
+      "auto": "Installa da solo"
+    },
+    "modeHints": {
+      "off": "Controlla solo quando preme il pulsante.",
+      "notify": "Lo mostra qui e invia una notifica.",
+      "auto": "Crea un backup, installa e riavvia appena trova una nuova versione."
+    },
+    "interval": "Controlla ogni (ore)",
+    "previews": "Includi le anteprime",
+    "previewsHint": "Durante l’alpha ogni versione è un’anteprima.",
+    "others": "Altre versioni",
+    "preview": "Anteprima",
+    "installed": "Installata",
+    "more": "Mostra altro",
+    "less": "Mostra meno",
+    "noNotes": "Nessuna nota."
   }
 }

@@ -28,7 +28,7 @@ for t in $targets; do
   cp LICENSE README.md "$stage/"
   cp deploy/config/themis.yaml "$stage/deploy/config/"
   if [ "$os" = linux ]; then
-    cp deploy/systemd/themis.service "$stage/deploy/systemd/"
+    cp deploy/systemd/themis* "$stage/deploy/systemd/"
     cp deploy/postinstall.sh "$stage/deploy/"
     tar -czf "$OUT/themis_${NUM}_${os}_${label}.tar.gz" -C "$stage" .
     debarch=$arch; [ "$label" = armv7 ] && debarch=armhf

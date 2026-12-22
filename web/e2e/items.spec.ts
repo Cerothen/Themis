@@ -44,6 +44,7 @@ test('schedule: errors say what is missing, on the tab and at the field', async 
   await page.getByLabel('End date').fill('2027-03-19');
   await app.dialog().getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'After school' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'March break' })).toHaveCount(0); // its window fades out first
   await expect(app.dialog().getByText('March break')).toBeVisible();
   await app.save();
   await expect(page.getByText('After school', { exact: true }).first()).toBeVisible();

@@ -24,7 +24,7 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 | Custom games | `/custom-games` (`/{id}/active` chooses the version devices get), `…/versions/{version}/package` (a .zip to change and upload again), `/custom-games/sessions`, `…/versions/{version}`, `…/replay-url`, `/children/{child}/custom-games/{id}/state` |
 | Notifications | `/notify/services`, `/notify/targets` (`/{id}/test`), `/notify/push` (the key a browser needs to subscribe; the result is saved as a target of the service `browser`) |
 | Reports | `/reports/usage`, `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps` (software seen on the devices, `os` for one system), `/apps/{id}/icon`, `/maps`, `/maps/search` |
-| Server | `/settings/server`, `/settings/sign-in` (`/oidc`, `/oidc/test`, `/forward-auth`; administrators), `/retention`, `/ca`, `/ca/rotate`, `/backups`, `/health`, `/audit`, `/permissions`, `/locks` |
+| Server | `/settings/server`, `/settings/sign-in` (`/oidc`, `/oidc/test`, `/forward-auth`; administrators), `/updates` (`/check`, `/settings`, `/install`; administrators), `/retention`, `/ca`, `/ca/rotate`, `/backups`, `/health`, `/audit`, `/permissions`, `/locks` |
 | Live | `/ws`: events that tell the page to fetch again; data always comes from REST |
 
 Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets/…` serves custom game files from signed links that last an hour.

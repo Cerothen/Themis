@@ -15,6 +15,10 @@ contents:
     file_info: { mode: 0755 }
   - src: deploy/systemd/themis.service
     dst: /lib/systemd/system/themis.service
+  - src: deploy/systemd/themis-update.path
+    dst: /lib/systemd/system/themis-update.path
+  - src: deploy/systemd/themis-update.service
+    dst: /lib/systemd/system/themis-update.service
   - src: deploy/config/themis.yaml
     dst: /etc/themis/themis.yaml
     type: config|noreplace

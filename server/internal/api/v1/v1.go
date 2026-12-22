@@ -31,6 +31,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/notify"
 	"github.com/Cerothen/themis/server/internal/policyspec"
 	"github.com/Cerothen/themis/server/internal/seal"
+	"github.com/Cerothen/themis/server/internal/updater"
 	"github.com/Cerothen/themis/server/internal/wake"
 )
 
@@ -53,6 +54,7 @@ type Deps struct {
 	Games   *games.Store
 	Wake    *wake.Service
 	Live    *live.Frames
+	Updates *updater.Manager
 	Logs    *devlog.Logs
 	// TLSFingerprint is the SHA-256 of the self-signed TLS authority, when there is one.
 	TLSFingerprint string
@@ -78,6 +80,7 @@ func Register(api huma.API, d *Deps) {
 	registerLogs(api, d)
 	registerAuth(api, d)
 	registerSignIn(api, d)
+	registerUpdates(api, d)
 	registerLinks(api, d)
 	registerSystem(api, d)
 	registerDevices(api, d)

@@ -138,7 +138,13 @@
     "browser_exists": "Dieser Browser erhält bereits Benachrichtigungen.",
     "browser_gone": "Dieser Browser nimmt keine Benachrichtigungen mehr an. Schalten Sie sie dort wieder ein.",
     "not_debug_build": "Nur Geräte mit einem Debug-Build führen ein Protokoll.",
-    "set_in_file": "Das ist in der Konfigurationsdatei des Servers festgelegt und lässt sich hier nicht ändern."
+    "set_in_file": "Das ist in der Konfigurationsdatei des Servers festgelegt und lässt sich hier nicht ändern.",
+    "no_releases": "Es gibt keine Veröffentlichungen zu lesen. Das Repository des Projekts ist vielleicht noch privat.",
+    "no_newer_release": "Es gibt nichts Neueres zu installieren.",
+    "older_release": "Eine ältere Version kann diese Datenbank nicht lesen. Stellen Sie mit ihr stattdessen eine Sicherung wieder her.",
+    "update_running": "Es wird bereits ein Update installiert.",
+    "update_by_hand": "Dieser Server kann sich nicht selbst aktualisieren. Unter Einstellungen, Updates steht, warum.",
+    "updates_off": "Updates über die Web-App sind in der Konfigurationsdatei ausgeschaltet."
   },
   "f": {
     "accessibility": "Barrierefreiheit",
@@ -506,7 +512,8 @@
     "wifi": "WLAN",
     "location": "Standort",
     "customGames": "Eigene Spiele",
-    "signIn": "Anmeldung"
+    "signIn": "Anmeldung",
+    "updates": "Updates"
   },
   "n": {
     "add": "Ziel hinzufügen",
@@ -552,7 +559,8 @@
       "device_reconnect_requested": "Gerät wartet auf Neuverbindung",
       "device_server_untrusted": "Gerät konnte Server nicht prüfen",
       "device_lockout_expiring": "Sperrschutz läuft bald ab",
-      "device_lockout_released": "Gerät nach Ablauf freigegeben"
+      "device_lockout_released": "Gerät nach Ablauf freigegeben",
+      "server_update": "Neue Version des Servers"
     },
     "useThisBrowser": "Diesen Browser verwenden",
     "browserGone": "Dieser Browser nimmt keine Benachrichtigungen mehr an. Schalten Sie sie dort wieder ein.",
@@ -1180,5 +1188,47 @@
     "nameHeader": "Header für den Namen",
     "emailHeader": "Header für die E-Mail",
     "groupsHeader": "Header für die Gruppen"
+  },
+  "up": {
+    "version": "Dieser Server",
+    "available": "Update verfügbar",
+    "newest": "Aktuell",
+    "check": "Jetzt prüfen",
+    "installVersion": "{{version}} installieren",
+    "install": "Installieren",
+    "installTitle": "{{version}} installieren?",
+    "installBody": "Der Server legt eine Sicherung an, installiert die neue Version und startet neu. Die Web-App ist kurz nicht erreichbar. Die Geräte behalten so lange ihre Regeln.",
+    "installing": "{{version}} wird installiert",
+    "installingHint": "Diese Seite lädt neu, sobald die neue Version läuft.",
+    "installFailed": "Das Update konnte nicht installiert werden",
+    "checkFailed": "Die Prüfung ist fehlgeschlagen.",
+    "checkedAt": "Geprüft: {{time}}",
+    "neverChecked": "Seit dem Start des Servers nicht geprüft.",
+    "manual": {
+      "container": "Der Server läuft in einem Container. Laden Sie zum Aktualisieren das neue Image und erstellen Sie den Container neu.",
+      "development": "Dies ist ein Entwicklungsstand. Er lässt sich nicht mit Veröffentlichungen vergleichen.",
+      "no_permission": "Der Server darf sein eigenes Programm hier nicht ersetzen. Führen Sie stattdessen dies auf dem Server aus:"
+    },
+    "when": "Wann aktualisieren",
+    "mode": "Neue Versionen",
+    "modes": {
+      "off": "Nichts tun",
+      "notify": "Administratoren benachrichtigen",
+      "auto": "Selbst installieren"
+    },
+    "modeHints": {
+      "off": "Prüft nur, wenn Sie auf die Schaltfläche drücken.",
+      "notify": "Zeigt es hier an und sendet eine Benachrichtigung.",
+      "auto": "Sichert, installiert und startet neu, sobald eine neue Version gefunden wird."
+    },
+    "interval": "Prüfen alle (Stunden)",
+    "previews": "Vorabversionen einbeziehen",
+    "previewsHint": "Während der Alpha ist jede Veröffentlichung eine Vorabversion.",
+    "others": "Andere Veröffentlichungen",
+    "preview": "Vorabversion",
+    "installed": "Installiert",
+    "more": "Mehr anzeigen",
+    "less": "Weniger anzeigen",
+    "noNotes": "Keine Hinweise."
   }
 }

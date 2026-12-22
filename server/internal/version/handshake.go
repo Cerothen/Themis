@@ -23,12 +23,13 @@ func Number(v string) int64 {
 		return -1
 	}
 	var n int64
-	for _, s := range p {
+	for i, s := range p {
 		x, err := strconv.ParseInt(s, 10, 64)
 		if err != nil {
 			return -1
 		}
-		n = n*10000 + x
+		// The last part has six digits: day, hour and minute.
+		n = n*[3]int64{1, 100, 1_000_000}[i] + x
 	}
 	return n
 }

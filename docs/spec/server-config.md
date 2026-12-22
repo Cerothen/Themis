@@ -73,6 +73,9 @@ maps:
   tileUrl: https://tile.openstreetmap.org/{z}/{x}/{y}.png       # loaded by the browser
   searchUrl: https://nominatim.openstreetmap.org/search         # called by the server when someone searches; empty = off
 
+updates:
+  releasesUrl: https://api.github.com/repos/Cerothen/themis/releases?per_page=30   # GitHub, Gitea or Forgejo release list; empty = no updates from the web app
+
 wake:                    # wake sleeping devices between check-ins (check-ins stay the fallback)
   unifiedPush: true      # accept UnifiedPush endpoints from devices that have a distributor app (e.g. ntfy)
   fcm:                   # your own Firebase project; off until every field is set
@@ -87,11 +90,27 @@ Quiet devices: every minute the server looks for devices with no check-in or liv
 
 Wake-ups: a device whose screen is off may hold no live connection, so a queued command (ring, locate, screenshot, message, unlock…) would wait for its next check-in. When `wake` is set up the device registers a wake target with `PUT /api/device/v1/wake`: a UnifiedPush endpoint if a distributor app is installed, else an FCM token if `wake.fcm` is filled in and Google Play services are present. When a command is queued for a device with no live connection, the server sends one small high-priority message (`{"wake":1}`, no other data, kept by the push service for 3 hours, at most one every 30 seconds per device; one that comes sooner is sent later, not dropped) and the device checks in at once. A change of the rules does the same, one minute after the first change so that editing sends one push, not many. UnifiedPush messages are Web Push encrypted and signed with the server's VAPID key; FCM messages are data-only. Nothing about children or rules goes through Google or the push provider. A target the push service rejects as gone is deleted. In the web app a device shows as **asleep**, not offline (`connection` on the device), until 65 minutes after its last contact or the check-in it announced, whichever is later.
 
+## Updates
+
+Settings › Updates (administrators, `/api/v1/updates`) shows this version, the newest release with its notes, and installs it. An administrator chooses: off (only when asked), tell me (default, checks once a day and sends the `server.update` notification to administrators, with an Install button in browsers), or install by itself. Releases marked as a preview count from the start, because every alpha release is one.
+
+`internal/updater` reads the release list (`updates.releasesUrl`), downloads the file for this system and checks it against the release's `checksums.txt`. Only https is accepted, except from the same machine. Before an install it writes a backup; if that fails nothing is installed. Older releases are never installed, because they can't read a newer database: restore a backup with the older version instead. How the new version gets in place:
+
+| Installed as | What happens |
+|---|---|
+| .deb or `install.sh` with systemd | The service can't change programs. It writes the version, and nothing else, to `/var/spool/themis-update/request`. `themis-update.path` then starts `themis-update.service` as root, which runs `themis update --requested`: it fetches that release itself, checks it, installs the package (or the program), restarts the service and reports in `/var/lib/themis-update/status.json`. `systemctl mask --now themis-update.path` turns this off |
+| A program in a folder it may write to (Windows, or run by hand) | It checks that the new program starts and says the right version, replaces itself and starts again with the same arguments. The old one is deleted at the next start |
+| Container | Only tells. Pull the new image and recreate the container |
+
+`themis update [--check] [--to VERSION] [--stable]` does the same on the command line, without the backup.
+
+A server installed before this existed gets the helper with its next .deb or run of `install.sh`. While the repository is private, the check says that there are no releases to read.
+
 ## Flags and environment
 
 Every key has a flag and an environment variable: `dataDir` is `--data-dir` and `THEMIS_DATA_DIR`; `auth.oidc.issuer` is `--auth-oidc-issuer` and `THEMIS_AUTH_OIDC_ISSUER`. `--config` points at the YAML file (default `/etc/themis/themis.yaml`, then `./themis.yaml`). Secrets can always be given as `...File` paths so they stay out of the process list.
 
-Subcommands: `themis serve`, `themis migrate`, `themis user create|reset-password`, `themis backup [-o file] [--media]`, `themis restore [--force] <archive>`, `themis demo` (fills an empty data directory with made-up data; user `demo`), `themis openapi`, `themis version`.
+Subcommands: `themis serve`, `themis migrate`, `themis user create|reset-password`, `themis backup [-o file] [--media]`, `themis update [--check]`, `themis restore [--force] <archive>`, `themis demo` (fills an empty data directory with made-up data; user `demo`), `themis openapi`, `themis version`.
 
 `GET /healthz` answers `ok` without signing in, for load balancers and containers. Settings › Server has a health card with more.
 

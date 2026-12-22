@@ -1,0 +1,10 @@
+# Starts themis-update.service when an administrator asks for an update in the web app. The
+# server itself never gets more rights. To turn this off: systemctl mask --now themis-update.path
+[Unit]
+Description=Watch for updates requested in the web app
+
+[Path]
+PathExists=/var/spool/themis-update/request
+
+[Install]
+WantedBy=multi-user.target

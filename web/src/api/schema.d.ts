@@ -3097,6 +3097,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This server's version, newer releases and how it updates (administrators) */
+        get: operations["get-updates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/updates/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look for newer releases now (administrators) */
+        post: operations["check-updates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/updates/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Back up, install a newer release and restart (administrators) */
+        post: operations["install-update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/updates/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose when to check and whether to install by itself (administrators) */
+        put: operations["update-update-settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -4765,6 +4833,16 @@ export interface components {
             kind: string;
             name: string;
         };
+        "Install-updateRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Install-updateRequest.json
+             */
+            readonly $schema?: string;
+            /** @description The newest one when left out */
+            version?: string;
+        };
         LearningDay: {
             /** Format: int64 */
             correct: number;
@@ -6081,6 +6159,64 @@ export interface components {
             keep: number;
             /** @description Left out keeps it; empty removes encryption */
             passphrase?: string;
+        };
+        UpdaterInstall: {
+            /** @enum {string} */
+            how: "self" | "helper" | "manual";
+            /**
+             * @description Why it can't be updated from here
+             * @enum {string}
+             */
+            reason?: "container" | "development" | "no_permission";
+        };
+        UpdaterRelease: {
+            notes: string;
+            prerelease: boolean;
+            /** Format: date-time */
+            published: string;
+            /** @description Its page */
+            url: string;
+            version: string;
+        };
+        UpdaterSettings: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/UpdaterSettings.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            intervalHours: number;
+            /**
+             * @description off: only when asked; notify: check and tell administrators; auto: also install
+             * @enum {string}
+             */
+            mode: "off" | "notify" | "auto";
+            /** @description Also releases marked as a preview */
+            previews: boolean;
+        };
+        Updates: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Updates.json
+             */
+            readonly $schema?: string;
+            /** @description latest is newer than this server */
+            available: boolean;
+            checkError?: string;
+            /** Format: date-time */
+            checkedAt?: string;
+            current: string;
+            install: components["schemas"]["UpdaterInstall"];
+            installError?: string;
+            /** @description The version being installed; the server restarts when it is done */
+            installing?: string;
+            /** @description The newest release of the chosen kind */
+            latest?: components["schemas"]["UpdaterRelease"];
+            /** @description The newest releases the last check found */
+            releases: components["schemas"]["UpdaterRelease"][] | null;
+            settings: components["schemas"]["UpdaterSettings"];
         };
         UsageReport: {
             /**
@@ -15104,6 +15240,130 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Updates"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "check-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Updates"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "install-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Install-updateRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Updates"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-update-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdaterSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Updates"];
+                };
             };
             /** @description Error */
             default: {

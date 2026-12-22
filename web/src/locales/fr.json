@@ -138,7 +138,13 @@
     "browser_exists": "Ce navigateur reçoit déjà les notifications.",
     "browser_gone": "Ce navigateur n'accepte plus les notifications. Réactivez-les depuis celui-ci.",
     "not_debug_build": "Seuls les appareils avec une version de débogage tiennent un journal.",
-    "set_in_file": "Ceci est défini dans le fichier de configuration du serveur et ne peut pas être modifié ici."
+    "set_in_file": "Ceci est défini dans le fichier de configuration du serveur et ne peut pas être modifié ici.",
+    "no_releases": "Aucune version à lire. Le dépôt du projet est peut-être encore privé.",
+    "no_newer_release": "Il n’y a rien de plus récent à installer.",
+    "older_release": "Une version plus ancienne ne peut pas lire cette base de données. Restaurez plutôt une sauvegarde avec elle.",
+    "update_running": "Une mise à jour est déjà en cours d’installation.",
+    "update_by_hand": "Ce serveur ne peut pas se mettre à jour lui-même. La raison se trouve sous Paramètres, Mises à jour.",
+    "updates_off": "Les mises à jour depuis l’application web sont désactivées dans le fichier de configuration."
   },
   "f": {
     "accessibility": "Accessibilité",
@@ -506,7 +512,8 @@
     "wifi": "Wi-Fi",
     "location": "Position",
     "customGames": "Jeux personnalisés",
-    "signIn": "Connexion"
+    "signIn": "Connexion",
+    "updates": "Mises à jour"
   },
   "n": {
     "add": "Ajouter une destination",
@@ -552,7 +559,8 @@
       "device_reconnect_requested": "Appareil en attente de reconnexion",
       "device_server_untrusted": "Appareil ne pouvant vérifier le serveur",
       "device_lockout_expiring": "Verrouillage bientôt expiré",
-      "device_lockout_released": "Appareil libéré après expiration"
+      "device_lockout_released": "Appareil libéré après expiration",
+      "server_update": "Nouvelle version du serveur"
     },
     "useThisBrowser": "Utiliser ce navigateur",
     "browserGone": "Ce navigateur n'accepte plus les notifications. Réactivez-les depuis celui-ci.",
@@ -1180,5 +1188,47 @@
     "nameHeader": "En-tête du nom",
     "emailHeader": "En-tête de l’e-mail",
     "groupsHeader": "En-tête des groupes"
+  },
+  "up": {
+    "version": "Ce serveur",
+    "available": "Mise à jour disponible",
+    "newest": "À jour",
+    "check": "Vérifier maintenant",
+    "installVersion": "Installer {{version}}",
+    "install": "Installer",
+    "installTitle": "Installer {{version}} ?",
+    "installBody": "Le serveur fait une sauvegarde, installe la nouvelle version et redémarre. L’application web est indisponible un instant. Les appareils gardent leurs règles pendant ce temps.",
+    "installing": "Installation de {{version}}",
+    "installingHint": "Cette page se recharge dès que la nouvelle version fonctionne.",
+    "installFailed": "La mise à jour n’a pas pu être installée",
+    "checkFailed": "La vérification a échoué.",
+    "checkedAt": "Vérifié : {{time}}",
+    "neverChecked": "Pas vérifié depuis le démarrage du serveur.",
+    "manual": {
+      "container": "Le serveur fonctionne dans un conteneur. Pour le mettre à jour, récupérez la nouvelle image et recréez le conteneur.",
+      "development": "C’est une version de développement. Elle ne peut pas être comparée aux versions publiées.",
+      "no_permission": "Le serveur n’a pas le droit de remplacer son propre programme ici. Exécutez plutôt ceci sur le serveur :"
+    },
+    "when": "Quand mettre à jour",
+    "mode": "Nouvelles versions",
+    "modes": {
+      "off": "Ne rien faire",
+      "notify": "Prévenir les administrateurs",
+      "auto": "Installer automatiquement"
+    },
+    "modeHints": {
+      "off": "Vérifie seulement quand vous appuyez sur le bouton.",
+      "notify": "L’affiche ici et envoie une notification.",
+      "auto": "Sauvegarde, installe et redémarre dès qu’une nouvelle version est trouvée."
+    },
+    "interval": "Vérifier toutes les (heures)",
+    "previews": "Inclure les préversions",
+    "previewsHint": "Pendant l’alpha, toutes les versions sont des préversions.",
+    "others": "Autres versions",
+    "preview": "Préversion",
+    "installed": "Installée",
+    "more": "Afficher plus",
+    "less": "Afficher moins",
+    "noNotes": "Aucune note."
   }
 }

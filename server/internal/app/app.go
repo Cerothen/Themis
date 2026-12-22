@@ -42,6 +42,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/signing"
 	"github.com/Cerothen/themis/server/internal/store"
 	"github.com/Cerothen/themis/server/internal/tlsutil"
+	"github.com/Cerothen/themis/server/internal/updater"
 	"github.com/Cerothen/themis/server/internal/wake"
 	"github.com/Cerothen/themis/server/internal/webui"
 )
@@ -59,7 +60,11 @@ type App struct {
 	devices *devices.Service
 	wake    *wake.Service
 	notify  *notify.Service
+	restart chan struct{}
 }
+
+// ErrRestart is what Serve returns when a new version was put in place.
+var ErrRestart = errors.New("restart")
 
 // Open prepares the data directory, database and services.
 func Open(ctx context.Context, cfg config.Config) (*App, error) {
@@ -70,7 +75,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{Cfg: cfg, DB: d}
+	a := &App{Cfg: cfg, DB: d, restart: make(chan struct{}, 1)}
 	fail := func(err error) (*App, error) {
 		d.Close()
 		return nil, err
@@ -139,6 +144,12 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	a.notify.Origin = func(ctx context.Context) string { return a.Deps.WebOrigin(ctx) }
 	a.Deps = &v1.Deps{DB: d, Cfg: cfg, Spec: spec, Matrix: capabilities.Get(), Sealer: sealer, Auth: a.Auth, CA: authority, Hub: h, Devices: devSvc, Notify: a.notify,
 		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir, Signing: signing.New(cfg.DataDir, "Themis", sealer, time.Now)}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, TLSFingerprint: tlsFingerprint, ListsDue: make(chan struct{}, 1), Now: time.Now}
+	if cfg.Updates.ReleasesURL != "" {
+		m := updater.New(cfg.Updates.ReleasesURL, updater.Executable(), updateClient())
+		m.Settings, m.Found, m.Before = a.Deps.UpdateSettings, a.Deps.UpdateFound, a.Deps.BeforeUpdate
+		m.Restart = func() { a.restart <- struct{}{} }
+		a.Deps.Updates = m
+	}
 	if err := a.Deps.LoadSignIn(ctx); err != nil {
 		slog.Warn("sign-in settings could not be used", "error", err)
 	}
@@ -151,6 +162,11 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	}
 	a.Handler = Router(a.Deps)
 	return a, nil
+}
+
+// updateClient fetches releases. The address comes from the configuration file, so it may be at home.
+func updateClient() *http.Client {
+	return guard.NewClient(guard.Options{AllowPrivate: true, Timeout: 10 * time.Minute})
 }
 
 // Router builds the HTTP routes.
@@ -245,6 +261,9 @@ func (a *App) Serve(ctx context.Context) error {
 	go a.housekeeping(ctx)
 	go a.watchSilent(ctx)
 	go a.refreshLists(ctx)
+	if a.Deps.Updates != nil {
+		go a.Deps.Updates.Run(ctx)
+	}
 	errc := make(chan error, 1)
 	go func() {
 		if a.tls != nil {
@@ -254,11 +273,20 @@ func (a *App) Serve(ctx context.Context) error {
 		}
 	}()
 	slog.Info("listening", "address", ln.Addr().String(), "tls", a.Cfg.Listen.TLS, "dataDir", a.Cfg.DataDir)
-	select {
-	case <-ctx.Done():
+	stop := func() error {
 		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		return srv.Shutdown(sctx)
+	}
+	select {
+	case <-ctx.Done():
+		return stop()
+	case <-a.restart:
+		// A page that waits for news must not hold up the restart.
+		if err := stop(); err != nil {
+			_ = srv.Close()
+		}
+		return ErrRestart
 	case err := <-errc:
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil

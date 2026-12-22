@@ -1,0 +1,11 @@
+# Runs as root for a moment. It gets nothing but a version from the server, fetches that
+# release itself, checks it against the release's checksums and installs it.
+[Unit]
+Description=Install an update requested in the web app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/themis update --requested --config /etc/themis/themis.yaml
+TimeoutStartSec=25min

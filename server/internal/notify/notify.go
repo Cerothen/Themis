@@ -35,6 +35,7 @@ type Message struct {
 	// DeviceID limits delivery to administrators and people who see a child on
 	// this device. Not used when ChildID is set.
 	DeviceID string
+	Admins   bool // only for administrators
 	// Text is the id in shared/notify/texts.yaml, the event's own id when empty.
 	Text string
 	// Args fills the text in: a string as it is, or a Word, Count or Span of
@@ -199,6 +200,8 @@ func (s *Service) always(event string) bool {
 func (m Message) audience() (string, []any) {
 	const grouped = `(u.is_admin = 1 OR EXISTS (SELECT 1 FROM user_group ug JOIN group_child gc ON gc.group_id = ug.group_id WHERE ug.user_id = u.id AND gc.child_id `
 	switch {
+	case m.Admins:
+		return "u.is_admin = 1", nil
 	case m.ChildID != "":
 		return grouped + "= ?))", []any{m.ChildID}
 	case m.DeviceID != "":

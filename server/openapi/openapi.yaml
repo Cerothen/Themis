@@ -3352,6 +3352,20 @@ components:
         - kind
         - name
       type: object
+    Install-updateRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Install-updateRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        version:
+          description: The newest one when left out
+          type: string
+      type: object
     LearningDay:
       additionalProperties: false
       properties:
@@ -6443,6 +6457,123 @@ components:
         - frequency
         - keep
         - includeMedia
+      type: object
+    UpdaterInstall:
+      additionalProperties: false
+      properties:
+        how:
+          enum:
+            - self
+            - helper
+            - manual
+          type: string
+        reason:
+          description: Why it can't be updated from here
+          enum:
+            - container
+            - development
+            - no_permission
+          type: string
+      required:
+        - how
+      type: object
+    UpdaterRelease:
+      additionalProperties: false
+      properties:
+        notes:
+          type: string
+        prerelease:
+          type: boolean
+        published:
+          format: date-time
+          type: string
+        url:
+          description: Its page
+          type: string
+        version:
+          type: string
+      required:
+        - version
+        - url
+        - notes
+        - prerelease
+        - published
+      type: object
+    UpdaterSettings:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/UpdaterSettings.json
+          format: uri
+          readOnly: true
+          type: string
+        intervalHours:
+          format: int64
+          maximum: 720
+          minimum: 1
+          type: integer
+        mode:
+          description: "off: only when asked; notify: check and tell administrators; auto: also install"
+          enum:
+            - "off"
+            - notify
+            - auto
+          type: string
+        previews:
+          description: Also releases marked as a preview
+          type: boolean
+      required:
+        - mode
+        - previews
+        - intervalHours
+      type: object
+    Updates:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Updates.json
+          format: uri
+          readOnly: true
+          type: string
+        available:
+          description: latest is newer than this server
+          type: boolean
+        checkError:
+          type: string
+        checkedAt:
+          format: date-time
+          type: string
+        current:
+          type: string
+        install:
+          $ref: "#/components/schemas/UpdaterInstall"
+        installError:
+          type: string
+        installing:
+          description: The version being installed; the server restarts when it is done
+          type: string
+        latest:
+          $ref: "#/components/schemas/UpdaterRelease"
+          description: The newest release of the chosen kind
+        releases:
+          description: The newest releases the last check found
+          items:
+            $ref: "#/components/schemas/UpdaterRelease"
+          type:
+            - array
+            - "null"
+        settings:
+          $ref: "#/components/schemas/UpdaterSettings"
+      required:
+        - settings
+        - releases
+        - current
+        - available
+        - install
       type: object
     UsageReport:
       additionalProperties: false
@@ -14749,6 +14880,94 @@ paths:
       summary: Save a file fetched from a device
       tags:
         - Files
+  /api/v1/updates:
+    get:
+      operationId: get-updates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Updates"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: This server's version, newer releases and how it updates (administrators)
+      tags:
+        - Updates
+  /api/v1/updates/check:
+    post:
+      operationId: check-updates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Updates"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Look for newer releases now (administrators)
+      tags:
+        - Updates
+  /api/v1/updates/install:
+    post:
+      operationId: install-update
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Install-updateRequest"
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Updates"
+          description: Accepted
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Back up, install a newer release and restart (administrators)
+      tags:
+        - Updates
+  /api/v1/updates/settings:
+    put:
+      operationId: update-update-settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdaterSettings"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Updates"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Choose when to check and whether to install by itself (administrators)
+      tags:
+        - Updates
   /api/v1/users:
     delete:
       operationId: bulk-delete-users

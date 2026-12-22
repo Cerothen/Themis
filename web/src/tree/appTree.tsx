@@ -16,6 +16,7 @@ import { PolicyImport } from '../pages/PolicyImport';
 import { ReconnectCard } from '../pages/ReconnectCard';
 import { SignInSettings } from '../pages/SignIn';
 import { ServerSettings } from '../pages/ServerSettings';
+import { UpdateSettings } from '../pages/Updates';
 import { UsersTab } from '../pages/UsersTab';
 import type { TreeGroup, TreeTab } from './types';
 
@@ -99,6 +100,7 @@ export const appTree: TreeGroup[] = [
         icon: IconSettings,
         tabs: [
           tab('server', tk('tabs.server'), 'settings.server', ServerSettings),
+          tab('updates', tk('tabs.updates'), 'admin', UpdateSettings),
           tab('users', tk('tabs.users'), 'users.manage', UsersTab),
           tab('sign-in', tk('tabs.signIn'), 'admin', SignInSettings),
           tab('notifications', tk('tabs.notifications'), undefined, NotificationSettings),

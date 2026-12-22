@@ -138,7 +138,13 @@
     "browser_exists": "This browser already gets notifications.",
     "browser_gone": "This browser no longer accepts notifications. Turn them on there again.",
     "not_debug_build": "Only devices with a debug build keep a log.",
-    "set_in_file": "This is set in the server’s configuration file and can’t be changed here."
+    "set_in_file": "This is set in the server’s configuration file and can’t be changed here.",
+    "no_releases": "There are no releases to read. The project’s repository may still be private.",
+    "no_newer_release": "There is nothing newer to install.",
+    "older_release": "An older version can’t read this database. Restore a backup with it instead.",
+    "update_running": "An update is already being installed.",
+    "update_by_hand": "This server can’t update itself. Settings, Updates says why.",
+    "updates_off": "Updates from the web app are turned off in the configuration file."
   },
   "f": {
     "accessibility": "Accessibility",
@@ -506,7 +512,8 @@
     "wifi": "Wi-Fi",
     "location": "Location",
     "customGames": "Custom games",
-    "signIn": "Sign-in"
+    "signIn": "Sign-in",
+    "updates": "Updates"
   },
   "n": {
     "add": "Add target",
@@ -552,7 +559,8 @@
       "device_reconnect_requested": "Device waiting to reconnect",
       "device_server_untrusted": "Device could not verify the server",
       "device_lockout_expiring": "Device close to lock-out expiry",
-      "device_lockout_released": "Device released after expiry"
+      "device_lockout_released": "Device released after expiry",
+      "server_update": "New version of the server"
     },
     "useThisBrowser": "Use this browser",
     "browserGone": "This browser no longer accepts notifications. Turn them on there again.",
@@ -1180,5 +1188,47 @@
     "nameHeader": "Name header",
     "emailHeader": "Email header",
     "groupsHeader": "Groups header"
+  },
+  "up": {
+    "version": "This server",
+    "available": "Update available",
+    "newest": "Up to date",
+    "check": "Check now",
+    "installVersion": "Install {{version}}",
+    "install": "Install",
+    "installTitle": "Install {{version}}?",
+    "installBody": "The server makes a backup, installs the new version and restarts. The web app is away for a moment. Devices keep their rules meanwhile.",
+    "installing": "Installing {{version}}",
+    "installingHint": "This page reloads when the new version runs.",
+    "installFailed": "The update could not be installed",
+    "checkFailed": "The check failed.",
+    "checkedAt": "Checked {{time}}",
+    "neverChecked": "Not checked since the server started.",
+    "manual": {
+      "container": "The server runs in a container. Pull the new image and recreate the container to update.",
+      "development": "This is a development build. It can’t be compared with releases.",
+      "no_permission": "The server may not replace its own program here. Run this on the server instead:"
+    },
+    "when": "When to update",
+    "mode": "New versions",
+    "modes": {
+      "off": "Do nothing",
+      "notify": "Tell administrators",
+      "auto": "Install by itself"
+    },
+    "modeHints": {
+      "off": "Only checks when you press the button.",
+      "notify": "Shows it here and sends a notification.",
+      "auto": "Makes a backup, installs and restarts as soon as a new version is found."
+    },
+    "interval": "Check every (hours)",
+    "previews": "Include previews",
+    "previewsHint": "During the alpha every release is a preview.",
+    "others": "Other releases",
+    "preview": "Preview",
+    "installed": "Installed",
+    "more": "Show more",
+    "less": "Show less",
+    "noNotes": "No notes."
   }
 }
