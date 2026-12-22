@@ -1,4 +1,4 @@
-import { Button, Group, Loader, Modal, Select, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Group, Loader, Modal, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -86,7 +86,8 @@ export function ReplayModal({ round, onClose }: { round: Session | null; onClose
       {round && said && (
         <Stack>
           <Table variant="vertical" layout="fixed"><Table.Tbody>{facts.map(([k, v]) => <Table.Tr key={k}><Table.Th w={130}>{t(k)}</Table.Th><Table.Td>{v}</Table.Td></Table.Tr>)}</Table.Tbody></Table>
-          {version ? <GameViewer gameId={round.gameId} version={round.version} permissions={granted(game, version)} inexact={version.manifest.replay !== 'EXACT'} config={{ seed: round.seed, grade: round.grade, settings: round.settings ?? {}, replayMode: true, replayState: said.state }} />
+          {version && version.manifest.replay !== 'EXACT' && <Alert variant="light">{t(version.manifest.replay === 'START' ? 'cg.sameStart' : 'cg.noReplay')}</Alert>}
+          {version ? version.manifest.replay !== 'NONE' && <GameViewer gameId={round.gameId} version={round.version} permissions={granted(game, version)} config={{ seed: round.seed, grade: round.grade, settings: round.settings ?? {}, replayMode: true, replayState: said.state }} />
             : packages.isLoading ? <Loader size="sm" /> : <Text>{t('cg.missing')}</Text>}
         </Stack>
       )}

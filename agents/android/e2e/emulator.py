@@ -97,6 +97,8 @@ def booted():
 
 def reset():
     """Takes an earlier run's app off, Device Owner included. Needs an emulator image that allows root."""
+    for user in re.findall(r"UserInfo\{(\d+):", sh("pm list users"))[1:]:
+        sh(f"am switch-user 0; pm remove-user --set-ephemeral-if-in-use {user}")
     if "package:" not in sh(f"pm path {PKG}"):
         return
     if "ComponentInfo{" + PKG not in sh("dumpsys device_policy | grep -A3 'Device Owner'"):
@@ -108,7 +110,10 @@ def reset():
     print("-- removing the app of an earlier run", flush=True)
     adb("root")
     adb("wait-for-device")
-    sh("stop; rm -f /data/system/device_owner_2.xml /data/system/device_policies.xml; sync; reboot")
+    sh("stop; rm -f /data/system/device_owner_2.xml /data/system/device_policies.xml /data/system/device_policy_state.xml; "
+       # Android 14 keeps what a device owner forbade in the main user's own file too.
+       "cd /data/system/users; if which abx2xml; then abx2xml 0.xml - | grep -v '<device_policy' > /data/local/tmp/0.xml && xml2abx /data/local/tmp/0.xml 0.xml; cp 0.xml 0.xml.reservecopy; "
+       "chown system:system 0.xml 0.xml.reservecopy; chmod 600 0.xml 0.xml.reservecopy; fi; sync; reboot")
     time.sleep(5)
     adb("wait-for-device", timeout=600)
     booted()
@@ -350,7 +355,7 @@ class Run:
         r = s.command(self.dev, "create_user", {"name": "Second"}, 240)
         check("Themis adds a user", r["status"] == "done", r.get("result") or r.get("error") or r["status"])
         path = f"/devices/{self.dev}/assignment"
-        second = lambda: next((u for u in s.call("GET", path)["users"] if u["name"] == "Second"), None)
+        second = lambda: next((u for u in s.call("GET", path)["users"] if u.get("name") == "Second"), None)
         id = max(map(int, re.findall(r"UserInfo\{(\d+):", sh("pm list users"))))
         sh(f"am switch-user {id}")
         u = wait(lambda: (lambda u: u if u and u["deviceId"] else None)(second()), 400, 5)
@@ -414,6 +419,7 @@ class Run:
         check("connected after waking up", wait(lambda: self.status()["online"], 60, 1))
 
     def reboot(self):
+        held = lambda: "no_safe_boot" in re.search(r"Effective restrictions:\s+((?:no_\w+\s+)*)", sh("dumpsys user"))[1]
         end = self.window("no_access")
         check("blocked before the test", wait(suspended))
         # The restart of the power menu. "adb reboot" skips the orderly shutdown, and Android then
@@ -432,6 +438,10 @@ class Run:
         check("and connects", wait(lambda: self.status()["online"], 360, 2))
         end()
         check("and follows the rules", wait(lambda: not suspended(), 120, 1), app_log()[-900:] if suspended() else "")
+        had = held()
+        self.policy("Safe mode", {"time.outside_windows": "unlimited", "android.block_safe_boot": False})
+        check("a lockdown can still be lifted after a restart", had and wait(lambda: not held(), 60), "" if had else "it was not on")
+        self.policy("Open", {"time.outside_windows": "unlimited"})
 
     def server_gone(self):
         end = self.window("no_access")

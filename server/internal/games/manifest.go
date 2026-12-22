@@ -53,8 +53,8 @@ type HostChrome struct {
 // How far a replay shows what the child saw.
 const (
 	ReplayExact = "EXACT" // seed, grade and settings rebuild the round
-	ReplayStart = "START" // they rebuild how it began
-	ReplayNone  = "NONE"
+	ReplayStart = "START" // they rebuild the question, not how it was played
+	ReplayNone  = "NONE"  // the game isn't opened again
 )
 
 // Manifest is what Themis understood of a package's manifest.json, whichever spec version it was
@@ -191,7 +191,12 @@ func ParseManifest(b []byte) (*Manifest, error) {
 	m.HostChrome = HostChrome{ShowSkip: optional(chrome, "showSkip", true), ShowMute: optional(chrome, "showMute", false), ShowPause: optional(chrome, "showPause", false)}
 	m.RequiresAudio = optional(r, "requiresAudio", optional(r.object("accessibility"), "requiresAudio", false))
 	if major == "3" {
-		m.Replay = r.choice("replay", ReplayNone, ReplayExact, ReplayStart, ReplayNone)
+		// What a child earned with must be open to a second look; an arcade round needn't be.
+		def := ReplayStart
+		if m.Arcade() {
+			def = ReplayNone
+		}
+		m.Replay = r.choice("replay", def, ReplayExact, ReplayStart, ReplayNone)
 		m.Permissions = r.permissions()
 	} else {
 		m.Replay = oldReplay(major, r.object("seedContract"))

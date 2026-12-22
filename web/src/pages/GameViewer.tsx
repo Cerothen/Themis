@@ -58,7 +58,7 @@ async function answer(ev: GameEvent, allowed: string[], muted: boolean): Promise
  * Plays a stored game version in an iframe with sandbox="allow-scripts" only: an opaque origin with
  * no cookies, storage or access to this page. Files come from a short-lived signed path.
  */
-export function GameViewer({ gameId, version, config, permissions, inexact }: { gameId: string; version: string; config: GameConfig; permissions: string[]; inexact?: boolean }) {
+export function GameViewer({ gameId, version, config, permissions }: { gameId: string; version: string; config: GameConfig; permissions: string[] }) {
   const { t, i18n } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
   const [events, setEvents] = useState<GameEvent[]>([]);
@@ -67,7 +67,9 @@ export function GameViewer({ gameId, version, config, permissions, inexact }: { 
   const link = useQuery({
     queryKey: ['replay-url', gameId, version],
     queryFn: () => unwrap(api.POST('/api/v1/custom-games/{id}/versions/{version}/replay-url', { params: { path: { id: gameId, version } } })),
-    staleTime: 30 * 60_000,
+    // A new link would load the page again in the middle of a round, whatever changed elsewhere.
+    staleTime: 'static',
+    gcTime: 0,
   });
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -117,7 +119,6 @@ export function GameViewer({ gameId, version, config, permissions, inexact }: { 
   const error = last('error');
   return (
     <Stack gap="xs">
-      {inexact && config.replayMode && <Alert color="yellow" variant="light">{t('cg.inexact')}</Alert>}
       <iframe
         ref={frame}
         key={JSON.stringify(config)}

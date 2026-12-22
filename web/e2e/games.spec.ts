@@ -94,6 +94,28 @@ test('a played round is replayed as the child had it', async ({ app, page }) => 
   await expect(game.locator('body')).toContainText((await fact('Right answer'))!);
 });
 
+test('a game that is random in play says what a replay can show', async ({ app, page }) => {
+  let replay = 'START';
+  await page.route('**/api/v1/custom-games', async (route) => {
+    const r = await route.fetch();
+    const games = (await r.json()) as { versions: { manifest: { replay: string } }[] }[];
+    for (const g of games) for (const v of g.versions) v.manifest.replay = replay;
+    await route.fulfill({ response: r, json: games });
+  });
+  const open = async () => {
+    await page.goto('/reports/learning');
+    await page.getByRole('row', { name: /Arithmetic.*Wrong/ }).first().getByRole('button', { name: 'Replay' }).click();
+  };
+  await open();
+  await expect(app.dialog().getByText('What happened during play isn’t repeated')).toBeVisible();
+  await expect(app.dialog().locator('iframe')).toBeVisible();
+  replay = 'NONE';
+  await open();
+  await expect(app.dialog().getByText('This game can’t be replayed')).toBeVisible();
+  await expect(app.dialog().getByRole('row', { name: 'Child’s answer' })).toBeVisible();
+  await expect(app.dialog().locator('iframe')).toHaveCount(0);
+});
+
 test('free skips are a choice per game', async ({ app, page }) => {
   await page.goto('/learning/games');
   await page.getByRole('row', { name: /^.*Spelling/ }).getByRole('button', { name: 'Edit' }).click();

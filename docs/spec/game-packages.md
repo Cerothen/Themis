@@ -25,9 +25,9 @@ A request can be as short as: *"Follow the attached specification and make a gam
 | **Host** | The program that runs the game: the Themis app on a child's device, or the viewer in the parents' web app. The game behaves the same in all of them |
 | **Package** | The archive you upload: `manifest.json`, `index.html` and any other files |
 | **Round** | One puzzle, from the moment it is shown to the answer. The host loads the page anew for every round, so **a game plays exactly one round per page load** |
-| **Seed** | A number, as text, that decides the puzzle. The same seed, grade and settings always make the same round |
+| **Seed** | A number, as text. In a learning game the same seed, grade and settings always set up the same question and the same right answer; what happens after that may be random. An arcade game may ignore it ([5.6](#56-what-must-be-repeatable-and-what-may-be-random)) |
 | **Grade** | The school level of the round, from `JK` to `G8`. It decides how hard the puzzle is |
-| **Learning game** | `"kind": "LEARNING"`. A round that is passed earns the child screen time |
+| **Learning game** | `"kind": "LEARNING"`. It asks something a parent or teacher would call schoolwork, however playful the game around it is. A round that is passed earns the child screen time |
 | **Arcade game** | `"kind": "ARCADE"`. Played for fun; it uses screen time |
 | **Permission** | A parent's leave to use something beyond a plain web page, such as the camera |
 | **Try** | A parent plays the game in the web app. Nothing is stored |
@@ -106,7 +106,7 @@ A wrong value here doesn't stop the upload: the default is used and the parent s
 | `supportedLocales` | array of strings | `["en"]` | Languages the game has text for, as language tags: `["en", "fr"]`. The first is the fallback |
 | `orientation` | string | `"ANY"` | `"ANY"`, `"LANDSCAPE"` or `"PORTRAIT"`. The app turns the screen; the web viewer doesn't |
 | `minSecondsPerPuzzle` | number | `10` | 0 to 600. A round finished sooner after `onReady()` earns nothing, which stops fast guessing. Set it below the time a quick child honestly needs |
-| `replay` | string | `"NONE"` | `"EXACT"`: seed, grade and settings rebuild the whole round. `"START"`: they rebuild how it began. `"NONE"`: they don't. A learning game SHOULD be `"EXACT"` |
+| `replay` | string | `"START"` for a learning game, `"NONE"` for an arcade game | `"EXACT"`: seed, grade and settings rebuild the whole round. `"START"`: they rebuild the question and the win condition, not the play. `"NONE"`: they rebuild nothing. See [5.7](#57-choosing-replay) |
 | `hostChrome` | object | see right | Buttons the host draws around the game: `{"showSkip": true, "showMute": false, "showPause": false}` |
 | `requiresAudio` | boolean | `false` | `true` when the game can't be played without sound, such as a spelling game |
 | `permissions` | array | `[]` | See [section 6](#6-permissions). No key means no permissions |
@@ -167,7 +167,8 @@ Every field has `key` (a letter, then letters, digits or `_`; at most 40 charact
 1. The host loads `index.html` in a fresh page.
 2. Your script defines `window.MDM = { init: function (config) { … } }`. This MUST happen within 5 seconds of loading, so define it straight away, not after a download.
 3. The host calls `MDM.init(config)` once.
-4. Your game makes the puzzle from `config.seed`, `config.grade` and `config.settings`, draws it, and MUST call `MDMBridge.onReady()`. Until then the child sees a loading spinner over the game. The clock for `minSecondsPerPuzzle` starts here.
+4. Your game sets up the round, draws it, and MUST call `MDMBridge.onReady()`. Until then the child sees a loading spinner over the game. The clock for `minSecondsPerPuzzle` starts here.
+   A learning game makes its question and win condition from `config.seed`, `config.grade` and `config.settings` ([5.6](#56-what-must-be-repeatable-and-what-may-be-random)).
 5. The child plays.
 6. Your game calls `MDMBridge.submitAnswer(passed, result)` once. The host **takes the game off the screen at that moment** and shows its own page: praise and the time earned, or the right answer. Play your own animation *before* you call it, and keep that under 2 seconds.
 7. For the next round, or when the child tries the same one again, everything starts over at step 1.
@@ -201,7 +202,7 @@ Every field has `key` (a letter, then letters, digits or `_`; at most 40 charact
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `seed` | string | A whole number from 0 to 2^64 − 1, in decimal. It doesn't fit a JavaScript number: pass the text to `MDMBridge.random` |
+| `seed` | string | A whole number from 0 to 2^64 − 1, in decimal. It doesn't fit a JavaScript number: pass the text to `MDMBridge.random`. An arcade game can ignore it |
 | `grade` | string | One of the grades. In **Try** a parent can pick any of yours |
 | `settings` | object | Every key of your `settingsSchema` |
 | `locale` | string | The device's language tag, such as `fr-CA`. Compare the part before the dash with your languages, and use your first one when none fits |
@@ -249,9 +250,22 @@ An object of at most 64 KB as JSON. Every key is optional, but a learning game S
 
 Be fair and honest about `passed`: `true` only when the child solved the puzzle. Two or three tries within a round are fine. After a miss the host itself offers the same puzzle again.
 
-### 5.6 The seed
+### 5.6 What must be repeatable, and what may be random
 
-Everything that decides the puzzle MUST come from the seed: numbers, words, order, positions, and right and wrong choices.
+**The seed sets up the question. It doesn't have to script the play.** How much must be repeatable depends on `kind`:
+
+| | Learning game | Arcade game |
+| --- | --- | --- |
+| The question or task: numbers, words, choices, the right answer | MUST come from `seed`, `grade` and `settings` | Free: random is fine |
+| The win condition: what makes `passed` true | MUST be fixed by the same three before play starts | Free: score, time survived, or anything else |
+| Everything that happens during play: obstacles, enemies, physics, timing, bonuses, effects | Free: `Math.random()`, the clock and `savedState` are fine | Free |
+| `replay` | `"EXACT"` or `"START"` | `"NONE"` is fine, and the default |
+
+Why: a learning round earns screen time, and a parent must be able to open a disputed round and see what was asked and what counted as right. Nothing depends on an arcade round, so nobody needs to see it again.
+
+An arcade game may ignore `seed` altogether.
+
+**For the seeded part of a learning game:**
 
 ```js
 var random = MDMBridge.random(config.seed);
@@ -263,14 +277,66 @@ function shuffle(list) {
 }
 ```
 
-- MUST NOT use `Math.random()`, the date, the time, the screen size or `savedState` to make the puzzle.
-- Always draw from `random` in the same order. Make the whole puzzle in one go at the start, not while the child plays.
-- `Math.random()` is fine for decoration such as confetti.
+- Make the whole question and its answer in one go in `init`, before play starts. MUST NOT use `Math.random()`, the date, the time, the screen size or `savedState` for it.
+- Always draw from `random` in the same order, and never while the child plays: how often that happens depends on the child and the device. Use `Math.random()` for the action.
 - `list.sort(function () { return random() - 0.5; })` isn't the same in every browser. Use the shuffle above.
 
-### 5.7 Replays
+### 5.7 Choosing `replay`
 
-A replay is the same page, with the same seed, grade, settings and version, plus `replayMode: true` and `replayState`. The game SHOULD draw the same puzzle and mark what the child answered and what was right. It MUST still call `onReady()`. Nothing a replay submits is stored, so letting the parent play on is fine. `replayState` can be `null` or hold only what a skipped round left: check before you use it.
+| Value | Use it when | What a replay shows |
+| --- | --- | --- |
+| `"EXACT"` | Nothing but the child's own answer changes the round: quizzes, puzzles, sums | The same screen the child saw, and the child's answer |
+| `"START"` | The question is seeded, but the play around it is random or depends on skill and timing: most action games that teach | The same question, choices and win condition, and what the child reported. Not the flight, the dodging or the crash |
+| `"NONE"` | Nothing can be rebuilt. For arcade games | Only the texts of the `result`. The game isn't opened |
+
+A replay opens the same page, with the same seed, grade, settings and version, plus `replayMode: true` and `replayState`. The game MUST still call `onReady()`. It SHOULD then
+
+- draw the question as it was, and mark what the child answered and what was right;
+- with `"START"`: show the question and the outcome as a still picture or a short list instead of starting the action.
+
+Nothing a replay submits is stored, so letting the parent play on is fine. `replayState` can be `null` or hold only what a skipped round left: check before you use it.
+
+### 5.8 Example: an action game that teaches
+
+*Ring Pilot*: a ship flies through space and dodges rocks. A sum such as 7 + 5 = ? is on the screen, and the child has to fly through the rings with the right numbers in the right order. It is a learning game with `"replay": "START"`. This is a sketch: `makeQuestion`, `drawQuestion`, `startFlight`, `endFlight` and `showSummary` are yours to write.
+
+```js
+function init(config) {
+  // Seeded: the question, the numbers on the rings and what wins. The same for every replay.
+  var question = makeQuestion(MDMBridge.random(config.seed), config.grade);
+  // for example { text: '7 + 5 = ?', rings: [2, 9, 1, 4], order: [1, 2], answer: '12' }
+  var hits = [];
+
+  if (config.replayMode) {
+    showSummary(question, (config.replayState || {}).hits || []);   // no flying
+    MDMBridge.onReady();
+    return;
+  }
+  drawQuestion(question);
+  MDMBridge.onReady();
+  startFlight({
+    // Free: rocks, speed, sparks and where the ship drifts are random and never repeated.
+    nextRock: function () { return { x: Math.random(), size: 0.5 + Math.random() }; },
+    onRing: function (number) {
+      hits.push(number);
+      if (hits.length < question.order.length) return;
+      var passed = hits.join() === question.order.join();          // the seeded win condition
+      endFlight(function () {
+        MDMBridge.submitAnswer(passed, {
+          prompt: question.text, answer: question.answer, given: hits.join(''), hits: hits
+        });
+      });
+    }
+  });
+}
+```
+
+What makes this one work:
+
+- **The learning decides `passed`, not the flying.** Hitting a rock costs a moment, sends the ship back or slows it down. It isn't a wrong answer. If a flight can end without an answer, submit `passed: false` with a `given` such as `"Crashed before answering"`.
+- **The question can always be solved.** The rings that are needed come round again when the child misses them, whatever the random part does.
+- **`pause()` and `resume()` are required in practice**: stop the loop and the clock, or the ship crashes while the child is away.
+- **The speed doesn't depend on the device.** Move by the time since the last frame, not by a fixed step for each frame, and cap that time at about 50 ms.
 
 ## 6. Permissions
 
@@ -328,7 +394,7 @@ The game runs alone. These don't work, whatever the manifest says:
 
 - Follow `accessibilityPrefs`. `reducedMotion`: no moving, flashing or shaking. `highContrast`: strong contrast and outlines. `colorblindMode`: don't tell things apart by colour alone, which is best always.
 - Say what to do in one short sentence. For `JK` to `G1`, offer to read it aloud with `speak`.
-- Be kind about mistakes: say what was wrong and show the right answer. No lives, no shaming, no time pressure in a learning game.
+- Be kind about mistakes: say what was wrong and show the right answer. No shaming. In a learning game, action may be exciting, but a crash or a slow hand is not a wrong answer, and there is always time to think about the question.
 - No advertising, no purchases, no collecting of data, nothing frightening or unsuitable for the grades.
 - Start sound only after the child's first touch, and give it a setting or `showMute`.
 
@@ -429,7 +495,7 @@ Two files. Packed together they install and run as they are. Copy the structure 
   };
   function el(id) { return document.getElementById(id); }
 
-  // The whole puzzle, from nothing but the seed, the grade and the settings.
+  // The whole puzzle, from nothing but the seed, the grade and the settings: this is a learning game.
   function makePuzzle(config) {
     var random = host.random(config.seed);
     function whole(min, max) { return min + Math.floor(random() * (max - min + 1)); }
@@ -541,7 +607,7 @@ Two files. Packed together they install and run as they are. Copy the structure 
 - [ ] `window.MDM.init` isn't defined, or `MDMBridge.onReady()` is never called;
 - [ ] `submitAnswer` is never called on some way to end the round, or is called twice;
 - [ ] it plays several rounds in one page load, or waits for the host to call `init` again;
-- [ ] the puzzle uses `Math.random()` or the time, so a replay shows another one;
+- [ ] it is a learning game and its question or win condition uses `Math.random()` or the time, so a replay asks something else;
 - [ ] it loads a library, font or picture from the internet;
 - [ ] a file name differs in upper and lower case from how it is referred to;
 - [ ] it stops when a permission is refused;
@@ -551,9 +617,10 @@ Two files. Packed together they install and run as they are. Copy the structure 
 
 - [ ] Every grade in `supportedGrades` gives a puzzle that fits its age, for any seed. No endless loops, no puzzle without or with two right answers.
 - [ ] `prompt`, `answer` and `given` are filled in, in words a parent understands.
-- [ ] With `replayMode` the child's answer is visible.
+- [ ] A learning game: with `replayMode` the same question and the child's answer are visible, and `replay` is `EXACT` or `START`.
+- [ ] An action game: it pauses, runs at the same speed on every device, and can always be won.
 - [ ] It fits a small phone upright and a tablet sideways without scrolling.
 - [ ] The code is ES2018 and there is no `?.` or `??` in it.
 - [ ] `version` is higher than in the last delivery.
 
-**Testing.** **Try** in the web app plays the game with any grade and seed. The same seed must give the same puzzle twice. The permissions window lists notes about anything odd in the package.
+**Testing.** **Try** in the web app plays the game with any grade and seed. In a learning game the same seed must give the same question twice. The permissions window lists notes about anything odd in the package.

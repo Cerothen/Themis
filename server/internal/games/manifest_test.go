@@ -40,8 +40,12 @@ func TestManifestAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Kind != "LEARNING" || m.Orientation != "ANY" || m.Replay != ReplayNone || !m.HostChrome.ShowSkip || m.MinSeconds != 10 || len(m.Permissions)+len(m.Notes) != 0 {
+	if m.Kind != "LEARNING" || m.Orientation != "ANY" || m.Replay != ReplayStart || !m.HostChrome.ShowSkip || m.MinSeconds != 10 || len(m.Permissions)+len(m.Notes) != 0 {
 		t.Errorf("defaults: %+v", m)
+	}
+	m, err = ParseManifest([]byte(`{"specVersion":"3.0","id":"hop","name":"Hop","version":"1","kind":"ARCADE","supportedGrades":["G1"]}`))
+	if err != nil || m.Replay != ReplayNone || len(m.Notes) != 0 {
+		t.Errorf("an arcade game needs no replay: %v %+v", err, m)
 	}
 }
 

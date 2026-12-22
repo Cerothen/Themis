@@ -43,7 +43,7 @@ What a package holds, what a game may do and how it talks to its host is in [gam
 
 - **Learning › Games:** every game. **Try** plays the newest version with any grade and seed; nothing is saved. Name, colour, Free skips and the game's own settings are in its editor.
 - **Learning › Custom games:** the button for the specification saves [game-packages.md](game-packages.md), to hand to an AI assistant. Below are the uploaded packages with their versions. **Permissions** shows what a game asks for and why. A version is deleted only when no round refers to it.
-- **Reports › Learning:** the rounds, with **Replay**.
+- **Reports › Learning:** the rounds, with **Replay**. For a game with `replay: "START"` it says that only the question is the same; one with `"NONE"` isn't opened, and only what it reported is shown.
 
 The viewer is an iframe with `sandbox="allow-scripts"` only and `referrerPolicy="no-referrer"`. It sends `themis-init` on load and shows ready, submit and error events from the game. Camera, microphone and location are delegated to it only when allowed; flashlight, brightness and speech to text answer `NOT_AVAILABLE`.
 
