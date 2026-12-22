@@ -127,7 +127,8 @@ func (p *programs) running(pid uint32) (x core.App, user string, err error) {
 	return x, user, err
 }
 
-// installed lists the programs in the Start menu and the Store apps of every account.
+// installed lists the programs in the Start menu, the Store apps of every account, and the folders of
+// the programs under Installed apps.
 func (p *programs) installed(names func([]string) map[string]string) ([]core.App, error) {
 	seen := map[string]core.App{}
 	add := func(x core.App, l launch, icon string) {
@@ -175,6 +176,19 @@ func (p *programs) installed(names func([]string) map[string]string) ([]core.App
 	}
 	for _, s := range p.packages(names) {
 		add(s.app, launch{File: s.start, Store: true}, s.logo)
+	}
+	// What Windows lists under Installed apps, each with all of its folder: a program is often more
+	// than the one file its Start menu entry opens.
+	for _, u := range uninstallers() {
+		dir := u.folder(p.windir)
+		if u.name == "" || u.hidden || dir == "" {
+			continue
+		}
+		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+			continue
+		}
+		icon, _, _ := strings.Cut(strings.Trim(u.icon, `"`), ",")
+		add(core.App{App: rules.App{Keys: []string{dir + `\*`}, Path: slashes(dir) + "/*"}, Label: u.name, Version: u.version}, launch{}, strings.Trim(icon, `"`))
 	}
 	out := make([]core.App, 0, len(seen))
 	for _, x := range seen {
@@ -417,12 +431,25 @@ func uninstallers() (out []uninstaller) {
 			}
 			s := func(v string) string { t, _, _ := e.GetStringValue(v); return t }
 			msi, _, _ := e.GetIntegerValue("WindowsInstaller")
-			out = append(out, uninstaller{key: n, name: s("DisplayName"), version: s("DisplayVersion"), dir: s("InstallLocation"), icon: s("DisplayIcon"), quiet: s("QuietUninstallString"), plain: s("UninstallString"), msi: msi == 1})
+			part, _, _ := e.GetIntegerValue("SystemComponent")
+			out = append(out, uninstaller{key: n, name: s("DisplayName"), version: s("DisplayVersion"), dir: s("InstallLocation"), icon: s("DisplayIcon"), quiet: s("QuietUninstallString"), plain: s("UninstallString"), msi: msi == 1,
+				hidden: part == 1 || s("ParentKeyName") != "" || strings.Contains(s("ReleaseType"), "Update")})
 			_ = e.Close()
 		}
 	}
 	read(registry.LOCAL_MACHINE, `SOFTWARE\`+list)
 	read(registry.LOCAL_MACHINE, `SOFTWARE\WOW6432Node\`+list)
+	// Programs that one account installed for itself; these can't be removed from the service.
+	users, _ := registry.USERS.ReadSubKeyNames(-1)
+	for _, u := range users {
+		if !strings.HasSuffix(u, "_Classes") {
+			own := len(out)
+			read(registry.USERS, u+`\Software\`+list)
+			for i := range out[own:] {
+				out[own+i].quiet, out[own+i].msi = "", false
+			}
+		}
+	}
 	return out
 }
 

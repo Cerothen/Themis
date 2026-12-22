@@ -210,12 +210,21 @@ func writeChildren(ctx context.Context, tx *sql.Tx, s *shape, v reflect.Value) e
 			}
 			q := "INSERT INTO " + c.table + " (" + strings.Join(cols, ", ") + ") VALUES (" + strings.TrimSuffix(strings.Repeat("?, ", len(cols)), ", ") + ")"
 			if _, err := tx.ExecContext(ctx, q, vals...); err != nil {
-				return fmt.Errorf("%s row %d: %w", c.table, i+1, err)
+				return &RowError{Field: fmt.Sprintf("%s[%d]", c.json, i), Err: err}
 			}
 		}
 	}
 	return nil
 }
+
+// RowError is a list entry the database refused.
+type RowError struct {
+	Field string // JSON path, e.g. items[2]
+	Err   error
+}
+
+func (e *RowError) Error() string { return e.Field + ": " + e.Err.Error() }
+func (e *RowError) Unwrap() error { return e.Err }
 
 // Patch sets a few scalar fields (by JSON name) on rows ids, for bulk edit.
 // Only writable columns of T may be named.

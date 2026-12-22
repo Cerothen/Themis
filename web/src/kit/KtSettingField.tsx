@@ -16,6 +16,8 @@ export function KtSettingField({
   onChange,
   os,
   disabled,
+  always,
+  error,
 }: {
   setting: Setting;
   value: unknown;
@@ -23,11 +25,14 @@ export function KtSettingField({
   /** The operating system of a device policy; child policies have none. */
   os?: string;
   disabled?: boolean;
+  /** A default policy: the value of last resort, so it can't be left out. */
+  always?: boolean;
+  error?: string;
 }) {
   const { t } = useTranslation();
   const reg = useRegistryText();
-  const unset = value === undefined;
-  const shown = unset ? defaultFor(setting, os) : value;
+  const unset = value === undefined && !always;
+  const shown = value === undefined ? defaultFor(setting, os) : value;
   const lock = disabled || unset;
   return (
     <Stack gap={4}>
@@ -44,7 +49,7 @@ export function KtSettingField({
         </div>
         <Group gap="xs" wrap="nowrap">
           {setting.feature && <KtSupportBadge feature={setting.feature} />}
-          <SegmentedControl
+          {!always && <SegmentedControl
             size="xs"
             disabled={disabled}
             value={unset ? 'unset' : 'set'}
@@ -53,7 +58,7 @@ export function KtSettingField({
               { value: 'unset', label: t('settings.unset') },
               { value: 'set', label: t('settings.set') },
             ]}
-          />
+          />}
         </Group>
       </Group>
       {setting.type === 'bool' && <Switch checked={!!shown} disabled={lock} onChange={(e) => onChange(e.currentTarget.checked)} />}
@@ -71,6 +76,7 @@ export function KtSettingField({
       {setting.type === 'enum' && (
         <Select value={String(shown ?? '')} data={(setting.options ?? []).map((o) => ({ value: o.value, label: reg(o.name) }))} disabled={lock} allowDeselect={false} onChange={(v) => v && onChange(v)} />
       )}
+      {error && <Text size="xs" c="red">{error}</Text>}
       {unset && (
         <Text size="xs" c="dimmed">
           {t('settings.unsetHint', { value: valueText(setting, shown, t, reg) })}

@@ -22,7 +22,7 @@ trustedProxies:                 # only these may set X-Forwarded-* and forward-a
   - 10.0.0.0/8
   - 192.168.0.0/16
 
-auth:
+auth:                           # oidc and forwardAuth can be set in the web app instead (Settings › Sign-in)
   builtin:
     enabled: true
   forwardAuth:
@@ -31,6 +31,7 @@ auth:
     emailHeader: Remote-Email
     groupsHeader: Remote-Groups
     nameHeader: Remote-Name
+    trustedProxies: []          # more addresses that may set these headers
   oidc:
     enabled: false
     issuer: https://auth.example.com
@@ -48,7 +49,7 @@ auth:
 
 security:
   allowUntrustedCerts: false    # see auth.md
-  allowPrivateFetch: false      # let the server reach private addresses (local ntfy, lists, OIDC)
+  allowPrivateFetch: false      # let the server reach private addresses (local ntfy, lists)
   loginMaxFailures: 5
 
 log:

@@ -15,13 +15,13 @@ trustedProxies:
 auth:
   builtin:
     enabled: true
-  forwardAuth:
-    enabled: false
-  oidc:
-    enabled: false
-    # issuer: https://auth.example.com
-    # clientId: themis
-    # clientSecretFile: /etc/themis/oidc-secret
+  # Single sign-on (oidc) and forward auth are set up in the web app under
+  # Settings > Sign-in. Set them here instead to lock them there:
+  # oidc:
+  #   enabled: true
+  #   issuer: https://auth.example.com
+  #   clientId: themis
+  #   clientSecretFile: /etc/themis/oidc-secret   # readable by the themis user
 
 log:
   level: info

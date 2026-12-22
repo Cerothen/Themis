@@ -132,7 +132,12 @@ func (h *Hub) Deliver(ctx context.Context, cmd *devices.Command) {
 		return
 	}
 	b, _ := json.Marshal(cmd)
-	if err := c.send(ctx, Message{Type: "command", ID: cmd.ID, Data: b}); err == nil {
+	err := c.send(ctx, Message{Type: "command", ID: cmd.ID, Data: b})
+	if err != nil && h.Waker != nil {
+		// The connection died without a word, as phones do; the command waits for the next one.
+		h.Waker.Wake(cmd.DeviceID)
+	}
+	if err == nil {
 		_ = h.Devices.MarkDelivered(ctx, cmd.ID)
 		if updated, err := h.Devices.Command(ctx, cmd.ID); err == nil {
 			h.Event("command.updated", updated)

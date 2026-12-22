@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/alexedwards/scs/sqlite3store"
@@ -118,10 +119,16 @@ type Service struct {
 	DB       *sql.DB
 	Cfg      config.Config
 	Sessions *scs.SessionManager
-	OIDC     *OIDCProvider // nil when OIDC is off
+	Client   *http.Client // for the identity provider
 	Now      func() time.Time
 	proxies  []netip.Prefix
 	fwdCache sync.Map // forward-auth header tuple -> fwdEntry
+	signIn   atomic.Pointer[signInState]
+
+	oidcMu    sync.Mutex
+	oidc      *OIDCProvider
+	oidcErr   error
+	oidcAgain time.Time
 }
 
 type fwdEntry struct {
@@ -142,20 +149,12 @@ func New(db *sql.DB, cfg config.Config, secureCookies bool) (*Service, error) {
 	sm.Cookie.Secure = secureCookies
 	sm.Cookie.Path = "/"
 	s := &Service{DB: db, Cfg: cfg, Sessions: sm, Now: time.Now}
-	for _, c := range cfg.TrustedProxies {
-		if !strings.Contains(c, "/") {
-			a, err := netip.ParseAddr(c)
-			if err != nil {
-				return nil, fmt.Errorf("trustedProxies: %w", err)
-			}
-			s.proxies = append(s.proxies, netip.PrefixFrom(a, a.BitLen()))
-			continue
-		}
-		p, err := netip.ParsePrefix(c)
-		if err != nil {
-			return nil, fmt.Errorf("trustedProxies: %w", err)
-		}
-		s.proxies = append(s.proxies, p.Masked())
+	var err error
+	if s.proxies, err = ParseProxies(cfg.TrustedProxies); err != nil {
+		return nil, fmt.Errorf("trustedProxies: %w", err)
+	}
+	if err := s.Configure(SignIn{OIDC: cfg.Auth.OIDC, Forward: cfg.Auth.ForwardAuth}); err != nil {
+		return nil, fmt.Errorf("auth.forwardAuth.trustedProxies: %w", err)
 	}
 	return s, nil
 }
@@ -234,8 +233,8 @@ func (s *Service) resolve(r *http.Request) (*Principal, error) {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return s.resolveToken(ctx, strings.TrimSpace(strings.TrimPrefix(h, "Bearer ")))
 	}
-	fa := s.Cfg.Auth.ForwardAuth
-	if fa.Enabled && s.FromTrustedProxy(r) {
+	fa := s.SignInSettings().Forward
+	if fa.Enabled && s.fromForwardProxy(r) {
 		if user := strings.TrimSpace(r.Header.Get(fa.UserHeader)); user != "" {
 			return s.resolveForward(ctx, ExternalIdentity{
 				Provider: "forward", Subject: user, Username: user,

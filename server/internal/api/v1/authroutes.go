@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"time"
@@ -77,9 +78,11 @@ func registerAuth(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
-			c := AuthConfig{Builtin: d.Cfg.Auth.Builtin.Enabled, ForwardAuth: d.Cfg.Auth.ForwardAuth.Enabled, FirstRun: n == 0}
-			if d.Auth.OIDC != nil {
-				c.OIDC, c.OIDCLabel = true, d.Auth.OIDC.ButtonLabel()
+			c := AuthConfig{Builtin: d.Cfg.Auth.Builtin.Enabled, FirstRun: n == 0}
+			in := d.Auth.SignInSettings()
+			c.ForwardAuth, c.OIDC = in.Forward.Enabled, in.OIDC.Enabled
+			if c.OIDC {
+				c.OIDCLabel = in.OIDC.ButtonLabel
 			}
 			return &struct{ Body AuthConfig }{c}, nil
 		})
@@ -148,7 +151,7 @@ func registerAuth(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "logout", Method: http.MethodPost, Path: Prefix + "/auth/logout", Tags: tags, Summary: "Sign out"},
 		func(ctx context.Context, _ *struct{}) (*logoutOut, error) {
 			out := &logoutOut{}
-			u, err := d.Auth.LogoutOIDC(ctx)
+			u, err := d.Auth.LogoutOIDC(requestFrom(ctx))
 			out.Body.Redirect = u
 			return out, err
 		})
@@ -162,9 +165,10 @@ func registerAuth(api huma.API, d *Deps) {
 	}
 	huma.Register(api, huma.Operation{OperationID: "oidc-start", Method: http.MethodGet, Path: Prefix + "/auth/oidc/start", Tags: tags, Summary: "Start single sign-on (browser redirect)"},
 		func(ctx context.Context, in *oidcStartIn) (*redirectOut, error) {
-			u, err := d.Auth.StartOIDC(ctx, in.ReturnTo)
+			u, err := d.Auth.StartOIDC(requestFrom(ctx), in.ReturnTo)
 			if err != nil {
-				return nil, huma.Error404NotFound(err.Error())
+				slog.Warn("single sign-on could not start", "error", err)
+				return &redirectOut{Status: http.StatusFound, Location: "/login?error=setup"}, nil
 			}
 			return &redirectOut{Status: http.StatusFound, Location: u}, nil
 		})
@@ -190,6 +194,7 @@ func registerAuth(api huma.API, d *Deps) {
 			case errors.Is(err, auth.ErrDomain):
 				return fail("domain")
 			case err != nil:
+				slog.Warn("single sign-on failed", "error", err)
 				return fail("sso")
 			}
 			return &redirectOut{Status: http.StatusFound, Location: to}, nil

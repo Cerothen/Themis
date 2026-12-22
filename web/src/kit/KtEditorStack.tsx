@@ -2,7 +2,8 @@ import { Breadcrumbs, Modal, Anchor, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 
-export const MAX_EDITOR_DEPTH = 3;
+/** A child, its policy, the schedule, the earning, its game group and a game: nothing nests deeper by itself. */
+export const MAX_EDITOR_DEPTH = 8;
 
 export interface EditorProps {
   /** null: a new item. */
@@ -49,7 +50,7 @@ const LevelCtx = createContext<LevelApi | null>(null);
 export const useEditor = () => useContext(Ctx);
 export const useEditorLevel = () => useContext(LevelCtx);
 
-/** Provides useEditor().open(kind, id); shows editors in a stack of up to three modals (full-screen below sm). */
+/** Provides useEditor().open(kind, id); shows editors in a stack of modals (full-screen below sm). */
 export function KtEditorStack({ children }: { children: ReactNode }) {
   const [levels, setLevels] = useState<Level[]>([]);
   const full = useMediaQuery('(max-width: 48em)');

@@ -128,12 +128,8 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	if a.Auth, err = auth.New(d, cfg, secure); err != nil {
 		return fail(err)
 	}
-	if cfg.Auth.OIDC.Enabled {
-		client := guard.NewClient(guard.Options{AllowPrivate: cfg.Security.AllowPrivateFetch, Timeout: 15 * time.Second})
-		if a.Auth.OIDC, err = auth.NewOIDC(ctx, cfg.Auth.OIDC, cfg.PublicURL, client); err != nil {
-			return fail(err)
-		}
-	}
+	// Only administrators name the identity provider, and at home it often has a private address.
+	a.Auth.Client = guard.NewClient(guard.Options{AllowPrivate: true, Timeout: 15 * time.Second})
 	a.notify = &notify.Service{DB: d, Spec: spec, Sealer: sealer, Push: a.push, AllowPrivate: cfg.Security.AllowPrivateFetch,
 		Client: guard.NewClient(guard.Options{AllowPrivate: cfg.Security.AllowPrivateFetch, Timeout: 20 * time.Second})}
 	gameStore, err := games.New(d, filepath.Join(cfg.DataDir, "games"))
@@ -142,6 +138,9 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	}
 	a.Deps = &v1.Deps{DB: d, Cfg: cfg, Spec: spec, Matrix: capabilities.Get(), Sealer: sealer, Auth: a.Auth, CA: authority, Hub: h, Devices: devSvc, Notify: a.notify,
 		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir, Signing: signing.New(cfg.DataDir, "Themis", sealer, time.Now)}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, TLSFingerprint: tlsFingerprint, ListsDue: make(chan struct{}, 1), Now: time.Now}
+	if err := a.Deps.LoadSignIn(ctx); err != nil {
+		slog.Warn("sign-in settings could not be used", "error", err)
+	}
 	if err := a.Deps.Agents.Resign(ctx); err != nil {
 		slog.Warn("apps could not be signed", "error", err)
 	}
@@ -187,7 +186,7 @@ func Router(d *v1.Deps) http.Handler {
 	if d.Games != nil {
 		// Signed links: the sandboxed frame that plays a game has no cookies.
 		r.Get(games.ReplayPrefix+"*", func(w http.ResponseWriter, r *http.Request) {
-			d.Games.ServeReplay(w, r, consoleOrigin(d.Cfg.PublicURL, r))
+			d.Games.ServeReplay(w, r, auth.Origin(d.Cfg.PublicURL, r))
 		})
 	}
 	if d.Hub != nil {
@@ -214,18 +213,6 @@ func Router(d *v1.Deps) http.Handler {
 	}
 	r.Handle("/*", webui.Handler())
 	return r
-}
-
-// consoleOrigin is scheme://host of the web console as the browser sees it.
-func consoleOrigin(publicURL string, r *http.Request) string {
-	if u, err := url.Parse(publicURL); err == nil && u.Scheme != "" && u.Host != "" {
-		return u.Scheme + "://" + u.Host
-	}
-	scheme := "http"
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-		scheme = "https"
-	}
-	return scheme + "://" + r.Host
 }
 
 // osFromAgent picks the package for the browser asking; Android is the default.

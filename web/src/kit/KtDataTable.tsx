@@ -27,6 +27,8 @@ export interface KtRowAction<T> {
   color?: string;
   onClick: (row: T) => void;
   hidden?: (row: T) => boolean;
+  /** Shown as a button of its own instead of in the ⋯ menu. */
+  button?: boolean;
 }
 
 export interface KtDataTableProps<T> {
@@ -78,7 +80,8 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
   const selectable = !p.csvName && (p.onBulkDelete || p.onBulkEdit);
   const sel = selected.filter((s) => p.rows.some((r) => p.id(r) === p.id(s)));
   const rowActions = (row: T) => {
-    const acts = (p.actions ?? []).filter((a) => !a.hidden?.(row));
+    const all = (p.actions ?? []).filter((a) => !a.hidden?.(row));
+    const acts = all.filter((a) => !a.button);
     return (
       <Group gap={4} wrap="nowrap" justify="flex-end" onClick={(e) => e.stopPropagation()}>
         {p.onOpen && (
@@ -86,6 +89,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
             {p.openLabel ?? t('common.open')}
           </Button>
         )}
+        {all.filter((a) => a.button).map((a) => <Button key={a.label} size="compact-sm" variant="light" color={a.color} onClick={() => a.onClick(row)}>{a.label}</Button>)}
         {acts.length > 0 && (
           <Menu position="bottom-end" withinPortal>
             <Menu.Target>
@@ -235,7 +239,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
             filtering: !!filters[c.key],
           })),
           ...(p.onOpen || (p.actions?.length ?? 0) > 0
-            ? [{ accessor: '__actions', title: '', width: 150, textAlign: 'right' as const, render: rowActions }]
+            ? [{ accessor: '__actions', title: '', width: 150 + (p.actions ?? []).filter((a) => a.button).length * 90, textAlign: 'right' as const, render: rowActions }]
             : []),
         ]}
       />

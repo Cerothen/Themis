@@ -117,7 +117,11 @@
     "lockedBy": "{{name}} bearbeitet dies bis {{until}}. Sie können es lesen, aber nicht ändern.",
     "lockedTitle": "Jemand anderes bearbeitet dies gerade",
     "reacquire": "Erneut sperren",
-    "takeOver": "Übernehmen"
+    "takeOver": "Übernehmen",
+    "tabError": "enthält Fehler",
+    "tabChanged": "geändert",
+    "row": "Zeile {{n}}",
+    "notSaved": "Noch nicht gespeichert"
   },
   "errors": {
     "bad_login": "Benutzername oder Passwort falsch.",
@@ -133,7 +137,8 @@
     "unknown": "Etwas ist schiefgelaufen.",
     "browser_exists": "Dieser Browser erhält bereits Benachrichtigungen.",
     "browser_gone": "Dieser Browser nimmt keine Benachrichtigungen mehr an. Schalten Sie sie dort wieder ein.",
-    "not_debug_build": "Nur Geräte mit einem Debug-Build führen ein Protokoll."
+    "not_debug_build": "Nur Geräte mit einem Debug-Build führen ein Protokoll.",
+    "set_in_file": "Das ist in der Konfigurationsdatei des Servers festgelegt und lässt sich hier nicht ändern."
   },
   "f": {
     "accessibility": "Barrierefreiheit",
@@ -333,13 +338,26 @@
     "lastRefreshed": "Zuletzt abgerufen {{when}}",
     "notRefreshed": "Noch nicht abgerufen",
     "refreshNow": "Jetzt abrufen",
-    "chooseEarning": "Wählen Sie, welche Fragen und Werte gelten",
     "lockedBy": "Wird bearbeitet von",
     "freeSkips": "Freies Überspringen",
     "freeSkipsHint": "Dieses Spiel zu überspringen verbraucht nichts und geht auch, wenn nichts mehr übrig ist. Praktisch, wenn ein Wort schwer zu verstehen ist.",
     "whoUsesHint": "Kinder, die das Gerät benutzen dürfen. Auf der Startseite der App kann jederzeit zu einem anderen gewechselt werden, auch wenn das Gerät ein Standardkind hat.",
     "packagesHintPc": "Dateinamen von Programmen wie minecraft.exe (Umbenennen hilft nicht), Paketnamen von Store-Apps, ein Ordner mit allem darin (C:\\Games\\*) oder publisher:Name für alles, was eine Firma signiert hat.",
-    "programName": "Programm"
+    "programName": "Programm",
+    "general": "Allgemein",
+    "location": "Standort",
+    "rewards": "Belohnungen",
+    "allowCount": "{{n}} erlaubt",
+    "blockCount": "{{n}} verweigert",
+    "knownApps": "Tippen Sie, um die Software auf Ihren Geräten zu durchsuchen, oder geben Sie etwas anderes selbst ein.",
+    "knownAppsNone": "Noch hat kein Gerät mit diesem System seine Software gemeldet. Sie können Einträge selbst eingeben.",
+    "folderHint": "* Ein installiertes Programm mit seinem ganzen Ordner: Andere Programmdateien darin gehören dazu.",
+    "searchApps": "Name oder Paket",
+    "mixHint": "Gewicht: wie oft ein Spiel im Vergleich zu den anderen drankommt. Stufe: leichter oder schwerer als die Klasse des Kindes.",
+    "weightHint": "Wie oft das im Vergleich zu den anderen drankommt",
+    "levelShiftHint": "Leichter oder schwerer als die Klasse des Kindes",
+    "level": "Stufe",
+    "levelSame": "Gleiche Stufe"
   },
   "links": {
     "createNew": "Neu erstellen ...",
@@ -350,7 +368,10 @@
     "link": "Verknüpfen",
     "nothingToLink": "Alles ist bereits verknüpft",
     "remove": "Entfernen",
-    "up": "Nach oben"
+    "up": "Nach oben",
+    "find": "Suchen",
+    "open": "Öffnen",
+    "new": "Neu"
   },
   "login": {
     "createAdmin": "Administrator anlegen",
@@ -366,7 +387,8 @@
       "no_account": "Hier gibt es kein Konto für Sie. Bitten Sie einen Administrator, eines anzulegen.",
       "disabled": "Dieses Konto ist deaktiviert.",
       "domain": "Konten dieser E-Mail-Domain sind nicht erlaubt.",
-      "sso": "Einmalanmeldung fehlgeschlagen."
+      "sso": "Einmalanmeldung fehlgeschlagen.",
+      "setup": "Die einmalige Anmeldung erreicht den Identitätsanbieter nicht. Administratoren sehen den Grund unter Einstellungen, Anmeldung."
     }
   },
   "nav": {
@@ -481,7 +503,8 @@
     "users": "Benutzer und Gruppen",
     "wifi": "WLAN",
     "location": "Standort",
-    "customGames": "Eigene Spiele"
+    "customGames": "Eigene Spiele",
+    "signIn": "Anmeldung"
   },
   "n": {
     "add": "Ziel hinzufügen",
@@ -725,7 +748,8 @@
       "done": "Fertig",
       "failed": "Fehlgeschlagen",
       "expired": "Abgelaufen"
-    }
+    },
+    "connectHint": "Beim Verbinden wird das Gerät geweckt und listet seine Dateien auf."
   },
   "dev": {
     "webEngine": "Browser-Engine",
@@ -738,7 +762,8 @@
       "apps": "Apps",
       "files": "Dateien",
       "network": "Netzwerk",
-      "logs": "Protokolle"
+      "logs": "Protokolle",
+      "general": "Allgemein"
     },
     "sent": "An das Gerät gesendet",
     "queued": "Wartet, bis sich das Gerät verbindet",
@@ -763,7 +788,6 @@
     "yes": "Ja",
     "no": "Nein",
     "cmd": {
-      "sync": "Jetzt abgleichen",
       "lock": "Bildschirm ausschalten",
       "unlock_screen": "Bildschirm entsperren",
       "ring": "Klingeln lassen",
@@ -838,7 +862,8 @@
       "level_W": "Warnungen und Fehler",
       "level_E": "Nur Fehler",
       "newest": "Zur neuesten Zeile",
-      "hint": "Zeiten sind in UTC. Das Protokoll kann Namen von Websites und Apps enthalten, aber keine PINs oder Passwörter. Das Gerät hört auf zu senden, wenn Sie diesen Tab verlassen."
+      "hint": "Zeiten sind in UTC. Das Protokoll kann Namen von Websites und Apps enthalten, aber keine PINs oder Passwörter. Das Gerät hört auf zu senden, wenn Sie diesen Tab verlassen.",
+      "connectHint": "Beim Verbinden wird das Gerät geweckt und sendet sein Protokoll."
     },
     "users": "Benutzer auf diesem Gerät",
     "usersHint": "Die Benutzerkonten des Systems. Sie gehören zu diesem Gerät und folgen seinen Regeln. Ein mit einem Kind verknüpftes Konto beginnt mit diesem Kind; für jedes andere gilt die Einstellung oben. Das Kind lässt sich jederzeit wechseln; nach der nächsten Bildschirmsperre gilt wieder der Standard.",
@@ -862,7 +887,16 @@
     "adminUser": "Administrator",
     "adminUserHint": "Ein Administrator kann jedes Programm entfernen, auch dieses. Regeln für dieses Konto gelten nur, solange sein Besitzer sie hinnimmt. Für ein Kind ist ein Standardkonto besser.",
     "usersHintPc": "Die Windows-Konten dieses Computers. Ein Konto, das mit einem Kind verknüpft ist, startet mit diesem Kind. Eines ohne Kind benutzt das Standardkind oben oder fragt, wer da ist. Das Kind kann jederzeit gewechselt werden; nach der nächsten Bildschirmsperre gilt wieder der Standard.",
-    "newUserPcHint": "Fügt ein Standardkonto ohne Kennwort hinzu. Ein Kennwort setzen Sie unter Aktionen, während es angemeldet ist."
+    "newUserPcHint": "Fügt ein Standardkonto ohne Kennwort hinzu. Ein Kennwort setzen Sie unter Aktionen, während es angemeldet ist.",
+    "connect": "Verbinden",
+    "wakeNow": "Wecken",
+    "syncNow": "Synchronisieren",
+    "wakeResult": {
+      "online": "Das Gerät ist schon verbunden.",
+      "sent": "Wecksignal gesendet. Das Gerät sollte sich gleich verbinden.",
+      "no_target": "Dieses Gerät hat keinen Push-Dienst und lässt sich nicht wecken. Es meldet sich beim nächsten Abgleich.",
+      "failed": "Das Wecksignal konnte nicht gesendet werden."
+    }
   },
   "kid": {
     "picture": "Bild hochladen",
@@ -903,7 +937,12 @@
     },
     "pinRule": "4 bis 12 Ziffern",
     "patternRule": "Mindestens 4 Punkte der Reihe nach antippen",
-    "setSignIn": "Anmeldung festlegen"
+    "setSignIn": "Anmeldung festlegen",
+    "tab": {
+      "time": "Zeit",
+      "access": "Anmeldung und Anzeige",
+      "data": "Daten"
+    }
   },
   "cg": {
     "needs": "Benötigt",
@@ -1055,5 +1094,78 @@
     "temporary_windows": "Vorübergehende Regeländerungen",
     "activity_log": "Aktivitätsprotokoll",
     "time_ledger": "Zeitbuchungen"
+  },
+  "err": {
+    "name": "Geben Sie einen Namen ein.",
+    "required": "Füllen Sie dieses Feld aus.",
+    "duplicate": "Das steht zweimal in der Liste.",
+    "limit_minutes": "Geben Sie an, wie viele Minuten am Tag erlaubt sind, oder wählen Sie „Erlauben“ oder „Verweigern“.",
+    "window_limit": "Geben Sie an, wie viele Minuten in diesem Zeitfenster erlaubt sind, oder wählen Sie „Kein Zugriff“.",
+    "choose_action": "Wählen Sie, was damit geschehen soll.",
+    "choose_earning": "Wählen Sie, welche Fragen und Sätze gelten, oder legen Sie neue an.",
+    "days": "Wählen Sie mindestens einen Tag.",
+    "date": "Wählen Sie ein Datum.",
+    "end_before_start": "Das Enddatum liegt vor dem Startdatum.",
+    "place": "Suchen Sie eine Adresse oder klicken Sie auf die Karte, um den Ort zu wählen.",
+    "unknown": "Diese Einstellung gibt es nicht mehr. Entfernen Sie sie.",
+    "wrong_os": "Das ist für ein anderes Betriebssystem.",
+    "wrong_kind": "Das lässt sich hier nicht verknüpfen: Es ist für eine andere Art von Eintrag oder ein anderes Betriebssystem.",
+    "range": "Diese Zahl ist zu klein oder zu groß.",
+    "whole_number": "Geben Sie eine ganze Zahl ein.",
+    "number": "Geben Sie eine Zahl ein.",
+    "choose": "Wählen Sie eine der Möglichkeiten.",
+    "https": "Die Adresse muss mit https:// beginnen.",
+    "address": "Verwenden Sie eine IP-Adresse wie 10.0.0.5 oder ein Netz wie 10.0.0.0/24.",
+    "gone": "Etwas hier Verknüpftes wurde inzwischen gelöscht. Entfernen Sie die Verknüpfung und wählen Sie neu.",
+    "not_accepted": "Der Server kann das so nicht speichern. Prüfen Sie den markierten Teil.",
+    "format": "Das hat nicht das erwartete Format.",
+    "too_long": "Verwenden Sie höchstens {{n}} Zeichen.",
+    "too_short": "Verwenden Sie mindestens {{n}} Zeichen.",
+    "at_least": "Mindestens {{n}}.",
+    "at_most": "Höchstens {{n}}.",
+    "multiple": "Nur Schritte von {{n}}."
+  },
+  "sso": {
+    "oidc": "Einmalige Anmeldung (OIDC)",
+    "forward": "Forward-Auth",
+    "oidcOn": "Anmeldung über einen Identitätsanbieter",
+    "oidcHint": "Funktioniert mit jedem OpenID-Connect-Anbieter, etwa VoidAuth, Authentik, Authelia, Keycloak oder Google. Eingebaute Konten bleiben nutzbar.",
+    "locked": "Diese Einstellungen stammen aus der Konfigurationsdatei des Servers und lassen sich nur dort ändern.",
+    "broken": "Funktioniert nicht",
+    "working": "Funktioniert",
+    "redirect": "Weiterleitungsadresse",
+    "redirectHint": "Tragen Sie diese Adresse bei Ihrem Identitätsanbieter für die App ein.",
+    "issuer": "Issuer-Adresse",
+    "issuerHint": "Die Adresse des Anbieters. Sie darf in Ihrem Heimnetz liegen.",
+    "clientId": "Client-ID",
+    "clientSecret": "Client-Secret",
+    "accounts": "Konten",
+    "autoCreateUsers": "Bei der ersten Anmeldung ein Konto anlegen",
+    "autoCreateUsersHint": "Neue Konten dürfen nichts, bis sie in einer Berechtigungsgruppe sind.",
+    "linkByEmail": "Mit dem Konto mit derselben E-Mail verknüpfen",
+    "linkByEmailHint": "Nur wenn der Anbieter die Adresse als bestätigt meldet. Tragen Sie zuerst Ihre eigene E-Mail unter Ihrem Namen ein.",
+    "domains": "Erlaubte E-Mail-Domains",
+    "domainsHint": "Leer lassen, um alle zu erlauben. Nach jeder Domain die Eingabetaste drücken.",
+    "endSessionLogout": "Auch beim Anbieter abmelden",
+    "endSessionLogoutHint": "Die Abmeldung hier beendet auch die Sitzung beim Identitätsanbieter.",
+    "buttonLabel": "Text auf der Anmeldeschaltfläche",
+    "claims": "Scopes und Claims",
+    "claimsHint": "Die üblichen Namen sind eingetragen. Ändern Sie sie nur, wenn Ihr Anbieter andere verwendet.",
+    "scopes": "Scopes",
+    "groupsClaim": "Gruppen-Claim",
+    "usernameClaim": "Benutzernamen-Claim",
+    "emailClaim": "E-Mail-Claim",
+    "test": "Testen",
+    "testOk": "Der Identitätsanbieter antwortet. Speichern Sie und melden Sie sich einmal an, um den Rest zu prüfen.",
+    "forwardOn": "Der Anmeldung des Reverse-Proxys vertrauen",
+    "forwardHint": "Der Proxy meldet die Personen an und übergibt den Namen in Headern. Konten entstehen beim ersten Besuch, ohne Berechtigungen.",
+    "proxies": "Adressen des Proxys",
+    "proxiesHint": "Nur Anfragen von diesen Adressen dürfen eine Person nennen. Nach jeder die Eingabetaste drücken.",
+    "serverProxies": "Aus der Konfigurationsdatei ebenfalls vertraut: {{list}}",
+    "proxyWarning": "Wer den Server von diesen Adressen erreicht, kann sich als jede Person anmelden. Tragen Sie nur den Proxy ein, nie das ganze Netz.",
+    "userHeader": "Header für den Benutzernamen",
+    "nameHeader": "Header für den Namen",
+    "emailHeader": "Header für die E-Mail",
+    "groupsHeader": "Header für die Gruppen"
   }
 }

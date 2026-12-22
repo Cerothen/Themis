@@ -14,12 +14,13 @@ import { GamesTab } from '../pages/GamePlay';
 import { Dashboard } from '../pages/Dashboard';
 import { PolicyImport } from '../pages/PolicyImport';
 import { ReconnectCard } from '../pages/ReconnectCard';
+import { SignInSettings } from '../pages/SignIn';
 import { ServerSettings } from '../pages/ServerSettings';
 import { UsersTab } from '../pages/UsersTab';
 import type { TreeGroup, TreeTab } from './types';
 
 const tab = (id: string, labelKey: string, perm?: string, render?: TreeTab['render']): TreeTab => ({ id, labelKey, perm, render });
-const osTab = (os: string) => tab(os, tk(`os.${os}`), undefined, () => <E.device.Tab query={{ os }} extra={<Stack gap="xs">{os === 'android' && <div><AddDevice /></div>}<ReconnectCard os={os} /></Stack>} />);
+const osTab = (os: string) => tab(os, tk(`os.${os}`), undefined, () => <E.device.Tab query={{ os }} extra={<Stack gap="xs">{(os === 'android' || os === 'windows') && <div><AddDevice os={os} /></div>}<ReconnectCard os={os} /></Stack>} />);
 
 /** Sidebar > Page > Tab. */
 export const appTree: TreeGroup[] = [
@@ -54,7 +55,7 @@ export const appTree: TreeGroup[] = [
         perm: 'policies.view',
         tabs: [tab('child', tk('tabs.childPolicies'), undefined, () => <E.policy.Tab query={{ kind: 'child' }} extra={<PolicyImport />} />),
           tab('device', tk('tabs.devicePolicies'), undefined, () => <E.policy.Tab query={{ kind: 'device' }} filter={(r) => !r.isDefault} extra={<PolicyImport />} />),
-          tab('defaults', tk('tabs.defaults'), undefined, () => <E.policy.Tab query={{ kind: 'device' }} filter={(r) => !!r.isDefault} />),],
+          tab('defaults', tk('tabs.defaults'), undefined, () => <E.policy.Tab query={{ kind: 'device' }} filter={(r) => !!r.isDefault} fixed />),],
       },
       {
         id: 'groups',
@@ -99,6 +100,7 @@ export const appTree: TreeGroup[] = [
         tabs: [
           tab('server', tk('tabs.server'), 'settings.server', ServerSettings),
           tab('users', tk('tabs.users'), 'users.manage', UsersTab),
+          tab('sign-in', tk('tabs.signIn'), 'admin', SignInSettings),
           tab('notifications', tk('tabs.notifications'), undefined, NotificationSettings),
           tab('agents', tk('tabs.agents'), 'agents.manage', Agents),
           tab('audit', tk('tabs.audit'), 'audit.view', AuditLog),

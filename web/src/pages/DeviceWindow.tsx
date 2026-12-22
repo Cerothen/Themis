@@ -1,7 +1,7 @@
 import { Alert, Badge, Button, Group, Image, Loader, PasswordInput, Select, SimpleGrid, Stack, Switch, Table, Text, Textarea, TextInput, UnstyledButton } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
@@ -37,6 +37,57 @@ function useAnswer(id: string, command: string | null) {
     queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/commands/{command}', { params: { path: { id, command: command! } } })),
     refetchInterval: (q) => (ended(q.state.data?.status) ? false : 1500),
   });
+}
+
+/** A device stops ringing by itself after this long. */
+const RING_MS = 5 * 60_000;
+
+/** The buttons a parent wants at hand whatever tab is open: wake, sync, and ring or stop ringing. */
+export function DeviceFooter({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const can = useCan();
+  const qc = useQueryClient();
+  const command = can('devices.command');
+  const send = useSend(id);
+  const recent = useQuery({ queryKey: ['device-commands', id], enabled: command, queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/commands', { params: { path: { id } } })), refetchInterval: 15_000 });
+  const wake = useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/devices/{id}/wake', { params: { path: { id } } })),
+    onSuccess: (r) => notifications.show({ message: r.result === 'failed' ? `${t('dev.wakeResult.failed')} ${r.error ?? ''}` : t(`dev.wakeResult.${r.result}`), color: r.result === 'failed' ? 'red' : r.result === 'no_target' ? 'yellow' : 'green' }),
+    onError: failed,
+  });
+  if (!command) return null;
+  // Ringing is known from the last ring or stop, also one sent from another browser.
+  const last = (recent.data ?? []).filter((c) => c.kind === 'ring' || c.kind === 'stop_ring').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const since = last?.ackedAt ?? last?.createdAt;
+  const ringing = last?.kind === 'ring' && last.status !== 'failed' && last.status !== 'cancelled' && (!last.ackedAt || Date.now() - Date.parse(since!) < RING_MS);
+  const ring = () => send.mutate({ kind: ringing ? 'stop_ring' : 'ring' }, { onSuccess: () => void qc.invalidateQueries({ queryKey: ['device-commands', id] }) });
+  return (
+    <Group gap="xs">
+      <Button variant="light" size="compact-md" loading={wake.isPending} onClick={() => wake.mutate()}>{t('dev.wakeNow')}</Button>
+      <Button variant="light" size="compact-md" onClick={() => send.mutate({ kind: 'sync' })}>{t('dev.syncNow')}</Button>
+      <Button variant={ringing ? 'filled' : 'light'} color={ringing ? 'red' : undefined} size="compact-md" onClick={ring}>{t(ringing ? 'dev.cmd.stop_ring' : 'dev.cmd.ring')}</Button>
+    </Group>
+  );
+}
+
+/** Nothing is asked of a device until the parent says so. */
+export function ConnectFirst({ hint, children }: { hint: string; children: () => ReactNode }) {
+  const { t } = useTranslation();
+  const [on, setOn] = useState(false);
+  if (on) {
+    return (
+      <Stack gap="xs">
+        <Group justify="flex-end"><Button size="compact-sm" variant="subtle" color="red" onClick={() => setOn(false)}>{t('dev.disconnect')}</Button></Group>
+        {children()}
+      </Stack>
+    );
+  }
+  return (
+    <Stack align="center" py="xl">
+      <Text size="sm" c="dimmed" ta="center">{hint}</Text>
+      <Button onClick={() => setOn(true)}>{t('dev.connect')}</Button>
+    </Stack>
+  );
 }
 
 /** What the device last reported; nothing while it is still being added. */
@@ -145,7 +196,7 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
       failed(e);
     }
   };
-  const quick = ['sync', 'lock', 'unlock_screen', 'ring', 'stop_ring', 'locate', 'update_app'] as const;
+  const quick = ['lock', 'unlock_screen', 'locate', 'update_app'] as const;
   return (
     <Stack>
       {can('devices.command') && (

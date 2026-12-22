@@ -86,3 +86,25 @@ func TestOwner(t *testing.T) {
 		t.Error("a program with questions is removed anyway")
 	}
 }
+
+func TestUninstallerFolder(t *testing.T) {
+	for _, c := range []struct{ dir, icon, want string }{
+		{`C:\Games\Blocks\`, "", `C:\Games\Blocks`},
+		{`"C:\Program Files\Paint Shop"`, `C:\other\x.exe,0`, `C:\Program Files\Paint Shop`},
+		{"", `"C:\Program Files (x86)\Launcher\launcher.exe",0`, `C:\Program Files (x86)\Launcher`},
+		{"C:/Users/Kim/AppData/Local/Programs/Chat/", "", `C:\Users\Kim\AppData\Local\Programs\Chat`},
+		{"", `C:\Windows\Installer\{1}\icon.exe`, ""},
+		{"", `C:\Some\picture.ico`, ""},
+		{`C:\`, "", ""},
+		{`C:\Program Files`, "", ""},
+		{`C:\Program Files (x86)\Common Files`, "", ""},
+		{`C:\Users\Kim`, "", ""},
+		{`C:\Users\Kim\AppData\Local`, "", ""},
+		{"", "", ""},
+	} {
+		u := uninstaller{dir: c.dir, icon: c.icon}
+		if got := u.folder("c:/windows"); got != c.want {
+			t.Errorf("%q %q: got %q, want %q", c.dir, c.icon, got, c.want)
+		}
+	}
+}

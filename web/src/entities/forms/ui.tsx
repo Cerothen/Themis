@@ -1,26 +1,30 @@
 import { ActionIcon, Button, Group, NumberInput, Paper, Select, Stack, Switch, TextInput, type SelectProps } from '@mantine/core';
-import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KtOrderedLinks, type LinkItem } from '../../kit/KtOrderedLinks';
 import { useEditor } from '../../kit/KtEditorStack';
-import type { FormProps } from '../define';
+import { useCan } from '../../api/hooks';
+import { useProblem } from '../../kit/KtFormState';
+import { entityDefs, type FormProps } from '../define';
 import type { Option } from '../rest';
 
 export type Row = Record<string, unknown>;
 
 /** Text, number and switch bindings for a draft field. */
-export function useBind({ d, set, ro }: FormProps) {
+export function useBind({ d, set, ro }: FormProps, prefix = '') {
+  const problem = useProblem();
+  const error = (k: string) => problem(prefix + k);
   return {
     text: (k: string, label: string, extra?: { placeholder?: string }) => (
-      <TextInput label={label} value={String(d[k] ?? '')} onChange={(e) => set(k, e.currentTarget.value)} disabled={ro} {...extra} />
+      <TextInput label={label} value={String(d[k] ?? '')} onChange={(e) => set(k, e.currentTarget.value)} disabled={ro} error={error(k)} {...extra} />
     ),
     num: (k: string, label: string, { optional, ...o }: { min?: number; max?: number; step?: number; suffix?: string; optional?: boolean } = {}) => (
-      <NumberInput label={label} value={optional && d[k] == null ? '' : Number(d[k] ?? 0)} onChange={(v) => set(k, typeof v === 'number' ? v : optional ? undefined : 0)} disabled={ro} allowDecimal={false} {...o} />
+      <NumberInput label={label} value={optional && d[k] == null ? '' : Number(d[k] ?? 0)} onChange={(v) => set(k, typeof v === 'number' ? v : optional ? undefined : 0)} disabled={ro} error={error(k)} allowDecimal={false} {...o} />
     ),
-    bool: (k: string, label: string, description?: string) => <Switch label={label} description={description} checked={!!d[k]} onChange={(e) => set(k, e.currentTarget.checked)} disabled={ro} />,
+    bool: (k: string, label: string, description?: string) => <Switch label={label} description={description} checked={!!d[k]} onChange={(e) => set(k, e.currentTarget.checked)} disabled={ro} error={error(k)} />,
     pick: (k: string, label: string, data: SelectProps['data'], o: { clearable?: boolean } = {}) => (
-      <Select label={label} data={data} value={(d[k] as string | null | undefined) ?? (o.clearable ? null : '')} onChange={(v) => set(k, v ?? (o.clearable ? undefined : ''))} disabled={ro} allowDeselect={!!o.clearable} clearable={o.clearable} searchable />
+      <Select label={label} data={data} value={(d[k] as string | null | undefined) ?? (o.clearable ? null : '')} onChange={(v) => set(k, v ?? (o.clearable ? undefined : ''))} disabled={ro} error={error(k)} allowDeselect={!!o.clearable} clearable={o.clearable} searchable />
     ),
   };
 }
@@ -63,22 +67,60 @@ export function RowList({ rows, onChange, render, blank, addLabel, ro, ordered }
 }
 
 /**
- * Ordered links to other entities, stored as rows with one id field.
- * `key` is the id field of a row (e.g. gameId); `kindOf` names the editor to open for "Create new".
+ * Links to other entities, stored as rows with one id field, in order unless `sorted`.
+ * `field` is the id field of a row (e.g. gameId). `kind` names the editor that opens a linked item
+ * and makes a new one; for mixed lists `kindOf` splits a value into its kind and id, and `made`
+ * turns a new item's id into a value.
  */
-export function LinkRows({ rows, onChange, field, options, kind, actions, ro }: { rows: Row[]; onChange: (r: Row[]) => void; field: string; options: Option[]; kind?: string; actions?: { value: string; label: string }[]; ro: boolean }) {
+export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, actions, ro, sorted, extra, at }: {
+  rows: Row[]; onChange: (r: Row[]) => void; field: string; options: Option[]; kind?: string; kindOf?: (v: string) => [string, string]; made?: (id: string) => string;
+  actions?: { value: string; label: string }[]; ro: boolean; sorted?: boolean; extra?: (r: Row, set: (k: string, v: unknown) => void) => ReactNode;
+  /** A row's path in the form, for its error text. */
+  at?: (r: Row, i: number) => string;
+}) {
   const ed = useEditor();
+  const can = useCan();
+  const problem = useProblem();
   const byId = new Map(options.map((o) => [o.value, o]));
-  const items: LinkItem[] = rows.map((r) => ({ key: String(r[field]), label: byId.get(String(r[field]))?.label ?? '…', color: byId.get(String(r[field]))?.color, action: r.action as string | undefined, limitMinutes: r.limitMinutes as number | undefined }));
+  const wrong = (r: Row, i: number) => {
+    const path = at?.(r, i);
+    return path ? problem(path) ?? problem(`${path}.${field}`) ?? problem(`${path}.action`) ?? problem(`${path}.limitMinutes`) : undefined;
+  };
+  const items: LinkItem[] = rows.map((r, i) => {
+    const o = byId.get(String(r[field]));
+    return { key: String(r[field]), label: o?.label ?? '…', color: o?.color, hint: o?.hint, error: wrong(r, i), action: r.action as string | undefined, limitMinutes: r.limitMinutes as number | undefined };
+  });
+  const open = kindOf ? (key: string) => ed.open(...kindOf(key)) : kind ? (key: string) => ed.open(kind, key) : undefined;
+  const def = kind ? entityDefs.get(kind) : undefined;
   return (
     <KtOrderedLinks
       items={items}
       disabled={ro}
       options={options}
       actions={actions}
-      onOpen={kind ? (key) => ed.open(kind, key) : undefined}
-      onCreateNew={kind ? () => ed.open(kind, null, (id) => onChange([...rows, { [field]: id, action: actions?.[0]?.value }])) : undefined}
+      sorted={sorted}
+      extra={extra && ((key) => {
+        const row = rows.find((r) => String(r[field]) === key);
+        return row && extra(row, (k, v) => onChange(rows.map((r) => (r === row ? { ...r, [k]: v } : r))));
+      })}
+      onOpen={open}
+      onCreateNew={kind && def && !def.noCreate && can(def.editPerm) ? () => ed.open(kind, null, (id) => onChange([...rows, { [field]: made ? made(id) : id, action: actions?.[0]?.value }])) : undefined}
       onChange={(next) => onChange(next.map((n) => ({ ...(rows.find((r) => String(r[field]) === n.key) ?? {}), [field]: n.key, ...(actions ? { action: n.action ?? actions[0].value } : {}), ...(n.limitMinutes !== undefined ? { limitMinutes: n.limitMinutes } : {}) })))}
     />
+  );
+}
+
+/** A pick list of one kind of item, with buttons to open the chosen one and to make a new one. */
+export function PickLink({ label, value, onChange, options, kind, ro, ...rest }: { label?: string; value?: string; onChange: (id: string | undefined) => void; options: Option[]; kind: string; ro: boolean } & Pick<SelectProps, 'description' | 'error' | 'placeholder' | 'clearable' | 'aria-label'>) {
+  const { t } = useTranslation();
+  const ed = useEditor();
+  const can = useCan();
+  const def = entityDefs.get(kind);
+  return (
+    <Group gap="xs" align="flex-end" wrap="nowrap">
+      <Select label={label} searchable data={options.map((o) => ({ value: o.value, label: o.hint ? `${o.label} (${o.hint})` : o.label }))} value={value ?? null} onChange={(v) => onChange(v ?? undefined)} disabled={ro} style={{ flex: 1 }} {...rest} inputWrapperOrder={['label', 'description', 'input', 'error']} />
+      {value && <ActionIcon variant="default" size="lg" aria-label={t('links.open')} title={t('links.open')} onClick={() => ed.open(kind, value)}><IconPencil size={16} /></ActionIcon>}
+      {!ro && def && can(def.editPerm) && <Button variant="light" leftSection={<IconPlus size={14} />} onClick={() => ed.open(kind, null, (id) => onChange(id))}>{t('links.new')}</Button>}
+    </Group>
   );
 }

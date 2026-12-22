@@ -41,6 +41,26 @@ type Config struct {
 	Storage        Storage   `koanf:"storage"`
 	Transfers      Transfers `koanf:"transfers"`
 	Maps           Maps      `koanf:"maps"`
+	// Locked says which sign-in settings came from the file, environment or flags;
+	// the web app shows those but can't change them.
+	Locked Locked `koanf:"-"`
+}
+
+// Locked marks settings the web app may not change.
+type Locked struct{ OIDC, ForwardAuth bool }
+
+// mark notes that key was set outside the database. "enabled: false" alone, as
+// in the sample file, leaves the choice to the web app.
+func (l *Locked) mark(key string, v any) {
+	if strings.HasSuffix(key, ".enabled") && strings.EqualFold(strings.TrimSpace(fmt.Sprint(v)), "false") {
+		return
+	}
+	switch {
+	case strings.HasPrefix(key, "auth.oidc."):
+		l.OIDC = true
+	case strings.HasPrefix(key, "auth.forwardAuth."):
+		l.ForwardAuth = true
+	}
 }
 
 // Storage limits the space collected files may take.
@@ -135,6 +155,8 @@ type ForwardAuth struct {
 	EmailHeader  string `koanf:"emailHeader"`
 	GroupsHeader string `koanf:"groupsHeader"`
 	NameHeader   string `koanf:"nameHeader"`
+	// TrustedProxies may set these headers, besides the server's own trustedProxies.
+	TrustedProxies []string `koanf:"trustedProxies"`
 }
 
 type OIDC struct {
@@ -157,6 +179,8 @@ type OIDC struct {
 	AllowedEmailDomains []string `koanf:"allowedEmailDomains"`
 	// EndSessionLogout signs the user out of the identity provider too.
 	EndSessionLogout bool `koanf:"endSessionLogout"`
+	// SecretProblem says why ClientSecretFile could not be read.
+	SecretProblem string `koanf:"-"`
 }
 
 type Log struct {
@@ -283,8 +307,16 @@ func Load(fs *pflag.FlagSet) (Config, string, error) {
 			}
 		}
 	}
+	var locked Locked
 	if path != "" {
-		if err := k.Load(file.Provider(path), yaml.Parser()); err != nil {
+		own := koanf.New(".")
+		if err := own.Load(file.Provider(path), yaml.Parser()); err != nil {
+			return Config{}, "", fmt.Errorf("read config %s: %w", path, err)
+		}
+		for key, v := range own.All() {
+			locked.mark(key, v)
+		}
+		if err := k.Merge(own); err != nil {
 			return Config{}, "", fmt.Errorf("read config %s: %w", path, err)
 		}
 	}
@@ -295,11 +327,12 @@ func Load(fs *pflag.FlagSet) (Config, string, error) {
 	}
 	listKeys := map[string]bool{}
 	for _, key := range Keys() {
-		if strings.HasPrefix(key, "auth.roles.") || key == "trustedProxies" || key == "auth.oidc.scopes" {
+		if strings.HasSuffix(key, "trustedProxies") || key == "auth.oidc.scopes" || key == "auth.oidc.allowedEmailDomains" {
 			listKeys[key] = true
 		}
 	}
 	set := func(key, raw string) error {
+		locked.mark(key, raw)
 		if listKeys[key] {
 			parts := []string{}
 			for _, p := range strings.Split(raw, ",") {
@@ -343,6 +376,7 @@ func Load(fs *pflag.FlagSet) (Config, string, error) {
 	if err := k.UnmarshalWithConf("", &c, koanf.UnmarshalConf{Tag: "koanf", FlatPaths: false}); err != nil {
 		return Config{}, "", fmt.Errorf("parse config: %w", err)
 	}
+	c.Locked = locked
 	if err := c.finish(); err != nil {
 		return Config{}, "", err
 	}
@@ -370,7 +404,8 @@ func (c *Config) finish() error {
 	if c.Auth.OIDC.ClientSecretFile != "" && c.Auth.OIDC.ClientSecret == "" {
 		b, err := os.ReadFile(c.Auth.OIDC.ClientSecretFile)
 		if err != nil {
-			return fmt.Errorf("read auth.oidc.clientSecretFile: %w", err)
+			// Not fatal: devices and built-in accounts must go on working. The sign-in settings show it.
+			c.Auth.OIDC.SecretProblem = "clientSecretFile can't be read: " + err.Error()
 		}
 		c.Auth.OIDC.ClientSecret = strings.TrimSpace(string(b))
 	}

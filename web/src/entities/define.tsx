@@ -1,4 +1,4 @@
-import { ColorInput, Group, Modal, Stack, Textarea, TextInput, Text, Button } from '@mantine/core';
+import { ColorInput, Group, Modal, SimpleGrid, Stack, Textarea, TextInput, Text, Button } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconLock, IconPlus } from '@tabler/icons-react';
@@ -10,10 +10,12 @@ import { KtColorDot } from '../kit/KtColorBadge';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable, type KtColumn, type KtRowAction } from '../kit/KtDataTable';
 import { KtEditorShell } from '../kit/KtEditorShell';
+import { KtFormState, KtFormTabs, useProblem, type FormTab } from '../kit/KtFormState';
 import { registerEditor, useEditor, type EditorProps } from '../kit/KtEditorStack';
 import { PALETTE } from '../lib/color';
 import { useFormat } from '../lib/format';
 import { errorText } from '../api/errors';
+import { mark, problemsOf, problemText, stillWrong, type Marked, type Problem } from '../lib/problems';
 import { API, rest, useList, type Ent } from './rest';
 
 export type Draft = Record<string, unknown>;
@@ -49,7 +51,19 @@ export interface EntityDef {
   editPerm: string;
   columns: (t: (k: string) => string) => KtColumn<Ent>[];
   blank: () => Draft;
-  Form: ComponentType<FormProps>;
+  /** A short form on one page, with the name first. */
+  Form?: ComponentType<FormProps>;
+  /** A longer form: the tabs after "General", called as a hook. */
+  useTabs?: (p: FormProps) => FormTab[];
+  /** More fields on the "General" tab, and their names. */
+  General?: ComponentType<FormProps>;
+  generalFields?: string[];
+  /** What is wrong before anything is sent. */
+  check?: (d: Draft) => Problem[];
+  /** Lists whose order has no meaning, sorted by a field when the item is opened. */
+  sorted?: Record<string, string>;
+  /** Buttons on the left of the footer. */
+  Footer?: ComponentType<{ id: string; d: Draft }>;
   related?: Related[];
   /** Fields the server sets; left out of PUT/POST bodies. */
   serverKeys?: string[];
@@ -57,24 +71,52 @@ export interface EntityDef {
   noDelete?: boolean;
   /** Filters passed to the list call. */
   query?: Record<string, string>;
-  /** Title of the editor for an existing item. */
-  noMeta?: boolean;
-  /** Whether the item can be saved; a name is always needed. */
-  valid?: (d: Draft) => boolean;
   /** More actions in the row menu. */
   rowActions?: (t: (k: string) => string) => KtRowAction<Ent>[];
+  /** Items that can't be deleted. */
+  keep?: (r: Ent) => boolean;
 }
 
 const META_RO = ['id', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'usedBy'];
 
-/** Name, colour and note: every editor starts with them. */
-function MetaFields({ d, set, ro }: FormProps) {
+function NameField({ d, set, ro }: FormProps) {
   const { t } = useTranslation();
+  const problem = useProblem();
+  return <TextInput label={t('f.name')} value={String(d.name ?? '')} onChange={(e) => set('name', e.currentTarget.value)} disabled={ro} error={problem('name')} maxLength={120} required data-autofocus />;
+}
+
+function ColorField({ d, set, ro }: FormProps) {
+  const { t } = useTranslation();
+  const problem = useProblem();
+  return <ColorInput label={t('f.color')} value={String(d.color ?? '')} onChange={(v) => set('color', v)} swatches={PALETTE} disabled={ro} error={problem('color')} format="hex" withPicker={false} placeholder={t('f.noColor')} />;
+}
+
+function NoteField({ d, set, ro }: FormProps) {
+  const { t } = useTranslation();
+  const problem = useProblem();
+  return <Textarea label={t('f.note')} value={String(d.note ?? '')} onChange={(e) => set('note', e.currentTarget.value)} disabled={ro} error={problem('note')} autosize minRows={1} maxRows={5} />;
+}
+
+const GENERAL = ['name', 'color', 'note'];
+
+/** Name, colour and note on a tab of their own, then the entity's tabs. */
+function TabbedForm({ def, p }: { def: EntityDef; p: FormProps }) {
+  const { t } = useTranslation();
+  const tabs: FormTab[] = [
+    { id: 'general', label: t('f.general'), fields: [...GENERAL, ...(def.generalFields ?? [])], content: () => <Stack gap="sm"><NameField {...p} />{def.General && <def.General {...p} />}<ColorField {...p} /><NoteField {...p} /><Details d={p.d} /></Stack> },
+    ...def.useTabs!(p),
+  ];
+  // A new item needs a name first; a saved one is opened for what is in it.
+  return <KtFormTabs tabs={tabs} start={p.id ? tabs[1]?.id ?? 'general' : 'general'} />;
+}
+
+function PlainForm({ def, p }: { def: EntityDef; p: FormProps }) {
   return (
-    <Stack gap="sm" mb="md">
-      <TextInput label={t('f.name')} value={String(d.name ?? '')} onChange={(e) => set('name', e.currentTarget.value)} disabled={ro} required data-autofocus />
-      <ColorInput label={t('f.color')} value={String(d.color ?? '')} onChange={(v) => set('color', v)} swatches={PALETTE} disabled={ro} format="hex" withPicker={false} placeholder={t('f.noColor')} />
-      <Textarea label={t('f.note')} value={String(d.note ?? '')} onChange={(e) => set('note', e.currentTarget.value)} disabled={ro} autosize minRows={1} maxRows={5} />
+    <Stack>
+      <SimpleGrid cols={{ base: 1, sm: 2 }}><NameField {...p} /><ColorField {...p} /></SimpleGrid>
+      {def.Form && <def.Form {...p} />}
+      <NoteField {...p} />
+      <Details d={p.d} />
     </Stack>
   );
 }
@@ -89,6 +131,13 @@ function Details({ d }: { d: Draft }) {
       {t('f.details', { created: fmt.dateTime(d.createdAt as string), updated: fmt.dateTime(d.updatedAt as string) })}
     </Text>
   );
+}
+
+/** A refused save of the linked data, with its fields named as in the form. */
+class Refused extends Error {
+  constructor(public list: Problem[]) {
+    super('refused');
+  }
 }
 
 /** Every entity by its server kind, for names and search. */
@@ -110,15 +159,19 @@ export function defineEntity(def: EntityDef) {
       queryFn: async () => {
         const item = await rest<Draft>('GET', `${API}${def.path}/${id}`);
         for (const r of def.related ?? []) item[r.key] = r.fromServer(await rest<Record<string, unknown>>('GET', `${API}${r.url(id!)}`));
+        for (const [k, by] of Object.entries(def.sorted ?? {})) item[k] = [...((item[k] as Draft[] | null) ?? [])].sort((a, b) => String(a[by] ?? '').localeCompare(String(b[by] ?? ''), undefined, { numeric: true, sensitivity: 'base' }));
         return item;
       },
     });
     const [d, setD] = useState<Draft | null>(null);
     const initial = useRef('');
+    const [start, setStart] = useState<Draft>({});
+    const [marked, setMarked] = useState<{ list: Marked[]; refused: number }>({ list: [], refused: 0 });
     useEffect(() => {
       const start = id ? loaded.data : { ...def.blank(), ...Object.fromEntries((def.related ?? []).map((r) => [r.key, r.empty])) };
       if (start && !d) {
         setD(start);
+        setStart(start);
         initial.current = JSON.stringify(start);
       }
     }, [loaded.data, id, d]);
@@ -138,7 +191,12 @@ export function defineEntity(def: EntityDef) {
         if ((def.related ?? []).length) {
           // A new item has no editor lock yet; take one just for the linked data.
           if (!id) await rest('POST', `${API}/locks`, { kind: def.kind, id: sid });
-          for (const r of def.related ?? []) await rest('PUT', `${API}${r.url(sid)}`, r.toServer(draft[r.key]));
+          for (const r of def.related ?? []) {
+            await rest('PUT', `${API}${r.url(sid)}`, r.toServer(draft[r.key])).catch((e: unknown) => {
+              const list = problemsOf(e, r.key);
+              throw list.length ? new Refused(list) : e;
+            });
+          }
           if (!id) await rest('DELETE', `${API}/locks/${def.kind}/${sid}`);
         }
         return sid;
@@ -151,25 +209,40 @@ export function defineEntity(def: EntityDef) {
         initial.current = JSON.stringify(d);
         onClose();
       },
-      onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
+      onError: (e, draft) => {
+        const list = e instanceof Refused ? e.list : problemsOf(e);
+        if (list.length) refuse(draft, list);
+        else notifications.show({ message: errorText(e), color: 'red' });
+      },
     });
+    /** Marks the fields and says in words what is missing; nothing is sent or lost. */
+    const refuse = (draft: Draft, list: Problem[]) => {
+      setMarked((m) => ({ list: mark(draft, list), refused: m.refused + 1 }));
+      const lines = [...new Set(list.map((p) => {
+        const row = /\[(\d+)\]/.exec(p.path);
+        return row ? `${t('editor.row', { n: Number(row[1]) + 1 })}: ${problemText(p.code)}` : problemText(p.code);
+      }))];
+      notifications.show({ title: t('editor.notSaved'), message: <>{lines.slice(0, 5).map((l) => <div key={l}>{l}</div>)}</>, color: 'red', autoClose: 10_000 });
+    };
+    const trySave = () => {
+      if (!d) return;
+      const list = [...(String(d.name ?? '').trim() ? [] : [{ path: 'name', code: 'name' }]), ...(def.check?.(d) ?? [])];
+      if (list.length) refuse(d, list);
+      else save.mutate(d);
+    };
 
     const set = (k: string, v: unknown) => setD((x) => (x ? { ...x, [k]: v } : x));
     const title = d?.name ? String(d.name) : id ? '…' : t('f.newItem', { what: t(def.one) });
+    const problems = useMemo(() => (d ? stillWrong(d, marked.list) : []), [d, marked]);
     return (
-      <KtEditorShell kind={def.kind} id={id} title={title} dirty={dirty} saving={save.isPending} onSave={() => d && save.mutate(d)} onClose={onClose} canSave={!!d && !!String(d.name ?? '').trim() && (def.valid?.(d) ?? true) && can(def.editPerm)}>
+      <KtEditorShell kind={def.kind} id={id} title={title} dirty={dirty} saving={save.isPending} onSave={trySave} onClose={onClose} canSave={!!d && can(def.editPerm)}
+        extraFooter={id && d && def.Footer && <def.Footer id={id} d={d} />}>
         {(lockRO) => {
           const ro = lockRO || !can(def.editPerm);
           if (loaded.error) return <Text c="red">{errorText(loaded.error)}</Text>;
           if (!d) return null;
           const p: FormProps = { d, set, ro, id };
-          return (
-            <>
-              {!def.noMeta && <MetaFields {...p} />}
-              <def.Form {...p} />
-              <Details d={d} />
-            </>
-          );
+          return <KtFormState value={{ d, start, problems, refused: marked.refused }}>{def.useTabs ? <TabbedForm def={def} p={p} /> : <PlainForm def={def} p={p} />}</KtFormState>;
         }}
       </KtEditorShell>
     );
@@ -177,7 +250,7 @@ export function defineEntity(def: EntityDef) {
   registerEditor(def.kind, Editor);
 
   /** The list tab for this entity. */
-  function Tab({ query, extra, filter, actions = [] }: { query?: Record<string, string>; extra?: ReactNode; filter?: (r: Ent) => boolean; actions?: KtRowAction<Ent>[] }) {
+  function Tab({ query, extra, filter, actions = [], fixed }: { query?: Record<string, string>; extra?: ReactNode; filter?: (r: Ent) => boolean; actions?: KtRowAction<Ent>[]; /** Always the same items: none added, deleted or changed in bulk. */ fixed?: boolean }) {
     const { t } = useTranslation();
     const can = useCan();
     const confirm = useConfirm();
@@ -240,7 +313,7 @@ export function defineEntity(def: EntityDef) {
       <Stack>
         <Group justify="space-between">
           <div>{extra}</div>
-          {!def.noCreate && canEdit && (
+          {!def.noCreate && !fixed && canEdit && (
             <Button leftSection={<IconPlus size={16} />} onClick={() => ed.open(def.kind, null)}>
               {t('f.new', { what: t(def.one) })}
             </Button>
@@ -253,9 +326,9 @@ export function defineEntity(def: EntityDef) {
           columns={cols}
           onOpen={(r) => ed.open(def.kind, r.id)}
           openLabel={canEdit ? t('common.edit') : t('common.open')}
-          actions={[...actions, ...(def.rowActions?.(t) ?? []), ...(def.noDelete || !canEdit ? [] : [{ label: t('common.delete'), color: 'red', onClick: (r: Ent) => void remove([r]) }])]}
-          onBulkEdit={canEdit ? (rows) => setBulkColor({ ids: rows.map((r) => r.id), color: '' }) : undefined}
-          onBulkDelete={canEdit && !def.noDelete ? (rows) => void remove(rows) : undefined}
+          actions={[...actions, ...(def.rowActions?.(t) ?? []), ...(def.noDelete || fixed || !canEdit ? [] : [{ label: t('common.delete'), color: 'red', hidden: def.keep, onClick: (r: Ent) => void remove([r]) }])]}
+          onBulkEdit={canEdit && !fixed ? (rows) => setBulkColor({ ids: rows.map((r) => r.id), color: '' }) : undefined}
+          onBulkDelete={canEdit && !fixed && !def.noDelete ? (rows) => void remove(rows) : undefined}
         />
         <Modal opened={!!bulkColor} onClose={() => setBulkColor(null)} title={t('f.bulkColor')}>
           <Stack>

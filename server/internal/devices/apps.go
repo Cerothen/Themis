@@ -66,11 +66,12 @@ func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, er
 	return out, rows.Err()
 }
 
-// Catalog lists every app seen on any device.
-func (s *Service) Catalog(ctx context.Context) ([]CatalogApp, error) {
+// Catalog lists every app seen on any device, or only on devices of one operating system.
+func (s *Service) Catalog(ctx context.Context, os string) ([]CatalogApp, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT a.package_name, a.label, a.is_system, count(d.device_id)
 		FROM app a LEFT JOIN device_app d ON d.package_name = a.package_name
-		GROUP BY a.package_name ORDER BY lower(a.label), a.package_name`)
+		WHERE ? = '' OR d.device_id IN (SELECT id FROM device WHERE os = ?)
+		GROUP BY a.package_name ORDER BY lower(a.label), a.package_name`, os, os)
 	if err != nil {
 		return nil, err
 	}

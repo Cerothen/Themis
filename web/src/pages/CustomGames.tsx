@@ -105,7 +105,7 @@ export function CustomGames() {
             render: (v) => newest(v) && (game(v.gameId)?.undecided ?? []).length > 0 ? <Badge color="yellow">{t('cg.perm.waiting')}</Badge> : <Text size="sm">{t('cg.perm.count', { on: granted(game(v.gameId), v).length, all: new Set(asks(v).map((a) => a.name)).size })}</Text> },
           { key: 'uploadedAt', title: t('f.when'), card: 'kv', value: (v) => v.uploadedAt, render: (v) => fmt.dateTime(v.uploadedAt) },
         ]}
-        actions={[{ label: t('cg.settings'), hidden: (v) => !entity(v.gameId), onClick: (v) => ed.open('game', entity(v.gameId)!.id) }, { label: t('cg.perm.title'), hidden: (v) => !newest(v), onClick: setDeciding }, { label: t('cg.try'), onClick: setTrying }, { label: t('common.delete'), color: 'red', onClick: (v) => void remove(v) }]}
+        actions={[{ label: t('cg.try'), button: true, onClick: setTrying }, { label: t('cg.settings'), button: true, hidden: (v) => !entity(v.gameId), onClick: (v) => ed.open('game', entity(v.gameId)!.id) }, { label: t('cg.perm.title'), hidden: (v) => !newest(v), onClick: setDeciding }, { label: t('common.delete'), color: 'red', onClick: (v) => void remove(v) }]}
       />
       <Modal opened={!!deciding && !!game(deciding.gameId)} onClose={() => setDeciding(null)} title={deciding ? t('cg.perm.of', { name: deciding.manifest.name }) : ''}>
         {deciding && game(deciding.gameId) && <Permissions key={deciding.gameId + deciding.version} game={game(deciding.gameId)!} version={deciding} onClose={() => setDeciding(null)} />}

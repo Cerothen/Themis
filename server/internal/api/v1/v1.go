@@ -77,6 +77,7 @@ func Register(api huma.API, d *Deps) {
 	registerEntities(api, d)
 	registerLogs(api, d)
 	registerAuth(api, d)
+	registerSignIn(api, d)
 	registerLinks(api, d)
 	registerSystem(api, d)
 	registerDevices(api, d)
@@ -219,12 +220,13 @@ func registerEntities(api huma.API, d *Deps) {
 			if c.AvatarKind == "" {
 				c.AvatarKind = "symbol"
 			}
-			for _, a := range c.Arcade {
+			var pr problems
+			for i, a := range c.Arcade {
 				if (a.GameID == nil) == (a.GameGroupID == nil) {
-					return unprocessable("each free-time entry names a game or a game group")
+					pr.add("required", "arcade[%d]", i)
 				}
 			}
-			return nil
+			return pr.err()
 		}})
 	crud.Register(api, env, crud.Def[Device]{Kind: "device", Path: Prefix + "/devices", Tag: "Devices", Plural: "devices", View: "devices.view",
 		Filters: map[string]string{"os": "os"}, NoCreate: true, NoDelete: true, Scope: deviceScope,
@@ -238,7 +240,9 @@ func registerEntities(api huma.API, d *Deps) {
 			if old != nil {
 				g.OS = old.OS
 			}
-			return nil
+			var pr problems
+			checkNames(len(g.Packages), func(i int) *string { return &g.Packages[i].PackageName }, "packages[%d].packageName", &pr)
+			return pr.err()
 		}})
 	crud.Register(api, env, crud.Def[HardwareGroup]{Kind: "hardware-group", Path: Prefix + "/hardware-groups", Tag: "Policy groups", Plural: "hardware-groups",
 		View: "policies.view", Filters: map[string]string{"os": "os"},
@@ -263,17 +267,23 @@ func registerEntities(api huma.API, d *Deps) {
 		}})
 	crud.Register(api, env, crud.Def[Schedule]{Kind: "schedule", Path: Prefix + "/schedules", Tag: "Policy groups", Plural: "schedules", View: "policies.view",
 		Prepare: func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, s *Schedule) error {
-			for i, w := range s.Windows {
-				if w.EarningAllowed && w.EarningID == nil {
-					return unprocessable("window %d: choose an Earning to earn time with questions", i+1)
-				}
-				if !w.EarningAllowed {
-					s.Windows[i].EarningID = nil
-				}
-			}
-			return nil
+			var pr problems
+			checkWindows(s.Windows, &pr)
+			return pr.err()
 		}})
-	crud.Register(api, env, crud.Def[Holiday]{Kind: "holiday", Path: Prefix + "/holidays", Tag: "Policy groups", Plural: "holidays", View: "policies.view"})
+	crud.Register(api, env, crud.Def[Holiday]{Kind: "holiday", Path: Prefix + "/holidays", Tag: "Policy groups", Plural: "holidays", View: "policies.view",
+		Prepare: func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, h *Holiday) error {
+			var pr problems
+			if h.EndDate < h.StartDate {
+				pr.add("end_before_start", "endDate")
+			}
+			if h.Behavior != "as_day" {
+				h.Weekday = 0
+			} else if h.Weekday == 0 {
+				pr.add("required", "weekday")
+			}
+			return pr.err()
+		}})
 	crud.Register(api, env, crud.Def[DomainGroup]{Kind: "domain-group", Path: Prefix + "/domain-groups", Tag: "Policy groups", Plural: "domain-groups",
 		View: "policies.view", Prepare: func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, g *DomainGroup) error {
 			seen := map[string]bool{}
@@ -287,7 +297,7 @@ func registerEntities(api huma.API, d *Deps) {
 				out = append(out, DomainEntry{Domain: dom})
 			}
 			if g.SourceURL != "" && !strings.HasPrefix(g.SourceURL, "https://") {
-				return unprocessable("the source list must be an https:// address")
+				return fieldError("sourceUrl", "https")
 			}
 			if g.SourceFormat == "" {
 				g.SourceFormat = "plain"
@@ -303,7 +313,12 @@ func registerEntities(api huma.API, d *Deps) {
 			g.Domains = out
 			return nil
 		}})
-	crud.Register(api, env, crud.Def[PhoneGroup]{Kind: "phone-group", Path: Prefix + "/phone-groups", Tag: "Policy groups", Plural: "phone-groups", View: "policies.view"})
+	crud.Register(api, env, crud.Def[PhoneGroup]{Kind: "phone-group", Path: Prefix + "/phone-groups", Tag: "Policy groups", Plural: "phone-groups", View: "policies.view",
+		Prepare: func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, g *PhoneGroup) error {
+			var pr problems
+			checkNames(len(g.Numbers), func(i int) *string { return &g.Numbers[i].Number }, "numbers[%d].number", &pr)
+			return pr.err()
+		}})
 	crud.Register(api, env, crud.Def[Place]{Kind: "place", Path: Prefix + "/places", Tag: "Policy groups", Plural: "places", View: "policies.view"})
 	crud.Register(api, env, crud.Def[Game]{Kind: "game", Path: Prefix + "/games", Tag: "Learning", Plural: "games", View: "policies.view", NoCreate: true, NoDelete: true,
 		Prepare: func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, g *Game) error {
@@ -327,15 +342,16 @@ func registerEntities(api huma.API, d *Deps) {
 	crud.Register(api, env, crud.Def[GameGroup]{Kind: "game-group", Path: Prefix + "/game-groups", Tag: "Learning", Plural: "game-groups", View: "policies.view"})
 	crud.Register(api, env, crud.Def[Earning]{Kind: "earning", Path: Prefix + "/earnings", Tag: "Learning", Plural: "earnings", View: "policies.view",
 		Prepare: func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, e *Earning) error {
-			for _, it := range e.Items {
+			var pr problems
+			for i, it := range e.Items {
 				if (it.GameID == nil) == (it.GameGroupID == nil) {
-					return unprocessable("each earning item names a game or a game group")
+					pr.add("required", "items[%d]", i)
 				}
 			}
 			if e.TimeMultiplierPct == 0 {
 				e.TimeMultiplierPct = 100
 			}
-			return nil
+			return pr.err()
 		}})
 	crud.Register(api, env, crud.Def[Chore]{Kind: "chore", Path: Prefix + "/chores", Tag: "Children", Plural: "chores", View: "children.view",
 		Scope: func(p *auth.Principal) (string, []any) {
@@ -395,7 +411,7 @@ func (d *Deps) preparePolicy(ctx context.Context, tx *sql.Tx, p *auth.Principal,
 		pol.OS = nil
 	case "device":
 		if pol.OS == nil {
-			return unprocessable("device policies need an os")
+			return fieldError("os", "required")
 		}
 	default:
 		return unprocessable("kind must be child or device")
@@ -403,19 +419,31 @@ func (d *Deps) preparePolicy(ctx context.Context, tx *sql.Tx, p *auth.Principal,
 	if pol.Settings == nil {
 		pol.Settings = map[string]any{}
 	}
+	if old != nil && old.IsDefault {
+		// The end of the line: a value left out here would be nowhere, so it goes back to its first one.
+		for _, x := range d.Spec.Settings {
+			if _, ok := pol.Settings[x.Key]; !ok {
+				if v, ok := x.DefaultFor(*pol.OS); ok {
+					pol.Settings[x.Key] = v
+				}
+			}
+		}
+	}
+	var pr problems
 	for k, v := range pol.Settings {
 		s, ok := findSetting(d.Spec, k)
 		if !ok {
-			return unprocessable("unknown setting %q", k)
+			pr.add("unknown", "settings.%s", k)
+			continue
 		}
 		if pol.OS != nil && !slices.Contains(s.OS, *pol.OS) {
-			return unprocessable("setting %q does not apply to %s", k, *pol.OS)
-		}
-		if err := checkSettingValue(s, v); err != nil {
-			return unprocessable("setting %q: %v", k, err)
+			pr.add("wrong_os", "settings.%s", k)
+		} else if code := checkSettingValue(s, v); code != "" {
+			pr.add(code, "settings.%s", k)
 		}
 	}
-	for _, it := range pol.Items {
+	checkItems(pol.Items, &pr)
+	for i, it := range pol.Items {
 		if pol.OS == nil {
 			continue
 		}
@@ -430,10 +458,10 @@ func (d *Deps) preparePolicy(ctx context.Context, tx *sql.Tx, p *auth.Principal,
 		}
 		var os string
 		if err := tx.QueryRowContext(ctx, `SELECT os FROM `+table+` WHERE id = ?`, id).Scan(&os); err == nil && os != *pol.OS {
-			return unprocessable("a %s policy cannot link a %s group", *pol.OS, os)
+			pr.add("wrong_os", "items[%d]", i)
 		}
 	}
-	return nil
+	return pr.err()
 }
 
 func findSetting(spec policyspec.Spec, key string) (policyspec.Setting, bool) {
@@ -445,27 +473,28 @@ func findSetting(spec policyspec.Spec, key string) (policyspec.Setting, bool) {
 	return policyspec.Setting{}, false
 }
 
-func checkSettingValue(s policyspec.Setting, v any) error {
+// checkSettingValue returns the problem's code, or "".
+func checkSettingValue(s policyspec.Setting, v any) string {
 	switch s.Type {
 	case "bool":
 		if _, ok := v.(bool); !ok {
-			return errors.New("must be true or false")
+			return "choose"
 		}
 	case "int":
 		f, ok := v.(float64)
 		if !ok || f != float64(int(f)) {
-			return errors.New("must be a whole number")
+			return "whole_number"
 		}
 		if (s.Min != nil && int(f) < *s.Min) || (s.Max != nil && int(f) > *s.Max) {
-			return errors.New("out of range")
+			return "range"
 		}
 	case "enum":
 		str, _ := v.(string)
 		if !slices.ContainsFunc(s.Options, func(o policyspec.Option) bool { return o.Value == str }) {
-			return errors.New("not one of the options")
+			return "choose"
 		}
 	}
-	return nil
+	return ""
 }
 
 // prepareWifi seals new passwords and keeps unchanged ones.
@@ -489,6 +518,11 @@ func (d *Deps) prepareWifi(ctx context.Context, tx *sql.Tx, p *auth.Principal, o
 		for _, n := range sealed {
 			prev[n.SSID] = n.Sealed
 		}
+	}
+	var pr problems
+	checkNames(len(g.Networks), func(i int) *string { return &g.Networks[i].SSID }, "networks[%d].ssid", &pr)
+	if err := pr.err(); err != nil {
+		return err
 	}
 	for i := range g.Networks {
 		n := &g.Networks[i]

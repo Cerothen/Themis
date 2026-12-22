@@ -47,10 +47,12 @@ export interface Option {
   value: string;
   label: string;
   color?: string;
+  /** Shown beside the name, such as the operating system. */
+  hint?: string;
 }
 
 /** Items of one entity as pick-list options. */
-export function useOptions(path: string, filter?: (e: Ent) => boolean, query?: Record<string, string>): Option[] {
+export function useOptions(path: string, filter?: (e: Ent) => boolean, query?: Record<string, string>, hint?: (e: Ent) => string): Option[] {
   const q = useList<Ent>(path, query);
-  return (q.data ?? []).filter(filter ?? (() => true)).map((e) => ({ value: e.id, label: e.name, color: e.color }));
+  return (q.data ?? []).filter(filter ?? (() => true)).map((e) => ({ value: e.id, label: e.name, color: e.color, hint: hint?.(e) }));
 }

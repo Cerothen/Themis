@@ -117,7 +117,11 @@
     "lockedBy": "{{name}} is editing this until {{until}}. You can read it but not change it.",
     "lockedTitle": "Someone else is editing",
     "reacquire": "Lock again",
-    "takeOver": "Take over"
+    "takeOver": "Take over",
+    "tabError": "has errors",
+    "tabChanged": "changed",
+    "row": "Row {{n}}",
+    "notSaved": "Not saved yet"
   },
   "errors": {
     "bad_login": "Wrong username or password.",
@@ -133,7 +137,8 @@
     "unknown": "Something went wrong.",
     "browser_exists": "This browser already gets notifications.",
     "browser_gone": "This browser no longer accepts notifications. Turn them on there again.",
-    "not_debug_build": "Only devices with a debug build keep a log."
+    "not_debug_build": "Only devices with a debug build keep a log.",
+    "set_in_file": "This is set in the server’s configuration file and can’t be changed here."
   },
   "f": {
     "accessibility": "Accessibility",
@@ -333,13 +338,26 @@
     "lastRefreshed": "Last fetched {{when}}",
     "notRefreshed": "Not fetched yet",
     "refreshNow": "Fetch now",
-    "chooseEarning": "Choose which questions and rates apply",
     "lockedBy": "Being edited by",
     "freeSkips": "Free skips",
     "freeSkipsHint": "Skipping this game never uses up a skip and works with none left. Handy when a word can be hard to make out.",
     "whoUsesHint": "Children who may use the device. Anyone can switch to another of them on the device’s home page, also when it has a default child.",
     "packagesHintPc": "File names of programs such as minecraft.exe (renaming the file doesn’t help), package names of Store apps, a folder with everything in it (C:\\Games\\*), or publisher:Name for everything signed by one company.",
-    "programName": "Program"
+    "programName": "Program",
+    "general": "General",
+    "location": "Location",
+    "rewards": "Rewards",
+    "allowCount": "{{n}} allow",
+    "blockCount": "{{n}} deny",
+    "knownApps": "Type to search the software found on your devices, or enter anything else yourself.",
+    "knownAppsNone": "No device with this system has reported its software yet. You can type entries yourself.",
+    "folderHint": "* An installed program with its whole folder: other program files in it are included.",
+    "searchApps": "Name or package",
+    "mixHint": "Weight: how often a game comes up compared with the others. Level: easier or harder than the child’s grade.",
+    "weightHint": "How often this comes up compared with the others",
+    "levelShiftHint": "Easier or harder than the child’s grade",
+    "level": "Level",
+    "levelSame": "Same level"
   },
   "links": {
     "createNew": "Create new...",
@@ -350,7 +368,10 @@
     "link": "Link",
     "nothingToLink": "Everything is already linked",
     "remove": "Remove",
-    "up": "Move up"
+    "up": "Move up",
+    "find": "Find",
+    "open": "Open",
+    "new": "New"
   },
   "login": {
     "createAdmin": "Create administrator",
@@ -366,7 +387,8 @@
       "no_account": "There is no account here for you. Ask an administrator to add one.",
       "disabled": "This account is turned off.",
       "domain": "Accounts from this email domain are not allowed.",
-      "sso": "Single sign-on failed."
+      "sso": "Single sign-on failed.",
+      "setup": "Single sign-on can’t reach the identity provider. An administrator can see why in Settings, Sign-in."
     }
   },
   "nav": {
@@ -481,7 +503,8 @@
     "users": "Users and groups",
     "wifi": "Wi-Fi",
     "location": "Location",
-    "customGames": "Custom games"
+    "customGames": "Custom games",
+    "signIn": "Sign-in"
   },
   "n": {
     "add": "Add target",
@@ -725,7 +748,8 @@
       "done": "Done",
       "failed": "Failed",
       "expired": "Expired"
-    }
+    },
+    "connectHint": "Connecting wakes the device and lists its files."
   },
   "dev": {
     "webEngine": "Browser engine",
@@ -738,7 +762,8 @@
       "apps": "Apps",
       "files": "Files",
       "network": "Network",
-      "logs": "Logs"
+      "logs": "Logs",
+      "general": "General"
     },
     "sent": "Sent to the device",
     "queued": "Waiting until the device connects",
@@ -763,7 +788,6 @@
     "yes": "Yes",
     "no": "No",
     "cmd": {
-      "sync": "Sync now",
       "lock": "Turn the screen off",
       "unlock_screen": "Unlock the screen",
       "ring": "Ring",
@@ -838,7 +862,8 @@
       "level_W": "Warnings and errors",
       "level_E": "Errors only",
       "newest": "Jump to the newest line",
-      "hint": "Times are in UTC. The log can hold web and app names, but no PINs or passwords. The device stops sending when you leave this tab."
+      "hint": "Times are in UTC. The log can hold web and app names, but no PINs or passwords. The device stops sending when you leave this tab.",
+      "connectHint": "Connecting wakes the device and has it send its log."
     },
     "users": "Users on this device",
     "usersHint": "The system’s own user accounts. They are part of this device and follow its rules. An account linked to a child starts with that child; any other uses what is set above. The child can be switched at any time and is back to the default after the next screen lock.",
@@ -862,7 +887,16 @@
     "adminUser": "Administrator",
     "adminUserHint": "An administrator can remove any program, this one too. Rules for this account only hold as long as its owner accepts them. A child is better off with a standard account.",
     "usersHintPc": "The Windows accounts of this computer. An account linked to a child starts with that child. One without a child uses the default child above, or asks who is using it. The child can be switched at any time and is back to the default after the next screen lock.",
-    "newUserPcHint": "Adds a standard account without a password. Set one under Actions while it is signed in."
+    "newUserPcHint": "Adds a standard account without a password. Set one under Actions while it is signed in.",
+    "connect": "Connect",
+    "wakeNow": "Wake",
+    "syncNow": "Sync",
+    "wakeResult": {
+      "online": "The device is already connected.",
+      "sent": "Wake-up sent. The device should connect in a moment.",
+      "no_target": "This device has no push service, so it can’t be woken. It answers at its next check-in.",
+      "failed": "The wake-up could not be sent."
+    }
   },
   "kid": {
     "picture": "Upload a picture",
@@ -903,7 +937,12 @@
     },
     "pinRule": "4 to 12 digits",
     "patternRule": "Tap at least 4 dots in order",
-    "setSignIn": "Set sign-in"
+    "setSignIn": "Set sign-in",
+    "tab": {
+      "time": "Time",
+      "access": "Sign-in and display",
+      "data": "Data"
+    }
   },
   "cg": {
     "needs": "Needs",
@@ -1055,5 +1094,78 @@
     "temporary_windows": "Temporary rule changes",
     "activity_log": "Activity log",
     "time_ledger": "Time records"
+  },
+  "err": {
+    "name": "Give it a name.",
+    "required": "Fill this in.",
+    "duplicate": "This is in the list twice.",
+    "limit_minutes": "Enter how many minutes a day are allowed, or choose Allow or Deny.",
+    "window_limit": "Enter how many minutes are allowed in this window, or choose No access.",
+    "choose_action": "Choose what happens with this one.",
+    "choose_earning": "Choose which questions and rates apply, or create new ones.",
+    "days": "Choose at least one day.",
+    "date": "Choose a date.",
+    "end_before_start": "The end date is before the start date.",
+    "place": "Search for an address or click the map to choose the place.",
+    "unknown": "This setting doesn’t exist any more. Remove it.",
+    "wrong_os": "This is for a different operating system.",
+    "wrong_kind": "This can’t be linked here: it is for another kind of item or operating system.",
+    "range": "This number is too small or too large.",
+    "whole_number": "Enter a whole number.",
+    "number": "Enter a number.",
+    "choose": "Choose one of the options.",
+    "https": "The address must start with https://.",
+    "address": "Use an IP address such as 10.0.0.5 or a network such as 10.0.0.0/24.",
+    "gone": "Something linked here was deleted in the meantime. Remove the link and choose again.",
+    "not_accepted": "The server can’t save this as it is. Check the marked part.",
+    "format": "This isn’t in the expected format.",
+    "too_long": "Use at most {{n}} characters.",
+    "too_short": "Use at least {{n}} characters.",
+    "at_least": "Use {{n}} or more.",
+    "at_most": "Use {{n}} or less.",
+    "multiple": "Use steps of {{n}}."
+  },
+  "sso": {
+    "oidc": "Single sign-on (OIDC)",
+    "forward": "Forward auth",
+    "oidcOn": "Sign in through an identity provider",
+    "oidcHint": "Works with any OpenID Connect provider, such as VoidAuth, Authentik, Authelia, Keycloak or Google. Built-in accounts keep working.",
+    "locked": "These settings come from the server’s configuration file, so they can only be changed there.",
+    "broken": "Not working",
+    "working": "Working",
+    "redirect": "Redirect address",
+    "redirectHint": "Register this address for the app at your identity provider.",
+    "issuer": "Issuer address",
+    "issuerHint": "The address of the provider. It may be on your home network.",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "accounts": "Accounts",
+    "autoCreateUsers": "Create an account at the first sign-in",
+    "autoCreateUsersHint": "New accounts can’t do anything until they are in a permission group.",
+    "linkByEmail": "Link to the account with the same email",
+    "linkByEmailHint": "Only when the provider says the address is verified. Set your own email under your name first.",
+    "domains": "Allowed email domains",
+    "domainsHint": "Leave empty to allow every domain. Press Enter after each one.",
+    "endSessionLogout": "Sign out of the provider, too",
+    "endSessionLogoutHint": "Signing out here ends the session at the identity provider.",
+    "buttonLabel": "Text on the sign-in button",
+    "claims": "Scopes and claims",
+    "claimsHint": "The usual names are filled in. Change them only when your provider uses others.",
+    "scopes": "Scopes",
+    "groupsClaim": "Groups claim",
+    "usernameClaim": "Username claim",
+    "emailClaim": "Email claim",
+    "test": "Test",
+    "testOk": "The identity provider answers. Save, then sign in once to try the rest.",
+    "forwardOn": "Trust the sign-in of the reverse proxy",
+    "forwardHint": "The proxy signs people in and passes their name in headers. Accounts are created at the first visit, with no permissions.",
+    "proxies": "Addresses of the proxy",
+    "proxiesHint": "Only requests from these addresses may name a user. Press Enter after each one.",
+    "serverProxies": "Also trusted, from the configuration file: {{list}}",
+    "proxyWarning": "Anyone who can reach the server from these addresses can sign in as anybody. List the proxy only, never your whole network.",
+    "userHeader": "Username header",
+    "nameHeader": "Name header",
+    "emailHeader": "Email header",
+    "groupsHeader": "Groups header"
   }
 }

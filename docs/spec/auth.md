@@ -6,7 +6,11 @@
 | --- | --- | --- |
 | Built-in | Username and password (argon2id) | The first visit creates the first administrator. Wrong tries lock the account or address after `security.loginMaxFailures` |
 | OIDC | Authorization code with PKCE, discovery from `issuer` | Standard claims only. `autoCreateUsers`, `linkByEmail` (verified addresses), `allowedEmailDomains`, `endSessionLogout` |
-| Forward auth | `Remote-User` style headers from the reverse proxy | Trusted only from `trustedProxies` |
+| Forward auth | `Remote-User` style headers from the reverse proxy | Trusted only from `trustedProxies` and the proxies named in its own settings |
+
+**Where it is set.** Administrators set up OIDC and forward auth under Settings › Sign-in (`/api/v1/settings/sign-in`); it takes effect at once. When the YAML file, the environment or a flag sets anything under `auth.oidc` or `auth.forwardAuth` (other than `enabled: false` alone), that block is locked: the page shows it and the API refuses changes. The client secret is stored sealed and never sent back.
+
+**An identity provider can't stop the server.** It is looked up when first needed, not at the start. A provider that is down, a wrong issuer or an unreadable `clientSecretFile` shows on the settings page and in the log, and the sign-in page says that it didn't work. A missing or extra slash in the issuer is put right, scopes that the provider doesn't list are left out, and claims missing from the ID token are read from the userinfo endpoint. Without `publicUrl` the return address is the one the browser used.
 
 Sessions are kept on the server (cookie `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS). Personal settings list them and can sign the others out.
 
@@ -46,4 +50,4 @@ A random 6-digit PIN per device, sealed on the server so people with `devices.pi
 
 ## Outbound requests
 
-Everything the server fetches or posts to an address someone typed (OIDC, domain lists, notification services) goes through `internal/guard`: http(s) only, size limits, and no private or loopback addresses unless `security.allowPrivateFetch`.
+Everything the server fetches or posts to an address someone typed (domain lists, notification services) goes through `internal/guard`: http(s) only, size limits, and no private or loopback addresses unless `security.allowPrivateFetch`. The identity provider may have a private address: only administrators can name it, and at home it usually does.

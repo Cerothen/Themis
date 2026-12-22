@@ -24,6 +24,8 @@ test('log of a debug build: live, filtered, copied whole', async ({ app, page, c
   await page.goto('/devices');
   await page.locator('tbody tr').first().getByRole('button', { name: /Open|Edit/ }).first().click();
   await app.dialog().getByRole('tab', { name: 'Logs' }).click();
+  expect(asked).toBe(0);
+  await app.dialog().getByRole('button', { name: 'Connect' }).click();
   const log = page.getByRole('log');
   await expect(log.getByText('line 499')).toBeVisible();
   expect(asked).toBeGreaterThan(0);

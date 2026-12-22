@@ -127,12 +127,14 @@ func registerMedia(api huma.API, d *Deps) {
 			return &struct{ Body []devices.InstalledApp }{l}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "list-apps", Method: http.MethodGet, Path: Prefix + "/apps", Tags: tags, Summary: "Every app seen on any device, for pickers"},
-		func(ctx context.Context, _ *struct{}) (*struct{ Body []devices.CatalogApp }, error) {
+		func(ctx context.Context, in *struct {
+			OS string `query:"os" enum:"android,ios,windows,macos" doc:"Only apps on devices with this operating system"`
+		}) (*struct{ Body []devices.CatalogApp }, error) {
 			p := auth.FromContext(ctx)
 			if p == nil || (!p.Can("policies.view") && !p.Can("devices.view")) {
 				return nil, crud.Err(auth.ErrForbidden)
 			}
-			l, err := d.Devices.Catalog(ctx)
+			l, err := d.Devices.Catalog(ctx, in.OS)
 			return &struct{ Body []devices.CatalogApp }{l}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "get-app-icon", Method: http.MethodGet, Path: Prefix + "/apps/{id}/icon", Tags: tags, Summary: "An app's icon", Responses: imageResponse("image/png")},

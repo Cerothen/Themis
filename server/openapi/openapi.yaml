@@ -2410,6 +2410,46 @@ components:
         - name
         - password
       type: object
+    ForwardAuthSettings:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ForwardAuthSettings.json
+          format: uri
+          readOnly: true
+          type: string
+        emailHeader:
+          maxLength: 100
+          type: string
+        enabled:
+          type: boolean
+        groupsHeader:
+          maxLength: 100
+          type: string
+        nameHeader:
+          maxLength: 100
+          type: string
+        trustedProxies:
+          description: Addresses or networks that may set these headers, besides the configuration file's trustedProxies
+          items:
+            type: string
+          maxItems: 50
+          type:
+            - array
+            - "null"
+        userHeader:
+          maxLength: 100
+          type: string
+      required:
+        - enabled
+        - userHeader
+        - emailHeader
+        - groupsHeader
+        - nameHeader
+        - trustedProxies
+      type: object
     Game:
       additionalProperties: false
       properties:
@@ -4012,6 +4052,77 @@ components:
         - events
         - enabled
         - minUrgency
+      type: object
+    OIDCSettings:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/OIDCSettings.json
+          format: uri
+          readOnly: true
+          type: string
+        allowedEmailDomains:
+          items:
+            type: string
+          maxItems: 50
+          type:
+            - array
+            - "null"
+        autoCreateUsers:
+          type: boolean
+        buttonLabel:
+          maxLength: 80
+          type: string
+        clientId:
+          maxLength: 200
+          type: string
+        clientSecret:
+          description: Never sent back; leave out to keep the stored one
+          maxLength: 500
+          type: string
+        emailClaim:
+          maxLength: 100
+          type: string
+        enabled:
+          type: boolean
+        endSessionLogout:
+          type: boolean
+        groupsClaim:
+          maxLength: 100
+          type: string
+        hasSecret:
+          readOnly: true
+          type: boolean
+        issuer:
+          maxLength: 500
+          type: string
+        linkByEmail:
+          type: boolean
+        scopes:
+          items:
+            type: string
+          maxItems: 30
+          type:
+            - array
+            - "null"
+        usernameClaim:
+          maxLength: 100
+          type: string
+      required:
+        - enabled
+        - issuer
+        - clientId
+        - scopes
+        - groupsClaim
+        - usernameClaim
+        - emailClaim
+        - buttonLabel
+        - autoCreateUsers
+        - linkByEmail
+        - allowedEmailDomains
+        - endSessionLogout
       type: object
     OverridePIN:
       additionalProperties: false
@@ -5908,6 +6019,46 @@ components:
         - seconds
         - deviceId
       type: object
+    SignInSettings:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/SignInSettings.json
+          format: uri
+          readOnly: true
+          type: string
+        forwardAuth:
+          $ref: "#/components/schemas/ForwardAuthSettings"
+        forwardLocked:
+          type: boolean
+        oidc:
+          $ref: "#/components/schemas/OIDCSettings"
+        oidcLocked:
+          description: "Set in the configuration file, environment or flags: shown, not editable"
+          type: boolean
+        oidcProblem:
+          description: Why single sign-on doesn't work now
+          type: string
+        redirectUrl:
+          description: The address to register at the identity provider
+          type: string
+        serverProxies:
+          description: trustedProxies from the configuration file
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - oidc
+        - oidcLocked
+        - redirectUrl
+        - forwardAuth
+        - forwardLocked
+        - serverProxies
+      type: object
     SigningKey:
       additionalProperties: false
       properties:
@@ -6076,6 +6227,23 @@ components:
         - name
         - kind
         - note
+      type: object
+    TestOutBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/TestOutBody.json
+          format: uri
+          readOnly: true
+          type: string
+        ok:
+          type: boolean
+        problem:
+          type: string
+      required:
+        - ok
       type: object
     TimeChange:
       additionalProperties: false
@@ -6511,6 +6679,29 @@ components:
         unifiedPushVapid:
           description: Server VAPID public key; set when UnifiedPush is accepted
           type: string
+      type: object
+    WakeOutBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/WakeOutBody.json
+          format: uri
+          readOnly: true
+          type: string
+        error:
+          type: string
+        result:
+          description: "online: connected already; no_target: the device has no push service and answers at its next check-in"
+          enum:
+            - online
+            - sent
+            - no_target
+            - failed
+          type: string
+      required:
+        - result
       type: object
     WakeTarget:
       additionalProperties: false
@@ -7716,6 +7907,19 @@ paths:
   /api/v1/apps:
     get:
       operationId: list-apps
+      parameters:
+        - description: Only apps on devices with this operating system
+          explode: false
+          in: query
+          name: os
+          schema:
+            description: Only apps on devices with this operating system
+            enum:
+              - android
+              - ios
+              - windows
+              - macos
+            type: string
       responses:
         "200":
           content:
@@ -9961,6 +10165,31 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: List what links to one of devices
+      tags:
+        - Devices
+  /api/v1/devices/{id}/wake:
+    post:
+      operationId: wake-device
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WakeOutBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Send a push so that a sleeping device checks in now
       tags:
         - Devices
   /api/v1/devices/{id}/wireguard:
@@ -13927,6 +14156,100 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Change server settings
+      tags:
+        - Settings
+  /api/v1/settings/sign-in:
+    get:
+      operationId: get-sign-in-settings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInSettings"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Single sign-on and forward auth (administrators)
+      tags:
+        - Settings
+  /api/v1/settings/sign-in/forward-auth:
+    put:
+      operationId: update-forward-auth-settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForwardAuthSettings"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInSettings"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Set up sign-in by the reverse proxy (administrators; refused when the configuration file sets it)
+      tags:
+        - Settings
+  /api/v1/settings/sign-in/oidc:
+    put:
+      operationId: update-oidc-settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OIDCSettings"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInSettings"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Set up single sign-on (administrators; refused when the configuration file sets it)
+      tags:
+        - Settings
+  /api/v1/settings/sign-in/oidc/test:
+    post:
+      operationId: test-oidc-settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OIDCSettings"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestOutBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Check that the identity provider answers (administrators)
       tags:
         - Settings
   /api/v1/signing-key:

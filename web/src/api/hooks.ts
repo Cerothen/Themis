@@ -27,9 +27,10 @@ export const usePermissions = () =>
   useQuery({ queryKey: ['permissions'], queryFn: () => unwrap(api.GET('/api/v1/permissions')), staleTime: Infinity });
 
 /** True if the signed-in user holds `perm` (empty perm: any signed-in user). */
+/** Whether the person holds a permission; 'admin' stands for being an administrator. */
 export function useCan() {
   const me = useMe();
-  return (perm?: string) => !perm || !!me.data?.permissions?.includes(perm);
+  return (perm?: string) => !perm || (perm === 'admin' && !!me.data?.isAdmin) || !!me.data?.permissions?.includes(perm);
 }
 
 export function useLogout() {

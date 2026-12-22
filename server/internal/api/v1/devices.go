@@ -20,6 +20,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/entity"
+	"github.com/Cerothen/themis/server/internal/wake"
 )
 
 // commandPermission is the permission each command kind needs.
@@ -325,6 +326,37 @@ func registerDevices(api huma.API, d *Deps) {
 			d.Audit(ctx, "device.command."+in.Body.Kind, "device/"+in.ID, details)
 			r := devices.Redacted(*cmd)
 			return &struct{ Body *devices.Command }{&r}, nil
+		})
+
+	type wakeOut struct {
+		Body struct {
+			Result string `json:"result" enum:"online,sent,no_target,failed" doc:"online: connected already; no_target: the device has no push service and answers at its next check-in"`
+			Error  string `json:"error,omitempty"`
+		}
+	}
+	huma.Register(api, huma.Operation{OperationID: "wake-device", Method: http.MethodPost, Path: Prefix + "/devices/{id}/wake", Tags: tags, Summary: "Send a push so that a sleeping device checks in now"},
+		func(ctx context.Context, in *idPath) (*wakeOut, error) {
+			if _, err := d.device(ctx, "devices.command", in.ID); err != nil {
+				return nil, err
+			}
+			out := &wakeOut{}
+			out.Body.Result = "sent"
+			if d.Hub != nil && d.Hub.Online(in.ID) {
+				out.Body.Result = "online"
+				return out, nil
+			}
+			err := wake.ErrNoTarget
+			if d.Wake != nil {
+				err = d.Wake.WakeNow(ctx, in.ID)
+			}
+			switch {
+			case errors.Is(err, wake.ErrNoTarget):
+				out.Body.Result = "no_target"
+			case err != nil:
+				out.Body.Result, out.Body.Error = "failed", err.Error()
+			}
+			d.Audit(ctx, "device.wake", "device/"+in.ID, map[string]string{"result": out.Body.Result})
+			return out, nil
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "get-device-pin", Method: http.MethodGet, Path: Prefix + "/devices/{id}/pin", Tags: tags, Summary: "Show the override PIN"},

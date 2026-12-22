@@ -10,11 +10,23 @@ import { LANGUAGES, setLanguage } from '../i18n';
 import { NotificationSettings } from '../pages/Notifications';
 import { PasswordForm, SessionsTab, TokensTab } from './SecurityTabs';
 
-import { THEMES } from './themes';
+import { previewTheme, themeById, THEMES } from './themes';
 
 type Prefs = Schemas['Preferences'];
 
-/** The signed-in person's own settings.  */
+function ThemeOption({ id, name, checked }: { id: string; name: string; checked: boolean }) {
+  const th = themeById(id);
+  return (
+    <Group gap="xs" data-theme={id} onMouseEnter={() => previewTheme(id)} style={{ flex: 1 }}>
+      <Group gap={0} style={{ borderRadius: 4, overflow: 'hidden', border: '1px solid var(--mantine-color-default-border)' }}>
+        {[th.page, th.surface, `var(--mantine-color-${th.primary}-6)`].map((c, i) => <div key={i} style={{ width: 14, height: 14, background: c }} />)}
+      </Group>
+      <Text size="sm" fw={checked ? 700 : undefined}>{name}</Text>
+    </Group>
+  );
+}
+
+/** The signed-in person's own settings. */
 export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const me = useMe().data;
@@ -33,6 +45,12 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
     },
     onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
   });
+  // The whole app wears the theme under the cursor while choosing, and the chosen one until it is saved or dropped.
+  const chosen = p?.theme;
+  useEffect(() => {
+    if (!opened) previewTheme(null);
+    else if (chosen !== undefined) previewTheme(chosen || 'dark');
+  }, [opened, chosen]);
   if (!p) return null;
   const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => setP({ ...p, [k]: v });
   const zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
@@ -50,7 +68,11 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
           <Stack>
             <TextInput label={t('personal.name')} value={p.name} onChange={(e) => set('name', e.currentTarget.value)} />
             <TextInput label={t('personal.email')} value={p.email} onChange={(e) => set('email', e.currentTarget.value)} />
-            <Select label={t('personal.theme')} data={THEMES.map((x) => ({ value: x.id, label: x.name }))} value={p.theme || 'dark'} onChange={(v) => v && set('theme', v)} allowDeselect={false} />
+            <Select label={t('personal.theme')} data={THEMES.map((x) => ({ value: x.id, label: x.name }))} value={p.theme || 'dark'} onChange={(v) => v && set('theme', v)} allowDeselect={false}
+              maxDropdownHeight={420}
+              onDropdownClose={() => previewTheme(p.theme || 'dark')}
+              onKeyUp={() => { const id = document.querySelector('[data-combobox-selected] [data-theme]')?.getAttribute('data-theme'); if (id) previewTheme(id); }}
+              renderOption={({ option, checked }) => <ThemeOption id={option.value} name={option.label} checked={!!checked} />} />
             <Select label={t('personal.language')} data={[{ value: '', label: t('personal.browserLanguage') }, ...LANGUAGES.map((l) => ({ value: l.id, label: l.name }))]} value={p.language} onChange={(v) => set('language', (v ?? '') as Prefs['language'])} allowDeselect={false} />
             <Select label={t('personal.timezone')} data={zones} value={p.timezone || null} onChange={(v) => set('timezone', v ?? '')} searchable clearable placeholder={t('personal.browserTimezone')} />
             <Text size="xs" c="dimmed">{t('personal.timezoneHint')}</Text>

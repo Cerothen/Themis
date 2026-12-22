@@ -1,4 +1,5 @@
 import { createTheme, type MantineColorScheme } from '@mantine/core';
+import { useSyncExternalStore } from 'react';
 
 export interface ThemeDef {
   id: string;
@@ -42,3 +43,13 @@ export function applyThemeVars(t: ThemeDef, root: HTMLElement = document.documen
   root.style.setProperty('--mantine-color-body', t.surface);
   root.style.setProperty('--themis-page', t.page);
 }
+
+let previewed: string | null = null;
+const watchers = new Set<() => void>();
+/** Shows a theme without saving it; null goes back to the person's own. */
+export function previewTheme(id: string | null) {
+  if (id === previewed) return;
+  previewed = id;
+  watchers.forEach((f) => f());
+}
+export const usePreviewedTheme = () => useSyncExternalStore((f) => { watchers.add(f); return () => { watchers.delete(f); }; }, () => previewed);

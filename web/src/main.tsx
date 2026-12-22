@@ -10,14 +10,15 @@ import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useMe } from './api/hooks';
 import { router } from './app/router';
-import { applyThemeVars, mantineTheme, themeById } from './app/themes';
+import { applyThemeVars, mantineTheme, themeById, usePreviewedTheme } from './app/themes';
 import { ConfirmProvider } from './kit/KtConfirm';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, refetchOnWindowFocus: true } } });
 
 /** Applies the signed-in person's theme. */
 function Themed() {
-  const th = themeById(useMe().data?.theme);
+  const saved = useMe().data?.theme;
+  const th = themeById(usePreviewedTheme() ?? saved);
   useEffect(() => applyThemeVars(th), [th]);
   return (
     <MantineProvider theme={mantineTheme(th)} forceColorScheme={th.scheme}>

@@ -442,6 +442,63 @@ func TestSignInWithProvider(t *testing.T) {
 	sam.do("GET", "/api/v1/me", nil, 401, nil)
 }
 
+// Settings made in the web app: used without a restart, the secret never sent back, and a
+// provider that is down reported instead of stopping the server.
+func TestSignInSettings(t *testing.T) {
+	idp := provider(t, map[string]any{"preferred_username": "sam", "name": "Sam"})
+	a, admin := openWith(t, func(c *config.Config) { c.TrustedProxies = nil })
+	var s obj
+	admin.do("GET", "/api/v1/settings/sign-in", nil, 200, &s)
+	if s["oidcLocked"] != false || !strings.HasSuffix(s["redirectUrl"].(string), "/api/v1/auth/oidc/callback") {
+		t.Fatalf("start: %v", s)
+	}
+	o := s["oidc"].(obj)
+	o["enabled"] = true
+	admin.do("PUT", "/api/v1/settings/sign-in/oidc", o, 422, nil) // no issuer yet
+	o["issuer"], o["clientId"], o["clientSecret"] = "http://127.0.0.1:1", "themis", "s3cret"
+	admin.do("PUT", "/api/v1/settings/sign-in/oidc", o, 200, &s)
+	if s["oidcProblem"] == nil {
+		t.Fatal("a provider that is down is not reported")
+	}
+	var res obj
+	o["issuer"] = idp.URL + "/" // one slash too many is put right
+	admin.do("POST", "/api/v1/settings/sign-in/oidc/test", o, 200, &res)
+	if res["ok"] != true {
+		t.Fatalf("test: %v", res)
+	}
+	delete(o, "clientSecret")
+	s = nil
+	h := admin.do("PUT", "/api/v1/settings/sign-in/oidc", o, 200, &s)
+	if s["oidcProblem"] != nil || s["oidc"].(obj)["hasSecret"] != true || strings.Contains(h.Get("X-Body"), "s3cret") {
+		t.Fatalf("saved: %v", s)
+	}
+	var cfg obj
+	admin.do("GET", "/api/v1/auth/config", nil, 200, &cfg)
+	if cfg["oidc"] != true {
+		t.Fatalf("sign-in page: %v", cfg)
+	}
+	if got := a.Auth.SignInSettings().OIDC.ClientSecret; got != "s3cret" {
+		t.Fatalf("secret %q", got)
+	}
+	f := s["forwardAuth"].(obj)
+	f["enabled"] = true
+	admin.do("PUT", "/api/v1/settings/sign-in/forward-auth", f, 422, nil) // nobody may set the headers
+	f["trustedProxies"] = []string{"10.0.0.0/8"}
+	admin.do("PUT", "/api/v1/settings/sign-in/forward-auth", f, 200, nil)
+
+	_, admin = openWith(t, func(c *config.Config) {
+		c.Locked = config.Locked{OIDC: true, ForwardAuth: true}
+		c.Auth.OIDC.Enabled, c.Auth.OIDC.Issuer, c.Auth.OIDC.ClientID = true, "http://127.0.0.1:1", "themis"
+	})
+	s = nil
+	admin.do("GET", "/api/v1/settings/sign-in", nil, 200, &s)
+	if s["oidcLocked"] != true || s["oidcProblem"] == nil {
+		t.Fatalf("from the file: %v", s)
+	}
+	admin.do("PUT", "/api/v1/settings/sign-in/oidc", o, 409, nil)
+	admin.do("PUT", "/api/v1/settings/sign-in/forward-auth", f, 409, nil)
+}
+
 // The real listener with a self-signed certificate: a client that only knows the authority from
 // the setup code must be able to connect, because the server sends the whole chain.
 func TestServeSelfSigned(t *testing.T) {

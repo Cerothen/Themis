@@ -187,7 +187,7 @@ func plainName(full string) string {
 // uninstaller is an entry under Installed apps.
 type uninstaller struct {
 	key, name, version, dir, icon, quiet, plain string
-	msi                                         bool
+	msi, hidden                                 bool
 }
 
 // owner finds the entry a program belongs to. The longest folder wins, so that a launcher's
@@ -206,6 +206,35 @@ func owner(list []uninstaller, file string) *uninstaller {
 		}
 	}
 	return best
+}
+
+// folder is where the program lives, or "" when its entry doesn't say or names a folder that is
+// shared with others: a drive, Program Files itself, a home folder's app data, Windows.
+func (u *uninstaller) folder(windir string) string {
+	dir := strings.Trim(strings.TrimSpace(u.dir), `"`)
+	if dir == "" {
+		icon, _, _ := strings.Cut(strings.Trim(strings.TrimSpace(u.icon), `"`), ",")
+		icon = strings.Trim(icon, `"`)
+		i := strings.LastIndexAny(icon, `\/`)
+		if i < 0 || !strings.EqualFold(path.Ext(icon), ".exe") {
+			return ""
+		}
+		dir = icon[:i]
+	}
+	dir = strings.TrimRight(strings.ReplaceAll(dir, "/", `\`), `\`)
+	at := slashes(dir)
+	parts := strings.Split(at, "/")
+	if len(parts) < 2 || len(parts[0]) != 2 || parts[0][1] != ':' || at == strings.TrimSuffix(windir, "/") || strings.HasPrefix(at, strings.TrimSuffix(windir, "/")+"/") {
+		return ""
+	}
+	switch last := parts[len(parts)-1]; {
+	case len(parts) == 2 && (strings.HasPrefix(last, "program files") || last == "programdata" || last == "users"),
+		parts[1] == "users" && len(parts) == 3,
+		strings.HasSuffix(at, "/appdata/local"), strings.HasSuffix(at, "/appdata/roaming"), strings.HasSuffix(at, "/appdata/local/programs"),
+		strings.HasSuffix(at, "/common files"), strings.Contains(at, "/package cache"):
+		return ""
+	}
+	return dir
 }
 
 // command is how to remove it without questions, or "".

@@ -117,7 +117,11 @@
     "lockedBy": "{{name}} sta modificando questo fino alle {{until}}. Puoi leggerlo ma non modificarlo.",
     "lockedTitle": "Qualcun altro sta modificando",
     "reacquire": "Blocca di nuovo",
-    "takeOver": "Subentra"
+    "takeOver": "Subentra",
+    "tabError": "contiene errori",
+    "tabChanged": "modificata",
+    "row": "Riga {{n}}",
+    "notSaved": "Non ancora salvato"
   },
   "errors": {
     "bad_login": "Nome utente o password errati.",
@@ -133,7 +137,8 @@
     "unknown": "Qualcosa non ha funzionato.",
     "browser_exists": "Questo browser riceve già le notifiche.",
     "browser_gone": "Questo browser non accetta più le notifiche. Le riattivi da lì.",
-    "not_debug_build": "Solo i dispositivi con una versione di debug tengono un registro."
+    "not_debug_build": "Solo i dispositivi con una versione di debug tengono un registro.",
+    "set_in_file": "Questo è definito nel file di configurazione del server e non si può cambiare qui."
   },
   "f": {
     "accessibility": "Accessibilità",
@@ -333,13 +338,26 @@
     "lastRefreshed": "Ultimo scaricamento {{when}}",
     "notRefreshed": "Non ancora scaricato",
     "refreshNow": "Scarica ora",
-    "chooseEarning": "Scegli quali domande e valori applicare",
     "lockedBy": "In modifica da",
     "freeSkips": "Salti gratuiti",
     "freeSkipsHint": "Saltare questo gioco non consuma salti e funziona anche se non ne restano. Utile quando una parola è difficile da capire.",
     "whoUsesHint": "Bambini che possono usare il dispositivo. Dalla pagina iniziale dell’app si può passare a un altro, anche se il dispositivo ha un bambino predefinito.",
     "packagesHintPc": "Nomi di file di programmi come minecraft.exe (rinominare il file non serve), nomi di pacchetto di app dello Store, una cartella con tutto il contenuto (C:\\Games\\*), oppure publisher:Nome per tutto ciò che un’azienda ha firmato.",
-    "programName": "Programma"
+    "programName": "Programma",
+    "general": "Generale",
+    "location": "Posizione",
+    "rewards": "Ricompense",
+    "allowCount": "{{n}} consentiti",
+    "blockCount": "{{n}} negati",
+    "knownApps": "Digita per cercare tra i software trovati sui tuoi dispositivi, oppure inserisci altro a mano.",
+    "knownAppsNone": "Nessun dispositivo con questo sistema ha ancora segnalato il suo software. Puoi inserire le voci a mano.",
+    "folderHint": "* Un programma installato con tutta la sua cartella: gli altri eseguibili al suo interno sono inclusi.",
+    "searchApps": "Nome o pacchetto",
+    "mixHint": "Peso: quanto spesso esce un gioco rispetto agli altri. Livello: più facile o più difficile della classe del bambino.",
+    "weightHint": "Quanto spesso esce rispetto agli altri",
+    "levelShiftHint": "Più facile o più difficile della classe del bambino",
+    "level": "Livello",
+    "levelSame": "Stesso livello"
   },
   "links": {
     "createNew": "Crea nuovo...",
@@ -350,7 +368,10 @@
     "link": "Collega",
     "nothingToLink": "Tutto è già collegato",
     "remove": "Rimuovi",
-    "up": "Sposta su"
+    "up": "Sposta su",
+    "find": "Cerca",
+    "open": "Apri",
+    "new": "Nuovo"
   },
   "login": {
     "createAdmin": "Crea amministratore",
@@ -366,7 +387,8 @@
       "no_account": "Qui non c'è un account per te. Chiedi a un amministratore di crearlo.",
       "disabled": "Questo account è disattivato.",
       "domain": "Gli account di questo dominio e-mail non sono consentiti.",
-      "sso": "Accesso unico non riuscito."
+      "sso": "Accesso unico non riuscito.",
+      "setup": "L’accesso unico non raggiunge il provider di identità. Un amministratore può vedere il motivo in Impostazioni, Accesso."
     }
   },
   "nav": {
@@ -481,7 +503,8 @@
     "users": "Utenti e gruppi",
     "wifi": "Wi-Fi",
     "location": "Posizione",
-    "customGames": "Giochi personalizzati"
+    "customGames": "Giochi personalizzati",
+    "signIn": "Accesso"
   },
   "n": {
     "add": "Aggiungi destinazione",
@@ -725,7 +748,8 @@
       "done": "Completato",
       "failed": "Fallito",
       "expired": "Scaduto"
-    }
+    },
+    "connectHint": "Collegandoti, il dispositivo si riattiva ed elenca i suoi file."
   },
   "dev": {
     "webEngine": "Motore del browser",
@@ -738,7 +762,8 @@
       "apps": "App",
       "files": "File",
       "network": "Rete",
-      "logs": "Registri"
+      "logs": "Registri",
+      "general": "Generale"
     },
     "sent": "Inviato al dispositivo",
     "queued": "In attesa che il dispositivo si connetta",
@@ -763,7 +788,6 @@
     "yes": "Sì",
     "no": "No",
     "cmd": {
-      "sync": "Sincronizza ora",
       "lock": "Spegni lo schermo",
       "unlock_screen": "Sblocca lo schermo",
       "ring": "Fai squillare",
@@ -838,7 +862,8 @@
       "level_W": "Avvisi ed errori",
       "level_E": "Solo errori",
       "newest": "Vai alla riga più recente",
-      "hint": "Gli orari sono in UTC. Il registro può contenere nomi di siti e app, ma non PIN né password. Il dispositivo smette di inviare quando lascia questa scheda."
+      "hint": "Gli orari sono in UTC. Il registro può contenere nomi di siti e app, ma non PIN né password. Il dispositivo smette di inviare quando lascia questa scheda.",
+      "connectHint": "Collegandoti, il dispositivo si riattiva e invia il suo registro."
     },
     "users": "Utenti di questo dispositivo",
     "usersHint": "Gli account utente del sistema. Fanno parte di questo dispositivo e ne seguono le regole. Un account collegato a un bambino parte con quel bambino; per gli altri vale l’impostazione qui sopra. Si può cambiare bambino in qualsiasi momento; al successivo blocco dello schermo torna quello predefinito.",
@@ -862,7 +887,16 @@
     "adminUser": "Amministratore",
     "adminUserHint": "Un amministratore può rimuovere qualsiasi programma, anche questo. Le regole per questo account valgono solo finché il proprietario le accetta. Per un bambino è meglio un account standard.",
     "usersHintPc": "Gli account Windows di questo computer. Un account collegato a un bambino parte con quel bambino. Uno senza bambino usa quello predefinito qui sopra, oppure chiede chi c’è. Il bambino si può cambiare in ogni momento; al prossimo blocco dello schermo torna quello predefinito.",
-    "newUserPcHint": "Aggiunge un account standard senza password. Ne imposti una in Azioni mentre l’account è connesso."
+    "newUserPcHint": "Aggiunge un account standard senza password. Ne imposti una in Azioni mentre l’account è connesso.",
+    "connect": "Connetti",
+    "wakeNow": "Riattiva",
+    "syncNow": "Sincronizza",
+    "wakeResult": {
+      "online": "Il dispositivo è già connesso.",
+      "sent": "Segnale inviato. Il dispositivo dovrebbe connettersi tra poco.",
+      "no_target": "Questo dispositivo non ha un servizio push e non può essere riattivato. Risponderà al prossimo controllo.",
+      "failed": "Il segnale non è stato inviato."
+    }
   },
   "kid": {
     "picture": "Carica una foto",
@@ -903,7 +937,12 @@
     },
     "pinRule": "Da 4 a 12 cifre",
     "patternRule": "Tocca almeno 4 punti in ordine",
-    "setSignIn": "Imposta accesso"
+    "setSignIn": "Imposta accesso",
+    "tab": {
+      "time": "Tempo",
+      "access": "Accesso e schermo",
+      "data": "Dati"
+    }
   },
   "cg": {
     "needs": "Richiede",
@@ -1055,5 +1094,78 @@
     "temporary_windows": "Modifiche temporanee alle regole",
     "activity_log": "Registro attività",
     "time_ledger": "Registro del tempo"
+  },
+  "err": {
+    "name": "Inserisci un nome.",
+    "required": "Compila questo campo.",
+    "duplicate": "Questo elemento è presente due volte.",
+    "limit_minutes": "Indica quanti minuti al giorno sono consentiti, oppure scegli Consenti o Nega.",
+    "window_limit": "Indica quanti minuti sono consentiti in questa fascia, oppure scegli Nessun accesso.",
+    "choose_action": "Scegli che cosa fare con questo elemento.",
+    "choose_earning": "Scegli quali domande e tariffe valgono, oppure creane di nuove.",
+    "days": "Scegli almeno un giorno.",
+    "date": "Scegli una data.",
+    "end_before_start": "La data di fine precede la data di inizio.",
+    "place": "Cerca un indirizzo o fai clic sulla mappa per scegliere il luogo.",
+    "unknown": "Questa impostazione non esiste più. Rimuovila.",
+    "wrong_os": "Questo è per un altro sistema operativo.",
+    "wrong_kind": "Non si può collegare qui: è per un altro tipo di elemento o un altro sistema.",
+    "range": "Questo numero è troppo piccolo o troppo grande.",
+    "whole_number": "Inserisci un numero intero.",
+    "number": "Inserisci un numero.",
+    "choose": "Scegli una delle opzioni.",
+    "https": "L’indirizzo deve iniziare con https://.",
+    "address": "Usa un indirizzo IP come 10.0.0.5 o una rete come 10.0.0.0/24.",
+    "gone": "Un elemento collegato è stato eliminato nel frattempo. Rimuovi il collegamento e scegli di nuovo.",
+    "not_accepted": "Il server non può salvare così. Controlla la parte evidenziata.",
+    "format": "Il formato non è quello previsto.",
+    "too_long": "Usa al massimo {{n}} caratteri.",
+    "too_short": "Usa almeno {{n}} caratteri.",
+    "at_least": "Almeno {{n}}.",
+    "at_most": "Al massimo {{n}}.",
+    "multiple": "Usa multipli di {{n}}."
+  },
+  "sso": {
+    "oidc": "Accesso unico (OIDC)",
+    "forward": "Forward auth",
+    "oidcOn": "Accesso tramite un provider di identità",
+    "oidcHint": "Funziona con qualsiasi provider OpenID Connect, come VoidAuth, Authentik, Authelia, Keycloak o Google. Gli account interni restano utilizzabili.",
+    "locked": "Queste impostazioni provengono dal file di configurazione del server e si possono cambiare solo lì.",
+    "broken": "Non funziona",
+    "working": "Funziona",
+    "redirect": "Indirizzo di reindirizzamento",
+    "redirectHint": "Registra questo indirizzo per l’app presso il tuo provider di identità.",
+    "issuer": "Indirizzo dell’issuer",
+    "issuerHint": "L’indirizzo del provider. Può trovarsi nella rete di casa.",
+    "clientId": "ID client",
+    "clientSecret": "Segreto client",
+    "accounts": "Account",
+    "autoCreateUsers": "Crea un account al primo accesso",
+    "autoCreateUsersHint": "I nuovi account non possono fare nulla finché non sono in un gruppo di permessi.",
+    "linkByEmail": "Collega all’account con la stessa email",
+    "linkByEmailHint": "Solo se il provider dichiara l’indirizzo verificato. Prima inserisci la tua email nelle impostazioni personali.",
+    "domains": "Domini email consentiti",
+    "domainsHint": "Lascia vuoto per consentirli tutti. Premi Invio dopo ognuno.",
+    "endSessionLogout": "Esci anche dal provider",
+    "endSessionLogoutHint": "Uscendo da qui si chiude la sessione presso il provider di identità.",
+    "buttonLabel": "Testo del pulsante di accesso",
+    "claims": "Scope e claim",
+    "claimsHint": "I nomi abituali sono già inseriti. Cambiali solo se il tuo provider ne usa altri.",
+    "scopes": "Scope",
+    "groupsClaim": "Claim dei gruppi",
+    "usernameClaim": "Claim del nome utente",
+    "emailClaim": "Claim dell’email",
+    "test": "Prova",
+    "testOk": "Il provider di identità risponde. Salva, poi accedi una volta per provare il resto.",
+    "forwardOn": "Fidati dell’accesso del reverse proxy",
+    "forwardHint": "Il proxy esegue l’accesso e passa il nome negli header. Gli account nascono alla prima visita, senza permessi.",
+    "proxies": "Indirizzi del proxy",
+    "proxiesHint": "Solo le richieste da questi indirizzi possono indicare un utente. Premi Invio dopo ognuno.",
+    "serverProxies": "Fidati anche dal file di configurazione: {{list}}",
+    "proxyWarning": "Chi raggiunge il server da questi indirizzi può accedere come chiunque. Indica solo il proxy, mai tutta la rete.",
+    "userHeader": "Header del nome utente",
+    "nameHeader": "Header del nome",
+    "emailHeader": "Header dell’email",
+    "groupsHeader": "Header dei gruppi"
   }
 }

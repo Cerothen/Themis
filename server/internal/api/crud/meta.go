@@ -29,6 +29,7 @@ type column struct {
 type childDef struct {
 	index     []int
 	table, fk string
+	json      string // name of the list in the API
 	order     string
 	group     string
 	elem      reflect.Type
@@ -67,7 +68,8 @@ func walk(t reflect.Type, prefix []int, s *shape) {
 		}
 		if c := f.Tag.Get("child"); c != "" {
 			parts := strings.Split(c, ",")
-			cd := childDef{index: idx, table: parts[0], fk: parts[1], elem: f.Type.Elem()}
+			name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+			cd := childDef{index: idx, table: parts[0], fk: parts[1], json: name, elem: f.Type.Elem()}
 			for _, o := range parts[2:] {
 				k, v, _ := strings.Cut(o, "=")
 				switch k {

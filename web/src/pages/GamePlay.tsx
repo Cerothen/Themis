@@ -53,7 +53,7 @@ export function TryModal({ entry, version, onClose }: { entry?: Ent; version?: V
   const game = packages.data?.find((g) => (version ? g.id === version.gameId : g.key === entry?.key));
   const v = version ?? game?.versions?.[0];
   return (
-    <Modal opened={!!entry || !!version} onClose={onClose} title={entry?.name ?? (v ? `${v.manifest.name} ${v.version}` : '')} size="xl">
+    <Modal opened={!!entry || !!version} onClose={onClose} title={entry?.name ?? (v ? `${v.manifest.name} ${v.version}` : '')} size="xl" zIndex={600}>
       {game && v ? <Try v={v} permissions={granted(game, v)} chosen={(entry?.settings as Record<string, unknown> | undefined) ?? {}} /> : packages.isLoading ? <Loader size="sm" /> : <Text>{t('cg.missing')}</Text>}
     </Modal>
   );
@@ -101,8 +101,20 @@ export function GamesTab() {
   const [trying, setTrying] = useState<Ent | null>(null);
   return (
     <>
-      <GameEntity.Tab actions={[{ label: t('cg.try'), onClick: setTrying }]} />
+      <GameEntity.Tab actions={[{ label: t('cg.try'), button: true, onClick: setTrying }]} />
       <TryModal entry={trying ?? undefined} onClose={() => setTrying(null)} />
+    </>
+  );
+}
+
+/** "Try" in the footer of a game's window, with the settings as they are now. */
+export function GameFooter({ id, d }: { id: string; d: Record<string, unknown> }) {
+  const { t } = useTranslation();
+  const [on, setOn] = useState(false);
+  return (
+    <>
+      <Button variant="light" onClick={() => setOn(true)}>{t('cg.try')}</Button>
+      <TryModal entry={on ? ({ ...d, id, name: String(d.name ?? '') } as Ent) : undefined} onClose={() => setOn(false)} />
     </>
   );
 }

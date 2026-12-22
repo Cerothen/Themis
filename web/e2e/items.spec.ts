@@ -11,15 +11,89 @@ test('holiday', async ({ app, page }) => {
   });
 });
 
-test('schedule asks for an earning before it can be saved', async ({ app, page }) => {
-  await app.create('/learning/earning', 'earning', 'Practice');
-  await app.create('/groups/schedules', 'schedule', 'After school', async () => {
-    await app.button('Add window').click();
-    await page.getByLabel('End', { exact: true }).fill('00:00');
-    await page.getByLabel('Can earn time with questions').check();
-    await expect(app.dialog().getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
-    await app.pick('Earning', /.+/);
+test('schedule: errors say what is missing, on the tab and at the field', async ({ app, page }) => {
+  await page.goto('/groups/schedules');
+  await app.button('New schedule').click();
+  await app.tab('Windows');
+  await app.button('Add window').click();
+  const tab = app.dialog().getByRole('tab', { name: 'Windows' });
+  await expect(tab).toHaveAttribute('data-state', 'changed');
+  await page.getByLabel('End', { exact: true }).fill('00:00');
+  await page.getByLabel('Can earn time with questions').check();
+  await app.dialog().getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(app.dialog().getByRole('tab', { name: 'General' })).toHaveAttribute('data-state', 'error');
+  await expect(tab).toHaveAttribute('data-state', 'error');
+  await app.tab('General');
+  await expect(app.dialog().getByText('Give it a name.')).toBeVisible();
+  await expect(page.getByRole('alert').getByText(/^Row 1: Choose which questions/)).toBeVisible();
+  await app.dialog().getByRole('textbox', { name: 'Name', exact: true }).fill('After school');
+  await app.tab('Windows');
+  await expect(app.dialog().getByText(/^Choose which questions/)).toBeVisible();
+
+  // An earning and a holiday can be made without leaving the schedule.
+  await app.dialog().getByRole('button', { name: 'New', exact: true }).click();
+  await app.dialog().getByRole('textbox', { name: 'Name', exact: true }).fill('Made on the way');
+  await app.dialog().getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Earning' })).toHaveValue('Made on the way');
+  await expect(tab).toHaveAttribute('data-state', 'changed');
+  await app.tab('Holidays');
+  await app.dialog().getByRole('button', { name: 'Link', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Create new' }).click();
+  await app.dialog().getByRole('textbox', { name: 'Name', exact: true }).fill('March break');
+  await page.getByLabel('Start date').fill('2027-03-15');
+  await page.getByLabel('End date').fill('2027-03-19');
+  await app.dialog().getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'After school' })).toBeVisible();
+  await expect(app.dialog().getByText('March break')).toBeVisible();
+  await app.save();
+  await expect(page.getByText('After school', { exact: true }).first()).toBeVisible();
+});
+
+test.describe('limit', () => {
+  // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture names from the pattern
+  test.use({ allow: async ({}, use) => { await use([/^401 GET \/api\/v1\/me$/, /^422 PUT \/api\/v1\/policies/]); } });
+
+  test('a limit without minutes is explained, and changing the mind clears it', async ({ app }) => {
+    const group = await app.api('POST', '/software-groups', { name: 'Limit me', os: 'android', packages: [{ packageName: 'a.b' }] });
+    const made = await app.api('POST', '/policies', { name: 'Limits', kind: 'child', settings: {}, items: [{ kind: 'software', softwareGroupId: group.id, action: 'limit', limitMinutes: 30 }] });
+    expect(made).toHaveProperty('id');
+    await app.api('POST', '/locks', { kind: 'policy', id: made.id });
+    const back = await app.api('PUT', `/policies/${made.id}`, { ...made, items: [{ kind: 'software', softwareGroupId: group.id, action: 'limit', limitMinutes: 0 }] });
+    expect(JSON.stringify(back)).toContain('body.items[0].limitMinutes');
+    // Allowing it instead leaves the old minutes behind, which is no reason to refuse.
+    const allowed = await app.api('PUT', `/policies/${made.id}`, { ...made, items: [{ kind: 'software', softwareGroupId: group.id, action: 'allow', limitMinutes: 30 }] });
+    expect(allowed.items[0]).toMatchObject({ action: 'allow' });
   });
+});
+
+test('default policies always have a value and stay', async ({ app, page }) => {
+  await page.goto('/policies/defaults');
+  await expect(page.locator('tbody tr').first()).toBeVisible();
+  await expect(app.button(/^New/)).toHaveCount(0);
+  await expect(page.locator('tbody').getByRole('checkbox')).toHaveCount(0);
+  await page.locator('tbody tr').first().getByRole('button', { name: 'Edit' }).click();
+  for (const tab of await app.dialog().getByRole('tab').all()) {
+    await tab.click();
+    await expect(app.dialog().getByText('Unset', { exact: true })).toHaveCount(0);
+  }
+});
+
+test('software group: known software is found by name', async ({ app, page }) => {
+  const one = { package: 'com.mojang.minecraftpe', label: 'Block Builder' };
+  await page.route('**/api/v1/apps?os=android', (r) => r.fulfill({ json: [one, { package: 'com.other', label: 'Other' }] }));
+  await page.goto('/groups/software');
+  await app.button('New software group').click();
+  await app.dialog().getByRole('textbox', { name: 'Name', exact: true }).fill('Found');
+  await app.tab('Apps');
+  await app.button('Add app').click();
+  const field = page.getByPlaceholder('Name or package');
+  await field.fill(one.label);
+  await page.getByRole('option', { name: one.label }).first().click();
+  await expect(field).toHaveValue(one.package);
+  await expect(page.getByRole('combobox', { name: one.label })).toBeVisible();
+  await app.button('Add app').click();
+  await field.last().fill('com.my.own');
+  await app.save();
 });
 
 const simple: [string, string, string][] = [
@@ -32,38 +106,56 @@ const simple: [string, string, string][] = [
 for (const [path, what, name] of simple) test(what, ({ app }) => app.create(path, what, name));
 
 test('place', ({ app, page }) => app.create('/groups/places', 'place', 'Library', async () => {
+  await app.tab('Location');
   await page.getByLabel('Latitude').fill('43.7');
   await page.getByLabel('Longitude').fill('-79.4');
 }));
-test('hardware group', ({ app }) => app.create('/groups/hardware', 'hardware group', 'No camera', () => app.dialog().getByText('Block', { exact: true }).first().click()));
+test('hardware group', ({ app }) => app.create('/groups/hardware', 'hardware group', 'No camera', async () => {
+  await app.tab('Features');
+  await app.dialog().getByText('Block', { exact: true }).first().click();
+}));
 test('Wi-Fi group', ({ app, page }) => app.create('/groups/wifi', 'Wi-Fi group', 'Home networks', async () => {
+  await app.tab('Networks');
   await app.button('Add network').click();
   await page.getByLabel('SSID').fill('home');
   await app.dialog().getByRole('textbox', { name: 'Password' }).fill('secret123');
 }));
 test('domain group', ({ app, page }) => app.create('/groups/domains', 'domain group', 'Video sites', async () => {
+  await app.tab('Domains');
   await app.button('Add domain').click();
   await page.getByLabel('Domain', { exact: true }).fill('example.com');
 }));
 test('phone group', ({ app, page }) => app.create('/groups/phones', 'phone group', 'Grandparents', async () => {
+  await app.tab('Numbers');
   await app.button('Add number').click();
   await page.getByLabel('Number', { exact: true }).fill('4165550100');
 }));
-test('permission group', ({ app }) => app.create('/settings/users', 'permission group', 'Babysitters', () => app.button('Add rule').click()));
+test('permission group', ({ app }) => app.create('/settings/users', 'permission group', 'Babysitters', async () => {
+  await app.tab('Rules');
+  await app.button('Add rule').click();
+}));
 
 test('policy: every tab opens and links items', ({ app, page }) => app.create('/policies/child', 'policy', 'Everything', async () => {
   const dialog = app.dialog();
+  let linked = 0;
   for (const name of await dialog.getByRole('tab').allInnerTexts()) {
     await dialog.getByRole('tab', { name, exact: true }).click();
-    const links = dialog.locator('input[placeholder="Link"]:visible');
+    const links = dialog.getByRole('button', { name: 'Link', exact: true });
     for (let i = 0; i < (await links.count()); i++) {
       await links.nth(i).click();
-      const option = page.getByRole('option').filter({ visible: true, hasNotText: 'Create new' }).first();
-      if (await option.isVisible()) await option.click();
-      await page.keyboard.press('Escape').catch(() => {});
+      const items = page.getByRole('menuitem');
+      await expect(items.first()).toBeVisible();
+      const item = items.filter({ hasNotText: 'Create new' }).first();
+      if (await item.count()) {
+        await item.click();
+        linked++;
+      } else await page.keyboard.press('Escape');
+      await expect(items).toHaveCount(0);
       await expect(dialog).toBeVisible();
     }
   }
+  expect(linked).toBeGreaterThan(1);
+  await dialog.getByRole('tab', { name: 'General' }).click();
 }));
 
 test('unsaved changes are kept unless the person throws them away', async ({ app, page }) => {
@@ -85,7 +177,7 @@ test('a policy from a template, exported and imported again', async ({ app, page
   await app.button('Use this').first().click();
   await expect(page.getByText('was created')).toBeVisible();
   await app.button('Open the policy').click();
-  await expect(app.dialog().getByRole('textbox', { name: 'Name', exact: true })).toBeVisible();
+  await expect(app.dialog().getByRole('tab', { name: 'General' })).toBeVisible();
   await page.goto('/policies/child');
   await page.locator('tbody tr').first().getByRole('button').last().click();
   const saving = page.waitForEvent('download');

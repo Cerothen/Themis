@@ -15,6 +15,8 @@ export class Themis {
     await this.page.waitForURL('**/dashboard');
   }
 
+  tab = (name: string) => this.dialog().getByRole('tab', { name }).first().click();
+
   /** Saves the open editor; it closes when the server took it. */
   async save() {
     await this.dialog().getByRole('button', { name: 'Save', exact: true }).click();

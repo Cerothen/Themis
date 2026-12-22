@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -15,69 +16,94 @@ import (
 )
 
 // OIDCProvider performs the authorization-code flow with PKCE against a
-// discovered issuer. Every request to the issuer uses the outbound guard client.
+// discovered issuer.
 type OIDCProvider struct {
 	cfg        config.OIDC
 	oauth      oauth2.Config
+	provider   *oidc.Provider
 	verifier   *oidc.IDTokenVerifier
 	client     *http.Client
 	endSession string
-	publicURL  string
 }
 
 // CallbackPath is where the identity provider sends the browser back.
 const CallbackPath = "/api/v1/auth/oidc/callback"
 
-// NewOIDC discovers the issuer. It is also the Settings > Server > OIDC Test
-// button: an error says what is wrong with the settings.
-func NewOIDC(ctx context.Context, c config.OIDC, publicURL string, client *http.Client) (*OIDCProvider, error) {
-	if publicURL == "" {
-		return nil, errors.New("publicUrl is required for OIDC redirects")
+// NewOIDC discovers the issuer. An error says what is wrong with the settings,
+// in words meant for the administrator.
+func NewOIDC(ctx context.Context, c config.OIDC, client *http.Client) (*OIDCProvider, error) {
+	switch {
+	case c.SecretProblem != "":
+		return nil, errors.New(c.SecretProblem)
+	case strings.TrimSpace(c.Issuer) == "":
+		return nil, errors.New("the issuer address is missing")
+	case strings.TrimSpace(c.ClientID) == "":
+		return nil, errors.New("the client ID is missing")
 	}
-	if c.Issuer == "" || c.ClientID == "" {
-		return nil, errors.New("OIDC needs an issuer and a client id")
+	// People paste the discovery address or leave a slash off; both are easy to put right.
+	issuer := strings.TrimSuffix(strings.TrimSpace(c.Issuer), "/.well-known/openid-configuration")
+	other := strings.TrimSuffix(issuer, "/")
+	if other == issuer {
+		other += "/"
 	}
-	ctx = oidc.ClientContext(ctx, client)
-	p, err := oidc.NewProvider(ctx, c.Issuer)
+	// The key set keeps this context, so it must outlive the request that asked.
+	ctx = oidc.ClientContext(context.WithoutCancel(ctx), client)
+	p, err := oidc.NewProvider(ctx, issuer)
 	if err != nil {
-		return nil, fmt.Errorf("oidc discovery for %s: %w", c.Issuer, err)
+		var err2 error
+		if p, err2 = oidc.NewProvider(ctx, other); err2 != nil {
+			return nil, fmt.Errorf("the identity provider at %s did not answer as expected: %w", issuer, err)
+		}
 	}
 	var extra struct {
-		EndSession string `json:"end_session_endpoint"`
+		EndSession string   `json:"end_session_endpoint"`
+		Scopes     []string `json:"scopes_supported"`
 	}
 	_ = p.Claims(&extra)
-	scopes := c.Scopes
-	if len(scopes) == 0 {
-		scopes = []string{oidc.ScopeOpenID, "profile", "email"}
+	scopes := slices.DeleteFunc(slices.Clone(c.Scopes), func(s string) bool {
+		// Some providers refuse the whole sign-in over a scope they don't know.
+		return s != oidc.ScopeOpenID && len(extra.Scopes) > 0 && !slices.Contains(extra.Scopes, s)
+	})
+	if !slices.Contains(scopes, oidc.ScopeOpenID) {
+		scopes = append([]string{oidc.ScopeOpenID}, scopes...)
 	}
 	return &OIDCProvider{
-		cfg: c,
-		oauth: oauth2.Config{
-			ClientID: c.ClientID, ClientSecret: c.ClientSecret, Endpoint: p.Endpoint(),
-			RedirectURL: strings.TrimRight(publicURL, "/") + CallbackPath, Scopes: scopes,
-		},
-		verifier:   p.Verifier(&oidc.Config{ClientID: c.ClientID}),
+		cfg:        c,
+		oauth:      oauth2.Config{ClientID: strings.TrimSpace(c.ClientID), ClientSecret: c.ClientSecret, Endpoint: p.Endpoint(), Scopes: scopes},
+		provider:   p,
+		verifier:   p.Verifier(&oidc.Config{ClientID: strings.TrimSpace(c.ClientID)}),
 		client:     client,
 		endSession: extra.EndSession,
-		publicURL:  strings.TrimRight(publicURL, "/"),
 	}, nil
 }
 
-// ButtonLabel is the sign-in button text.
-func (o *OIDCProvider) ButtonLabel() string { return o.cfg.ButtonLabel }
+// Origin is scheme://host of the web app: publicURL, or the address the browser used.
+func Origin(publicURL string, r *http.Request) string {
+	if u, err := url.Parse(publicURL); err == nil && u.Scheme != "" && u.Host != "" {
+		return u.Scheme + "://" + u.Host
+	}
+	scheme := "http"
+	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		scheme = "https"
+	}
+	return scheme + "://" + r.Host
+}
 
 const (
 	sessOIDCState    = "oidcState"
 	sessOIDCVerifier = "oidcVerifier"
 	sessOIDCNonce    = "oidcNonce"
 	sessOIDCReturn   = "oidcReturn"
+	sessOIDCRedirect = "oidcRedirect"
 	sessOIDCIDToken  = "oidcIdToken"
 )
 
 // StartOIDC stores the flow state in the session and returns the IdP URL.
-func (s *Service) StartOIDC(ctx context.Context, returnTo string) (string, error) {
-	if s.OIDC == nil {
-		return "", errors.New("OIDC is not enabled")
+func (s *Service) StartOIDC(r *http.Request, returnTo string) (string, error) {
+	ctx := r.Context()
+	o, err := s.Provider(ctx)
+	if err != nil {
+		return "", err
 	}
 	state, nonce, verifier := randomString(), randomString(), oauth2.GenerateVerifier()
 	s.Sessions.Put(ctx, sessOIDCState, state)
@@ -87,16 +113,19 @@ func (s *Service) StartOIDC(ctx context.Context, returnTo string) (string, error
 		returnTo = "/"
 	}
 	s.Sessions.Put(ctx, sessOIDCReturn, returnTo)
-	return s.OIDC.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), nil
+	oc := o.oauth
+	oc.RedirectURL = Origin(s.Cfg.PublicURL, r) + CallbackPath
+	s.Sessions.Put(ctx, sessOIDCRedirect, oc.RedirectURL)
+	return oc.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), nil
 }
 
 // FinishOIDC validates the callback, signs the user in and returns the local
 // path to send the browser to.
 func (s *Service) FinishOIDC(r *http.Request, state, code string) (string, error) {
 	ctx := r.Context()
-	o := s.OIDC
-	if o == nil {
-		return "", errors.New("OIDC is not enabled")
+	o, err := s.Provider(ctx)
+	if err != nil {
+		return "", err
 	}
 	want := s.Sessions.PopString(ctx, sessOIDCState)
 	nonce := s.Sessions.PopString(ctx, sessOIDCNonce)
@@ -105,8 +134,10 @@ func (s *Service) FinishOIDC(r *http.Request, state, code string) (string, error
 	if want == "" || state != want {
 		return "", errors.New("login state mismatch; start again")
 	}
+	oc := o.oauth
+	oc.RedirectURL = s.Sessions.PopString(ctx, sessOIDCRedirect)
 	cctx := oidc.ClientContext(ctx, o.client)
-	tok, err := o.oauth.Exchange(cctx, code, oauth2.VerifierOption(verifier))
+	tok, err := oc.Exchange(cctx, code, oauth2.VerifierOption(verifier))
 	if err != nil {
 		return "", fmt.Errorf("token exchange: %w", err)
 	}
@@ -124,6 +155,17 @@ func (s *Service) FinishOIDC(r *http.Request, state, code string) (string, error
 	var claims map[string]any
 	if err := idt.Claims(&claims); err != nil {
 		return "", err
+	}
+	// Many providers keep email and groups out of the ID token and answer them here.
+	if ui, err := o.provider.UserInfo(cctx, oauth2.StaticTokenSource(tok)); err == nil && ui.Subject == idt.Subject {
+		var more map[string]any
+		if ui.Claims(&more) == nil {
+			for k, v := range more {
+				if _, ok := claims[k]; !ok {
+					claims[k] = v
+				}
+			}
+		}
 	}
 	id := identityFromClaims(o.cfg, idt.Issuer, idt.Subject, claims)
 	if !emailAllowed(id.Email, o.cfg.AllowedEmailDomains) {
@@ -168,13 +210,17 @@ func identityFromClaims(c config.OIDC, issuer, subject string, claims map[string
 
 // LogoutOIDC ends the local session and, when endSessionLogout is on and the
 // IdP offers it, returns the IdP's end-session URL to send the browser to.
-func (s *Service) LogoutOIDC(ctx context.Context) (string, error) {
+func (s *Service) LogoutOIDC(r *http.Request) (string, error) {
+	ctx := r.Context()
 	hint := s.Sessions.GetString(ctx, sessOIDCIDToken)
 	if err := s.Logout(ctx); err != nil {
 		return "", err
 	}
-	o := s.OIDC
-	if o == nil || !o.cfg.EndSessionLogout || o.endSession == "" || hint == "" {
+	if hint == "" || !s.SignInSettings().OIDC.EndSessionLogout {
+		return "", nil
+	}
+	o, err := s.Provider(ctx)
+	if err != nil || o.endSession == "" {
 		return "", nil
 	}
 	u, err := url.Parse(o.endSession)
@@ -184,7 +230,7 @@ func (s *Service) LogoutOIDC(ctx context.Context) (string, error) {
 	q := u.Query()
 	q.Set("id_token_hint", hint)
 	q.Set("client_id", o.cfg.ClientID)
-	q.Set("post_logout_redirect_uri", o.publicURL+"/")
+	q.Set("post_logout_redirect_uri", Origin(s.Cfg.PublicURL, r)+"/")
 	u.RawQuery = q.Encode()
 	return u.String(), nil
 }

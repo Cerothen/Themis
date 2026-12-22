@@ -88,10 +88,33 @@ func (d *Deps) giveTime(ctx context.Context, child, device string, seconds int, 
 			d.Changed(ctx, "child", child)
 		}
 	}
-	if err == nil && d.Hub != nil {
-		d.Hub.NotifyDevices("time.changed")
+	if err == nil {
+		d.timeChanged(ctx, child)
 	}
 	return err
+}
+
+// timeChanged has connected devices fetch a child's time and wakes the sleeping ones the child uses.
+func (d *Deps) timeChanged(ctx context.Context, child string) {
+	if d.Hub != nil {
+		d.Hub.NotifyDevices("time.changed")
+	}
+	if d.Wake == nil {
+		return
+	}
+	rows, err := d.DB.QueryContext(ctx, `SELECT device_id FROM device_wake WHERE device_id IN (
+		SELECT device_id FROM device_assignment_child WHERE child_id = ?1 UNION SELECT device_id FROM device_assignment WHERE default_child_id = ?1
+		UNION SELECT device_id FROM device_user WHERE child_id = ?1)`, child)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			d.Wake.Wake(id)
+		}
+	}
 }
 
 func registerChildTime(api huma.API, d *Deps) {
@@ -148,9 +171,7 @@ func registerChildTime(api huma.API, d *Deps) {
 						return nil, err
 					}
 				}
-				if d.Hub != nil {
-					d.Hub.NotifyDevices("time.changed")
-				}
+				d.timeChanged(ctx, in.ID)
 			} else if err := d.giveTime(ctx, in.ID, "", n, false, p.UserID); err != nil {
 				return nil, err
 			}

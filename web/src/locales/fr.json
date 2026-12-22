@@ -117,7 +117,11 @@
     "lockedBy": "{{name}} modifie ceci jusqu'à {{until}}. Vous pouvez le lire mais pas le modifier.",
     "lockedTitle": "Quelqu'un d'autre est en train de modifier",
     "reacquire": "Reverrouiller",
-    "takeOver": "Prendre la main"
+    "takeOver": "Prendre la main",
+    "tabError": "contient des erreurs",
+    "tabChanged": "modifié",
+    "row": "Ligne {{n}}",
+    "notSaved": "Pas encore enregistré"
   },
   "errors": {
     "bad_login": "Nom d'utilisateur ou mot de passe incorrect.",
@@ -133,7 +137,8 @@
     "unknown": "Une erreur s'est produite.",
     "browser_exists": "Ce navigateur reçoit déjà les notifications.",
     "browser_gone": "Ce navigateur n'accepte plus les notifications. Réactivez-les depuis celui-ci.",
-    "not_debug_build": "Seuls les appareils avec une version de débogage tiennent un journal."
+    "not_debug_build": "Seuls les appareils avec une version de débogage tiennent un journal.",
+    "set_in_file": "Ceci est défini dans le fichier de configuration du serveur et ne peut pas être modifié ici."
   },
   "f": {
     "accessibility": "Accessibilité",
@@ -333,13 +338,26 @@
     "lastRefreshed": "Dernier téléchargement {{when}}",
     "notRefreshed": "Pas encore téléchargée",
     "refreshNow": "Télécharger maintenant",
-    "chooseEarning": "Choisissez les questions et les taux à appliquer",
     "lockedBy": "En cours de modification par",
     "freeSkips": "Passages gratuits",
     "freeSkipsHint": "Passer ce jeu n’utilise aucun passage et marche même s’il n’en reste plus. Pratique quand un mot est difficile à comprendre.",
     "whoUsesHint": "Enfants autorisés à utiliser l’appareil. On peut passer à un autre depuis la page d’accueil de l’app, même si l’appareil a un enfant par défaut.",
     "packagesHintPc": "Noms de fichiers de programmes comme minecraft.exe (renommer le fichier ne sert à rien), noms de paquets d’applications du Store, un dossier avec tout son contenu (C:\\Games\\*), ou publisher:Nom pour tout ce qu’une entreprise a signé.",
-    "programName": "Programme"
+    "programName": "Programme",
+    "general": "Général",
+    "location": "Emplacement",
+    "rewards": "Récompenses",
+    "allowCount": "{{n}} autorisés",
+    "blockCount": "{{n}} refusés",
+    "knownApps": "Tapez pour chercher parmi les logiciels trouvés sur vos appareils, ou saisissez autre chose.",
+    "knownAppsNone": "Aucun appareil avec ce système n’a encore signalé ses logiciels. Vous pouvez saisir les entrées vous-même.",
+    "folderHint": "* Un programme installé avec tout son dossier : les autres exécutables qu’il contient sont inclus.",
+    "searchApps": "Nom ou paquet",
+    "mixHint": "Poids : la fréquence d’un jeu par rapport aux autres. Niveau : plus facile ou plus difficile que l’année de l’enfant.",
+    "weightHint": "Fréquence par rapport aux autres",
+    "levelShiftHint": "Plus facile ou plus difficile que l’année de l’enfant",
+    "level": "Niveau",
+    "levelSame": "Même niveau"
   },
   "links": {
     "createNew": "Créer...",
@@ -350,7 +368,10 @@
     "link": "Lier",
     "nothingToLink": "Tout est déjà lié",
     "remove": "Retirer",
-    "up": "Monter"
+    "up": "Monter",
+    "find": "Chercher",
+    "open": "Ouvrir",
+    "new": "Nouveau"
   },
   "login": {
     "createAdmin": "Créer l'administrateur",
@@ -366,7 +387,8 @@
       "no_account": "Vous n'avez pas de compte ici. Demandez à un administrateur d'en créer un.",
       "disabled": "Ce compte est désactivé.",
       "domain": "Les comptes de ce domaine e-mail ne sont pas autorisés.",
-      "sso": "Échec de l'authentification unique."
+      "sso": "Échec de l'authentification unique.",
+      "setup": "L’authentification unique n’arrive pas à joindre le fournisseur d’identité. Un administrateur peut voir pourquoi dans Réglages, Connexion."
     }
   },
   "nav": {
@@ -481,7 +503,8 @@
     "users": "Utilisateurs et groupes",
     "wifi": "Wi-Fi",
     "location": "Position",
-    "customGames": "Jeux personnalisés"
+    "customGames": "Jeux personnalisés",
+    "signIn": "Connexion"
   },
   "n": {
     "add": "Ajouter une destination",
@@ -725,7 +748,8 @@
       "done": "Terminé",
       "failed": "Échec",
       "expired": "Expiré"
-    }
+    },
+    "connectHint": "La connexion réveille l’appareil et liste ses fichiers."
   },
   "dev": {
     "webEngine": "Moteur du navigateur",
@@ -738,7 +762,8 @@
       "apps": "Applications",
       "files": "Fichiers",
       "network": "Réseau",
-      "logs": "Journaux"
+      "logs": "Journaux",
+      "general": "Général"
     },
     "sent": "Envoyé à l'appareil",
     "queued": "En attente de la connexion de l'appareil",
@@ -763,7 +788,6 @@
     "yes": "Oui",
     "no": "Non",
     "cmd": {
-      "sync": "Synchroniser",
       "lock": "Éteindre l'écran",
       "unlock_screen": "Déverrouiller l'écran",
       "ring": "Faire sonner",
@@ -838,7 +862,8 @@
       "level_W": "Avertissements et erreurs",
       "level_E": "Erreurs seulement",
       "newest": "Aller à la dernière ligne",
-      "hint": "Les heures sont en UTC. Le journal peut contenir des noms de sites et d'applications, mais ni codes ni mots de passe. L'appareil cesse d'envoyer quand vous quittez cet onglet."
+      "hint": "Les heures sont en UTC. Le journal peut contenir des noms de sites et d'applications, mais ni codes ni mots de passe. L'appareil cesse d'envoyer quand vous quittez cet onglet.",
+      "connectHint": "La connexion réveille l’appareil et lui fait envoyer son journal."
     },
     "users": "Utilisateurs de cet appareil",
     "usersHint": "Les comptes utilisateurs du système. Ils font partie de cet appareil et suivent ses règles. Un compte associé à un enfant démarre avec cet enfant ; pour les autres, le réglage ci-dessus s’applique. On peut changer d’enfant à tout moment ; le choix par défaut revient au prochain verrouillage de l’écran.",
@@ -862,7 +887,16 @@
     "adminUser": "Administrateur",
     "adminUserHint": "Un administrateur peut supprimer n’importe quel programme, celui-ci aussi. Les règles de ce compte ne tiennent que si son propriétaire les accepte. Un compte standard convient mieux à un enfant.",
     "usersHintPc": "Les comptes Windows de cet ordinateur. Un compte lié à un enfant démarre avec cet enfant. Un compte sans enfant utilise l’enfant par défaut ci-dessus, ou demande qui l’utilise. On peut changer d’enfant à tout moment ; le choix par défaut revient au prochain verrouillage de l’écran.",
-    "newUserPcHint": "Ajoute un compte standard sans mot de passe. Définissez-en un dans Actions pendant que sa session est ouverte."
+    "newUserPcHint": "Ajoute un compte standard sans mot de passe. Définissez-en un dans Actions pendant que sa session est ouverte.",
+    "connect": "Se connecter",
+    "wakeNow": "Réveiller",
+    "syncNow": "Synchroniser",
+    "wakeResult": {
+      "online": "L’appareil est déjà connecté.",
+      "sent": "Réveil envoyé. L’appareil devrait se connecter dans un instant.",
+      "no_target": "Cet appareil n’a pas de service push et ne peut pas être réveillé. Il répondra à sa prochaine vérification.",
+      "failed": "Le réveil n’a pas pu être envoyé."
+    }
   },
   "kid": {
     "picture": "Importer une photo",
@@ -903,7 +937,12 @@
     },
     "pinRule": "4 à 12 chiffres",
     "patternRule": "Touchez au moins 4 points dans l'ordre",
-    "setSignIn": "Définir la connexion"
+    "setSignIn": "Définir la connexion",
+    "tab": {
+      "time": "Temps",
+      "access": "Connexion et affichage",
+      "data": "Données"
+    }
   },
   "cg": {
     "needs": "Nécessite",
@@ -1055,5 +1094,78 @@
     "temporary_windows": "Changements temporaires des règles",
     "activity_log": "Journal d'activité",
     "time_ledger": "Relevés de temps"
+  },
+  "err": {
+    "name": "Donnez-lui un nom.",
+    "required": "Remplissez ce champ.",
+    "duplicate": "Cet élément figure deux fois dans la liste.",
+    "limit_minutes": "Indiquez combien de minutes par jour sont autorisées, ou choisissez Autoriser ou Refuser.",
+    "window_limit": "Indiquez combien de minutes sont autorisées dans cette plage, ou choisissez Aucun accès.",
+    "choose_action": "Choisissez ce qui se passe pour cet élément.",
+    "choose_earning": "Choisissez les questions et les taux qui s’appliquent, ou créez-en.",
+    "days": "Choisissez au moins un jour.",
+    "date": "Choisissez une date.",
+    "end_before_start": "La date de fin précède la date de début.",
+    "place": "Cherchez une adresse ou cliquez sur la carte pour choisir le lieu.",
+    "unknown": "Ce réglage n’existe plus. Retirez-le.",
+    "wrong_os": "Ceci est pour un autre système d’exploitation.",
+    "wrong_kind": "Impossible à lier ici : c’est pour un autre type d’élément ou un autre système.",
+    "range": "Ce nombre est trop petit ou trop grand.",
+    "whole_number": "Entrez un nombre entier.",
+    "number": "Entrez un nombre.",
+    "choose": "Choisissez une des options.",
+    "https": "L’adresse doit commencer par https://.",
+    "address": "Utilisez une adresse IP comme 10.0.0.5 ou un réseau comme 10.0.0.0/24.",
+    "gone": "Un élément lié ici a été supprimé entre-temps. Retirez le lien et choisissez à nouveau.",
+    "not_accepted": "Le serveur ne peut pas enregistrer ceci tel quel. Vérifiez la partie signalée.",
+    "format": "Le format n’est pas celui attendu.",
+    "too_long": "Utilisez au plus {{n}} caractères.",
+    "too_short": "Utilisez au moins {{n}} caractères.",
+    "at_least": "Au moins {{n}}.",
+    "at_most": "Au plus {{n}}.",
+    "multiple": "Utilisez des multiples de {{n}}."
+  },
+  "sso": {
+    "oidc": "Authentification unique (OIDC)",
+    "forward": "Forward auth",
+    "oidcOn": "Se connecter par un fournisseur d’identité",
+    "oidcHint": "Fonctionne avec tout fournisseur OpenID Connect, comme VoidAuth, Authentik, Authelia, Keycloak ou Google. Les comptes intégrés restent utilisables.",
+    "locked": "Ces réglages viennent du fichier de configuration du serveur et ne se modifient que là.",
+    "broken": "Ne fonctionne pas",
+    "working": "Fonctionne",
+    "redirect": "Adresse de redirection",
+    "redirectHint": "Enregistrez cette adresse pour l’application chez votre fournisseur d’identité.",
+    "issuer": "Adresse de l’émetteur",
+    "issuerHint": "L’adresse du fournisseur. Elle peut être sur votre réseau local.",
+    "clientId": "Identifiant client",
+    "clientSecret": "Secret client",
+    "accounts": "Comptes",
+    "autoCreateUsers": "Créer un compte à la première connexion",
+    "autoCreateUsersHint": "Les nouveaux comptes ne peuvent rien faire avant d’être dans un groupe de permissions.",
+    "linkByEmail": "Lier au compte ayant la même adresse e-mail",
+    "linkByEmailHint": "Seulement si le fournisseur indique que l’adresse est vérifiée. Indiquez d’abord votre adresse dans vos réglages personnels.",
+    "domains": "Domaines e-mail autorisés",
+    "domainsHint": "Laissez vide pour tout autoriser. Appuyez sur Entrée après chacun.",
+    "endSessionLogout": "Se déconnecter aussi du fournisseur",
+    "endSessionLogoutHint": "La déconnexion ici met fin à la session chez le fournisseur d’identité.",
+    "buttonLabel": "Texte du bouton de connexion",
+    "claims": "Scopes et claims",
+    "claimsHint": "Les noms habituels sont déjà indiqués. Ne les changez que si votre fournisseur en utilise d’autres.",
+    "scopes": "Scopes",
+    "groupsClaim": "Claim des groupes",
+    "usernameClaim": "Claim du nom d’utilisateur",
+    "emailClaim": "Claim de l’e-mail",
+    "test": "Tester",
+    "testOk": "Le fournisseur d’identité répond. Enregistrez, puis connectez-vous une fois pour vérifier le reste.",
+    "forwardOn": "Faire confiance à la connexion du proxy inverse",
+    "forwardHint": "Le proxy connecte les personnes et transmet leur nom dans des en-têtes. Les comptes sont créés à la première visite, sans permission.",
+    "proxies": "Adresses du proxy",
+    "proxiesHint": "Seules les requêtes venant de ces adresses peuvent nommer une personne. Appuyez sur Entrée après chacune.",
+    "serverProxies": "Également de confiance, d’après le fichier de configuration : {{list}}",
+    "proxyWarning": "Toute personne pouvant joindre le serveur depuis ces adresses peut se connecter au nom de n’importe qui. N’indiquez que le proxy, jamais tout votre réseau.",
+    "userHeader": "En-tête du nom d’utilisateur",
+    "nameHeader": "En-tête du nom",
+    "emailHeader": "En-tête de l’e-mail",
+    "groupsHeader": "En-tête des groupes"
   }
 }

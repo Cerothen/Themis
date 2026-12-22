@@ -27,8 +27,7 @@ test.describe('sandbox', () => {
     await app.dialog().getByRole('button', { name: 'Cancel' }).click();
     const row = page.getByRole('row', { name: /Sandbox probe/ });
     await expect(row.getByText('Waiting for you')).toBeVisible();
-    await row.getByRole('button').last().click();
-    await page.getByRole('menuitem', { name: 'Try' }).click();
+    await row.getByRole('button', { name: 'Try' }).click();
     await expect(page.getByText(/^(Solved|Passed|Failed:.*)/).first()).toBeVisible({ timeout: 25_000 });
     await expect(page.getByText(/^Failed:/)).toHaveCount(0);
   });
@@ -58,8 +57,7 @@ test('the example of the specification installs from a compressed file and plays
   await expect(app.dialog().getByText('What Missing Part may do')).toBeVisible();
   await expect(app.dialog().getByText('Notes about this package')).toHaveCount(0);
   await app.dialog().getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('row', { name: /Missing Part/ }).getByRole('button').last().click();
-  await page.getByRole('menuitem', { name: 'Try' }).click();
+  await page.getByRole('row', { name: /Missing Part/ }).getByRole('button', { name: 'Try' }).click();
   await expect(app.dialog().getByText('Ready')).toBeVisible();
   const game = app.dialog().frameLocator('iframe');
   const [, first, sum] = /(\d+) \+ \? = (\d+)/.exec((await game.locator('#task').textContent())!)!;
@@ -70,8 +68,7 @@ test('the example of the specification installs from a compressed file and plays
 
 test('every game can be tried', async ({ app, page }) => {
   await page.goto('/learning/games');
-  await page.getByRole('row', { name: /Missing number/ }).getByRole('button').last().click();
-  await page.getByRole('menuitem', { name: 'Try' }).click();
+  await page.getByRole('row', { name: /Missing number/ }).getByRole('button', { name: 'Try' }).click();
   await expect(app.dialog().getByText('Ready')).toBeVisible();
   const task = app.dialog().frameLocator('iframe').locator('.stage');
   await expect(task).not.toBeEmpty();

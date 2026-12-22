@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"reflect"
 	"strings"
@@ -551,7 +552,23 @@ func Err(err error) error {
 	case errors.Is(err, ErrBadField):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case isConstraint(err):
-		return huma.Error422UnprocessableEntity("invalid: " + err.Error())
+		// Checks before the write should have caught this. The person gets the place and
+		// a plain reason; the database's own words go to the log.
+		slog.Warn("the database refused a save", "error", err)
+		where, code, m := "body", "not_accepted", err.Error()
+		var re *RowError
+		if errors.As(err, &re) {
+			where += "." + re.Field
+		}
+		switch {
+		case strings.Contains(m, "UNIQUE"):
+			code = "duplicate"
+		case strings.Contains(m, "FOREIGN KEY"):
+			code = "gone"
+		case strings.Contains(m, "does not match"):
+			code = "wrong_kind"
+		}
+		return huma.Error422UnprocessableEntity("invalid", &huma.ErrorDetail{Location: where, Message: code})
 	}
 	return err
 }

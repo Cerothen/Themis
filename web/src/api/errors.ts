@@ -1,4 +1,5 @@
 import i18n from '../i18n';
+import { problemsOf, problemText } from '../lib/problems';
 
 // Server errors become codes the UI translates; the server's English text is only a fallback.
 export class ApiError extends Error {
@@ -32,7 +33,7 @@ export function errorText(e: unknown): string {
   if (!(e instanceof ApiError)) return e instanceof Error ? e.message : t('errors.unknown');
   const known = t(`errors.${e.code}`, { defaultValue: '' });
   if (e.status !== 422 && known) return known;
-  const first = Array.isArray(e.detail) ? (e.detail[0] as { location?: string; message?: string } | undefined) : undefined;
-  const more = first?.message ? `${first.location?.replace(/^body\./, '') ?? ''}: ${first.message}` : e.message;
-  return known && more !== e.code ? `${known} (${more})` : known || more;
+  const said = problemsOf(e);
+  if (said.length) return [...new Set(said.map((p) => problemText(p.code)))].join(' ');
+  return known && e.message !== e.code ? `${known} (${e.message})` : known || e.message;
 }

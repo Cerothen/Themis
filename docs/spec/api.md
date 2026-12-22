@@ -5,7 +5,7 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 ## Conventions
 
 - `/api/v1` is for people (session cookie or access token), `/api/device/v1` for devices.
-- JSON, camelCase, RFC 3339 times, ULID ids. Errors are RFC 9457 problem details.
+- JSON, camelCase, RFC 3339 times, ULID ids. Errors are RFC 9457 problem details. A refused field is listed in `errors` with its `location` (`body.items[3].limitMinutes`) and a code as `message` (`required`, `duplicate`, `limit_minutes`, …), which clients translate.
 - **Entities** all work the same way: `GET` (list with `os`, `kind`, `q`), `POST`, `GET/PUT/DELETE /{id}`, `PATCH ?ids=` for one change to many, `DELETE ?ids=`, and `GET /{id}/usage` for what links to it. Each has `name`, `note`, `color`, who made and changed it, and `usedBy`. Deleting removes the links to it.
 - **Edit locks:** a `PUT` from a session needs the item's lock (`POST /locks`), which lasts 10 minutes (a setting) and is renewed by the editor while the person is active. Administrators can take one over. A token may save when nobody else holds the lock.
 - Permissions are in `shared/permissions.yaml`; see [auth.md](auth.md).
@@ -17,14 +17,14 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 | Sign-in | `/auth/config`, `/auth/first-run`, `/auth/login`, `/auth/logout`, `/auth/oidc/*`, `/me`, `/me/password`, `/me/sessions`, `/me/tokens` |
 | Entities | `/children`, `/devices` (no create), `/policies`, `/software-groups`, `/hardware-groups`, `/wifi-groups`, `/domain-groups` (`/{id}/refresh`), `/phone-groups`, `/schedules`, `/holidays`, `/places`, `/games`, `/game-groups`, `/earnings`, `/chores`, `/users` (`/builtin`, `/{id}/password`), `/groups` |
 | Child | `/children/{id}/policies`, `/credential`, `/avatar`, `/time` (read; give or take `seconds` for `now` or the `bank`), `/temp-windows`, `/export`, `/data` (delete what was collected) |
-| Device | `/devices/{id}/policies`, `/assignment` (default children, and the child and app list of each account), `/status` (everything it reports), `/apps`, `/pin`, `/pin/rotate`, `/commands`, `/screenshots`, `/live`, `/live/input`, `/logs` (debug builds), `/locations`, `/transfers`, `/uploads`, `/wireguard`; `DELETE ?pin=` is force delete |
+| Device | `/devices/{id}/policies`, `/assignment` (default children, and the child and app list of each account), `/status` (everything it reports), `/apps`, `/pin`, `/pin/rotate`, `/commands`, `/wake` (a push so that it connects now; the answer says `online`, `sent`, `no_target` or `failed`), `/screenshots`, `/live`, `/live/input`, `/logs` (debug builds), `/locations`, `/transfers`, `/uploads`, `/wireguard`; `DELETE ?pin=` is force delete |
 | Adding devices | `/enrollments` (ticket), `/enrollments/app` (app with a ticket built in), `/reconnect-requests`, `/agents` (packages), `/signing-key` (the key every app is signed with) |
 | Requests | `/requests`, `/requests/time/{id}`, `/requests/apps/{id}`, `/requests/chores/{id}` |
 | What applies | `/settings/registry`, `/templates`, `/policies/{id}/export`, `/policies/import` (a file or a template; missing building blocks are created, same names reused), `/preview`, `/capabilities`, `/live` (who is using what right now) |
 | Custom games | `/custom-games`, `/custom-games/sessions`, `…/versions/{version}`, `…/replay-url`, `/children/{child}/custom-games/{id}/state` |
 | Notifications | `/notify/services`, `/notify/targets` (`/{id}/test`), `/notify/push` (the key a browser needs to subscribe; the result is saved as a target of the service `browser`) |
-| Reports | `/reports/usage`, `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps`, `/apps/{id}/icon`, `/maps`, `/maps/search` |
-| Server | `/settings/server`, `/retention`, `/ca`, `/ca/rotate`, `/backups`, `/health`, `/audit`, `/permissions`, `/locks` |
+| Reports | `/reports/usage`, `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps` (software seen on the devices, `os` for one system), `/apps/{id}/icon`, `/maps`, `/maps/search` |
+| Server | `/settings/server`, `/settings/sign-in` (`/oidc`, `/oidc/test`, `/forward-auth`; administrators), `/retention`, `/ca`, `/ca/rotate`, `/backups`, `/health`, `/audit`, `/permissions`, `/locks` |
 | Live | `/ws`: events that tell the page to fetch again; data always comes from REST |
 
 Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets/…` serves custom game files from signed links that last an hour.

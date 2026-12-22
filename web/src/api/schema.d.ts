@@ -1528,6 +1528,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/{id}/wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a push so that a sleeping device checks in now */
+        post: operations["wake-device"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{id}/wireguard": {
         parameters: {
             query?: never;
@@ -2824,6 +2841,74 @@ export interface paths {
         /** Change server settings */
         put: operations["update-server-settings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Single sign-on and forward auth (administrators) */
+        get: operations["get-sign-in-settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/sign-in/forward-auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set up sign-in by the reverse proxy (administrators; refused when the configuration file sets it) */
+        put: operations["update-forward-auth-settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/sign-in/oidc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set up single sign-on (administrators; refused when the configuration file sets it) */
+        put: operations["update-oidc-settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/sign-in/oidc/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check that the identity provider answers (administrators) */
+        post: operations["test-oidc-settings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4248,6 +4333,21 @@ export interface components {
             password: string;
             username: string;
         };
+        ForwardAuthSettings: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ForwardAuthSettings.json
+             */
+            readonly $schema?: string;
+            emailHeader: string;
+            enabled: boolean;
+            groupsHeader: string;
+            nameHeader: string;
+            /** @description Addresses or networks that may set these headers, besides the configuration file's trustedProxies */
+            trustedProxies: string[] | null;
+            userHeader: string;
+        };
         Game: {
             /**
              * Format: uri
@@ -4943,6 +5043,29 @@ export interface components {
             quietEnd?: string;
             quietStart?: string;
             service: string;
+        };
+        OIDCSettings: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/OIDCSettings.json
+             */
+            readonly $schema?: string;
+            allowedEmailDomains: string[] | null;
+            autoCreateUsers: boolean;
+            buttonLabel: string;
+            clientId: string;
+            /** @description Never sent back; leave out to keep the stored one */
+            clientSecret?: string;
+            emailClaim: string;
+            enabled: boolean;
+            endSessionLogout: boolean;
+            groupsClaim: string;
+            readonly hasSecret?: boolean;
+            issuer: string;
+            linkByEmail: boolean;
+            scopes: string[] | null;
+            usernameClaim: string;
         };
         OverridePIN: {
             /**
@@ -5722,6 +5845,25 @@ export interface components {
             /** Format: int64 */
             seconds: number;
         };
+        SignInSettings: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/SignInSettings.json
+             */
+            readonly $schema?: string;
+            forwardAuth: components["schemas"]["ForwardAuthSettings"];
+            forwardLocked: boolean;
+            oidc: components["schemas"]["OIDCSettings"];
+            /** @description Set in the configuration file, environment or flags: shown, not editable */
+            oidcLocked: boolean;
+            /** @description Why single sign-on doesn't work now */
+            oidcProblem?: string;
+            /** @description The address to register at the identity provider */
+            redirectUrl: string;
+            /** @description trustedProxies from the configuration file */
+            serverProxies: string[] | null;
+        };
         SigningKey: {
             /**
              * Format: uri
@@ -5798,6 +5940,16 @@ export interface components {
             kind: string;
             name: string;
             note: string;
+        };
+        TestOutBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TestOutBody.json
+             */
+            readonly $schema?: string;
+            ok: boolean;
+            problem?: string;
         };
         TimeChange: {
             /**
@@ -6013,6 +6165,20 @@ export interface components {
             registered?: "fcm" | "unifiedpush";
             /** @description Server VAPID public key; set when UnifiedPush is accepted */
             unifiedPushVapid?: string;
+        };
+        WakeOutBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/WakeOutBody.json
+             */
+            readonly $schema?: string;
+            error?: string;
+            /**
+             * @description online: connected already; no_target: the device has no push service and answers at its next check-in
+             * @enum {string}
+             */
+            result: "online" | "sent" | "no_target" | "failed";
         };
         WakeTarget: {
             /**
@@ -7317,7 +7483,10 @@ export interface operations {
     };
     "list-apps": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only apps on devices with this operating system */
+                os?: "android" | "ios" | "windows" | "macos";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9823,6 +9992,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntityUse"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "wake-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WakeOutBody"];
                 };
             };
             /** @description Error */
@@ -14208,6 +14408,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServerSettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-sign-in-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInSettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-forward-auth-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForwardAuthSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInSettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-oidc-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OIDCSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInSettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "test-oidc-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OIDCSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestOutBody"];
                 };
             };
             /** @description Error */

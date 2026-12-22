@@ -107,7 +107,7 @@ function Windows() {
 }
 
 /** Adding a device: Android by code, over USB from this browser or with commands; Windows with an installer. */
-export function AddDevice() {
+export function AddDevice({ os }: { os: System }) {
   const { t } = useTranslation();
   const can = useCan();
   const [opened, setOpened] = useState(false);
@@ -116,7 +116,7 @@ export function AddDevice() {
     <>
       <Button leftSection={<IconPlus size={16} />} onClick={() => setOpened(true)}>{t('add.title')}</Button>
       <Modal opened={opened} onClose={() => setOpened(false)} title={t('add.title')} size="lg">
-        <Tabs defaultValue="android">
+        <Tabs defaultValue={os}>
           <Tabs.List mb="md">
             <Tabs.Tab value="android">{t('os.android')}</Tabs.Tab>
             <Tabs.Tab value="windows">{t('os.windows')}</Tabs.Tab>
