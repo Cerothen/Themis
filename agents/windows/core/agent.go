@@ -802,6 +802,12 @@ func (a *Agent) quickUpload(ctx context.Context, news bool) {
 			}
 			a.mu.Unlock()
 		}
+		return
+	}
+	if news { // the page shows a request as waiting once the server has it
+		if err := a.syncShared(ctx); err != nil {
+			a.log.Warn("shared time failed", "err", err)
+		}
 	}
 }
 

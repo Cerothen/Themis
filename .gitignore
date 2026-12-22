@@ -48,3 +48,4 @@ node_modules/
 /agents/windows/core/web/*
 !/agents/windows/core/web/.gitkeep
 /agents/windows/build/
+/agents/windows/ui/test-results/

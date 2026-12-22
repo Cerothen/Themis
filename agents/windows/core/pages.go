@@ -782,14 +782,14 @@ func (p *pages) do(ctx context.Context, name, key string, in action, out map[str
 		a.signed.account, a.signed.child = "", ""
 		a.mu.Unlock()
 	case "change": // the child's own sign-in
-		if child == nil || !child.Flag("login.child_can_change", true) || !rules.Acceptable(in.Kind, in.New) {
+		if child == nil || !child.Flag("login.child_can_change", true) || in.Kind != "" && !rules.Acceptable(in.Kind, in.New) {
 			return errNo
 		}
 		if c := child.Credential; c != nil && c.Kind != "none" && c.Kind != "" && !a.check(child.ID, func() bool { return rules.CheckSecret(c.Hash, in.Secret) }, out) {
 			out["wrong"] = true
 			return nil
 		}
-		if in.Kind == "" || in.New == "" && in.Kind != "none" {
+		if in.Kind == "" {
 			return nil // only asking whether the old one is right
 		}
 		hash := ""

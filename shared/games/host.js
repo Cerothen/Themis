@@ -186,6 +186,7 @@
     if (e.source !== window.parent || !m) return;
     if (m.type === 'themis-init' && !started) { started = true; start(m.config); }
     else if (m.type === 'themis-cmd' && m.cmd && m.cmd.type !== 'MDM_INIT') send(m.cmd);
+    else if (m.type === 'themis-ping') out({ type: 'pong' }); // a game stuck in a loop doesn't answer
   });
 
   // "crash" makes skipping free. A broken asset or script must not leave the child on a blank screen.

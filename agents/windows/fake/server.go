@@ -117,7 +117,7 @@ func (s *Server) Call(method, path string, in, out any) error {
 	if r.StatusCode >= 300 {
 		return fmt.Errorf("%s %s: %s %s", method, path, r.Status, b)
 	}
-	if out != nil {
+	if out != nil && len(b) > 0 {
 		return json.Unmarshal(b, out)
 	}
 	return nil
