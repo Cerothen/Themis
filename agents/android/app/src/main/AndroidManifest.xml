@@ -204,6 +204,12 @@
                 android:resource="@xml/accessibility" />
         </service>
 
+        <!-- Enrols the app in a user account it was put into. -->
+        <service
+            android:name=".JoinJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".AdminReceiver"
             android:exported="true"

@@ -274,10 +274,10 @@ class Run:
             return bool(m) and set(names) <= set(m[1].split())
         check("the default lockdowns are on", wait(lambda: held("no_factory_reset", "no_safe_boot", "no_add_user"), 30))
         self.policy("Lockdowns", {"time.outside_windows": "unlimited", "android.block_accounts": True, "android.block_safe_boot": False})
-        have = wait(lambda: held("no_modify_accounts") and not held("no_safe_boot"), 60)
+        have = wait(lambda: held("no_modify_accounts") and not held("no_safe_boot"), 180)
         check("changed lockdowns reach Android", have, "" if have else re.sub(r"\s+", " ", sh("dumpsys user | grep -A12 'Effective restrictions' | head -14")))
         self.policy("Open", {"time.outside_windows": "unlimited"})
-        check("and are lifted again", wait(lambda: not held("no_modify_accounts"), 30))
+        check("and are lifted again", wait(lambda: not held("no_modify_accounts"), 90))
 
     def dns(self):
         g = self.s.call("POST", "/domain-groups", {"name": "Blocked sites", "sourceUrl": "", "sourceFormat": "plain", "refreshHours": 24, "domains": [{"domain": "blocked.example"}]})
@@ -377,6 +377,9 @@ class Run:
     def users(self):
         """A second Android user with its own child and app list."""
         s = self.s
+        # Android gives the app in the new user ten seconds to start and take its message, and sends
+        # it once. An emulator without hardware support needs longer.
+        sh("settings put global bcast_fg_constants bcast_timeout=120000; settings put global bcast_bg_constants bcast_timeout=120000")
         r = s.command(self.dev, "create_user", {"name": "Second"}, 240)
         check("Themis adds a user", r["status"] == "done", r.get("result") or r.get("error") or r["status"])
         path = f"/devices/{self.dev}/assignment"

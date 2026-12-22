@@ -1,6 +1,10 @@
 package io.github.cerothen.themis.agent
 
 import android.app.admin.DevicePolicyManager
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.os.Build
@@ -9,10 +13,11 @@ import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.provider.Settings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -27,7 +32,7 @@ import kotlinx.serialization.json.Json
 object DeviceUsers {
     private const val TAG = "DeviceUsers"
     private const val SETUP = "setup"
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private const val JOIN_JOB = 1
 
     /** What an account needs to become part of the device. */
     @Serializable
@@ -124,24 +129,37 @@ object DeviceUsers {
         resume(ctx)
     }
 
-    /** Enrols an account whose device handed it a ticket; tried until the server can be reached. */
+    /**
+     * Enrols an account whose device handed it a ticket. As a job, because Android pauses an app
+     * without a service in the background seconds after it was started.
+     */
     fun resume(ctx: Context) {
-        val app = AgentApp.from(ctx)
-        val text = app.store.pendingAccount ?: return
-        scope.launch {
-            var wait = 5_000L
-            while (!app.store.enrolled) {
-                try { enrol(app, text) } catch (e: HttpException) {
-                    // The ticket is used or too old: the device's main account has to make this one again.
-                    DebugLog.w(TAG, "the server refused this account", e)
-                    app.store.pendingAccount = null
-                    return@launch
-                } catch (e: Exception) {
-                    DebugLog.w(TAG, "could not enrol this account yet", e)
-                    delay(wait)
-                    wait = (wait * 2).coerceAtMost(5 * 60_000L)
-                }
-            }
+        if (AgentApp.from(ctx).store.pendingAccount == null) return
+        val jobs = ctx.getSystemService(JobScheduler::class.java)
+        if (jobs.getPendingJob(JOIN_JOB) != null) return // starting the job also brings the app here
+        val job = JobInfo.Builder(JOIN_JOB, ComponentName(ctx, JoinJob::class.java))
+            .setOverrideDeadline(0).setBackoffCriteria(10_000, JobInfo.BACKOFF_POLICY_EXPONENTIAL).setPersisted(true).build()
+        if (jobs.schedule(job) != JobScheduler.RESULT_SUCCESS) DebugLog.w(TAG, "Android refused the job that enrols this account")
+    }
+
+    /** One try to enrol. Returns false when a later one can work, such as when the server can't be reached. */
+    internal suspend fun join(app: AgentApp): Boolean {
+        val text = app.store.pendingAccount
+        if (text == null || app.store.enrolled) return true
+        return try {
+            enrol(app, text)
+            true
+        } catch (e: HttpException) {
+            DebugLog.w(TAG, "the server refused this account", e)
+            if (e.code !in 400..499 || e.code == 429) return false // a proxy without its server, or too many tries
+            // The ticket is used or too old: the device's main account has to make this one again.
+            app.store.pendingAccount = null
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            DebugLog.w(TAG, "could not enrol this account yet", e)
+            false
         }
     }
 
@@ -197,5 +215,20 @@ object DeviceUsers {
         } finally {
             runCatching { Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 0) }
         }
+    }
+}
+
+/** Runs [DeviceUsers.join] until it is settled; Android tries again later when it was not. */
+class JoinJob : JobService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onStartJob(params: JobParameters): Boolean {
+        scope.launch { jobFinished(params, !DeviceUsers.join(AgentApp.from(this@JoinJob))) }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters): Boolean {
+        scope.cancel()
+        return true
     }
 }
