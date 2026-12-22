@@ -14,7 +14,7 @@ import urllib.error, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = "io.github.cerothen.themis"
 GAME = "com.example.game"
-PORT = 18991
+PORT = int(os.environ.get("THEMIS_E2E_PORT", 18991))  # with ANDROID_SERIAL, for runs side by side
 SDK = os.environ.get("ANDROID_HOME", "/opt/android-sdk")
 results = []
 
@@ -107,9 +107,8 @@ def reset():
     sh("stop; rm -f /data/system/device_owner_2.xml /data/system/device_policies.xml /data/system/device_policy_state.xml; "
        # Android 14 keeps what a device owner forbade in the main user's own file too.
        "cd /data/system/users; if which abx2xml; then abx2xml 0.xml - | grep -v '<device_policy' > /data/local/tmp/0.xml && rm -f 0.xml 0.xml.reservecopy && xml2abx /data/local/tmp/0.xml 0.xml; cp 0.xml 0.xml.reservecopy; "
-       "chown system:system 0.xml 0.xml.reservecopy; chmod 600 0.xml 0.xml.reservecopy; fi; sync; reboot")
+       "chown system:system 0.xml 0.xml.reservecopy; chmod 600 0.xml 0.xml.reservecopy; fi; sync; setprop sys.boot_completed 0; start")
     time.sleep(5)
-    adb("wait-for-device", timeout=600)
     booted()
     adb("uninstall", PKG)
 
@@ -227,7 +226,7 @@ class Run:
         check("setup commands", not failed, "; ".join(failed))
         wait(lambda: " 0% packet loss" in sh("ping -c1 -W2 10.0.2.2"), 180, 3)  # the network comes up well after the start
         before = {d["id"] for d in s.items("/devices")}
-        sh(f"am start -W -n {PKG}/.agent.MainActivity")
+        sh(f"am start -n {PKG}/.agent.MainActivity")
         new = None
         for _ in range(3):  # a busy emulator loses a tap now and then
             wait(lambda: tap("Connect"), 60)
@@ -300,6 +299,11 @@ class Run:
             subprocess.run(["tar", "-cf", d + "/probe.tar", "-C", HERE + "/../../../shared/games/probe", "."], check=True)
             with open(d + "/probe.tar", "rb") as f:
                 s.call("POST", "/custom-games", f.read(), "application/x-tar")
+        # A device only gets the games its children can play.
+        self.policy("Free time", {"time.outside_windows": "unlimited", "games.arcade": True})
+        kid = s.call("GET", f"/children/{self.kid}")
+        mine = {k: v for k, v in kid.items() if k not in ("$schema", "id", "createdAt", "updatedAt", "createdBy", "updatedBy", "usedBy")}
+        s.edit("child", self.kid, f"/children/{self.kid}", {**mine, "arcade": [{"gameId": g["id"]} for g in s.items("/games")]})
         s.command(self.dev, "sync")
         have = lambda: int(sh(f"run-as {PKG} find files/custom_games 2>/dev/null -name .package_hash | wc -l") or 0)
         check("every game is downloaded", wait(lambda: have() == len(listed) + 1, 180, 3), f"{have()} of {len(listed) + 1}")
@@ -326,8 +330,6 @@ class Run:
         spelling = next(g["id"] for g in listed if g["key"] == "spelling")
         e = s.call("POST", "/earnings", {"name": "Spelling only", "secondsPerCorrect": 60, "maxMinutesPerWindow": 30, "skips": 0, "skipWindowMinutes": 60, "minSeconds": 0, "bankable": False,
                    "timeMultiplierPct": 100, "arcadeToLearning": False, "items": [{"gameId": spelling, "weight": 1, "gradeOffset": 0}]})
-        kid = s.call("GET", f"/children/{self.kid}")
-        mine = {k: v for k, v in kid.items() if k not in ("$schema", "id", "createdAt", "updatedAt", "createdBy", "updatedBy", "usedBy")}
         s.edit("child", self.kid, f"/children/{self.kid}", {**mine, "earningOverrideId": e["id"]})
         self.policy("Earn", {"time.outside_windows": "unlimited"})
         end = self.window("unlimited", earning=True)
@@ -387,7 +389,7 @@ class Run:
         second = lambda: next((u for u in s.call("GET", path)["users"] if u.get("name") == "Second"), None)
         id = max(map(int, re.findall(r"UserInfo\{(\d+):", sh("pm list users"))))
         sh(f"am switch-user {id}")
-        u = wait(lambda: (lambda u: u if u and u["deviceId"] else None)(second()), 400, 5)
+        u = wait(lambda: (lambda u: u if u and u.get("deviceId") else None)(second()), 400, 5)
         check("the app in the new user joins its device", u and u["managed"], u)
         if not u:
             print(sh(f"am get-current-user; ps -A -o USER,PID,NAME | grep {PKG}; su 0 tail -n 25 /data/user/{id}/{PKG}/files/debug.log; logcat -d -s AndroidRuntime DevicePolicyManager ActivityManager | grep -i 'u{id}\\|{PKG}' | tail -25"))
