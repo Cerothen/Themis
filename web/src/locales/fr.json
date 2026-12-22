@@ -574,7 +574,22 @@
     "exportData": "Télécharger les données",
     "deleteData": "Supprimer les données",
     "deleteDataBody": "L'historique et les temps de cet enfant seront supprimés définitivement.",
-    "dataDeleted": "Données supprimées"
+    "dataDeleted": "Données supprimées",
+    "signing": "Signature des apps",
+    "signingHint": "Chaque app distribuée par ce serveur est signée avec cette clé. Les appareils n’acceptent que les mises à jour signées avec la clé utilisée lors de leur configuration.",
+    "keyServer": "Créée par ce serveur",
+    "keyOwn": "Votre propre clé",
+    "fingerprint": "SHA-256 du certificat",
+    "ownKey": "Utiliser votre propre clé",
+    "ownKeyHint": "Un magasin de clés contenant une seule clé (.p12, .pfx, .jks) et son mot de passe, ou un fichier PEM.",
+    "keyPassword": "Mot de passe du magasin de clés",
+    "newKey": "Créer une nouvelle clé",
+    "certificate": "Télécharger le certificat",
+    "changeKey": "Changer la clé de signature ?",
+    "changeKeyBody": "Toutes les apps enregistrées sont signées à nouveau. Les appareils déjà configurés ({{count}}) continuent de fonctionner, mais ne peuvent plus être mis à jour avant une nouvelle configuration. L’ancienne clé ne peut être récupérée qu’à partir d’une sauvegarde.",
+    "change": "Changer la clé",
+    "otherKey": "Sur ces appareils, l’app est signée avec une autre clé et ne peut pas être mise à jour avant une nouvelle configuration : {{count}}.",
+    "otherKeyDevice": "L’app de cet appareil est signée avec une autre clé que celle de ce serveur. Elle ne peut pas être mise à jour avant une nouvelle configuration de l’appareil."
   },
   "rep": {
     "child": "Enfant",

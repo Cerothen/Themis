@@ -166,6 +166,8 @@ CREATE TABLE device (
     sdk              INTEGER NOT NULL DEFAULT 0,
     agent_version    TEXT NOT NULL DEFAULT '',
     debug_build      INTEGER NOT NULL DEFAULT 0 CHECK (debug_build IN (0, 1)),
+    -- Certificate (hex SHA-256) the installed app is signed with; updates need the same one.
+    signed_by        TEXT NOT NULL DEFAULT '',
     control_tier     TEXT NOT NULL DEFAULT 'notify',
     public_key       BLOB NOT NULL,
     timezone         TEXT NOT NULL DEFAULT '',
@@ -867,6 +869,8 @@ CREATE TABLE agent_package (
     min_sdk      INTEGER NOT NULL DEFAULT 0,
     sha256       TEXT NOT NULL CHECK (length(sha256) = 64),
     size         INTEGER NOT NULL CHECK (size > 0),
+    -- Certificate (hex SHA-256) the app was signed with, for systems the server signs for.
+    signed_by    TEXT NOT NULL DEFAULT '',
     is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1))
 );
 CREATE UNIQUE INDEX agent_package_default ON agent_package (os) WHERE is_default = 1;

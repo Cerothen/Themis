@@ -39,6 +39,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/policyspec"
 	"github.com/Cerothen/themis/server/internal/push"
 	"github.com/Cerothen/themis/server/internal/seal"
+	"github.com/Cerothen/themis/server/internal/signing"
 	"github.com/Cerothen/themis/server/internal/store"
 	"github.com/Cerothen/themis/server/internal/tlsutil"
 	"github.com/Cerothen/themis/server/internal/wake"
@@ -137,7 +138,10 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 		return fail(err)
 	}
 	a.Deps = &v1.Deps{DB: d, Cfg: cfg, Spec: spec, Matrix: capabilities.Get(), Sealer: sealer, Auth: a.Auth, CA: authority, Hub: h, Devices: devSvc, Notify: a.notify,
-		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, TLSFingerprint: tlsFingerprint, ListsDue: make(chan struct{}, 1), Now: time.Now}
+		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir, Signing: signing.New(cfg.DataDir, "Themis", sealer, time.Now)}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, TLSFingerprint: tlsFingerprint, ListsDue: make(chan struct{}, 1), Now: time.Now}
+	if err := a.Deps.Agents.Resign(ctx); err != nil {
+		slog.Warn("apps could not be signed", "error", err)
+	}
 	gameStore.Changed = func(ctx context.Context) { a.Deps.Changed(ctx, "game", "") }
 	if err := gameStore.InstallBuiltin(ctx); err != nil {
 		return fail(fmt.Errorf("built-in games: %w", err))

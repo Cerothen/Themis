@@ -28,6 +28,7 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 	maunium.net/go/mautrix v0.30.0
 	modernc.org/sqlite v1.64.0
+	software.sslmate.com/src/go-pkcs12 v0.8.0
 )
 
 require (

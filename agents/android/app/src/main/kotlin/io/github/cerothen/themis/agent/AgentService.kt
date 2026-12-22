@@ -494,6 +494,7 @@ class AgentService : Service(), Commands.Host {
             phoneNumber = CallControl.ownNumber(this),
             capabilities = e.capabilities(),
             debug = BuildConfig.DEBUG,
+            signedBy = Updater.ownSigners(this).firstOrNull(),
             nextCheckinMinutes = nextCheckinMinutes,
         )
     }

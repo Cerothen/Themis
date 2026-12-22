@@ -1,5 +1,5 @@
-// Package apkstamp writes a small configuration blob into an APK's signing
-// block without re-signing it.
+// Package apkstamp signs APKs with the server's key and writes a small
+// configuration blob into their signing block without re-signing them.
 //
 // The APK Signing Block sits between the last ZIP entry and the central
 // directory. APK Signature Scheme v2/v3 signatures cover the entries, the
@@ -19,7 +19,6 @@
 package apkstamp
 
 import (
-	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -155,42 +154,19 @@ func Stamp(apk, config []byte) ([]byte, error) {
 	}
 	kept = append(kept, pair{id: ConfigID, value: config})
 
-	var body bytes.Buffer
-	writePair := func(p pair) {
-		_ = binary.Write(&body, binary.LittleEndian, uint64(len(p.value)+4))
-		_ = binary.Write(&body, binary.LittleEndian, p.id)
-		body.Write(p.value)
-	}
-	for _, p := range kept {
-		writePair(p)
-	}
 	if hadPadding {
 		// Total block = 8 (size) + pairs + 8 (size) + 16 (magic); pad to 4096.
-		total := int64(8 + body.Len() + 24)
+		total := 32
+		for _, p := range kept {
+			total += 12 + len(p.value)
+		}
 		if rem := total % 4096; rem != 0 {
 			pad := 4096 - rem
 			if pad < 12 {
 				pad += 4096
 			}
-			writePair(pair{id: paddingID, value: make([]byte, pad-12)})
+			kept = append(kept, pair{id: paddingID, value: make([]byte, pad-12)})
 		}
 	}
-	size := uint64(body.Len() + 24)
-
-	var out bytes.Buffer
-	out.Grow(len(apk) + len(config) + 4096)
-	out.Write(apk[:l.blockStart])
-	_ = binary.Write(&out, binary.LittleEndian, size)
-	out.Write(body.Bytes())
-	_ = binary.Write(&out, binary.LittleEndian, size)
-	out.WriteString(magic)
-	newCD := int64(out.Len())
-	out.Write(apk[l.cdOffset:])
-	res := out.Bytes()
-	newEOCD := newCD + (l.eocdOffset - l.cdOffset)
-	if newCD > 0xffffffff {
-		return nil, errors.New("APK too large for ZIP32")
-	}
-	binary.LittleEndian.PutUint32(res[newEOCD+16:], uint32(newCD))
-	return res, nil
+	return assemble(apk[:l.blockStart], kept, apk[l.cdOffset:l.eocdOffset], apk[l.eocdOffset:])
 }

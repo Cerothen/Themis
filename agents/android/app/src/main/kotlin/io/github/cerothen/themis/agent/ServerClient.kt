@@ -66,6 +66,8 @@ data class DeviceStatus(
     val phoneNumber: String? = null,
     val capabilities: List<Capability> = emptyList(),
     val debug: Boolean = false,
+    /** Certificate (hex SHA-256) this app is signed with. */
+    val signedBy: String? = null,
     /** So the server knows how long silence is normal. */
     val nextCheckinMinutes: Int? = null,
     /** The oldest server this app can use. */
@@ -448,7 +450,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     // --- App updates and games ----------------------------------------------------------------------
 
     @Serializable
-    data class LatestApp(val packageName: String = "", val versionCode: Long = 0, val version: String = "", val sha256: String, val size: Long = 0, val minSdk: Int = 0)
+    data class LatestApp(val packageName: String = "", val versionCode: Long = 0, val version: String = "", val sha256: String, val size: Long = 0, val minSdk: Int = 0, val signedBy: String = "")
 
     /** The release the server offers, or null when it has none. */
     suspend fun latestApp(): LatestApp? = orNull { get("/app/latest") }

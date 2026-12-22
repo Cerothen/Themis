@@ -2813,6 +2813,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signing-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The key that signs every app this server hands out */
+        get: operations["get-signing-key"];
+        /**
+         * Provide your own signing key
+         * @description A PKCS #12 keystore with one key (.p12, .pfx, or a keystore from Android Studio or keytool) and its password, or a PEM file with the private key and its certificate. Every stored app is signed again. Devices that are already set up only accept updates signed with their old key, so they have to be set up again.
+         */
+        put: operations["put-signing-key"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signing-key/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the certificate apps are signed with (public) */
+        get: operations["get-signing-certificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signing-key/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the signing key with a new one the server makes
+         * @description Like providing a key, this means setting up devices again.
+         */
+        post: operations["new-signing-key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/software-groups": {
         parameters: {
             query?: never;
@@ -3079,6 +3137,8 @@ export interface components {
             os: string;
             packageName?: string;
             sha256: string;
+            /** @description Hex SHA-256 of the certificate the server signed it with */
+            signedBy?: string;
             /** Format: int64 */
             size: number;
             version: string;
@@ -3370,6 +3430,8 @@ export interface components {
             phoneNumber?: string;
             /** Format: int64 */
             sdk?: number;
+            /** @description Hex SHA-256 of the certificate the installed app is signed with */
+            signedBy?: string;
             /** @description IANA zone, e.g. America/Toronto */
             timezone?: string;
         };
@@ -3744,6 +3806,8 @@ export interface components {
             rulesRevision?: number;
             /** Format: int64 */
             sdk: number;
+            /** @description Certificate (hex SHA-256) the installed app is signed with. It only accepts updates signed with the same one: compare with GET /signing-key */
+            signedBy?: string;
             /**
              * Format: date-time
              * @description Set when admins were told the tablet went quiet; cleared when it is heard from
@@ -5563,6 +5627,35 @@ export interface components {
             package: string;
             /** Format: int64 */
             seconds: number;
+        };
+        SigningKey: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/SigningKey.json
+             */
+            readonly $schema?: string;
+            /** @description e.g. RSA 3072 */
+            algorithm: string;
+            /**
+             * Format: int64
+             * @description Devices whose app is signed with this key. After a change they can't update until they are set up again
+             */
+            devices: number;
+            /** @description Hex SHA-256 of the certificate, as in 'apksigner verify --print-certs' */
+            fingerprint: string;
+            /** Format: date-time */
+            notAfter: string;
+            /** Format: date-time */
+            notBefore: string;
+            /**
+             * Format: int64
+             * @description Devices whose app is signed with another key and so can't be updated
+             */
+            others: number;
+            /** @description A parent provided the key; otherwise the server made it */
+            provided: boolean;
+            subject: string;
         };
         SoftwareGroup: {
             /**
@@ -13980,6 +14073,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServerSettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-signing-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SigningKey"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "put-signing-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    password?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SigningKey"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-signing-certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PEM */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-pem-file": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "new-signing-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SigningKey"];
                 };
             };
             /** @description Error */

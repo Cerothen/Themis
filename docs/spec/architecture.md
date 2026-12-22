@@ -48,6 +48,7 @@ themis/
     internal/auth ca seal guard version   sign-in, device certificates, sealing, outbound requests, version handshake
     internal/hub live push wake notify    WebSockets, live view, wake-ups, notifications
     internal/domainlist games agents backup   list fetching, game packages, app packages, backups
+    internal/signing apkstamp                 the key every app is signed with; signing APKs and adding a ticket
     migrations/         one SQL migration (goose)
     openapi/            generated openapi.yaml (committed, checked in CI)
   web/                  Vite + React + TypeScript
@@ -56,6 +57,7 @@ themis/
     src/pages/          everything else
     src/kit/            component kit
     src/api/            generated types and client
+  games/                  the built-in games, one HTML package each (TypeScript, Preact)
   agents/               one folder per device agent
     android/            Gradle project
       app/              Android app (screens, services, Device Owner)
@@ -70,7 +72,7 @@ themis/
 
 ## Libraries
 
-**Server (Go):** Huma v2 on chi (API and OpenAPI 3.1), cobra + koanf (CLI, YAML, environment), modernc.org/sqlite (pure Go, so cross-compiling needs no C toolchain), goose, coder/websocket, go-oidc + x/oauth2, alexedwards/scs (sessions), argon2id, webpush-go, nikoksr/notify and mautrix (notification services), filippo.io/age (encrypted backups), ulid, shogo82148/androidbinary (reads an APK's package and version), golang.org/x/image (profile pictures). Certificates and signatures use the standard library.
+**Server (Go):** Huma v2 on chi (API and OpenAPI 3.1), cobra + koanf (CLI, YAML, environment), modernc.org/sqlite (pure Go, so cross-compiling needs no C toolchain), goose, coder/websocket, go-oidc + x/oauth2, alexedwards/scs (sessions), argon2id, webpush-go, nikoksr/notify and mautrix (notification services), filippo.io/age (encrypted backups), ulid, sslmate go-pkcs12 (a provided signing key), shogo82148/androidbinary (reads an APK's package and version), golang.org/x/image (profile pictures). Certificates and signatures use the standard library.
 
 **Web:** React, Mantine, mantine-datatable, @dnd-kit, TanStack Router, Query and Virtual (the device log), openapi-typescript + openapi-fetch, i18next, Leaflet (used directly; react-leaflet's licence isn't compatible), qrcode.react, vite-plugin-pwa, Tango ADB (`@yume-chan/*`) for USB setup. Tests: Vitest, and Playwright (Apache-2.0) for the whole app in a browser; ESLint with i18next's literal-string rule.
 

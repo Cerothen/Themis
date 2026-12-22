@@ -574,7 +574,22 @@
     "exportData": "Daten herunterladen",
     "deleteData": "Daten löschen",
     "deleteDataBody": "Verlauf und Zeiten dieses Kindes werden endgültig gelöscht.",
-    "dataDeleted": "Daten gelöscht"
+    "dataDeleted": "Daten gelöscht",
+    "signing": "App-Signatur",
+    "signingHint": "Jede App, die dieser Server ausgibt, wird mit diesem Schlüssel signiert. Geräte nehmen nur Updates an, die mit dem Schlüssel signiert sind, mit dem sie eingerichtet wurden.",
+    "keyServer": "Von diesem Server erstellt",
+    "keyOwn": "Ihr eigener Schlüssel",
+    "fingerprint": "Zertifikat-SHA-256",
+    "ownKey": "Eigenen Schlüssel verwenden",
+    "ownKeyHint": "Ein Keystore mit einem Schlüssel (.p12, .pfx, .jks) und sein Passwort oder eine PEM-Datei.",
+    "keyPassword": "Keystore-Passwort",
+    "newKey": "Neuen Schlüssel erstellen",
+    "certificate": "Zertifikat herunterladen",
+    "changeKey": "Signaturschlüssel ändern?",
+    "changeKeyBody": "Alle gespeicherten Apps werden neu signiert. Bereits eingerichtete Geräte ({{count}}) funktionieren weiter, können aber erst nach einer neuen Einrichtung wieder aktualisiert werden. Der alte Schlüssel lässt sich nur aus einem Backup wiederherstellen.",
+    "change": "Schlüssel ändern",
+    "otherKey": "Auf diesen Geräten ist die App mit einem anderen Schlüssel signiert und kann erst nach einer neuen Einrichtung aktualisiert werden: {{count}}.",
+    "otherKeyDevice": "Die App auf diesem Gerät ist mit einem anderen Schlüssel signiert als dem dieses Servers. Sie kann erst aktualisiert werden, wenn das Gerät neu eingerichtet wird."
   },
   "rep": {
     "child": "Kind",

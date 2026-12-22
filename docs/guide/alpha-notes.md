@@ -31,4 +31,4 @@ An emulated plain Android passes setup with the guide's commands, blocking, time
 
 ## Upgrading
 
-Take a backup first. Devices update from **Settings › Agents**; the package must be signed with the same key as the installed one.
+Take a backup first. Devices update from **Settings › Agents**; the server signs every package with its own key, so a device set up from this server's `/app` can always update. A device whose app came from elsewhere (Android Studio, a downloaded APK) carries another signature and has to be set up again once.

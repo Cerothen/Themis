@@ -53,6 +53,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
   const word = useRegistryText();
   const caps = useCapabilities();
   const q = useDeviceStatus(id);
+  const key = useQuery({ queryKey: ['signing-key'], queryFn: () => unwrap(api.GET('/api/v1/signing-key')) });
   const s = q.data;
   if (!s) return <Loader size="sm" />;
   const names = new Map((caps.data?.features ?? []).map((f) => [f.id, f.name]));
@@ -80,6 +81,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
         <KtTierBadge tier={s.controlTier} label={word(caps.data?.tiers?.find((x) => x.id === s.controlTier)?.name ?? '')} />
       </Group>
       {s.silentSince && <Alert color="orange">{t('dev.silent', { when: fmt.relative(s.silentSince) })}</Alert>}
+      {s.signedBy && key.data && s.signedBy !== key.data.fingerprint && <Alert color="orange">{t('ops.otherKeyDevice')}</Alert>}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
         {rows.filter(([, v]) => v.trim()).map(([k, v]) => <Group key={k} gap={6}><Text size="sm" c="dimmed">{`${k}:`}</Text><Text size="sm">{v}</Text></Group>)}
       </SimpleGrid>

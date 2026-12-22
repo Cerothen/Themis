@@ -60,6 +60,9 @@ components:
           type: string
         sha256:
           type: string
+        signedBy:
+          description: Hex SHA-256 of the certificate the server signed it with
+          type: string
         size:
           format: int64
           type: integer
@@ -719,6 +722,10 @@ components:
         sdk:
           format: int64
           type: integer
+        signedBy:
+          description: Hex SHA-256 of the certificate the installed app is signed with
+          maxLength: 64
+          type: string
         timezone:
           description: IANA zone, e.g. America/Toronto
           type: string
@@ -1501,6 +1508,9 @@ components:
         sdk:
           format: int64
           type: integer
+        signedBy:
+          description: "Certificate (hex SHA-256) the installed app is signed with. It only accepts updates signed with the same one: compare with GET /signing-key"
+          type: string
         silentSince:
           description: Set when admins were told the tablet went quiet; cleared when it is heard from
           format: date-time
@@ -5741,6 +5751,51 @@ components:
         - package
         - seconds
         - deviceId
+      type: object
+    SigningKey:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/SigningKey.json
+          format: uri
+          readOnly: true
+          type: string
+        algorithm:
+          description: e.g. RSA 3072
+          type: string
+        devices:
+          description: Devices whose app is signed with this key. After a change they can't update until they are set up again
+          format: int64
+          type: integer
+        fingerprint:
+          description: Hex SHA-256 of the certificate, as in 'apksigner verify --print-certs'
+          type: string
+        notAfter:
+          format: date-time
+          type: string
+        notBefore:
+          format: date-time
+          type: string
+        others:
+          description: Devices whose app is signed with another key and so can't be updated
+          format: int64
+          type: integer
+        provided:
+          description: A parent provided the key; otherwise the server made it
+          type: boolean
+        subject:
+          type: string
+      required:
+        - devices
+        - others
+        - fingerprint
+        - subject
+        - algorithm
+        - provided
+        - notBefore
+        - notAfter
       type: object
     SoftwareGroup:
       additionalProperties: false
@@ -13679,6 +13734,109 @@ paths:
       summary: Change server settings
       tags:
         - Settings
+  /api/v1/signing-key:
+    get:
+      operationId: get-signing-key
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SigningKey"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: The key that signs every app this server hands out
+      tags:
+        - Agents
+    put:
+      description: "A PKCS #12 keystore with one key (.p12, .pfx, or a keystore from Android Studio or keytool) and its password, or a PEM file with the private key and its certificate. Every stored app is signed again. Devices that are already set up only accept updates signed with their old key, so they have to be set up again."
+      operationId: put-signing-key
+      requestBody:
+        content:
+          multipart/form-data:
+            encoding:
+              file:
+                contentType: application/octet-stream
+              password:
+                contentType: text/plain
+            schema:
+              properties:
+                file:
+                  contentEncoding: binary
+                  contentMediaType: application/octet-stream
+                  format: binary
+                  type: string
+                password:
+                  maxLength: 1000
+                  type: string
+              required:
+                - file
+              type: object
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SigningKey"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Provide your own signing key
+      tags:
+        - Agents
+  /api/v1/signing-key/certificate:
+    get:
+      operationId: get-signing-certificate
+      responses:
+        "200":
+          content:
+            application/x-pem-file: {}
+          description: PEM
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Download the certificate apps are signed with (public)
+      tags:
+        - Agents
+  /api/v1/signing-key/new:
+    post:
+      description: Like providing a key, this means setting up devices again.
+      operationId: new-signing-key
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SigningKey"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Replace the signing key with a new one the server makes
+      tags:
+        - Agents
   /api/v1/software-groups:
     delete:
       operationId: bulk-delete-software-groups

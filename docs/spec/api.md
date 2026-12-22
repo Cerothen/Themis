@@ -18,7 +18,7 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 | Entities | `/children`, `/devices` (no create), `/policies`, `/software-groups`, `/hardware-groups`, `/wifi-groups`, `/domain-groups` (`/{id}/refresh`), `/phone-groups`, `/schedules`, `/holidays`, `/places`, `/games`, `/game-groups`, `/earnings`, `/chores`, `/users` (`/builtin`, `/{id}/password`), `/groups` |
 | Child | `/children/{id}/policies`, `/credential`, `/avatar`, `/time` (read; give or take `seconds` for `now` or the `bank`), `/temp-windows`, `/export`, `/data` (delete what was collected) |
 | Device | `/devices/{id}/policies`, `/assignment`, `/status` (everything it reports), `/apps`, `/pin`, `/pin/rotate`, `/commands`, `/screenshots`, `/live`, `/live/input`, `/logs` (debug builds), `/locations`, `/transfers`, `/uploads`, `/wireguard`; `DELETE ?pin=` is force delete |
-| Adding devices | `/enrollments` (ticket), `/enrollments/app` (app with a ticket built in), `/reconnect-requests`, `/agents` (packages) |
+| Adding devices | `/enrollments` (ticket), `/enrollments/app` (app with a ticket built in), `/reconnect-requests`, `/agents` (packages), `/signing-key` (the key every app is signed with) |
 | Requests | `/requests`, `/requests/time/{id}`, `/requests/apps/{id}`, `/requests/chores/{id}` |
 | What applies | `/settings/registry`, `/templates`, `/policies/{id}/export`, `/policies/import` (a file or a template; missing building blocks are created, same names reused), `/preview`, `/capabilities`, `/live` (who is using what right now) |
 | Custom games | `/custom-games`, `/custom-games/sessions`, `…/versions/{version}`, `…/replay-url`, `/children/{child}/custom-games/{id}/state` |

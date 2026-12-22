@@ -55,13 +55,22 @@ Guide steps, brand screenshots and command templates live in `shared/guides/` (M
 
 ## Preconfigured APKs
 
-Default method: the server writes a config block into the release APK's signing block (the area v2/v3 signatures don't cover, as Walle and VasDolly do for channel IDs). It must update the signing block size fields and the end-of-central-directory offset. No re-signing and no Android SDK needed. Tested by installing stamped APKs on real Android 11 to 15 devices.
+Default method: the server writes a config block into the release APK's signing block (the area v2/v3 signatures don't cover, as Walle and VasDolly do for channel IDs). It must update the signing block size fields and the end-of-central-directory offset. No Android SDK needed. Tested by installing stamped APKs on real Android 11 to 15 devices.
 
-Optional: a build sidecar container (JDK, Android SDK, Gradle) for custom app name, icon or package ID, signed with the user's own key. Changing the package or key later means Device Owner must be removed first; the console warns about this.
+Optional: a build sidecar container (JDK, Android SDK, Gradle) for custom app name, icon or package ID, signed as below. Changing the package later means Device Owner must be removed first; the console warns about this.
 
 ## Updates
 
-A parent with `agents.manage` uploads the signed release APK in Settings › Agents. The server reads its package and versionCode and refuses another package ID. The default package is what `/app` serves and what devices update to; they check `GET /app/latest` at every check-in and on the `update_app` command. A newer versionCode is downloaded, its SHA-256 checked, and installed with a PackageInstaller session. Device Owner installs silently. Other tiers get an "An update is ready" notification to tap; each version is offered once unless a parent asks again. Android refuses an update signed with a different key, so debug builds can only update to debug builds.
+A parent with `agents.manage` uploads the signed release APK in Settings › Agents. The server reads its package and versionCode, refuses another package ID, and signs the APK with its own key (below), whatever signature it had. The default package is what `/app` serves and what devices update to; they check `GET /app/latest` at every check-in and on the `update_app` command. A newer versionCode is downloaded, its SHA-256 checked, and installed with a PackageInstaller session. Device Owner installs silently. Other tiers get an "An update is ready" notification to tap; each version is offered once unless a parent asks again. Android refuses an update signed with a different key; the device compares the certificates first and says so.
+
+### Signing
+
+This is a self-hosted home app, so nobody needs to buy a certificate. One key signs every app the server hands out:
+
+- The server makes the key on first use (RSA 3072, self-signed for 30 years, `internal/signing`). It is sealed in `<dataDir>/signing/key` and part of backups.
+- A parent can provide their own instead in Settings › Agents (`PUT /signing-key`): a PKCS #12 keystore with one key, or PEM. `POST /signing-key/new` goes back to a server-made key.
+- Android packages are signed at upload with APK Signature Scheme v2 (`internal/apkstamp`, checked against Google's `apksigner`); every Android the app supports accepts it. Other systems follow with their agents.
+- After a change of key all stored packages are signed again, also at the next start if that was cut short. Devices report the certificate of their installed app (`signedBy` at check-in). One that differs can't update until the device is set up again; the web app says how many that affects before the change, and marks such devices afterwards.
 
 ## Leaving
 

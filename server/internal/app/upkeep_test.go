@@ -145,6 +145,53 @@ func upload(t *testing.T, c *client, os, version string, file []byte, want int) 
 	return out
 }
 
+// Every app carries the signature of the server's key or of one a parent provides.
+func TestSigningKey(t *testing.T) {
+	_, c := startWithAdmin(t)
+	d := enrolTablet(t, c)
+	apk, _ := os.ReadFile("testdata/small.apk")
+	app := upload(t, c, "android", "", apk, 201)
+	var key obj
+	c.do("GET", "/api/v1/signing-key", nil, 200, &key)
+	if key["provided"] != false || app["signedBy"] != key["fingerprint"] {
+		t.Fatalf("key %v, app %v", key, app)
+	}
+	d.do("POST", "/api/device/v1/checkin", obj{"controlTier": "device_owner", "signedBy": key["fingerprint"]}, 200, nil)
+	c.do("GET", "/api/v1/signing-key", nil, 200, &key)
+	if key["devices"] != 1.0 || key["others"] != 0.0 {
+		t.Errorf("devices on the key: %v", key)
+	}
+
+	provide := func(password string, want int) (out obj) {
+		store, _ := os.ReadFile("../signing/testdata/studio.p12")
+		var b bytes.Buffer
+		w := multipart.NewWriter(&b)
+		_ = w.WriteField("password", password)
+		f, _ := w.CreateFormFile("file", "studio.p12")
+		_, _ = f.Write(store)
+		w.Close()
+		_ = json.Unmarshal(c.raw("PUT", "/api/v1/signing-key", w.FormDataContentType(), b.Bytes(), want), &out)
+		return out
+	}
+	provide("wrong", 422)
+	own := provide("secret1", 200)
+	if own["provided"] != true || own["others"] != 1.0 || own["fingerprint"] == key["fingerprint"] {
+		t.Errorf("own key: %v", own)
+	}
+	var latest obj
+	d.do("GET", "/api/device/v1/app/latest", nil, 200, &latest)
+	if latest["signedBy"] != own["fingerprint"] || latest["sha256"] == app["sha256"] {
+		t.Errorf("the stored app was not signed again: %v", latest)
+	}
+	if crt := c.raw("GET", "/api/v1/signing-key/certificate", "", nil, 200); !strings.Contains(string(crt), "BEGIN CERTIFICATE") {
+		t.Errorf("certificate: %s", crt)
+	}
+	c.do("POST", "/api/v1/signing-key/new", nil, 200, &key)
+	if key["provided"] != false || key["fingerprint"] == own["fingerprint"] {
+		t.Errorf("new key: %v", key)
+	}
+}
+
 // App packages: read on upload, one default per system, offered to devices and at /app.
 func TestAgentPackages(t *testing.T) {
 	_, c := startWithAdmin(t)
@@ -165,7 +212,7 @@ func TestAgentPackages(t *testing.T) {
 	}
 	var latest obj
 	d.do("GET", "/api/device/v1/app/latest", nil, 200, &latest)
-	if latest["id"] != first["id"] || len(d.raw("GET", "/api/device/v1/app/package", "", nil, 200)) != len(apk) {
+	if latest["id"] != first["id"] || float64(len(d.raw("GET", "/api/device/v1/app/package", "", nil, 200))) != latest["size"] {
 		t.Errorf("offered to the device: %v", latest)
 	}
 	if got := stranger.raw("GET", "/app/windows", "", nil, 200); string(got) != "MZ installer" {

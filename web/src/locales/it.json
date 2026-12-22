@@ -574,7 +574,22 @@
     "exportData": "Scarica i dati",
     "deleteData": "Elimina i dati",
     "deleteDataBody": "La cronologia e i tempi di questo bambino verranno eliminati per sempre.",
-    "dataDeleted": "Dati eliminati"
+    "dataDeleted": "Dati eliminati",
+    "signing": "Firma delle app",
+    "signingHint": "Ogni app distribuita da questo server è firmata con questa chiave. I dispositivi accettano solo aggiornamenti firmati con la chiave usata durante la configurazione.",
+    "keyServer": "Creata da questo server",
+    "keyOwn": "La Sua chiave",
+    "fingerprint": "SHA-256 del certificato",
+    "ownKey": "Usa la Sua chiave",
+    "ownKeyHint": "Un keystore con una sola chiave (.p12, .pfx, .jks) e la sua password, oppure un file PEM.",
+    "keyPassword": "Password del keystore",
+    "newKey": "Crea una nuova chiave",
+    "certificate": "Scarica il certificato",
+    "changeKey": "Cambiare la chiave di firma?",
+    "changeKeyBody": "Tutte le app salvate vengono firmate di nuovo. I dispositivi già configurati ({{count}}) continuano a funzionare, ma non si possono aggiornare finché non vengono configurati di nuovo. La vecchia chiave si può recuperare solo da un backup.",
+    "change": "Cambia chiave",
+    "otherKey": "Su questi dispositivi l’app è firmata con un’altra chiave e non si può aggiornare finché non vengono configurati di nuovo: {{count}}.",
+    "otherKeyDevice": "L’app su questo dispositivo è firmata con una chiave diversa da quella di questo server. Non si può aggiornare finché il dispositivo non viene configurato di nuovo."
   },
   "rep": {
     "child": "Bambino",

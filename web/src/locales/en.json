@@ -574,7 +574,22 @@
     "exportData": "Download data",
     "deleteData": "Delete data",
     "deleteDataBody": "This permanently deletes this child's history and time records.",
-    "dataDeleted": "Data deleted"
+    "dataDeleted": "Data deleted",
+    "signing": "App signing",
+    "signingHint": "Every app this server hands out is signed with this key. Devices only accept updates signed with the key they were set up with.",
+    "keyServer": "Made by this server",
+    "keyOwn": "Your own key",
+    "fingerprint": "Certificate SHA-256",
+    "ownKey": "Use your own key",
+    "ownKeyHint": "A keystore with one key (.p12, .pfx, .jks) and its password, or a PEM file.",
+    "keyPassword": "Keystore password",
+    "newKey": "Make a new key",
+    "certificate": "Download certificate",
+    "changeKey": "Change the signing key?",
+    "changeKeyBody": "All stored apps are signed again. Devices that are already set up ({{count}}) keep working but can't update until you set them up again. The old key can't be brought back unless you have a backup.",
+    "change": "Change key",
+    "otherKey": "The app on these devices is signed with another key and can't be updated until they are set up again: {{count}}.",
+    "otherKeyDevice": "The app on this device is signed with another key than this server's. It can't be updated until the device is set up again."
   },
   "rep": {
     "child": "Child",

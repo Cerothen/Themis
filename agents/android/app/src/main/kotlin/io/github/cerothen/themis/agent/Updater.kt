@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.pm.PackageInfoCompat
@@ -40,6 +41,8 @@ object Updater {
         when {
             latest.packageName != ctx.packageName -> return Outcome.Refused("The server's release is a different app (${latest.packageName})")
             latest.versionCode <= own -> return Outcome.UpToDate("Already on ${latest.version} or newer")
+            latest.signedBy.isNotEmpty() && latest.signedBy !in ownSigners(ctx) ->
+                return Outcome.Refused("${latest.version} is signed with another key; set this device up again to update")
             latest.minSdk > Build.VERSION.SDK_INT -> return Outcome.Refused("${latest.version} needs a newer Android version")
         }
         val silent = app.enforcer.isDeviceOwner
@@ -60,6 +63,18 @@ object Updater {
         return Outcome.Started(
             if (silent) "Installing ${latest.version}" else "Asked the child to install ${latest.version}",
         )
+    }
+
+    /** Certificates (hex SHA-256) the installed app is signed with; Android only accepts updates signed with the same. */
+    fun ownSigners(ctx: Context): List<String> {
+        val pm = ctx.packageManager
+        val signers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES).signatures
+        }
+        return signers.orEmpty().map { s -> MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) } }
     }
 
     private fun sha256(f: File): String {
