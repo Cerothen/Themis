@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -403,7 +404,8 @@ class EarningActivity : ComponentActivity() {
                 Spacer(Modifier.weight(1f))
                 return@Column
             }
-            custom?.let { CustomScreen(it) }
+            // Every round gets a web view of its own: without the key, a skip would leave the old game in place.
+            custom?.let { key(it) { CustomScreen(it) } }
         }
     }
 

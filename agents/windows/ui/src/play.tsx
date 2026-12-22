@@ -86,7 +86,7 @@ export function Play({ play }: { play: Playing }) {
   }, []);
   const go = (what: string) => void send(what, { id: play.id });
   const f = play.feedback, canSkip = play.freeSkip || play.skipsLeft > 0;
-  const skip = <button disabled={!canSkip} onClick={() => go('skip')}>{play.freeSkip ? t('skip') : canSkip ? t('skip_left', play.skipsLeft) : t('no_skips')}</button>;
+  const skip = <button disabled={!canSkip} onClick={() => go('skip')}>{play.free ? t('other_question') : play.freeSkip ? t('skip') : canSkip ? t('skip_left', play.skipsLeft) : t('no_skips')}</button>;
   return (
     <div class="play">
       <header>
@@ -98,7 +98,7 @@ export function Play({ play }: { play: Playing }) {
           <>
             {play.showPause && <button onClick={() => { command({ type: paused ? 'MDM_RESUME' : 'MDM_PAUSE' }); setPaused(!paused); }}>{paused ? t('resume') : t('pause')}</button>}
             {play.showMute && <button onClick={() => { if (!muted) speechSynthesis.cancel(); command({ type: 'MDM_MUTE', muted: !muted }); setMuted(!muted); }}>{muted ? t('sound_on') : t('mute')}</button>}
-            {(play.showSkip || play.trouble) && skip}
+            {(play.showSkip || play.freeSkip) && skip}
           </>
         )}
       </header>

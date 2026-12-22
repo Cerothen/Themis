@@ -377,6 +377,46 @@ class Run:
         self.policy("Open", {"time.outside_windows": "unlimited"})
         sh("input keyevent 3")
 
+    def next_round(self):
+        """Another one and Skip each bring a new puzzle that starts, for a game that needs no arithmetic of the emulator."""
+        s = self.s
+        manifest = {"specVersion": "3.0", "id": "plain", "name": "plain", "version": "1", "ecmaVersion": 2018, "supportedGrades": ["JK", "SK", *(f"G{i}" for i in range(1, 9))]}
+        page = "<html><head></head><body><script>window.MDM = { init() { MDMBridge.onReady(); } };</script></body></html>"
+        with tempfile.TemporaryDirectory() as d:
+            for name, text in (("manifest.json", json.dumps(manifest)), ("index.html", page)):
+                with open(f"{d}/{name}", "w") as f:
+                    f.write(text)
+            subprocess.run(["tar", "-cf", d + "/game.tar", "-C", d, "manifest.json", "index.html"], check=True)
+            with open(d + "/game.tar", "rb") as f:
+                s.call("POST", "/custom-games", f.read(), "application/x-tar")
+        game = next(g["id"] for g in s.items("/games") if g["key"] == "custom:plain")
+        e = s.call("POST", "/earnings", {"name": "Plain only", "secondsPerCorrect": 60, "maxMinutesPerWindow": 30, "skips": 2, "skipWindowMinutes": 60, "minSeconds": 0, "bankable": False,
+                   "timeMultiplierPct": 100, "arcadeToLearning": False, "items": [{"gameId": game, "weight": 1, "gradeOffset": 0}]})
+        kid = s.call("GET", f"/children/{self.kid}")
+        mine = {k: v for k, v in kid.items() if k not in ("$schema", "id", "createdAt", "updatedAt", "createdBy", "updatedBy", "usedBy")}
+        s.edit("child", self.kid, f"/children/{self.kid}", {**mine, "earningOverrideId": e["id"], "arcade": [{"gameId": game}]})
+        self.policy("Free time", {"time.outside_windows": "unlimited", "games.arcade": True})
+        end = self.window("unlimited", earning=True)
+        s.command(self.dev, "sync")
+        check("the game is downloaded", wait(lambda: "custom_games/plain" in sh(f"run-as {PKG} find files/custom_games -name .package_hash"), 120, 3))
+
+        def starts(act):
+            """Whether a round starts after [act]."""
+            lines = len(app_log().splitlines())
+            return bool(wait(act, 60, 1) and wait(lambda: '"type":"ready"' in "\n".join(app_log().splitlines()[lines:]), 40, 1))
+
+        def show(extras=""):
+            sh(f"su 0 am start -n {PKG}/.agent.EarningActivity --activity-clear-task {extras}")
+            return True
+
+        check("a free-time game starts", starts(lambda: show("--es key custom:plain --es grade 3")))
+        check("another one brings a new puzzle, twice", starts(lambda: tap("Another one")) and starts(lambda: tap("Another one")), texts())
+        check("a game that earns starts", starts(show))
+        check("skipping brings a new puzzle, twice", starts(lambda: tap("Skip (2 left)")) and starts(lambda: tap("Skip (1 left)")), texts())
+        check("and then no skips are left", wait(lambda: any("No skips left" in t for t in texts()), 20, 1), texts())
+        end()
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+
     def users(self):
         """A second Android user with its own child and app list."""
         s = self.s
@@ -580,7 +620,7 @@ def build_game(out):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "games", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "sleep", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "sleep", "reboot", "offboard", "fallback"]
 
 
 def main():

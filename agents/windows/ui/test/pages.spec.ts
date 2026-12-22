@@ -198,11 +198,30 @@ test('playing for time and in free time', async ({ page, pc }) => {
   await expect(page.getByText('so skipping it is free')).toBeVisible();
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Skip (1 left)' })).toBeVisible();
+  // The one skip that counts brings a new puzzle as well, and then there is none left.
+  const first = await page.locator('iframe').getAttribute('src');
+  await page.getByRole('button', { name: 'Skip (1 left)' }).click();
+  await expect(page.locator('iframe')).not.toHaveAttribute('src', first!);
+  await ready();
+  await expect(page.getByRole('button', { name: 'No skips left' })).toBeDisabled();
   // A game that hangs can't keep the child there.
   await (await frame()).evaluate(() => { setTimeout(() => { const end = Date.now() + 40_000; while (Date.now() < end); }, 0); });
   await expect(page.getByText('This game ran into a problem.')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByRole('heading', { name: '2 min' })).toBeVisible();
+  // In free time "Another one" always brings a new puzzle.
+  await pc.order('edit', { kind: 'child', path: pc.kids[0], method: `/children/${pc.kids[0]}`, body: { ...kid, earningOverrideId: earning.id, arcade: [{ gameId: sums.id }] } });
+  await pc.order('window', { mode: 'unlimited' });
+  await page.getByRole('button', { name: 'Arithmetic', exact: true }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  for (let i = 0; i < 2; i++) {
+    await ready();
+    const src = await page.locator('iframe').getAttribute('src');
+    await page.getByRole('button', { name: 'Another one' }).click();
+    await expect(page.locator('iframe')).not.toHaveAttribute('src', src!);
+  }
+  await ready();
+  await page.getByRole('button', { name: 'Back' }).click();
   // A game that earns while nothing else is allowed keeps the page on the whole screen.
   await pc.order('window', { mode: 'time_limited', minutes: 0, more: { earningAllowed: true } });
   await expect.poll(async () => (await pc.order('plan')).cover).not.toBe('');
