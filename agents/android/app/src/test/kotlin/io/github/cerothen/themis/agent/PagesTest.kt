@@ -1,0 +1,146 @@
+package io.github.cerothen.themis.agent
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import io.github.cerothen.themis.domain.ArcadeGame
+import io.github.cerothen.themis.domain.BlockReason
+import io.github.cerothen.themis.domain.BundleDevice
+import io.github.cerothen.themis.domain.ChildRules
+import io.github.cerothen.themis.domain.Chore
+import io.github.cerothen.themis.domain.Credential
+import io.github.cerothen.themis.domain.EarningProfile
+import io.github.cerothen.themis.domain.LockoutConfig
+import io.github.cerothen.themis.domain.Mode
+import io.github.cerothen.themis.domain.PinHash
+import io.github.cerothen.themis.domain.RulesBundle
+import io.github.cerothen.themis.domain.Segment
+import io.github.cerothen.themis.domain.SharedChild
+import io.github.cerothen.themis.domain.SharedState
+import io.github.cerothen.themis.domain.SilentClock
+import io.github.cerothen.themis.domain.Source
+import io.github.cerothen.themis.domain.Verdict
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.FixMethodOrder
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowEnvironment
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+/** Opens every screen with real-looking rules, in each language. Pictures go to build/screens. */
+@ConscryptMode(ConscryptMode.Mode.OFF)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = AgentApp::class, qualifiers = "w411dp-h891dp-xhdpi")
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class PagesTest {
+    private val app get() = RuntimeEnvironment.getApplication() as AgentApp
+
+    private fun segment(mode: Mode, name: String) = Instant.now().truncatedTo(ChronoUnit.HOURS).let { now ->
+        Segment(now.minusSeconds(3600).toString(), now.plusSeconds(7200).toString(), mode, 90, earningAllowed = true, earningId = "e", allowBank = true,
+            windowRef = "s/w/${LocalDate.now()}", source = Source("p", "School week", "s", name))
+    }
+
+    private fun rules(mode: Mode = Mode.TIME_LIMITED, login: String = "default_child", lockout: LockoutConfig = LockoutConfig()): RulesBundle {
+        val child = ChildRules(
+            id = "c1", name = "Sam", grade = "3", credential = Credential(Credential.SYMBOL, PIN),
+            settings = mapOf("games.arcade" to JsonPrimitive(true), "time.request_max_minutes" to JsonPrimitive(60), "time.request_step_minutes" to JsonPrimitive(5)),
+            segments = listOf(segment(mode, "After school")), earnings = mapOf("e" to EarningProfile("e")),
+            arcade = listOf(ArcadeGame("cannon", "Cannon & Hoop"), ArcadeGame("timing", "Traffic Timing")),
+            chores = listOf(Chore("d", "Feed the cat", 600), Chore("f", "Make the bed", 300)),
+        )
+        return RulesBundle(revision = 1, generatedAt = Instant.now().toString(), device = BundleDevice("dev", loginMode = login, defaultChildId = "c1", overridePinHash = PIN, lockout = lockout,
+            retention = mapOf("usage" to 30, "web_history" to 30, "screenshots" to 0)), children = listOf(child, child.copy(id = "c2", name = "Alex", credential = null)))
+    }
+
+    @Before
+    fun setUp() {
+        FakeKeystore.install()
+        ShadowEnvironment.addExternalDir("shared")
+        app.store.clear()
+        app.store.serverUrl = "https://example.org"
+        app.store.deviceId = "dev"
+        app.store.rules = rules()
+        app.store.symbols = mapOf(PIN to "cat")
+        app.store.shared = SharedState(children = listOf(SharedChild("c1", bankSeconds = 1500)))
+        app.store.clock = SilentClock().contact(System.currentTimeMillis(), System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime())
+    }
+
+    private inline fun <reified A : Activity> open(name: String, intent: Intent = Intent(), act: (A) -> Unit = {}) {
+        val c = Robolectric.buildActivity(A::class.java, intent).setup()
+        act(c.get())
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(500))
+        val v = c.get().window.decorView
+        assertTrue("$name has no size", v.width > 0 && v.height > 0)
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(bmp))
+        File("build/screens").apply { mkdirs() }.resolve("$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        c.pause().stop().destroy()
+    }
+
+    private fun pages(prefix: String) {
+        for (p in Page.entries) {
+            if (p == Page.SETUP) continue
+            open<MainActivity>("$prefix-${p.name.lowercase()}", MainActivity.intent(app, p)) { a ->
+                if (p.admin) { a.unlock(); a.go(p) }
+            }
+        }
+    }
+
+    /** One test for all languages: Compose only redraws after a change in the first test of a run. */
+    @Test
+    fun everyPageInEveryLanguage() {
+        for (lang in listOf("en", "fr", "de", "it")) {
+            RuntimeEnvironment.setQualifiers("+$lang")
+            pages(lang)
+        }
+    }
+
+    @Test
+    fun otherScreens() {
+        open<BlockedActivity>("blocked", Intent(app, BlockedActivity::class.java).putExtra("reason", BlockReason.TIME_UP.name).putExtra("label", "Video app").putExtra("source", "After school"))
+        open<EarningActivity>("earning")
+        open<EarningActivity>("free-game", EarningActivity.playIntent(app, "timing", "3"))
+        open<ShareActivity>("share", Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, "https://play.google.com/store/apps/details?id=com.example.app"))
+        app.store.rules = rules(login = "ask")
+        open<ChildPickerActivity>("picker")
+        app.store.sessionChildId = "c1"
+        open<MainActivity>("home-shared")
+        app.store.rules = rules(Mode.NO_ACCESS)
+        assertEquals(Verdict.Block(BlockReason.NO_ACCESS, Source("p", "School week", "s", "After school")), app.enforcer.policy()!!.verdict("com.example.app"))
+        open<MainActivity>("home-locked")
+        app.store.clear()
+        open<MainActivity>("setup")
+    }
+
+    @Test
+    fun lockout() {
+        val long = SilentClock(contactAt = 1, silentMs = 91 * SilentClock.DAY_MS, lastWall = System.currentTimeMillis(), lastElapsed = 1)
+        app.store.clock = long
+        assertEquals(Lockout.State.RELEASED, Lockout.state(app.store))
+        open<MainActivity>("lockout-released")
+        app.store.rules = rules(lockout = LockoutConfig(wipeOnExpiry = true))
+        assertEquals(Lockout.State.LOCKED, Lockout.state(app.store))
+        open<MainActivity>("lockout-locked")
+        app.store.clock = long.contact(System.currentTimeMillis(), System.currentTimeMillis(), 1)
+        assertEquals(Lockout.State.NORMAL, Lockout.state(app.store))
+    }
+
+    private companion object { val PIN = PinHash.create("cat").encode() }
+}

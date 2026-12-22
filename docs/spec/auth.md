@@ -1,39 +1,53 @@
-# Authentication and authorisation
+# Authentication and permissions
 
-All human logins resolve to one internal `Guardian` with a role, so the API never depends on how someone signed in.
+## People
 
-## Human login modes
-
-| Mode | How it works | Notes |
+| Way in | How | Notes |
 | --- | --- | --- |
-| Built-in | Username + password (argon2id), optional TOTP and passkeys | Always available to the first admin as break-glass, unless disabled in config |
-| OIDC | Authorization code flow with PKCE, discovery from `issuer` | Standard claims only (`sub`, `email`, `name`, `groups`); works with any compliant IdP (tested with VoidAuth) |
-| Forward auth | Reads `Remote-User` style headers set by the reverse proxy | Headers trusted only from `trustedProxies`; ignored otherwise |
+| Built-in | Username and password (argon2id) | The first visit creates the first administrator. Wrong tries lock the account or address after `security.loginMaxFailures` |
+| OIDC | Authorization code with PKCE, discovery from `issuer` | Standard claims only. `autoCreateUsers`, `linkByEmail` (verified addresses), `allowedEmailDomains`, `endSessionLogout` |
+| Forward auth | `Remote-User` style headers from the reverse proxy | Trusted only from `trustedProxies` and the proxies named in its own settings |
 
-Accounts are linked by (provider, subject). An OIDC or forward-auth user that maps to no role gets no access until an admin assigns one. Sessions are server-side (cookie, `HttpOnly`, `Secure`, `SameSite=Lax`), with CSRF protection on state-changing requests.
+**Where it is set.** Administrators set up OIDC and forward auth under Settings › Sign-in (`/api/v1/settings/sign-in`); it takes effect at once. When the YAML file, the environment or a flag sets anything under `auth.oidc` or `auth.forwardAuth` (other than `enabled: false` alone), that block is locked: the page shows it and the API refuses changes. The client secret is stored sealed and never sent back.
 
-## Roles
+**An identity provider can't stop the server.** It is looked up when first needed, not at the start. A provider that is down, a wrong issuer or an unreadable `clientSecretFile` shows on the settings page and in the log, and the sign-in page says that it didn't work. A missing or extra slash in the issuer is put right, scopes that the provider doesn't list are left out, and claims missing from the ID token are read from the userinfo endpoint. Without `publicUrl` the return address is the one the browser used.
 
-| Role | Can |
-| --- | --- |
-| admin | Everything, including server settings, guardians and device removal |
-| approver | Manage children, schedules and devices; approve time requests; view override PINs |
-| viewer | Read-only dashboards and reports |
+Sessions are kept on the server (cookie `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS). Personal settings list them and can sign the others out.
+
+**Access tokens** (`thm_…`, shown once) let scripts use the API as a bearer token. A token can hold fewer permissions than its owner, never more.
+
+## Permission groups
+
+There are no roles. The permissions are listed in `shared/permissions.yaml`. A group holds rules that allow or deny permissions and the children its members see. A user has groups in order, and the first group with a rule for a permission decides; none means no. Administrators have every permission.
+
+A group's `idpClaim` matches a group name from OIDC or forward auth, and membership then follows the identity provider at each sign-in.
+
+People see only the children their groups name, and the devices those children use. Anything else answers 404.
 
 ## Devices
 
-Devices never use human auth.
+Devices never use a person's credentials, so `/api/device/*` can bypass the proxy's forward auth.
 
-1. An admin creates an enrollment token (single use, 30-minute default expiry) shown as a QR code or stamped into an APK.
-2. The tablet generates a key pair in Android Keystore and calls `POST /api/device/v1/enroll` with the token and its public key.
-3. The server returns a device id. Later requests are signed or use a short-lived token obtained by signing a challenge.
+- **Certificate authority.** The server has its own (`dataDir/ca`, keys sealed), shown in Settings › Server with its fingerprint, a download and "Rotate now". Rotation is cross-signed, so devices follow it by themselves.
+- **Enrolment.** A single-use ticket (30 minutes) is shown as a QR code or built into the app download. The device makes a key in the Android Keystore, sends a signing request and gets a certificate for a year, renewed by itself.
+- **Sessions.** The device proves its key by signing a challenge (`POST /session`) and gets a bearer token for an hour. This happens above TLS, so it works behind a reverse proxy.
+- **The device checks the server too.** The ticket carries the authority's fingerprint. Every answer is signed over method, path, body, the request's nonce and the time, and the app ignores anything that doesn't check out. The child is told to tell a parent, and parents get a notice.
+- **Unknown device, valid certificate:** waits under "Waiting to reconnect" until someone approves or rejects it.
+- **Stop managing, Erase and Reject** revoke the certificate. **Force delete** doesn't, so a device that turns up again can ask to reconnect.
+- `security.allowUntrustedCerts` (default off) accepts devices without such a certificate, and lets the app accept any TLS certificate. The answer signature is still checked. Settings shows a warning while it is on.
 
-Because device routes use their own credentials, `/api/device/*` can bypass the proxy's forward auth.
+### Ticket (version 2)
+
+`{"v":2,"server":"https://…","token":"…","ca":"<sha256>"}`, plus `"tls":"<sha256>"` when the server uses its own TLS certificate, or `"anyCert":true`. `server` is `publicUrl`, or the address the parent has open when that isn't set.
+
+## Versions
+
+The app and server exchange versions at every session. The server refuses apps older than its minimum (`internal/version`), and the app says "the server needs an update" below its own (`BuildConfig.MIN_SERVER`).
 
 ## Override PIN
 
-Each device has a random 6 to 8 digit PIN, stored encrypted so approvers can view it, and rotatable. The tablet holds only a salted hash, so it works offline. Each use is logged and reported.
+A random 6-digit PIN per device, sealed on the server so people with `devices.pin` can show it, with a new one on request. The device holds a salted hash, so it works offline. Debug builds also accept `123456`; release builds never do.
 
-## Which children a guardian sees
+## Outbound requests
 
-Admins see everything. Approvers and viewers see only the children linked to them (`guardian_child`, set by an admin under Settings › Accounts), and nothing when they have none. That covers children, schedules (one that applies to any of their children), child app groups, earning, reports (filtered to their children), time requests (list, decide, Web Push and live events), and tablets used by their children (assignment, default child or the latest "now" report), including commands, screenshots and live share on those tablets. Anything outside their scope answers 404.
+Everything the server fetches or posts to an address someone typed (domain lists, notification services) goes through `internal/guard`: http(s) only, size limits, and no private or loopback addresses unless `security.allowPrivateFetch`. The identity provider may have a private address: only administrators can name it, and at home it usually does.

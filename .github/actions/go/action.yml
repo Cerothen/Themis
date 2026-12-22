@@ -1,0 +1,22 @@
+name: Go with its compiled libraries
+description: >
+  setup-go keeps one cache for all jobs, whichever ends first. Here each kind of build keeps its
+  own: compiling the database library takes over a minute per platform.
+inputs:
+  cache:
+    description: Name of the cache, one per set of platforms
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: server/go.mod
+        cache: false
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        key: go-${{ inputs.cache }}-${{ hashFiles('server/go.mod', 'server/go.sum') }}
+        restore-keys: go-${{ inputs.cache }}-

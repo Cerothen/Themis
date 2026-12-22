@@ -1,31 +1,77 @@
 {
-  "specVersion": "2.0",
+  "specVersion": "3.0",
   "id": "number-line-hop",
   "name": "Number Line Hop",
-  "version": "2.0.0",
+  "version": "3.2.0",
   "description": "Set the jump size, then run the frog along the number line to land on the lily pad.",
-  "supportedGrades": ["SK", "G1", "G2", "G3", "G4"],
-  "supportedLocales": ["en"],
-  "curriculumStrands": ["MATH_NUMBER"],
-  "viewportPolicy": "SINGLE_SCREEN_LOCKED",
+  "kind": "LEARNING",
+  "supportedGrades": [
+    "SK",
+    "G1",
+    "G2",
+    "G3",
+    "G4"
+  ],
+  "curriculumStrands": [
+    "MATH_NUMBER"
+  ],
+  "ecmaVersion": 2021,
+  "supportedLocales": [
+    "en"
+  ],
   "orientation": "ANY",
-  "graphicsBackend": "DOM",
-  "ttsPolicy": "ALLOWED",
+  "replay": "EXACT",
   "minSecondsPerPuzzle": 10,
-  "hostChrome": { "showSkip": true, "showMute": false, "showPause": false },
-  "inputProfile": ["POINTER_DRAG"],
-  "accessibility": { "supportsReducedMotion": true, "supportsColorblindMode": true, "requiresAudio": false },
-  "seedContract": {
-    "seedMode": "FULL_DETERMINISTIC",
-    "prng": "MULBERRY32",
-    "deterministicInputs": ["seed", "grade", "settings"],
-    "telemetryKeys": ["start", "target", "hops", "answer", "runs"],
-    "telemetryDescription": "The puzzle (start, target, number of hops, the right jump size) and every jump size the child ran."
+  "hostChrome": {
+    "showSkip": true,
+    "showMute": false,
+    "showPause": false
   },
+  "permissions": [
+    "vibrate",
+    {
+      "name": "speak",
+      "reason": "Reads the puzzle aloud"
+    }
+  ],
   "settingsSchema": [
-    { "key": "hops", "type": "INT_RANGE", "label": "Hops per puzzle", "description": "How many equal hops reach the pad.", "defaultValue": 3, "min": 2, "max": 5, "step": 1 },
-    { "key": "showTicks", "type": "BOOLEAN", "label": "Show every number", "description": "Label every tick, not just every fifth.", "defaultValue": true },
-    { "key": "tries", "type": "ENUM_SELECT", "label": "Runs allowed", "description": "How many runs before the puzzle ends.", "defaultValue": "3",
-      "options": [ { "value": "1", "label": "One run" }, { "value": "3", "label": "Three runs" }, { "value": "5", "label": "Five runs" } ] }
+    {
+      "key": "hops",
+      "type": "INT_RANGE",
+      "label": "Hops per puzzle",
+      "description": "How many equal hops reach the pad.",
+      "defaultValue": 3,
+      "min": 2,
+      "max": 5,
+      "step": 1
+    },
+    {
+      "key": "showTicks",
+      "type": "BOOLEAN",
+      "label": "Show every number",
+      "description": "Label every tick, not just every fifth.",
+      "defaultValue": true
+    },
+    {
+      "key": "tries",
+      "type": "ENUM_SELECT",
+      "label": "Runs allowed",
+      "description": "How many runs before the puzzle ends.",
+      "defaultValue": "3",
+      "options": [
+        {
+          "value": "1",
+          "label": "One run"
+        },
+        {
+          "value": "3",
+          "label": "Three runs"
+        },
+        {
+          "value": "5",
+          "label": "Five runs"
+        }
+      ]
+    }
   ]
 }

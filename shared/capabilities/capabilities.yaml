@@ -14,8 +14,8 @@
 #   verify     true = taken from documentation, still to be confirmed on real
 #              hardware before the feature ships.
 #   ios, windows, macos
-#              Planned support on iPhone/iPad, Windows and macOS: full,
-#              partial or none (not possible with the planned approach).
+#              Support on Windows, and planned support on iPhone/iPad and
+#              macOS: full, partial or none.
 #              See docs/spec/platforms.md.
 
 schemaVersion: 1
@@ -26,10 +26,8 @@ platforms:
     appMinSdk: 26
   ios:
     name: iOS and iPadOS
-    planned: true
   windows:
     name: Windows
-    planned: true
   macos:
     name: macOS
     planned: true
@@ -81,6 +79,12 @@ categories:
     name: Connectivity
   - id: integrity
     name: Tamper protection
+  - id: hardware
+    name: Hardware
+  - id: location
+    name: Location and places
+  - id: files
+    name: Files
 
 features:
   # ---------------------------------------------------------------- usage
@@ -94,10 +98,10 @@ features:
           api: UsageStatsManager.queryEvents (SCREEN_INTERACTIVE / SCREEN_NON_INTERACTIVE)
     ios:
       support: partial
-      notes: DeviceActivity reports render on the device only; Apple does not allow raw totals to leave the device.
+      notes: 'Counted by the marks Screen Time reports, to the minute or five; reaches the server when the app next runs.'
     windows:
       support: full
-      notes: Session lock, unlock and idle events from the agent
+      notes: "Session lock, unlock and idle time"
     macos:
       support: full
       notes: Screen lock and sleep notifications from the agent
@@ -111,11 +115,11 @@ features:
           minSdk: 26
           api: App screen opened from the permanent notification; works offline
     ios:
-      support: partial
-      notes: DeviceActivity report extension inside the app.
+      support: full
+      notes: 'The app''s own page.'
     windows:
       support: full
-      notes: Tray window from the per-user agent
+      notes: "The app's window"
     macos:
       support: full
       notes: Menu bar window from the agent
@@ -129,11 +133,11 @@ features:
           minSdk: 26
           api: UsageStatsManager.queryEvents (ACTIVITY_RESUMED / ACTIVITY_PAUSED)
     ios:
-      support: partial
-      notes: On-device DeviceActivityReport only.
+      support: none
+      notes: 'Apple does not let apps read it outside the EU.'
     windows:
       support: full
-      notes: Foreground window process sampled by the per-user agent
+      notes: "The program in front"
     macos:
       support: full
       notes: Frontmost application from NSWorkspace
@@ -170,8 +174,8 @@ features:
     ios:
       support: none
     windows:
-      support: full
-      notes: Browser extension force-installed by policy (Chrome, Edge, Firefox); private browsing disabled by policy
+      support: partial
+      notes: "Read from the address bar of Chrome, Edge, Firefox, Brave, Opera and Vivaldi; private windows can be blocked"
     macos:
       support: partial
       notes: Chrome, Edge and Firefox extensions via managed preferences; Safari needs a signed Safari Web Extension
@@ -194,7 +198,7 @@ features:
       support: none
     windows:
       support: partial
-      notes: Local DNS proxy run by the service, or DNS pointed at a self-hosted resolver
+      notes: "While the DNS filter is on"
     macos:
       support: partial
       notes: Network Extension DNS proxy (needs system extension approval) or a self-hosted resolver
@@ -215,10 +219,10 @@ features:
           notes: Tamper-proof; suspended apps are greyed out on the launcher.
     ios:
       support: full
-      notes: ManagedSettings shields.
+      notes: 'Screen Time shields for the apps a parent picks on the device for each group; up to 50 apps also by bundle ID.'
     windows:
       support: full
-      notes: Service closes blocked processes; AppLocker on Pro and Enterprise for hard blocks
+      notes: "The service closes blocked programs as they start"
     macos:
       support: full
       notes: Agent closes blocked apps
@@ -236,10 +240,10 @@ features:
           api: Local rules engine + setPackagesSuspended
     ios:
       support: full
-      notes: DeviceActivity thresholds.
+      notes: 'Works for four days ahead without the app running; changes arrive when the app next runs.'
     windows:
       support: full
-      notes: Rules engine; locks or signs out the child's session when time is up
+      notes: "A full-screen page covers the screen when time is up; programs keep running behind it"
     macos:
       support: full
       notes: Rules engine; locks the screen or logs out
@@ -257,6 +261,7 @@ features:
           api: Rules engine exemption list (never suspended)
     ios:
       support: full
+      notes: 'The apps a parent picked for the group on the device.'
     windows:
       support: full
     macos:
@@ -276,6 +281,7 @@ features:
           api: Rules engine block list (DevicePolicyManager.setPackagesSuspended)
     ios:
       support: full
+      notes: 'The picked apps, and up to 50 by bundle ID.'
     windows:
       support: full
     macos:
@@ -294,7 +300,7 @@ features:
           api: Rules engine with the per-app foreground meter (DevicePolicyManager.setPackagesSuspended)
     ios:
       support: full
-      notes: Screen Time API app limits
+      notes: 'For the apps a parent picked for the group on the device.'
     windows:
       support: full
     macos:
@@ -331,6 +337,7 @@ features:
           api: Rules engine
     ios:
       support: full
+      notes: 'Arrives when the app next runs.'
     windows:
       support: full
     macos:
@@ -396,11 +403,10 @@ features:
           api: setLockTaskFeatures
           notes: Choose which system UI stays visible in kiosk.
     ios:
-      support: partial
-      notes: Guided Access set by hand, or Single App Mode with supervised MDM.
+      support: none
+      notes: 'Guided Access can be turned on by hand.'
     windows:
-      support: partial
-      notes: Assigned Access (Pro and Enterprise)
+      support: none
     macos:
       support: none
 
@@ -422,7 +428,6 @@ features:
       support: none
     windows:
       support: full
-      notes: Captured by the per-user agent
     macos:
       support: partial
       notes: ScreenCaptureKit; Screen Recording permission approved once by an admin
@@ -458,13 +463,12 @@ features:
         - tier: accessibility
           minSdk: 26
           api: AccessibilityService.dispatchGesture and performGlobalAction, sent over the live WebSocket
-          notes: Unattended, no prompt; only while a guardian is connected with "View and control" (admins only). The child sees a notice the whole time. Without the accessibility service the session is view only.
+          notes: Unattended, no prompt; only while a guardian is connected with "View and control" (needs the devices.control permission). The child sees a notice the whole time. Without the accessibility service the session is view only.
     ios:
       support: none
       notes: Not possible for third-party apps
     windows:
       support: full
-      notes: SendInput from the desktop agent
     macos:
       support: partial
       notes: CGEvent posting needs the Accessibility permission
@@ -478,37 +482,14 @@ features:
           minSdk: 26
           api: PackageManager with QUERY_ALL_PACKAGES
     ios:
-      support: partial
-      notes: Opaque app tokens from FamilyActivityPicker only.
+      support: none
+      notes: 'iOS tells no app what is installed.'
     windows:
       support: full
       notes: Installed programs and Store packages
     macos:
       support: full
       notes: Applications folders scan
-
-  - id: apps.install_remote
-    category: apps
-    name: Install an app remotely
-    android:
-      mechanisms:
-        - tier: notify
-          minSdk: 26
-          api: PackageInstaller session (REQUEST_INSTALL_PACKAGES)
-          notes: Child must tap Install.
-        - tier: device_owner
-          minSdk: 26
-          api: PackageInstaller session
-          notes: Silent.
-    ios:
-      support: none
-      notes: Supervised MDM only.
-    windows:
-      support: partial
-      notes: winget run by the service
-    macos:
-      support: partial
-      notes: Signed .pkg or Homebrew run by the daemon
 
   - id: apps.uninstall_remote
     category: apps
@@ -527,7 +508,7 @@ features:
       support: none
     windows:
       support: partial
-      notes: winget run by the service
+      notes: "Store apps, and programs that can be removed without questions"
     macos:
       support: partial
       notes: Daemon removes the app bundle
@@ -547,6 +528,7 @@ features:
           notes: Silent. Must keep the same signing key and package ID or Device Owner is lost.
     ios:
       support: none
+      notes: 'Through the App Store or TestFlight, or by hand.'
     windows:
       support: full
       notes: Service updates itself
@@ -566,10 +548,10 @@ features:
           api: Offline WebView through WebViewAssetLoader (appassets.androidplatform.net only, strict CSP, no file or network access); package SHA-256 checked before unpacking; reward decided by the tablet
     ios:
       support: full
-      notes: WKWebView with a custom URL scheme handler
+      notes: 'In a web view inside the app.'
     windows:
       support: full
-      notes: WebView2 with virtual host mapping
+      notes: "Needs the WebView2 runtime, which Windows 11 has and Windows 10 gets with Edge"
     macos:
       support: full
       notes: WKWebView with a custom URL scheme handler
@@ -581,13 +563,13 @@ features:
       mechanisms:
         - tier: notify
           minSdk: 26
-          api: UnifiedPush (any distributor app, e.g. ntfy; Web Push encrypted) or Firebase Cloud Messaging high-priority data message (server's own Firebase project, needs Google Play services); the tablet then checks in. Check-ins every 20 minutes stay the fallback
+          api: UnifiedPush (any distributor app, e.g. ntfy; Web Push encrypted) or Firebase Cloud Messaging high-priority data message (server's own Firebase project, needs Google Play services); the tablet then checks in. Check-ins (after 20, 40, 80, then every 160 minutes asleep; every 30 when no push is set up) stay the fallback
     ios:
-      support: partial
-      notes: APNs MDM push wakes the device for MDM commands
+      support: none
+      notes: 'The system decides when the app may run in the background, often a few times a day.'
     windows:
-      support: full
-      notes: Desktop agent keeps a live connection while the computer is awake
+      support: partial
+      notes: "A live connection while the computer is awake; a sleeping computer isn't woken"
     macos:
       support: full
       notes: Desktop agent keeps a live connection while the computer is awake
@@ -601,7 +583,7 @@ features:
           api: MediaPlayer on the alarm stream at full alarm volume, full-screen stop screen; full-screen notification where a background start is refused
     ios:
       support: partial
-      notes: MDM can only play a sound in Lost Mode on supervised devices
+      notes: 'Only while the app is open.'
     windows:
       support: full
     macos:
@@ -617,11 +599,10 @@ features:
           minSdk: 26
           api: LocationManager passive provider (no GPS of its own) plus one getCurrentLocation for the locate command; needs the Location permission, self-granted as Device Owner
     ios:
-      support: partial
-      notes: MDM Lost Mode location on supervised devices
+      support: none
+      notes: 'Find My does this.'
     windows:
-      support: partial
-      notes: Windows location service, when turned on
+      support: none
     macos:
       support: partial
       notes: CoreLocation with the user's consent
@@ -635,7 +616,8 @@ features:
           minSdk: 26
           api: Notification, or a full-screen activity shown over the lock screen
     ios:
-      support: full
+      support: partial
+      notes: 'Arrive when the app next runs.'
     windows:
       support: full
     macos:
@@ -685,7 +667,7 @@ features:
       support: none
     windows:
       support: partial
-      notes: Child uses a standard account, which cannot add or change accounts
+      notes: "A standard account can't add Windows accounts"
     macos:
       support: partial
       notes: Child uses a standard account
@@ -718,11 +700,32 @@ features:
     ios:
       support: none
     windows:
-      support: partial
-      notes: Local accounts managed by the service
+      support: full
+      notes: "Local standard accounts"
     macos:
       support: partial
       notes: sysadminctl run by the daemon
+
+  - id: device.user_apps
+    category: device
+    name: An app list for each user of the device
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.setPackagesSuspended in each user
+          notes: The app runs in every user it created. Core system apps always work
+        - tier: accessibility
+          minSdk: 26
+          api: AccessibilityService window changes
+    ios:
+      support: none
+    windows:
+      support: full
+      notes: "The service closes every other program in that account; Windows itself always works"
+    macos:
+      support: partial
+      notes: The daemon closes other apps in the account's session
 
   - id: device.block_safe_boot
     category: device
@@ -769,10 +772,11 @@ features:
           minSdk: 30
           api: DevicePolicyManager.setAutoTimeEnabled / setAutoTimeZoneEnabled
     ios:
-      support: none
+      support: full
+      notes: 'Screen Time keeps the clock automatic.'
     windows:
       support: full
-      notes: Standard accounts cannot change the clock; service keeps automatic time on
+      notes: "A standard account can't change the clock, but it can change the time zone"
     macos:
       support: full
       notes: Standard accounts cannot change the clock
@@ -824,10 +828,10 @@ features:
           notes: Android 10+ also forces Private DNS to automatic and blocks changing it (setGlobalPrivateDnsModeOpportunistic, DISALLOW_CONFIG_PRIVATE_DNS). Only one VPN can run at a time.
     ios:
       support: partial
-      notes: NEDNSProxyProvider or a DNS settings profile on supervised devices
+      notes: 'Up to 50 of the blocked sites, in every browser. Lists and logs of visited sites are not possible.'
     windows:
       support: full
-      notes: Local DNS resolver run by the agent service
+      notes: "DNS server in the service; the network adapters are pointed to it"
     macos:
       support: full
       notes: Network extension DNS proxy
@@ -865,8 +869,8 @@ features:
           api: CallScreeningService with the call-screening role (RoleManager, one tap by the user)
           notes: Emergency numbers are never blocked, and call rules are off for 2 hours after an emergency call. Unknown means not in the device's contacts.
     ios:
-      support: partial
-      notes: A Call Directory extension can block listed numbers only
+      support: none
+      notes: 'iOS only lets apps block listed numbers; not built.'
     windows:
       support: none
       notes: Not a phone
@@ -906,8 +910,7 @@ features:
       support: none
       notes: Not planned
     windows:
-      support: full
-      notes: ETW DNS client events carry the process id
+      support: none
     macos:
       support: full
       notes: NEDNSProxyProvider flows carry the source app's audit token
@@ -925,11 +928,11 @@ features:
           minSdk: 26
           api: DevicePolicyManager.setAlwaysOnVpnPackage (optional lockdown)
     ios:
-      support: partial
-      notes: WireGuard app with an on-demand configuration profile on supervised devices
+      support: none
+      notes: 'The WireGuard app can be set up by hand.'
     windows:
-      support: full
-      notes: WireGuard for Windows tunnel service
+      support: partial
+      notes: "Needs WireGuard for Windows installed"
     macos:
       support: partial
       notes: WireGuard network extension
@@ -972,7 +975,7 @@ features:
       support: none
     windows:
       support: full
-      notes: Tray icon from the per-user agent
+      notes: "Icon beside the clock"
     macos:
       support: full
       notes: Menu bar item from the per-user agent
@@ -992,7 +995,7 @@ features:
           notes: Only the override PIN in admin mode can release Device Owner.
     ios:
       support: partial
-      notes: Screen Time passcode.
+      notes: 'No app can be deleted. With a child''s Apple Account only a parent can undo the permission; otherwise the device''s passcode is enough.'
     windows:
       support: full
       notes: Service runs as SYSTEM; standard accounts cannot stop or remove it
@@ -1012,10 +1015,10 @@ features:
     verify: true
     ios:
       support: none
-      notes: Screen Time passcode protects the settings instead.
+      notes: 'The Screen Time passcode protects the settings instead.'
     windows:
       support: full
-      notes: Standard accounts cannot stop the SYSTEM service.
+      notes: "A standard account can't stop the service; Task Manager, command windows and the Registry Editor can be blocked"
     macos:
       support: full
 
@@ -1033,8 +1036,342 @@ features:
     ios:
       support: partial
     windows:
-      support: full
-      notes: Service watchdog, clock changes, missed check-ins
+      support: partial
+      notes: "Missed check-ins"
     macos:
       support: full
       notes: Daemon watchdog, clock changes, missed check-ins
+
+  # ---------------------------------------------------- clean-slate refactor
+  - id: hardware.camera
+    category: hardware
+    name: Turn off the camera
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "DevicePolicyManager.setCameraDisabled"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.microphone
+    category: hardware
+    name: Block the microphone
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 28
+          api: "UserManager.DISALLOW_UNMUTE_MICROPHONE"
+          notes: "The system mutes it. Lifted while a call is active, so emergency calls always work"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.bluetooth
+    category: hardware
+    name: Block Bluetooth
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_BLUETOOTH"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.mobile_data
+    category: hardware
+    name: Block mobile data settings
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_CONFIG_MOBILE_NETWORKS"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.nfc
+    category: hardware
+    name: Block NFC
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 35
+          api: "UserManager.DISALLOW_NEAR_FIELD_COMMUNICATION_RADIO"
+          notes: "Android 15 and later only"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.usb_file_transfer
+    category: hardware
+    name: Block USB file transfer
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_USB_FILE_TRANSFER"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.external_storage
+    category: hardware
+    name: Block SD cards and external storage
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.tethering
+    category: hardware
+    name: Block tethering and hotspot
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_CONFIG_TETHERING"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: hardware.screen_capture
+    category: hardware
+    name: Block screen capture
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "DevicePolicyManager.setScreenCaptureDisabled"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: connectivity.safe_search
+    category: connectivity
+    name: SafeSearch and YouTube Restricted Mode
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "DNS filter answers with the safe endpoints (forcesafesearch, restrict.youtube.com)"
+          notes: "Needs the DNS filter VPN"
+    ios:
+      support: none
+    windows:
+      support: full
+      notes: "With the DNS filter"
+    macos:
+      support: none
+    verify: true
+  - id: apps.install_requests
+    category: apps
+    name: App install requests
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_INSTALL_APPS while the screen is on; an approved Play Store link lifts it for one install window"
+    ios:
+      support: none
+    windows:
+      support: partial
+      notes: "Asked from the page that says a program is blocked"
+    macos:
+      support: none
+    verify: true
+  - id: device.block_unknown_sources
+    category: device
+    name: Block installing from unknown sources
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: device.block_usb_debugging
+    category: device
+    name: Block USB debugging
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 28
+          api: "UserManager.DISALLOW_DEBUGGING_FEATURES"
+          notes: "Lifted automatically before offboarding"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: wifi.provision
+    category: connectivity
+    name: Add Wi-Fi networks with their password
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 29
+          api: "WifiManager.addNetworkSuggestions / WifiNetworkSuggestion, older: WifiManager.addNetwork"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: wifi.block
+    category: connectivity
+    name: Allow or block Wi-Fi networks by name
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 33
+          api: "DevicePolicyManager.setWifiSsidPolicy"
+          notes: "Android 13 and later"
+        - tier: device_owner
+          minSdk: 26
+          api: "WifiManager.removeNetwork and disconnect by the agent"
+          notes: "Best effort on older versions"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: location.history
+    category: location
+    name: Location history
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: "FusedLocation or LocationManager fixes uploaded with events"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: places.geofence
+    category: location
+    name: Place arrival and departure alerts
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: "The agent compares each location fix with the place circles itself, no Google Play services"
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+  - id: files.browse
+    category: files
+    name: Browse files on the device
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 30
+          api: "MANAGE_EXTERNAL_STORAGE granted during ADB setup"
+          notes: "/Android/data and /Android/obb of other apps stay hidden on Android 11 and later"
+        - tier: notify
+          minSdk: 26
+          api: "Own app storage only"
+    ios:
+      support: none
+    windows:
+      support: full
+    macos:
+      support: none
+    verify: true
+  - id: files.transfer
+    category: files
+    name: Download and upload files
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 30
+          api: "MANAGE_EXTERNAL_STORAGE; transfers through /api/device/v1/transfers"
+    ios:
+      support: none
+    windows:
+      support: full
+    macos:
+      support: none
+    verify: true
+  - id: files.delete
+    category: files
+    name: Delete files and create folders
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 30
+          api: "MANAGE_EXTERNAL_STORAGE"
+    ios:
+      support: none
+    windows:
+      support: full
+    macos:
+      support: none
+    verify: true
+  - id: integrity.release_on_expiry
+    category: integrity
+    name: Anti-lockout expiry
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: "NTP check plus a guard against forward clock jumps; Device Owner forces automatic time"
+          notes: "Best effort without Device Owner"
+    ios:
+      support: partial
+      notes: 'When the app next runs.'
+    windows:
+      support: full
+    macos:
+      support: none
+    verify: true

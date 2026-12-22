@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Themis policy settings registry",
+  "type": "object",
+  "required": ["schemaVersion", "tabs", "settings"],
+  "additionalProperties": false,
+  "$defs": {
+    "os": { "enum": ["android", "ios", "windows", "macos"] },
+    "scalar": { "type": ["boolean", "integer", "string"] },
+    "option": {
+      "type": "object",
+      "required": ["value", "name"],
+      "additionalProperties": false,
+      "properties": { "value": { "type": "string" }, "name": { "type": "string" } }
+    }
+  },
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "tabs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name"],
+        "additionalProperties": false,
+        "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+      }
+    },
+    "settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "tab", "section", "name", "type", "os", "default"],
+        "additionalProperties": false,
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z]+\\.[a-z_]+$" },
+          "tab": { "type": "string" },
+          "section": { "type": "string" },
+          "name": { "type": "string" },
+          "help": { "type": "string" },
+          "type": { "enum": ["bool", "int", "enum"] },
+          "options": { "type": "array", "items": { "$ref": "#/$defs/option" }, "minItems": 2 },
+          "min": { "type": "integer" },
+          "max": { "type": "integer" },
+          "unit": { "type": "string" },
+          "os": { "type": "array", "items": { "$ref": "#/$defs/os" }, "minItems": 1, "uniqueItems": true },
+          "default": {
+            "oneOf": [
+              { "$ref": "#/$defs/scalar" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "patternProperties": { "^(android|ios|windows|macos)$": { "$ref": "#/$defs/scalar" } }
+              }
+            ]
+          },
+          "feature": { "type": "string" },
+          "planned": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

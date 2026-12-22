@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/Cerothen/themis/server/internal/ids"
 )
@@ -21,9 +20,6 @@ type Screenshot struct {
 	ContentType string `json:"contentType"`
 	Size        int    `json:"size"`
 }
-
-// Retention is how long screenshots are kept.
-const Retention = 30 * 24 * time.Hour
 
 // MaxScreenshotSize bounds one upload.
 const MaxScreenshotSize = 8 << 20
@@ -98,28 +94,10 @@ func (s *Service) ScreenshotImage(ctx context.Context, dataDir, id string) (*Scr
 	return &sh, b, err
 }
 
-// PruneScreenshots deletes screenshots older than the retention period, rows and files.
-func (s *Service) PruneScreenshots(ctx context.Context, dataDir string) (int, error) {
-	cutoff := ts(s.now().Add(-Retention))
-	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM screenshot WHERE taken_at < ?`, cutoff)
-	if err != nil {
-		return 0, err
-	}
-	var old []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err == nil {
-			old = append(old, id)
-		}
-	}
-	rows.Close()
-	for _, id := range old {
-		if _, err := s.DB.ExecContext(ctx, `DELETE FROM screenshot WHERE id = ?`, id); err != nil {
-			return 0, err
-		}
-		os.Remove(shotPath(dataDir, id))
-	}
-	// Files whose row went with a removed device.
+// PruneScreenshots removes image files whose row is gone (retention pruned it,
+// or its device was removed), then the oldest screenshots while they take more
+// than maxBytes (0 is no limit). It returns how many went for the limit.
+func (s *Service) PruneScreenshots(ctx context.Context, dataDir string, maxBytes int64) (int, error) {
 	entries, _ := os.ReadDir(filepath.Join(dataDir, "media", "screenshots"))
 	for _, e := range entries {
 		var one int
@@ -127,5 +105,43 @@ func (s *Service) PruneScreenshots(ctx context.Context, dataDir string) (int, er
 			os.Remove(shotPath(dataDir, e.Name()))
 		}
 	}
-	return len(old), nil
+	if maxBytes <= 0 {
+		return 0, nil
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, size FROM screenshot ORDER BY taken_at DESC`)
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	var over []string
+	for rows.Next() {
+		var id string
+		var size int64
+		if err := rows.Scan(&id, &size); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if total += size; total > maxBytes {
+			over = append(over, id)
+		}
+	}
+	rows.Close()
+	for _, id := range over {
+		if _, err := s.DB.ExecContext(ctx, `DELETE FROM screenshot WHERE id = ?`, id); err != nil {
+			return 0, err
+		}
+		os.Remove(shotPath(dataDir, id))
+	}
+	return len(over), rows.Err()
+}
+
+// DeleteScreenshot removes one screenshot and its file.
+func (s *Service) DeleteScreenshot(ctx context.Context, dataDir, id string) error {
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM screenshot WHERE id = ?`, id); err != nil {
+		return err
+	}
+	if err := os.Remove(shotPath(dataDir, id)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }

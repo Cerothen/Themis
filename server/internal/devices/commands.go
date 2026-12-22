@@ -138,10 +138,5 @@ func (s *Service) Ack(ctx context.Context, deviceID, id string, ok bool, result 
 		WHERE id = ? AND kind = 'set_lock_password'`, id); err != nil {
 		return nil, err
 	}
-	cmd, err := s.Command(ctx, id)
-	if err == nil && ok && RemovesDevice(cmd.Kind) {
-		cmd.Status = "done"
-		err = s.Delete(ctx, deviceID)
-	}
-	return cmd, err
+	return s.Command(ctx, id)
 }

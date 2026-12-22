@@ -1,0 +1,4 @@
+# Generated files: never read them (regenerate instead).
+server/openapi/openapi.yaml
+web/src/api/schema.d.ts
+**/*.gen.*

@@ -2,46 +2,91 @@ package auth
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
+
+	"github.com/Cerothen/themis/server/internal/config"
 )
 
-// OIDCProvider performs the authorization code flow with PKCE.
+// OIDCProvider performs the authorization-code flow with PKCE against a
+// discovered issuer.
 type OIDCProvider struct {
-	oauth       oauth2.Config
-	verifier    *oidc.IDTokenVerifier
-	groupsClaim string
+	cfg        config.OIDC
+	oauth      oauth2.Config
+	provider   *oidc.Provider
+	verifier   *oidc.IDTokenVerifier
+	client     *http.Client
+	endSession string
 }
 
-// CallbackPath is where the IdP sends the user back.
+// CallbackPath is where the identity provider sends the browser back.
 const CallbackPath = "/api/v1/auth/oidc/callback"
 
-// NewOIDC discovers the issuer and prepares the client.
-func NewOIDC(ctx context.Context, issuer, clientID, clientSecret, publicURL string, scopes []string, groupsClaim string) (*OIDCProvider, error) {
-	if publicURL == "" {
-		return nil, errors.New("publicUrl is required for OIDC redirects")
+// NewOIDC discovers the issuer. An error says what is wrong with the settings,
+// in words meant for the administrator.
+func NewOIDC(ctx context.Context, c config.OIDC, client *http.Client) (*OIDCProvider, error) {
+	switch {
+	case c.SecretProblem != "":
+		return nil, errors.New(c.SecretProblem)
+	case strings.TrimSpace(c.Issuer) == "":
+		return nil, errors.New("the issuer address is missing")
+	case strings.TrimSpace(c.ClientID) == "":
+		return nil, errors.New("the client ID is missing")
 	}
+	// People paste the discovery address or leave a slash off; both are easy to put right.
+	issuer := strings.TrimSuffix(strings.TrimSpace(c.Issuer), "/.well-known/openid-configuration")
+	other := strings.TrimSuffix(issuer, "/")
+	if other == issuer {
+		other += "/"
+	}
+	// The key set keeps this context, so it must outlive the request that asked.
+	ctx = oidc.ClientContext(context.WithoutCancel(ctx), client)
 	p, err := oidc.NewProvider(ctx, issuer)
 	if err != nil {
-		return nil, fmt.Errorf("oidc discovery for %s: %w", issuer, err)
+		var err2 error
+		if p, err2 = oidc.NewProvider(ctx, other); err2 != nil {
+			return nil, fmt.Errorf("the identity provider at %s did not answer as expected: %w", issuer, err)
+		}
+	}
+	var extra struct {
+		EndSession string   `json:"end_session_endpoint"`
+		Scopes     []string `json:"scopes_supported"`
+	}
+	_ = p.Claims(&extra)
+	scopes := slices.DeleteFunc(slices.Clone(c.Scopes), func(s string) bool {
+		// Some providers refuse the whole sign-in over a scope they don't know.
+		return s != oidc.ScopeOpenID && len(extra.Scopes) > 0 && !slices.Contains(extra.Scopes, s)
+	})
+	if !slices.Contains(scopes, oidc.ScopeOpenID) {
+		scopes = append([]string{oidc.ScopeOpenID}, scopes...)
 	}
 	return &OIDCProvider{
-		oauth: oauth2.Config{
-			ClientID:     clientID,
-			ClientSecret: clientSecret,
-			Endpoint:     p.Endpoint(),
-			RedirectURL:  strings.TrimRight(publicURL, "/") + CallbackPath,
-			Scopes:       scopes,
-		},
-		verifier:    p.Verifier(&oidc.Config{ClientID: clientID}),
-		groupsClaim: groupsClaim,
+		cfg:        c,
+		oauth:      oauth2.Config{ClientID: strings.TrimSpace(c.ClientID), ClientSecret: c.ClientSecret, Endpoint: p.Endpoint(), Scopes: scopes},
+		provider:   p,
+		verifier:   p.Verifier(&oidc.Config{ClientID: strings.TrimSpace(c.ClientID)}),
+		client:     client,
+		endSession: extra.EndSession,
 	}, nil
+}
+
+// Origin is scheme://host of the web app: publicURL, or the address the browser used.
+func Origin(publicURL string, r *http.Request) string {
+	if u, err := url.Parse(publicURL); err == nil && u.Scheme != "" && u.Host != "" {
+		return u.Scheme + "://" + u.Host
+	}
+	scheme := "http"
+	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		scheme = "https"
+	}
+	return scheme + "://" + r.Host
 }
 
 const (
@@ -49,35 +94,38 @@ const (
 	sessOIDCVerifier = "oidcVerifier"
 	sessOIDCNonce    = "oidcNonce"
 	sessOIDCReturn   = "oidcReturn"
+	sessOIDCRedirect = "oidcRedirect"
+	sessOIDCIDToken  = "oidcIdToken"
 )
 
-func randomString() string {
-	b := make([]byte, 24)
-	_, _ = rand.Read(b)
-	return base64.RawURLEncoding.EncodeToString(b)
-}
-
-// StartOIDC stores state in the session and returns the IdP URL.
-func (s *Service) StartOIDC(ctx context.Context, returnTo string) (string, error) {
-	if s.OIDC == nil {
-		return "", errors.New("OIDC is not enabled")
+// StartOIDC stores the flow state in the session and returns the IdP URL.
+func (s *Service) StartOIDC(r *http.Request, returnTo string) (string, error) {
+	ctx := r.Context()
+	o, err := s.Provider(ctx)
+	if err != nil {
+		return "", err
 	}
 	state, nonce, verifier := randomString(), randomString(), oauth2.GenerateVerifier()
 	s.Sessions.Put(ctx, sessOIDCState, state)
 	s.Sessions.Put(ctx, sessOIDCNonce, nonce)
 	s.Sessions.Put(ctx, sessOIDCVerifier, verifier)
-	if !strings.HasPrefix(returnTo, "/") || strings.HasPrefix(returnTo, "//") {
+	if !strings.HasPrefix(returnTo, "/") || strings.HasPrefix(returnTo, "//") || strings.HasPrefix(returnTo, "/\\") {
 		returnTo = "/"
 	}
 	s.Sessions.Put(ctx, sessOIDCReturn, returnTo)
-	return s.OIDC.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), nil
+	oc := o.oauth
+	oc.RedirectURL = Origin(s.Cfg.PublicURL, r) + CallbackPath
+	s.Sessions.Put(ctx, sessOIDCRedirect, oc.RedirectURL)
+	return oc.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), nil
 }
 
-// FinishOIDC validates the callback, signs the guardian in and returns the
-// local path to send the browser to.
-func (s *Service) FinishOIDC(ctx context.Context, state, code string) (string, error) {
-	if s.OIDC == nil {
-		return "", errors.New("OIDC is not enabled")
+// FinishOIDC validates the callback, signs the user in and returns the local
+// path to send the browser to.
+func (s *Service) FinishOIDC(r *http.Request, state, code string) (string, error) {
+	ctx := r.Context()
+	o, err := s.Provider(ctx)
+	if err != nil {
+		return "", err
 	}
 	want := s.Sessions.PopString(ctx, sessOIDCState)
 	nonce := s.Sessions.PopString(ctx, sessOIDCNonce)
@@ -86,7 +134,10 @@ func (s *Service) FinishOIDC(ctx context.Context, state, code string) (string, e
 	if want == "" || state != want {
 		return "", errors.New("login state mismatch; start again")
 	}
-	tok, err := s.OIDC.oauth.Exchange(ctx, code, oauth2.VerifierOption(verifier))
+	oc := o.oauth
+	oc.RedirectURL = s.Sessions.PopString(ctx, sessOIDCRedirect)
+	cctx := oidc.ClientContext(ctx, o.client)
+	tok, err := oc.Exchange(cctx, code, oauth2.VerifierOption(verifier))
 	if err != nil {
 		return "", fmt.Errorf("token exchange: %w", err)
 	}
@@ -94,7 +145,7 @@ func (s *Service) FinishOIDC(ctx context.Context, state, code string) (string, e
 	if !ok {
 		return "", errors.New("no id_token in response")
 	}
-	idt, err := s.OIDC.verifier.Verify(ctx, raw)
+	idt, err := o.verifier.Verify(cctx, raw)
 	if err != nil {
 		return "", fmt.Errorf("verify id_token: %w", err)
 	}
@@ -105,31 +156,81 @@ func (s *Service) FinishOIDC(ctx context.Context, state, code string) (string, e
 	if err := idt.Claims(&claims); err != nil {
 		return "", err
 	}
-	str := func(k string) string { v, _ := claims[k].(string); return v }
-	var groups []string
-	switch g := claims[s.OIDC.groupsClaim].(type) {
-	case []any:
-		for _, v := range g {
-			if sv, ok := v.(string); ok {
-				groups = append(groups, sv)
+	// Many providers keep email and groups out of the ID token and answer them here.
+	if ui, err := o.provider.UserInfo(cctx, oauth2.StaticTokenSource(tok)); err == nil && ui.Subject == idt.Subject {
+		var more map[string]any
+		if ui.Claims(&more) == nil {
+			for k, v := range more {
+				if _, ok := claims[k]; !ok {
+					claims[k] = v
+				}
 			}
 		}
-	case string:
-		groups = splitGroups(g)
 	}
-	name := str("name")
-	if name == "" {
-		name = str("preferred_username")
+	id := identityFromClaims(o.cfg, idt.Issuer, idt.Subject, claims)
+	if !emailAllowed(id.Email, o.cfg.AllowedEmailDomains) {
+		return "", ErrDomain
 	}
-	p, err := s.upsertExternal(ctx, "oidc", idt.Subject, name, str("email"), groups)
+	p, err := s.SignInExternal(ctx, id, o.cfg.AutoCreateUsers, o.cfg.LinkByEmail)
 	if err != nil {
 		return "", err
 	}
-	if err := s.StartSession(ctx, p.GuardianID); err != nil {
+	if err := s.StartSession(r, p.UserID, "oidc"); err != nil {
 		return "", err
 	}
+	s.Sessions.Put(ctx, sessOIDCIDToken, raw)
 	if returnTo == "" {
 		returnTo = "/"
 	}
 	return returnTo, nil
+}
+
+func identityFromClaims(c config.OIDC, issuer, subject string, claims map[string]any) ExternalIdentity {
+	str := func(k string) string { v, _ := claims[k].(string); return v }
+	id := ExternalIdentity{Provider: "oidc", Issuer: issuer, Subject: subject,
+		Name: firstNonEmpty(str("name"), str(c.UsernameClaim)), Username: str(c.UsernameClaim), Email: str(c.EmailClaim)}
+	switch v := claims["email_verified"].(type) {
+	case bool:
+		id.EmailVerified = v
+	case string:
+		id.EmailVerified = v == "true"
+	}
+	switch g := claims[c.GroupsClaim].(type) {
+	case []any:
+		for _, v := range g {
+			if sv, ok := v.(string); ok {
+				id.Groups = append(id.Groups, sv)
+			}
+		}
+	case string:
+		id.Groups = splitGroups(g)
+	}
+	return id
+}
+
+// LogoutOIDC ends the local session and, when endSessionLogout is on and the
+// IdP offers it, returns the IdP's end-session URL to send the browser to.
+func (s *Service) LogoutOIDC(r *http.Request) (string, error) {
+	ctx := r.Context()
+	hint := s.Sessions.GetString(ctx, sessOIDCIDToken)
+	if err := s.Logout(ctx); err != nil {
+		return "", err
+	}
+	if hint == "" || !s.SignInSettings().OIDC.EndSessionLogout {
+		return "", nil
+	}
+	o, err := s.Provider(ctx)
+	if err != nil || o.endSession == "" {
+		return "", nil
+	}
+	u, err := url.Parse(o.endSession)
+	if err != nil {
+		return "", nil
+	}
+	q := u.Query()
+	q.Set("id_token_hint", hint)
+	q.Set("client_id", o.cfg.ClientID)
+	q.Set("post_logout_redirect_uri", Origin(s.Cfg.PublicURL, r)+"/")
+	u.RawQuery = q.Encode()
+	return u.String(), nil
 }

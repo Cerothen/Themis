@@ -1,0 +1,24 @@
+# Themis hardware feature registry.
+#
+# The features a Hardware group can allow or block, per OS. Each points at a
+# capability matrix feature so the editor shows what tier and OS version can
+# enforce it and greys it out where it cannot. Resolution: groups are walked
+# top to bottom through the policy chain, the first group that names a feature
+# decides it; a feature in no group follows the setting hardware.unmatched.
+#
+# Fields: id (stable), os, name, help, feature (capability matrix id).
+
+schemaVersion: 1
+
+features:
+  - { id: camera, os: android, name: Camera, feature: hardware.camera }
+  - { id: microphone, os: android, name: Microphone, feature: hardware.microphone }
+  - { id: bluetooth, os: android, name: Bluetooth, feature: hardware.bluetooth }
+  - { id: wifi_config, os: android, name: Wi-Fi configuration, feature: connectivity.block_wifi_config }
+  - { id: mobile_data, os: android, name: Mobile data settings, feature: hardware.mobile_data }
+  - { id: nfc, os: android, name: NFC, feature: hardware.nfc }
+  - { id: usb_file_transfer, os: android, name: USB file transfer, feature: hardware.usb_file_transfer }
+  - { id: external_storage, os: android, name: SD card and external storage, feature: hardware.external_storage }
+  - { id: tethering, os: android, name: Tethering and hotspot, feature: hardware.tethering }
+  - { id: airplane_mode, os: android, name: Airplane mode, feature: connectivity.block_airplane }
+  - { id: screen_capture, os: android, name: Screen capture, feature: hardware.screen_capture }

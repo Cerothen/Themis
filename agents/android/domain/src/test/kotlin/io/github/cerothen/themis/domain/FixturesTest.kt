@@ -1,0 +1,85 @@
+package io.github.cerothen.themis.domain
+
+import kotlinx.serialization.Serializable
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/** Bundles and answers made by the server's own tests, so both sides agree. */
+class FixturesTest {
+    @Serializable
+    private data class Expect(
+        val at: String, val childId: String? = null, val mode: Mode, val windowRef: String, val limitMinutes: Int = 0,
+        val earningId: String = "", val app: String? = null, val appAllowed: Boolean? = null,
+    )
+
+    @Serializable
+    private data class Fixture(val description: String, val bundle: RulesBundle, val expect: List<Expect>)
+
+    @Serializable
+    private data class Signed(val ca: String, val chain: List<String>, val method: String, val path: String, val body: String, val nonce: String, val time: Long, val signature: String)
+
+    private val dir = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "shared/fixtures") }.first { it.isDirectory }
+
+    @Test
+    fun theSameWindowAndAppDecisionsAsTheServer() {
+        val files = File(dir, "bundle-v2").listFiles { f -> f.extension == "json" }!!
+        assertTrue(files.size >= 3)
+        for (f in files) {
+            val x = RulesBundle.json.decodeFromString(Fixture.serializer(), f.readText())
+            val zone = ZoneId.of(x.bundle.device.timezone)
+            for (e in x.expect) {
+                val what = "${f.name} ${e.at} ${e.childId}"
+                val now = Segment.parseInstant(e.at)
+                val rules = if (e.childId == null) x.bundle.noChild else x.bundle.child(e.childId)!!
+                val slot = assertNotNull(Timeline.at(rules, now, zone), what)
+                assertEquals(e.mode, slot.mode, what)
+                assertEquals(e.windowRef, slot.ref, what)
+                assertEquals(e.limitMinutes, slot.segment.limitMinutes, what)
+                assertEquals(e.earningId, slot.segment.earningId, what)
+                if (e.app != null) {
+                    val v = Policy(x.bundle, e.childId, now, zone, emptyList(), emptySet(), localTemp = emptyList()).verdict(e.app)
+                    val blockedByRule = v is Verdict.Block && v.reason == BlockReason.ALWAYS_BLOCKED
+                    if (e.childId != null) assertEquals(e.appAllowed, !blockedByRule, "$what ${e.app}")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun offlineLongerThanTheBundleRepeatsThePlainWeek() {
+        val x = RulesBundle.json.decodeFromString(Fixture.serializer(), File(dir, "bundle-v2/layering.json").readText())
+        val zone = ZoneId.of(x.bundle.device.timezone)
+        val rules = x.bundle.children[0]
+        val inside = Segment.parseInstant("2026-12-22T09:00:00-05:00")
+        val fresh = Timeline.at(rules, inside, zone)!!
+        val later = Timeline.at(rules, inside.atZone(zone).plusWeeks(13).toInstant(), zone)!! // across the clock change
+        assertTrue(later.stale)
+        assertEquals(fresh.mode, later.mode)
+        assertEquals("${fresh.ref.substringBeforeLast('/')}/2027-03-23", later.ref)
+        assertEquals(fresh.startsAt.atZone(zone).toLocalTime(), later.startsAt.atZone(zone).toLocalTime())
+        // Holidays are not repeated.
+        val h = RulesBundle.json.decodeFromString(Fixture.serializer(), File(dir, "bundle-v2/holidays.json").readText()).bundle.children[0]
+        assertTrue(h.segments.any { it.holidayId.isNotEmpty() } && h.week.none { it.holidayId.isNotEmpty() })
+    }
+
+    @Test
+    fun answersMustBeSignedByThePinnedServer() {
+        val s = RulesBundle.json.decodeFromString(Signed.serializer(), File(dir, "signed-response.json").readText())
+        val chain = s.chain.map { Base64.getDecoder().decode(it) }
+        val id = ServerTrust.identity(chain, s.ca)
+        val body = s.body.toByteArray()
+        ServerTrust.check(id, s.method, s.path, body, s.nonce, s.time, s.signature, s.time + 60)
+        assertFailsWith<UntrustedServerException> { ServerTrust.check(id, s.method, s.path, body, s.nonce, s.time, s.signature, s.time + 900) }
+        assertFailsWith<UntrustedServerException> { ServerTrust.check(id, s.method, s.path, "{}".toByteArray(), s.nonce, s.time, s.signature, s.time) }
+        assertFailsWith<UntrustedServerException> { ServerTrust.check(id, s.method, s.path, body, "other", s.time, s.signature, null) }
+        assertFailsWith<UntrustedServerException> { ServerTrust.identity(chain, "00".repeat(32)) }
+        assertFailsWith<UntrustedServerException> { ServerTrust.identity(chain.take(1), s.ca) }
+    }
+}

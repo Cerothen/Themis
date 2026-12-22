@@ -1,0 +1,884 @@
+{
+  "description": "Holidays replace one schedule's windows: unlimited, first-linked wins, as-Saturday",
+  "bundle": {
+    "version": 2,
+    "revision": 42,
+    "generatedAt": "2026-12-21T15:00:00Z",
+    "device": {
+      "id": "d1",
+      "os": "android",
+      "timezone": "America/Toronto",
+      "loginMode": "ask",
+      "defaultChildId": "c1",
+      "overridePinHash": "argon2id$example",
+      "lockout": {
+        "expireDays": 90,
+        "wipeOnExpiry": false,
+        "ntpServer": "time.android.com"
+      },
+      "retention": {}
+    },
+    "noChild": {
+      "settings": {
+        "android.auto_time": true,
+        "android.block_accounts": false,
+        "android.block_add_user": true,
+        "android.block_factory_reset": true,
+        "android.block_safe_boot": true,
+        "android.block_unknown_sources": false,
+        "android.block_usb_debugging": false,
+        "android.settings_guard": true,
+        "calling.all_calls": "none",
+        "calling.log": true,
+        "calling.restrict_incoming": false,
+        "calling.restrict_outgoing": false,
+        "calling.unknown_calls": "none",
+        "device.auto_update": true,
+        "device.checkin_minutes": 20,
+        "device.checkin_no_push_minutes": 30,
+        "device.checkin_screen_on_minutes": 5,
+        "device.location": true,
+        "device.location_history": false,
+        "device.location_interval_minutes": 15,
+        "device.no_child_access": "sign_in_only",
+        "device.show_block_reason": true,
+        "games.arcade": false,
+        "games.read_aloud": "auto",
+        "hardware.unmatched": "allow",
+        "login.child_can_change": true,
+        "software.install_requests": false,
+        "software.report_usage": true,
+        "software.unmatched": "schedule",
+        "time.allow_requests": true,
+        "time.chores": true,
+        "time.daily_limit_minutes": 0,
+        "time.lock_status_bar": false,
+        "time.outside_windows": "no_access",
+        "time.request_max_minutes": 60,
+        "time.request_step_minutes": 1,
+        "web.history": true,
+        "web.lockdown": false,
+        "web.network_mode": "off",
+        "web.safe_search": false,
+        "web.unmatched": "allow",
+        "web.youtube": "off",
+        "wifi.unmatched": "allow"
+      },
+      "software": [],
+      "domains": [],
+      "phones": [],
+      "hardware": {
+        "*": {
+          "action": "allow"
+        }
+      },
+      "wifi": [],
+      "places": [],
+      "segments": [
+        {
+          "start": "2026-12-21T00:00:00-05:00",
+          "end": "2026-12-22T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-21"
+        },
+        {
+          "start": "2026-12-22T00:00:00-05:00",
+          "end": "2026-12-23T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-22"
+        },
+        {
+          "start": "2026-12-23T00:00:00-05:00",
+          "end": "2026-12-24T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-23"
+        },
+        {
+          "start": "2026-12-24T00:00:00-05:00",
+          "end": "2026-12-25T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-24"
+        },
+        {
+          "start": "2026-12-25T00:00:00-05:00",
+          "end": "2026-12-26T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-25"
+        },
+        {
+          "start": "2026-12-26T00:00:00-05:00",
+          "end": "2026-12-27T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-26"
+        },
+        {
+          "start": "2026-12-27T00:00:00-05:00",
+          "end": "2026-12-28T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-27"
+        },
+        {
+          "start": "2026-12-28T00:00:00-05:00",
+          "end": "2026-12-29T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-28"
+        }
+      ],
+      "week": [
+        {
+          "start": "2026-12-21T00:00:00-05:00",
+          "end": "2026-12-22T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-21"
+        },
+        {
+          "start": "2026-12-22T00:00:00-05:00",
+          "end": "2026-12-23T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-22"
+        },
+        {
+          "start": "2026-12-23T00:00:00-05:00",
+          "end": "2026-12-24T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-23"
+        },
+        {
+          "start": "2026-12-24T00:00:00-05:00",
+          "end": "2026-12-25T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-24"
+        },
+        {
+          "start": "2026-12-25T00:00:00-05:00",
+          "end": "2026-12-26T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-25"
+        },
+        {
+          "start": "2026-12-26T00:00:00-05:00",
+          "end": "2026-12-27T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-26"
+        },
+        {
+          "start": "2026-12-27T00:00:00-05:00",
+          "end": "2026-12-28T00:00:00-05:00",
+          "mode": "no_access",
+          "windowRef": "outside/2026-12-27"
+        }
+      ],
+      "earnings": {},
+      "arcade": [],
+      "chores": [],
+      "notApplied": 0,
+      "windowGroups": {},
+      "accessibility": {}
+    },
+    "children": [
+      {
+        "id": "c1",
+        "name": "Ada",
+        "grade": "2",
+        "credential": {
+          "kind": "pattern",
+          "hash": "salted$hash"
+        },
+        "settings": {
+          "android.auto_time": true,
+          "android.block_accounts": false,
+          "android.block_add_user": true,
+          "android.block_factory_reset": true,
+          "android.block_safe_boot": true,
+          "android.block_unknown_sources": false,
+          "android.block_usb_debugging": false,
+          "android.settings_guard": true,
+          "calling.all_calls": "none",
+          "calling.log": true,
+          "calling.restrict_incoming": false,
+          "calling.restrict_outgoing": false,
+          "calling.unknown_calls": "none",
+          "device.auto_update": true,
+          "device.checkin_minutes": 20,
+          "device.checkin_no_push_minutes": 30,
+          "device.checkin_screen_on_minutes": 5,
+          "device.location": true,
+          "device.location_history": false,
+          "device.location_interval_minutes": 15,
+          "device.no_child_access": "sign_in_only",
+          "device.show_block_reason": true,
+          "games.arcade": false,
+          "games.read_aloud": "auto",
+          "hardware.unmatched": "allow",
+          "login.child_can_change": true,
+          "software.install_requests": false,
+          "software.report_usage": true,
+          "software.unmatched": "schedule",
+          "time.allow_requests": true,
+          "time.chores": true,
+          "time.daily_limit_minutes": 0,
+          "time.lock_status_bar": false,
+          "time.outside_windows": "no_access",
+          "time.request_max_minutes": 60,
+          "time.request_step_minutes": 1,
+          "web.history": true,
+          "web.lockdown": false,
+          "web.network_mode": "off",
+          "web.safe_search": false,
+          "web.unmatched": "allow",
+          "web.youtube": "off",
+          "wifi.unmatched": "allow"
+        },
+        "software": [],
+        "domains": [],
+        "phones": [],
+        "hardware": {
+          "*": {
+            "action": "allow"
+          }
+        },
+        "wifi": [],
+        "places": [],
+        "segments": [
+          {
+            "start": "2026-12-21T00:00:00-05:00",
+            "end": "2026-12-21T15:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-21"
+          },
+          {
+            "start": "2026-12-21T15:00:00-05:00",
+            "end": "2026-12-21T17:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 30,
+            "windowRef": "hol/0/2026-12-21",
+            "source": {
+              "policyId": "pc",
+              "policyName": "Kids",
+              "blockId": "hol",
+              "blockName": "With holidays"
+            }
+          },
+          {
+            "start": "2026-12-21T17:00:00-05:00",
+            "end": "2026-12-22T00:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-21"
+          },
+          {
+            "start": "2026-12-22T00:00:00-05:00",
+            "end": "2026-12-22T10:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-22"
+          },
+          {
+            "start": "2026-12-22T10:00:00-05:00",
+            "end": "2026-12-22T12:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 45,
+            "windowRef": "asday/1/2026-12-22",
+            "holidayId": "sat",
+            "source": {
+              "policyId": "pc",
+              "policyName": "Kids",
+              "blockId": "asday",
+              "blockName": "As Saturday"
+            }
+          },
+          {
+            "start": "2026-12-22T12:00:00-05:00",
+            "end": "2026-12-22T15:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-22"
+          },
+          {
+            "start": "2026-12-22T15:00:00-05:00",
+            "end": "2026-12-22T17:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 30,
+            "windowRef": "hol/0/2026-12-22",
+            "source": {
+              "policyId": "pc",
+              "policyName": "Kids",
+              "blockId": "hol",
+              "blockName": "With holidays"
+            }
+          },
+          {
+            "start": "2026-12-22T17:00:00-05:00",
+            "end": "2026-12-23T00:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-22"
+          },
+          {
+            "start": "2026-12-23T00:00:00-05:00",
+            "end": "2026-12-23T15:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-23"
+          },
+          {
+            "start": "2026-12-23T15:00:00-05:00",
+            "end": "2026-12-23T17:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 30,
+            "windowRef": "hol/0/2026-12-23",
+            "source": {
+              "policyId": "pc",
+              "policyName": "Kids",
+              "blockId": "hol",
+              "blockName": "With holidays"
+            }
+          },
+          {
+            "start": "2026-12-23T17:00:00-05:00",
+            "end": "2026-12-24T00:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-23"
+          },
+          {
+            "start": "2026-12-24T00:00:00-05:00",
+            "end": "2026-12-25T00:00:00-05:00",
+            "mode": "unlimited",
+            "windowRef": "hol/h:xmas/2026-12-24",
+            "holidayId": "xmas",
+            "source": {
+              "policyId": "pc",
+              "policyName": "Kids",
+              "blockId": "hol",
+              "blockName": "With holidays"
+            }
+          },
+          {
+            "start": "2026-12-25T00:00:00-05:00",
+            "end": "2026-12-26T00:00:00-05:00",
+            "mode": "unlimited",
+            "windowRef": "hol/h:xmas/2026-12-25",
+            "holidayId": "xmas",
+            "source": {
+              "policyId": "pc",
+              "policyName": "Kids",
+              "blockId": "hol",
+              "blockName": "With holidays"
+            }
+          },
+          {
+            "start": "2026-12-26T00:00:00-05:00",
+            "end": "2026-12-27T00:00:00-05:00",
+            "mode": "unlimited",
+            "windowRef": "hol/h:xmas/2026-12-26",
+            "holidayId": "xmas",
+            "source": {
+              "policyId": "pc",
+              "policyName": "Kids",
+              "blockId": "hol",
+              "blockName": "With holidays"
+            }
+          },
+          {
+            "start": "2026-12-27T00:00:00-05:00",
+            "end": "2026-12-28T00:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "hol/h:xmas2/2026-12-27",
+            "holidayId": "xmas2",
+            "source": {
+              "policyId": "pc",
+              "policyName": "Kids",
+              "blockId": "hol",
+              "blockName": "With holidays"
+            }
+          },
+          {
+            "start": "2026-12-28T00:00:00-05:00",
+            "end": "2026-12-28T15:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-28"
+          },
+          {
+            "start": "2026-12-28T15:00:00-05:00",
+            "end": "2026-12-28T17:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 30,
+            "windowRef": "hol/0/2026-12-28",
+            "source": {
+              "policyId": "pc",
+              "policyName": "Kids",
+              "blockId": "hol",
+              "blockName": "With holidays"
+            }
+          },
+          {
+            "start": "2026-12-28T17:00:00-05:00",
+            "end": "2026-12-29T00:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-28"
+          }
+        ],
+        "week": [
+          {
+            "start": "2026-12-21T00:00:00-05:00",
+            "end": "2026-12-21T15:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-21"
+          },
+          {
+            "start": "2026-12-21T15:00:00-05:00",
+            "end": "2026-12-21T17:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 30,
+            "windowRef": "hol/0/2026-12-21"
+          },
+          {
+            "start": "2026-12-21T17:00:00-05:00",
+            "end": "2026-12-22T00:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-21"
+          },
+          {
+            "start": "2026-12-22T00:00:00-05:00",
+            "end": "2026-12-22T15:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-22"
+          },
+          {
+            "start": "2026-12-22T15:00:00-05:00",
+            "end": "2026-12-22T17:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 30,
+            "windowRef": "hol/0/2026-12-22"
+          },
+          {
+            "start": "2026-12-22T17:00:00-05:00",
+            "end": "2026-12-23T00:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-22"
+          },
+          {
+            "start": "2026-12-23T00:00:00-05:00",
+            "end": "2026-12-23T15:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-23"
+          },
+          {
+            "start": "2026-12-23T15:00:00-05:00",
+            "end": "2026-12-23T17:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 30,
+            "windowRef": "hol/0/2026-12-23"
+          },
+          {
+            "start": "2026-12-23T17:00:00-05:00",
+            "end": "2026-12-24T00:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-23"
+          },
+          {
+            "start": "2026-12-24T00:00:00-05:00",
+            "end": "2026-12-24T15:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-24"
+          },
+          {
+            "start": "2026-12-24T15:00:00-05:00",
+            "end": "2026-12-24T17:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 30,
+            "windowRef": "hol/0/2026-12-24"
+          },
+          {
+            "start": "2026-12-24T17:00:00-05:00",
+            "end": "2026-12-25T00:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-24"
+          },
+          {
+            "start": "2026-12-25T00:00:00-05:00",
+            "end": "2026-12-25T15:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-25"
+          },
+          {
+            "start": "2026-12-25T15:00:00-05:00",
+            "end": "2026-12-25T17:00:00-05:00",
+            "mode": "time_limited",
+            "limitMinutes": 30,
+            "windowRef": "hol/0/2026-12-25"
+          },
+          {
+            "start": "2026-12-25T17:00:00-05:00",
+            "end": "2026-12-26T00:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-25"
+          },
+          {
+            "start": "2026-12-26T00:00:00-05:00",
+            "end": "2026-12-26T09:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-26"
+          },
+          {
+            "start": "2026-12-26T09:00:00-05:00",
+            "end": "2026-12-26T19:00:00-05:00",
+            "mode": "unlimited",
+            "earningAllowed": true,
+            "earningId": "math",
+            "windowRef": "hol/1/2026-12-26"
+          },
+          {
+            "start": "2026-12-26T19:00:00-05:00",
+            "end": "2026-12-27T00:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-26"
+          },
+          {
+            "start": "2026-12-27T00:00:00-05:00",
+            "end": "2026-12-27T09:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-27"
+          },
+          {
+            "start": "2026-12-27T09:00:00-05:00",
+            "end": "2026-12-27T19:00:00-05:00",
+            "mode": "unlimited",
+            "earningAllowed": true,
+            "earningId": "math",
+            "windowRef": "hol/1/2026-12-27"
+          },
+          {
+            "start": "2026-12-27T19:00:00-05:00",
+            "end": "2026-12-28T00:00:00-05:00",
+            "mode": "no_access",
+            "windowRef": "outside/2026-12-27"
+          }
+        ],
+        "earnings": {},
+        "arcade": [],
+        "chores": [
+          {
+            "id": "ch1",
+            "name": "Make the bed",
+            "rewardSeconds": 600,
+            "days": 127
+          }
+        ],
+        "notApplied": 0,
+        "windowGroups": {},
+        "accessibility": {}
+      }
+    ],
+    "customGames": []
+  },
+  "expect": [
+    {
+      "at": "2026-12-21T03:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-21",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-21T03:00:00-05:00",
+      "childId": "c1",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-21",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-22T03:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-22",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-22T03:00:00-05:00",
+      "childId": "c1",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-22",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-24T03:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-24",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-24T03:00:00-05:00",
+      "childId": "c1",
+      "mode": "unlimited",
+      "windowRef": "hol/h:xmas/2026-12-24",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-26T03:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-26",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-26T03:00:00-05:00",
+      "childId": "c1",
+      "mode": "unlimited",
+      "windowRef": "hol/h:xmas/2026-12-26",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-21T09:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-21",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-21T09:00:00-05:00",
+      "childId": "c1",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-21",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-22T09:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-22",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-22T09:00:00-05:00",
+      "childId": "c1",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-22",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-24T09:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-24",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-24T09:00:00-05:00",
+      "childId": "c1",
+      "mode": "unlimited",
+      "windowRef": "hol/h:xmas/2026-12-24",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-26T09:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-26",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-26T09:00:00-05:00",
+      "childId": "c1",
+      "mode": "unlimited",
+      "windowRef": "hol/h:xmas/2026-12-26",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-21T11:30:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-21",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-21T11:30:00-05:00",
+      "childId": "c1",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-21",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-22T11:30:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-22",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-22T11:30:00-05:00",
+      "childId": "c1",
+      "mode": "time_limited",
+      "windowRef": "asday/1/2026-12-22",
+      "limitMinutes": 45
+    },
+    {
+      "at": "2026-12-24T11:30:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-24",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-24T11:30:00-05:00",
+      "childId": "c1",
+      "mode": "unlimited",
+      "windowRef": "hol/h:xmas/2026-12-24",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-26T11:30:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-26",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-26T11:30:00-05:00",
+      "childId": "c1",
+      "mode": "unlimited",
+      "windowRef": "hol/h:xmas/2026-12-26",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-21T15:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-21",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-21T15:00:00-05:00",
+      "childId": "c1",
+      "mode": "time_limited",
+      "windowRef": "hol/0/2026-12-21",
+      "limitMinutes": 30
+    },
+    {
+      "at": "2026-12-22T15:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-22",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-22T15:00:00-05:00",
+      "childId": "c1",
+      "mode": "time_limited",
+      "windowRef": "hol/0/2026-12-22",
+      "limitMinutes": 30
+    },
+    {
+      "at": "2026-12-24T15:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-24",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-24T15:00:00-05:00",
+      "childId": "c1",
+      "mode": "unlimited",
+      "windowRef": "hol/h:xmas/2026-12-24",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-26T15:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-26",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-26T15:00:00-05:00",
+      "childId": "c1",
+      "mode": "unlimited",
+      "windowRef": "hol/h:xmas/2026-12-26",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-21T16:30:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-21",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-21T16:30:00-05:00",
+      "childId": "c1",
+      "mode": "time_limited",
+      "windowRef": "hol/0/2026-12-21",
+      "limitMinutes": 30
+    },
+    {
+      "at": "2026-12-22T16:30:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-22",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-22T16:30:00-05:00",
+      "childId": "c1",
+      "mode": "time_limited",
+      "windowRef": "hol/0/2026-12-22",
+      "limitMinutes": 30
+    },
+    {
+      "at": "2026-12-24T16:30:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-24",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-24T16:30:00-05:00",
+      "childId": "c1",
+      "mode": "unlimited",
+      "windowRef": "hol/h:xmas/2026-12-24",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-26T16:30:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-26",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-26T16:30:00-05:00",
+      "childId": "c1",
+      "mode": "unlimited",
+      "windowRef": "hol/h:xmas/2026-12-26",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-21T22:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-21",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-21T22:00:00-05:00",
+      "childId": "c1",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-21",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-22T22:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-22",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-22T22:00:00-05:00",
+      "childId": "c1",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-22",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-24T22:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-24",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-24T22:00:00-05:00",
+      "childId": "c1",
+      "mode": "unlimited",
+      "windowRef": "hol/h:xmas/2026-12-24",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-26T22:00:00-05:00",
+      "mode": "no_access",
+      "windowRef": "outside/2026-12-26",
+      "limitMinutes": 0
+    },
+    {
+      "at": "2026-12-26T22:00:00-05:00",
+      "childId": "c1",
+      "mode": "unlimited",
+      "windowRef": "hol/h:xmas/2026-12-26",
+      "limitMinutes": 0
+    }
+  ]
+}

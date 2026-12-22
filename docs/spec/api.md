@@ -1,79 +1,79 @@
 # API
 
-One API serves the web UI and anything else. It is defined in Go with Huma v2, which generates OpenAPI 3.1 at `/api/openapi.yaml` and docs at `/api/docs`. The generated spec is committed at `server/openapi/openapi.yaml`, CI fails if it is stale, and the web client is generated from it.
+One API serves the web UI and anything else. It is written in Go with Huma v2, which generates OpenAPI 3.1 at `/api/openapi.yaml` (docs at `/api/docs`). The generated file is committed at `server/openapi/openapi.yaml`, CI fails when it is stale, and the web client's types come from it. **The OpenAPI file is the reference for fields; this page is the map.**
 
 ## Conventions
 
-- Base paths: `/api/v1` (guardians), `/api/device/v1` (devices).
-- JSON, camelCase fields, RFC 3339 timestamps, ULID ids.
-- Errors: RFC 9457 problem details (Huma default).
-- Lists: `?limit=&cursor=` with `nextCursor` in the response.
-- Partial updates with `PATCH` (JSON merge patch). Small documents that are edited as a whole (a child, a schedule with its windows, an app group, a package list) are replaced with `PUT`.
-- Every endpoint declares the minimum role in its OpenAPI operation (`x-themis-role`).
+- `/api/v1` is for people (session cookie or access token), `/api/device/v1` for devices.
+- JSON, camelCase, RFC 3339 times, ULID ids. Errors are RFC 9457 problem details. A refused field is listed in `errors` with its `location` (`body.items[3].limitMinutes`) and a code as `message` (`required`, `duplicate`, `limit_minutes`, …), which clients translate.
+- **Entities** all work the same way: `GET` (list with `os`, `kind`, `q`), `POST`, `GET/PUT/DELETE /{id}`, `PATCH ?ids=` for one change to many, `DELETE ?ids=`, and `GET /{id}/usage` for what links to it. Each has `name`, `note`, `color`, who made and changed it, and `usedBy`. Deleting removes the links to it.
+- **Edit locks:** a `PUT` from a session needs the item's lock (`POST /locks`), which lasts 10 minutes (a setting) and is renewed by the editor while the person is active. Administrators can take one over. A token may save when nobody else holds the lock.
+- Permissions are in `shared/permissions.yaml`; see [auth.md](auth.md).
 
-## Guardian API outline (`/api/v1`)
+## For people (`/api/v1`)
 
-| Area | Endpoints |
+| Area | Paths |
 | --- | --- |
-| Session | `GET /auth/providers`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/oidc/start`, `GET /auth/oidc/callback`, `GET /me` |
-| System | `GET /system/version`, `GET /system/capabilities` (the matrix), `GET /system/backup?media=` (admin; .tar.gz, see server-config.md), `GET/PATCH /settings`, `GET/PATCH /branding` |
-| Guardians | `GET/POST /guardians`, `GET/PATCH/DELETE /guardians/{id}` (PATCH also sets `color`), `PUT /guardians/{id}/children` (which children a non-admin looks after) |
-| Children | `GET/POST /children`, `GET/PUT/DELETE /children/{id}`, `GET /children/{id}/balance` (planned) |
-| Schedules | `GET/POST /schedules` (every schedule; `childIds` on each), `GET/POST /children/{id}/schedules`, `GET/PUT/DELETE /schedules/{id}` |
-| Earning | `GET/PUT /children/{id}/earning`, `GET /children/{id}/questions/attempts` (prompt, expected and given answer of each) |
-| App groups | `GET /apps` (every app seen on any device, for pickers), `GET /apps/{package}/icon` (PNG, 404 until uploaded), `GET/POST /app-groups`, `PUT/DELETE /app-groups/{id}`, `GET/PUT /always-allowed` (every child), `GET/PUT /children/{id}/always-allowed`, `GET/PUT /always-blocked`, `GET/PUT /children/{id}/always-blocked`, `GET/PUT /children/{id}/app-limits` (daily minutes per app or group) |
-| Devices | `GET /devices`, `GET/PATCH/DELETE /devices/{id}`, `GET /devices/{id}/capabilities`, `GET /devices/{id}/apps`, `GET/PUT /devices/{id}/assignment`, `GET /devices/{id}/pin` (audited), `POST /devices/{id}/pin/rotate` |
-| Profile pictures | `GET/PUT/DELETE /children/{id}/avatar` (PUT takes PNG, JPEG, GIF or WebP up to 8 MiB; stored as a 256 x 256 PNG of the middle square, metadata dropped) |
-| Commands | `POST /devices/{id}/commands` (lock, suspend app, install, uninstall, screenshot, start live share, pause restrictions, sync now, set_lock_password, ring and stop_ring (find my tablet), locate (one fresh fix), message (payload title, body, fullScreen; the web sends one per tablet for a blast)), `GET /devices/{id}/commands` (payload secrets such as a screen lock password are never returned; the server drops them once the device answers); a command for a tablet with no live connection also wakes it if it has a wake target. `POST /devices/{id}/wake` wakes it on request. Devices carry `connection` (online, asleep = missed at most two check-ins, offline) and `wake` (fcm, unifiedpush) |
-| Custom games | `GET/POST /custom-games` (upload raw .tar, admin), `DELETE /custom-games/{id}/versions/{version}` (409 while sessions refer to it), `POST /custom-games/{id}/versions/{version}/replay-url` (signed, 1 h), `GET /custom-games/sessions` (with spec 2.0 score, maxScore, stars, durationMs, telemetry), `GET/PUT /children/{id}/custom-games`, `DELETE /children/{child}/custom-games/{id}/state` (reset saved progress, admin); upload also takes a .zip holding one .tar; package files for replays under `/api/replay-assets/` (signed path, strict CSP). See custom-games.md |
-| Enrollment | `POST /enrollment-tokens`, `GET /enrollment-tokens/{id}/qr`, `GET /downloads/apk` (release status and version), `PUT /downloads/apk` (admin: upload a new release; same package ID required), `POST /downloads/apk/stamped`, `GET /app` (outside /api/v1 and public: the plain current release for a tablet browser to install; supports ranges; 404 when none; behind forward-auth, exempt this path), `GET /guides/{id}` (onboarding text + filled-in commands) |
-| App library | `GET /apks`, `POST /apks` (admin, raw APK; same package and version replaces), `DELETE /apks/{id}` (admin). Install with command `install_app` `{"apkId"}` (admin; the server adds package, version, sha256, size and minSdk to the payload); remove with `uninstall_app` `{"package"}` (admin). Device downloads `GET /api/device/v1/apks/{id}`. Silent as Device Owner, otherwise the child confirms from a notification |
-| Time | `POST /children/{id}/adjust-time` (`minutes` -240 to 240 in quarter minutes, optional `deviceId` and `note`): bonus or penalty on one tablet, by default the one the child is using now, else their only assigned tablet (409 if neither). Queues an `adjust_time` command; tablets keep separate ledgers, so it applies on that tablet only |
-| Notifications | `GET /push/key` (VAPID public key), `PUT /push/subscriptions` (a browser's PushSubscription; https endpoints only), `DELETE /push/subscriptions?endpoint=`. Approvers and admins get a Web Push for each new request for more time |
-| Calls | `GET/PUT /everyone/calls`, `GET/PUT /children/{id}/calls` (`restrictIncoming`, `restrictOutgoing`, `allCalls`, `unknownCalls`, `numbers`; child: `useEveryone`, read-only `everyoneNumbers`), `GET /reports/calls?child=&device=&days=`. Event `call.emergency` |
-| Time bank | `GET /time-bank?child=` (one bank per child, shared by all their devices: `seconds`, `minutes`), `POST /children/{id}/time-bank` (`minutes` −1440 to 1440 in quarters, `note` shown on the child's current device; approver; returns the new balance and sends `time.changed` to devices). Devices: `GET /api/device/v1/shared-time` (the children's time from their other devices; see rules-and-time.md), `overuse` in `POST /api/device/v1/events` |
-| Temporary windows | `GET /temp-windows?child=&hours=24`, `POST /children/{id}/temp-windows` (`mode`, `minutes` 1 to 10080, `limitMinutes`, `allowEarning`; approver), `PATCH /temp-windows/{id}` (`endsAt`; a past time ends it now). Event `temp_window.changed`. Tablets upload their own in the events body as `temp_windows` |
-| Chores | `GET/PUT /children/{id}/chores` (`items`: name, `minutes` 0.25 to 240 in quarter minutes, `days` 1 = Monday … 7, empty = every day; keep `id` to keep history), `GET /chore-checks?all=`, `POST /chore-checks/{id}/decision` (`approve`; approving queues `adjust_time` with the bonus to the tablet it was ticked on). Events `chore.done`, `chore.updated`; Web Push to approvers on each tick |
-| Time requests | `GET /time-requests?all=`, `POST /time-requests/{id}/decision` (`approve`, optional `minutes`); events `time_request.created` and `time_request.updated` |
-| DNS filter | `GET/PUT /devices/{id}/network` (`dnsFilter`, `wireguard`, `wireguardConfig` (wg-quick text, shown to admins only; omit to keep), `lockdown`; admin to change; the two VPNs exclude each other), `GET/PUT /domain-rules` (every child), `GET/PUT /children/{id}/domain-rules` (`blocked`, `allowed`; cleaned, a domain covers its subdomains, allow wins) |
-| Exception days | `GET /day-exceptions?child=&past=`, `POST /day-exceptions`, `PUT/DELETE /day-exceptions/{id}` (admin to change) |
-| Everyone | `GET/PUT /everyone/earning` (for children without their own; `DELETE /children/{id}/earning` returns a child to it; child earning answers `inherited`), `GET/PUT /everyone/app-limits` (a child's limit on the same app or group wins), `GET/PUT /everyone/network` (`dnsFilter`, `lockdown`; `DELETE /devices/{id}/network` returns a device to it and drops its tunnel; device network answers `inherited`). Always allowed/blocked apps and websites for everyone are under their own paths and add to a child's lists |
-| Reports | `GET /reports/usage?child=&days=` (screen time per child and day, top 15 apps), `GET /reports/web?child=&host=&days=` (latest pages, newest first, and the 25 most visited sites), `GET /reports/domains?child=&q=&blocked=&all=&days=` (domains looked up through the DNS filter per child and app (`app`, `appLabel`; empty before Android 10), most looked-up first; domains matching a hidden pattern are left out unless `all`), `GET/PUT /reports/domains/hidden` (`patterns`, admin to change), `GET /reports/learning?child=&days=` (per child and question type: answered, correct, skipped, earned, average time), `GET /screenshots`, `GET /screenshots/{id}`, `GET /devices/{id}/live/frame` (newest live frame; fetching keeps the share alive) |
-| Push | `GET /push/vapid-key`, `POST/DELETE /push/subscriptions` |
-| Audit | `GET /audit?before=&limit=&q=` (admin): the activity log, newest first, with actor and target names resolved. Every successful change under `/api/v1` by a signed-in guardian is logged by middleware under its operation id and path `{id}`, unless the handler logs a more specific action (for example `device.command.lock`, `device.pin.view`). Sign-in, setup and push subscriptions are not logged. Kept 365 days |
-| Live | `GET /ws` (WebSocket) |
+| Sign-in | `/auth/config`, `/auth/first-run`, `/auth/login`, `/auth/logout`, `/auth/oidc/*`, `/me`, `/me/password`, `/me/sessions`, `/me/tokens` |
+| Entities | `/children`, `/devices` (no create), `/policies`, `/software-groups`, `/hardware-groups`, `/wifi-groups`, `/domain-groups` (`/{id}/refresh`), `/phone-groups`, `/schedules`, `/holidays`, `/places`, `/games`, `/game-groups`, `/earnings`, `/chores`, `/users` (`/builtin`, `/{id}/password`), `/groups` |
+| Child | `/children/{id}/policies`, `/credential`, `/avatar`, `/time` (read; give or take `seconds` for `now` or the `bank`), `/temp-windows`, `/export`, `/data` (delete what was collected) |
+| Device | `/devices/{id}/policies`, `/assignment` (default children, and the child and app list of each account), `/status` (everything it reports), `/apps`, `/pin`, `/pin/rotate`, `/commands`, `/wake` (a push so that it connects now; the answer says `online`, `sent`, `no_target` or `failed`), `/screenshots`, `/live`, `/live/input`, `/logs` (debug builds), `/locations`, `/transfers`, `/uploads`, `/wireguard`; `DELETE ?pin=` is force delete |
+| Adding devices | `/enrollments` (ticket), `/enrollments/app` (app with a ticket built in), `/reconnect-requests`, `/agents` (packages), `/signing-key` (the key every app is signed with) |
+| Requests | `/requests`, `/requests/time/{id}`, `/requests/apps/{id}`, `/requests/chores/{id}` |
+| What applies | `/settings/registry`, `/templates`, `/policies/{id}/export`, `/policies/import` (a file or a template; missing building blocks are created, same names reused), `/preview`, `/capabilities`, `/live` (who is using what right now) |
+| Custom games | `/custom-games` (`/{id}/active` chooses the version devices get), `…/versions/{version}/package` (a .zip to change and upload again), `/custom-games/sessions`, `…/versions/{version}`, `…/replay-url`, `/children/{child}/custom-games/{id}/state` |
+| Notifications | `/notify/services`, `/notify/targets` (`/{id}/test`), `/notify/push` (the key a browser needs to subscribe; the result is saved as a target of the service `browser`) |
+| Reports | `/reports/usage`, `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps` (software seen on the devices, `os` for one system), `/apps/{id}/icon`, `/maps`, `/maps/search` |
+| Server | `/settings/server`, `/settings/sign-in` (`/oidc`, `/oidc/test`, `/forward-auth`; administrators), `/updates` (`/check`, `/settings`, `/install`; administrators), `/retention`, `/ca`, `/ca/rotate`, `/backups`, `/health`, `/audit`, `/permissions`, `/locks` |
+| Live | `/ws`: events that tell the page to fetch again; data always comes from REST |
 
-## Device API outline (`/api/device/v1`)
+Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets/…` serves custom game files from signed links that last an hour.
 
-| Endpoint | Purpose |
+### Commands
+
+`POST /devices/{id}/commands` with `kind` and `payload`. It is queued, sent at once to a connected device, or the device is woken. `GET …/commands/{command}` has the answer.
+
+| Permission | Kinds |
 | --- | --- |
-| `POST /enroll` | Enrollment token + public key in, device id + server info out |
-| `POST /auth/challenge`, `POST /auth/token` | Short-lived access token from a signed challenge |
-| `POST /checkin` | Status, tier, capabilities, battery, time zone; returns pending command count and rules version |
-| `PUT /now` | Who uses the tablet, state (`screen_off`, `choose_child`, `no_rules`, `paused`, `locked`, `limited`, `unlimited`), time left and app in front. Sent on change, time left at most once a minute, and every 10 minutes regardless. Shown as `now` on `GET /devices`; event `device.now` |
-| `GET /rules?since=` | Rules bundle for the assigned children (schedules, groups, allowed apps, earning config, PIN hash); 304 when `since` is the current revision |
-| `POST /events` | Batch upload with device sequence numbers. `ledger` (time entries), `attempts` (earning questions) and `usage` (per-app day totals) `web` (pages seen in a browser address bar) and `dns` (DNS filter lookups per domain, child and day, absolute totals); all resend-safe. Planned: audit events |
-| `POST /commands/{id}/ack` | Command result |
-| `POST /location` | Latest location (lat, lon, accuracyM, provider, at); only the newest is kept |
-| `GET /custom-games/{id}/versions/{version}/package`, `POST /custom-games/sessions`, `GET/PUT /custom-games/{id}/state?child=` | Custom game package download (check SHA-256), session upload, and a child's saved game state (newest `updatedAt` wins); see custom-games.md |
-| `PUT /wake`, `DELETE /wake` | Register or drop the wake target: `{kind: "unifiedpush", target: endpoint, p256dh, auth}` or `{kind: "fcm", target: token}`. The check-in answer's `wake` says what the server accepts (`unifiedPushVapid`, `fcm` app values) and what it holds (`registered`) |
-| `GET /children/{id}/avatar` | Profile picture of a child this device may use (the bundle's `avatar` hash says when it changed) |
-| `POST /screenshots?command=` | Upload a JPEG or PNG (max 8 MiB) answering a `screenshot` command; the guardian sees a `screenshot.created` event |
-| `POST /chores/{id}/done`, `GET /chores/done?child_id=&day=` | The child ticks a chore for a local day (once per chore and day; again returns the same tick); the tablet reads each tick's status for its Chores screen |
-| `POST /time-requests` | "Ask for more time" (`child_id`, `minutes` 5 to 240, `reason`); asking again while pending returns the same request |
-| `PUT /apps` | Installed-app list (package, label, version, system, launchable); sent at check-in when it changes. Answers `missingIcons`: launchable apps the server has no icon for |
-| `PUT /apps/{package}/icon` | 96 px PNG launcher icon (at most 64 KiB) for an app in this device's list |
-| `POST /live/frame` | One live-share JPEG; answers `keepSharing`, false once no guardian fetched a frame for 30 s. `DELETE /live/frame` says sharing stopped |
-| `GET /app/latest` | Release APK metadata for self-update: package, versionCode, versionName, sha256, size, minSdk (404 when none) |
-| `GET /app/apk` | The release APK itself |
-| `GET /ws` | WebSocket |
+| `devices.command` | `lock`, `unlock_screen`, `sync`, `pause_restrictions {minutes}`, `resume_restrictions`, `ring`, `stop_ring`, `locate`, `message {title, body, fullScreen}`, `suspend_app`, `unsuspend_app`, `uninstall_app {package}`, `update_app`, `set_lock_password {password}` (administrators) |
+| `devices.screen` | `screenshot`, `start_live_share {control}`, `stop_live_share` |
+| `devices.logs` | `start_logs` (debug builds only) |
+| `devices.files`, `devices.files.write` | `file_list {path}`; `file_delete`, `file_mkdir` |
+| `devices.enroll`, `devices.remove` | `create_user {name}`; `remove_user {key}` |
+| `devices.remove`, `devices.erase` | `offboard`; `wipe` |
 
-## WebSocket messages
+The server queues these itself: `rotate_pin`, `answer_time_request`, `adjust_time`, `allow_install`, `file_get`, `file_put`.
 
-JSON envelopes `{ "type": "...", "id": "...", "data": { ... } }`.
+There is no command to install an app: Android lets an agent install only what it can get as a file, and children ask for store apps instead.
 
-- Server to device: `command`, `rules.changed`, `ping`.
-- Device to server: `ack`, `event.batch`, `status`, `pong`, `live.frame` (live share).
-- Server to guardian UI: `device.status`, `device.usage`, `device.silent`, `device.back`, `device.location`, `device.updated`, `child.updated`, `chore.done`, `chore.updated`, `time_request.created`, `command.updated`, `alert`, `live.frame`.
+### Device logs
 
-Live screen frames travel over the WebSocket at first; WebRTC (pion on the server) is an option if frame rates need to rise.
+A debug build of the app keeps a detailed log of what it does and why. `start_logs` asks the device to send it: first everything it kept, then new lines about once a second to `POST /api/device/v1/logs`. `GET /devices/{id}/logs?epoch&after` returns the lines after a position; a new `epoch` means that the device started over. Reading keeps the device sending, and it stops 30 seconds after the last read. The server holds at most 4 MB per device, in memory only. A release build has no log, and every one of these calls answers 409 `not_debug_build`.
+
+### Files
+
+`/devices/{id}/transfers` asks the device for a file, `/uploads` sends one. Contents pass through the server in 1 MiB chunks with a SHA-256 check and are deleted after 24 hours. Every access is logged. On Android 11 and later other apps' private folders stay hidden.
+
+## For devices (`/api/device/v1`)
+
+Every request carries `X-Request-Nonce`. Every answer carries `X-Themis-Time`, `X-Themis-Nonce` and `X-Themis-Signature`; see [auth.md](auth.md).
+
+| Path | Purpose |
+| --- | --- |
+| `GET /server-identity`, `POST /enroll`, `POST /session`, `POST /cert/renew` | Certificates and sessions |
+| `POST /checkin` | Status, tier, capabilities; answers with the revision, waiting commands, versions, wake-up setup |
+| `GET /bundle`, `GET /lists/{hash}` | Rules; domain lists |
+| `GET /commands`, `POST /commands/{id}/result` | Commands. The WebSocket only hints that some are waiting |
+| `POST /users/ticket` | An enrolment ticket for the app in another account of this device |
+| `POST /ledger`, `GET /shared` | Time entries up, the child's totals over all devices down |
+| `POST /events` | Batches of `usage`, `dns`, `web`, `call`, `time_request`, `chore_done`, `app_request`, `location` (`history` adds it to the trail), `place`, `overuse` and `server_untrusted`. Repeats are ignored |
+| `PUT /now` | Who uses it, time left, app in front |
+| `PUT /temp-windows`, `DELETE /temp-windows/{id}` | Temporary windows started on the device |
+| `PUT /children/{id}/credential`, `GET /children/{id}/avatar` | A child's own new sign-in (hash only); their picture |
+| `PUT /apps`, `PUT /apps/{package}/icon` | Installed apps |
+| `POST /logs` | Log lines of a debug build while somebody reads them |
+| `POST /screenshots`, `POST/DELETE /live/frame`, `GET/PUT /transfers/{id}` | Screen and files |
+| `GET /custom-games/{id}/versions/{version}/package`, `POST /custom-games/sessions`, `GET/PUT /custom-games/{id}/state` | Custom games |
+| `GET /app/latest`, `GET /app/package` | Updates |
+| `PUT/DELETE /wake` | Wake-up address (UnifiedPush or FCM) |
+| `GET /ws` | Hints (`command`, `rules.changed`, `time.changed`) and live input |

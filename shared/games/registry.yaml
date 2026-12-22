@@ -1,0 +1,39 @@
+# Themis built-in game registry.
+#
+# Seeds the `game` table (type builtin). `key` is the folder in games/src/games that makes the
+# game's package; uploaded games get type custom. Grades: -1 = JK, 0 = SK, 1 to 8. freeSkips is
+# only the first value of that switch: on for games that depend on hearing a word well.
+# All built-in games can earn time; the free-time list uses the same games.
+
+schemaVersion: 1
+
+games:
+  - { key: arithmetic, name: Arithmetic, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: missing_number, name: Missing number, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: patterns, name: Patterns, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: fractions, name: Fractions, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: word_problems, name: Word problems, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: spelling, name: Spelling, category: language, gradeMin: -1, gradeMax: 8, freeSkips: true }
+  - { key: measurement, name: Measurement, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: shapes, name: Shapes, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: matching, name: Matching, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: word_search, name: Word search, category: language, gradeMin: -1, gradeMax: 8 }
+  - { key: balance, name: Scale Balancer, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: coding, name: Bot Router, category: coding, gradeMin: -1, gradeMax: 8 }
+  - { key: money, name: Market & Vault, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: symmetry, name: Laser Mirror, category: spatial, gradeMin: -1, gradeMax: 8 }
+  - { key: word_forge, name: Word Forge, category: language, gradeMin: -1, gradeMax: 8, freeSkips: true }
+  - { key: rotation, name: Matrix Lock, category: spatial, gradeMin: -1, gradeMax: 8 }
+  - { key: map_grid, name: Map Pin, category: science, gradeMin: -1, gradeMax: 8 }
+  - { key: cannon, name: Cannon & Hoop, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: potion, name: Potion Lab, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: timing, name: Timing, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: logic, name: Logic, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: bolts, name: Bolts, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: sentences, name: Sentences, category: language, gradeMin: -1, gradeMax: 8 }
+  - { key: lab, name: Lab, category: science, gradeMin: -1, gradeMax: 8 }
+  - { key: tracing, name: Tracing, category: language, gradeMin: -1, gradeMax: 8 }
+  - { key: data_bars, name: Data Bars, category: math, gradeMin: -1, gradeMax: 8 }
+  - { key: food_chain, name: Food Chain, category: science, gradeMin: -1, gradeMax: 8 }
+  - { key: circuit, name: Circuit Builder, category: science, gradeMin: -1, gradeMax: 8 }
+  - { key: tangram, name: Tangram, category: spatial, gradeMin: -1, gradeMax: 8 }

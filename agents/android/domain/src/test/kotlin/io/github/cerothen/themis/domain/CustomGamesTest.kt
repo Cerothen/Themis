@@ -58,7 +58,7 @@ class CustomGamesTest {
     @Test
     fun hashAndGrades() {
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", TarPackage.sha256("abc".toByteArray()))
-        val p = CustomPackage("g", "1", "h", supportedGrades = listOf("JK", "G3"))
+        val p = CustomPackage("custom:g", "g", "1", "h", supportedGrades = listOf("JK", "G3"))
         assertTrue(p.supports("JK"))
         assertTrue(p.supports("3"))
         assertFalse(p.supports("4"))
@@ -71,30 +71,5 @@ class CustomGamesTest {
         assertTrue(CustomReward.eligible(true, t0, t0.plusSeconds(10), 10, false))
         assertFalse(CustomReward.eligible(false, t0, t0.plusSeconds(60), 10, false))
         assertFalse(CustomReward.eligible(true, t0, t0.plusSeconds(60), 10, true))
-    }
-}
-
-class CalculatorTest {
-    private val C = io.github.cerothen.themis.domain.questions.Calculator
-
-    @Test
-    fun evaluates() {
-        assertEquals("14", C.format(C.eval("2+3×4")!!))
-        assertEquals("20", C.format(C.eval("(2+3)×4")!!))
-        assertEquals("0.25", C.format(C.eval("1÷4")!!))
-        assertEquals("9", C.format(C.eval("√81")!!))
-        assertEquals("25", C.format(C.eval("5²")!!))
-        assertEquals("15", C.format(C.eval("50%×30")!!))
-        assertEquals("-3", C.format(C.eval("−5+2")!!))
-        assertEquals(null, C.eval("5÷0"))
-        assertEquals(null, C.eval("5+"))
-    }
-
-    @Test
-    fun offeredByGameAndGrade() {
-        assertFalse(C.offered("arithmetic", "5"))
-        assertFalse(C.offered("measurement", "SK"))
-        assertTrue(C.offered("measurement", "3"))
-        assertEquals(listOf("+", "−"), C.keys("2"))
     }
 }

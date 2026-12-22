@@ -1,0 +1,551 @@
+# Themis policy settings registry.
+#
+# Single source of truth for every scalar option a policy can hold. The
+# server validates policy documents against it, seeds each OS's Default
+# Device Policy from `default`, and serves it to the web UI, which renders
+# the policy editors from it. Agents receive resolved values only.
+#
+# Validated by shared/policy/settings.schema.json. See docs/spec/policies.md.
+#
+# Fields
+#   key       Stable id, `<tab>.<name>`. Stored in policy.settings_json.
+#   tab       Editor tab (see `tabs`).
+#   section   Titled Fieldset inside the tab.
+#   type      bool | int | enum
+#   os        Platforms the setting applies to. Child policies show every
+#             setting; device policies only those of their OS. During
+#             resolution a setting is ignored on other platforms.
+#   default   Value in the Default Device Policy: one value for every OS,
+#             or a map per OS. Every OS listed in `os` needs one.
+#   feature   Capability matrix feature id, for support badges.
+#   planned   true = not enforced by any agent yet (shown greyed out).
+#
+# A key missing from a non-default policy means `unset`: resolution moves
+# on to the next policy in the chain.
+
+schemaVersion: 1
+
+tabs:
+  - { id: time, name: Time and schedules }
+  - { id: software, name: Software }
+  - { id: web, name: Web }
+  - { id: calling, name: Calling }
+  - { id: games, name: Games and learning }
+  - { id: device, name: Device }
+  - { id: hardware, name: Hardware }
+  - { id: wifi, name: Wi-Fi }
+  - { id: places, name: Places }
+  - { id: android, name: Android }
+  - { id: ios, name: iOS }
+  - { id: windows, name: Windows }
+  - { id: macos, name: macOS }
+
+settings:
+  # ---- Time -------------------------------------------------------------
+  - key: time.outside_windows
+    tab: time
+    section: Outside schedules
+    name: Outside every schedule window
+    help: What happens when no schedule window covers the current time.
+    type: enum
+    options:
+      - { value: no_access, name: No access }
+      - { value: unlimited, name: No limit }
+    os: [android, ios, windows, macos]
+    default: no_access
+    feature: blocking.time_limits
+
+  - key: time.daily_limit_minutes
+    tab: time
+    section: Daily limit
+    name: Whole-device daily limit
+    help: Total minutes a day across all windows, counted per child on all their devices. 0 means no extra daily limit.
+    type: int
+    min: 0
+    max: 1440
+    unit: minutes
+    os: [android, ios, windows, macos]
+    default: 0
+    feature: blocking.time_limits
+
+  - key: time.lock_status_bar
+    tab: time
+    section: No access
+    name: Lock status bar and Quick Settings in No access
+    type: bool
+    os: [android]
+    default: false
+    feature: blocking.status_bar
+
+  - key: time.allow_requests
+    tab: time
+    section: Asking for time
+    name: Child can ask for more time
+    type: bool
+    os: [android, ios, windows, macos]
+    default: true
+
+  - key: time.chores
+    tab: time
+    section: Chores
+    name: Show chores on the device
+    type: bool
+    os: [android, ios, windows, macos]
+    default: true
+    feature: blocking.chores
+
+  # ---- Software -----------------------------------------------------------
+  - key: software.unmatched
+    tab: software
+    section: Apps in no group
+    name: Apps not in any linked software group
+    help: Follow the schedule (counted against time), or block them always.
+    type: enum
+    options:
+      - { value: schedule, name: Follow the schedule }
+      - { value: deny, name: Always blocked }
+    os: [android, ios, windows, macos]
+    default: schedule
+    feature: blocking.app_block
+
+  - key: software.report_usage
+    tab: software
+    section: Reporting
+    name: Report time per app
+    type: bool
+    os: [android, ios, windows, macos]
+    default: true
+    feature: usage.per_app_time
+
+  # ---- Web ----------------------------------------------------------------
+  - key: web.network_mode
+    tab: web
+    section: Filtering
+    name: Network filtering
+    help: DNS filter blocks domains from linked domain groups. WireGuard sends traffic through the tunnel set on each device.
+    type: enum
+    options:
+      - { value: "off", name: "Off" }
+      - { value: dns_filter, name: DNS filter }
+      - { value: wireguard, name: WireGuard tunnel }
+    os: [android, windows]
+    default: "off"
+    feature: connectivity.dns_filter
+
+  - key: web.lockdown
+    tab: web
+    section: Filtering
+    name: Block traffic outside the filter (lockdown)
+    type: bool
+    os: [android, windows]
+    default: false
+    feature: connectivity.dns_filter
+
+  - key: web.unmatched
+    tab: web
+    section: Domains in no group
+    name: Domains not in any linked domain group
+    type: enum
+    options:
+      - { value: allow, name: Allowed }
+      - { value: deny, name: Blocked }
+    os: [android, windows]
+    default: allow
+    feature: connectivity.dns_filter
+
+  - key: web.history
+    tab: web
+    section: Reporting
+    name: Record web history from browser address bars
+    type: bool
+    os: [android, windows]
+    default: true
+    feature: usage.web_history_browser
+
+  # ---- Calling ------------------------------------------------------------
+  - key: calling.restrict_incoming
+    tab: calling
+    section: Restrictions
+    name: Restrict incoming calls
+    help: Choose under Rules whose calls are blocked. Emergency numbers are never blocked.
+    type: bool
+    os: [android]
+    default: false
+    feature: calls.incoming_rules
+
+  - key: calling.restrict_outgoing
+    tab: calling
+    section: Restrictions
+    name: Restrict outgoing calls
+    help: Choose under Rules whose calls are blocked. Emergency numbers are never blocked.
+    type: bool
+    os: [android]
+    default: false
+    feature: calls.outgoing_rules
+
+  - key: calling.all_calls
+    tab: calling
+    section: Rules
+    name: Block all calls
+    type: enum
+    options: &directions
+      - { value: none, name: None }
+      - { value: incoming, name: Incoming }
+      - { value: outgoing, name: Outgoing }
+      - { value: both, name: Both }
+    os: [android]
+    default: none
+    feature: calls.incoming_rules
+
+  - key: calling.unknown_calls
+    tab: calling
+    section: Rules
+    name: Block unknown numbers (not in contacts, or hidden)
+    type: enum
+    options: *directions
+    os: [android]
+    default: none
+    feature: calls.incoming_rules
+
+  - key: calling.log
+    tab: calling
+    section: Reporting
+    name: Upload the call log
+    type: bool
+    os: [android]
+    default: true
+    feature: calls.log
+
+  # ---- Games and learning ---------------------------------------------------
+  - key: games.arcade
+    tab: games
+    section: Free-time games
+    name: Free-time games (arcade) available
+    help: Linked games can be played outside earning; playing uses available time.
+    type: bool
+    os: [android, windows]
+    default: false
+
+  - key: games.read_aloud
+    tab: games
+    section: Learning
+    name: Read questions aloud
+    type: enum
+    options:
+      - { value: auto, name: By grade (JK to 2) }
+      - { value: "on", name: Always }
+      - { value: "off", name: Never }
+    os: [android, windows]
+    default: auto
+
+  # ---- Device (every OS) ----------------------------------------------------
+  - key: device.checkin_minutes
+    tab: device
+    section: Connection
+    name: Check-in interval with the screen off
+    help: The first wait after the screen goes off, for a device that the server can wake with a push. The next waits are 2, 4 and then 8 times as long. Every other check-in brings a fresh location.
+    type: int
+    min: 5
+    max: 120
+    unit: minutes
+    os: [android, ios, windows, macos]
+    default: 20
+
+  - key: device.checkin_no_push_minutes
+    tab: device
+    section: Connection
+    name: Check-in interval without a push
+    help: Used all the time the screen is off when the device has no push app and no Firebase. The device looks again whenever an app is installed or removed.
+    type: int
+    min: 5
+    max: 240
+    unit: minutes
+    os: [android]
+    default: 30
+
+  - key: device.checkin_screen_on_minutes
+    tab: device
+    section: Connection
+    name: Check-in interval with the screen on
+    type: int
+    min: 1
+    max: 60
+    unit: minutes
+    os: [android, ios, windows, macos]
+    default: 5
+
+  - key: device.location
+    tab: device
+    section: Location
+    name: Report location
+    type: bool
+    os: [android]
+    default: true
+    feature: device.location
+
+  - key: device.auto_update
+    tab: device
+    section: Agent
+    name: Install agent updates automatically
+    type: bool
+    os: [android, windows, macos]
+    default: true
+    feature: apps.self_update
+
+  # ---- Android --------------------------------------------------------------
+  - key: android.settings_guard
+    tab: android
+    section: Tamper protection
+    name: Back out of Settings screens that could remove the agent
+    type: bool
+    os: [android]
+    default: true
+    feature: integrity.settings_guard
+
+  - key: android.block_safe_boot
+    tab: android
+    section: Tamper protection
+    name: Block safe mode
+    type: bool
+    os: [android]
+    default: true
+    feature: device.block_safe_boot
+
+  - key: android.block_factory_reset
+    tab: android
+    section: Tamper protection
+    name: Block factory reset from Settings
+    type: bool
+    os: [android]
+    default: true
+    feature: device.block_factory_reset
+
+  - key: android.block_add_user
+    tab: android
+    section: Accounts and users
+    name: Block adding users
+    type: bool
+    os: [android]
+    default: true
+    feature: device.block_add_user
+
+  - key: android.block_accounts
+    tab: android
+    section: Accounts and users
+    name: Block adding or removing accounts
+    type: bool
+    os: [android]
+    default: false
+    feature: device.block_accounts
+
+  - key: android.auto_time
+    tab: android
+    section: Clock
+    name: Force automatic date, time and time zone
+    type: bool
+    os: [android]
+    default: true
+    feature: device.auto_time
+
+  # ---- Added by the clean-slate refactor ------------------------------------
+  - key: time.request_max_minutes
+    tab: time
+    section: Asking for time
+    name: Longest request a child can make
+    help: Upper end of the ask-for-time slider on the device.
+    type: int
+    min: 1
+    max: 60
+    unit: minutes
+    os: [android, ios, windows, macos]
+    default: 60
+    feature: blocking.time_limits
+
+  - key: time.request_step_minutes
+    tab: time
+    section: Asking for time
+    name: Request slider step
+    type: int
+    min: 1
+    max: 30
+    unit: minutes
+    os: [android, ios, windows, macos]
+    default: 1
+    feature: blocking.time_limits
+
+  - key: software.install_requests
+    tab: software
+    section: Install requests
+    name: Children can ask to install an app
+    help: The child shares a Play Store link, or asks on the page that says a program is blocked; a parent approves it into a software group.
+    type: bool
+    os: [android, windows]
+    default: false
+    feature: apps.install_requests
+
+  - key: web.safe_search
+    tab: web
+    section: SafeSearch and YouTube
+    name: Force SafeSearch
+    help: Answers Google, Bing and DuckDuckGo with their safe endpoints. Needs network filtering set to DNS filter.
+    type: bool
+    os: [android, windows]
+    default: false
+    feature: connectivity.safe_search
+
+  - key: web.youtube
+    tab: web
+    section: SafeSearch and YouTube
+    name: YouTube Restricted Mode
+    help: Needs network filtering set to DNS filter.
+    type: enum
+    options:
+      - { value: "off", name: "Off" }
+      - { value: moderate, name: Moderate }
+      - { value: strict, name: Strict }
+    os: [android, windows]
+    default: "off"
+    feature: connectivity.safe_search
+
+  - key: hardware.unmatched
+    tab: hardware
+    section: Features in no group
+    name: Hardware feature in no group
+    help: What happens to a hardware feature that no linked hardware group names.
+    type: enum
+    options:
+      - { value: allow, name: Allow }
+      - { value: block, name: Block }
+    os: [android]
+    default: allow
+
+  - key: wifi.unmatched
+    tab: wifi
+    section: Networks in no group
+    name: Wi-Fi network in no group
+    help: What happens to a network that no linked Wi-Fi group names. Block means only the listed networks can be used.
+    type: enum
+    options:
+      - { value: allow, name: Allow }
+      - { value: block, name: Block }
+    os: [android, ios, windows, macos]
+    default: allow
+    feature: wifi.block
+
+  - key: device.no_child_access
+    tab: device
+    section: Sign-in
+    name: With no child signed in
+    help: Applies on shared devices while nobody is signed in.
+    type: enum
+    options:
+      - { value: sign_in_only, name: "Only sign-in, Home and emergency calls" }
+      - { value: unrestricted, name: Device policies only }
+    os: [android, windows]
+    default: sign_in_only
+
+  - key: device.show_block_reason
+    tab: device
+    section: Block reason
+    name: Show why something is blocked
+    type: bool
+    os: [android, windows]
+    default: true
+
+  - key: device.location_interval_minutes
+    tab: device
+    section: Location
+    name: Location check interval
+    type: int
+    min: 1
+    max: 120
+    unit: minutes
+    os: [android]
+    default: 15
+    feature: device.location
+
+  - key: device.location_history
+    tab: device
+    section: Location
+    name: Keep a location history
+    help: Stores each fix for the retention period so a path can be drawn on a map.
+    type: bool
+    os: [android]
+    default: false
+    feature: location.history
+
+  - key: login.child_can_change
+    tab: device
+    section: Sign-in
+    name: Children can change their own sign-in
+    help: PIN, password, symbol or pattern, after entering the current one.
+    type: bool
+    os: [android, ios, windows, macos]
+    default: true
+
+  - key: android.block_unknown_sources
+    tab: android
+    section: Installs
+    name: Block installing from unknown sources
+    type: bool
+    os: [android]
+    default: false
+    feature: device.block_unknown_sources
+
+  - key: android.block_usb_debugging
+    tab: android
+    section: Installs
+    name: Block USB debugging
+    help: Applied after setup and lifted automatically before offboarding.
+    type: bool
+    os: [android]
+    default: false
+    feature: device.block_usb_debugging
+
+  # ---- Planned platforms -------------------------------------------------------
+  - key: ios.block_app_removal
+    tab: ios
+    section: Tamper protection
+    name: Block deleting apps
+    type: bool
+    os: [ios]
+    default: true
+    feature: integrity.prevent_uninstall
+
+  - key: windows.block_task_manager
+    tab: windows
+    section: Tamper protection
+    name: Block Task Manager for the child account
+    type: bool
+    os: [windows]
+    default: true
+    feature: integrity.settings_guard
+
+  - key: windows.block_tools
+    tab: windows
+    section: Tamper protection
+    name: Block command windows and the Registry Editor
+    help: Command Prompt, PowerShell, Windows Terminal, script hosts and the Registry Editor. Turn it off for a child who learns programming.
+    type: bool
+    os: [windows]
+    default: true
+    feature: integrity.settings_guard
+
+  - key: windows.block_private_browsing
+    tab: windows
+    section: Web browsers
+    name: Block private windows in browsers
+    help: Chrome, Edge, Firefox, Brave and Vivaldi. Private windows would leave no web history.
+    type: bool
+    os: [windows]
+    default: true
+    feature: usage.web_history_browser
+
+  - key: macos.block_system_settings
+    tab: macos
+    section: Tamper protection
+    name: Block System Settings for the child account
+    type: bool
+    os: [macos]
+    default: true
+    planned: true

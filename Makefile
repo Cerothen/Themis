@@ -7,11 +7,18 @@ LDFLAGS := -s -w \
 	-X github.com/Cerothen/themis/server/internal/version.Commit=$(COMMIT) \
 	-X github.com/Cerothen/themis/server/internal/version.BuiltAt=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
-.PHONY: all web server openapi test generate
-all: web server
+.PHONY: all web games server openapi test generate test-agent test-agent-live test-browser test-emulator test-games windows-app test-windows test-ios
+all: web games server
 
 web:
 	cd web && npm ci && npm run build
+
+# The built-in games, embedded in the server.
+games:
+	cd games && npm ci && npm run build
+
+test-games:
+	cd games && npm ci && npm run typecheck && npm run build && (npm test & t=$$!; npm run layout && wait $$t)
 
 server:
 	cd server && CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o ../dist/themis ./cmd/themis
@@ -26,3 +33,43 @@ openapi:
 test:
 	cd server && go vet ./... && go test ./...
 	cd web && npm run typecheck && npm test
+
+# The web app in a browser against a server with sample data. Run `make web server` first, and once
+# `npx playwright install chromium` in web/ (or set CHROMIUM_PATH).
+test-browser:
+	cd web && npm run test:browser
+
+# The debug app on a booted Android emulator (adb must see exactly one device) against a server
+# with sample data. ONLY=calls,reboot runs single steps.
+APK ?= agents/android/app/build/outputs/apk/debug/app-debug.apk
+test-emulator:
+	python3 agents/android/e2e/emulator.py --server dist/themis --apk $(APK) $(if $(ONLY),--only $(ONLY))
+
+# The Android app: its rules, then its screens in a simulated Android.
+test-agent:
+	cd agents/android && ./gradlew :domain:test :app:testDebugUnitTest
+
+# The Windows app, unsigned: the server signs it when it is uploaded. Debug builds: KIND=debug.
+KIND ?= release
+windows-app:
+	agents/windows/build.sh d$(STAMP) dist/themis-windows-$(KIND).exe $(KIND)
+
+# Its rules and pages, the agent against a server on a pretended computer (run `make server` first),
+# and whether the Windows parts compile.
+test-windows:
+	cd agents/windows/ui && npm ci && npm run typecheck && npm run build
+	cd agents/windows && gofmt -l . && THEMIS_SERVER=$(CURDIR)/dist/themis go test ./... && GOOS=windows go build -o /dev/null ./cmd/agent && go build -o build/preview ./cmd/preview
+	cd agents/windows/ui && THEMIS_SERVER=$(CURDIR)/dist/themis npm test
+
+# What runs without a Mac of the iPhone and iPad app: the agent inside it against a server (run
+# `make server` first), and the rules that hold while the app is closed (needs Swift).
+test-ios:
+	cd agents/ios/bridge && gofmt -l . && go vet ./... && THEMIS_SERVER=$(CURDIR)/dist/themis go test ./...
+	cd agents/ios && swift test
+
+# The app's network code against a running server that holds demo data. Start one first:
+#   dist/themis demo --data-dir DIR
+#   THEMIS_LISTEN_ADDRESS=127.0.0.1:18990 dist/themis serve --data-dir DIR
+TEST_SERVER ?= http://127.0.0.1:18990
+test-agent-live:
+	cd agents/android && THEMIS_TEST_SERVER=$(TEST_SERVER) ./gradlew :app:testDebugUnitTest --rerun

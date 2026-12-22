@@ -9,47 +9,77 @@ import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
 
-/** A custom game package in the rules bundle. See docs/spec/custom-games.md. */
+/** A custom game package in the policy bundle. See docs/spec/custom-games.md. */
 @Serializable
 data class CustomPackage(
-    @SerialName("game_id") val gameId: String,
+    /** The key in earning mixes and free-time lists: a built-in game's name, or custom:<id>. */
+    val key: String = "",
+    @SerialName("id") val gameId: String,
     val version: String,
-    @SerialName("package_hash") val packageHash: String,
+    val packageHash: String,
     val name: String = "",
-    @SerialName("supported_grades") val supportedGrades: List<String> = emptyList(),
-    @SerialName("tts_policy") val ttsPolicy: String = "ALLOWED",
-    @SerialName("viewport_policy") val viewportPolicy: String = "SINGLE_SCREEN_LOCKED",
-    @SerialName("spec_version") val specVersion: String = "1.0",
+    val supportedGrades: List<String> = emptyList(),
+    /** What it asked for and a parent allowed, as [GamePermission] names. */
+    val permissions: List<String> = emptyList(),
+    /** The only hosts it can reach; "*.example.org" covers the subdomains. */
+    val hosts: List<String> = emptyList(),
     /** LANDSCAPE, PORTRAIT or ANY. */
     val orientation: String = "ANY",
-    /** NONE, INITIAL_LAYOUT or FULL_DETERMINISTIC: how exactly a replay shows the round. */
-    @SerialName("seed_mode") val seedMode: String = "FULL_DETERMINISTIC",
     val locales: List<String> = listOf("en"),
-    @SerialName("show_skip") val showSkip: Boolean = true,
-    @SerialName("show_mute") val showMute: Boolean = false,
-    @SerialName("show_pause") val showPause: Boolean = false,
-    @SerialName("requires_audio") val requiresAudio: Boolean = false,
-    /** A game with no learning goal: played during screen time, never earns time. */
+    val showSkip: Boolean = true,
+    val showMute: Boolean = false,
+    val showPause: Boolean = false,
+    val requiresAudio: Boolean = false,
+    /** A game with no learning goal: it earns only when the earning profile allows arcade games. */
     val arcade: Boolean = false,
+    /** Rounds solved faster than this earn nothing. */
+    val minSeconds: Int = 10,
+    /** The first Chrome version whose engine runs it; 0 is any. */
+    val minChrome: Int = 0,
+    /** Skipping it costs none of the skips an earning profile gives. */
+    val freeSkips: Boolean = false,
+    val settings: JsonObject = JsonObject(emptyMap()),
 ) {
-    val ttsAllowed get() = ttsPolicy != "DISABLED_READING_TEST" && ttsPolicy != "DISABLED"
+    /** Whether the game may load from [host]. */
+    fun reaches(host: String): Boolean = hosts.any { if (it.startsWith("*.")) host.endsWith(it.drop(1), ignoreCase = true) else host.equals(it, ignoreCase = true) }
+
+    /**
+     * The game's address: one per game and child, so that a browser keeps their storage apart.
+     * ".invalid" never exists on the internet.
+     */
+    fun origin(childId: String): String = TarPackage.sha256("$childId|$gameId".toByteArray()).take(24) + ".invalid"
+
+    /** What the page may load, as in the server's viewer (internal/games/replay.go). */
+    fun csp(): String {
+        val from = "'self' data: blob:" + hosts.joinToString("") { " https://$it wss://$it" }
+        return "default-src $from; script-src 'self' blob: 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src $from 'unsafe-inline'; worker-src 'self' blob:; " +
+            "connect-src $from; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    }
 
     /** Whether the package supports a child's grade (the bundle uses "JK", "SK", "1".."8"; packages "JK", "SK", "G1".."G8"). */
     fun supports(grade: String): Boolean = packageGrade(grade) in supportedGrades
 
+    /** Whether a web view with this Chrome version runs it; an unknown one (0) gets the chance. */
+    fun runsOn(chrome: Int): Boolean = chrome == 0 || chrome >= minChrome
+
     companion object {
+        const val PREFIX = "custom:"
         fun packageGrade(grade: String): String = if (grade.firstOrNull()?.isDigit() == true) "G$grade" else grade.uppercase()
     }
 }
 
-/** A child's settings for one custom game. */
-@Serializable
-data class ChildCustomGame(
-    @SerialName("game_id") val gameId: String,
-    val weight: Int = 1,
-    @SerialName("min_seconds") val minSeconds: Int = 10,
-    val settings: JsonObject = JsonObject(emptyMap()),
-)
+/** What a game can ask for beyond a web page (docs/spec/game-packages.md). */
+object GamePermission {
+    const val SPEAK = "speak"
+    const val LISTEN = "listen"
+    const val VIBRATE = "vibrate"
+    const val KEEP_AWAKE = "keepAwake"
+    const val BRIGHTNESS = "brightness"
+    const val FLASHLIGHT = "flashlight"
+    const val CAMERA = "camera"
+    const val MICROPHONE = "microphone"
+    const val LOCATION = "location"
+}
 
 /** One played puzzle, uploaded for the session log and replays. */
 @Serializable
@@ -73,6 +103,10 @@ data class CustomSession(
     val stars: Int? = null,
     val durationMs: Long? = null,
     val telemetry: JsonObject? = null,
+    /** The child asked for another puzzle instead. */
+    val skipped: Boolean = false,
+    /** Played as a free-time game. */
+    val arcade: Boolean = false,
 )
 
 /**
@@ -213,6 +247,8 @@ data class CustomResult(
     val stars: Int? = null,
     val durationMs: Long? = null,
     val telemetry: JsonObject? = null,
+    /** The right answer in words, for the child who missed it. */
+    val answer: String? = null,
 ) {
     companion object {
         private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
@@ -227,6 +263,7 @@ data class CustomResult(
                 stars = num("stars")?.toInt()?.takeIf { it in 0..5 },
                 durationMs = num("durationMs")?.toLong()?.takeIf { it >= 0 },
                 telemetry = (o["telemetry"] as? JsonObject)?.takeIf { it.toString().length <= 16384 },
+                answer = (o["answer"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.take(200)?.ifEmpty { null },
             )
         }
     }
@@ -235,9 +272,9 @@ data class CustomResult(
 /** What a child's settings pass to games (spec 2.0 accessibilityPrefs). */
 @Serializable
 data class GameAccessibility(
-    @SerialName("reduced_motion") val reducedMotion: Boolean = false,
-    @SerialName("colorblind_mode") val colorblindMode: Boolean = false,
-    @SerialName("high_contrast") val highContrast: Boolean = false,
+    val reducedMotion: Boolean = false,
+    val colorblindMode: Boolean = false,
+    val highContrast: Boolean = false,
 )
 
 /** Safe-area insets in CSS pixels. */
@@ -256,6 +293,7 @@ object CustomConfig {
         accessibility: GameAccessibility = GameAccessibility(),
         insets: Insets = Insets(),
         replayMode: Boolean = false,
+        permissions: List<String> = emptyList(),
     ): JsonObject = kotlinx.serialization.json.buildJsonObject {
         put("seed", kotlinx.serialization.json.JsonPrimitive(seed))
         put("grade", kotlinx.serialization.json.JsonPrimitive(grade))
@@ -263,6 +301,7 @@ object CustomConfig {
         put("levelIndex", kotlinx.serialization.json.JsonPrimitive(0))
         put("settings", settings)
         put("contentPayload", kotlinx.serialization.json.JsonArray(emptyList()))
+        put("permissions", kotlinx.serialization.json.JsonArray(permissions.map { kotlinx.serialization.json.JsonPrimitive(it) }))
         put("savedState", savedState)
         put("accessibilityPrefs", kotlinx.serialization.json.buildJsonObject {
             put("reducedMotion", kotlinx.serialization.json.JsonPrimitive(accessibility.reducedMotion))

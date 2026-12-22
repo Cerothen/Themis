@@ -14,23 +14,35 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/Cerothen/themis/server/internal/agents"
 	"github.com/Cerothen/themis/server/internal/api"
+	"github.com/Cerothen/themis/server/internal/api/device"
+	v1 "github.com/Cerothen/themis/server/internal/api/v1"
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/ca"
+	"github.com/Cerothen/themis/server/internal/capabilities"
 	"github.com/Cerothen/themis/server/internal/config"
-	"github.com/Cerothen/themis/server/internal/db"
 	"github.com/Cerothen/themis/server/internal/devices"
+	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/games"
+	"github.com/Cerothen/themis/server/internal/guard"
 	"github.com/Cerothen/themis/server/internal/hub"
 	"github.com/Cerothen/themis/server/internal/ids"
+	"github.com/Cerothen/themis/server/internal/live"
+	"github.com/Cerothen/themis/server/internal/notify"
+	"github.com/Cerothen/themis/server/internal/policyspec"
 	"github.com/Cerothen/themis/server/internal/push"
-	"github.com/Cerothen/themis/server/internal/rules"
+	"github.com/Cerothen/themis/server/internal/seal"
+	"github.com/Cerothen/themis/server/internal/signing"
+	"github.com/Cerothen/themis/server/internal/store"
 	"github.com/Cerothen/themis/server/internal/tlsutil"
+	"github.com/Cerothen/themis/server/internal/updater"
 	"github.com/Cerothen/themis/server/internal/wake"
 	"github.com/Cerothen/themis/server/internal/webui"
 )
@@ -40,150 +52,198 @@ type App struct {
 	Cfg     config.Config
 	DB      *sql.DB
 	Auth    *auth.Service
+	Deps    *v1.Deps
 	Handler http.Handler
 	tls     *tls.Config
-	rules   *rules.Service
 	push    *push.Service
 	hub     *hub.Hub
 	devices *devices.Service
 	wake    *wake.Service
+	notify  *notify.Service
+	restart chan struct{}
 }
+
+// ErrRestart is what Serve returns when a new version was put in place.
+var ErrRestart = errors.New("restart")
 
 // Open prepares the data directory, database and services.
 func Open(ctx context.Context, cfg config.Config) (*App, error) {
-	for _, dir := range []string{cfg.DataDir, filepath.Join(cfg.DataDir, "apk")} {
-		if err := os.MkdirAll(dir, 0o750); err != nil {
-			return nil, fmt.Errorf("data dir: %w", err)
-		}
+	if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
+		return nil, fmt.Errorf("data dir: %w", err)
 	}
-	d, err := db.Open(cfg.DataDir)
+	d, err := store.Open(ctx, cfg.DataDir)
 	if err != nil {
 		return nil, err
 	}
-	if err := db.Migrate(ctx, d); err != nil {
+	a := &App{Cfg: cfg, DB: d, restart: make(chan struct{}, 1)}
+	fail := func(err error) (*App, error) {
 		d.Close()
-		return nil, fmt.Errorf("migrate: %w", err)
+		return nil, err
 	}
-	a := &App{Cfg: cfg, DB: d}
+	spec, err := policyspec.Load()
+	if err != nil {
+		return fail(err)
+	}
+	sealer, err := seal.Load(cfg.DataDir)
+	if err != nil {
+		return fail(err)
+	}
+	authority, err := ca.LoadOrCreate(cfg.DataDir, "Themis", sealer, time.Now())
+	if err != nil {
+		return fail(fmt.Errorf("certificate authority: %w", err))
+	}
 
 	devSvc := &devices.Service{DB: d}
 	h := hub.New(devSvc)
 	if p, err := url.Parse(cfg.PublicURL); err == nil && p.Host != "" {
 		h.OriginPatterns = []string{p.Host}
 	}
-	rulesSvc, err := rules.New(d, cfg.DataDir)
-	if err != nil {
-		d.Close()
-		return nil, err
-	}
-	rulesSvc.Changed = func() { h.NotifyDevices("rules.changed") }
-	a.rules = rulesSvc
 	a.hub, a.devices = h, devSvc
-	pushSvc, err := push.New(d, cfg.DataDir, cfg.PublicURL)
-	a.push = pushSvc
-	if err != nil {
-		d.Close()
-		return nil, err
+	if err := devSvc.SyncAllUsers(ctx); err != nil {
+		return fail(err)
 	}
-	wakeSvc, err := wake.New(ctx, d, pushSvc, cfg.Wake)
-	if err != nil {
-		d.Close()
-		return nil, err
+	if a.push, err = push.New(cfg.DataDir, cfg.PublicURL); err != nil {
+		return fail(err)
 	}
-	h.Waker = wakeSvc
-	gameStore, err := games.New(d, filepath.Join(cfg.DataDir, "games"))
-	if err != nil {
-		d.Close()
-		return nil, err
+	if a.wake, err = wake.New(ctx, d, a.push, cfg.Wake); err != nil {
+		return fail(err)
 	}
-	gameStore.Changed = func(ctx context.Context) { _ = rulesSvc.Bump(ctx) }
-	rulesSvc.Games = gameStore
-	a.wake = wakeSvc
-	deps := api.Deps{DB: d, TLSMode: cfg.Listen.TLS, ProductName: "Themis", PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, Devices: devSvc, Hub: h, Rules: rulesSvc, Push: pushSvc, Wake: wakeSvc, Games: gameStore}
+	h.Waker = a.wake
+	a.wake.Online = h.Online
+
+	tlsFingerprint := ""
 	switch cfg.Listen.TLS {
 	case config.TLSSelfSigned:
 		ss, err := tlsutil.EnsureSelfSigned(filepath.Join(cfg.DataDir, "tls"), selfSignedHosts(cfg))
 		if err != nil {
-			return nil, fmt.Errorf("self-signed TLS: %w", err)
+			return fail(fmt.Errorf("self-signed TLS: %w", err))
 		}
 		a.tls = &tls.Config{Certificates: []tls.Certificate{ss.Certificate}, MinVersion: tls.VersionTLS12}
-		deps.CAFingerprint = ss.CAFingerprint
+		tlsFingerprint = ss.CAFingerprint
 		slog.Info("self-signed TLS ready", "caFingerprint", ss.CAFingerprint)
 	case config.TLSFiles:
 		cert, err := tls.LoadX509KeyPair(cfg.Listen.CertFile, cfg.Listen.KeyFile)
 		if err != nil {
-			return nil, fmt.Errorf("TLS files: %w", err)
+			return fail(fmt.Errorf("TLS files: %w", err))
 		}
 		a.tls = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
 	}
 
 	secure := cfg.Listen.TLS != config.TLSProxy || isHTTPS(cfg.PublicURL)
-	a.Auth, err = auth.New(d, cfg, secure)
+	if a.Auth, err = auth.New(d, cfg, secure); err != nil {
+		return fail(err)
+	}
+	// Only administrators name the identity provider, and at home it often has a private address.
+	a.Auth.Client = guard.NewClient(guard.Options{AllowPrivate: true, Timeout: 15 * time.Second})
+	a.notify = &notify.Service{DB: d, Spec: spec, Sealer: sealer, Push: a.push, AllowPrivate: cfg.Security.AllowPrivateFetch,
+		Client: guard.NewClient(guard.Options{AllowPrivate: cfg.Security.AllowPrivateFetch, Timeout: 20 * time.Second})}
+	gameStore, err := games.New(d, filepath.Join(cfg.DataDir, "games"))
 	if err != nil {
-		return nil, err
+		return fail(err)
 	}
-	if cfg.Auth.OIDC.Enabled {
-		o := cfg.Auth.OIDC
-		a.Auth.OIDC, err = auth.NewOIDC(ctx, o.Issuer, o.ClientID, o.ClientSecret, cfg.PublicURL, o.Scopes, o.GroupsClaim)
-		if err != nil {
-			return nil, err
-		}
+	a.notify.Origin = func(ctx context.Context) string { return a.Deps.WebOrigin(ctx) }
+	a.Deps = &v1.Deps{DB: d, Cfg: cfg, Spec: spec, Matrix: capabilities.Get(), Sealer: sealer, Auth: a.Auth, CA: authority, Hub: h, Devices: devSvc, Notify: a.notify,
+		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir, Signing: signing.New(cfg.DataDir, "Themis", sealer, time.Now)}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, TLSFingerprint: tlsFingerprint, ListsDue: make(chan struct{}, 1), Now: time.Now}
+	if cfg.Updates.ReleasesURL != "" {
+		m := updater.New(cfg.Updates.ReleasesURL, updater.Executable(), updateClient())
+		m.Settings, m.Found, m.Before = a.Deps.UpdateSettings, a.Deps.UpdateFound, a.Deps.BeforeUpdate
+		m.Restart = func() { a.restart <- struct{}{} }
+		a.Deps.Updates = m
 	}
-	deps.Auth = a.Auth
-	a.Handler = Router(deps, a.Auth)
+	if err := a.Deps.LoadSignIn(ctx); err != nil {
+		slog.Warn("sign-in settings could not be used", "error", err)
+	}
+	if err := a.Deps.Agents.Resign(ctx); err != nil {
+		slog.Warn("apps could not be signed", "error", err)
+	}
+	gameStore.Changed = func(ctx context.Context) { a.Deps.Changed(ctx, "game", "") }
+	if err := gameStore.InstallBuiltin(ctx); err != nil {
+		return fail(fmt.Errorf("built-in games: %w", err))
+	}
+	a.Handler = Router(a.Deps)
 	return a, nil
 }
 
-// Router builds the HTTP routes. authSvc may be nil (OpenAPI generation only).
-func Router(deps api.Deps, authSvc *auth.Service) http.Handler {
+// updateClient fetches releases. The address comes from the configuration file, so it may be at home.
+func updateClient() *http.Client {
+	return guard.NewClient(guard.Options{AllowPrivate: true, Timeout: 10 * time.Minute})
+}
+
+// Router builds the HTTP routes.
+func Router(d *v1.Deps) http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
-	r.Use(api.RequestMiddleware)
-	r.Use(api.DeviceMiddleware(deps.Devices))
-	if authSvc != nil {
-		r.Use(authSvc.Middleware)
-	}
-	api.New(r, deps)
-	if deps.Games != nil {
-		r.Get(games.ReplayPrefix+"*", func(w http.ResponseWriter, r *http.Request) {
-			deps.Games.ServeReplay(w, r, consoleOrigin(deps.PublicURL, r))
+	r.Use(v1.RequestMiddleware)
+	r.Use(device.Middleware(d))
+	if d.Auth != nil {
+		r.Use(func(next http.Handler) http.Handler {
+			withAuth := d.Auth.Middleware(next)
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasPrefix(r.URL.Path, device.Prefix+"/") {
+					next.ServeHTTP(w, r)
+					return
+				}
+				withAuth.ServeHTTP(w, r)
+			})
 		})
 	}
-	if deps.Hub != nil {
-		r.Get("/api/device/v1/ws", func(w http.ResponseWriter, r *http.Request) {
-			id := api.DeviceFromContext(r.Context())
+	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		if err := d.DB.PingContext(r.Context()); err != nil {
+			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte("ok\n"))
+	})
+	api.New(r, d)
+	if d.Agents != nil {
+		// Public: a new device has no credentials yet.
+		r.Get("/app", func(w http.ResponseWriter, r *http.Request) { d.Agents.Download(osFromAgent(r.UserAgent()), w, r) })
+		r.Get("/app/{os}", func(w http.ResponseWriter, r *http.Request) { d.Agents.Download(chi.URLParam(r, "os"), w, r) })
+	}
+	if d.Games != nil {
+		// Signed links: the sandboxed frame that plays a game has no cookies.
+		r.Get(games.ReplayPrefix+"*", func(w http.ResponseWriter, r *http.Request) {
+			d.Games.ServeReplay(w, r, auth.Origin(d.Cfg.PublicURL, r))
+		})
+	}
+	if d.Hub != nil {
+		r.Get(device.Prefix+"/ws", func(w http.ResponseWriter, r *http.Request) {
+			id := device.FromContext(r.Context())
 			if id == "" {
 				http.Error(w, "device token required", http.StatusUnauthorized)
 				return
 			}
-			deps.Hub.ServeDevice(w, r, id)
+			d.Hub.ServeDevice(w, r, id)
 		})
-		r.Get("/api/v1/ws", func(w http.ResponseWriter, r *http.Request) {
+		r.Get(v1.Prefix+"/ws", func(w http.ResponseWriter, r *http.Request) {
 			p := auth.FromContext(r.Context())
-			if p == nil || !auth.AtLeast(p.Role, auth.RoleViewer) {
+			if p == nil {
 				http.Error(w, "sign in required", http.StatusUnauthorized)
 				return
 			}
 			var sees func(string) bool
-			if p.Role != auth.RoleAdmin {
-				linked := map[string]bool{}
-				if rows, err := deps.DB.QueryContext(r.Context(), `SELECT child_id FROM guardian_child WHERE guardian_id = ?`, p.GuardianID); err == nil {
-					for rows.Next() {
-						var id string
-						if rows.Scan(&id) == nil {
-							linked[id] = true
-						}
-					}
-					rows.Close()
-				}
-				sees = func(id string) bool { return linked[id] }
+			if !p.AllChildren() {
+				sees = p.CanSeeChild
 			}
-			deps.Hub.ServeGuardian(w, r, sees)
+			d.Hub.ServeGuardian(w, r, sees)
 		})
 	}
 	r.Handle("/*", webui.Handler())
 	return r
+}
+
+// osFromAgent picks the package for the browser asking; Android is the default.
+func osFromAgent(ua string) string {
+	switch {
+	case strings.Contains(ua, "Android"):
+	case strings.Contains(ua, "Windows"):
+		return "windows"
+	case strings.Contains(ua, "iPhone"), strings.Contains(ua, "iPad"):
+		return "ios"
+	case strings.Contains(ua, "Mac OS X"):
+		return "macos"
+	}
+	return "android"
 }
 
 // Serve listens until ctx is cancelled.
@@ -200,6 +260,10 @@ func (a *App) Serve(ctx context.Context) error {
 	}
 	go a.housekeeping(ctx)
 	go a.watchSilent(ctx)
+	go a.refreshLists(ctx)
+	if a.Deps.Updates != nil {
+		go a.Deps.Updates.Run(ctx)
+	}
 	errc := make(chan error, 1)
 	go func() {
 		if a.tls != nil {
@@ -209,11 +273,20 @@ func (a *App) Serve(ctx context.Context) error {
 		}
 	}()
 	slog.Info("listening", "address", ln.Addr().String(), "tls", a.Cfg.Listen.TLS, "dataDir", a.Cfg.DataDir)
-	select {
-	case <-ctx.Done():
+	stop := func() error {
 		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		return srv.Shutdown(sctx)
+	}
+	select {
+	case <-ctx.Done():
+		return stop()
+	case <-a.restart:
+		// A page that waits for news must not hold up the restart.
+		if err := stop(); err != nil {
+			_ = srv.Close()
+		}
+		return ErrRestart
 	case err := <-errc:
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil
@@ -222,42 +295,57 @@ func (a *App) Serve(ctx context.Context) error {
 	}
 }
 
-// housekeeping prunes data past its retention period, hourly.
+// housekeeping prunes data past its retention period and expired locks, hourly.
 func (a *App) housekeeping(ctx context.Context) {
-	svc := &devices.Service{DB: a.DB}
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
-		if n, err := svc.PruneScreenshots(ctx, a.Cfg.DataDir); err != nil {
-			slog.Warn("pruning screenshots", "err", err)
-		} else if n > 0 {
-			slog.Info("pruned screenshots", "count", n)
+		now := time.Now()
+		if n, err := entity.Prune(ctx, a.DB, now); err != nil {
+			slog.Warn("pruning old data", "err", err)
+		} else {
+			slog.Debug("pruned old data", "rows", n)
 		}
-		if _, err := a.rules.PruneUsage(ctx, devices.Retention); err != nil {
-			slog.Warn("pruning usage", "err", err)
+		if _, err := a.devices.PruneScreenshots(ctx, a.Cfg.DataDir, int64(a.Cfg.Storage.MaxGB)<<30); err != nil {
+			slog.Warn("pruning screenshot files", "err", err)
 		}
-		if _, err := a.rules.PruneDNS(ctx, devices.Retention); err != nil {
-			slog.Warn("pruning dns lookups", "err", err)
+		if err := entity.PurgeExpiredLocks(ctx, a.DB, now); err != nil {
+			slog.Warn("purging edit locks", "err", err)
 		}
-		if _, err := a.rules.PruneCalls(ctx, devices.Retention); err != nil {
-			slog.Warn("pruning call log", "err", err)
+		if err := a.Deps.ExpireTransfers(ctx); err != nil {
+			slog.Warn("removing expired transfers", "err", err)
 		}
-		if _, err := a.rules.PruneWebVisits(ctx, devices.Retention); err != nil {
-			slog.Warn("pruning web history", "err", err)
+		if err := a.Deps.WarnLockout(ctx); err != nil {
+			slog.Warn("checking anti-lockout expiry", "err", err)
 		}
-		if n, err := a.rules.PruneAttempts(ctx, devices.Retention); err != nil {
-			slog.Warn("pruning question attempts", "err", err)
-		} else if n > 0 {
-			slog.Info("pruned question attempts", "count", n)
+		if err := a.Deps.BackupIfDue(ctx); err != nil {
+			slog.Warn("scheduled backup", "err", err)
 		}
-		cutoff := time.Now().Add(-api.AuditRetention).UTC().Format("2006-01-02T15:04:05.000Z")
-		if _, err := a.DB.ExecContext(ctx, `DELETE FROM audit_log WHERE at < ?`, cutoff); err != nil {
-			slog.Warn("pruning activity log", "err", err)
+		if err := a.Deps.WeeklySummary(ctx); err != nil {
+			slog.Warn("weekly summary", "err", err)
 		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		}
+	}
+}
+
+// refreshLists fetches domain lists that are due: hourly, and right after a
+// group's source changed. It has its own loop because a source can be slow.
+func (a *App) refreshLists(ctx context.Context) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		if err := a.Deps.RefreshLists(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("refreshing domain lists", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		case <-a.Deps.ListsDue:
 		}
 	}
 }
@@ -289,42 +377,46 @@ func (a *App) SweepSilent(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	tell := func(q devices.Quiet, action, title, body string) {
+	tell := func(q devices.Quiet, action string) {
 		_, _ = a.DB.ExecContext(ctx, `INSERT INTO audit_log (id, actor_kind, actor_id, action, target, details_json) VALUES (?, 'device', ?, ?, ?, json_object('lastSeen', ?))`,
 			ids.New(), q.ID, action, q.ID, q.LastSeen)
-		a.hub.Event(action, map[string]any{"id": q.ID, "name": q.Name, "lastSeenAt": q.LastSeen})
-		if a.push != nil {
-			go a.push.SendToRoles(context.WithoutCancel(ctx), push.Message{Title: title, Body: body, URL: "/devices", Tag: "silent-" + q.ID}, auth.RoleAdmin)
+		if action == "device.silent" {
+			m := notify.Message{Event: "device.quiet", DeviceID: q.ID, Args: notify.Args{"device": q.Name, "ago": ago(q.LastSeen)}, URL: "/devices?open=device:" + q.ID,
+				Actions: []notify.Action{{Word: "wake", Path: "/api/v1/devices/" + q.ID + "/wake", Done: "waking"}}}
+			if q.Battery != nil {
+				m.Text, m.Args["battery"] = "device.quiet_battery", *q.Battery
+			}
+			a.notify.Notify(m)
 		}
+		a.hub.Event(action, map[string]any{"id": q.ID, "name": q.Name, "lastSeenAt": q.LastSeen})
 	}
 	for _, q := range silent {
-		body := "Not heard from for " + ago(q.LastSeen) + ". It may be off, out of battery, offline, or the app was stopped."
-		if q.Battery != nil {
-			body += " Battery was " + strconv.Itoa(*q.Battery) + "%."
-		}
-		tell(q, "device.silent", q.Name+" has gone quiet", body)
+		tell(q, "device.silent")
 	}
 	for _, q := range back {
-		tell(q, "device.back", q.Name+" is back", "It checked in again.")
+		tell(q, "device.back")
 	}
 	return nil
 }
 
 // ago says how long ago an RFC 3339 time was, in minutes or hours.
-func ago(at string) string {
+func ago(at string) any {
 	t, err := time.Parse(time.RFC3339Nano, at)
 	if err != nil {
-		return "a while"
+		return notify.Word("a_while")
 	}
 	d := time.Since(t)
 	if d < 2*time.Hour {
-		return strconv.Itoa(int(d.Minutes())) + " minutes"
+		return notify.Count{N: int(d.Minutes()), Unit: "minutes"}
 	}
-	return strconv.Itoa(int(d.Hours())) + " hours"
+	return notify.Count{N: int(d.Hours()), Unit: "hours"}
 }
 
 // Close releases resources.
-func (a *App) Close() error { return a.DB.Close() }
+func (a *App) Close() error {
+	a.notify.Wait()
+	return a.DB.Close()
+}
 
 func isHTTPS(u string) bool {
 	p, err := url.Parse(u)
@@ -340,16 +432,4 @@ func selfSignedHosts(cfg config.Config) []string {
 		hosts = append(hosts, host)
 	}
 	return hosts
-}
-
-// consoleOrigin is scheme://host of the web console as the browser sees it.
-func consoleOrigin(publicURL string, r *http.Request) string {
-	if u, err := url.Parse(publicURL); err == nil && u.Scheme != "" && u.Host != "" {
-		return u.Scheme + "://" + u.Host
-	}
-	scheme := "http"
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-		scheme = "https"
-	}
-	return scheme + "://" + r.Host
 }

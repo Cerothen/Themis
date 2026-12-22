@@ -1,0 +1,25 @@
+{
+  "$comment": "Setting up an iPhone or iPad. Shown under Add device in the web UI, which translates each text by its English wording (web/src/locales/registry).",
+  "steps": [
+    {
+      "id": "mac",
+      "text": "The app has to be built on a Mac with Xcode, under an Apple developer account that may use Family Controls. The notes in agents/ios of the source code say how."
+    },
+    {
+      "id": "family",
+      "text": "Best with a child's Apple Account in your Family Sharing group. Without one, whoever knows the device's passcode can turn the rules off."
+    },
+    {
+      "id": "allow",
+      "text": "Install the app on the iPhone or iPad, open it and allow it to use Screen Time."
+    },
+    {
+      "id": "code",
+      "text": "Create a code below and type it into the app: server address, code, certificate fingerprint."
+    },
+    {
+      "id": "apps",
+      "text": "Then open Admin in the app and pick the apps that belong to each software group. iOS tells no app what is installed."
+    }
+  ]
+}

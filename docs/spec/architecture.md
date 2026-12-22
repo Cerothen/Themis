@@ -13,42 +13,58 @@
    |  /api/v1/ws        admin live events    |
    |  /api/device/v1/*  device API           |
    |  /api/device/v1/ws device channel       |
+   |  /app, /app/{os}   app packages         |
    |  /                 embedded web UI      |
    |  data dir: SQLite, files, keys, backups |
    +--------------------+--------------------+
                         |
-               HTTPS + WebSocket (device key)
+               HTTPS + WebSocket (device certificate)
                         |
-           tablets running the Themis agent
+           devices running the Themis agent
 ```
 
-The server is the only component with state that matters long term. Tablets cache rules and queue events so they keep enforcing while offline. The web UI is a static bundle embedded in the server binary and talks only to the documented API.
+The server is the only component with state that matters long term. Devices cache rules and queue events so they keep enforcing while offline. The web UI is a static bundle embedded in the server binary and talks only to the documented API.
 
 ## Repo layout
 
 ```
 themis/
   docs/spec/            this spec
-  shared/
+  shared/               read by more than one component
     capabilities/       capability matrix (YAML + JSON Schema)
-    guides/             onboarding guide text and command templates, read by web and android
-    rules-tests/        conformance fixtures every agent's rules engine must pass (planned)
+    policy/             every policy setting, and starter templates
+    permissions.yaml    every permission
+    hardware/ notify/ games/   hardware features, notification services and events, built-in games
+    symbols.json        sign-in symbols
+    guides/             onboarding steps and command templates, read by web and android
+    fixtures/bundle-v2/ rules bundles with expected decisions; every agent must pass them
   server/               Go module
     cmd/themis/         main package
-    internal/           api, auth, config, db, devices, rules, ws, apkstamp, ...
-    migrations/         goose SQL migrations
+    internal/policyspec embeds shared/ (go generate copies it)
+    internal/policy     pure rules engine: resolves policies, builds bundles, previews
+    internal/entity     entity kinds, usage, delete, edit locks, retention
+    internal/api/crud   one implementation of list/create/update/delete for every entity
+    internal/api/v1     people's API; internal/api/device: devices' API
+    internal/auth ca seal guard version   sign-in, device certificates, sealing, outbound requests, version handshake
+    internal/hub live push wake notify    WebSockets, live view, wake-ups, notifications
+    internal/domainlist games agents backup   list fetching, game packages, app packages, backups
+    internal/updater                          finds and installs newer server releases
+    internal/signing apkstamp exestamp        the key every app is signed with; signing the Android and Windows apps and adding a ticket
+    migrations/         SQL migrations (goose); changes are new files
     openapi/            generated openapi.yaml (committed, checked in CI)
   web/                  Vite + React + TypeScript
-    src/kit/            component kit (KtField, KtSection, ...)
-    src/tree/           settings tree definition and renderer
-    src/pages/          special pages (dashboard, wizards, live view)
-    src/api/            generated client
+    src/tree/           sidebar, pages and tabs
+    src/entities/       lists and editors of every entity
+    src/pages/          everything else
+    src/kit/            component kit
+    src/api/            generated types and client
+  games/                  the built-in games, one HTML package each (TypeScript, Preact)
   agents/               one folder per device agent
     android/            Gradle project
-      app/              Android app (UI, services, DPC receiver)
-      domain/           plain Kotlin: rules engine, time pools, questions (no android.* imports)
-    desktop/            Windows and macOS agent in Go (planned, see platforms.md)
-    ios/                iOS app (planned)
+      app/              Android app (screens, services, Device Owner)
+      domain/           plain Kotlin: bundle, time, matching, game packages (no android.* imports)
+    windows/            Go service and helper; its core/ and ui/ also run in the iOS app
+    ios/                Swift app and Screen Time extensions around that core (gomobile)
   deploy/
     docker/             Dockerfile, compose example
     systemd/            themis.service (hardened)
@@ -58,16 +74,23 @@ themis/
 
 ## Libraries
 
-Server (Go): Huma v2 on chi (API + OpenAPI 3.1), cobra + koanf (CLI/YAML/env config), modernc.org/sqlite (pure Go, so cross-compiling needs no C toolchain), sqlc + goose, coder/websocket, coreos/go-oidc + x/oauth2, alexedwards/scs (sessions), argon2id, go-webauthn, pquerna/otp, go-co-op/gocron, SherClockHolmes/webpush-go, log/slog, prometheus client_golang, shogo82148/androidbinary (MIT; reads the release APK's package and version), golang.org/x/image (BSD-3-Clause; WebP decoding and scaling of profile pictures). Releases built with GoReleaser.
+**Server (Go):** Huma v2 on chi (API and OpenAPI 3.1), cobra + koanf (CLI, YAML, environment), modernc.org/sqlite (pure Go, so cross-compiling needs no C toolchain), goose, coder/websocket, go-oidc + x/oauth2, alexedwards/scs (sessions), argon2id, webpush-go, nikoksr/notify and mautrix (notification services), filippo.io/age (encrypted backups), ulid, sslmate go-pkcs12 (a provided signing key), klauspost/compress and ulikunitz/xz (uploaded games in .tar.zst and .tar.xz), shogo82148/androidbinary (reads an APK's package and version), sassoftware/relic (Authenticode signatures), golang.org/x/image (profile pictures). Certificates and signatures use the standard library.
 
-Web: Vite, React, TypeScript, Mantine (+ Mantine Charts), mantine-react-table, TanStack Router + Query, openapi-typescript + openapi-fetch, zod, vite-plugin-pwa, Tango ADB (`@yume-chan/adb`, `@yume-chan/adb-daemon-webusb`) for the WebUSB wizard.
+**Web:** React, Mantine, mantine-datatable, @dnd-kit, TanStack Router, Query and Virtual (the device log), openapi-typescript + openapi-fetch, i18next, Leaflet (used directly; react-leaflet's licence isn't compatible), qrcode.react, vite-plugin-pwa, Tango ADB (`@yume-chan/*`) for USB setup. Tests: Vitest, and Playwright (Apache-2.0) for the whole app in a browser; ESLint with i18next's literal-string rule.
 
-Android: Kotlin, Jetpack Compose, OkHttp (HTTP + WebSocket), kotlinx.serialization, Room, WorkManager, libadb-android 3.1.1 (wireless ADB self-promotion; Apache-2.0 or GPL-3.0, used under Apache-2.0; published only on JitPack, so the Android build allows jitpack.io for that group alone) with Conscrypt and BouncyCastle, ZXing (zxing-android-embedded) for QR scanning, the WireGuard tunnel library (`com.wireguard.android:tunnel`, Apache-2.0, bundles wireguard-go under MIT; adds about 14 MB of native code across ABIs). Wake-ups: the UnifiedPush connector (`org.unifiedpush.android:connector`, Apache-2.0, with Tink) and Firebase Cloud Messaging (`com.google.firebase:firebase-messaging`, Apache-2.0, which pulls Google Play services client libraries under the Android SDK License). Firebase is never configured from a bundled google-services.json: the app initialises it at runtime only when the server offers its own Firebase project, and auto-init and analytics are off. The server sends FCM through the HTTP v1 API with `golang.org/x/oauth2/google` (BSD-3) and UnifiedPush through webpush-go. The DNS filter reads only the DNS question and writes refusals itself (`domain/Dns.kt`), so it needs no DNS library.
+**Built-in games** (`games/`): Preact, esbuild, yaml; Vitest and Playwright for their tests.
+
+**Android:** Jetpack Compose, OkHttp, kotlinx.serialization, ZXing (`zxing-android-embedded`) for QR codes, androidx.webkit (custom games), commons-net (network time), libadb-android 3.1.1 (own wireless ADB; Apache-2.0 option, published only on JitPack, so the build allows jitpack.io for that group alone) with Conscrypt and BouncyCastle, the WireGuard tunnel library (about 14 MB of native code), the UnifiedPush connector, and Firebase Cloud Messaging. Firebase is never set up from a bundled file: the app starts it only when the server offers its own project, with analytics and auto-init off. Data is kept in files and preferences, sealed where it matters. Tests: JUnit 5 for `domain`, Robolectric (MIT) with JUnit 4 for the app. Every shipped library is listed in `Licenses.kt`.
+
+**Windows:** Go with golang.org/x/sys, miekg/dns (the DNS filter), coder/websocket, go-winio (named pipes) and go-webview2 (the web view); the child's pages use Preact and esbuild. See [platforms.md](platforms.md#windows).
+
+**iOS:** Swift with SwiftUI and Apple's FamilyControls, ManagedSettings and DeviceActivity; gomobile (golang.org/x/mobile) wraps the Go agent, XcodeGen makes the project. See [platforms.md](platforms.md#ios-and-ipados).
 
 libadb-android depends on spake2-android, which is LGPL-3.0. It is a separate library linked unmodified, which LGPL allows in an Apache-2.0 app; the APK's license notice must name it and point to its source.
 
 ## Communication
 
-- Admin UI: REST for everything, plus one WebSocket that pushes events (device online, usage tick, request for time). Events only invalidate cached queries; data always comes from REST.
-- Devices: one WebSocket while connected (commands down, events up), with REST fallbacks for check-in and bulk upload. Every command is queued server-side with an id and acknowledged by the device, so nothing is lost while a tablet is offline.
-- Check-in: at least every 20 minutes with the screen off and every 5 minutes with the screen on, whether or not a WebSocket is open. The Android agent keeps its WebSocket open only while the screen is on, during a live session, and for 2 minutes after the screen goes off or a wake-up push arrives; otherwise it closes it to save battery (the server and a proxy each ping an open socket every 30-60 s, which keeps the radio awake). With the socket closed, a queued command reaches the device by wake-up push (UnifiedPush or FCM) if one is registered, else at the next check-in. With the screen off the agent's loop wakes only for check-ins.
+- **Web UI:** REST for everything, plus one WebSocket whose events only say "fetch again".
+- **Devices:** signed REST for everything (see [auth.md](auth.md)); the WebSocket carries hints and live input. Every command is queued with an id and answered, so nothing is lost while a device is offline.
+- **Check-in:** every 5 minutes with the screen on (`device.checkin_screen_on_minutes`). Once it goes off, a device that a push can wake waits 20 minutes (`device.checkin_minutes`), then 40, 80 and from there on 160 each time. Without a push it always waits 30 (`device.checkin_no_push_minutes`). It looks again which applies at every check-in and whenever an app is installed, removed or turned off, which also reports the new app list at once. Only check-ins on schedule count: one after a push doesn't change the waits, and turning the screen on starts over. A failed check-in is tried once more after 5 minutes. Every other check-in on schedule takes a fresh location first, unless `device.location` is off; places and the location history keep their own interval. Android timers stop in deep sleep, so the app sets an exact alarm and holds a wake lock while it works. Each check-in tells the server when the next one is planned. The app keeps its WebSocket open only while the screen is on, during live view, for 30 seconds after the screen goes off and for 2 minutes after a wake-up arrives, which saves battery. With it closed, a command wakes the device by UnifiedPush or FCM if one is set up, else it waits for the next check-in. So does a change of the rules, one minute after it.
+- **Notifications:** each target (a person's own or a global one) picks its events, quiet hours and language. Services are in `shared/notify/services.yaml`. A browser is a target like the others: its Web Push address and keys are the settings, one target per browser, and it is removed from a person when somebody else sets it up. Every text the server writes is in `shared/notify/texts.yaml` in all languages and is made for each target: its own language, else its owner's, else English. Names and messages that people typed stay as typed. A target for one person only hears about children that person can see. Every message links to what it is about: `?open=device:ID` opens an item's window, `?request=ID` the answer to a request, `?child=` and `?device=` choose what a report shows. Outside a browser the link is a line of the text, with `publicURL` or else the address the target was set up from. A browser's notification has buttons (approve or reject a request, a ticked chore or a device that wants back; wake a silent device) that `push-sw.js` sends with the reader's own sign-in; when that fails, the page opens.

@@ -1,9 +1,11 @@
 package io.github.cerothen.themis.domain
 
-import java.time.LocalDateTime
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 enum class BlockReason {
-    /** Shared device and nobody has picked who is using it. */
+    /** Shared device and nobody has signed in. */
     NO_CHILD,
     /** No window applies right now. */
     OUTSIDE_WINDOWS,
@@ -11,97 +13,130 @@ enum class BlockReason {
     NO_ACCESS,
     /** The window's time is used up. */
     TIME_UP,
-    /** A parent turned this app off for the child (always blocked). */
+    /** The whole day's time is used up. */
+    DAILY_LIMIT,
+    /** A parent turned this app off. */
     ALWAYS_BLOCKED,
-    /** The app's (or its group's) daily limit is used up. */
+    /** The daily limit of the app's group is used up. */
     APP_LIMIT,
+    /** Not in the list of apps allowed in this user account. */
+    NOT_IN_ACCOUNT,
 }
 
 sealed interface Verdict {
-    /** The app may run. [counted] says whether its foreground time uses the child's limit. */
+    /** The app may run. [counted] says whether its time uses the child's limits. */
     data class Allow(val counted: Boolean) : Verdict
-    data class Block(val reason: BlockReason) : Verdict
+
+    /** [source] names the group or schedule that decided, when there is one. */
+    data class Block(val reason: BlockReason, val source: Source? = null) : Verdict
 }
 
 /**
- * The enforcement decision at one moment. Built from the cached rules bundle, the ledger and
- * the local time, so it works offline. The agent rebuilds it on every tick, app switch, ledger
- * change and window boundary.
+ * The enforcement decision at one moment, from the cached bundle, the ledger and the clock, so
+ * it works offline. The agent rebuilds it on every tick, app switch and ledger change.
  *
- * [essential] are packages the agent itself must never block (its own package, the launcher,
- * the dialer and emergency apps, the system UI).
+ * [essential] are packages that must never be blocked (the agent, the launcher, the dialer and
+ * emergency apps, the system UI). [extraAllowed] are allowed for now, such as the store after an
+ * app request was approved.
  */
 class Policy(
     val bundle: RulesBundle,
     val childId: String?,
-    val now: LocalDateTime,
+    val now: Instant,
+    val zone: ZoneId,
     entries: Iterable<LedgerEntry>,
     val essential: Set<String>,
     paused: Boolean = false,
-    /** The child's foreground seconds per package on the current local day (for daily app limits). */
+    /** The child's foreground seconds per package today, on all their devices. */
     val usedToday: Map<String, Long> = emptyMap(),
+    localTemp: List<LocalTempWindow> = emptyList(),
+    val extraAllowed: Set<String> = emptySet(),
 ) {
     val child: ChildRules? = childId?.let(bundle::child)
 
-    /** The running temporary window, if any. */
-    val tempWindow: TempWindow? = child?.let { TempWindow.current(it.tempWindows, now.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()) }
+    /** The rules in force: the child's, or the device's own while nobody is signed in. */
+    val rules: ChildRules = child ?: bundle.noChild
 
-    /** Paused by the override PIN or a command, or by a running temporary pause window. */
-    val paused: Boolean = paused || tempWindow?.paused == true
-    val occurrence: Occurrence? = child?.let { ScheduleEvaluator.active(it, now) }
-    private val allowed: Set<String> = essential + bundle.alwaysAllowedFor(child)
+    /** Nobody is signed in and the device only offers sign-in, Home and emergency calls. */
+    val signInOnly: Boolean = child == null && rules.text("device.no_child_access", "sign_in_only") != "unrestricted"
 
-    /** Always blocked wins over always allowed; essential apps are never blocked. */
-    private val blocked: Set<String> = bundle.alwaysBlockedFor(child) - essential
+    val today: LocalDate = now.atZone(zone).toLocalDate()
+    val slot: Slot? = Timeline.at(rules, now, zone, localTemp)
 
-    /** Seconds left in the current window, or null when it has no limit or none applies. */
-    val remainingSeconds: Long? = occurrence?.let { TimeAccount.remaining(it, entries) }
+    /** Paused by the override PIN, a command or a temporary pause window. */
+    val paused: Boolean = paused || slot?.mode == Mode.PAUSE
 
-    /** Packages whose foreground time counts towards the limit, or null for all. */
-    private val scopePackages: Set<String>? = occurrence?.window?.let { w ->
-        if (w.scope == Scope.GROUP) bundle.group(w.groupId!!)?.packages ?: emptySet() else null
-    }
+    /** Seconds left in the current window, or null when it has no limit. */
+    val windowRemaining: Long? = if (child == null) null else slot?.let { TimeAccount.remaining(it, entries) }
 
-    /** Why counted apps are blocked right now, or null when they may run. */
+    private val dailyLimit = if (child == null) 0 else rules.int("time.daily_limit_minutes")
+
+    /** Seconds left of the whole day's limit, or null without one. */
+    val dailyRemaining: Long? = if (dailyLimit == 0) null else TimeAccount.dailyRemaining(dailyLimit, today, zone, entries)
+
+    /** The tighter of the two, or null when nothing limits the child now. */
+    val remainingSeconds: Long? = listOfNotNull(windowRemaining, dailyRemaining).minOrNull()
+
+    /** Whether foreground time must be recorded in the ledger now. */
+    val counting: Boolean = remainingSeconds != null
+
+    /** Why apps that follow the schedule are blocked right now, or null when they may run. */
     val blockReason: BlockReason? = when {
-        paused -> null
-        child == null -> BlockReason.NO_CHILD
-        occurrence == null -> BlockReason.OUTSIDE_WINDOWS
-        occurrence.window.mode == Mode.NO_ACCESS -> BlockReason.NO_ACCESS
-        remainingSeconds != null && remainingSeconds <= 0 -> BlockReason.TIME_UP
+        this.paused -> null
+        signInOnly -> BlockReason.NO_CHILD
+        slot == null -> BlockReason.OUTSIDE_WINDOWS.takeIf { child != null }
+        slot.mode == Mode.NO_ACCESS && slot.outside -> BlockReason.OUTSIDE_WINDOWS.takeIf { child != null }
+        slot.mode == Mode.NO_ACCESS -> BlockReason.NO_ACCESS
+        windowRemaining == 0L -> BlockReason.TIME_UP
+        dailyRemaining == 0L -> BlockReason.DAILY_LIMIT
         else -> null
     }
 
-    /** Whether the status bar and Quick Settings should be locked now. */
-    val lockStatusBar: Boolean =
-        !paused && occurrence?.window?.let { it.lockStatusBar && it.mode == Mode.NO_ACCESS } == true
+    val lockStatusBar: Boolean = !this.paused && blockReason in setOf(BlockReason.NO_ACCESS, BlockReason.OUTSIDE_WINDOWS) &&
+        (slot?.segment?.lockStatusBar == true || rules.flag("time.lock_status_bar"))
 
-    private fun limitPackages(l: AppLimit): Set<String> =
-        l.packageName?.let { setOf(it) } ?: l.groupId?.let { bundle.group(it)?.packages } ?: emptySet()
+    /** Apps the window keeps available while it gives no access. */
+    private val windowApps: Set<String> =
+        slot?.segment?.takeIf { it.mode == Mode.NO_ACCESS }?.let { rules.windowGroups[it.softwareGroup] }?.toSet() ?: emptySet()
 
-    /** Seconds left today under the tightest daily limit covering [pkg], or null when none does. */
-    fun appSecondsLeft(pkg: String): Long? = child?.appLimits
-        ?.filter { pkg in limitPackages(it) }
-        ?.minOfOrNull { l -> (l.minutes * 60L - limitPackages(l).sumOf { usedToday[it] ?: 0L }).coerceAtLeast(0) }
+    private val accountApps: Set<String>? = bundle.device.onlyApps?.packages?.toSet()
 
-    private fun inScope(pkg: String): Boolean = scopePackages?.contains(pkg) ?: true
+    private val ruleOf: Map<String, Rule> = HashMap<String, Rule>().apply {
+        for (r in rules.software) for (p in r.entries) if (p !in this) put(p, r)
+    }
+
+    /** Seconds left today under the limit of [pkg]'s group (its apps count together), or null when it has none. */
+    fun appSecondsLeft(pkg: String): Long? {
+        val r = ruleOf[pkg]?.takeIf { it.action == Rule.LIMIT && it.limitMinutes > 0 } ?: return null
+        val used = usedToday.entries.sumOf { (p, s) -> if (ruleOf[p] === r) s else 0L }
+        return (r.limitMinutes * 60L - used).coerceAtLeast(0)
+    }
 
     fun verdict(pkg: String): Verdict {
-        if (paused) return Verdict.Allow(counted = false)
-        if (pkg in blocked) return Verdict.Block(BlockReason.ALWAYS_BLOCKED)
-        if (pkg in allowed) return Verdict.Allow(counted = false)
-        if (appSecondsLeft(pkg) == 0L) return Verdict.Block(BlockReason.APP_LIMIT)
-        val reason = blockReason
-        // A group-scoped limit only restricts the group; other apps run uncounted.
-        val timeLimited = reason == BlockReason.TIME_UP || reason == null
-        if (timeLimited && !inScope(pkg)) return Verdict.Allow(counted = false)
-        if (reason != null) return Verdict.Block(reason)
-        return Verdict.Allow(counted = remainingSeconds != null)
+        if (paused || pkg in essential || pkg in extraAllowed) return Verdict.Allow(counted = false)
+        if (signInOnly) return Verdict.Block(BlockReason.NO_CHILD)
+        if (accountApps != null && pkg !in accountApps) return Verdict.Block(BlockReason.NOT_IN_ACCOUNT)
+        val rule = ruleOf[pkg]
+        when (rule?.action) {
+            Rule.DENY -> return Verdict.Block(BlockReason.ALWAYS_BLOCKED, rule.source)
+            Rule.ALLOW -> return Verdict.Allow(counted = false)
+            null -> if (rules.text("software.unmatched") == Rule.DENY) return Verdict.Block(BlockReason.ALWAYS_BLOCKED)
+        }
+        if (appSecondsLeft(pkg) == 0L) return Verdict.Block(BlockReason.APP_LIMIT, rule?.source)
+        val reason = blockReason ?: return Verdict.Allow(counted = counting)
+        if (reason == BlockReason.NO_ACCESS && pkg in windowApps) return Verdict.Allow(counted = false)
+        return Verdict.Block(reason, slot?.segment?.source?.takeIf { reason != BlockReason.DAILY_LIMIT })
     }
 
     /** Which of [installed] to suspend (Device Owner `setPackagesSuspended`). */
     fun suspendSet(installed: Collection<String>): Set<String> =
         installed.filterTo(mutableSetOf()) { verdict(it) is Verdict.Block }
+
+    /** The earning profile of the current window, when answers earn time now. */
+    val earning: EarningProfile? = slot?.segment?.takeIf { child != null && !this.paused && it.earningAllowed }?.let { s ->
+        // A temporary window names no profile; the child's own is used then.
+        child?.earnings?.get(s.earningId) ?: child?.earnings?.values?.firstOrNull()
+    }
 
     companion object {
         /** Minutes-remaining marks at which the child is warned. */

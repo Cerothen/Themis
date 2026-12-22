@@ -3,6 +3,7 @@
 package devices
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/rand"
@@ -24,12 +25,10 @@ const (
 	ChallengeTTL  = 2 * time.Minute
 	TokenTTL      = time.Hour
 	// Check-in cadence the device must keep (docs/spec/rules-and-time.md).
-	CheckinScreenOff = 20 * time.Minute
-	CheckinScreenOn  = 5 * time.Minute
 )
 
 // Command kinds a guardian can queue.
-var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "suspend_app", "unsuspend_app", "install_app", "uninstall_app", "update_app", "rotate_pin", "unlock_screen", "offboard", "wipe", "answer_time_request", "set_lock_password", "adjust_time", "adjust_bank", "ring", "stop_ring", "locate", "message"}
+var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "start_logs", "suspend_app", "unsuspend_app", "uninstall_app", "update_app", "rotate_pin", "unlock_screen", "offboard", "wipe", "answer_time_request", "set_lock_password", "adjust_time", "ring", "stop_ring", "locate", "message", "allow_install", "create_user", "remove_user", "file_list", "file_get", "file_put", "file_delete", "file_mkdir"}
 
 // Errors returned to callers.
 var (
@@ -73,27 +72,29 @@ type Enrollment struct {
 
 // CreateEnrollment issues a single-use token. preset is stored and handed to
 // the device at enrollment (e.g. child assignment, control type).
-func (s *Service) CreateEnrollment(ctx context.Context, createdBy string, preset json.RawMessage) (*Enrollment, error) {
+func (s *Service) CreateEnrollment(ctx context.Context, createdBy, os string, preset json.RawMessage) (*Enrollment, error) {
 	if len(preset) == 0 {
 		preset = json.RawMessage(`{}`)
 	}
 	tok, hash := randomToken()
 	e := &Enrollment{ID: ids.New(), Token: tok, ExpiresAt: s.now().Add(EnrollmentTTL), Preset: preset}
 	_, err := s.DB.ExecContext(ctx,
-		`INSERT INTO enrollment_token (id, token_hash, created_by, expires_at, preset_json) VALUES (?, ?, ?, ?, ?)`,
-		e.ID, hash, createdBy, ts(e.ExpiresAt), string(preset))
+		`INSERT INTO enrollment_token (id, token_hash, os, created_by, expires_at, preset_json) VALUES (?, ?, ?, nullif(?, ''), ?, ?)`,
+		e.ID, hash, os, createdBy, ts(e.ExpiresAt), string(preset))
 	return e, err
 }
 
 // DeviceInfo is what a device reports about itself.
 type DeviceInfo struct {
-	Name         string `json:"name" maxLength:"100"`
-	Platform     string `json:"platform" enum:"android,ios,windows,macos"`
+	Name         string `json:"name,omitempty" maxLength:"100"`
+	OS           string `json:"os,omitempty" enum:"android,ios,windows,macos"`
 	Model        string `json:"model,omitempty" maxLength:"100"`
 	Manufacturer string `json:"manufacturer,omitempty" maxLength:"100"`
 	OSVersion    string `json:"osVersion,omitempty" maxLength:"50"`
 	SDK          int    `json:"sdk,omitempty" doc:"Android API level"`
-	AppVersion   string `json:"appVersion,omitempty" maxLength:"50"`
+	AgentVersion string `json:"agentVersion,omitempty" maxLength:"50"`
+	UserKey      string `json:"userKey,omitempty" maxLength:"100" doc:"With a ticket from POST /users/ticket: the account the app runs in"`
+	UserName     string `json:"userName,omitempty" maxLength:"100"`
 }
 
 // Enroll consumes a token and registers a device with its P-256 public key
@@ -111,10 +112,10 @@ func (s *Service) Enroll(ctx context.Context, token, publicKeyB64 string, info D
 		return "", nil, err
 	}
 	defer tx.Rollback()
-	var tokID, expires, preset string
-	var used sql.NullString
-	err = tx.QueryRowContext(ctx, `SELECT id, expires_at, used_at, preset_json FROM enrollment_token WHERE token_hash = ?`, hashToken(token)).
-		Scan(&tokID, &expires, &used, &preset)
+	var tokID, expires, preset, tokOS string
+	var used, parent sql.NullString
+	err = tx.QueryRowContext(ctx, `SELECT id, expires_at, used_at, preset_json, os, parent_id FROM enrollment_token WHERE token_hash = ?`, hashToken(token)).
+		Scan(&tokID, &expires, &used, &preset, &tokOS, &parent)
 	if errors.Is(err, sql.ErrNoRows) || used.Valid || expires < ts(s.now()) {
 		return "", nil, ErrInvalidToken
 	}
@@ -125,16 +126,38 @@ func (s *Service) Enroll(ctx context.Context, token, publicKeyB64 string, info D
 	if info.Name == "" {
 		info.Name = info.Model
 	}
-	if info.Platform == "" {
-		info.Platform = "android"
+	if info.OS == "" {
+		info.OS = tokOS
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO device (id, name, platform, model, manufacturer, os_version, sdk, app_version, public_key, preset_json, last_seen_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, info.Name, info.Platform, info.Model, info.Manufacturer, info.OSVersion, info.SDK, info.AppVersion, der, preset, ts(s.now())); err != nil {
+	if info.OS != tokOS {
+		return "", nil, ErrInvalidToken
+	}
+	if parent.Valid {
+		if info.UserKey == "" {
+			return "", nil, errors.New("userKey is needed with this ticket")
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT substr(name || ' · ' || ?, 1, 120) FROM device WHERE id = ?`, cmp.Or(info.UserName, info.UserKey), parent.String).Scan(&info.Name); err != nil {
+			return "", nil, err
+		}
+		// The same account set up again replaces its earlier device.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM device WHERE parent_id = ? AND user_key = ?`, parent.String, info.UserKey); err != nil {
+			return "", nil, err
+		}
+	} else {
+		info.UserKey = ""
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO device (id, name, os, model, manufacturer, os_version, sdk, agent_version, public_key, preset_json, last_seen_at, parent_id, user_key)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, info.Name, info.OS, info.Model, info.Manufacturer, info.OSVersion, info.SDK, info.AgentVersion, der, preset, ts(s.now()), parent, info.UserKey); err != nil {
 		return "", nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE enrollment_token SET used_at = ?, device_id = ? WHERE id = ?`, ts(s.now()), id, tokID); err != nil {
 		return "", nil, err
+	}
+	if parent.Valid {
+		if err := SyncUsers(ctx, tx, parent.String); err != nil {
+			return "", nil, err
+		}
 	}
 	return id, json.RawMessage(preset), tx.Commit()
 }
@@ -167,9 +190,9 @@ func (s *Service) Challenge(ctx context.Context, deviceID string) (string, error
 	return nonce, err
 }
 
-// IssueToken verifies the signed nonce (ASN.1 ECDSA over SHA-256 of the nonce
-// string) and returns a short-lived bearer token.
-func (s *Service) IssueToken(ctx context.Context, deviceID, nonce, signatureB64 string) (string, time.Time, error) {
+// IssueTokenForCert consumes a challenge nonce, checks it with verify (the
+// certificate key's signature) and returns a short-lived bearer token.
+func (s *Service) IssueTokenForCert(ctx context.Context, deviceID, nonce string, verify func(nonce string) error) (string, time.Time, error) {
 	res, err := s.DB.ExecContext(ctx, `DELETE FROM device_challenge WHERE device_id = ? AND nonce = ? AND expires_at >= ?`, deviceID, nonce, ts(s.now()))
 	if err != nil {
 		return "", time.Time{}, err
@@ -177,20 +200,7 @@ func (s *Service) IssueToken(ctx context.Context, deviceID, nonce, signatureB64 
 	if n, _ := res.RowsAffected(); n == 0 {
 		return "", time.Time{}, ErrInvalidToken
 	}
-	var der []byte
-	if err := s.DB.QueryRowContext(ctx, `SELECT public_key FROM device WHERE id = ?`, deviceID).Scan(&der); err != nil {
-		return "", time.Time{}, ErrNotFound
-	}
-	key, err := parseKey(der)
-	if err != nil {
-		return "", time.Time{}, err
-	}
-	sig, err := base64.StdEncoding.DecodeString(signatureB64)
-	if err != nil {
-		return "", time.Time{}, ErrBadSignature
-	}
-	digest := sha256.Sum256([]byte(nonce))
-	if !ecdsa.VerifyASN1(key, digest[:], sig) {
+	if err := verify(nonce); err != nil {
 		return "", time.Time{}, ErrBadSignature
 	}
 	tok, hash := randomToken()
@@ -219,14 +229,19 @@ type Capability struct {
 
 // Status is what a device sends at check-in.
 type Status struct {
-	ControlTier  string       `json:"controlTier" enum:"notify,usage_access,accessibility,device_admin,device_owner"`
-	Timezone     string       `json:"timezone,omitempty" doc:"IANA zone, e.g. America/Toronto"`
-	Battery      *int         `json:"battery,omitempty" minimum:"0" maximum:"100"`
-	AppVersion   string       `json:"appVersion,omitempty"`
-	OSVersion    string       `json:"osVersion,omitempty"`
-	SDK          int          `json:"sdk,omitempty"`
-	PhoneNumber  *string      `json:"phoneNumber,omitempty" maxLength:"40" doc:"The device's own number, when it has a SIM and the number is known; empty clears it"`
-	Capabilities []Capability `json:"capabilities,omitempty"`
+	ControlTier  string         `json:"controlTier" enum:"notify,usage_access,accessibility,device_admin,device_owner"`
+	Timezone     string         `json:"timezone,omitempty" doc:"IANA zone, e.g. America/Toronto"`
+	Battery      *int           `json:"battery,omitempty" minimum:"0" maximum:"100"`
+	AgentVersion string         `json:"agentVersion,omitempty"`
+	OSVersion    string         `json:"osVersion,omitempty"`
+	SDK          int            `json:"sdk,omitempty"`
+	PhoneNumber  *string        `json:"phoneNumber,omitempty" maxLength:"40" doc:"The device's own number, when it has a SIM and the number is known; empty clears it"`
+	Debug        bool           `json:"debug,omitempty" doc:"The app is a debug build"`
+	SignedBy     string         `json:"signedBy,omitempty" maxLength:"64" doc:"Hex SHA-256 of the certificate the installed app is signed with"`
+	WebEngine    int            `json:"webEngine,omitempty" minimum:"0" doc:"Chrome version (major) of the web view that runs games"`
+	Capabilities []Capability   `json:"capabilities,omitempty"`
+	Users        []ReportedUser `json:"users,omitempty" doc:"Every user account the app can see, from the account it was set up in"`
+	NextCheckin  int            `json:"nextCheckinMinutes,omitempty" minimum:"0" maximum:"1440" doc:"Minutes until the device plans to check in again. A sleeping device waits longer each time"`
 }
 
 // tierRank orders control tiers from least to most control.
@@ -239,36 +254,48 @@ func TierDropped(prev, next string) bool {
 	return ok1 && ok2 && n < p
 }
 
-// Checkin records status and returns the number of queued commands.
-func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int, error) {
+// Checkin records status and returns the number of queued commands, and the devices of user
+// accounts that no longer exist, for the caller to remove.
+func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int, []string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	defer tx.Rollback()
+	var next *string
+	if st.NextCheckin > 0 {
+		at := ts(s.now().Add(time.Duration(st.NextCheckin) * time.Minute))
+		next = &at
+	}
 	_, err = tx.ExecContext(ctx, `UPDATE device SET control_tier = coalesce(nullif(?, ''), control_tier), timezone = coalesce(nullif(?, ''), timezone),
-		battery = ?, app_version = coalesce(nullif(?, ''), app_version), os_version = coalesce(nullif(?, ''), os_version),
-		sdk = CASE WHEN ? > 0 THEN ? ELSE sdk END, phone_number = coalesce(?, phone_number), last_seen_at = ? WHERE id = ?`,
-		st.ControlTier, st.Timezone, st.Battery, st.AppVersion, st.OSVersion, st.SDK, st.SDK, st.PhoneNumber, ts(s.now()), deviceID)
+		battery = ?, agent_version = coalesce(nullif(?, ''), agent_version), os_version = coalesce(nullif(?, ''), os_version),
+		debug_build = ?, signed_by = ?, web_engine = ?, sdk = CASE WHEN ? > 0 THEN ? ELSE sdk END, phone_number = coalesce(?, phone_number), last_seen_at = ?, next_checkin_at = ? WHERE id = ?`,
+		st.ControlTier, st.Timezone, st.Battery, st.AgentVersion, st.OSVersion, st.Debug, st.SignedBy, st.WebEngine, st.SDK, st.SDK, st.PhoneNumber, ts(s.now()), next, deviceID)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	if st.Capabilities != nil {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM device_capability WHERE device_id = ?`, deviceID); err != nil {
-			return 0, err
+			return 0, nil, err
 		}
 		for _, c := range st.Capabilities {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO device_capability (device_id, feature_id, available, reason) VALUES (?, ?, ?, ?)`,
 				deviceID, c.Feature, c.Available, c.Reason); err != nil {
-				return 0, err
+				return 0, nil, err
 			}
+		}
+	}
+	var gone []string
+	if st.Users != nil {
+		if gone, err = reportUsers(ctx, tx, deviceID, st.Users); err != nil {
+			return 0, nil, err
 		}
 	}
 	var pending int
 	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM device_command WHERE device_id = ? AND status IN ('queued', 'delivered')`, deviceID).Scan(&pending); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	return pending, tx.Commit()
+	return pending, gone, tx.Commit()
 }
 
 // Touch updates last_seen_at (WebSocket traffic).
@@ -290,17 +317,22 @@ func (s *Service) Uploaded(ctx context.Context, deviceID string) {
 type Device struct {
 	ID           string       `json:"id"`
 	Name         string       `json:"name"`
-	Platform     string       `json:"platform"`
+	OS           string       `json:"os"`
+	ParentID     string       `json:"parentId,omitempty" doc:"Set for a user account of another device"`
 	Model        string       `json:"model"`
 	Manufacturer string       `json:"manufacturer"`
 	OSVersion    string       `json:"osVersion"`
 	SDK          int          `json:"sdk"`
-	AppVersion   string       `json:"appVersion"`
+	AgentVersion string       `json:"agentVersion"`
+	DebugBuild   bool         `json:"debugBuild" doc:"The app is a debug build, which keeps a log (GET /devices/{id}/logs)"`
+	SignedBy     string       `json:"signedBy,omitempty" doc:"Certificate (hex SHA-256) the installed app is signed with. It only accepts updates signed with the same one: compare with GET /signing-key"`
+	WebEngine    int          `json:"webEngine,omitempty" doc:"Chrome version (major) of the web view that runs games. Games whose minChrome is higher aren't offered"`
 	ControlTier  string       `json:"controlTier"`
 	Timezone     string       `json:"timezone"`
 	Battery      *int         `json:"battery,omitempty"`
 	PhoneNumber  string       `json:"phoneNumber,omitempty" doc:"The device's own number, if known"`
 	LastSeenAt   *string      `json:"lastSeenAt,omitempty" format:"date-time"`
+	NextCheckin  *string      `json:"nextCheckinAt,omitempty" format:"date-time" doc:"When the device plans to check in again, unless it is woken or used before"`
 	EnrolledAt   string       `json:"enrolledAt" format:"date-time"`
 	LastRulesAt  *string      `json:"lastRulesAt,omitempty" format:"date-time" doc:"Last time the device fetched its rules"`
 	RulesRev     *int64       `json:"rulesRevision,omitempty" doc:"Rules revision the device holds"`
@@ -308,13 +340,13 @@ type Device struct {
 	SilentSince  *string      `json:"silentSince,omitempty" format:"date-time" doc:"Set when admins were told the tablet went quiet; cleared when it is heard from"`
 	Location     *Location    `json:"location,omitempty" doc:"Latest location the tablet reported"`
 	Online       bool         `json:"online" doc:"Has an open live connection right now"`
-	Connection   string       `json:"connection" enum:"online,asleep,offline" doc:"online: live connection; asleep: missed at most two check-ins (normal when the screen is off); offline: longer"`
+	Connection   string       `json:"connection" enum:"online,asleep,offline" doc:"online: live connection; asleep: no connection, but its next check-in is not long overdue (normal when the screen is off); offline: longer"`
 	Wake         string       `json:"wake,omitempty" enum:"fcm,unifiedpush" doc:"How the server can wake it between check-ins, if at all"`
 	Capabilities []Capability `json:"capabilities,omitempty"`
 	Now          *DeviceNow   `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
 }
 
-const deviceCols = `id, name, platform, model, manufacturer, os_version, sdk, app_version, control_tier, timezone, battery, phone_number, last_seen_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
+const deviceCols = `id, name, os, coalesce(parent_id, ''), model, manufacturer, os_version, sdk, agent_version, debug_build, signed_by, web_engine, control_tier, timezone, battery, phone_number, last_seen_at, next_checkin_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
 	device_location.lat, device_location.lon, device_location.accuracy_m, device_location.provider, device_location.located_at, coalesce(device_wake.kind, '')`
 
 // deviceFrom joins each device to its latest location.
@@ -327,7 +359,7 @@ func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var rev sql.NullInt64
 	var lat, lon, acc sql.NullFloat64
 	var provider, locAt sql.NullString
-	err := r.Scan(&d.ID, &d.Name, &d.Platform, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AppVersion, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.EnrolledAt,
+	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.ParentID, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AgentVersion, &d.DebugBuild, &d.SignedBy, &d.WebEngine, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.NextCheckin, &d.EnrolledAt,
 		&rulesAt, &rev, &uploadAt, &silent, &lat, &lon, &acc, &provider, &locAt, &d.Wake)
 	d.Location = scanLocation(lat, lon, acc, provider, locAt)
 	if silent.Valid {
@@ -407,37 +439,13 @@ func (s *Service) Get(ctx context.Context, id string) (*Device, error) {
 	return &one[0], nil
 }
 
-// Rename changes a device's display name.
-func (s *Service) Rename(ctx context.Context, id, name string) error {
-	res, err := s.DB.ExecContext(ctx, `UPDATE device SET name = ? WHERE id = ?`, name, id)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
 // RemovesDevice reports whether a finished command of this kind ends the device's enrollment:
-// once the device confirms an offboard or wipe, the server forgets it.
+// once the device confirms an offboard or wipe, the caller revokes and deletes it.
 func RemovesDevice(kind string) bool { return kind == "offboard" || kind == "wipe" }
 
-// Delete removes a device and everything tied to it.
-func (s *Service) Delete(ctx context.Context, id string) error {
-	res, err := s.DB.ExecContext(ctx, `DELETE FROM device WHERE id = ?`, id)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
-// AsleepFor is how long after its last contact a tablet counts as asleep rather than offline:
-// two missed screen-off check-ins plus some slack.
-const AsleepFor = 3*CheckinScreenOff + 5*time.Minute
+// AsleepFor is how long after its last contact, or after the check-in it announced, a tablet
+// counts as asleep rather than offline.
+const AsleepFor = 65 * time.Minute
 
 // SetConnection fills Online and Connection from whether the device has a live socket now.
 func (d *Device) SetConnection(online bool, now time.Time) {
@@ -445,7 +453,7 @@ func (d *Device) SetConnection(online bool, now time.Time) {
 	switch {
 	case online:
 		d.Connection = "online"
-	case d.LastSeenAt != nil && seenWithin(*d.LastSeenAt, now, AsleepFor):
+	case d.LastSeenAt != nil && seenWithin(*d.LastSeenAt, now, AsleepFor), d.NextCheckin != nil && seenWithin(*d.NextCheckin, now, AsleepFor):
 		d.Connection = "asleep"
 	default:
 		d.Connection = "offline"

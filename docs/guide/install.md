@@ -1,6 +1,6 @@
 # Install the server
 
-Themis runs as one program, `themis`, with all its data in one folder. It serves the web app, the API and the tablets' live connection on one port.
+Themis runs as one program, `themis`, with all its data in one folder. It serves the web app, the API and the devices' live connection on one port.
 
 ## Debian 13 / Ubuntu
 
@@ -27,14 +27,14 @@ Download the zip for your platform from the [GitHub releases](https://github.com
 themis serve --data-dir C:\themis-data
 ```
 
-There are no macOS server builds; use Docker or build from source (`make web server`).
+There are no macOS server builds; use Docker or build from source (`make`).
 
 ## HTTPS and reverse proxy
 
-Tablets talk to the server over HTTPS and a WebSocket, so it must be reachable from wherever the tablets go (home Wi-Fi, mobile data).
+Devices talk to the server over HTTPS and a WebSocket, so it must be reachable from wherever they go (home Wi-Fi, mobile data).
 
 - **Recommended:** put your own reverse proxy (Caddy, nginx, Traefik) with a real certificate in front, forward WebSockets, and set `publicUrl` and `trustedProxies` in the config.
-- **Quick LAN setup:** set `listen.tls: self-signed`. The server makes its own certificate, and the tablet app trusts it during setup (admin mode shows its fingerprint).
+- **Quick LAN setup:** set `listen.tls: self-signed`. The server makes its own certificate, and the setup code tells the app to trust it.
 
 All settings, flags and environment variables are in [spec/server-config.md](../spec/server-config.md).
 
@@ -42,8 +42,8 @@ All settings, flags and environment variables are in [spec/server-config.md](../
 
 Open the server's address in a browser. The first visit asks you to create the admin account. You can also sign in through your own identity provider (OIDC) or a forward-auth proxy; see [spec/auth.md](../spec/auth.md).
 
-The web app installs as an app (PWA) on phones and computers. Allow notifications in Settings › Notifications to get requests for more time, emergency-call alerts and tablet alerts on your phone.
+The web app installs as an app (PWA) on phones and computers. Allow notifications in your personal settings to get requests and alerts on your phone.
 
 ## Backups
 
-`themis backup` writes one archive of the data folder; `themis restore --force <file>` puts it back. Settings › Server also has a download button.
+**Settings › Server** takes backups daily or weekly and can encrypt them with a passphrase. `themis backup` writes one by hand and `themis restore --force <file>` puts it back with the server stopped (set `THEMIS_BACKUP_PASSPHRASE` for an encrypted one). A backup holds the keys devices trust: keep a copy somewhere else, and set a passphrase.

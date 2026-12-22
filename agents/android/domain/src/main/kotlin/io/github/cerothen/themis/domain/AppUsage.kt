@@ -7,9 +7,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class AppUsageDay(
     val day: String,
-    @SerialName("child_id") val childId: String,
+    val childId: String,
     @SerialName("package") val packageName: String,
-    @SerialName("seconds") val seconds: Long,
+    val seconds: Long,
 )
 
 /**

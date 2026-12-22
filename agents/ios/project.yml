@@ -1,0 +1,94 @@
+# The Xcode project, made by XcodeGen (build.sh). The name and ids come from the environment, so
+# that every family's build is its own app: APP_NAME, BUNDLE_ID, TEAM_ID.
+name: Agent
+options:
+  deploymentTarget: { iOS: "17.0" }
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    DEVELOPMENT_TEAM: ${TEAM_ID}
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: ${MARKETING_VERSION}
+    CURRENT_PROJECT_VERSION: ${BUILD_NUMBER}
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targetTemplates:
+  Part:
+    platform: iOS
+    sources: [Rules, Shared]
+    entitlements:
+      path: build/${target_name}.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: ["group.${BUNDLE_ID}"]
+  Extension:
+    templates: [Part]
+    type: app-extension
+    info:
+      path: build/${target_name}.plist
+      properties:
+        CFBundleDisplayName: ${APP_NAME}
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroup: group.${BUNDLE_ID}
+        NSExtension:
+          NSExtensionPointIdentifier: ${point}
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).${target_name}
+
+targets:
+  Agent:
+    templates: [Part]
+    type: application
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ${BUNDLE_ID}
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: build/Agent.plist
+      properties:
+        CFBundleDisplayName: ${APP_NAME}
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroup: group.${BUNDLE_ID}
+        AgentVersion: ${AGENT_VERSION}
+        UILaunchScreen: {}
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: ["${BUNDLE_ID}.refresh"]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # A server at home has an address in the house and often no public certificate. The agent
+        # checks the server's own certificate itself.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        NSLocalNetworkUsageDescription: Finds your family's server at home.
+        ITSAppUsesNonExemptEncryption: false
+    dependencies:
+      - framework: build/Bridge.xcframework
+        embed: false
+      - target: Monitor
+      - target: ShieldText
+      - target: ShieldTap
+  Monitor:
+    templates: [Extension]
+    templateAttributes: { point: com.apple.deviceactivity.monitor-extension }
+    sources: [Monitor]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: "${BUNDLE_ID}.monitor" } }
+  ShieldText:
+    templates: [Extension]
+    templateAttributes: { point: com.apple.ManagedSettingsUI.shield-configuration-service }
+    sources: [ShieldText]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: "${BUNDLE_ID}.shieldtext" } }
+  ShieldTap:
+    templates: [Extension]
+    templateAttributes: { point: com.apple.ManagedSettings.shield-action-service }
+    sources: [ShieldTap]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: "${BUNDLE_ID}.shieldtap" } }
+
+schemes:
+  Agent:
+    build: { targets: { Agent: all } }
+    run: { config: Debug }
+    archive: { config: Release }

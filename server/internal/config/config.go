@@ -28,15 +28,66 @@ const EnvPrefix = "THEMIS_"
 
 // Config is the full set of core settings.
 type Config struct {
-	DataDir        string   `koanf:"dataDir"`
-	PublicURL      string   `koanf:"publicUrl"`
-	Listen         Listen   `koanf:"listen"`
-	TrustedProxies []string `koanf:"trustedProxies"`
-	Auth           Auth     `koanf:"auth"`
-	Log            Log      `koanf:"log"`
-	Metrics        Metrics  `koanf:"metrics"`
-	Alerts         Alerts   `koanf:"alerts"`
-	Wake           Wake     `koanf:"wake"`
+	DataDir        string    `koanf:"dataDir"`
+	PublicURL      string    `koanf:"publicUrl"`
+	Listen         Listen    `koanf:"listen"`
+	TrustedProxies []string  `koanf:"trustedProxies"`
+	Auth           Auth      `koanf:"auth"`
+	Security       Security  `koanf:"security"`
+	Log            Log       `koanf:"log"`
+	Metrics        Metrics   `koanf:"metrics"`
+	Alerts         Alerts    `koanf:"alerts"`
+	Wake           Wake      `koanf:"wake"`
+	Storage        Storage   `koanf:"storage"`
+	Transfers      Transfers `koanf:"transfers"`
+	Maps           Maps      `koanf:"maps"`
+	Updates        Updates   `koanf:"updates"`
+	// Locked says which sign-in settings came from the file, environment or flags;
+	// the web app shows those but can't change them.
+	Locked Locked `koanf:"-"`
+}
+
+// Locked marks settings the web app may not change.
+type Locked struct{ OIDC, ForwardAuth bool }
+
+// mark notes that key was set outside the database. "enabled: false" alone, as
+// in the sample file, leaves the choice to the web app.
+func (l *Locked) mark(key string, v any) {
+	if strings.HasSuffix(key, ".enabled") && strings.EqualFold(strings.TrimSpace(fmt.Sprint(v)), "false") {
+		return
+	}
+	switch {
+	case strings.HasPrefix(key, "auth.oidc."):
+		l.OIDC = true
+	case strings.HasPrefix(key, "auth.forwardAuth."):
+		l.ForwardAuth = true
+	}
+}
+
+// Storage limits the space collected files may take.
+type Storage struct {
+	// MaxGB caps screenshots and file transfers together; the oldest go first. 0 is no limit.
+	MaxGB int `koanf:"maxGB"`
+}
+
+// Transfers limits files sent to or fetched from devices.
+type Transfers struct {
+	MaxMB int `koanf:"maxMB"`
+}
+
+// Maps names the map services. TileURL is used by the browser; SearchURL (a
+// Nominatim-style endpoint) by the server, only when someone searches. Empty
+// turns address search off.
+type Maps struct {
+	TileURL   string `koanf:"tileUrl"`
+	SearchURL string `koanf:"searchUrl"`
+}
+
+// Updates says where newer versions of this server are published.
+type Updates struct {
+	// ReleasesURL is a release list as GitHub, Gitea and Forgejo serve it. Empty turns updates
+	// from the web app off. The root helper reads it from the configuration file as well.
+	ReleasesURL string `koanf:"releasesUrl"`
 }
 
 // Wake lets the server wake sleeping tablets between check-ins. Check-ins stay the fallback.
@@ -84,10 +135,22 @@ type Listen struct {
 }
 
 type Auth struct {
-	Builtin     Builtin             `koanf:"builtin"`
-	ForwardAuth ForwardAuth         `koanf:"forwardAuth"`
-	OIDC        OIDC                `koanf:"oidc"`
-	Roles       map[string][]string `koanf:"roles"`
+	Builtin     Builtin     `koanf:"builtin"`
+	ForwardAuth ForwardAuth `koanf:"forwardAuth"`
+	OIDC        OIDC        `koanf:"oidc"`
+}
+
+// Security covers device identity and outbound requests.
+type Security struct {
+	// AllowUntrustedCerts accepts devices without a certificate from the
+	// internal CA, and lets agents accept an untrusted server TLS certificate.
+	// Signed responses are still checked. Off by default.
+	AllowUntrustedCerts bool `koanf:"allowUntrustedCerts"`
+	// AllowPrivateFetch lets outbound requests (OIDC discovery, domain lists,
+	// notification targets) reach private and loopback addresses.
+	AllowPrivateFetch bool `koanf:"allowPrivateFetch"`
+	// LoginMaxFailures is how many failed sign-ins lock an account or address.
+	LoginMaxFailures int `koanf:"loginMaxFailures"`
 }
 
 type Builtin struct {
@@ -100,6 +163,8 @@ type ForwardAuth struct {
 	EmailHeader  string `koanf:"emailHeader"`
 	GroupsHeader string `koanf:"groupsHeader"`
 	NameHeader   string `koanf:"nameHeader"`
+	// TrustedProxies may set these headers, besides the server's own trustedProxies.
+	TrustedProxies []string `koanf:"trustedProxies"`
 }
 
 type OIDC struct {
@@ -110,6 +175,20 @@ type OIDC struct {
 	ClientSecretFile string   `koanf:"clientSecretFile"`
 	Scopes           []string `koanf:"scopes"`
 	GroupsClaim      string   `koanf:"groupsClaim"`
+	UsernameClaim    string   `koanf:"usernameClaim"`
+	EmailClaim       string   `koanf:"emailClaim"`
+	ButtonLabel      string   `koanf:"buttonLabel"`
+	// AutoCreateUsers creates an account at first sign-in. New accounts get
+	// no permissions until a permission group's IdP claim matches.
+	AutoCreateUsers bool `koanf:"autoCreateUsers"`
+	// LinkByEmail links a first sign-in to an existing account with the same
+	// verified email address.
+	LinkByEmail         bool     `koanf:"linkByEmail"`
+	AllowedEmailDomains []string `koanf:"allowedEmailDomains"`
+	// EndSessionLogout signs the user out of the identity provider too.
+	EndSessionLogout bool `koanf:"endSessionLogout"`
+	// SecretProblem says why ClientSecretFile could not be read.
+	SecretProblem string `koanf:"-"`
 }
 
 type Log struct {
@@ -135,15 +214,22 @@ func Defaults() Config {
 				NameHeader:   "Remote-Name",
 			},
 			OIDC: OIDC{
-				Scopes:      []string{"openid", "profile", "email", "groups"},
-				GroupsClaim: "groups",
+				Scopes:        []string{"openid", "profile", "email", "groups"},
+				GroupsClaim:   "groups",
+				UsernameClaim: "preferred_username",
+				EmailClaim:    "email",
+				ButtonLabel:   "Sign in with single sign-on",
 			},
-			Roles: map[string][]string{},
 		},
-		Log:     Log{Level: "info", Format: "text"},
-		Metrics: Metrics{Address: ":9090"},
-		Alerts:  Alerts{SilentMinutes: 60},
-		Wake:    Wake{UnifiedPush: true},
+		Security:  Security{LoginMaxFailures: 5},
+		Log:       Log{Level: "info", Format: "text"},
+		Metrics:   Metrics{Address: ":9090"},
+		Alerts:    Alerts{SilentMinutes: 60},
+		Wake:      Wake{UnifiedPush: true},
+		Storage:   Storage{MaxGB: 20},
+		Transfers: Transfers{MaxMB: 500},
+		Maps:      Maps{TileURL: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", SearchURL: "https://nominatim.openstreetmap.org/search"},
+		Updates:   Updates{ReleasesURL: "https://api.github.com/repos/Cerothen/themis/releases?per_page=30"},
 	}
 }
 
@@ -161,8 +247,6 @@ func Keys() []string {
 	k := koanf.New(".")
 	_ = k.Load(structs.Provider(Defaults(), "koanf"), nil)
 	keys := k.Keys()
-	// Map-typed sections have no leaves by default but are still settable.
-	keys = append(keys, "auth.roles.admin", "auth.roles.approver", "auth.roles.viewer")
 	sort.Strings(keys)
 	return dedupe(keys)
 }
@@ -232,8 +316,16 @@ func Load(fs *pflag.FlagSet) (Config, string, error) {
 			}
 		}
 	}
+	var locked Locked
 	if path != "" {
-		if err := k.Load(file.Provider(path), yaml.Parser()); err != nil {
+		own := koanf.New(".")
+		if err := own.Load(file.Provider(path), yaml.Parser()); err != nil {
+			return Config{}, "", fmt.Errorf("read config %s: %w", path, err)
+		}
+		for key, v := range own.All() {
+			locked.mark(key, v)
+		}
+		if err := k.Merge(own); err != nil {
 			return Config{}, "", fmt.Errorf("read config %s: %w", path, err)
 		}
 	}
@@ -244,11 +336,12 @@ func Load(fs *pflag.FlagSet) (Config, string, error) {
 	}
 	listKeys := map[string]bool{}
 	for _, key := range Keys() {
-		if strings.HasPrefix(key, "auth.roles.") || key == "trustedProxies" || key == "auth.oidc.scopes" {
+		if strings.HasSuffix(key, "trustedProxies") || key == "auth.oidc.scopes" || key == "auth.oidc.allowedEmailDomains" {
 			listKeys[key] = true
 		}
 	}
 	set := func(key, raw string) error {
+		locked.mark(key, raw)
 		if listKeys[key] {
 			parts := []string{}
 			for _, p := range strings.Split(raw, ",") {
@@ -292,6 +385,7 @@ func Load(fs *pflag.FlagSet) (Config, string, error) {
 	if err := k.UnmarshalWithConf("", &c, koanf.UnmarshalConf{Tag: "koanf", FlatPaths: false}); err != nil {
 		return Config{}, "", fmt.Errorf("parse config: %w", err)
 	}
+	c.Locked = locked
 	if err := c.finish(); err != nil {
 		return Config{}, "", err
 	}
@@ -319,7 +413,8 @@ func (c *Config) finish() error {
 	if c.Auth.OIDC.ClientSecretFile != "" && c.Auth.OIDC.ClientSecret == "" {
 		b, err := os.ReadFile(c.Auth.OIDC.ClientSecretFile)
 		if err != nil {
-			return fmt.Errorf("read auth.oidc.clientSecretFile: %w", err)
+			// Not fatal: devices and built-in accounts must go on working. The sign-in settings show it.
+			c.Auth.OIDC.SecretProblem = "clientSecretFile can't be read: " + err.Error()
 		}
 		c.Auth.OIDC.ClientSecret = strings.TrimSpace(string(b))
 	}

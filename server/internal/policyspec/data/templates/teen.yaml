@@ -1,0 +1,16 @@
+# Starter template: teen (grades 7 and 8).
+name: Teen
+kind: child
+note: Unlimited in the day, earning still available, phone down overnight.
+settings:
+  time.outside_windows: no_access
+  time.allow_requests: true
+  games.arcade: true
+  web.safe_search: true
+  software.install_requests: true
+schedules:
+  - name: Teen day
+    windows:
+      - { daysMask: 127, start: "07:00", end: "22:00", mode: unlimited, earningAllowed: true, earning: Starter earning }
+earnings:
+  - { name: Starter earning, secondsPerCorrect: 60, maxMinutesPerWindow: 30 }

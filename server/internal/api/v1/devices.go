@@ -1,0 +1,432 @@
+package v1
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/big"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/Cerothen/themis/server/internal/agents"
+	"github.com/Cerothen/themis/server/internal/api/crud"
+	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/devices"
+	"github.com/Cerothen/themis/server/internal/entity"
+	"github.com/Cerothen/themis/server/internal/wake"
+)
+
+// commandPermission is the permission each command kind needs.
+var commandPermission = map[string]string{
+	"lock": "devices.command", "sync": "devices.command", "pause_restrictions": "devices.command", "resume_restrictions": "devices.command",
+	"unlock_screen": "devices.command", "ring": "devices.command", "stop_ring": "devices.command", "locate": "devices.command",
+	"message": "devices.command", "uninstall_app": "devices.command", "update_app": "devices.command",
+	"suspend_app": "devices.command", "unsuspend_app": "devices.command", "set_lock_password": "devices.command",
+	"screenshot": "devices.screen", "start_live_share": "devices.screen", "stop_live_share": "devices.screen",
+	"start_logs": "devices.logs", "create_user": "devices.enroll", "remove_user": "devices.remove",
+	"rotate_pin": "devices.pin", "offboard": "devices.remove", "wipe": "devices.erase",
+	"file_list": "devices.files", "file_delete": "devices.files.write", "file_mkdir": "devices.files.write",
+}
+
+// adminOnlyCommands may only be sent by application administrators.
+var adminOnlyCommands = map[string]bool{"set_lock_password": true}
+
+// everyAccount are the commands for a whole device that each user account has to carry out itself.
+var everyAccount = []string{"sync", "pause_restrictions", "resume_restrictions", "message", "suspend_app", "unsuspend_app", "uninstall_app"}
+
+// tellAccounts passes a command for a device on to the user accounts on it.
+func (d *Deps) tellAccounts(ctx context.Context, device string, c CommandRequest, by string) error {
+	if !slices.Contains(everyAccount, c.Kind) {
+		return nil
+	}
+	ids, err := d.Devices.UserDevices(ctx, device)
+	if err != nil {
+		return err
+	}
+	if c.Kind == "pause_restrictions" {
+		// An account that is opened later must not start a pause of its own.
+		var v map[string]any
+		_ = json.Unmarshal(c.Payload, &v)
+		if m, ok := v["minutes"].(float64); ok {
+			v["until"] = d.Now().Add(time.Duration(m * float64(time.Minute))).UnixMilli()
+			c.Payload, _ = json.Marshal(v)
+		}
+	}
+	for _, id := range ids {
+		cmd, err := d.Devices.Enqueue(ctx, id, c.Kind, c.Payload, by)
+		if err != nil {
+			return err
+		}
+		if d.Hub != nil {
+			d.Hub.Deliver(context.WithoutCancel(ctx), cmd)
+		}
+	}
+	return nil
+}
+
+// EnrollmentRequest prepares a new device.
+type EnrollmentRequest struct {
+	OS     string          `json:"os" enum:"android,ios,windows,macos"`
+	Preset json.RawMessage `json:"preset,omitempty" doc:"Handed to the device at enrolment (e.g. childId, controlType)"`
+}
+
+// EnrollmentTicket is shown once, as a QR code and as text.
+type EnrollmentTicket struct {
+	devices.Enrollment
+	ServerURL     string `json:"serverUrl"`
+	CAFingerprint string `json:"caFingerprint" doc:"The device pins this CA"`
+	QR            string `json:"qr" doc:"JSON payload for the QR code"`
+}
+
+// AppFile is a downloaded package.
+type AppFile struct {
+	ContentType string `header:"Content-Type"`
+	Disposition string `header:"Content-Disposition"`
+	Body        []byte
+}
+
+// CommandRequest queues a command for a device.
+type CommandRequest struct {
+	Kind    string          `json:"kind"`
+	Payload json.RawMessage `json:"payload,omitempty"`
+}
+
+// OverridePIN is a device's override PIN.
+type OverridePIN struct {
+	PIN       string `json:"pin"`
+	RotatedAt string `json:"rotatedAt"`
+}
+
+func randomPIN() string {
+	n, _ := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	return fmt.Sprintf("%06d", n.Int64())
+}
+
+// RotatePIN sets a new override PIN for a device (sealed for display, hashed for the device).
+func (d *Deps) RotatePIN(ctx context.Context, q entity.Querier, deviceID string) (string, error) {
+	pin := randomPIN()
+	hash, err := HashCredential(pin)
+	if err != nil {
+		return "", err
+	}
+	_, err = q.ExecContext(ctx, `INSERT INTO device_override_pin (device_id, pin_encrypted, pin_hash, rotated_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (device_id) DO UPDATE SET pin_encrypted = excluded.pin_encrypted, pin_hash = excluded.pin_hash, rotated_at = excluded.rotated_at`,
+		deviceID, d.Sealer.Seal([]byte(pin)), hash, entity.Timestamp(d.Now()))
+	return pin, err
+}
+
+func (d *Deps) readPIN(ctx context.Context, deviceID string) (OverridePIN, error) {
+	var sealed []byte
+	var o OverridePIN
+	if err := d.DB.QueryRowContext(ctx, `SELECT pin_encrypted, rotated_at FROM device_override_pin WHERE device_id = (SELECT coalesce(parent_id, id) FROM device WHERE id = ?)`, deviceID).Scan(&sealed, &o.RotatedAt); err != nil {
+		return o, err
+	}
+	b, err := d.Sealer.Open(sealed)
+	o.PIN = string(b)
+	return o, err
+}
+
+// ticketConfig is what a device needs to enrol: the QR code's text and the
+// settings built into a preconfigured app. The device checks every answer
+// against "ca"; "tls" or "anyCert" let it accept a TLS certificate that is
+// not publicly trusted.
+func (d *Deps) ticketConfig(server, token string) map[string]any {
+	c := map[string]any{"v": 2, "server": server, "token": token, "ca": d.CA.Info().Fingerprint}
+	if d.TLSFingerprint != "" {
+		c["tls"] = d.TLSFingerprint
+	}
+	if d.Cfg.Security.AllowUntrustedCerts {
+		c["anyCert"] = true
+	}
+	return c
+}
+
+// EnrollmentInput also learns the address the parent is using, for devices to
+// reach when publicUrl isn't configured.
+type EnrollmentInput struct {
+	Body   EnrollmentRequest
+	origin string
+}
+
+// Resolve implements huma.Resolver.
+func (in *EnrollmentInput) Resolve(ctx huma.Context) []error {
+	scheme := "http"
+	if ctx.TLS() != nil || ctx.Header("X-Forwarded-Proto") == "https" {
+		scheme = "https"
+	}
+	in.origin = scheme + "://" + ctx.Host()
+	return nil
+}
+
+func (d *Deps) deviceURL(in *EnrollmentInput) string {
+	if d.Cfg.PublicURL != "" {
+		return d.Cfg.PublicURL
+	}
+	return in.origin
+}
+
+func registerDevices(api huma.API, d *Deps) {
+	tags := []string{"Devices"}
+	huma.Register(api, huma.Operation{OperationID: "create-enrollment", Method: http.MethodPost, Path: Prefix + "/enrollments", Tags: tags, Summary: "Create a single-use enrolment ticket (30 minutes)", DefaultStatus: http.StatusCreated},
+		func(ctx context.Context, in *EnrollmentInput) (*struct{ Body EnrollmentTicket }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.enroll"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if d.Devices == nil || d.CA == nil {
+				return nil, huma.Error503ServiceUnavailable("enrolment unavailable")
+			}
+			e, err := d.Devices.CreateEnrollment(ctx, p.UserID, in.Body.OS, in.Body.Preset)
+			if err != nil {
+				return nil, crud.Err(err)
+			}
+			t := EnrollmentTicket{Enrollment: *e, ServerURL: d.deviceURL(in), CAFingerprint: d.CA.Info().Fingerprint}
+			qr, _ := json.Marshal(d.ticketConfig(d.deviceURL(in), e.Token))
+			t.QR = string(qr)
+			d.Audit(ctx, "device.enrollment_created", "enrollment/"+e.ID, map[string]string{"os": in.Body.OS})
+			return &struct{ Body EnrollmentTicket }{t}, nil
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "download-preconfigured-app", Method: http.MethodPost, Path: Prefix + "/enrollments/app", Tags: tags,
+		Summary: "Download the Android or Windows app with this server and a new single-use ticket built in", MaxBodyBytes: 1 << 16,
+		Responses: map[string]*huma.Response{"200": {Description: "The APK or program", Content: map[string]*huma.MediaType{"application/vnd.android.package-archive": {}, "application/vnd.microsoft.portable-executable": {}}}}},
+		func(ctx context.Context, in *EnrollmentInput) (*AppFile, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.enroll"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if !agents.Signed(in.Body.OS) {
+				return nil, unprocessable("only the Android and Windows apps can carry their settings")
+			}
+			if _, err := d.Agents.Default(ctx, in.Body.OS); err != nil {
+				return nil, huma.Error404NotFound("no app package has been uploaded for this system")
+			}
+			e, err := d.Devices.CreateEnrollment(ctx, p.UserID, in.Body.OS, in.Body.Preset)
+			if err != nil {
+				return nil, crud.Err(err)
+			}
+			cfg, _ := json.Marshal(d.ticketConfig(d.deviceURL(in), e.Token))
+			out, err := d.Agents.Preconfigured(ctx, in.Body.OS, cfg)
+			if errors.Is(err, agents.ErrNotFound) {
+				return nil, huma.Error404NotFound("the package file is missing")
+			}
+			if err != nil {
+				return nil, unprocessable("%s", err)
+			}
+			d.Audit(ctx, "device.enrollment_created", "enrollment/"+e.ID, map[string]string{"os": in.Body.OS, "how": "app"})
+			if in.Body.OS == "windows" {
+				return &AppFile{ContentType: "application/vnd.microsoft.portable-executable", Disposition: `attachment; filename="app-setup.exe"`, Body: out}, nil
+			}
+			return &AppFile{ContentType: "application/vnd.android.package-archive", Disposition: `attachment; filename="app-preconfigured.apk"`, Body: out}, nil
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "get-device-status", Method: http.MethodGet, Path: Prefix + "/devices/{id}/status", Tags: tags, Summary: "Everything the device reports: hardware, capabilities, connection, now, location"},
+		func(ctx context.Context, in *idPath) (*struct{ Body *devices.Device }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.view"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+				return nil, crud.Err(err)
+			}
+			if d.Devices == nil {
+				return nil, huma.Error503ServiceUnavailable("unavailable")
+			}
+			dev, err := d.Devices.Get(ctx, in.ID)
+			if errors.Is(err, devices.ErrNotFound) {
+				return nil, huma.Error404NotFound("not found")
+			}
+			if err != nil {
+				return nil, err
+			}
+			online := false
+			if d.Hub != nil {
+				online = d.Hub.Online(in.ID)
+			}
+			dev.SetConnection(online, d.Now())
+			return &struct{ Body *devices.Device }{dev}, nil
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "list-device-commands", Method: http.MethodGet, Path: Prefix + "/devices/{id}/commands", Tags: tags, Summary: "Recent commands for a device"},
+		func(ctx context.Context, in *idPath) (*struct{ Body []devices.Command }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.view"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+				return nil, crud.Err(err)
+			}
+			list, err := d.Devices.Commands(ctx, in.ID, false, 100)
+			for i := range list {
+				list[i] = devices.Redacted(list[i])
+			}
+			return &struct{ Body []devices.Command }{list}, err
+		})
+	huma.Register(api, huma.Operation{OperationID: "send-device-command", Method: http.MethodPost, Path: Prefix + "/devices/{id}/commands", Tags: tags, Summary: "Queue a command (delivered live, or the device is woken)", DefaultStatus: http.StatusCreated},
+		func(ctx context.Context, in *struct {
+			ID   string `path:"id"`
+			Body CommandRequest
+		}) (*struct{ Body *devices.Command }, error) {
+			p := auth.FromContext(ctx)
+			perm, ok := commandPermission[in.Body.Kind]
+			if !ok {
+				return nil, unprocessable("unknown command %q", in.Body.Kind)
+			}
+			if err := auth.Require(p, perm); err != nil {
+				return nil, crud.Err(err)
+			}
+			if adminOnlyCommands[in.Body.Kind] && !p.IsAdmin {
+				return nil, huma.Error403Forbidden("administrators only")
+			}
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+				return nil, crud.Err(err)
+			}
+			if strings.HasPrefix(in.Body.Kind, "file_") {
+				var f struct {
+					Path string `json:"path"`
+				}
+				_ = json.Unmarshal(in.Body.Payload, &f)
+				if _, err := cleanPath(f.Path); err != nil {
+					return nil, err
+				}
+			}
+			if in.Body.Kind == "start_logs" {
+				if err := d.debugBuild(ctx, in.ID); err != nil {
+					return nil, err
+				}
+			}
+			cmd, err := d.Devices.Enqueue(ctx, in.ID, in.Body.Kind, in.Body.Payload, p.UserID)
+			if errors.Is(err, devices.ErrNotFound) {
+				return nil, huma.Error404NotFound("not found")
+			}
+			if err != nil {
+				return nil, huma.Error422UnprocessableEntity(err.Error())
+			}
+			if d.Hub != nil {
+				d.Hub.Deliver(context.WithoutCancel(ctx), cmd)
+			}
+			if err := d.tellAccounts(ctx, in.ID, in.Body, p.UserID); err != nil {
+				return nil, err
+			}
+			details := map[string]string{"command": cmd.ID}
+			if strings.HasPrefix(in.Body.Kind, "file_") {
+				var f struct {
+					Path string `json:"path"`
+				}
+				_ = json.Unmarshal(in.Body.Payload, &f)
+				details["path"] = f.Path
+			}
+			d.Audit(ctx, "device.command."+in.Body.Kind, "device/"+in.ID, details)
+			r := devices.Redacted(*cmd)
+			return &struct{ Body *devices.Command }{&r}, nil
+		})
+
+	type wakeOut struct {
+		Body struct {
+			Result string `json:"result" enum:"online,sent,no_target,failed" doc:"online: connected already; no_target: the device has no push service and answers at its next check-in"`
+			Error  string `json:"error,omitempty"`
+		}
+	}
+	huma.Register(api, huma.Operation{OperationID: "wake-device", Method: http.MethodPost, Path: Prefix + "/devices/{id}/wake", Tags: tags, Summary: "Send a push so that a sleeping device checks in now"},
+		func(ctx context.Context, in *idPath) (*wakeOut, error) {
+			if _, err := d.device(ctx, "devices.command", in.ID); err != nil {
+				return nil, err
+			}
+			out := &wakeOut{}
+			out.Body.Result = "sent"
+			if d.Hub != nil && d.Hub.Online(in.ID) {
+				out.Body.Result = "online"
+				return out, nil
+			}
+			err := wake.ErrNoTarget
+			if d.Wake != nil {
+				err = d.Wake.WakeNow(ctx, in.ID)
+			}
+			switch {
+			case errors.Is(err, wake.ErrNoTarget):
+				out.Body.Result = "no_target"
+			case err != nil:
+				out.Body.Result, out.Body.Error = "failed", err.Error()
+			}
+			d.Audit(ctx, "device.wake", "device/"+in.ID, map[string]string{"result": out.Body.Result})
+			return out, nil
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "get-device-pin", Method: http.MethodGet, Path: Prefix + "/devices/{id}/pin", Tags: tags, Summary: "Show the override PIN"},
+		func(ctx context.Context, in *idPath) (*struct{ Body OverridePIN }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.pin"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+				return nil, crud.Err(err)
+			}
+			o, err := d.readPIN(ctx, in.ID)
+			if err != nil {
+				return nil, crud.Err(err)
+			}
+			d.Audit(ctx, "device.pin_viewed", "device/"+in.ID, nil)
+			return &struct{ Body OverridePIN }{o}, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "rotate-device-pin", Method: http.MethodPost, Path: Prefix + "/devices/{id}/pin/rotate", Tags: tags, Summary: "Set a new override PIN (the device gets it with its next bundle)"},
+		func(ctx context.Context, in *idPath) (*struct{ Body OverridePIN }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.pin"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+				return nil, crud.Err(err)
+			}
+			var of string
+			if err := d.DB.QueryRowContext(ctx, `SELECT coalesce(parent_id, id) FROM device WHERE id = ?`, in.ID).Scan(&of); err != nil {
+				return nil, crud.Err(err)
+			}
+			if _, err := d.RotatePIN(ctx, d.DB, of); err != nil {
+				return nil, crud.Err(err)
+			}
+			d.Audit(ctx, "device.pin_rotated", "device/"+in.ID, nil)
+			d.Changed(ctx, "device", in.ID)
+			o, err := d.readPIN(ctx, in.ID)
+			return &struct{ Body OverridePIN }{o}, crud.Err(err)
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "force-delete-device", Method: http.MethodDelete, Path: Prefix + "/devices/{id}", Tags: tags,
+		Summary: "Force delete: forget the device without offboarding it (type its override PIN to confirm). Its certificate stays valid so it can ask to reconnect."},
+		func(ctx context.Context, in *struct {
+			ID  string `path:"id"`
+			PIN string `query:"pin" required:"true" doc:"The device's override PIN"`
+		}) (*struct{ Body crud.DeleteResult }, error) {
+			p := auth.FromContext(ctx)
+			if err := auth.Require(p, "devices.remove"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := auth.Require(p, "devices.pin"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+				return nil, crud.Err(err)
+			}
+			o, err := d.readPIN(ctx, in.ID)
+			if err == nil && subtle.ConstantTimeCompare([]byte(o.PIN), []byte(in.PIN)) != 1 {
+				return nil, huma.Error422UnprocessableEntity("the PIN does not match")
+			}
+			uses, err := entity.Delete(ctx, d.DB, "device", in.ID)
+			if err != nil {
+				return nil, crud.Err(err)
+			}
+			if uses == nil {
+				uses = []entity.Use{}
+			}
+			d.Logs.Forget(in.ID)
+			d.Audit(ctx, "device.force_deleted", "device/"+in.ID, map[string]any{"removedFrom": uses})
+			d.Changed(ctx, "device", in.ID)
+			return &struct{ Body crud.DeleteResult }{crud.DeleteResult{RemovedFrom: uses}}, nil
+		})
+}

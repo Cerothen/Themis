@@ -30,8 +30,14 @@ const (
 	UnifiedPush = "unifiedpush"
 )
 
-// MinGap is the shortest time between two wake-ups of one tablet.
-const MinGap = 30 * time.Second
+// MinGap is the shortest time between two wake-ups of one tablet. RulesDelay collects changes
+// while a parent is still editing. TTL is how long the push service keeps a wake-up for a tablet
+// that is out of reach; a sleeping one may not check in by itself for nearly three hours.
+const (
+	MinGap     = 30 * time.Second
+	RulesDelay = time.Minute
+	TTL        = 3 * time.Hour
+)
 
 // Target is what a tablet registers.
 type Target struct {
@@ -70,13 +76,22 @@ type Service struct {
 	// Endpoint overrides the FCM send URL (tests).
 	Endpoint string
 
+	// Online, if set, reports tablets with a live connection; they need no wake-up.
+	Online func(deviceID string) bool
+
 	mu   sync.Mutex
+	next map[string]*planned
 	last map[string]time.Time
+}
+
+type planned struct {
+	at    time.Time
+	timer *time.Timer
 }
 
 // New returns a service. FCM credentials are read once here.
 func New(ctx context.Context, db *sql.DB, p *push.Service, cfg config.Wake) (*Service, error) {
-	s := &Service{DB: db, Push: p, unifiedPush: cfg.UnifiedPush && p != nil, last: map[string]time.Time{}}
+	s := &Service{DB: db, Push: p, unifiedPush: cfg.UnifiedPush && p != nil, last: map[string]time.Time{}, next: map[string]*planned{}}
 	if cfg.FCM.Enabled() {
 		b, err := os.ReadFile(cfg.FCM.CredentialsFile)
 		if err != nil {
@@ -138,25 +153,69 @@ func (s *Service) Forget(ctx context.Context, deviceID string) error {
 	return err
 }
 
-// Wake asks a tablet to check in now, in the background. Calls closer than MinGap are dropped.
-func (s *Service) Wake(deviceID string) {
+// Wake asks a tablet to check in now, in the background.
+func (s *Service) Wake(deviceID string) { s.plan(deviceID, 0) }
+
+// RulesChanged wakes every sleeping tablet once the changes pause for a moment.
+func (s *Service) RulesChanged(ctx context.Context) {
+	if s == nil {
+		return
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT device_id FROM device_wake`)
+	if err != nil {
+		slog.Warn("wake", "err", err)
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			s.plan(id, RulesDelay)
+		}
+	}
+}
+
+// plan sends a wake-up after delay, but not within MinGap of the last one. None is lost: one that
+// comes too soon is sent later, and several that wait become one.
+func (s *Service) plan(deviceID string, delay time.Duration) {
 	if s == nil {
 		return
 	}
 	s.mu.Lock()
-	if time.Since(s.last[deviceID]) < MinGap {
+	defer s.mu.Unlock()
+	at := time.Now().Add(delay)
+	if t := s.last[deviceID].Add(MinGap); at.Before(t) {
+		at = t
+	}
+	if p := s.next[deviceID]; p != nil {
+		if !at.Before(p.at) {
+			return
+		}
+		p.timer.Stop()
+	}
+	p := &planned{at: at}
+	p.timer = time.AfterFunc(time.Until(at), func() { s.send(deviceID, p) })
+	s.next[deviceID] = p
+}
+
+func (s *Service) send(deviceID string, p *planned) {
+	s.mu.Lock()
+	if s.next[deviceID] != p { // replaced by an earlier one
+		s.mu.Unlock()
+		return
+	}
+	delete(s.next, deviceID)
+	if s.Online != nil && s.Online(deviceID) {
 		s.mu.Unlock()
 		return
 	}
 	s.last[deviceID] = time.Now()
 	s.mu.Unlock()
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		if err := s.WakeNow(ctx, deviceID); err != nil {
-			slog.Warn("wake", "device", deviceID, "err", err)
-		}
-	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := s.WakeNow(ctx, deviceID); err != nil && !errors.Is(err, ErrNoTarget) {
+		slog.Warn("wake", "device", deviceID, "err", err)
+	}
 }
 
 // ErrNoTarget means the tablet has not registered a usable wake target.
@@ -175,7 +234,7 @@ func (s *Service) WakeNow(ctx context.Context, deviceID string) error {
 	var status int
 	switch {
 	case kind == UnifiedPush && s.unifiedPush:
-		status, err = s.Push.SendRaw(ctx, target, p256dh, auth, []byte(`{"wake":1}`), 300)
+		status, err = s.Push.SendRaw(ctx, nil, target, p256dh, auth, []byte(`{"wake":1}`), int(TTL.Seconds()))
 	case kind == FCM && s.fcm != nil:
 		status, err = s.sendFCM(ctx, target)
 	default:
@@ -200,7 +259,7 @@ func (s *Service) sendFCM(ctx context.Context, token string) (int, error) {
 	msg := map[string]any{"message": map[string]any{
 		"token":   token,
 		"data":    map[string]string{"wake": "1"},
-		"android": map[string]any{"priority": "HIGH", "ttl": "300s", "collapse_key": "wake"},
+		"android": map[string]any{"priority": "HIGH", "ttl": fmt.Sprintf("%ds", int(TTL.Seconds())), "collapse_key": "wake"},
 	}}
 	b, _ := json.Marshal(msg)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.Endpoint, bytes.NewReader(b))

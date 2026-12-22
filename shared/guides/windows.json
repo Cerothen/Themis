@@ -1,0 +1,12 @@
+{
+  "$comment": "Setting up a Windows computer. Shown under Add device in the web UI, which translates each text by its English wording (web/src/locales/registry). {{server}}, {{code}} and {{ca}} are filled in.",
+  "steps": [
+    { "id": "account", "text": "The child needs a Windows account of their own, of the type Standard user. An administrator can remove any program, this one too." },
+    { "id": "download", "text": "Download the installer below, on that computer or on another one and carry it over. It knows this server and works once, for 30 minutes." },
+    { "id": "smartscreen", "text": "Open it. Windows may say that it protected your PC, because it doesn't know this family's server: choose More info, then Run anyway." },
+    { "id": "admin", "text": "Allow the changes with an administrator's password. The app then starts by itself in every account." },
+    { "id": "link", "text": "The computer appears under Devices. Open it there and choose which child uses which account." }
+  ],
+  "smartAppControl": "If Windows blocks the installer without a way to run it, Smart App Control is on. It only allows programs from known companies. It is turned off under Windows Security, App & browser control.",
+  "command": "app-setup.exe install -server {{server}} -code {{code}} -ca {{ca}} -quiet"
+}

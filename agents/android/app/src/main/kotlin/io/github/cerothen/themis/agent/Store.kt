@@ -1,216 +1,201 @@
 package io.github.cerothen.themis.agent
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.core.content.edit
+import io.github.cerothen.themis.domain.AppUsageDay
+import io.github.cerothen.themis.domain.DeviceEvent
+import io.github.cerothen.themis.domain.DnsDay
 import io.github.cerothen.themis.domain.LedgerEntry
+import io.github.cerothen.themis.domain.LocalTempWindow
 import io.github.cerothen.themis.domain.RulesBundle
-import io.github.cerothen.themis.domain.withLocalTempWindows
+import io.github.cerothen.themis.domain.Segment
+import io.github.cerothen.themis.domain.SharedState
+import io.github.cerothen.themis.domain.SilentClock
+import io.github.cerothen.themis.domain.games.CustomSession
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 import java.io.File
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
 
-/** Everything the agent keeps between runs. Small values in preferences, lists in files. */
+/** The window a child was last in, so its unused banked time can be returned when it ends. */
+@Serializable
+data class LastWindow(val childId: String, val ref: String, val segment: Segment)
+
+/** The store page is open for one app until [until] (epoch ms) after a parent approved it. */
+@Serializable
+data class InstallWindow(val childId: String, val packageName: String, val until: Long)
+
+/** Everything the agent keeps between runs: small values in preferences, the rest in files. */
 class Store(private val context: Context) {
     private val prefs = context.getSharedPreferences("agent", Context.MODE_PRIVATE)
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val files = mutableListOf<JsonFile<*>>()
 
-    var serverUrl: String?
-        get() = prefs.getString("serverUrl", null)
-        set(v) = prefs.edit { putString("serverUrl", v) }
+    private fun text() = Pref(SharedPreferences::getString, SharedPreferences.Editor::putString, null)
+    private fun long(default: Long = 0) = Pref(SharedPreferences::getLong, SharedPreferences.Editor::putLong, default)
+    private fun int(default: Int = 0) = Pref(SharedPreferences::getInt, SharedPreferences.Editor::putInt, default)
+    private fun flag() = Pref(SharedPreferences::getBoolean, SharedPreferences.Editor::putBoolean, false)
+
+    private inner class Pref<T>(val read: SharedPreferences.(String, T) -> T, val write: SharedPreferences.Editor.(String, T) -> SharedPreferences.Editor, val default: T) : ReadWriteProperty<Store, T> {
+        override fun getValue(thisRef: Store, property: KProperty<*>): T = prefs.read(property.name, default)
+        override fun setValue(thisRef: Store, property: KProperty<*>, value: T) = prefs.edit { write(property.name, value) }
+    }
+
+    /** A value kept in memory and written to one JSON file, whole and atomically. */
+    private inner class JsonFile<T>(name: String, private val ser: KSerializer<T>, private val empty: T) : ReadWriteProperty<Store, T> {
+        private val file = File(context.filesDir, name)
+        private var cached: T? = null
+        init { files += this }
+
+        @Synchronized
+        override fun getValue(thisRef: Store, property: KProperty<*>): T =
+            cached ?: (runCatching { RulesBundle.json.decodeFromString(ser, file.readText()) }.getOrNull() ?: empty).also { cached = it }
+
+        @Synchronized
+        override fun setValue(thisRef: Store, property: KProperty<*>, value: T) {
+            cached = value
+            val tmp = File(file.path + ".tmp")
+            tmp.writeText(RulesBundle.json.encodeToString(ser, value))
+            tmp.renameTo(file)
+        }
+
+        @Synchronized
+        fun clear() { file.delete(); cached = null }
+    }
+
+    private fun <T> list(name: String, ser: KSerializer<T>) = JsonFile(name, ListSerializer(ser), emptyList())
+
+    // --- Server link ----------------------------------------------------------------------
+
+    var serverUrl: String? by text()
+    var deviceId: String? by text()
+    /** SHA-256 of the certificate authority every answer must lead back to. */
+    var caFingerprint: String? by text()
+    /** SHA-256 of the server's own TLS authority, or null when its certificate is public. */
+    var tlsFingerprint: String? by text()
+    /** Accept any TLS certificate, chosen at enrolment or by the server's settings. */
+    var anyCertificate: Boolean by flag()
+    /** This device's certificate, base64 DER. */
+    var certificate: String? by text()
+    /** The server's identity chain, base64 DER, comma separated. */
+    var serverChain: String? by text()
+    /** Why the server doesn't accept the device now: "", "reconnect_pending" or "cert_rejected". */
+    var linkProblem: String? by text()
+    /** The last version handshake: "", "update_agent" or "update_server". */
+    var handshake: String? by text()
+    /** When the child was last told that the server can't be verified. */
+    var untrustedToldAt: Long by long()
+    /** An unverifiable server was met and parents haven't been told yet. */
+    var untrustedUnreported: Boolean by flag()
+    var clock: SilentClock by JsonFile("silent_clock.json", SilentClock.serializer(), SilentClock())
+    /** In another user account of a device: the id of that device. */
+    var accountOf: String? by text()
+    /** What the Device Owner handed this account to enrol with, until that worked (JSON). */
+    var pendingAccount: String? by text()
+    /** User accounts this app made on the device: Android's serial number to the name. */
+    var accounts: Map<String, String> by JsonFile("accounts.json", MapSerializer(String.serializer(), String.serializer()), emptyMap())
+    /** Another user account is on the screen (Android 11 and older, where it can't be asked). */
+    var behind: Boolean by flag()
+    val enrolled: Boolean get() = deviceId != null && serverUrl != null
+
     /** Device Owner screen lock reset token (base64), registered by [LockPassword]. */
-    var lockResetToken: String?
-        get() = prefs.getString("lockResetToken", null)
-        set(v) = prefs.edit { putString("lockResetToken", v) }
+    var lockResetToken: String? by text()
     /** What wake method was last registered with the server ("fcm:<project>", "unifiedpush:<distributor>"), or null. */
-    var wakeRegistered: String?
-        get() = prefs.getString("wakeRegistered", null)
-        set(v) = prefs.edit { putString("wakeRegistered", v) }
+    var wakeRegistered: String? by text()
     /** The Firebase app values from the server (JSON), so FCM can start before the first check-in. */
-    var wakeFcm: String?
-        get() = prefs.getString("wakeFcm", null)
-        set(v) = prefs.edit { putString("wakeFcm", v) }
-    var caFingerprint: String?
-        get() = prefs.getString("ca", null)
-        set(v) = prefs.edit { putString("ca", v) }
-    var deviceId: String?
-        get() = prefs.getString("deviceId", null)
-        set(v) = prefs.edit { putString("deviceId", v) }
-    var childId: String?
-        get() = prefs.getString("childId", null)
-        set(v) = prefs.edit { putString("childId", v) }
-    /** The child who picked themselves on a shared tablet (login mode `ask`); cleared at screen off. */
-    var sessionChildId: String?
-        get() = prefs.getString("sessionChildId", null)
-        set(v) = prefs.edit { putString("sessionChildId", v) }
-    var checkinScreenOnSec: Int
-        get() = prefs.getInt("checkinOn", 5 * 60)
-        set(v) = prefs.edit { putInt("checkinOn", v) }
-    var checkinScreenOffSec: Int
-        get() = prefs.getInt("checkinOff", 20 * 60)
-        set(v) = prefs.edit { putInt("checkinOff", v) }
-    /** Wall-clock millis until which restrictions are paused by the override PIN or a command. */
-    var pausedUntil: Long
-        get() = prefs.getLong("pausedUntil", 0)
-        set(v) = prefs.edit { putLong("pausedUntil", v) }
-    var pinFailures: Int
-        get() = prefs.getInt("pinFailures", 0)
-        set(v) = prefs.edit { putInt("pinFailures", v) }
-    /** Hash of the installed-app list last sent to the server. */
-    var appsHash: Int
-        get() = prefs.getInt("appsHash", 0)
-        set(v) = prefs.edit { putInt("appsHash", v) }
-    /** Highest ledger device_seq the server has accepted. */
-    var uploadedSeq: Long
-        get() = prefs.getLong("uploadedSeq", 0)
-        set(v) = prefs.edit { putLong("uploadedSeq", v) }
+    var wakeFcm: String? by text()
     /** Highest app versionCode already downloaded and offered for install. */
-    var offeredVersion: Long
-        get() = prefs.getLong("offeredVersion", 0)
-        set(v) = prefs.edit { putLong("offeredVersion", v) }
-    /** When the child skipped earning questions, for the skip budget. */
-    var skips: List<java.time.Instant>
-        get() = prefs.getString("skips", "").orEmpty().split(',').filter { it.isNotBlank() }.mapNotNull { runCatching { java.time.Instant.parse(it) }.getOrNull() }
-        set(v) = prefs.edit { putString("skips", v.joinToString(",")) }
-    /** "requestId|epochMillis" of the child's pending "Ask for more time", if any. */
-    var pendingTimeRequest: String?
-        get() = prefs.getString("pendingTimeRequest", null)
-        set(v) = prefs.edit { putString("pendingTimeRequest", v) }
-    /** The window the child was last in ("child|ref"), so the tablet can bank it when it ends. */
-    var lastOccurrence: String?
-        get() = prefs.getString("lastOcc", null)
-        set(v) = prefs.edit { putString("lastOcc", v) }
-    /** Banked time the child chose to use in a window: "child|ref|seconds". */
-    var bankChoice: String?
-        get() = prefs.getString("bankChoice", null)
-        set(v) = prefs.edit { putString("bankChoice", v) }
-    /** The window ("child|ref") the bank question was last shown for, so it is asked once. */
-    var bankAsked: String?
-        get() = prefs.getString("bankAsked", null)
-        set(v) = prefs.edit { putString("bankAsked", v) }
-    /** The newest call-log id uploaded. */
-    var uploadedCallId: Long
-        get() = prefs.getLong("uploadedCallId", -1)
-        set(v) = prefs.edit { putLong("uploadedCallId", v) }
-    /** When this device last placed an emergency call (call rules stay off 2 hours). */
-    var lastEmergencyCallAt: Long
-        get() = prefs.getLong("lastSos", 0)
-        set(v) = prefs.edit { putLong("lastSos", v) }
-    var nextSeq: Long
-        get() = prefs.getLong("seq", 1)
-        set(v) = prefs.edit { putLong("seq", v) }
-    /** Packages a guardian suspended by command, on top of the schedule. */
+    var offeredVersion: Long by long()
+
+    // --- Who and what now -----------------------------------------------------------------
+
+    /** The child who signed in; forgotten at screen off, so that the device's own child is back. */
+    var sessionChildId: String? by text()
+    /** Wall-clock millis until which restrictions are paused by the override PIN or a command. */
+    var pausedUntil: Long by long()
+    var pinFailures: Int by int()
+    /** Apps a parent suspended by command, on top of the rules. */
     var manualSuspended: Set<String>
         get() = prefs.getStringSet("manualSuspended", emptySet())!!
         set(v) = prefs.edit { putStringSet("manualSuspended", v) }
+    var installWindow: InstallWindow? by JsonFile("install_window.json", InstallWindow.serializer().nullable, null)
+    /** Wi-Fi networks this app added: SSID to a hash of its settings. */
+    var wifiAdded: Map<String, Int> by JsonFile("wifi_added.json", MapSerializer(String.serializer(), Int.serializer()), emptyMap())
+    /** Which places the device is inside. */
+    var insidePlaces: Map<String, Boolean> by JsonFile("places.json", MapSerializer(String.serializer(), kotlinx.serialization.serializer<Boolean>()), emptyMap())
+    /** Sign-in hash to the picture it was made from, found once because it is slow. */
+    var symbols: Map<String, String> by JsonFile("symbols.json", MapSerializer(String.serializer(), String.serializer()), emptyMap())
 
-    val enrolled: Boolean get() = deviceId != null && serverUrl != null
+    // --- Rules and time -------------------------------------------------------------------
 
-    private val rulesFile get() = File(context.filesDir, "rules.json")
-    private val usageFile get() = File(context.filesDir, "usage.json")
-    private val usageSer = ListSerializer(io.github.cerothen.themis.domain.AppUsageDay.serializer())
+    var rules: RulesBundle? by JsonFile("rules.json", RulesBundle.serializer().nullable, null)
+    /** Every child's time from their other devices, as last fetched. */
+    var shared: SharedState by JsonFile("shared.json", SharedState.serializer(), SharedState())
+    /** Temporary windows started here, until the bundle carries them. */
+    var localTemp: List<LocalTempWindow> by list("temp_windows.json", LocalTempWindow.serializer())
+    var ledger: List<LedgerEntry> by list("ledger.json", LedgerEntry.serializer())
+    /** Highest ledger seq the server has accepted. */
+    var uploadedSeq: Long by long()
+    var nextSeq: Long by long(1)
+    var lastWindow: LastWindow? by JsonFile("last_window.json", LastWindow.serializer().nullable, null)
+    /** Banked time the child chose to use in a window: "child|ref|seconds". */
+    var bankChoice: String? by text()
+    /** The window ("child|ref") the bank question was last shown for, so it is asked once. */
+    var bankAsked: String? by text()
+    /** The window ("child|ref") whose overuse was last reported. */
+    var overuseTold: String? by text()
+    /** When the child skipped earning questions ("child|time"), for the skip budget. */
+    var skips: List<String> by list("skips.json", String.serializer())
+
+    // --- Waiting to upload ----------------------------------------------------------------
 
     /** Foreground time per app, child and day for the last few days (absolute totals). */
-    var usage: List<io.github.cerothen.themis.domain.AppUsageDay>
-        get() = runCatching { json.decodeFromString(usageSer, usageFile.readText()) }.getOrDefault(emptyList())
-        set(v) = usageFile.writeText(json.encodeToString(usageSer, v))
-
-    private val dnsFile get() = File(context.filesDir, "dns.json")
-    private val dnsSer = ListSerializer(io.github.cerothen.themis.domain.DnsDay.serializer())
-
-    /** DNS filter lookups per domain, child and day for the last few days (absolute totals). */
-    var dns: List<io.github.cerothen.themis.domain.DnsDay>
-        get() = runCatching { json.decodeFromString(dnsSer, dnsFile.readText()) }.getOrDefault(emptyList())
-        set(v) = dnsFile.writeText(json.encodeToString(dnsSer, v))
-
-    private val attemptsFile get() = File(context.filesDir, "attempts.json")
-    private val attemptsSer = ListSerializer(io.github.cerothen.themis.domain.questions.Attempt.serializer())
-
-    /** Earning attempts not yet accepted by the server. */
-    var attempts: List<io.github.cerothen.themis.domain.questions.Attempt>
-        get() = runCatching { json.decodeFromString(attemptsSer, attemptsFile.readText()) }.getOrDefault(emptyList())
-        set(v) = attemptsFile.writeText(json.encodeToString(attemptsSer, v))
-
-    private val customSessionsFile get() = File(context.filesDir, "custom_sessions.json")
-    private val customSessionsSer = ListSerializer(io.github.cerothen.themis.domain.games.CustomSession.serializer())
-
-    /** Custom game sessions not yet accepted by the server. */
-    var customSessions: List<io.github.cerothen.themis.domain.games.CustomSession>
-        @Synchronized get() = runCatching { json.decodeFromString(customSessionsSer, customSessionsFile.readText()) }.getOrDefault(emptyList())
-        @Synchronized set(v) = customSessionsFile.writeText(json.encodeToString(customSessionsSer, v))
+    var usage: List<AppUsageDay> by list("usage.json", AppUsageDay.serializer())
+    /** DNS lookups per domain, child and day for the last few days (absolute totals). */
+    var dns: List<DnsDay> by list("dns.json", DnsDay.serializer())
+    /** Everything else that happened, oldest first. */
+    var events: List<DeviceEvent> by list("events.json", DeviceEvent.serializer())
+    var customSessions: List<CustomSession> by list("custom_sessions.json", CustomSession.serializer())
+    /** The newest call-log id uploaded; -1 before the first look. */
+    var uploadedCallId: Long by long(-1)
+    /** When this device last placed an emergency call (call rules stay off 2 hours). */
+    var lastEmergencyCallAt: Long by long()
+    /** Hash of the installed-app list last sent to the server. */
+    var appsHash: Int by int()
 
     @Synchronized
-    fun addCustomSession(s: io.github.cerothen.themis.domain.games.CustomSession) { customSessions = (customSessions + s).takeLast(2000) }
+    fun takeSeq(): Long = nextSeq.also { nextSeq = it + 1 }
+
+    @Synchronized
+    fun addEvent(e: DeviceEvent) { events = (events + e).takeLast(5000) }
+
+    @Synchronized
+    fun dropEvents(sent: List<DeviceEvent>) { val gone = sent.toSet(); events = events.filterNot { it in gone } }
+
+    @Synchronized
+    fun addCustomSession(s: CustomSession) { customSessions = (customSessions + s).takeLast(2000) }
 
     @Synchronized
     fun dropCustomSessions(ids: Set<String>) { customSessions = customSessions.filterNot { it.id in ids } }
 
-    private val sharedFile get() = File(context.filesDir, "shared_time.json")
-
-    /** Each child's time from their other devices, as last fetched. */
-    var shared: io.github.cerothen.themis.domain.SharedTime?
-        get() = runCatching { io.github.cerothen.themis.domain.SharedTime.fromJson(sharedFile.readText()) }.getOrNull()
-        set(v) { if (v == null) sharedFile.delete() else sharedFile.writeText(v.toJson()) }
-
-    private val overuseFile get() = File(context.filesDir, "overuse.json")
-    private val overuseSer = ListSerializer(io.github.cerothen.themis.domain.Overuse.serializer())
-
-    /** Limits gone past (devices offline), largest amount per window; sent with uploads. */
-    var overuse: List<io.github.cerothen.themis.domain.Overuse>
-        @Synchronized get() = runCatching { json.decodeFromString(overuseSer, overuseFile.readText()) }.getOrDefault(emptyList())
-        @Synchronized set(v) = overuseFile.writeText(json.encodeToString(overuseSer, v))
-
-    /** Ledger seq the server held when [shared] was fetched. */
-    val sharedSeq: Long get() = shared?.ledgerSeq ?: 0
-
-    private val localTempFile get() = File(context.filesDir, "temp_windows.json")
-    private val localTempSer = ListSerializer(io.github.cerothen.themis.domain.LocalTempWindow.serializer())
-
-    /** Temporary windows started from the admin menu; kept a day after they end. */
-    var localTemp: List<io.github.cerothen.themis.domain.LocalTempWindow>
-        @Synchronized get() = runCatching { json.decodeFromString(localTempSer, localTempFile.readText()) }.getOrDefault(emptyList())
-        @Synchronized set(v) = localTempFile.writeText(json.encodeToString(localTempSer, v))
-
     @Synchronized
-    fun addLocalTemp(w: io.github.cerothen.themis.domain.LocalTempWindow) {
-        val cutoff = System.currentTimeMillis() - 86_400_000L
-        localTemp = localTemp.filter { it.window.endsAt > cutoff } + w
+    fun addLocalTemp(w: LocalTempWindow) {
+        val now = java.time.Instant.now()
+        localTemp = localTemp.filter { Segment.parseInstant(it.endsAt) > now } + w
     }
 
     @Synchronized
-    fun markTempUploaded(ids: Set<String>) {
-        localTemp = localTemp.map { if (it.window.id in ids) it.copy(uploaded = true) else it }
-    }
-
-    private val webFile get() = File(context.filesDir, "web.json")
-    private val webSer = ListSerializer(io.github.cerothen.themis.domain.WebVisit.serializer())
-
-    /** Browser visits not yet accepted by the server. */
-    var web: List<io.github.cerothen.themis.domain.WebVisit>
-        get() = runCatching { json.decodeFromString(webSer, webFile.readText()) }.getOrDefault(emptyList())
-        set(v) = webFile.writeText(json.encodeToString(webSer, v))
-
-    private val ledgerFile get() = File(context.filesDir, "ledger.json")
-    private val ledgerSer = ListSerializer(LedgerEntry.serializer())
-
-    /** The rules bundle, with temporary windows started here that the server doesn't list yet. */
-    var rules: RulesBundle?
-        get() = runCatching { RulesBundle.fromJson(rulesFile.readText()) }.getOrNull()?.withLocalTempWindows(localTemp)
-        set(v) { if (v == null) rulesFile.delete() else rulesFile.writeText(v.toJson()) }
-
-    /** Ledger entries kept for 30 days (retention); the server holds the full history. */
-    var ledger: List<LedgerEntry>
-        get() = runCatching { json.decodeFromString(ledgerSer, ledgerFile.readText()) }.getOrDefault(emptyList())
-        set(v) = ledgerFile.writeText(json.encodeToString(ledgerSer, v))
+    fun markTempUploaded(ids: Set<String>) { localTemp = localTemp.map { if (it.id in ids) it.copy(uploaded = true) else it } }
 
     fun clear() {
         prefs.edit { clear() }
-        rulesFile.delete()
-        ledgerFile.delete()
-        sharedFile.delete()
-        overuseFile.delete()
-        attemptsFile.delete()
-        usageFile.delete()
-        dnsFile.delete()
-        webFile.delete()
+        files.forEach { it.clear() }
+        File(context.filesDir, "lists").deleteRecursively()
+        File(context.filesDir, "avatars").deleteRecursively()
     }
 }

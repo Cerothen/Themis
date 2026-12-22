@@ -6,13 +6,25 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- Shared storage for the parents' file browser; granted over ADB or in Admin info. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"
+        tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Check-ins on time while the device sleeps. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Camera: QR codes and games a parent allowed it for. Microphone: only such games. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
@@ -34,10 +46,12 @@
         tools:ignore="QueryAllPackagesPermission" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:name=".AgentApp"
         android:allowBackup="false"
+        android:requestLegacyExternalStorage="true"
         android:icon="@drawable/ic_shield"
         android:label="@string/app_name"
         android:supportsRtl="true"
@@ -50,6 +64,20 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- "Ask for this app": the child shares a store page with this app. -->
+        <activity
+            android:name=".ShareActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/ask_app"
+            android:taskAffinity=".share">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 
@@ -85,20 +113,6 @@
             android:launchMode="singleTask"
             android:taskAffinity=".blocked" />
 
-        <activity
-            android:name=".TodayActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity=".today" />
-
-        <activity
-            android:name=".ChoresActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity=".chores" />
-
         <service
             android:name=".CallScreen"
             android:exported="true"
@@ -117,17 +131,6 @@
                 <action android:name="android.telecom.CallRedirectionService" />
             </intent-filter>
         </service>
-        <activity
-            android:name=".BankActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTask" />
-        <activity
-            android:name=".AskTimeActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity=".asktime" />
 
         <activity
             android:name=".DebugLogActivity"
@@ -135,14 +138,6 @@
         <activity
             android:name=".GameLabActivity"
             android:exported="false" />
-        <!-- Arcade custom games: played during screen time, never earning it. -->
-        <activity
-            android:name=".ArcadeActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|fontScale|uiMode"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity=".arcade" />
 
         <activity
             android:name=".EarningActivity"
@@ -209,8 +204,15 @@
                 android:resource="@xml/accessibility" />
         </service>
 
+        <!-- Enrols the app in a user account it was put into. -->
+        <service
+            android:name=".JoinJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".AdminReceiver"
+            android:directBootAware="true"
             android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data
@@ -237,7 +239,7 @@
             android:exported="false" />
 
         <receiver
-            android:name=".InstallResultReceiver"
+            android:name=".RemoveResultReceiver"
             android:exported="false" />
 
         <receiver

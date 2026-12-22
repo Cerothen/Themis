@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -119,6 +120,8 @@ class GamePaneState {
     var loading by mutableStateOf(true)
     /** A fatal error the game or the WebView reported; the child can retry or skip. */
     var failed by mutableStateOf<String?>(null)
+    /** Why this round can be skipped for free: the game broke down, or never got going. */
+    var trouble by mutableStateOf<String?>(null)
     var paused by mutableStateOf(false)
     var muted by mutableStateOf(false)
 }
@@ -130,9 +133,11 @@ class GamePaneState {
 @Composable
 fun CustomGamePane(
     pkg: CustomPackage,
+    childId: String,
     config: String,
     bridge: GameBridge,
     controller: GameController,
+    features: GameFeatures,
     state: GamePaneState,
     onRetry: () -> Unit,
     onSkip: () -> Unit,
@@ -143,21 +148,21 @@ fun CustomGamePane(
             if (pkg.showPause) TextButton(onClick = {
                 state.paused = !state.paused
                 if (state.paused) controller.pause() else controller.resume()
-            }) { Text(if (state.paused) "Resume" else "Pause") }
-            if (pkg.showMute) TextButton(onClick = { state.muted = !state.muted; controller.muted = state.muted }) { Text(if (state.muted) "Sound on" else "Mute") }
+            }) { Text(if (state.paused) stringResource(R.string.resume) else stringResource(R.string.pause)) }
+            if (pkg.showMute) TextButton(onClick = { state.muted = !state.muted; controller.muted = state.muted }) { Text(if (state.muted) stringResource(R.string.sound_on) else stringResource(R.string.mute)) }
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             val err = state.failed
             if (err == null) {
-                CustomGameView(pkg, config, bridge, controller, Modifier.fillMaxSize())
+                CustomGameView(pkg, childId, config, bridge, controller, features, Modifier.fillMaxSize())
                 if (state.loading) CircularProgressIndicator()
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("This game ran into a problem.", fontSize = 20.sp, textAlign = TextAlign.Center)
+                    Text(stringResource(R.string.game_problem), fontSize = 20.sp, textAlign = TextAlign.Center)
                     Text(err, fontSize = 13.sp, color = Color(0xFFB0BEC5), textAlign = TextAlign.Center)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = onRetry) { Text("Try again") }
-                        OutlinedButton(onClick = onSkip) { Text("Skip it") }
+                        Button(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
+                        OutlinedButton(onClick = onSkip) { Text(stringResource(R.string.skip)) }
                     }
                 }
             }

@@ -9,11 +9,10 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
-import android.util.Log
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
-import io.github.cerothen.themis.domain.NetworkSettings
+import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.WireGuardText
 
 /**
@@ -33,16 +32,24 @@ object NetworkControl {
     private var tunnelText: String? = null
     private val tunnel = object : Tunnel {
         override fun getName() = "managed"
-        override fun onStateChange(newState: Tunnel.State) { Log.i(TAG, "tunnel $newState") }
+        override fun onStateChange(newState: Tunnel.State) { DebugLog.i(TAG, "tunnel $newState") }
     }
 
     enum class Mode { NONE, DNS, WIREGUARD }
 
-    fun mode(n: NetworkSettings?): Mode = when {
-        n == null -> Mode.NONE
-        !n.wireguard.isNullOrBlank() -> Mode.WIREGUARD
-        n.dnsFilter -> Mode.DNS
+    /** The VPN the rules ask for. WireGuard needs a tunnel set on the device. */
+    fun mode(rules: ChildRules?, wireguard: String): Mode = when (rules?.text("web.network_mode")) {
+        "dns_filter" -> Mode.DNS
+        "wireguard" -> if (wireguard.isBlank()) Mode.NONE else Mode.WIREGUARD
         else -> Mode.NONE
+    }
+
+    /** The VPN in force for whoever uses the device now. */
+    fun modeNow(ctx: Context): Mode {
+        val app = AgentApp.from(ctx)
+        val rules = app.store.rules ?: return Mode.NONE
+        if (Lockout.state(app.store) == Lockout.State.RELEASED) return Mode.NONE
+        return mode(app.enforcer.rulesNow(), rules.device.wireguard)
     }
 
     /** Whether Android still needs the person to allow a VPN (no Device Owner always-on). */
@@ -51,27 +58,33 @@ object NetworkControl {
     /** Whether the tunnel is up now. */
     val wireguardUp: Boolean get() = tunnelText != null
 
-    /** Settings from the cached rules, applied again (after the system starts a VPN service on its own). */
-    fun reapply(ctx: Context) {
-        AgentApp.from(ctx).store.rules?.network?.let { apply(ctx, it) }
-    }
-
     /**
-     * Applies [n]. As Device Owner: always-on (optional lockdown) while a VPN is wanted, and for
-     * the DNS filter Private DNS forced to automatic and Chrome's secure DNS off. Blocking (the
-     * tunnel) is fine to call from a background thread only.
+     * Applies the cached rules for whoever uses the device now. As Device Owner: always-on
+     * (optional lockdown) while a VPN is wanted, and for the DNS filter Private DNS forced to
+     * automatic and Chrome's secure DNS off. Call it from a background thread only.
      */
     @Synchronized
-    fun apply(ctx: Context, n: NetworkSettings) {
+    fun reapply(ctx: Context) {
+        val app = AgentApp.from(ctx)
+        val rules = app.store.rules ?: return
+        apply(ctx, modeNow(ctx), app.enforcer.rulesNow()?.flag("web.lockdown") == true, rules.device.wireguard)
+    }
+
+    /** Ends any VPN of this app. */
+    @Synchronized
+    fun stop(ctx: Context) = apply(ctx, Mode.NONE, false, "")
+
+    private fun apply(ctx: Context, mode: Mode, lockdown: Boolean, wireguard: String) {
+        val consent = needsConsent(ctx)
+        DebugLog.i(TAG, "VPN wanted: $mode, lockdown: $lockdown, needs a tap to allow: $consent")
         GoBackend.setAlwaysOnCallback { Thread { reapply(ctx.applicationContext) }.start() }
-        val mode = mode(n)
-        devicePolicy(ctx, mode, n.lockdown)
+        devicePolicy(ctx, mode, lockdown)
         if (mode != Mode.WIREGUARD) tunnelDown(ctx)
         if (mode != Mode.DNS) DnsFilterService.stop(ctx)
         if (needsConsent(ctx)) return
         when (mode) {
             Mode.DNS -> DnsFilterService.start(ctx)
-            Mode.WIREGUARD -> tunnelUp(ctx, n.wireguard!!)
+            Mode.WIREGUARD -> tunnelUp(ctx, wireguard)
             Mode.NONE -> {}
         }
     }
@@ -85,7 +98,7 @@ object NetworkControl {
             b.setState(tunnel, Tunnel.State.UP, cfg)
             tunnelText = text
         } catch (e: Exception) {
-            Log.w(TAG, "WireGuard tunnel failed", e)
+            DebugLog.w(TAG, "WireGuard tunnel failed", e)
             tunnelText = null
         }
     }
@@ -93,20 +106,20 @@ object NetworkControl {
     private fun tunnelDown(ctx: Context) {
         if (tunnelText == null) return
         runCatching { (backend ?: GoBackend(ctx.applicationContext)).setState(tunnel, Tunnel.State.DOWN, null) }
-            .onFailure { Log.w(TAG, "stopping the tunnel", it) }
+            .onFailure { DebugLog.w(TAG, "stopping the tunnel", it) }
         tunnelText = null
     }
 
     private fun devicePolicy(ctx: Context, mode: Mode, lockdown: Boolean) {
         val dpm = ctx.getSystemService(DevicePolicyManager::class.java)
-        if (!dpm.isDeviceOwnerApp(ctx.packageName)) return
+        if (!AgentApp.from(ctx).enforcer.ownsUser) return
         val admin = ComponentName(ctx, AdminReceiver::class.java)
         runCatching {
             val mine = dpm.getAlwaysOnVpnPackage(admin) == ctx.packageName
             if (mode != Mode.NONE) dpm.setAlwaysOnVpnPackage(admin, ctx.packageName, lockdown)
             else if (mine) dpm.setAlwaysOnVpnPackage(admin, null, false)
             val dns = mode == Mode.DNS
-            if (Build.VERSION.SDK_INT >= 29) {
+            if (Build.VERSION.SDK_INT >= 29 && dpm.isDeviceOwnerApp(ctx.packageName)) {
                 if (dns) {
                     dpm.setGlobalPrivateDnsModeOpportunistic(admin)
                     dpm.addUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
@@ -114,10 +127,11 @@ object NetworkControl {
                     dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
                 }
             }
+            DebugLog.d(TAG) { "always-on VPN: ${dpm.getAlwaysOnVpnPackage(admin)}" }
             for (browser in CHROMIUM) {
                 dpm.setApplicationRestrictions(admin, browser, if (dns) Bundle().apply { putString("DnsOverHttpsMode", "off") } else Bundle())
             }
-        }.onFailure { Log.w(TAG, "network policy", it) }
+        }.onFailure { DebugLog.w(TAG, "network policy", it) }
     }
 
     /** For Android's VPN consent screen. */

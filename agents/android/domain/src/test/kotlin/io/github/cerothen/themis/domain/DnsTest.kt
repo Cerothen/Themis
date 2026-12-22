@@ -26,19 +26,44 @@ class DnsTest {
     }
 
     @Test
-    fun filterMatchesSubdomainsAndAllowWins() {
-        val f = DomainFilter(setOf("example.com", "ads.net"), setOf("good.example.com"))
+    fun firstGroupThatListsANameDecides() {
+        val rules = ChildRules(
+            domains = listOf(
+                Rule(Rule.ALLOW, entries = listOf("good.example.com")),
+                Rule(Rule.DENY, entries = listOf("example.com", "*.ads.net"), lists = listOf("h1")),
+                Rule(Rule.ALLOW, entries = listOf("ads.net")),
+            ),
+        )
+        val f = DomainFilter.of(rules) { if (it == "h1") listOf("casino.example") else emptyList() }
         assertTrue(f.blocks("example.com"))
         assertTrue(f.blocks("WWW.Example.com."))
         assertTrue(f.blocks("x.ads.net"))
-        assertFalse(f.blocks("good.example.com"))
+        assertTrue(f.blocks("play.casino.example"))
         assertFalse(f.blocks("a.good.example.com"))
         assertFalse(f.blocks("notexample.com"))
-        assertFalse(f.blocks("net"))
-        val b = RulesBundle(1, blockedDomains = setOf("casino.example"), children = listOf(ChildRules("c1", blockedDomains = setOf("chat.example"))))
-        assertTrue(DomainFilter.forChild(b, b.child("c1")).blocks("chat.example"))
-        assertFalse(DomainFilter.forChild(b, null).blocks("chat.example"))
-        assertTrue(DomainFilter.forChild(b, null).blocks("casino.example"))
+        val strict = DomainFilter.of(rules.copy(settings = mapOf("web.unmatched" to kotlinx.serialization.json.JsonPrimitive("deny")))) { emptyList() }
+        assertTrue(strict.blocks("notexample.com"))
+        assertFalse(strict.blocks("good.example.com"))
+    }
+
+    @Test
+    fun safeSearchAnswersWithTheSafeHost() {
+        assertEquals("forcesafesearch.google.com", SafeSearch.target("www.google.co.uk", true, "off"))
+        assertEquals("forcesafesearch.google.com", SafeSearch.target("google.ca", true, "off"))
+        assertNull(SafeSearch.target("mail.google.com", true, "off"))
+        assertNull(SafeSearch.target("www.google.com", false, "off"))
+        assertEquals("restrict.youtube.com", SafeSearch.target("www.youtube.com", false, "strict"))
+        assertNull(SafeSearch.target("www.youtube.com", true, "off"))
+
+        val msg = query("www.google.com", DnsMessage.TYPE_A)
+        val q = DnsMessage.question(msg)!!
+        val upstream = DnsMessage.queryFor(msg, q, "forcesafesearch.google.com")
+        val uq = DnsMessage.question(upstream)!!
+        assertEquals("forcesafesearch.google.com", uq.name)
+        val answer = DnsMessage.reply(upstream, uq, listOf(ip(216, 239, 38, 120)))
+        val back = DnsMessage.reply(msg, q, DnsMessage.addresses(answer, DnsMessage.TYPE_A))
+        assertContentEquals(ip(216, 239, 38, 120), back.copyOfRange(back.size - 4, back.size))
+        assertEquals(1, DnsMessage.addresses(back, DnsMessage.TYPE_A).size)
     }
 
     @Test

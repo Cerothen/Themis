@@ -14,6 +14,7 @@ Files:
 
 - `config/themis.yaml`: default config installed to `/etc/themis/themis.yaml`.
 - `systemd/themis.service`: hardened unit (runs as `themis`, writes only `/var/lib/themis`).
+- `systemd/themis-update.path`, `systemd/themis-update.service`: install updates asked for in the web app, as root (`docs/spec/server-config.md`, Updates).
 - `nfpm.yaml`, `postinstall.sh`, `preremove.sh`: .deb packaging.
 - `docker/Dockerfile`: multi-stage build to a distroless image, data in `/data`.
 

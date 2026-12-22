@@ -1,139 +1,281 @@
 package io.github.cerothen.themis.agent
 
+import android.app.AlarmManager
 import android.app.Notification
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.IntentFilter
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
-import android.util.Log
-import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import io.github.cerothen.themis.domain.LedgerKind
+import io.github.cerothen.themis.domain.AppUsageMeter
+import io.github.cerothen.themis.domain.ChildRules
+import io.github.cerothen.themis.domain.DeviceEvent
+import io.github.cerothen.themis.domain.PinHash
 import io.github.cerothen.themis.domain.Policy
+import io.github.cerothen.themis.domain.SleepSchedule
+import io.github.cerothen.themis.domain.Symbols
+import io.github.cerothen.themis.domain.UntrustedServerException
+import io.github.cerothen.themis.domain.UsageMeter
+import io.github.cerothen.themis.domain.Verdict
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
-import kotlinx.serialization.json.put
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-import io.github.cerothen.themis.domain.UsageMeter
+import java.security.cert.CertificateException
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.TimeZone
+import javax.net.ssl.SSLException
 
 /**
  * The always-running agent: shows the permanent managed-device notice, enforces the policy on a
- * tick and on every app switch, checks in (every 5 min with the screen on, 20 min with it off)
- * and keeps a WebSocket open for commands while the screen is on. To save battery the socket
- * closes [SOCKET_LINGER_MS] after the screen goes off (not during a live session); then the
- * server reaches the device through a wake-up push (UnifiedPush or FCM), if set up, or at the
- * next check-in. A wake-up reopens the socket for [SOCKET_LINGER_MS].
+ * tick and on every app switch, checks in (the intervals are settings) and keeps a WebSocket
+ * open for news while the screen is on. To save battery the socket closes [SOCKET_LINGER_MS]
+ * after the screen goes off (not while the screen is shared); then the server reaches the device
+ * through a wake-up push (UnifiedPush or FCM), if set up, or at the next check-in.
  */
-class AgentService : Service() {
+class AgentService : Service(), Commands.Host {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val socketWake = Channel<Unit>(Channel.CONFLATED)
     /** Keep the socket open until this time (elapsedRealtime) even with the screen off. */
     @Volatile private var socketUntil = 0L
-    private fun keepSocket() { socketUntil = SystemClock.elapsedRealtime() + SOCKET_LINGER_MS; socketWake.trySend(Unit) }
-    private val socketWanted get() = screenOn || live?.isActive == true || SystemClock.elapsedRealtime() < socketUntil
+    private val socketWanted get() = screenOn || live.active || logs.active || SystemClock.elapsedRealtime() < socketUntil
     private val app get() = AgentApp.from(this)
     private val meter = UsageMeter()
-    private var lastRemaining: Long? = null
-    private var nextCheckinAt = 0L
+    private val appUsage = AppUsageMeter()
+    /** When the next check-in is due (elapsed time); 0 asks for one now. */
+    @Volatile private var nextCheckinAt = 0L
+    @Volatile private var lastCheckinAt = 0L
     @Volatile private var socket: WebSocket? = null
+    private val uploads = Mutex()
+    private val rulesFetch = Mutex()
+
+    override val logs by lazy { LogStream(this, app.client, scope) }
+    override val notices by lazy { Notices(this) }
+    override val live by lazy { LiveShare(this, scope, notices) }
+    override val location by lazy { LocationReporter(this, app) { uploadDue = true; wake.trySend(Unit) } }
+    private val commands by lazy { Commands(this, scope, this) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        app.begin()
         running = this
+        DebugLog.i(TAG, "service created")
+        // First of all: Android ends an app that takes more than a few seconds to show this notice.
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        ServiceCompat.startForeground(this, NOTIFY_ID, notice(null), type)
+        ServiceCompat.startForeground(this, Notices.STATUS_ID, notices.status(app.enforcer.policy()), type)
+        scope.launch { DebugLog.state(this@AgentService) }
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_USER_FOREGROUND)
+            addAction(Intent.ACTION_USER_BACKGROUND)
+            if (DebugLog.enabled) {
+                addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
+                addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+                addAction(Intent.ACTION_POWER_CONNECTED)
+                addAction(Intent.ACTION_POWER_DISCONNECTED)
+            }
         })
         scope.launch { runCatching { LockPassword.ensureToken(this@AgentService) } }
-        scope.launch { runCatching { NetworkControl.reapply(this@AgentService) } }
-        scope.launch { enforceLoop() }
-        scope.launch { socketLoop() }
-        LocationReporter.selfGrant(this, app.enforcer)
-        CallControl.selfGrant(app.enforcer)
+        scope.launch {
+            LocationReporter.selfGrant(app.enforcer)
+            CallControl.selfGrant(app.enforcer)
+        }
+        registerReceiver(appsReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        })
         // A new call (above all an emergency call) is uploaded at once, so parents hear quickly.
         runCatching {
             contentResolver.registerContentObserver(android.provider.CallLog.Calls.CONTENT_URI, true, object : android.database.ContentObserver(android.os.Handler(mainLooper)) {
-                override fun onChange(selfChange: Boolean) { nextCheckinAt = 0; wake.trySend(Unit) }
+                override fun onChange(selfChange: Boolean) { uploadDue = true; wake.trySend(Unit) }
             })
         }
-        location.start()
+        scope.launch { enforceLoop() }
+        scope.launch { socketLoop() }
     }
 
-    private val location by lazy { LocationReporter(this, scope, app.client) }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_CHECKIN) { nextCheckinAt = 0; keepSocket() }
+        // A null intent means that Android restarted the service after ending the process.
+        if (intent == null) DebugLog.w(TAG, "restarted by Android")
+        when (intent?.action) {
+            ACTION_CHECKIN -> { keepAwake(this, SOCKET_LINGER_MS); checkin() }
+            ACTION_DUE -> keepAwake(this, SYNC_AWAKE_MS) // the loop sees that it is time
+            ACTION_UPLOAD -> uploadDue = true
+        }
         wake.trySend(Unit)
         return START_STICKY
     }
 
-    /** Shared tablets: forget the child at screen off and ask again at unlock. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        DebugLog.i(TAG, "the app was swiped away; the service goes on")
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        DebugLog.d(TAG) { "memory is short, level $level" }
+        super.onTrimMemory(level)
+    }
+
+    override fun onDestroy() {
+        DebugLog.w(TAG, "service destroyed")
+        runCatching { unregisterReceiver(screenReceiver) }
+        runCatching { unregisterReceiver(appsReceiver) }
+        location.follow(null)
+        running = null
+        scope.cancel()
+        socket?.close(1001, null)
+        super.onDestroy()
+    }
+
+    override fun checkin() {
+        nextCheckinAt = 0
+        socketUntil = SystemClock.elapsedRealtime() + SOCKET_LINGER_MS
+        socketWake.trySend(Unit)
+        wake.trySend(Unit)
+    }
+
+    override fun poke() { wake.trySend(Unit) }
+
+    /** Check-ins since the screen went off, and whether the last one failed. */
+    @Volatile private var asleepDone = 0
+    private var failed = false
+
+    /** Minutes until the next check-in, once [done] of them happened since the screen went off. */
+    private fun checkinWait(done: Int): Int {
+        val rules = app.enforcer.rulesNow() ?: return 5
+        return if (screenOn) rules.int("device.checkin_screen_on_minutes", 5).coerceIn(1, 24 * 60)
+        else SleepSchedule.minutes(rules.int("device.checkin_minutes", 20), rules.int("device.checkin_no_push_minutes", 30), done, push = app.store.wakeRegistered != null)
+    }
+
+    /**
+     * Sets the next check-in. With the screen off the processor stops and no timer in this app
+     * runs, so Android gets an alarm that also goes off in deep sleep.
+     */
+    private fun scheduleCheckin(minutes: Int) {
+        nextCheckinAt = SystemClock.elapsedRealtime() + minutes * 60_000L
+        if (screenOn) return
+        val alarms = getSystemService(AlarmManager::class.java)
+        val due = PendingIntent.getForegroundService(this, 0, Intent(this, AgentService::class.java).setAction(ACTION_DUE), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        runCatching {
+            if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, nextCheckinAt, due)
+            else alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, nextCheckinAt, due)
+        }.onFailure { DebugLog.w(TAG, "could not set the alarm", it) }
+    }
+
+    /** This user account is on the screen and the screen is on. */
+    private val screenOn get() = getSystemService(PowerManager::class.java).isInteractive && DeviceUsers.inFront(this)
+
+    /**
+     * An app came, went or was turned off: report the list, and see whether a push can still (or
+     * now) wake this device, because the waits between check-ins depend on it.
+     */
+    private val appsReceiver = object : BroadcastReceiver() {
+        private var source: String? = null
+        private var known = false
+
+        override fun onReceive(context: Context, intent: Intent) {
+            val now = WakePush.source(context)
+            val changed = known && now != source || !known && now != null && app.store.wakeRegistered == null
+            source = now
+            known = true
+            val list = intent.action != Intent.ACTION_PACKAGE_CHANGED && !intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+            if (!list && !changed) return
+            DebugLog.i(TAG, "${intent.action?.substringAfterLast('.')} ${intent.data?.schemeSpecificPart}; a push could come from ${now ?: "nowhere"}")
+            checkin()
+        }
+    }
+
+    /** The device can be woken by a push from now on, or no longer: the running wait changes with it. */
+    private fun wakeChanged() {
+        if (screenOn || nextCheckinAt == 0L || nextCheckinAt == Long.MAX_VALUE) return
+        val left = lastCheckinAt + checkinWait(asleepDone) * 60_000L - SystemClock.elapsedRealtime()
+        scheduleCheckin((left / 60_000L).toInt().coerceAtLeast(1))
+        DebugLog.d(TAG) { "push ${if (app.store.wakeRegistered != null) "ready" else "gone"}: next check-in in ${(left / 60_000L).coerceAtLeast(1)} min" }
+    }
+
+    /** Forgets who signed in at screen off, and when another user account comes to the front; shared devices ask again at unlock. */
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            // The child may have used another device meanwhile: fetch their shared time first.
-            if (intent.action == Intent.ACTION_SCREEN_ON || intent.action == Intent.ACTION_USER_PRESENT) { sharedDue = true; wake.trySend(Unit); socketWake.trySend(Unit) }
-            if (intent.action == Intent.ACTION_SCREEN_OFF) keepSocket()
             val e = app.enforcer
-            if (!e.asksForChild) return
+            val pm = getSystemService(PowerManager::class.java)
+            DebugLog.i(TAG, "${intent.action?.substringAfterLast('.')}${if (pm.isDeviceIdleMode) ", dozing" else ""}${if (pm.isPowerSaveMode) ", battery saver" else ""}")
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> app.store.sessionChildId = null
-                Intent.ACTION_USER_PRESENT -> if (e.childId() == null) ChildPickerActivity.show(context)
+                Intent.ACTION_USER_FOREGROUND, Intent.ACTION_USER_PRESENT -> app.store.behind = false
+                Intent.ACTION_USER_BACKGROUND -> app.store.behind = true
+            }
+            when (intent.action) {
+                PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED, PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED -> return
+                Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_BACKGROUND -> {
+                    // The processor stays on until the connection is closed properly: otherwise the
+                    // server would send into a dead one instead of waking the device with a push.
+                    socketUntil = SystemClock.elapsedRealtime() + SCREEN_OFF_LINGER_MS
+                    keepAwake(context, SCREEN_OFF_LINGER_MS + AFTER_SYNC_AWAKE_MS)
+                    // Whoever was switched to is gone; a device with its own child is that child's again.
+                    app.store.sessionChildId = null
+                    asleepDone = 0
+                    scheduleCheckin(checkinWait(0))
+                }
+                else -> {
+                    // The child may have used another device meanwhile: fetch their shared time first.
+                    sharedDue = true
+                    asleepDone = 0
+                    nextCheckinAt = minOf(nextCheckinAt, lastCheckinAt + checkinWait(0) * 60_000L)
+                    socketWake.trySend(Unit)
+                    if (intent.action != Intent.ACTION_SCREEN_ON) askWho()
+                    if (Lockout.state(app.store) == Lockout.State.LOCKED) MainActivity.open(context)
+                }
             }
             wake.trySend(Unit)
         }
     }
 
-    override fun onDestroy() { runCatching { unregisterReceiver(screenReceiver) }; running = null; scope.cancel(); socket?.close(1001, null); super.onDestroy() }
-
-    private val screenOn get() = getSystemService(PowerManager::class.java).isInteractive
+    private fun askWho() {
+        if (DeviceUsers.inFront(this) && app.enforcer.asksForChild && app.enforcer.childId() == null && Lockout.state(app.store) == Lockout.State.NORMAL) ChildPickerActivity.show(this)
+    }
 
     /** Fetch the children's shared time at the next loop (screen on, or another device uploaded). */
     @Volatile private var sharedDue = false
+    /** Something happened that parents should hear about now. */
+    @Volatile private var uploadDue = false
     private var lastQuickUpload = 0L
 
     private suspend fun enforceLoop() {
         while (true) {
-            try { tick() } catch (e: Exception) { Log.w(TAG, "tick failed", e) }
-            if (SystemClock.elapsedRealtime() >= nextCheckinAt) checkin()
-            else {
-                if (sharedDue) { sharedDue = false; runCatching { syncShared() }.onFailure { Log.w(TAG, "shared time", it) } }
-                quickUpload()
+            try { tick() } catch (e: Exception) { DebugLog.w(TAG, "tick failed", e) }
+            when {
+                SystemClock.elapsedRealtime() >= nextCheckinAt -> syncAll()
+                else -> {
+                    if (sharedDue) { sharedDue = false; runCatching { syncShared() }.onFailure { DebugLog.w(TAG, "shared time", it) } }
+                    quickUpload()
+                }
             }
             // Battery: a lingering socket closes once it is no longer wanted.
             if (socket != null && !socketWanted) { socket?.close(1000, "screen off"); DebugLog.i(TAG, "socket closed to save battery") }
@@ -141,7 +283,7 @@ class AgentService : Service() {
             // nothing counts down, so wake only for the next check-in or a lingering socket.
             val wait = when {
                 screenOn -> 15_000L
-                socket != null -> 60_000L
+                socket != null -> (socketUntil - SystemClock.elapsedRealtime()).coerceIn(1_000L, 60_000L)
                 else -> (nextCheckinAt - SystemClock.elapsedRealtime()).coerceIn(15_000L, 5 * 60_000L)
             }
             withTimeoutOrNull(wait) { wake.receive() }
@@ -150,54 +292,75 @@ class AgentService : Service() {
 
     private var lastTier: Tier? = null
     private var lastNoticeKey: String? = null
+    private var lastRemaining: Long? = null
+    private var lastRef: String? = null
+    private var lastScope: Any? = null
 
-    private fun tick() {
+    private suspend fun tick() {
         val e = app.enforcer
-        // Lost control (e.g. accessibility turned off): check in now so guardians hear about it.
+        val s = app.store
+        withContext(Dispatchers.IO) { Lockout.tick(s) }
+        // Lost control (e.g. accessibility turned off): check in now so parents hear about it.
         val tier = e.tier
         if (lastTier != null && tier < lastTier!!) nextCheckinAt = 0
+        if (tier != lastTier) DebugLog.i(TAG, "control level: ${lastTier ?: "unknown"} to $tier")
         lastTier = tier
         var policy = e.policy()
-        if (e.bankStep(policy)) policy = e.policy()
+        if (policy != null && !policy.paused && e.bankStep(policy)) policy = e.policy()
+        // The child, the rules or the lockout state changed: the VPN and location may too.
+        val now = Triple(s.rules, e.childId(), Lockout.state(s))
+        if (now != lastScope) {
+            lastScope = now
+            scope.launch(Dispatchers.IO) { runCatching { NetworkControl.reapply(this@AgentService) }.onFailure { DebugLog.w(TAG, "network", it) } }
+            withContext(Dispatchers.Main) { location.follow(e.rulesNow()) }
+            if (now.third != Lockout.State.NORMAL) notices.tell(getString(R.string.lockout_title), getString(if (now.third == Lockout.State.LOCKED) R.string.notice_lockout else R.string.notice_released), Notices.LOCKOUT_ID, MainActivity.intent(this, Page.HOME))
+        }
         offerBank(policy)
-        // An arcade game runs inside this app but uses screen time: count it as its own "app".
-        val arcade = ArcadeActivity.playing?.let(ArcadeActivity::packageOf)
-        val fg = if (!screenOn) null else e.foregroundPackage().let { p -> if (arcade != null && (p == null || p == packageName)) arcade else p }
+        // A free-time game runs inside this app but uses screen time: it counts as its own app.
+        val game = EarningActivity.playing
+        val fg = if (!screenOn) null else e.foregroundPackage().let { p -> if (game != null && (p == null || p == packageName)) game else p }
+        e.inCall = fg != null && fg == getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage
         val verdict = fg?.let { policy?.verdict(it) }
-        val counted = verdict is io.github.cerothen.themis.domain.Verdict.Allow && verdict.counted
-        meter.observe(SystemClock.elapsedRealtime(), counted, policy?.occurrence?.ref, screenOn)
-        e.record(meter.drain())
-        recordUsage(fg)
-        e.apply(policy, fg)
-        e.noteOveruse(policy)
+        meter.observe(SystemClock.elapsedRealtime(), if (fg != null && fg == game) policy?.counting == true && policy.blockReason == null else verdict is Verdict.Allow && verdict.counted, policy?.slot?.ref, screenOn)
+        e.recordUsed(meter.drain())
+        recordUsage(fg, policy?.rules)
+        val blockedNow = e.apply(policy, if (fg == game) null else fg, screenOn)
+        DebugLog.change(TAG) {
+            "child ${policy?.childId ?: "nobody"}, window ${policy?.slot?.ref ?: "none"}, ${policy?.blockReason?.let { "locked: $it" } ?: if (policy == null) "no rules yet" else "open"}" +
+                "${if (policy?.paused == true) ", paused" else ""}, app ${fg ?: "unknown"}${if (blockedNow) " blocked" else ""}"
+        }
+        if (policy != null) e.noteOveruse(policy)
         val remaining = policy?.remainingSeconds
-        Policy.warningsCrossed(lastRemaining, remaining).forEach(::warn)
+        // A new window starts its own countdown.
+        if (policy?.slot?.ref == lastRef) Policy.warningsCrossed(lastRemaining, remaining).lastOrNull()?.let(notices::minutesLeft)
         lastRemaining = remaining
-        // Re-post the permanent notice only when its text changes.
-        val n = notice(policy)
-        val key = "${n.extras.getCharSequence(Notification.EXTRA_TITLE)}|${n.extras.getCharSequence(Notification.EXTRA_TEXT)}"
-        if (key != lastNoticeKey) { lastNoticeKey = key; getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, n) }
+        lastRef = policy?.slot?.ref
+        // Post the permanent notice again only when its text changes.
+        val n = notices.status(policy)
+        val key = listOf(n.extras.getCharSequence(Notification.EXTRA_TEXT), n.actions?.joinToString { it.title }).joinToString("|")
+        if (key != lastNoticeKey) { lastNoticeKey = key; notices.postStatus(n) }
         reportNow(policy, fg)
     }
 
     private var lastNow: NowReport? = null
     private var lastNowAt = 0L
 
-    /** Tells the dashboard who is using the tablet and the time left, when that changes. */
+    /** Tells the dashboard who is using the device and the time left, when that changes. */
     private fun reportNow(policy: Policy?, fg: String?) {
         val e = app.enforcer
         val child = e.childId()
         val state = when {
+            Lockout.state(app.store) == Lockout.State.RELEASED -> "released"
             !screenOn -> "screen_off"
-            System.currentTimeMillis() < app.store.pausedUntil || policy?.paused == true -> "paused"
-            e.asksForChild && child == null -> "choose_child"
             policy == null -> "no_rules"
+            policy.paused -> "paused"
+            e.asksForChild && child == null -> "choose_child"
             policy.blockReason != null -> "locked"
             policy.remainingSeconds != null -> "limited"
             else -> "unlimited"
         }
         val remaining = policy?.remainingSeconds?.takeIf { state == "limited" }?.coerceAtLeast(0)
-        val now = NowReport(child, state, remaining, fg?.takeIf { screenOn && it != packageName })
+        val now = NowReport(child, state, remaining, fg?.takeIf { it != packageName })
         val last = lastNow
         val elapsed = SystemClock.elapsedRealtime() - lastNowAt
         val changed = last == null || last.copy(remainingSeconds = null) != now.copy(remainingSeconds = null)
@@ -206,149 +369,273 @@ class AgentService : Service() {
         lastNow = now
         lastNowAt = SystemClock.elapsedRealtime()
         scope.launch {
-            try { app.client.putNow(now) } catch (ex: Exception) { lastNow = null; Log.w(TAG, "now report failed", ex) }
+            try { app.client.putNow(now) } catch (ex: Exception) { lastNow = null; DebugLog.w(TAG, "now report failed", ex) }
         }
-    }
-
-    private val appUsage = io.github.cerothen.themis.domain.AppUsageMeter()
-
-    /** Per-app screen time for the usage report. Our own screens and the system UI don't count. */
-    private fun recordUsage(fg: String?) {
-        val today = LocalDate.now()
-        val pkg = fg?.takeUnless { it == packageName || it == "com.android.systemui" || it == "android" }
-        appUsage.observe(SystemClock.elapsedRealtime(), today.toString(), app.enforcer.childId(), pkg)
-        val keep = (0L..2L).map { today.minusDays(it).toString() }.toSet()
-        val before = app.store.usage
-        val after = appUsage.drainInto(before, keep)
-        if (after != before) app.store.usage = after
-    }
-
-    private suspend fun checkin() {
-        val s = app.store
-        SyncStatus.running = true
-        try {
-            val r = app.client.checkin(status())
-            SyncStatus.record("Check-in", null)
-            SyncStatus.lastCheckinAt = System.currentTimeMillis()
-            runCatching { LockPassword.ensureToken(this) }
-            s.checkinScreenOnSec = r.checkinScreenOnSec
-            s.checkinScreenOffSec = r.checkinScreenOffSec
-            SyncStatus.step("Commands") { if (r.pendingCommands > 0 && socket == null) app.client.pendingCommands().forEach { handle(it, viaSocket = false) } }
-            SyncStatus.step("Rules") { syncRules() }
-            // Retried every check-in, so a download that failed once is not stuck until the rules change.
-            s.rules?.let { b ->
-                SyncStatus.step("Custom games") { CustomGameFiles.sync(this, app.client, b.customGames) }
-                SyncStatus.step("Profile pictures") { Avatars.sync(this, app.client, b.children) }
-            }
-            SyncStatus.step("Upload time, usage and history") { uploadLedger(); lastQuickUpload = SystemClock.elapsedRealtime() }
-            SyncStatus.step("Time from other devices") { syncShared() }
-            SyncStatus.step("Upload custom game sessions") { uploadCustomSessions() }
-            SyncStatus.step("Saved game progress") { GameStates.uploadPending(this, app.client) }
-            SyncStatus.step("Installed apps") { reportApps() }
-            location.start()
-            SyncStatus.step("Location") { location.flush() }
-            SyncStatus.step("Wake-up setup") { WakePush.sync(this, r.wake) }
-            SyncStatus.step("App update check") { Updater.check(this, force = false).also { Log.i(TAG, "update check: ${it.message}") } }
-        } catch (e: Exception) {
-            SyncStatus.record("Check-in", e)
-            Log.w(TAG, "check-in failed", e)
-        } finally {
-            SyncStatus.running = false
-        }
-        val sec = if (screenOn) s.checkinScreenOnSec else s.checkinScreenOffSec
-        nextCheckinAt = SystemClock.elapsedRealtime() + sec * 1000L
-    }
-
-    /** Sends the installed-app list when it has changed since the last report. */
-    private suspend fun reportApps() {
-        val apps = app.enforcer.installedApps()
-        val hash = 31 * apps.hashCode() + 2 // + 2: report once more after the update that added icons
-        if (hash == app.store.appsHash) return
-        val missing = app.client.putApps(apps)
-        for (pkg in missing.take(200)) {
-            val png = app.enforcer.iconPng(pkg) ?: continue
-            runCatching { app.client.putIcon(pkg, png) }.onFailure { Log.w(TAG, "icon upload failed for $pkg", it) }
-        }
-        app.store.appsHash = hash
-    }
-
-    /** The children's time from their other devices (limits and the bank are per child). */
-    private suspend fun syncShared() {
-        app.client.sharedTime()?.let { app.store.shared = it; wake.trySend(Unit) }
     }
 
     /**
-     * While a child with limits uses this device, send its time every minute so their other
-     * devices see it (they are told and fetch it). Otherwise uploads wait for the check-in.
+     * Time per app, for app limits and Home. Our own screens and the system UI don't count. It
+     * is kept on the device even when parents turned the usage report off, but not sent then.
      */
-    private suspend fun quickUpload() {
-        val now = SystemClock.elapsedRealtime()
-        if (!screenOn || now - lastQuickUpload < 60_000) return
-        val p = app.enforcer.policy() ?: return
-        val limited = p.child != null && (p.remainingSeconds != null || p.child!!.appLimits.isNotEmpty())
-        if (!limited) return
-        lastQuickUpload = now
-        runCatching { uploadLedger() }.onFailure { Log.w(TAG, "quick upload", it) }
-    }
-
-    private suspend fun uploadLedger() {
-        val s = app.store
-        val pending = s.ledger.filter { it.deviceSeq > s.uploadedSeq }.take(1000)
-        val attempts = s.attempts.take(500)
-        val usage = s.usage
-        val web = s.web.take(1000)
+    private fun recordUsage(fg: String?, rules: ChildRules?) {
         val today = LocalDate.now()
-        val dns = app.dnsLog.drainInto(s.dns, (0L..2L).map { today.minusDays(it).toString() }.toSet()).also { s.dns = it }
-            .sortedByDescending { it.day }.take(5000)
-        val temp = s.localTemp.filter { !it.uploaded }
-        // First run: start from the newest call so old history isn't uploaded.
-        if (s.uploadedCallId < 0) s.uploadedCallId = CallControl.newCalls(this, 0, null, Int.MAX_VALUE).maxOfOrNull { it.id } ?: 0
-        val calls = CallControl.newCalls(this, s.uploadedCallId, app.enforcer.childId())
-        calls.lastOrNull { it.emergency && it.direction == "outgoing" }?.let { s.lastEmergencyCallAt = maxOf(s.lastEmergencyCallAt, java.time.Instant.parse(it.startedAt).toEpochMilli()) }
-        val overuse = s.overuse.filter { !it.sent }
-        if (pending.isEmpty() && attempts.isEmpty() && usage.isEmpty() && web.isEmpty() && dns.isEmpty() && temp.isEmpty() && calls.isEmpty() && overuse.isEmpty()) return
-        app.client.uploadLedger(pending, attempts, usage, web, dns, temp.map(ServerClient.UploadTempWindow::of), calls, overuse)
-        if (overuse.isNotEmpty()) app.enforcer.overuseSent(overuse)
-        if (calls.isNotEmpty()) s.uploadedCallId = calls.maxOf { it.id }
-        if (temp.isNotEmpty()) s.markTempUploaded(temp.map { it.window.id }.toSet())
-        if (web.isNotEmpty()) app.enforcer.dropWebVisits(web.map { it.deviceSeq }.toSet())
-        if (pending.isNotEmpty()) s.uploadedSeq = pending.maxOf { it.deviceSeq }
-        if (attempts.isNotEmpty()) app.enforcer.dropAttempts(attempts.map { it.deviceSeq }.toSet())
+        val pkg = fg?.takeUnless { rules == null || it == packageName || it == "com.android.systemui" || it == "android" }
+        appUsage.observe(SystemClock.elapsedRealtime(), today.toString(), app.enforcer.childId(), pkg)
+        val before = app.store.usage
+        val after = appUsage.drainInto(before, recentDays())
+        if (after != before) app.store.usage = after
     }
 
-    private suspend fun uploadCustomSessions() {
-        val items = app.store.customSessions.take(500)
-        if (items.isEmpty()) return
-        app.client.uploadCustomSessions(items)
-        app.store.dropCustomSessions(items.map { it.id }.toSet())
+    private fun recentDays() = LocalDate.now().let { d -> (0L..2L).mapTo(mutableSetOf()) { d.minusDays(it).toString() } }
+
+    /** Asks the child once per window whether to use banked time, when the window is about to run out. */
+    private fun offerBank(policy: Policy?) {
+        val ref = policy?.slot?.ref ?: return
+        val key = "${policy.childId}|$ref"
+        if (!screenOn || app.store.bankAsked == key || !app.enforcer.offersBank(policy)) return
+        app.store.bankAsked = key
+        MainActivity.open(this, Page.BANK)
+        notices.offerBank()
     }
 
-    private suspend fun syncRules() {
+    // --- Talking to the server --------------------------------------------------------------
+
+    /** One check-in: status, commands, rules and everything waiting to go up. */
+    private suspend fun syncAll() {
         val s = app.store
-        app.client.rules(s.rules?.revision)?.let {
-            s.rules = it
-            SyncStatus.lastRulesChangeAt = System.currentTimeMillis()
-            runCatching { Avatars.sync(this, app.client, it.children) }
-            runCatching { CustomGameFiles.sync(this, app.client, it.customGames) }.onFailure { e -> Log.w(TAG, "custom games", e) }
-            NetworkControl.apply(this, it.network)
-            wake.trySend(Unit)
-            if (screenOn && app.enforcer.asksForChild && app.enforcer.childId() == null) ChildPickerActivity.show(this)
+        // A push or a change also starts a check-in; only those on schedule count for the waits.
+        val scheduled = !screenOn && nextCheckinAt > 0
+        nextCheckinAt = Long.MAX_VALUE // set to 0 meanwhile, it asks for another one right after this
+        val done = if (scheduled) asleepDone + 1 else asleepDone
+        var ok = false
+        if (!screenOn) keepAwake(this, SYNC_AWAKE_MS)
+        SyncStatus.running = true
+        val began = SystemClock.elapsedRealtime()
+        val name = getString(R.string.step_checkin)
+        try {
+            val r = app.client.checkin(status(checkinWait(done)))
+            ok = true
+            lastCheckinAt = SystemClock.elapsedRealtime()
+            SyncStatus.record(name, null)
+            SyncStatus.lastCheckinAt = System.currentTimeMillis()
+            DebugLog.i(TAG, "checked in after ${SystemClock.elapsedRealtime() - began} ms: rules ${r.revision} (have ${s.rules?.revision ?: "none"}), ${r.pendingCommands} commands${s.handshake?.let { ", $it" } ?: ""}")
+            if (s.untrustedUnreported) {
+                s.untrustedUnreported = false
+                s.addEvent(DeviceEvent(DeviceEvent.SERVER_UNTRUSTED, at = Instant.now().toString()))
+            }
+            runCatching { LockPassword.ensureToken(this) }
+            if (r.pendingCommands > 0) step(R.string.step_commands) { commands.fetch() }
+            if (r.handshake.updateAgent) {
+                // This app is too old for the server's rules: the cached ones stay until it is updated.
+                step(R.string.step_update) { Updater.check(this, force = false) }
+                return
+            }
+            // The rules cover a week, so they are fetched again before they run out even when nothing changed.
+            val old = s.rules?.let { runCatching { Instant.parse(it.generatedAt) }.getOrNull() }
+            if (r.revision != s.rules?.revision || old == null || old < Instant.now().minusSeconds(12 * 3600)) step(R.string.step_rules) { syncRules() }
+            // Tried again at every check-in, so a download that failed once isn't stuck until the rules change.
+            else s.rules?.let { downloads() }
+            if (scheduled && SleepSchedule.locates(asleepDone)) {
+                DebugLog.i(TAG, "location for this check-in: ${location.freshFix()}")
+            }
+            step(R.string.step_upload) { upload() }
+            step(R.string.step_shared) { syncShared() }
+            step(R.string.step_games) {
+                s.customSessions.take(500).takeIf { it.isNotEmpty() }?.let { list ->
+                    app.client.uploadCustomSessions(list)
+                    s.dropCustomSessions(list.mapTo(mutableSetOf()) { it.id })
+                }
+                GameStates.uploadPending(this, app.client)
+            }
+            step(R.string.step_apps) { reportApps() }
+            step(R.string.step_wake) { WakePush.sync(this, r.wake) }
+            if (app.enforcer.rulesNow()?.flag("device.auto_update", true) != false) step(R.string.step_update) { Updater.check(this, force = false) }
+        } catch (e: RevokedException) {
+            // A parent removed this device from the server: let go of it.
+            DebugLog.i(TAG, "removed by the server")
+            withContext(Dispatchers.IO) { Offboarding.offboard(this@AgentService) }
+        } catch (e: Exception) {
+            SyncStatus.record(name, e)
+            DebugLog.w(TAG, "check-in failed", e)
+            if (untrusted(e)) warnUntrusted()
+        } finally {
+            SyncStatus.running = false
+            if (scheduled && asleepDone + 1 == done) asleepDone = done
+            // A single failure (Wi-Fi still waking up) is tried again soon, a lost network at the usual pace.
+            val min = if (!ok && !failed) minOf(RETRY_MINUTES, checkinWait(asleepDone)) else checkinWait(asleepDone)
+            failed = !ok
+            if (nextCheckinAt != 0L) scheduleCheckin(min)
+            // After a push the connection stays a little longer for what comes next.
+            if (!screenOn) keepAwake(this, maxOf(0, socketUntil - SystemClock.elapsedRealtime()) + AFTER_SYNC_AWAKE_MS, shorten = true)
+            DebugLog.d(TAG) { "next check-in in $min min${if (screenOn) "" else ", asleep, $asleepDone done"}" }
         }
     }
 
-    fun status(): DeviceStatus {
+    private suspend fun step(name: Int, block: suspend () -> Unit) = SyncStatus.step(getString(name)) { block() }
+
+    /** Whether [e] means that something answered in the server's place. A Wi-Fi sign-in page doesn't count. */
+    private fun untrusted(e: Exception): Boolean {
+        if (e is UntrustedServerException) return true
+        if (e !is SSLException || generateSequence<Throwable>(e) { it.cause }.none { it is CertificateException }) return false
+        val cm = getSystemService(ConnectivityManager::class.java)
+        return cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    }
+
+    /** At most once an hour, so the child can tell a parent. */
+    private fun warnUntrusted() {
+        app.store.untrustedUnreported = true
+        val now = System.currentTimeMillis()
+        if (now - app.store.untrustedToldAt in 0 until 3_600_000L) return
+        app.store.untrustedToldAt = now
+        notices.tell(getString(R.string.untrusted_title), getString(R.string.untrusted_text), Notices.UNTRUSTED_ID)
+    }
+
+    private fun status(nextCheckinMinutes: Int): DeviceStatus {
         val e = app.enforcer
         val battery = getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         return DeviceStatus(
             controlTier = e.tier.wire,
             timezone = TimeZone.getDefault().id,
             battery = battery.takeIf { it in 0..100 },
-            appVersion = packageManager.getPackageInfo(packageName, 0).versionName,
+            agentVersion = packageManager.getPackageInfo(packageName, 0).versionName,
             osVersion = Build.VERSION.RELEASE,
             sdk = Build.VERSION.SDK_INT,
             phoneNumber = CallControl.ownNumber(this),
             capabilities = e.capabilities(),
+            debug = BuildConfig.DEBUG,
+            users = DeviceUsers.report(this),
+            signedBy = Updater.ownSigners(this).firstOrNull(),
+            webEngine = WebEngine.version(this),
+            nextCheckinMinutes = nextCheckinMinutes,
         )
+    }
+
+    override suspend fun syncRules() = rulesFetch.withLock {
+        val s = app.store
+        if (s.handshake == "update_agent") return@withLock
+        val b = app.client.bundle()
+        s.rules = b
+        DebugLog.i(TAG, "rules ${b.revision} stored: ${b.children.size} children, asks who: ${b.asks}")
+        SyncStatus.lastRulesChangeAt = System.currentTimeMillis()
+        // The rules carry these windows now.
+        s.localTemp = s.localTemp.filter { !it.uploaded }
+        wake.trySend(Unit)
+        downloads()
+        // Finding the picture behind a hash is slow, so it is done once, ahead of the sign-in screen.
+        val hashes = b.children.mapNotNull { it.credential?.takeIf { c -> c.kind == "symbol" }?.hash }
+        val known = s.symbols.filterKeys { it in hashes }
+        s.symbols = known + (hashes - known.keys).mapNotNull { h -> PinHash.decodeOrNull(h)?.let(Symbols::find)?.let { h to it } }
+        if (screenOn) askWho()
+    }
+
+    /** Lists, pictures and games the rules name. */
+    private suspend fun downloads() {
+        val b = app.store.rules ?: return
+        step(R.string.step_lists) { if (DomainLists.sync(this, app.client, b)) DnsFilterService.listsVersion++ }
+        step(R.string.step_pictures) { Avatars.sync(this, app.client, b.children) }
+        step(R.string.step_custom_games) { CustomGameFiles.sync(this, app.client, b.customGames) }
+    }
+
+    @Volatile private var toldTimeAt = -60_000L
+    override fun toldAboutTime() { toldTimeAt = SystemClock.elapsedRealtime() }
+
+    /** The children's time from their other devices, and what parents gave or took. */
+    override suspend fun syncShared() {
+        val before = app.store.shared
+        val after = app.client.shared()
+        app.store.shared = after
+        wake.trySend(Unit)
+        val child = app.enforcer.childId() ?: return
+        val old = before.child(child) ?: return
+        if (SystemClock.elapsedRealtime() - toldTimeAt < 60_000) return
+        fun sum(s: io.github.cerothen.themis.domain.SharedChild, kind: String) = s.ledger.filter { it.kind == kind }.sumOf { it.seconds }
+        val new = after.child(child) ?: return
+        val more = sum(new, "granted") - sum(old, "granted")
+        val less = sum(new, "taken") - sum(old, "taken")
+        if (more >= 60) notices.tell(getString(R.string.time_more, more / 60), null)
+        if (less >= 60) notices.tell(getString(R.string.time_less, less / 60), null)
+    }
+
+    /**
+     * While a child with limits uses this device, send its time every minute so their other
+     * devices see it (they are told and fetch it). Otherwise uploads wait for the check-in,
+     * unless something happened that parents should hear about now.
+     */
+    private suspend fun quickUpload() {
+        val now = SystemClock.elapsedRealtime()
+        val limited = screenOn && now - lastQuickUpload >= 60_000 && app.enforcer.policy()?.let { p -> p.child != null && (p.counting || p.rules.software.any { it.limitMinutes > 0 }) } == true
+        if (!limited && !uploadDue) return
+        val due = uploadDue
+        runCatching { upload() }.onFailure {
+            DebugLog.w(TAG, "quick upload", it)
+            // News for parents can't wait for a check-in hours from now.
+            if (due && nextCheckinAt - now > RETRY_MINUTES * 60_000L) scheduleCheckin(RETRY_MINUTES)
+        }
+    }
+
+    private var sentTotals: Set<DeviceEvent> = emptySet()
+
+    private suspend fun upload() = uploads.withLock {
+        uploadDue = false
+        lastQuickUpload = SystemClock.elapsedRealtime()
+        val s = app.store
+        // Windows first: the time used in them needs them on the server.
+        for (w in s.localTemp.filter { !it.uploaded }) { app.client.putTemp(w); s.markTempUploaded(setOf(w.id)) }
+        while (true) {
+            val pending = s.ledger.filter { it.seq > s.uploadedSeq }.sortedBy { it.seq }.take(1000)
+            if (pending.isEmpty()) break
+            app.client.uploadLedger(pending)
+            s.uploadedSeq = pending.last().seq
+        }
+        val rules = app.enforcer.rulesNow()
+        calls(rules)
+        val totals = totals(rules)
+        val fresh = totals - sentTotals
+        for (part in fresh.chunked(1000)) app.client.sendEvents(part)
+        sentTotals = totals
+        while (true) {
+            val events = s.events.take(1000)
+            if (events.isEmpty()) break
+            app.client.sendEvents(events).let { if (it.rejected > 0) DebugLog.w(TAG, "${it.rejected} events were not accepted", null) }
+            s.dropEvents(events)
+        }
+    }
+
+    /** New entries of the call log, when parents want it. Emergency calls always count. */
+    private fun calls(rules: ChildRules?) {
+        val s = app.store
+        // First run: start from the newest call so old history isn't sent.
+        if (s.uploadedCallId < 0) s.uploadedCallId = CallControl.newCalls(this, 0, null, Int.MAX_VALUE).maxOfOrNull { it.seq ?: 0 } ?: 0
+        val calls = CallControl.newCalls(this, s.uploadedCallId, app.enforcer.childId())
+        if (calls.isEmpty()) return
+        calls.lastOrNull { it.emergency == true && it.direction == "outgoing" }?.at?.let { s.lastEmergencyCallAt = maxOf(s.lastEmergencyCallAt, Instant.parse(it).toEpochMilli()) }
+        for (c in calls) if (c.emergency == true || rules?.flag("calling.log", true) != false) s.addEvent(c)
+        s.uploadedCallId = calls.maxOf { it.seq ?: 0 }
+    }
+
+    /** The last days' running totals; the server keeps the highest it saw. */
+    private fun totals(rules: ChildRules?): Set<DeviceEvent> {
+        val s = app.store
+        val days = recentDays()
+        app.dnsLog.drainInto(s.dns, days).let { if (it != s.dns) s.dns = it }
+        val usage = if (rules?.flag("software.report_usage", true) == false) emptyList()
+        else s.usage.map { DeviceEvent(DeviceEvent.USAGE, it.childId, day = it.day, packageName = it.packageName, seconds = it.seconds) }
+        val dns = if (rules?.flag("web.history", true) == false) emptyList()
+        else s.dns.sortedByDescending { it.day }.take(5000).map { DeviceEvent(DeviceEvent.DNS, it.childId, day = it.day, domain = it.domain, app = it.app, queries = it.queries, blocked = it.blocked) }
+        return (usage + dns).toSet()
+    }
+
+    /** Sends the installed-app list when it has changed since the last report. */
+    private suspend fun reportApps() {
+        val apps = app.enforcer.installedApps()
+        val hash = apps.hashCode()
+        if (hash == app.store.appsHash) return
+        val missing = app.client.putApps(apps)
+        for (pkg in missing.take(200)) {
+            val png = app.enforcer.iconPng(pkg) ?: continue
+            runCatching { app.client.putIcon(pkg, png) }.onFailure { DebugLog.w(TAG, "icon upload failed for $pkg", it) }
+        }
+        app.store.appsHash = hash
     }
 
     // --- WebSocket -------------------------------------------------------------------------
@@ -361,14 +648,16 @@ class AgentService : Service() {
             val closed = Channel<Unit>(1)
             try {
                 socket = app.client.openSocket(object : WebSocketListener() {
-                    override fun onOpen(webSocket: WebSocket, response: Response) { backoff = 5_000L; SyncStatus.socketConnected = true }
+                    override fun onOpen(webSocket: WebSocket, response: Response) { backoff = 5_000L; SyncStatus.socketConnected = true; DebugLog.i(TAG, "socket open") }
                     override fun onMessage(webSocket: WebSocket, text: String) { scope.launch { onSocketMessage(text) } }
-                    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { closed.trySend(Unit) }
-                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { closed.trySend(Unit) }
+                    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { DebugLog.i(TAG, "socket closed: $code $reason"); closed.trySend(Unit) }
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { DebugLog.w(TAG, "socket lost: ${t.message ?: t.javaClass.simpleName}${response?.let { " (HTTP ${it.code})" } ?: ""}"); closed.trySend(Unit) }
                 })
                 closed.receive()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.w(TAG, "socket failed", e)
+                DebugLog.w(TAG, "socket failed", e)
             }
             socket = null
             SyncStatus.socketConnected = false
@@ -378,349 +667,50 @@ class AgentService : Service() {
         }
     }
 
+    /** Messages are hints only: what they announce is fetched with a signed answer. */
     private suspend fun onSocketMessage(text: String) {
         val env = runCatching { app.client.json.decodeFromString(Envelope.serializer(), text) }.getOrNull() ?: return
-        when (env.type) {
-            "command" -> env.data?.let { handle(app.client.json.decodeFromJsonElement(Command.serializer(), it), viaSocket = true) }
-            "rules.changed" -> runCatching { syncRules() }
-            "time.changed" -> runCatching { syncShared() }
-            "live_input" -> if (live?.isActive == true && liveControl) env.data?.let {
-                runCatching { RemoteControl.perform(this, app.client.json.decodeFromJsonElement(RemoteInput.serializer(), it)) }
-            }
-            "app.updated" -> runCatching { Updater.check(this, force = false) }
-            "ping" -> send(Envelope("pong", env.id))
-        }
-    }
-
-    private fun send(env: Envelope) { socket?.send(app.client.json.encodeToString(Envelope.serializer(), env)) }
-
-    // --- Commands ---------------------------------------------------------------------------
-
-    private suspend fun handle(cmd: Command, viaSocket: Boolean) {
-        if (cmd.kind == "offboard" || cmd.kind == "wipe") return endEnrollment(cmd)
-        val s = app.store
-        val p = cmd.payload as? JsonObject
-        fun str(k: String) = p?.get(k)?.jsonPrimitive?.content
-        var extra: JsonObject? = null
-        val result: Pair<Boolean, String?> = try {
-            when (cmd.kind) {
-                "lock" -> { app.enforcer.lockNow(); true to null }
-                "sync" -> { nextCheckinAt = 0; true to null }
-                "pause_restrictions" -> {
-                    val min = p?.get("minutes")?.jsonPrimitive?.int ?: 60
-                    s.pausedUntil = System.currentTimeMillis() + min * 60_000L; true to null
-                }
-                "resume_restrictions" -> { s.pausedUntil = 0; true to null }
-                "suspend_app" -> { s.manualSuspended = s.manualSuspended + str("package")!!; true to null }
-                "unsuspend_app" -> { s.manualSuspended = s.manualSuspended - str("package")!!; true to null }
-                "rotate_pin" -> { syncRules(); true to null }
-                "answer_time_request" -> {
-                    val approved = p?.get("approved")?.jsonPrimitive?.content == "true"
-                    val minutes = p?.get("minutes")?.jsonPrimitive?.int ?: 0
-                    val note = answerTimeRequest(str("childId"), approved, minutes)
-                    extra = buildJsonObject { put("message", note) }
-                    true to null
-                }
-                "adjust_time" -> {
-                    val secs = p?.get("seconds")?.jsonPrimitive?.long ?: 0L
-                    val why = adjustTime(str("childId"), secs, str("note"))
-                    if (why.second) { extra = buildJsonObject { put("message", why.first) }; true to null } else false to why.first
-                }
-                "adjust_bank" -> {
-                    val why = adjustBank(str("childId"), p?.get("seconds")?.jsonPrimitive?.long ?: 0L, str("note"))
-                    if (why.second) { extra = buildJsonObject { put("message", why.first) }; true to null } else false to why.first
-                }
-                "install_app" -> {
-                    val msg = AppInstaller.install(
-                        this, str("apkId")!!, str("package")!!, str("label")?.ifEmpty { null } ?: str("package")!!,
-                        str("sha256")!!, p?.get("minSdk")?.jsonPrimitive?.int ?: 0,
-                    )
-                    extra = buildJsonObject { put("message", msg) }; true to null
-                }
-                "uninstall_app" -> { val msg = AppInstaller.uninstall(this, str("package")!!); extra = buildJsonObject { put("message", msg) }; true to null }
-                "set_lock_password" -> {
-                    val why = LockPassword.set(this, str("password") ?: "")
-                    if (why != null) false to why
-                    else { extra = buildJsonObject { put("message", if (str("password").isNullOrEmpty()) "Screen lock removed" else "Screen lock set") }; true to null }
-                }
-                "unlock_screen" -> { val note = Offboarding.unlockScreen(this@AgentService); extra = buildJsonObject { put("message", note) }; true to null }
-                "update_app" -> when (val o = Updater.check(this, force = true)) {
-                    is Updater.Outcome.Refused -> false to o.message
-                    else -> { extra = buildJsonObject { put("message", o.message) }; true to null }
-                }
-                "ring" -> { withContext(Dispatchers.Main) { Ringer.start(this@AgentService) }; true to null }
-                "stop_ring" -> { withContext(Dispatchers.Main) { Ringer.stop(this@AgentService) }; true to null }
-                "locate" -> {
-                    val note = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
-                        kotlinx.coroutines.suspendCancellableCoroutine { k -> location.locateNow { if (k.isActive) k.resumeWith(Result.success(it)) } }
-                    } ?: "No location fix within a minute"
-                    extra = buildJsonObject { put("message", note) }; true to null
-                }
-                "message" -> {
-                    val title = str("title").orEmpty()
-                    val body = str("body").orEmpty()
-                    if (p?.get("fullScreen")?.jsonPrimitive?.content == "true") AlertActivity.show(this, AlertActivity.Kind.MESSAGE, title, body)
-                    else AlertActivity.notify(this, title, body)
-                    true to null
-                }
-                "start_live_share" -> {
-                    val control = p?.get("control")?.jsonPrimitive?.booleanOrNull == true
-                    val canControl = control && RemoteControl.available()
-                    startLive(canControl)
-                    if (control && !canControl) extra = buildJsonObject { put("message", "View only: control needs the accessibility service on") }
-                    true to null
-                }
-                "stop_live_share" -> { live?.cancel(); true to null }
-                "screenshot" -> {
-                    val jpeg = try {
-                        ScreenCapture.frame(this)
-                    } finally {
-                        if (live?.isActive != true) ScreenCapture.done(this)
-                    }
-                    tellChild("Your screen was captured", "A parent asked for a screenshot of this tablet.")
-                    val id = app.client.uploadScreenshot(cmd.id, jpeg)
-                    extra = buildJsonObject { put("screenshotId", id) }
-                    true to null
-                }
-                else -> false to "not supported by this app version yet"
-            }
-        } catch (e: Exception) {
-            false to (e.message ?: e.javaClass.simpleName)
-        }
-        wake.trySend(Unit)
-        val res: JsonObject? = result.second?.let { buildJsonObject { put("error", it) } } ?: extra
-        val data: JsonElement = buildJsonObject {
-            put("ok", result.first)
-            res?.let { put("result", it) }
-        }
-        if (viaSocket && socket != null) send(Envelope("ack", cmd.id, data))
-        else runCatching { app.client.ack(cmd.id, result.first, res) }
-    }
-
-    // --- Notifications ----------------------------------------------------------------------
-
-    private fun notice(policy: Policy?): Notification {
-        val open = PendingIntent.getActivity(this, 0, TodayActivity.intent(this), PendingIntent.FLAG_IMMUTABLE)
-        val paused = System.currentTimeMillis() < app.store.pausedUntil || policy?.paused == true
-        val who = app.enforcer.childId()?.let { id -> app.store.rules?.child(id)?.name }
-        val detail = when {
-            paused -> "Restrictions paused"
-            app.enforcer.asksForChild && who == null -> "Choose who is using this tablet"
-            policy == null -> "Waiting for rules"
-            policy.blockReason != null && !app.enforcer.canBlock -> "Apps should be locked, but this tablet can't block them. Turn on Accessibility or set up Device Owner"
-            policy.blockReason != null -> "Apps are locked right now"
-            policy.remainingSeconds != null -> "${(policy.remainingSeconds!! + 59) / 60} min left"
-            else -> "No limit right now"
-        }
-        val earn = policy?.occurrence?.window?.earns == true && policy.child?.earning != null
-        return NotificationCompat.Builder(this, AgentApp.CH_STATUS)
-            .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle("This device is managed and its screen can be viewed")
-            .setContentText(if (who != null) "$who · $detail" else detail)
-            .apply {
-                if (earn) addAction(0, "Earn time", PendingIntent.getActivity(this@AgentService, 1, EarningActivity.intent(this@AgentService), PendingIntent.FLAG_IMMUTABLE))
-                val short = policy?.child != null && (policy.blockReason != null || (policy.remainingSeconds ?: Long.MAX_VALUE) < 15 * 60)
-                if (short && !paused && policy?.child != null &&
-                    io.github.cerothen.themis.domain.TimeAccount.shouldOfferBank(policy.occurrence, app.enforcer.entriesFor(policy.child!!.id), app.enforcer.bankBalance(policy.child!!.id), 15 * 60)
-                ) addAction(0, "Use banked time", PendingIntent.getActivity(this@AgentService, 5, BankActivity.intent(this@AgentService), PendingIntent.FLAG_IMMUTABLE))
-                if (short && !paused) addAction(0, "Ask for more time", PendingIntent.getActivity(this@AgentService, 2, AskTimeActivity.intent(this@AgentService), PendingIntent.FLAG_IMMUTABLE))
-            }
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setContentIntent(open)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .build()
-    }
-
-    /**
-     * Offboard or erase. The server forgets the device once it has the acknowledgement, so the
-     * ack goes first, over HTTP so it isn't lost when the socket closes.
-     */
-    private suspend fun endEnrollment(cmd: Command) {
-        if (cmd.kind == "wipe" && !app.enforcer.isDeviceOwner && !app.enforcer.isAdminActive) {
-            runCatching { app.client.ack(cmd.id, false, buildJsonObject { put("error", "Erasing needs Device Owner or device admin") }) }
-            return
-        }
-        val how = when {
-            cmd.kind == "wipe" -> "Erasing the tablet"
-            Offboarding.canRemoveSilently(this) -> "Removing the app unattended over wireless debugging"
-            else -> "Control released; the tablet asks for one tap to finish removing the app"
-        }
+        if (env.type != "ping" && env.type != "live_input") DebugLog.d(TAG) { "server says ${env.type}" }
         try {
-            app.client.ack(cmd.id, true, buildJsonObject { put("message", how) })
+            when (env.type) {
+                "command" -> commands.fetch()
+                "rules.changed" -> syncRules()
+                "time.changed" -> { syncShared(); syncRules() }
+                "app.updated" -> checkin()
+                "live_input" -> if (live.active && live.control) env.data?.let { RemoteControl.perform(this, app.client.json.decodeFromJsonElement(RemoteInput.serializer(), it)) }
+                "ping" -> socket?.send(app.client.json.encodeToString(Envelope.serializer(), Envelope("pong", env.id)))
+            }
         } catch (e: Exception) {
-            Log.w(TAG, "could not confirm ${cmd.kind}; will retry at next check-in", e)
-            return
+            DebugLog.w(TAG, "after ${env.type}", e)
         }
-        socket?.close(1000, null)
-        if (cmd.kind == "wipe") Offboarding.wipe(this) else Offboarding.offboard(this)
-    }
-
-    // --- Live share --------------------------------------------------------------------------
-
-    private var live: Job? = null
-    @Volatile private var liveControl = false
-
-    private fun liveNotice(control: Boolean) = NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
-        .setSmallIcon(R.drawable.ic_shield)
-        .setContentTitle(if (control) "A parent is controlling this screen" else "Your screen is being shared")
-        .setContentText(if (control) "A parent can see and tap this screen." else "A parent is watching this tablet's screen.")
-        .setOngoing(true)
-        .setOnlyAlertOnce(!control)
-        .build()
-
-    /**
-     * Sends about one frame a second until the server says nobody is watching, a stop command
-     * arrives, or [LIVE_MAX_MS] passes. The child sees an ongoing notice the whole time.
-     */
-    private fun startLive(control: Boolean = false) {
-        liveControl = control
-        val nm = getSystemService(NotificationManager::class.java)
-        if (live?.isActive == true) { nm.notify(LIVE_ID, liveNotice(control)); return }
-        nm.notify(LIVE_ID, liveNotice(control))
-        live = scope.launch {
-            val until = SystemClock.elapsedRealtime() + LIVE_MAX_MS
-            try {
-                var failures = 0
-                while (SystemClock.elapsedRealtime() < until && failures < 3) {
-                    val started = SystemClock.elapsedRealtime()
-                    val keep = runCatching {
-                        app.client.sendLiveFrame(ScreenCapture.frame(this@AgentService, maxSide = 1024, quality = 50)).also { failures = 0 }
-                    }.getOrElse { e -> Log.w(TAG, "live frame failed", e); failures++; true }
-                    if (!keep) break
-                    delay((1000 - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(350))
-                }
-            } finally {
-                liveControl = false
-                nm.cancel(LIVE_ID)
-                ScreenCapture.done(this@AgentService)
-                withContext(NonCancellable) { runCatching { app.client.stopLive() } }
-            }
-        }
-    }
-
-    /**
-     * Applies a parent's answer. Approved minutes extend the child's current limited window; when
-     * no limited window is running (no access, outside windows) apps unlock for that long instead.
-     */
-    private fun answerTimeRequest(childId: String?, approved: Boolean, minutes: Int): String {
-        app.store.pendingTimeRequest = null
-        val name = childId?.let { app.store.rules?.child(it)?.name }
-        if (!approved || minutes <= 0) {
-            tellChild("Not this time", "A parent said no to more time${name?.let { " for $it" } ?: ""}.")
-            return "Child told no"
-        }
-        val p = app.enforcer.policy()
-        val occ = p?.occurrence
-        val limited = occ != null && p.childId == childId &&
-            (occ.window.mode == io.github.cerothen.themis.domain.Mode.FIXED || occ.window.mode == io.github.cerothen.themis.domain.Mode.FLEXIBLE)
-        val how = if (limited) {
-            app.enforcer.record(mapOf(occ!!.ref to minutes * 60L), io.github.cerothen.themis.domain.LedgerKind.GRANTED, childId)
-            "Added $minutes min to the current window"
-        } else {
-            app.store.pausedUntil = maxOf(app.store.pausedUntil, System.currentTimeMillis()) + minutes * 60_000L
-            "Unlocked apps for $minutes min"
-        }
-        wake.trySend(Unit)
-        tellChild("You got $minutes more minutes", "A parent said yes${name?.let { ", $it" } ?: ""}.")
-        return how
-    }
-
-    /**
-     * A guardian's bonus or penalty. Inside a limited window it changes that window; outside one
-     * a bonus unlocks apps for that long and a penalty has nothing to take. Returns (message, ok).
-     */
-    private fun adjustTime(childId: String?, seconds: Long, note: String?): Pair<String, Boolean> {
-        if (childId == null || seconds == 0L) return "No child or no minutes" to false
-        val p = app.enforcer.policy()
-        val occ = p?.occurrence?.takeIf { p.childId == childId }
-        val a = io.github.cerothen.themis.domain.TimeAccount.adjustment(occ, seconds, app.enforcer.entriesFor(childId))
-        fun min(s: Long) = if (s % 60 == 0L) "${s / 60}" else "%.2f".format(java.util.Locale.ROOT, s / 60.0).trimEnd('0')
-        val shown = min(Math.abs(seconds))
-        val how = when {
-            a != null -> {
-                app.enforcer.record(mapOf(a.ref to a.seconds), a.kind, childId)
-                if (seconds > 0) "Added $shown min to the current window" else "Took ${min(a.seconds)} min from the current window"
-            }
-            seconds > 0 -> {
-                app.store.pausedUntil = maxOf(app.store.pausedUntil, System.currentTimeMillis()) + seconds * 1000L
-                "Unlocked apps for $shown min"
-            }
-            else -> return "No time-limited window to take time from right now" to false
-        }
-        wake.trySend(Unit)
-        val why = note?.takeIf { it.isNotBlank() }
-        if (seconds > 0) tellChild("You got $shown more minutes", why ?: "A parent gave you extra time.")
-        else tellChild("$shown minutes taken away", why ?: "A parent took away some time.")
-        return how to true
-    }
-
-    /** Asks the child once per window whether to use banked time, when the window is about to run out. */
-    private fun offerBank(policy: Policy?) {
-        val child = policy?.child ?: return
-        val occ = policy.occurrence ?: return
-        if (!screenOn || policy.paused) return
-        val key = "${child.id}|${occ.ref}"
-        if (app.store.bankAsked == key) return
-        if (!io.github.cerothen.themis.domain.TimeAccount.shouldOfferBank(occ, app.enforcer.entriesFor(child.id), app.enforcer.bankBalance(child.id))) return
-        app.store.bankAsked = key
-        runCatching { startActivity(BankActivity.intent(this)) }
-        val n = NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
-            .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle("Use banked time?")
-            .setContentText("Your time is almost up. Tap to choose how much banked time to use.")
-            .setContentIntent(PendingIntent.getActivity(this, 4, BankActivity.intent(this), PendingIntent.FLAG_IMMUTABLE))
-            .setAutoCancel(true)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(CAPTURE_ID, n)
-    }
-
-    /** A guardian adds to (positive) or removes from (negative) a child's bank (older servers send this as a command). */
-    private fun adjustBank(childId: String?, seconds: Long, note: String?): Pair<String, Boolean> {
-        if (childId == null || seconds == 0L) return "No child or no minutes" to false
-        val bank = app.enforcer.bankBalance(childId)
-        val amount = if (seconds > 0) seconds else minOf(-seconds, bank)
-        if (amount <= 0) return "The bank is already empty" to false
-        app.enforcer.recordOne(if (seconds > 0) LedgerKind.BANKED else LedgerKind.EXPIRED, amount, null, childId)
-        fun min(s: Long) = if (s % 60 == 0L) "${s / 60}" else "%.2f".format(java.util.Locale.ROOT, s / 60.0).trimEnd('0')
-        val left = app.enforcer.bankBalance(childId)
-        val why = note?.takeIf { it.isNotBlank() }
-        if (seconds > 0) tellChild("${min(amount)} minutes added to your bank", why ?: "A parent added time to your bank.")
-        else tellChild("${min(amount)} minutes taken from your bank", why ?: "A parent took time from your bank.")
-        nextCheckinAt = 0 // upload the new balance soon
-        wake.trySend(Unit)
-        return (if (seconds > 0) "Added ${min(amount)} min" else "Removed ${min(amount)} min") + "; bank now ${min(left)} min" to true
-    }
-
-    /** A one-off notice to whoever holds the tablet, such as when their screen was captured. */
-    private fun tellChild(title: String, text: String) {
-        val n = NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
-            .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setAutoCancel(true)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(CAPTURE_ID, n)
-    }
-
-    private fun warn(minutes: Int) {
-        val n = NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
-            .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle(if (minutes == 1) "1 minute left" else "$minutes minutes left")
-            .setAutoCancel(true)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(WARN_ID, n)
     }
 
     companion object {
         private const val TAG = "AgentService"
-        private const val NOTIFY_ID = 1
-        private const val WARN_ID = 2
-        private const val CAPTURE_ID = 3
-        private const val LIVE_ID = 5
-        private const val LIVE_MAX_MS = 15 * 60_000L
         private const val SOCKET_LINGER_MS = 2 * 60_000L
+        private const val SCREEN_OFF_LINGER_MS = 30_000L
         private const val ACTION_CHECKIN = "checkin"
+        private const val ACTION_UPLOAD = "upload"
+        private const val ACTION_DUE = "due"
+        private const val RETRY_MINUTES = 5
+        private const val SYNC_AWAKE_MS = 3 * 60_000L
+        private const val AFTER_SYNC_AWAKE_MS = 10_000L
+
+        private var awake: PowerManager.WakeLock? = null
+        private var awakeUntil = 0L
+
+        /**
+         * Keeps the processor running for [ms], or for as long as an earlier call asked for unless
+         * [shorten]. It ends by itself.
+         */
+        @Synchronized
+        fun keepAwake(ctx: Context, ms: Long, shorten: Boolean = false) {
+            val now = SystemClock.elapsedRealtime()
+            awakeUntil = if (shorten) now + ms else maxOf(awakeUntil, now + ms)
+            val lock = awake ?: ctx.applicationContext.getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "themis:checkin").apply { setReferenceCounted(false) }.also { awake = it }
+            lock.acquire(awakeUntil - now)
+        }
 
         fun start(ctx: Context) = ctx.startForegroundService(Intent(ctx, AgentService::class.java))
 
@@ -732,8 +722,12 @@ class AgentService : Service() {
             if (r != null) r.wake.trySend(Unit) else if (AgentApp.from(ctx).store.enrolled) start(ctx)
         }
 
-        fun checkinNow(ctx: Context) =
-            ctx.startForegroundService(Intent(ctx, AgentService::class.java).setAction(ACTION_CHECKIN))
+        fun wakeChanged() { running?.wakeChanged() }
+
+        fun checkinNow(ctx: Context) = ctx.startForegroundService(Intent(ctx, AgentService::class.java).setAction(ACTION_CHECKIN))
+
+        /** Sends what is waiting now, such as a request for more time. */
+        fun uploadNow(ctx: Context) = ctx.startForegroundService(Intent(ctx, AgentService::class.java).setAction(ACTION_UPLOAD))
 
         /** Local midnight tonight, for "pause until tomorrow". */
         fun tomorrowMillis(): Long = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()

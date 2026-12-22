@@ -2,30 +2,67 @@ package io.github.cerothen.themis.domain
 
 import java.time.Duration
 import java.time.Instant
+import kotlin.random.Random
 
 /**
- * Earning rules for one answered question (docs/spec/earning.md): one try per question, a
- * minimum time before an answer counts, no credit if the child left the screen, and never more
- * than the window's remaining earnable time.
+ * Earning rules for one answered question: a minimum time before an answer counts, no credit if
+ * the child left the screen, and never more than the window's cap.
  */
 object EarningRules {
     /** Seconds to credit for an answer. [earnable] comes from [TimeAccount.earnable]. */
-    fun credit(
-        config: EarningConfig,
-        correct: Boolean,
-        shownAt: Instant,
-        answeredAt: Instant,
-        leftScreen: Boolean,
-        earnable: Long,
-    ): Long {
+    fun credit(profile: EarningProfile, correct: Boolean, shownAt: Instant, answeredAt: Instant, leftScreen: Boolean, earnable: Long): Long {
         if (!correct || leftScreen) return 0
-        if (Duration.between(shownAt, answeredAt).seconds < config.minSecondsPerQuestion) return 0
-        return minOf(config.secondsPerCorrect, earnable).coerceAtLeast(0)
+        if (Duration.between(shownAt, answeredAt).seconds < profile.minSeconds) return 0
+        return minOf(profile.creditSeconds, earnable).coerceAtLeast(0)
     }
 
     /** Skips the child has left, given when earlier skips happened. */
-    fun skipsLeft(config: EarningConfig, skips: List<Instant>, now: Instant): Int {
-        val since = now.minus(Duration.ofMinutes(config.skipWindowMinutes.toLong()))
-        return (config.skipsPerWindow - skips.count { it.isAfter(since) }).coerceAtLeast(0)
+    fun skipsLeft(profile: EarningProfile, skips: List<Instant>, now: Instant): Int {
+        val since = now.minus(Duration.ofMinutes(profile.skipWindowMinutes.toLong()))
+        return (profile.skips - skips.count { it.isAfter(since) }).coerceAtLeast(0)
+    }
+}
+
+/** Picks games from an earning profile. */
+object EarningMix {
+    val GRADES = listOf("JK", "SK", "1", "2", "3", "4", "5", "6", "7", "8")
+
+    /** The number of a grade (JK = -1, SK = 0). */
+    fun number(grade: String): Int = (GRADES.indexOf(grade).takeIf { it >= 0 } ?: 2) - 1
+    fun grade(number: Int): String = GRADES[(number + 1).coerceIn(0, GRADES.size - 1)]
+
+    /** [grade] made [offset] grades harder (or easier), kept between JK and 8. */
+    fun level(grade: String, offset: Int): String = grade(number(grade) + offset)
+
+    /**
+     * The games of [profile] this device can play at the child's grade: those [playable] accepts
+     * at the shifted grade.
+     */
+    fun games(profile: EarningProfile, grade: String, playable: (key: String, grade: String) -> Boolean): List<WeightedGame> =
+        profile.games.filter { it.weight > 0 && playable(it.key, level(grade, it.gradeOffset)) }
+
+    /** The game a device falls back on: plain sums, made for every grade and every browser. */
+    const val BASIC = "arithmetic"
+
+    /**
+     * What to play from the games that can be: not one that just broke down, unless nothing else is
+     * left, and [BASIC] when a profile leaves this device with nothing at all.
+     */
+    fun offer(games: List<WeightedGame>, broken: Set<String>, basicReady: Boolean): List<WeightedGame> {
+        val basic = if (basicReady) listOf(WeightedGame(BASIC)) else emptyList()
+        return games.filter { it.key !in broken }.ifEmpty { basic.filter { it.key !in broken } }.ifEmpty { games }.ifEmpty { basic }
+    }
+
+    /** A child's free-time list on a device: what [runs] there, or [BASIC] when the list has games and none does. */
+    fun freeTime(list: List<ArcadeGame>, runs: (key: String) -> Boolean): List<ArcadeGame> =
+        list.filter { runs(it.key) }.ifEmpty { if (list.isEmpty()) list else listOf(ArcadeGame(BASIC, "")) }
+
+    /** One game, at random by weight, avoiding [last] when there is another. */
+    fun pick(games: List<WeightedGame>, random: Random, last: String? = null): WeightedGame? {
+        val pool = games.filter { it.key != last }.ifEmpty { games }
+        if (pool.isEmpty()) return null
+        var n = random.nextInt(pool.sumOf { it.weight })
+        for (g in pool) { n -= g.weight; if (n < 0) return g }
+        return pool.last()
     }
 }

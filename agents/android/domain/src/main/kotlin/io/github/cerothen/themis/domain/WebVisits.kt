@@ -1,18 +1,5 @@
 package io.github.cerothen.themis.domain
 
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-
-/** One page seen open in a browser, as uploaded for the web history report. */
-@Serializable
-data class WebVisit(
-    @SerialName("child_id") val childId: String,
-    @SerialName("device_seq") val deviceSeq: Long,
-    val url: String,
-    val browser: String = "",
-    @SerialName("visited_at") val visitedAt: String,
-)
-
 /**
  * Turns what browsers show in their address bars into visits: cleans the text, ignores search
  * text that isn't an address, and records a page again only when it changes or after [repeatAfterMs].

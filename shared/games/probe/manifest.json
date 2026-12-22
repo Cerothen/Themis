@@ -1,0 +1,12 @@
+{
+  "specVersion": "3.0",
+  "id": "sandbox-probe",
+  "name": "Sandbox probe",
+  "version": "1.0.0",
+  "description": "Tests of a host's sandbox: what a game must be able to do, and what it must not.",
+  "kind": "ARCADE",
+  "supportedGrades": ["JK", "SK", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"],
+  "replay": "EXACT",
+  "minSecondsPerPuzzle": 0,
+  "permissions": ["keepAwake", { "name": "camera", "reason": "Never allowed in the tests" }]
+}

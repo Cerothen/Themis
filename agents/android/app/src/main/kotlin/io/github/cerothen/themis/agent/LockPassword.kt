@@ -18,7 +18,7 @@ object LockPassword {
     /** Registers a reset token once (Device Owner only). Cheap to call often. */
     fun ensureToken(ctx: Context) {
         val dpm = dpm(ctx)
-        if (!dpm.isDeviceOwnerApp(ctx.packageName)) return
+        if (!AgentApp.from(ctx).enforcer.ownsUser) return
         val store = AgentApp.from(ctx).store
         val admin = admin(ctx)
         runCatching {
@@ -26,8 +26,9 @@ object LockPassword {
             if (store.lockResetToken == null) {
                 val token = ByteArray(32).also(SecureRandom()::nextBytes)
                 if (dpm.setResetPasswordToken(admin, token)) store.lockResetToken = Base64.encodeToString(token, Base64.NO_WRAP)
+                else DebugLog.w("LockPassword", "Android refused the reset token")
             }
-        }
+        }.onFailure { DebugLog.w("LockPassword", "reset token", it) }
     }
 
     /**
@@ -36,18 +37,18 @@ object LockPassword {
      */
     fun set(ctx: Context, password: String): String? {
         val dpm = dpm(ctx)
-        if (!dpm.isDeviceOwnerApp(ctx.packageName)) return "Changing the screen lock needs Device Owner"
+        if (!AgentApp.from(ctx).enforcer.ownsUser) return "Changing the screen lock needs Device Owner"
         ensureToken(ctx)
         val admin = admin(ctx)
         val token = AgentApp.from(ctx).store.lockResetToken?.let { Base64.decode(it, Base64.NO_WRAP) }
             ?: return "Android refused to register a reset token"
         if (!dpm.isResetPasswordTokenActive(admin)) {
-            return "The tablet already has a screen lock: unlock it once with it, then try again (Android activates the reset token at the next unlock)"
+            return "The device already has a screen lock: unlock it once with it, then try again (Android activates the reset token at the next unlock)"
         }
         val ok = try {
             dpm.resetPasswordWithToken(admin, password.ifEmpty { null }, token, 0)
         } catch (e: IllegalArgumentException) {
-            return "Android refused the password: ${e.message ?: "too simple for this tablet's policy"}"
+            return "Android refused the password: ${e.message ?: "too simple for this device's policy"}"
         }
         return if (ok) null else "Android refused the password (it may be too short or too simple)"
     }

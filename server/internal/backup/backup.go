@@ -64,6 +64,9 @@ func Write(ctx context.Context, d *sql.DB, dataDir string, w io.Writer, media bo
 		return err
 	}
 	err = filepath.WalkDir(dataDir, func(p string, e fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) && p != dataDir {
+			return nil // deleted while the server runs
+		}
 		if err != nil {
 			return err
 		}
@@ -76,14 +79,19 @@ func Write(ctx context.Context, d *sql.DB, dataDir string, w io.Writer, media bo
 				return fs.SkipDir
 			}
 			return nil
-		case !media && rel == screenshotsDir:
+		case rel == Dir && e.IsDir():
+			return fs.SkipDir
+		case !media && (rel == screenshotsDir || rel == filepath.Join("media", "transfers")):
 			return fs.SkipDir
 		case e.IsDir():
 			return tw.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: filepath.ToSlash(rel) + "/", Mode: 0o700, ModTime: time.Now()})
 		case !e.Type().IsRegular():
 			return nil
 		}
-		return addFile(tw, p, filepath.ToSlash(rel))
+		if err := addFile(tw, p, filepath.ToSlash(rel)); !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
 	})
 	if err != nil {
 		return err

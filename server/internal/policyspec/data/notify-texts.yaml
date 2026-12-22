@@ -1,0 +1,155 @@
+# Texts of every notification the server writes, in each language of the web app.
+#
+# texts: message id to language to title and body. {name} marks a value filled in by the
+# server; names and reasons people typed are never translated. Values made of the server's own
+# words (a device without a name, a length of time, a control level) come from `words`.
+# `counts` has the singular and plural of each unit; {n} is the number.
+#
+# TestTexts checks that every language has every text with the same values.
+
+schemaVersion: 1
+
+languages: [en, fr, de, it]
+
+texts:
+  test:
+    en: { title: "Test notification", body: "If you can read this, the target works." }
+    fr: { title: "Notification de test", body: "Si vous lisez ceci, la destination fonctionne." }
+    de: { title: "Testbenachrichtigung", body: "Wenn Sie das lesen können, funktioniert das Ziel." }
+    it: { title: "Notifica di prova", body: "Se riesce a leggere questo, la destinazione funziona." }
+  time.requested:
+    en: { title: "{child} asks for more time", body: "{time}. {reason}" }
+    fr: { title: "{child} demande plus de temps", body: "{time}. {reason}" }
+    de: { title: "{child} bittet um mehr Zeit", body: "{time}. {reason}" }
+    it: { title: "{child} chiede più tempo", body: "{time}. {reason}" }
+  time.overuse:
+    en: { title: "{child} used more time than allowed", body: "{time} over, while offline." }
+    fr: { title: "{child} a dépassé le temps autorisé", body: "{time} de trop, hors ligne." }
+    de: { title: "{child} hat mehr Zeit genutzt als erlaubt", body: "{time} zu viel, während das Gerät offline war." }
+    it: { title: "{child} ha usato più tempo del consentito", body: "{time} in più, mentre era offline." }
+  call.emergency:
+    en: { title: "{child} made an emergency call", body: "Number {number}." }
+    fr: { title: "{child} a passé un appel d'urgence", body: "Numéro {number}." }
+    de: { title: "{child} hat einen Notruf gewählt", body: "Nummer {number}." }
+    it: { title: "{child} ha fatto una chiamata d'emergenza", body: "Numero {number}." }
+  chore.ticked:
+    en: { title: "{child} ticked a chore", body: "{chore}" }
+    fr: { title: "{child} a coché une tâche", body: "{chore}" }
+    de: { title: "{child} hat eine Aufgabe abgehakt", body: "{chore}" }
+    it: { title: "{child} ha spuntato un incarico", body: "{chore}" }
+  app.requested:
+    en: { title: "{child} asks to install an app", body: "{app}" }
+    fr: { title: "{child} demande à installer une application", body: "{app}" }
+    de: { title: "{child} möchte eine App installieren", body: "{app}" }
+    it: { title: "{child} chiede di installare un'app", body: "{app}" }
+  place.arrived:
+    en: { title: "{child} arrived at {place}", body: "{child} arrived at {place}." }
+    fr: { title: "{child} est à : {place}", body: "Arrivée détectée à : {place}." }
+    de: { title: "{child} ist angekommen: {place}", body: "Ankunft am Ort „{place}“ erkannt." }
+    it: { title: "{child} è a: {place}", body: "Arrivo rilevato a: {place}." }
+  place.left:
+    en: { title: "{child} left {place}", body: "{child} left {place}." }
+    fr: { title: "{child} a quitté : {place}", body: "Départ détecté de : {place}." }
+    de: { title: "{child} hat den Ort verlassen: {place}", body: "Verlassen des Orts „{place}“ erkannt." }
+    it: { title: "{child} ha lasciato: {place}", body: "Partenza rilevata da: {place}." }
+  window.started:
+    en: { title: "Temporary window for {child}", body: "A temporary window has started." }
+    fr: { title: "Plage temporaire pour {child}", body: "Une plage temporaire a commencé." }
+    de: { title: "Vorübergehendes Zeitfenster für {child}", body: "Ein vorübergehendes Zeitfenster hat begonnen." }
+    it: { title: "Finestra temporanea per {child}", body: "È iniziata una finestra temporanea." }
+  window.started_on_device:
+    en: { title: "Temporary window started on {device}", body: "Started with the override PIN." }
+    fr: { title: "Plage temporaire commencée sur {device}", body: "Commencée avec le code d'accès parental." }
+    de: { title: "Vorübergehendes Zeitfenster auf {device} gestartet", body: "Mit der Eltern-PIN gestartet." }
+    it: { title: "Finestra temporanea avviata su {device}", body: "Avviata con il PIN genitori." }
+  summary.weekly:
+    en: { title: "This week: {child}", body: "Screen time: {used}" }
+    fr: { title: "Cette semaine : {child}", body: "Temps d'écran : {used}" }
+    de: { title: "Diese Woche: {child}", body: "Bildschirmzeit: {used}" }
+    it: { title: "Questa settimana: {child}", body: "Tempo di utilizzo: {used}" }
+  summary.weekly_earned:
+    en: { title: "This week: {child}", body: "Screen time: {used}\nEarned by learning: {earned}" }
+    fr: { title: "Cette semaine : {child}", body: "Temps d'écran : {used}\nGagné en apprenant : {earned}" }
+    de: { title: "Diese Woche: {child}", body: "Bildschirmzeit: {used}\nDurch Lernen verdient: {earned}" }
+    it: { title: "Questa settimana: {child}", body: "Tempo di utilizzo: {used}\nGuadagnato imparando: {earned}" }
+  device.quiet:
+    en: { title: "{device} has gone quiet", body: "Not heard from for {ago}. It may be off, out of battery, offline, or the app was stopped." }
+    fr: { title: "{device} ne répond plus", body: "Aucune nouvelle depuis {ago}. L'appareil est peut-être éteint, déchargé ou hors ligne, ou l'application a été arrêtée." }
+    de: { title: "{device} meldet sich nicht mehr", body: "Seit {ago} nichts gehört. Das Gerät ist vielleicht aus, leer oder offline, oder die App wurde beendet." }
+    it: { title: "{device} non risponde più", body: "Nessuna notizia da {ago}. Il dispositivo potrebbe essere spento, scarico o offline, oppure l'app è stata fermata." }
+  device.quiet_battery:
+    en: { title: "{device} has gone quiet", body: "Not heard from for {ago}. It may be off, out of battery, offline, or the app was stopped. Battery was {battery}%." }
+    fr: { title: "{device} ne répond plus", body: "Aucune nouvelle depuis {ago}. L'appareil est peut-être éteint, déchargé ou hors ligne, ou l'application a été arrêtée. La batterie était à {battery} %." }
+    de: { title: "{device} meldet sich nicht mehr", body: "Seit {ago} nichts gehört. Das Gerät ist vielleicht aus, leer oder offline, oder die App wurde beendet. Der Akku war bei {battery} %." }
+    it: { title: "{device} non risponde più", body: "Nessuna notizia da {ago}. Il dispositivo potrebbe essere spento, scarico o offline, oppure l'app è stata fermata. La batteria era al {battery}%." }
+  device.tier_drop:
+    en: { title: "{device}: control level dropped", body: "From {from} to {to}." }
+    fr: { title: "{device} : niveau de contrôle réduit", body: "De « {from} » à « {to} »." }
+    de: { title: "{device}: Kontrollstufe gesunken", body: "Von „{from}“ auf „{to}“." }
+    it: { title: "{device}: livello di controllo ridotto", body: "Da «{from}» a «{to}»." }
+  device.reconnect_requested:
+    en: { title: "A device wants to reconnect", body: "{device} is waiting for approval." }
+    fr: { title: "Un appareil veut se reconnecter", body: "{device} attend votre accord." }
+    de: { title: "Ein Gerät möchte sich wieder verbinden", body: "{device} wartet auf Ihre Freigabe." }
+    it: { title: "Un dispositivo vuole riconnettersi", body: "{device} attende l'approvazione." }
+  device.server_untrusted:
+    en: { title: "{device} could not verify the server", body: "Something answered in the server's place. Check the device's network." }
+    fr: { title: "{device} n'a pas pu vérifier le serveur", body: "Quelque chose a répondu à la place du serveur. Vérifiez le réseau de l'appareil." }
+    de: { title: "{device} konnte den Server nicht überprüfen", body: "Etwas hat anstelle des Servers geantwortet. Prüfen Sie das Netzwerk des Geräts." }
+    it: { title: "{device} non ha potuto verificare il server", body: "Qualcosa ha risposto al posto del server. Controlli la rete del dispositivo." }
+  device.lockout_expiring:
+    en: { title: "{device} has not been in contact", body: "Its anti-lockout expiry is in {left}. Connect it to the server's network to reset the countdown." }
+    fr: { title: "{device} n'a pas donné de nouvelles", body: "Son délai anti-blocage expire dans {left}. Connectez l'appareil au réseau du serveur pour relancer le compte à rebours." }
+    de: { title: "{device} hatte keinen Kontakt", body: "Der Aussperrschutz läuft ab in: {left}. Verbinden Sie das Gerät mit dem Netzwerk des Servers, um den Countdown zurückzusetzen." }
+    it: { title: "{device} non ha avuto contatti", body: "La scadenza anti-blocco è tra {left}. Colleghi il dispositivo alla rete del server per azzerare il conto alla rovescia." }
+  device.lockout_released:
+    en: { title: "{device} reached its anti-lockout expiry", body: "It has lifted its restrictions until it reaches the server again." }
+    fr: { title: "{device} a atteint son délai anti-blocage", body: "L'appareil a levé ses restrictions jusqu'à ce qu'il joigne de nouveau le serveur." }
+    de: { title: "{device}: Aussperrschutz abgelaufen", body: "Das Gerät hat seine Einschränkungen aufgehoben, bis es den Server wieder erreicht." }
+    it: { title: "{device} ha raggiunto la scadenza anti-blocco", body: "Il dispositivo ha tolto le restrizioni finché non raggiunge di nuovo il server." }
+  device.lockout_locked:
+    en: { title: "{device} reached its anti-lockout expiry", body: "It is locked and offers to reconnect or be erased." }
+    fr: { title: "{device} a atteint son délai anti-blocage", body: "L'appareil est verrouillé et propose de se reconnecter ou d'être effacé." }
+    de: { title: "{device}: Aussperrschutz abgelaufen", body: "Das Gerät ist gesperrt und bietet an, sich wieder zu verbinden oder gelöscht zu werden." }
+    it: { title: "{device} ha raggiunto la scadenza anti-blocco", body: "Il dispositivo è bloccato e propone di riconnettersi o di essere cancellato." }
+  server.update:
+    en: { title: "Version {version} is available", body: "This server runs {current}. The new version is under Settings, Updates." }
+    fr: { title: "La version {version} est disponible", body: "Ce serveur utilise {current}. La nouvelle version se trouve sous Paramètres, Mises à jour." }
+    de: { title: "Version {version} ist verfügbar", body: "Dieser Server läuft mit {current}. Die neue Version steht unter Einstellungen, Updates." }
+    it: { title: "È disponibile la versione {version}", body: "Questo server usa {current}. La nuova versione è in Impostazioni, Aggiornamenti." }
+
+words:
+  someone: { en: Someone, fr: "Quelqu'un", de: Jemand, it: Qualcuno }
+  a_device: { en: A device, fr: Un appareil, de: Ein Gerät, it: Un dispositivo }
+  a_while: { en: a while, fr: un certain temps, de: einiger Zeit, it: un po' }
+  tier.notify: { en: Notifications only, fr: Notifications seulement, de: Nur Benachrichtigungen, it: Solo notifiche }
+  tier.usage_access: { en: Usage access, fr: "Accès à l'utilisation", de: Nutzungszugriff, it: Accesso ai dati di utilizzo }
+  tier.accessibility: { en: Accessibility, fr: Accessibilité, de: Bedienungshilfe, it: Accessibilità }
+  tier.device_admin: { en: Device admin, fr: "Administrateur de l'appareil", de: Geräteadministrator, it: Amministratore del dispositivo }
+  tier.device_owner: { en: Device owner, fr: "Propriétaire de l'appareil", de: Geräteeigentümer, it: Proprietario del dispositivo }
+  approve: { en: Approve, fr: Accepter, de: Erlauben, it: Approva }
+  approved: { en: Approved, fr: Accepté, de: Erlaubt, it: Approvato }
+  refuse: { en: Reject, fr: Refuser, de: Ablehnen, it: Rifiuta }
+  refused: { en: Rejected, fr: Refusé, de: Abgelehnt, it: Rifiutato }
+  choose_group: { en: Approve…, fr: Accepter…, de: Erlauben …, it: Approva… }
+  wake: { en: Wake it, fr: Réveiller, de: Wecken, it: Riattiva }
+  install: { en: Install, fr: Installer, de: Installieren, it: Installa }
+  installing: { en: Installing, fr: Installation en cours, de: Wird installiert, it: Installazione in corso }
+  waking: { en: Wake-up sent, fr: Réveil envoyé, de: Wecksignal gesendet, it: Segnale inviato }
+
+counts:
+  minutes:
+    en: { one: "{n} minute", other: "{n} minutes" }
+    fr: { one: "{n} minute", other: "{n} minutes" }
+    de: { one: "{n} Minute", other: "{n} Minuten" }
+    it: { one: "{n} minuto", other: "{n} minuti" }
+  hours:
+    en: { one: "{n} hour", other: "{n} hours" }
+    fr: { one: "{n} heure", other: "{n} heures" }
+    de: { one: "{n} Stunde", other: "{n} Stunden" }
+    it: { one: "{n} ora", other: "{n} ore" }
+  days:
+    en: { one: "{n} day", other: "{n} days" }
+    fr: { one: "{n} jour", other: "{n} jours" }
+    de: { one: "{n} Tag", other: "{n} Tage" }
+    it: { one: "{n} giorno", other: "{n} giorni" }

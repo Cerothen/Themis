@@ -16,6 +16,8 @@ RestartSec=5
 StateDirectory=themis
 StateDirectoryMode=0750
 ReadWritePaths=/var/lib/themis
+# Where it may ask themis-update.service for a new version.
+ReadWritePaths=-/var/spool/themis-update
 
 # Hardening
 NoNewPrivileges=yes

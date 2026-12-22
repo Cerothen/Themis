@@ -1,26 +1,20 @@
 import createClient from 'openapi-fetch';
-import type { paths, components } from './schema';
+import type { components, paths } from './schema';
+import { ApiError, codeFor } from './errors';
 
 /** Typed client for the server API, generated from server/openapi/openapi.yaml. */
 export const api = createClient<paths>({ baseUrl: '', credentials: 'same-origin' });
 
 export type Schemas = components['schemas'];
+export { ApiError };
 
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-/** Returns data or throws an ApiError with the server's problem detail. */
+/** Returns data or throws an ApiError carrying a translatable code. */
 export async function unwrap<T>(p: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
   const { data, error, response } = await p;
   if (!response.ok) {
-    const detail = (error as { detail?: string } | undefined)?.detail ?? response.statusText;
-    throw new ApiError(response.status, detail);
+    const e = error as { detail?: string; errors?: { location?: string; message?: string; value?: unknown }[] } | undefined;
+    const detail = e?.detail ?? response.statusText;
+    throw new ApiError(response.status, codeFor(response.status, detail), detail, e?.errors);
   }
   return data as T;
 }

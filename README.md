@@ -1,39 +1,44 @@
 # Themis
 
-Self-hosted parental controls for Android tablets and phones. Windows, macOS and iOS agents are planned ([plan](docs/spec/platforms.md)).
+Self-hosted parental controls for Android tablets and phones and Windows computers. An iPhone and iPad app is [written but untested](agents/ios/README.md); a macOS agent is [planned](docs/spec/platforms.md).
 
 > **Alpha.** Usable, but much of it is not yet tested on real devices. Read the [alpha notes](docs/guide/alpha-notes.md) first.
 
 ## What it does
 
-- **Schedules per child:** no limit, fixed time, flexible time that can be earned, or no access; holidays; daily app limits; always allowed and always blocked apps. Enforced on the device, offline too.
-- **Earning time:** learning games and questions from JK to grade 8 (Ontario curriculum), custom game packages, a time bank the child chooses when to spend.
-- **Right now:** live dashboard, give or take time, temporary override windows (say, no limit for a road trip), requests for more time, chores.
-- **Devices:** web history, per-app domain reports, DNS filter or WireGuard, screenshots, live view with optional remote control, install and update apps, find my tablet, messages, lock and unlock.
-- **Phones:** call log, who can call and be called, and emergency numbers always allowed, with an urgent alert to parents.
-- **Self-hosted:** one Go binary with SQLite, built-in accounts, OIDC or forward auth, web push notifications, an installable web app (PWA). No cloud service is required.
+- **Rules that stack:** put rules in policies, share them between children and devices, and see exactly which policy decides what.
+- **Schedules:** no limit, a time limit, or no access; holidays; daily limits per group of apps; temporary windows for a road trip. Enforced on the device, offline too.
+- **Earning time:** learning games from JK to grade 8 (Ontario curriculum), your own game packages, and a time bank the child chooses when to spend.
+- **Requests:** more time, a new app, a finished chore. Answer from your phone.
+- **Devices:** apps, screenshots, live view with optional control, files, find and ring, messages, lock and unlock, DNS filter or WireGuard.
+- **Reports:** screen time, web pages, domains per app, calls, learning, places.
+- **Phones:** who can call and be called. Emergency numbers always work, with an urgent alert to parents.
+- **For the family:** permission groups decide which adult sees and does what; children can see what is collected about them. English, French, German and Italian.
+- **Self-hosted:** one Go binary with SQLite; built-in accounts, OIDC or forward auth; encrypted backups; notifications in the browser or by 23 services. No cloud service is required.
 
 ## Get started
 
 1. [Install the server](docs/guide/install.md) (Debian package, Docker, or a Windows zip).
-2. [Add a tablet or phone](docs/guide/add-a-tablet.md). "Full control" is set up from the tablet itself over Wireless debugging, or from the web app over USB. No factory reset is needed.
+2. [Add a device](docs/guide/add-a-device.md). On Android, "full control" is set up from the device itself over wireless debugging, or from the web app over USB. No factory reset is needed.
 3. [Everyday use](docs/guide/everyday-use.md).
 
-Downloads: [GitHub releases](https://github.com/Cerothen/themis/releases) (server archives, .deb and the Android APK). Docker image: `ghcr.io/cerothen/themis`.
+To look around first, `themis demo --data-dir demo` fills an empty folder with a made-up family, then `themis serve --data-dir demo` runs it (sign in as `demo`, password `demo-demo-demo`).
+
+Downloads: [GitHub releases](https://github.com/Cerothen/themis/releases) (server archives, .deb and the Android app). Docker image: `ghcr.io/cerothen/themis`.
 
 ## Repository
 
 | Folder | What |
 | --- | --- |
-| `server/` | Go server: API (OpenAPI at `/api/openapi.yaml`), WebSocket hub, auth, SQLite storage |
-| `web/` | React + Mantine admin web app (PWA) |
-| `agents/android/` | Kotlin Android agent; `domain/` holds the shared rules engine in plain Kotlin |
-| `shared/` | Capability matrix (what works on which tier and Android version) and setup guides |
+| `server/` | Go server: API (OpenAPI at `/api/openapi.yaml`), policy engine, SQLite storage |
+| `web/` | React + Mantine web app (PWA) |
+| `agents/android/` | Kotlin Android agent; `domain/` holds the rules engine in plain Kotlin |
+| `shared/` | What every component reads: capability matrix, policy settings, permissions, setup guides, test fixtures |
 | `deploy/` | Packaging: .deb, systemd, Docker, install script |
 | `docs/` | [User guide](docs/README.md) and the [design spec](docs/spec/README.md) |
 
-Build: `make web server` builds the server with the web app inside (`dist/themis`). The Android app builds with Gradle in `agents/android` (needs the Android SDK). See [CLAUDE.md](CLAUDE.md) for contributor rules: development happens on `dev`, and `main` gets releases.
+`make` builds the server with the web app and the games inside (`dist/themis`), `make test` runs the server and web checks, `make test-games` plays every built-in game, `make test-browser` drives the web app in a browser, `make test-agent` runs the Android app's tests (needs the Android SDK), and `make test-emulator` runs the app on an emulator. See [CLAUDE.md](CLAUDE.md) for contributor rules: development happens on `dev`, and `main` gets releases.
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE). The Android app's third-party licenses are listed in the app (About › Open-source licenses).
+Apache License 2.0. See [LICENSE](LICENSE). The Android app lists its third-party licenses.

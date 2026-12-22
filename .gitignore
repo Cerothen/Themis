@@ -1,5 +1,6 @@
 # OS and editors
 .DS_Store
+__pycache__/
 Thumbs.db
 .idea/
 .vscode/
@@ -8,17 +9,23 @@ Thumbs.db
 # Go
 /server/bin/
 /dist/
+/games/out/
+/server/internal/games/builtin/*.tar
 
 # Node / web
 node_modules/
 /web/dist/
+/web/test-results/
 *.tsbuildinfo
 
 # Android
 .gradle/
+.kotlin/
 /agents/android/**/build/
 /agents/android/local.properties
 *.apk
+!server/internal/app/testdata/small.apk
+/e2e-device.log
 *.aab
 *.keystore
 !agents/android/app/debug.keystore
@@ -35,3 +42,16 @@ node_modules/
 /server/internal/webui/dist/*
 !/server/internal/webui/dist/.gitkeep
 /dist/
+/games/out/
+/server/internal/games/builtin/*.tar
+
+# Pages of the Windows app, built from agents/windows/ui
+/agents/windows/core/web/*
+!/agents/windows/core/web/.gitkeep
+/agents/windows/build/
+/agents/windows/ui/test-results/
+
+# iOS app
+/agents/ios/build/
+/agents/ios/.build/
+/agents/ios/*.xcodeproj/

@@ -47,7 +47,7 @@ else
   install -m 0755 "$TMP/themis" /usr/bin/themis
   install -d /etc/themis
   [ -f /etc/themis/themis.yaml ] || install -m 0640 "$TMP/deploy/config/themis.yaml" /etc/themis/themis.yaml
-  install -m 0644 "$TMP/deploy/systemd/themis.service" /etc/systemd/system/themis.service
+  install -m 0644 "$TMP"/deploy/systemd/themis* /etc/systemd/system/
   sh "$TMP/deploy/postinstall.sh" configure
 fi
 

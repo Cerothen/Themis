@@ -132,7 +132,12 @@ func (h *Hub) Deliver(ctx context.Context, cmd *devices.Command) {
 		return
 	}
 	b, _ := json.Marshal(cmd)
-	if err := c.send(ctx, Message{Type: "command", ID: cmd.ID, Data: b}); err == nil {
+	err := c.send(ctx, Message{Type: "command", ID: cmd.ID, Data: b})
+	if err != nil && h.Waker != nil {
+		// The connection died without a word, as phones do; the command waits for the next one.
+		h.Waker.Wake(cmd.DeviceID)
+	}
+	if err == nil {
 		_ = h.Devices.MarkDelivered(ctx, cmd.ID)
 		if updated, err := h.Devices.Command(ctx, cmd.ID); err == nil {
 			h.Event("command.updated", updated)
@@ -204,22 +209,11 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 		}
 		h.Devices.Touch(ctx, deviceID)
 		switch m.Type {
-		case "ack":
-			var a struct {
-				OK     bool            `json:"ok"`
-				Result json.RawMessage `json:"result"`
-			}
-			_ = json.Unmarshal(m.Data, &a)
-			if cmd, err := h.Devices.Ack(ctx, deviceID, m.ID, a.OK, a.Result); err == nil {
-				h.Event("command.updated", cmd)
-				if devices.RemovesDevice(cmd.Kind) && cmd.Status == "done" {
-					h.Event("device.removed", map[string]string{"id": deviceID})
-				}
-			}
 		case "status":
 			var st devices.Status
 			if json.Unmarshal(m.Data, &st) == nil {
-				if _, err := h.Devices.Checkin(ctx, deviceID, st); err == nil {
+				st.Users = nil // accounts come and go with the check-in
+				if _, _, err := h.Devices.Checkin(ctx, deviceID, st); err == nil {
 					h.Event("device.status", map[string]any{"id": deviceID, "online": true, "controlTier": st.ControlTier, "battery": st.Battery})
 				}
 			}

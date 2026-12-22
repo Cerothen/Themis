@@ -1,0 +1,72 @@
+import { Alert, Button, Card, Center, PasswordInput, Stack, TextInput, Title } from '@mantine/core';
+import { useDocumentTitle } from '@mantine/hooks';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api, unwrap } from '../api/client';
+import { errorText } from '../api/errors';
+import { MIN_PASSWORD } from '../lib/password';
+import { useAuthConfig } from '../api/hooks';
+
+/** Sign-in, and the first-run form that creates the first administrator. */
+export function LoginPage() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const cfg = useAuthConfig();
+  const [username, setUsername] = useState('');
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  // Single sign-on sends the browser back here with a code when it fails.
+  const [err, setErr] = useState(() => {
+    const code = new URLSearchParams(location.search).get('error');
+    return code ? t(`login.error.${code}`, { defaultValue: t('login.error.sso') }) : '';
+  });
+  const [busy, setBusy] = useState(false);
+  const first = cfg.data?.firstRun;
+
+  const title = first ? t('login.firstRunTitle') : t('login.title');
+  useDocumentTitle(title);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr('');
+    try {
+      if (first) await unwrap(api.POST('/api/v1/auth/first-run', { body: { username, name: name || username, password } }));
+      else await unwrap(api.POST('/api/v1/auth/login', { body: { username, password } }));
+      await qc.invalidateQueries();
+    } catch (x) {
+      setErr(errorText(x));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Center mih="100dvh" p="md">
+      <Card withBorder w={380} maw="100%" padding="lg">
+        <form onSubmit={submit}>
+          <Stack>
+            <Title order={3}>{title}</Title>
+            {err && <Alert color="red">{err}</Alert>}
+            {cfg.data?.oidc && !first && (
+              <Button component="a" href={`/api/v1/auth/oidc/start?returnTo=${encodeURIComponent(location.pathname === '/login' ? '/' : location.pathname)}`} variant="light">
+                {cfg.data.oidcLabel || t('login.oidc')}
+              </Button>
+            )}
+            {(cfg.data?.builtin || first) && (
+              <>
+                <TextInput label={t('login.username')} value={username} onChange={(e) => setUsername(e.currentTarget.value)} autoComplete="username" required />
+                {first && <TextInput label={t('login.displayName')} value={name} onChange={(e) => setName(e.currentTarget.value)} />}
+                <PasswordInput label={t('login.password')} description={first ? t('sec.resetHint', { n: MIN_PASSWORD }) : undefined} minLength={first ? MIN_PASSWORD : undefined} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete={first ? 'new-password' : 'current-password'} required />
+                <Button type="submit" loading={busy}>
+                  {first ? t('login.createAdmin') : t('login.signIn')}
+                </Button>
+              </>
+            )}
+          </Stack>
+        </form>
+      </Card>
+    </Center>
+  );
+}

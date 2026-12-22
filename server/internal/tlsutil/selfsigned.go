@@ -59,6 +59,8 @@ func EnsureSelfSigned(dir string, hosts []string) (*SelfSigned, error) {
 			return nil, err
 		}
 	}
+	// Devices know the authority only by its fingerprint, so it has to come with the answer.
+	cert.Certificate = append(cert.Certificate[:1:1], ca.Raw)
 	sum := sha256.Sum256(ca.Raw)
 	return &SelfSigned{
 		Certificate:   cert,
@@ -125,7 +127,7 @@ func issueServer(dir string, ca *x509.Certificate, caPriv *ecdsa.PrivateKey, hos
 		SerialNumber: serial(),
 		Subject:      pkix.Name{CommonName: firstOr(hosts, "localhost")},
 		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().AddDate(1, 0, 0),
+		NotAfter:     time.Now().AddDate(0, 0, 820), // some systems refuse more than 825 days
 		KeyUsage:     x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}
@@ -169,7 +171,8 @@ func coversHosts(cert tls.Certificate, hosts []string) bool {
 
 func expiresSoon(cert tls.Certificate) bool {
 	leaf, err := x509.ParseCertificate(cert.Certificate[0])
-	return err != nil || time.Until(leaf.NotAfter) < 30*24*time.Hour
+	// Checked at start only, so a server that runs for a year must not run out.
+	return err != nil || time.Until(leaf.NotAfter) < 365*24*time.Hour
 }
 
 func serial() *big.Int {

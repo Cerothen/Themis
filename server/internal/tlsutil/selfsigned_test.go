@@ -1,6 +1,7 @@
 package tlsutil
 
 import (
+	"crypto/sha256"
 	"crypto/x509"
 	"testing"
 )
@@ -19,6 +20,14 @@ func TestEnsureSelfSigned(t *testing.T) {
 		if err := leaf.VerifyHostname(h); err != nil {
 			t.Errorf("host %s: %v", h, err)
 		}
+	}
+
+	// A device compares the authority in the answer with the fingerprint it pinned.
+	if n := len(a.Certificate.Certificate); n != 2 {
+		t.Fatalf("the server sends %d certificates, want its own and the authority", n)
+	}
+	if sum := sha256.Sum256(a.Certificate.Certificate[1]); colonHex(sum[:]) != a.CAFingerprint {
+		t.Error("the second certificate is not the pinned authority")
 	}
 
 	// Same CA after reload, new server cert when hosts change.

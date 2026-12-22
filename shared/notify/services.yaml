@@ -1,0 +1,130 @@
+# Themis notification services (nikoksr/notify v1.6.0, MIT).
+#
+# One entry per service a notification target can use. The server builds the
+# target form from this list (GET /notify/services). Fields marked secret are
+# sealed at rest and write-only in the API.
+#
+# Fields: id, name, library (notify subpackage), fields[{id,name,secret?,optional?,kind?}].
+# Left out on purpose: WhatsApp (broken upstream), LINE Notify (shut down),
+# Twitter/X and Reddit (gated APIs), Viber and WeChat (commercial accounts),
+# FCM (internal transport), DingTalk and Lark. `browser` is Web Push, sent by the server itself;
+# the web app fills its fields in from the browser it runs in. Message texts are in texts.yaml.
+
+schemaVersion: 1
+
+services:
+  - id: browser
+    name: Browser
+    library: webpush
+    fields: [{id: browser, name: Browser, optional: true}, {id: endpoint, name: Push address}, {id: p256dh, name: Public key, secret: true}, {id: auth, name: Shared secret, secret: true}]
+  - id: smtp
+    name: Email (SMTP)
+    library: mail
+    fields: [{id: host, name: Server}, {id: port, name: Port, kind: int}, {id: username, name: Username, optional: true}, {id: password, name: Password, secret: true, optional: true}, {id: from, name: From address}, {id: to, name: To addresses, kind: list}]
+  - id: ses
+    name: Amazon SES
+    library: amazonses
+    fields: [{id: access_key_id, name: Access key id}, {id: secret_access_key, name: Secret access key, secret: true}, {id: region, name: Region}, {id: from, name: From address}, {id: to, name: To addresses, kind: list}]
+  - id: sns
+    name: Amazon SNS
+    library: amazonsns
+    fields: [{id: access_key_id, name: Access key id}, {id: secret_access_key, name: Secret access key, secret: true}, {id: region, name: Region}, {id: topic_arn, name: Topic ARN}]
+  - id: mailgun
+    name: Mailgun
+    library: mailgun
+    fields: [{id: domain, name: Domain}, {id: api_key, name: API key, secret: true}, {id: from, name: From address}, {id: to, name: To addresses, kind: list}]
+  - id: mailtrap
+    name: Mailtrap
+    library: mailtrap
+    fields: [{id: token, name: API token, secret: true}, {id: from, name: From address}, {id: to, name: To addresses, kind: list}]
+  - id: sendgrid
+    name: SendGrid
+    library: sendgrid
+    fields: [{id: api_key, name: API key, secret: true}, {id: from, name: From address}, {id: to, name: To addresses, kind: list}]
+  - id: discord
+    name: Discord
+    library: discord
+    fields: [{id: bot_token, name: Bot token, secret: true}, {id: channel_ids, name: Channel ids, kind: list}]
+  - id: slack
+    name: Slack
+    library: slack
+    fields: [{id: token, name: Bot token, secret: true}, {id: channel_ids, name: Channel ids, kind: list}]
+  - id: telegram
+    name: Telegram
+    library: telegram
+    fields: [{id: token, name: Bot token, secret: true}, {id: chat_ids, name: Chat ids, kind: list}]
+  - id: matrix
+    name: Matrix
+    library: matrix
+    fields: [{id: homeserver, name: Homeserver URL}, {id: user_id, name: User id}, {id: access_token, name: Access token, secret: true}, {id: room_id, name: Room id}]
+  - id: msteams
+    name: Microsoft Teams
+    library: msteams
+    fields: [{id: webhook_url, name: Workflows webhook URL, secret: true}]
+  - id: googlechat
+    name: Google Chat
+    library: googlechat
+    fields: [{id: webhook_url, name: Webhook URL, secret: true}]
+  - id: mattermost
+    name: Mattermost
+    library: mattermost
+    fields: [{id: url, name: Server URL}, {id: username, name: Username}, {id: password, name: Password, secret: true}, {id: team, name: Team}, {id: channel_ids, name: Channel ids, kind: list}]
+  - id: rocketchat
+    name: Rocket.Chat
+    library: rocketchat
+    fields: [{id: url, name: Server URL}, {id: user_id, name: User id}, {id: token, name: Token, secret: true}, {id: channel_ids, name: Channels, kind: list}]
+  - id: pushover
+    name: Pushover
+    library: pushover
+    fields: [{id: token, name: App token, secret: true}, {id: recipients, name: User keys, kind: list}]
+  - id: pushbullet
+    name: Pushbullet
+    library: pushbullet
+    fields: [{id: token, name: Access token, secret: true}, {id: device_nicknames, name: Device nicknames, kind: list}]
+  - id: bark
+    name: Bark
+    library: bark
+    fields: [{id: device_key, name: Device key, secret: true}, {id: server_url, name: Server URL, optional: true}]
+  - id: pagerduty
+    name: PagerDuty
+    library: pagerduty
+    fields: [{id: routing_key, name: Routing key, secret: true}]
+  - id: twilio
+    name: Twilio SMS
+    library: twilio
+    fields: [{id: account_sid, name: Account SID}, {id: auth_token, name: Auth token, secret: true}, {id: from, name: From number}, {id: to, name: To numbers, kind: list}]
+  - id: plivo
+    name: Plivo SMS
+    library: plivo
+    fields: [{id: auth_id, name: Auth id}, {id: auth_token, name: Auth token, secret: true}, {id: from, name: From number}, {id: to, name: To numbers, kind: list}]
+  - id: textmagic
+    name: TextMagic SMS
+    library: textmagic
+    fields: [{id: username, name: Username}, {id: api_key, name: API key, secret: true}, {id: to, name: To numbers, kind: list}]
+  - id: http
+    name: Webhook (also ntfy and Gotify)
+    library: http
+    fields: [{id: url, name: URL}, {id: method, name: Method, optional: true}, {id: headers, name: Headers, secret: true, optional: true}]
+  - id: syslog
+    name: Syslog (Linux)
+    library: syslog
+    fields: [{id: network, name: Network, optional: true}, {id: address, name: Address, optional: true}, {id: tag, name: Tag, optional: true}]
+
+# Events a target can subscribe to.
+events:
+  - { id: time.requested, name: Time request }
+  - { id: call.emergency, name: Emergency call }
+  - { id: device.quiet, name: Device went quiet }
+  - { id: device.tier_drop, name: Control tier dropped }
+  - { id: time.overuse, name: Overuse warning }
+  - { id: chore.ticked, name: Chore ticked }
+  - { id: window.started, name: Temporary window started }
+  - { id: app.requested, name: App install request }
+  - { id: place.arrived, name: Arrived at a place }
+  - { id: place.left, name: Left a place }
+  - { id: summary.weekly, name: Weekly summary }
+  - { id: server.update, name: New version of the server }
+  - { id: device.reconnect_requested, name: Device waiting to reconnect }
+  - { id: device.server_untrusted, name: Device could not verify the server, always: true }
+  - { id: device.lockout_expiring, name: Device close to anti-lockout expiry, always: true }
+  - { id: device.lockout_released, name: Device let go after anti-lockout expiry, always: true }

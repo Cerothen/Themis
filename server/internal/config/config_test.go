@@ -66,3 +66,21 @@ func TestDataDirRequired(t *testing.T) {
 		t.Fatal("expected error without dataDir")
 	}
 }
+
+func TestLockedSignIn(t *testing.T) {
+	for yml, want := range map[string]Locked{
+		"auth:\n  oidc:\n    enabled: false\n  forwardAuth:\n    enabled: false\n": {},
+		"auth:\n  oidc:\n    enabled: true\n    clientSecretFile: /nowhere\n":      {OIDC: true},
+		"auth:\n  forwardAuth:\n    userHeader: X-User\n":                          {ForwardAuth: true},
+	} {
+		path := filepath.Join(t.TempDir(), "t.yaml")
+		if err := os.WriteFile(path, []byte("dataDir: "+t.TempDir()+"\n"+yml), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("THEMIS_CONFIG", path)
+		c, _, err := Load(nil)
+		if err != nil || c.Locked != want {
+			t.Errorf("%s: %+v, %v", yml, c.Locked, err)
+		}
+	}
+}

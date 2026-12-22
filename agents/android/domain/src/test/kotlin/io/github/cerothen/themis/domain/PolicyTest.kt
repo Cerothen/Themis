@@ -1,0 +1,208 @@
+package io.github.cerothen.themis.domain
+
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class PolicyTest {
+    private val zone = ZoneId.of("America/Toronto")
+    private val game = "com.game"
+    private val chat = "com.chat"
+    private val day = LocalDate.of(2026, 12, 21) // a Monday
+
+    private fun at(h: Int, m: Int = 0, d: LocalDate = day): Instant = d.atTime(h, m).atZone(zone).toInstant()
+
+    private fun seg(from: Int, to: Int, mode: Mode, limit: Int = 0, ref: String = "s/0/$day", bank: Boolean = false, earn: String = "", group: String = "") =
+        Segment(at(from).toString(), at(to % 24, 0, if (to == 24) day.plusDays(1) else day).toString(), mode, limit, earn.isNotEmpty(), earn, bank, softwareGroup = group, windowRef = ref)
+
+    private fun bundle(segments: List<Segment>, settings: Map<String, JsonElement> = emptyMap(), software: List<Rule> = emptyList(), earnings: List<EarningProfile> = emptyList(), groups: Map<String, List<String>> = emptyMap()) =
+        RulesBundle(children = listOf(ChildRules("kid", "Sam", "3", settings = settings, software = software, segments = segments, earnings = earnings.associateBy { it.id }, windowGroups = groups)))
+
+    private fun entry(kind: LedgerKind, seconds: Long, ref: String? = "s/0/$day", seq: Long = 1, t: Instant = at(16)) = LedgerEntry(kind, seconds, ref, "kid", seq, t.toString())
+
+    private fun policy(b: RulesBundle, now: Instant, entries: List<LedgerEntry> = emptyList(), used: Map<String, Long> = emptyMap(), child: String? = "kid", temp: List<LocalTempWindow> = emptyList(), paused: Boolean = false) =
+        Policy(b, child, now, zone, entries, setOf("com.phone"), paused, used, temp)
+
+    @Test
+    fun limitedWindowCountsBlocksAndGrows() {
+        val b = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60)))
+        assertEquals(3600, policy(b, at(16)).remainingSeconds)
+        assertEquals(Verdict.Allow(true), policy(b, at(16)).verdict(game))
+        val used = listOf(entry(LedgerKind.USED, 3600))
+        val p = policy(b, at(16), used)
+        assertEquals(BlockReason.TIME_UP, p.blockReason)
+        assertEquals(Verdict.Block(BlockReason.TIME_UP), p.verdict(game))
+        assertEquals(Verdict.Allow(false), p.verdict("com.phone"))
+        assertEquals(600, policy(b, at(16), used + entry(LedgerKind.GRANTED, 600)).remainingSeconds)
+        assertEquals(setOf(game), p.suspendSet(listOf(game, "com.phone")))
+        assertEquals(100, TimeAccount.overBy(p.slot!!, used + entry(LedgerKind.USED, 100)))
+    }
+
+    @Test fun `a user account with an app list only allows those apps`() {
+        val open = bundle(listOf(seg(0, 24, Mode.UNLIMITED)), software = listOf(Rule(Rule.ALLOW, entries = listOf(chat)), Rule(Rule.DENY, entries = listOf(game))))
+        val b = open.copy(device = open.device.copy(onlyApps = OnlyApps("g", "School", listOf(game, "org.school"))))
+        val p = policy(b, at(12))
+        assertEquals(BlockReason.NOT_IN_ACCOUNT, (p.verdict(chat) as Verdict.Block).reason)
+        assertEquals(BlockReason.ALWAYS_BLOCKED, (p.verdict(game) as Verdict.Block).reason, "the rules still count for apps in the list")
+        assertTrue(p.verdict("org.school") is Verdict.Allow)
+        p.essential.forEach { assertTrue(p.verdict(it) is Verdict.Allow, it) }
+    }
+
+    @Test fun `whoever signs in takes the place of the default child`() {
+        val b = RulesBundle(device = BundleDevice(defaultChildId = "a"), children = listOf(ChildRules(id = "a"), ChildRules(id = "b")))
+        assertEquals("a", b.current(null)?.id)
+        assertEquals("b", b.current("b")?.id)
+        assertEquals("a", b.current("gone")?.id)
+        val asks = b.copy(device = b.device.copy(loginMode = "ask"))
+        assertNull(asks.current(null))
+        assertEquals("b", asks.current("b")?.id)
+    }
+
+    @Test
+    fun firstMatchingGroupDecides() {
+        val b = bundle(
+            listOf(seg(0, 24, Mode.NO_ACCESS, group = "g9")), groups = mapOf("g9" to listOf("com.read")),
+            software = listOf(Rule(Rule.ALLOW, entries = listOf("com.clock")), Rule(Rule.DENY, entries = listOf(chat, "com.clock"), source = Source(blockName = "Chat apps"))),
+        )
+        val p = policy(b, at(12))
+        assertEquals(Verdict.Allow(false), p.verdict("com.clock"))
+        assertEquals("Chat apps", (p.verdict(chat) as Verdict.Block).source?.label)
+        assertEquals(BlockReason.NO_ACCESS, (p.verdict(game) as Verdict.Block).reason)
+        assertEquals(Verdict.Allow(false), p.verdict("com.read"))
+        val closed = bundle(listOf(seg(0, 24, Mode.UNLIMITED)), mapOf("software.unmatched" to JsonPrimitive("deny")), listOf(Rule(Rule.LIMIT, 1, listOf(game, chat))))
+        assertEquals(BlockReason.ALWAYS_BLOCKED, (policy(closed, at(12)).verdict("com.other") as Verdict.Block).reason)
+        assertEquals(20, policy(closed, at(12), used = mapOf(game to 40)).appSecondsLeft(chat))
+        assertEquals(BlockReason.APP_LIMIT, (policy(closed, at(12), used = mapOf(game to 40, chat to 20)).verdict(chat) as Verdict.Block).reason)
+        assertEquals(Verdict.Allow(false), policy(closed, at(12), used = mapOf(game to 400), paused = true).verdict(chat))
+    }
+
+    @Test
+    fun dailyLimitSpansWindowsAndOnlyGrantsExtendIt() {
+        val b = bundle(listOf(seg(8, 12, Mode.UNLIMITED, ref = "a/0/$day"), seg(12, 20, Mode.TIME_LIMITED, 60, ref = "b/0/$day", bank = true)), mapOf("time.daily_limit_minutes" to JsonPrimitive(90)))
+        val morning = policy(b, at(9))
+        assertTrue(morning.counting)
+        assertEquals(5400, morning.remainingSeconds)
+        val e = listOf(entry(LedgerKind.USED, 4800, "a/0/$day"))
+        assertEquals(600, policy(b, at(13), e).remainingSeconds)
+        val full = e + entry(LedgerKind.USED, 600, "b/0/$day")
+        val p = policy(b, at(13), full)
+        assertEquals(BlockReason.DAILY_LIMIT, p.blockReason)
+        assertFalse(TimeAccount.shouldOfferBank(p.slot, full, 1000, p.dailyRemaining))
+        assertEquals(300, policy(b, at(13), full + entry(LedgerKind.GRANTED, 300, "temp/x", t = at(12, 30))).dailyRemaining)
+    }
+
+    @Test
+    fun nobodySignedIn() {
+        val b = RulesBundle(noChild = ChildRules(segments = listOf(seg(0, 24, Mode.NO_ACCESS, ref = "outside/$day"))), children = bundle(emptyList()).children)
+        assertEquals(Verdict.Block(BlockReason.NO_CHILD), policy(b, at(12), child = null).verdict(game))
+        val open = b.copy(noChild = b.noChild.copy(settings = mapOf("device.no_child_access" to JsonPrimitive("unrestricted")), software = listOf(Rule(Rule.DENY, entries = listOf(chat)))))
+        assertEquals(Verdict.Allow(false), policy(open, at(12), child = null).verdict(game))
+        assertTrue(policy(open, at(12), child = null).verdict(chat) is Verdict.Block)
+    }
+
+    @Test
+    fun temporaryWindowsOutrankAndEnd() {
+        val b = bundle(listOf(seg(0, 24, Mode.NO_ACCESS)))
+        val t = LocalTempWindow("t1", "kid", Mode.UNLIMITED, startsAt = at(12).toString(), endsAt = at(13).toString())
+        assertNull(policy(b, at(12, 30), temp = listOf(t)).blockReason)
+        assertEquals(BlockReason.NO_ACCESS, policy(b, at(13), temp = listOf(t)).blockReason)
+        assertTrue(policy(b, at(12, 30), temp = listOf(t.copy(mode = Mode.PAUSE))).paused)
+        assertEquals(at(12), Timeline.nextChange(b.children[0], at(11), zone, listOf(t)))
+        // Once the bundle carries it, the bundle's version counts.
+        val carried = bundle(listOf(seg(12, 13, Mode.TIME_LIMITED, 5, ref = "temp/t1")))
+        assertEquals(300, policy(carried, at(12, 30), temp = listOf(t)).remainingSeconds)
+    }
+
+    @Test
+    fun bankIsDrawnGraduallyAndReturned() {
+        val b = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 10, bank = true)))
+        val slot = policy(b, at(16)).slot!!
+        val used = listOf(entry(LedgerKind.USED, 600))
+        assertTrue(TimeAccount.shouldOfferBank(slot, used, 500, null))
+        assertEquals(60, TimeAccount.bankToSpend(slot, used, allowance = 100, bank = 500, dailyRemaining = null))
+        val drawn = used + entry(LedgerKind.BANK_SPENT, 60) + entry(LedgerKind.USED, 60)
+        assertEquals(40, TimeAccount.bankToSpend(slot, drawn, 100, 500, null))
+        assertEquals(0, TimeAccount.bankToSpend(slot, drawn + entry(LedgerKind.BANK_SPENT, 40), 100, 500, null))
+        assertEquals(40, TimeAccount.unusedDraw(slot, drawn + entry(LedgerKind.BANK_SPENT, 40), null))
+        assertFalse(TimeAccount.usesBank(policy(bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 10))), at(16)).slot))
+        // The server's balance already holds entries up to its seq.
+        assertEquals(130, TimeAccount.bank(listOf(entry(LedgerKind.EARNED, 500, seq = 1), entry(LedgerKind.EARNED, 60, seq = 2), entry(LedgerKind.BANK_SPENT, 30, seq = 3)), 100, 1))
+        assertEquals(0, TimeAccount.bank(listOf(entry(LedgerKind.BANK_SPENT, 900, seq = 9)), 100, 1))
+    }
+
+    @Test
+    fun earningGoesToTheBankUpToTheCap() {
+        val e = EarningProfile("e", secondsPerCorrect = 60, maxMinutesPerWindow = 2, timeMultiplierPct = 150, minSeconds = 3, skips = 2, skipWindowMinutes = 60)
+        val b = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 10, earn = "e")), earnings = listOf(e))
+        val p = policy(b, at(16))
+        assertEquals(e, p.earning)
+        assertEquals(120, TimeAccount.earnable(p.slot, p.earning, emptyList()))
+        assertEquals(30, TimeAccount.earnable(p.slot, p.earning, listOf(entry(LedgerKind.EARNED, 90))))
+        val t = at(16)
+        assertEquals(90, EarningRules.credit(e, true, t, t.plusSeconds(5), false, 120))
+        assertEquals(30, EarningRules.credit(e, true, t, t.plusSeconds(5), false, 30))
+        assertEquals(0, EarningRules.credit(e, true, t, t.plusSeconds(1), false, 120))
+        assertEquals(0, EarningRules.credit(e, true, t, t.plusSeconds(5), true, 120))
+        assertEquals(1, EarningRules.skipsLeft(e, listOf(t, t.minusSeconds(7200)), t.plusSeconds(1)))
+        assertEquals(listOf(LedgerKind.EARNED to 90L), TimeAccount.earned(p.slot!!, e, 90))
+        val lost = e.copy(bankable = false)
+        val now = TimeAccount.earned(p.slot!!, lost, 90).map { (k, s) -> entry(k, s) }
+        assertEquals(690, TimeAccount.remaining(p.slot!!, now))
+        assertEquals(0, TimeAccount.unusedDraw(p.slot!!, now, lost))
+        assertEquals(emptyList(), TimeAccount.earned(policy(bundle(listOf(seg(0, 24, Mode.UNLIMITED))), at(9)).slot!!, lost, 90))
+    }
+
+    @Test
+    fun mixUsesOffsetsAndWeights() {
+        val e = EarningProfile("e", games = listOf(WeightedGame("math", 3, 1), WeightedGame("custom:x", 1), WeightedGame("off", 0)))
+        val games = EarningMix.games(e, "3") { key, grade -> key != "math" || grade == "4" }
+        assertEquals(listOf("math", "custom:x"), games.map { it.key })
+        assertEquals("custom:x", EarningMix.pick(games, Random(1), last = "math")!!.key)
+        assertEquals("8", EarningMix.level("8", 2))
+        assertEquals("JK", EarningMix.level("SK", -2))
+        assertNull(EarningMix.pick(emptyList(), Random(1)))
+    }
+
+    @Test
+    fun choresCallsAndWarnings() {
+        val c = Chore("c", "Bed", 600, days = 1, expiresAt = at(18).toString())
+        assertTrue(c.dueOn(day.dayOfWeek, at(9)))
+        assertFalse(c.dueOn(day.plusDays(1).dayOfWeek, at(9)))
+        assertFalse(c.dueOn(day.dayOfWeek, at(18)))
+        assertEquals(listOf(5), Policy.warningsCrossed(310, 290))
+
+        val r = ChildRules(
+            settings = mapOf("calling.restrict_incoming" to JsonPrimitive(true), "calling.all_calls" to JsonPrimitive("none"), "calling.unknown_calls" to JsonPrimitive("incoming")),
+            phones = listOf(Rule(Rule.ALLOW, entries = listOf("+14165550100")), Rule(Rule.DENY, entries = listOf("416 555 0100", "6475550000"))),
+        )
+        fun ok(rules: ChildRules, n: String?, incoming: Boolean = true, known: Boolean = false, last: Long? = null) = CallPolicy.allows(rules, n, incoming, known, false, last, 10_000_000)
+        assertTrue(ok(r, "4165550100"))
+        assertFalse(ok(r, "6475550000", known = true))
+        assertTrue(ok(r, "6475550000", incoming = false)) // outgoing is not restricted
+        assertFalse(ok(r, null))
+        assertTrue(ok(r, "9055551234", known = true))
+        assertTrue(ok(r, null, last = 9_999_000))
+        val all = r.copy(settings = r.settings + ("calling.all_calls" to JsonPrimitive("both")) + ("calling.restrict_outgoing" to JsonPrimitive(true)))
+        assertFalse(ok(all, "9055551234", known = true))
+        for (n in listOf("911", "112", "+999")) assertTrue(ok(all, n, incoming = false))
+    }
+
+    @Test
+    fun usageMeterUsesMonotonicTime() {
+        val m = UsageMeter()
+        m.observe(0, true, "w")
+        m.observe(10_500, true, "w")
+        m.observe(20_000, false, "w")
+        m.observe(30_000, true, "w", screenOn = false)
+        m.observe(40_000, true, "w")
+        assertEquals(mapOf("w" to 20L), m.drain())
+    }
+}

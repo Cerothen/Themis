@@ -1,0 +1,196 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from './app';
+
+/** Packs a game folder the way an author would. */
+function pack(folder: string) {
+  const tar = join(mkdtempSync(join(tmpdir(), 'game-')), 'game.tar');
+  execFileSync('tar', ['-cf', tar, '-C', folder, '.']);
+  return tar;
+}
+
+test.describe('sandbox', () => {
+  // The probe tries what must be refused, and the browser says so in the console.
+  // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture names from the pattern
+  test.use({ allow: async ({}, use) => { await use([/example\.org/, /Content Security Policy/i, /ERR_FAILED|ERR_BLOCKED/, /Permission/i, /^401 GET \/api\/v1\/me$/]); } });
+
+  test('a game does everything a page can and nothing more', async ({ app, page }) => {
+    await page.goto('/learning/customGames');
+    await page.locator('input[type=file]').setInputFiles(pack('../shared/games/probe'));
+    // It asks for the camera, so the parent is asked at once.
+    await expect(app.dialog().getByText('What Sandbox probe may do')).toBeVisible();
+    await expect(app.dialog().getByText('Never allowed in the tests')).toBeVisible();
+    await expect(page.getByLabel('Use the camera')).not.toBeChecked();
+    await expect(page.getByLabel('Keep the screen on')).toBeChecked();
+    await app.dialog().getByRole('button', { name: 'Cancel' }).click();
+    const row = page.getByRole('row', { name: /Sandbox probe/ });
+    await expect(row.getByText('Waiting for you')).toBeVisible();
+    await row.getByRole('button', { name: 'Try' }).click();
+    await expect(page.getByText(/^(Solved|Passed|Failed:.*)/).first()).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByText(/^Failed:/)).toHaveCount(0);
+  });
+});
+
+/** The complete example of the specification, which people and AI assistants start from. */
+function specExample() {
+  const spec = readFileSync('../docs/spec/game-packages.md', 'utf8').split('## 9. Complete example')[1]!;
+  const dir = join(mkdtempSync(join(tmpdir(), 'spec-')), 'missing-part');
+  mkdirSync(dir);
+  writeFileSync(join(dir, 'manifest.json'), /```json\n([\s\S]*?)\n```/.exec(spec)![1]!);
+  writeFileSync(join(dir, 'index.html'), /```html\n([\s\S]*?)\n```/.exec(spec)![1]!);
+  return dir;
+}
+
+test('the example of the specification installs from a compressed file and plays', async ({ app, page }) => {
+  await page.goto('/learning/customGames');
+  const saving = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Specification for making games' }).click();
+  const saved = await saving;
+  expect(saved.suggestedFilename()).toBe('game-packages-3.0.md');
+  expect(readFileSync(await saved.path(), 'utf8')).toBe(readFileSync('../docs/spec/game-packages.md', 'utf8'));
+
+  const dir = specExample();
+  execFileSync('tar', ['-czf', `${dir}.tar.gz`, '-C', join(dir, '..'), 'missing-part']);
+  await page.locator('input[type=file]').setInputFiles(`${dir}.tar.gz`);
+  await expect(app.dialog().getByText('What Missing Part may do')).toBeVisible();
+  await expect(app.dialog().getByText('Notes about this package')).toHaveCount(0);
+  await app.dialog().getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('row', { name: /Missing Part/ }).getByRole('button', { name: 'Try' }).click();
+  await expect(app.dialog().getByText('Ready')).toBeVisible();
+  const game = app.dialog().frameLocator('iframe');
+  const [, first, sum] = /(\d+) \+ \? = (\d+)/.exec((await game.locator('#task').textContent())!)!;
+  await expect(game.locator('#answers button')).toHaveCount(4);
+  await game.locator('#answers').getByRole('button', { name: String(Number(sum) - Number(first)), exact: true }).click();
+  await expect(app.dialog().getByText('Passed')).toBeVisible();
+});
+
+test('every game can be tried', async ({ app, page }) => {
+  await page.goto('/learning/games');
+  await page.getByRole('row', { name: /Missing number/ }).getByRole('button', { name: 'Try' }).click();
+  await expect(app.dialog().getByText('Ready')).toBeVisible();
+  const task = app.dialog().frameLocator('iframe').locator('.stage');
+  await expect(task).not.toBeEmpty();
+  const before = await task.textContent();
+  await app.dialog().getByLabel('Seed').fill('12345');
+  await expect(task).not.toHaveText(before!);
+});
+
+test('a played round is replayed as the child had it', async ({ app, page }) => {
+  await page.goto('/reports/learning');
+  const row = page.getByRole('row', { name: /Arithmetic.*Wrong/ }).first();
+  await row.getByRole('button', { name: 'Replay' }).click();
+  const facts = app.dialog().getByRole('table').first();
+  const fact = (name: string) => facts.getByRole('row', { name }).getByRole('cell').textContent();
+  const game = app.dialog().frameLocator('iframe');
+  // The game makes the same task from the seed, and shows the child's answer next to its own.
+  await expect(game.locator('body')).toContainText((await fact('Task'))!.replace('?', '').trim());
+  await expect(game.locator('body')).toContainText((await fact('Child’s answer'))!);
+  await game.getByRole('button', { name: 'Right answer' }).click();
+  await expect(game.locator('body')).toContainText((await fact('Right answer'))!);
+});
+
+test('a game that is random in play says what a replay can show', async ({ app, page }) => {
+  let replay = 'START';
+  await page.route('**/api/v1/custom-games', async (route) => {
+    const r = await route.fetch();
+    const games = (await r.json()) as { versions: { manifest: { replay: string } }[] }[];
+    for (const g of games) for (const v of g.versions) v.manifest.replay = replay;
+    await route.fulfill({ response: r, json: games });
+  });
+  const open = async () => {
+    await page.goto('/reports/learning');
+    await page.getByRole('row', { name: /Arithmetic.*Wrong/ }).first().getByRole('button', { name: 'Replay' }).click();
+  };
+  await open();
+  await expect(app.dialog().getByText('What happened during play isn’t repeated')).toBeVisible();
+  await expect(app.dialog().locator('iframe')).toBeVisible();
+  replay = 'NONE';
+  await open();
+  await expect(app.dialog().getByText('This game can’t be replayed')).toBeVisible();
+  await expect(app.dialog().getByRole('row', { name: 'Child’s answer' })).toBeVisible();
+  await expect(app.dialog().locator('iframe')).toHaveCount(0);
+});
+
+test('free skips are a choice per game', async ({ app, page }) => {
+  await page.goto('/learning/games');
+  await page.getByRole('row', { name: /^.*Spelling/ }).getByRole('button', { name: 'Edit' }).click();
+  await expect(app.dialog().getByLabel('Free skips')).toBeChecked();
+  await app.dialog().getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('row', { name: /Tangram/ }).getByRole('button', { name: 'Edit' }).click();
+  await app.dialog().getByLabel('Free skips').check();
+  await app.save();
+  const games = (await app.api('GET', '/games')) as { key: string; freeSkips: boolean }[];
+  expect(games.filter((g) => g.freeSkips).map((g) => g.key).sort()).toEqual(['spelling', 'tangram', 'word_forge']);
+});
+
+test('a built-in game is downloaded, changed, uploaded and put back', async ({ app, page }) => {
+  await page.goto('/learning/games');
+  const row = page.getByRole('row', { name: /Word Search/i });
+  await row.getByRole('button').last().click();
+  const saving = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Download' }).click();
+  const zip = await (await saving).path();
+  const dir = mkdtempSync(join(tmpdir(), 'own-'));
+  execFileSync('unzip', ['-q', zip, '-d', dir]);
+  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...manifest, version: '2.0-mine' }));
+  execFileSync('tar', ['-czf', `${dir}.tar.gz`, '-C', dir, '.']);
+  await page.goto('/learning/customGames');
+  await page.locator('input[type=file]').setInputFiles(`${dir}.tar.gz`);
+  await app.dialog().getByRole('button', { name: 'Save' }).click();
+  const mine = page.getByRole('row', { name: /2\.0-mine/ });
+  await expect(mine.getByText('Active')).toBeVisible();
+  const first = page.getByRole('row', { name: new RegExp(manifest.version) });
+  await first.getByRole('button', { name: 'Make active' }).click();
+  await expect(first.getByText('Active')).toBeVisible();
+  await expect(mine.getByRole('button', { name: 'Make active' })).toBeVisible();
+
+  await page.goto('/learning/games');
+  await row.getByRole('button', { name: 'Edit' }).click();
+  await app.tab('Versions');
+  await expect(app.dialog().getByText('2.0-mine')).toBeVisible();
+  await app.dialog().getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog', { name: 'Delete this version?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('2.0-mine')).toHaveCount(0);
+});
+
+test('a game reads aloud and lights up each word', async ({ app, page }) => {
+  // The browser of the tests has no voices, so one that says two words and stays at the second.
+  await page.addInitScript(() => {
+    const voice = { name: 'Test', lang: 'en-CA', default: true, localService: true, voiceURI: 'test' };
+    const said: string[] = [];
+    Object.assign(window, { said });
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class { constructor(public text: string) {} } });
+    Object.defineProperty(window, 'speechSynthesis', { value: {
+      speaking: false, pending: false, getVoices: () => [voice], addEventListener() {}, removeEventListener() {}, resume() {}, cancel() {},
+      speak(u: { text: string; onboundary: (e: object) => void }) { said.push(u.text); setTimeout(() => u.onboundary({ name: 'word', charIndex: u.text.indexOf(' ') + 1, charLength: 1 }), 50); },
+    } });
+  });
+  await page.goto('/learning/games');
+  await page.getByRole('row', { name: /Word problems/ }).getByRole('button', { name: 'Try' }).click();
+  await expect(app.dialog().getByText('Ready')).toBeVisible();
+  const game = app.dialog().frameLocator('iframe');
+  await game.getByRole('button', { name: 'Read it aloud' }).click();
+  const words = (await game.locator('h1').textContent())!.split(' ');
+  await expect(game.locator('.lit')).toHaveText(words[1]!);
+  expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual([expect.stringContaining(`${words[0]} ${words[1]}`)]);
+});
+
+test('a grade is chosen while trying a game', async ({ app, page }) => {
+  await page.goto('/learning/games');
+  await page.getByRole('row', { name: /Missing number/ }).getByRole('button', { name: 'Try' }).click();
+  const grade = app.dialog().getByRole('combobox', { name: 'Grade' });
+  await app.pick('Grade', '3');
+  await expect(grade).toHaveValue('G3');
+  await expect(app.dialog().getByText('Ready')).toBeVisible();
+});
+
+test('lists open in front of an editor inside an editor', async ({ app, page }) => {
+  await page.goto('/learning/games');
+  await page.getByRole('row', { name: /Missing number/ }).getByRole('button', { name: 'Edit' }).click();
+  await app.dialog().getByRole('button', { name: 'Try' }).click();
+  await app.pick('Grade', '2');
+  await expect(app.dialog().getByRole('combobox', { name: 'Grade' })).toHaveValue('G2');
+});

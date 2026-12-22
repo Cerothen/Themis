@@ -1,0 +1,23 @@
+{
+  "name": "themis-windows-pages",
+  "private": true,
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test --trace off"
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "fast-xml-parser": "^5.12.1",
+    "typescript": "^5.9.3",
+    "yaml": "^2.8.0"
+  }
+}

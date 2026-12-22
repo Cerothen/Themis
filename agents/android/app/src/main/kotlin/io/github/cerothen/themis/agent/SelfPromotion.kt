@@ -30,9 +30,10 @@ object SelfPromotion {
     const val PAIRING_SERVICE = "_adb-tls-pairing._tcp"
     const val CONNECT_SERVICE = "_adb-tls-connect._tcp"
     private const val NOTIFY_ID = 10
+    private const val TAG = "SelfPromotion"
 
     /** What the setup screen shows. */
-    data class State(val host: String? = null, val pairingPort: Int? = null, val connectPort: Int? = null, val step: String = "Not started")
+    data class State(val host: String? = null, val pairingPort: Int? = null, val connectPort: Int? = null, val step: String = "")
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
@@ -65,13 +66,14 @@ object SelfPromotion {
                 override fun onServiceFound(info: NsdServiceInfo) {
                     @Suppress("DEPRECATION")
                     nsd.resolveService(info, object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(i: NsdServiceInfo, code: Int) {}
+                        override fun onResolveFailed(i: NsdServiceInfo, code: Int) = DebugLog.w(TAG, "could not resolve $type: $code")
                         override fun onServiceResolved(i: NsdServiceInfo) {
                             // Other devices on the Wi-Fi advertise too; keep only this device's own daemon.
-                            if (i.host?.hostAddress !in localAddresses()) return
+                            if (i.host?.hostAddress !in localAddresses()) return DebugLog.d(TAG) { "ignored another device's $type" }
+                            DebugLog.i(TAG, "found $type on port ${i.port}")
                             _state.value = if (type == PAIRING_SERVICE) {
                                 showPairingPrompt(ctx)
-                                _state.value.copy(host = i.host.hostAddress, pairingPort = i.port, step = "Type the pairing code in the notification")
+                                _state.value.copy(host = i.host.hostAddress, pairingPort = i.port, step = ctx.getString(R.string.adb_type_code))
                             } else {
                                 _state.value.copy(host = _state.value.host ?: i.host.hostAddress, connectPort = i.port)
                             }
@@ -79,15 +81,15 @@ object SelfPromotion {
                     })
                 }
                 override fun onServiceLost(info: NsdServiceInfo) {}
-                override fun onDiscoveryStarted(t: String) {}
+                override fun onDiscoveryStarted(t: String) = DebugLog.i(TAG, "looking for $t")
                 override fun onDiscoveryStopped(t: String) {}
-                override fun onStartDiscoveryFailed(t: String, code: Int) {}
+                override fun onStartDiscoveryFailed(t: String, code: Int) = DebugLog.w(TAG, "looking for $t failed: $code")
                 override fun onStopDiscoveryFailed(t: String, code: Int) {}
             }
             nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, l)
             listeners += l
         }
-        _state.value = State(step = "Turn on Wireless debugging, then tap \"Pair device with pairing code\"")
+        _state.value = State(step = ctx.getString(R.string.adb_turn_on))
     }
 
     private fun localAddresses(): Set<String> =
@@ -101,16 +103,16 @@ object SelfPromotion {
     }
 
     private fun showPairingPrompt(ctx: Context) {
-        val input = RemoteInput.Builder(PairingCodeReceiver.KEY_CODE).setLabel("6-digit code").build()
+        val input = RemoteInput.Builder(PairingCodeReceiver.KEY_CODE).setLabel(ctx.getString(R.string.adb_code)).build()
         val pi = PendingIntent.getBroadcast(
             ctx, 0, Intent(ctx, PairingCodeReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         )
-        val action = NotificationCompat.Action.Builder(R.drawable.ic_shield, "Enter code", pi).addRemoteInput(input).build()
+        val action = NotificationCompat.Action.Builder(R.drawable.ic_shield, ctx.getString(R.string.adb_enter), pi).addRemoteInput(input).build()
         val n = NotificationCompat.Builder(ctx, AgentApp.CH_SETUP)
             .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle("Enter the Wi-Fi pairing code")
-            .setContentText("Type the 6-digit code shown in Wireless debugging")
+            .setContentTitle(ctx.getString(R.string.adb_enter))
+            .setContentText(ctx.getString(R.string.adb_enter_text))
             .addAction(action)
             .build()
         ctx.getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, n)
@@ -120,10 +122,10 @@ object SelfPromotion {
         ctx.getSystemService(NotificationManager::class.java).cancel(NOTIFY_ID)
         val s = _state.value
         if (s.pairingPort == null || s.host == null) {
-            _state.value = s.copy(step = "Pairing port not found; reopen \"Pair device with pairing code\"")
+            _state.value = s.copy(step = ctx.getString(R.string.adb_no_port))
             return
         }
-        _state.value = s.copy(step = "Pairing…")
+        _state.value = s.copy(step = ctx.getString(R.string.adb_pairing))
         thread(name = "self-promotion") { run(ctx.applicationContext, s.host, s.pairingPort, code) }
     }
 
@@ -131,11 +133,12 @@ object SelfPromotion {
         fun step(text: String) { _state.value = _state.value.copy(step = text) }
         try {
             LocalAdb(ctx).use { adb ->
-                if (!adb.pair(host, pairingPort, code)) { step("Pairing failed. Check the code and try again."); return }
-                step("Paired. Connecting…")
+                if (!adb.pair(host, pairingPort, code)) { DebugLog.w(TAG, "pairing refused"); step(ctx.getString(R.string.adb_pair_failed)); return }
+                step(ctx.getString(R.string.connecting))
                 val port = _state.value.connectPort
                 val connected = if (port != null) adb.connect(host, port) else adb.connectTls(ctx, 15_000)
-                if (!connected) { step("Paired, but couldn't connect. Keep Wireless debugging on and try again."); return }
+                DebugLog.i(TAG, "connected: $connected (port ${port ?: "searched for"})")
+                if (!connected) { step(ctx.getString(R.string.adb_no_connect)); return }
                 val failures = mutableListOf<String>()
                 val skipped = mutableListOf<String>()
                 val failed = Regex("(?i)\\b(error|exception|failure|not allowed|unknown command|unknown permission|not found)\\b")
@@ -144,6 +147,7 @@ object SelfPromotion {
                 for (cmd in commands(ctx).filter { !(owner && it.command.startsWith("dpm set-device-owner")) }) {
                     step("${cmd.label}…")
                     val out = runCatching { adb.shell(cmd.command) }.getOrElse { it.message ?: "error" }
+                    DebugLog.i(TAG, "${cmd.command}\n  -> ${out.ifEmpty { "(no output)" }}")
                     // Optional steps may be refused by some brands, Android versions or devices without a SIM.
                     if (failed.containsMatchIn(out)) { if (cmd.required) failures += "${cmd.command}\n$out" else skipped += cmd.label }
                 }
@@ -152,17 +156,18 @@ object SelfPromotion {
                 val e = AgentApp.from(ctx).enforcer
                 step(
                     when {
-                        e.isDeviceOwner && failures.isEmpty() -> "Full control is set up. Wireless debugging is off again; you can re-add accounts now." +
-                            (if (skipped.isEmpty()) "" else "\n\nNot turned on here (Admin mode has a button for each, where this device supports it):\n" + skipped.joinToString("\n") { "• $it" })
-                        e.isDeviceOwner -> "Full control is set up, but some steps failed:\n" + failures.joinToString("\n")
-                        else -> "Couldn't take full control:\n" + failures.joinToString("\n").ifBlank { "unknown reason" } +
-                            "\nRemove every account from Settings > Accounts and try again."
+                        e.isDeviceOwner && failures.isEmpty() -> ctx.getString(R.string.adb_done) +
+                            (if (skipped.isEmpty()) "" else "\n\n" + ctx.getString(R.string.adb_skipped) + "\n" + skipped.joinToString("\n") { "• $it" })
+                        e.isDeviceOwner -> ctx.getString(R.string.adb_partly) + "\n" + failures.joinToString("\n")
+                        else -> ctx.getString(R.string.adb_failed) + "\n" + failures.joinToString("\n").ifBlank { "?" } +
+                            "\n" + ctx.getString(R.string.adb_accounts)
                     },
                 )
                 AgentService.poke(ctx)
             }
         } catch (e: Exception) {
-            step("Setup failed: ${e.message ?: e.javaClass.simpleName}")
+            DebugLog.w(TAG, "setup failed", e)
+            step(ctx.getString(R.string.setup_failed, e.message ?: e.javaClass.simpleName))
         } finally {
             stop(ctx)
         }

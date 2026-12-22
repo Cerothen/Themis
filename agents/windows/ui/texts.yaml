@@ -1,0 +1,112 @@
+# Texts only the Windows app has, or words differently from the Android app. Everything else comes
+# from agents/android/app/src/main/res/values*/strings.xml.
+lock:
+  en: Lock
+  fr: Verrouiller
+  de: Sperren
+  it: Blocca
+sign_out:
+  en: Sign out of Windows
+  fr: Se déconnecter de Windows
+  de: Von Windows abmelden
+  it: Esci da Windows
+still_open:
+  en: You can still use
+  fr: Tu peux encore utiliser
+  de: Das kannst du noch benutzen
+  it: Puoi ancora usare
+programs_wait:
+  en: Your programs stay open behind this page. Nothing is lost.
+  fr: Tes programmes restent ouverts derrière cette page. Rien n’est perdu.
+  de: Deine Programme bleiben hinter dieser Seite offen. Es geht nichts verloren.
+  it: I tuoi programmi restano aperti dietro questa pagina. Non si perde nulla.
+closed_title:
+  en: "%1$s was closed"
+  fr: "%1$s a été fermé"
+  de: "%1$s wurde geschlossen"
+  it: "%1$s è stato chiuso"
+exempt:
+  en: No rules apply in this Windows account.
+  fr: Aucune règle ne s’applique dans ce compte Windows.
+  de: In diesem Windows-Konto gelten keine Regeln.
+  it: In questo account Windows non vale nessuna regola.
+setup_text:
+  en: In the web app, open Devices, then Add device, and choose Windows. Type the address and the code you see there.
+  fr: Dans l’application web, ouvrez Appareils, puis Ajouter un appareil, et choisissez Windows. Saisissez l’adresse et le code affichés.
+  de: Öffnen Sie in der Web-App Geräte, dann Gerät hinzufügen, und wählen Sie Windows. Geben Sie die Adresse und den Code von dort ein.
+  it: Nell’app web apri Dispositivi, poi Aggiungi dispositivo, e scegli Windows. Scrivi l’indirizzo e il codice che vedi lì.
+setup_refused:
+  en: The server didn’t accept the code. It works once and for a short time. Get a new one.
+  fr: Le serveur a refusé le code. Il ne sert qu’une fois et pendant peu de temps. Demandez-en un nouveau.
+  de: Der Server hat den Code nicht angenommen. Er gilt nur einmal und nur kurz. Holen Sie einen neuen.
+  it: Il server non ha accettato il codice. Vale una volta sola e per poco tempo. Prendine uno nuovo.
+setup_unreachable:
+  en: The server doesn’t answer yet. This computer keeps trying.
+  fr: Le serveur ne répond pas encore. Cet ordinateur continue d’essayer.
+  de: Der Server antwortet noch nicht. Dieser Computer versucht es weiter.
+  it: Il server non risponde ancora. Questo computer continua a provare.
+install_yes_text:
+  en: A parent said yes. It stays open for %1$d minutes.
+  fr: Un parent a dit oui. C’est possible pendant %1$d minutes.
+  de: Ein Elternteil hat Ja gesagt. Es geht %1$d Minuten lang.
+  it: Un genitore ha detto sì. Resta possibile per %1$d minuti.
+erase_failed:
+  en: This computer can’t erase itself. Use the reset in Windows’ settings.
+  fr: Cet ordinateur ne peut pas s’effacer lui-même. Utilisez la réinitialisation dans les paramètres de Windows.
+  de: Dieser Computer kann sich nicht selbst löschen. Verwenden Sie das Zurücksetzen in den Windows-Einstellungen.
+  it: Questo computer non può cancellarsi da solo. Usa il ripristino nelle impostazioni di Windows.
+needs_newer_browser:
+  en: Needs a newer WebView2 (%1$d)
+  fr: Nécessite une version plus récente de WebView2 (%1$d)
+  de: Braucht eine neuere WebView2 (%1$d)
+  it: Serve una versione più recente di WebView2 (%1$d)
+filter_problem:
+  en: The web filter can’t start
+  fr: Le filtre web ne démarre pas
+  de: Der Webfilter kann nicht starten
+  it: Il filtro web non si avvia
+one_moment:
+  en: One moment…
+  fr: Un instant…
+  de: Einen Moment …
+  it: Un momento…
+privacy_live_text:
+  en: A parent can take a screenshot, watch or control the screen, ring this computer, and look at its files. You see a notice when they look at the screen or files.
+  fr: Un parent peut faire une capture d’écran, regarder ou contrôler l’écran, faire sonner cet ordinateur et consulter ses fichiers. Tu vois un message quand il regarde l’écran ou les fichiers.
+  de: Ein Elternteil kann ein Bildschirmfoto machen, den Bildschirm ansehen oder steuern, diesen Computer klingeln lassen und seine Dateien ansehen. Du siehst einen Hinweis, wenn jemand den Bildschirm oder die Dateien ansieht.
+  it: Un genitore può fare uno screenshot, guardare o controllare lo schermo, far suonare questo computer e vedere i suoi file. Vedi un avviso quando guarda lo schermo o i file.
+other_apps:
+  en: Other apps
+  fr: Autres applications
+  de: Andere Apps
+  it: Altre app
+setup_text_ios:
+  en: In the web app, open Devices, then Add device, and choose iOS. Type the address and the code you see there.
+  fr: Dans l’application web, ouvrez Appareils, puis Ajouter un appareil, et choisissez iOS. Saisissez l’adresse et le code affichés.
+  de: Öffnen Sie in der Web-App Geräte, dann Gerät hinzufügen, und wählen Sie iOS. Geben Sie die Adresse und den Code von dort ein.
+  it: Nell’app web apri Dispositivi, poi Aggiungi dispositivo, e scegli iOS. Scrivi l’indirizzo e il codice che vedi lì.
+setup_unreachable_ios:
+  en: The server doesn’t answer yet. Leave this app open, it keeps trying.
+  fr: Le serveur ne répond pas encore. Laissez l’application ouverte, elle continue d’essayer.
+  de: Der Server antwortet noch nicht. Lassen Sie diese App offen, sie versucht es weiter.
+  it: Il server non risponde ancora. Lascia aperta l’app, continua a provare.
+programs_wait_ios:
+  en: Your apps wait until there is time again.
+  fr: Tes applications attendent qu’il y ait de nouveau du temps.
+  de: Deine Apps warten, bis wieder Zeit da ist.
+  it: Le tue app aspettano finché c’è di nuovo tempo.
+privacy_live_text_ios:
+  en: Parents see how long this device is used and which app groups, not what you do in them. They can’t see the screen, your messages, your photos or the websites you visit.
+  fr: Tes parents voient combien de temps cet appareil est utilisé et quels groupes d’applications, pas ce que tu y fais. Ils ne voient ni l’écran, ni tes messages, ni tes photos, ni les sites que tu visites.
+  de: Deine Eltern sehen, wie lange dieses Gerät und welche App-Gruppen benutzt werden, aber nicht, was du darin machst. Den Bildschirm, deine Nachrichten, deine Fotos und die besuchten Webseiten sehen sie nicht.
+  it: I tuoi genitori vedono per quanto tempo si usa questo dispositivo e quali gruppi di app, non che cosa ci fai. Non vedono lo schermo, i tuoi messaggi, le tue foto né i siti che visiti.
+choose_apps:
+  en: Choose the apps for the rules
+  fr: Choisir les apps pour les règles
+  de: Apps für die Regeln wählen
+  it: Scegliere le app per le regole
+choose_apps_text:
+  en: iOS tells no app what is installed. Pick here which apps belong to each group of the rules, and again when a group is added.
+  fr: iOS ne dit à aucune app ce qui est installé. Choisissez ici quelles apps appartiennent à chaque groupe des règles, et à nouveau quand un groupe s’ajoute.
+  de: iOS verrät keiner App, was installiert ist. Wählen Sie hier, welche Apps zu welcher Gruppe der Regeln gehören, und erneut, wenn eine Gruppe dazukommt.
+  it: iOS non dice a nessuna app che cosa è installato. Scegli qui quali app appartengono a ciascun gruppo delle regole, e di nuovo quando si aggiunge un gruppo.

@@ -1,7 +1,6 @@
 package io.github.cerothen.themis.agent
 
 import android.content.Context
-import android.util.Log
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
@@ -35,7 +34,7 @@ object WakePush {
     fun initFirebase(ctx: Context) {
         val app = ctx.applicationContext as AgentApp
         val f = app.store.wakeFcm?.let { runCatching { app.client.json.decodeFromString(ServerClient.FcmOffer.serializer(), it) }.getOrNull() } ?: return
-        runCatching { ensureFirebase(ctx, f) }.onFailure { Log.w(TAG, "firebase init", it) }
+        runCatching { ensureFirebase(ctx, f) }.onFailure { DebugLog.w(TAG, "firebase init", it) }
     }
 
     private fun ensureFirebase(ctx: Context, f: ServerClient.FcmOffer): Boolean {
@@ -55,6 +54,9 @@ object WakePush {
     private fun distributor(ctx: Context): String? =
         UnifiedPush.getAckDistributor(ctx) ?: UnifiedPush.getDistributors(ctx).firstOrNull()?.also { UnifiedPush.saveDistributor(ctx, it) }
 
+    /** The app a push would come through: a UnifiedPush app, else Google Play services. */
+    fun source(ctx: Context): String? = distributor(ctx) ?: "com.google.android.gms".takeIf { playServices(ctx) }
+
     /** Called after each check-in with what the server offers. Registers, switches or removes the wake target. */
     suspend fun sync(ctx: Context, offer: ServerClient.WakeOffer?) {
         val app = ctx.applicationContext as AgentApp
@@ -69,6 +71,7 @@ object WakePush {
         }
         val kind = want?.substringBefore(':')
         if (want == store.wakeRegistered && kind == offer?.registered) return
+        DebugLog.i(TAG, "wake-up by ${kind ?: "nothing: only check-ins"} (was ${store.wakeRegistered?.substringBefore(':') ?: "nothing"}; server offers UnifiedPush: ${vapid != null}, FCM: ${offer?.fcm != null}; Play services: ${playServices(ctx)})")
         if (want == null || !want.startsWith("fcm:")) dropFcm(store)
         if (want == null || !want.startsWith("unifiedpush:")) runCatching { if (store.wakeRegistered?.startsWith("unifiedpush:") == true) UnifiedPush.unregister(ctx, INSTANCE) }
         when {
@@ -76,7 +79,7 @@ object WakePush {
                 if (offer?.registered != null) runCatching { app.client.deleteWake() }
                 store.wakeRegistered = null
             }
-            dist != null -> UnifiedPush.register(ctx, INSTANCE, "Device management wake-ups", vapid) // the endpoint arrives in UnifiedPushWakeService
+            dist != null -> UnifiedPush.register(ctx, INSTANCE, ctx.getString(R.string.wake_channel), vapid) // the endpoint arrives in UnifiedPushWakeService
             fcm != null -> {
                 store.wakeFcm = app.client.json.encodeToString(ServerClient.FcmOffer.serializer(), fcm)
                 if (!ensureFirebase(ctx, fcm)) return
@@ -105,19 +108,22 @@ object WakePush {
         val app = ctx.applicationContext as AgentApp
         scope.launch {
             runCatching { app.client.putWake(target) }
-                .onSuccess { app.store.wakeRegistered = registered }
-                .onFailure { Log.w(TAG, "register wake target", it) }
+                .onSuccess { app.store.wakeRegistered = registered; AgentService.wakeChanged(); DebugLog.i(TAG, "registered for ${target.kind}") }
+                .onFailure { DebugLog.w(TAG, "register wake target", it) }
         }
     }
 
     internal fun woken(ctx: Context) {
-        Log.i(TAG, "woken by the server")
-        runCatching { AgentService.checkinNow(ctx) }.onFailure { Log.w(TAG, "start check-in", it) }
+        DebugLog.i(TAG, "woken by the server")
+        AgentService.keepAwake(ctx, 60_000)
+        runCatching { AgentService.checkinNow(ctx) }.onFailure { DebugLog.w(TAG, "start check-in", it) }
     }
 
     internal fun lost(ctx: Context) {
         val app = ctx.applicationContext as AgentApp
+        DebugLog.w(TAG, "the push app dropped the registration")
         app.store.wakeRegistered = null
+        AgentService.wakeChanged()
         scope.launch { runCatching { app.client.deleteWake() } }
     }
 }
@@ -138,7 +144,7 @@ class FcmWakeService : FirebaseMessagingService() {
 /** UnifiedPush wake-ups (Web Push encrypted, decrypted by the connector library). */
 class UnifiedPushWakeService : PushService() {
     override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) {
-        val keys = endpoint.pubKeySet ?: return Log.w("WakePush", "UnifiedPush endpoint without Web Push keys; not used").let { }
+        val keys = endpoint.pubKeySet ?: return DebugLog.w("WakePush", "UnifiedPush endpoint without Web Push keys; not used")
         val dist = UnifiedPush.getAckDistributor(this) ?: return
         WakePush.register(this, ServerClient.WakeTarget("unifiedpush", endpoint.url, keys.pubKey, keys.auth), "unifiedpush:$dist")
     }
@@ -148,7 +154,7 @@ class UnifiedPushWakeService : PushService() {
     }
 
     override fun onRegistrationFailed(reason: FailedReason, instance: String) {
-        Log.w("WakePush", "UnifiedPush registration failed: $reason")
+        DebugLog.w("WakePush", "UnifiedPush registration failed: $reason")
     }
 
     override fun onUnregistered(instance: String) = WakePush.lost(this)

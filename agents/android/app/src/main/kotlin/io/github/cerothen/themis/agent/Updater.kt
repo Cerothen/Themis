@@ -6,8 +6,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.os.Build
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.Dispatchers
@@ -36,30 +36,46 @@ object Updater {
      */
     suspend fun check(ctx: Context, force: Boolean): Outcome {
         val app = AgentApp.from(ctx)
+        if (app.store.accountOf != null) return Outcome.UpToDate("The app in the device's main user updates it for everybody")
         val latest = app.client.latestApp() ?: return Outcome.UpToDate("The server has no app release")
         val own = PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
         when {
-            latest.`package` != ctx.packageName -> return Outcome.Refused("The server's release is a different app (${latest.`package`})")
-            latest.versionCode <= own -> return Outcome.UpToDate("Already on ${latest.versionName} or newer")
-            latest.minSdk > Build.VERSION.SDK_INT -> return Outcome.Refused("${latest.versionName} needs a newer Android version")
+            latest.packageName != ctx.packageName -> return Outcome.Refused("The server's release is a different app (${latest.packageName})")
+            latest.versionCode <= own -> return Outcome.UpToDate("Already on ${latest.version} or newer")
+            latest.signedBy.isNotEmpty() && latest.signedBy !in ownSigners(ctx) ->
+                return Outcome.Refused("${latest.version} is signed with another key; set this device up again to update")
+            latest.minSdk > Build.VERSION.SDK_INT -> return Outcome.Refused("${latest.version} needs a newer Android version")
         }
         val silent = app.enforcer.isDeviceOwner
         if (!silent && !force && app.store.offeredVersion >= latest.versionCode) {
-            return Outcome.UpToDate("${latest.versionName} was already offered")
+            return Outcome.UpToDate("${latest.version} was already offered")
         }
+        DebugLog.i(TAG, "updating from $own to ${latest.versionCode} (${latest.version}), silent: $silent")
         val apk = File(ctx.cacheDir, "update.apk")
         try {
             app.client.downloadApp(apk)
             val sum = withContext(Dispatchers.IO) { sha256(apk) }
             if (!sum.equals(latest.sha256, ignoreCase = true)) return Outcome.Refused("Download was corrupted; will retry")
-            withContext(Dispatchers.IO) { install(ctx, apk) }
+            withContext(Dispatchers.IO) { if (silent) app.enforcer.device.installing { install(ctx, apk) } else install(ctx, apk) }
         } finally {
             apk.delete()
         }
         app.store.offeredVersion = latest.versionCode
         return Outcome.Started(
-            if (silent) "Installing ${latest.versionName}" else "Asked the child to install ${latest.versionName}",
+            if (silent) "Installing ${latest.version}" else "Asked the child to install ${latest.version}",
         )
+    }
+
+    /** Certificates (hex SHA-256) the installed app is signed with; Android only accepts updates signed with the same. */
+    fun ownSigners(ctx: Context): List<String> {
+        val pm = ctx.packageManager
+        val signers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES).signatures
+        }
+        return signers.orEmpty().map { s -> MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) } }
     }
 
     private fun sha256(f: File): String {
@@ -103,20 +119,22 @@ object Updater {
     internal fun onResult(ctx: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+        if (status == PackageInstaller.STATUS_SUCCESS) DebugLog.i(TAG, "update installed")
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            DebugLog.i(TAG, "Android wants a tap to install the update")
             @Suppress("DEPRECATION")
             val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
             val tap = PendingIntent.getActivity(ctx, 0, confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(ctx, AgentApp.CH_SETUP)
                 .setSmallIcon(R.drawable.ic_shield)
-                .setContentTitle("An update is ready")
-                .setContentText("Tap to install the new version of this app.")
+                .setContentTitle(ctx.getString(R.string.update_ready))
+                .setContentText(ctx.getString(R.string.update_tap))
                 .setContentIntent(tap)
                 .setAutoCancel(true)
                 .build()
             ctx.getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, n)
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
-            Log.w(TAG, "update failed: $status $msg")
+            DebugLog.w(TAG, "update failed: $status $msg")
         }
     }
 }

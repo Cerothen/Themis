@@ -1,21 +1,10 @@
-// Number Line Hop: an example custom game for Themis, spec 2.0 (see docs/guide/custom-games.md).
+// Number Line Hop: an example custom game for Themis, spec 3.0 (docs/spec/game-packages.md).
 (function () {
   'use strict';
 
-  function createSeededRng(seedStr) {
-    let h = 2166136261 >>> 0;
-    for (let i = 0; i < seedStr.length; i++) { h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619); }
-    let a = h >>> 0;
-    return function () {
-      a |= 0; a = (a + 0x6D2B79F5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
   // Standalone fallback so the game also opens straight in a desktop browser.
   const bridge = window.MDMBridge || {
+    permissions: ['speak'], random() { return Math.random; }, // only without a host: the real one follows the seed
     onReady() {}, speak(t) { try { speechSynthesis.speak(new SpeechSynthesisUtterance(t)); } catch (e) {} },
     submitAnswer(p, r) { console.log('submitAnswer', p, r); }, requestSkip() {}, saveState(s) { console.log('saveState', s); },
     reportError(e) { console.error(e); }, haptic() {}
@@ -32,7 +21,7 @@
   const MAX_STEP = { SK: 2, G1: 3, G2: 5, G3: 10, G4: 25 };
 
   function generate(cfg) {
-    const rng = createSeededRng(String(cfg.seed));
+    const rng = bridge.random(cfg.seed);
     const hops = cfg.settings.hops || 3;
     const maxStep = MAX_STEP[cfg.grade] || 5;
     const step = 1 + Math.floor(rng() * maxStep);
@@ -96,12 +85,15 @@
       $('msg').textContent = passed ? 'Splash! Right on the pad.' : 'Out of runs. Each hop was ' + puzzle.step + '.';
       if (passed) { saved.solved = (saved.solved || 0) + 1; bridge.saveState && bridge.saveState(saved); }
       if (bridge.haptic) bridge.haptic(passed ? 'SUCCESS' : 'ERROR');
-      // Fixed completion credit: the host decides the reward; score and stars are only reported.
-      bridge.submitAnswer(passed, {
-        passed: passed, score: passed ? 100 * triesLeft + 100 : 0, maxScore: 100 * puzzle.tries, stars: passed ? Math.max(1, 3 - (runs.length - 1)) : 0,
-        durationMs: Math.round(performance.now() - startedAt), grade: puzzle.grade,
-        telemetry: { start: puzzle.start, target: puzzle.target, hops: puzzle.hops, answer: puzzle.step, runs: runs }
-      });
+      // The host takes the game away once it has the answer, so the child sees the landing first.
+      // It alone decides the reward; score and stars are only reported.
+      const result = {
+        prompt: promptText(), answer: String(puzzle.step), given: runs.join(', '),
+        score: passed ? 100 * triesLeft + 100 : 0, maxScore: 100 * puzzle.tries, stars: passed ? Math.max(1, 3 - (runs.length - 1)) : 0,
+        durationMs: Math.round(performance.now() - startedAt),
+        telemetry: { start: puzzle.start, target: puzzle.target, hops: puzzle.hops, runs: runs }
+      };
+      setTimeout(() => bridge.submitAnswer(passed, result), 1200);
     } else {
       $('msg').textContent = (pos > puzzle.target ? 'Too far' : 'Not far enough') + ' (landed on ' + pos + '). ' + triesLeft + (triesLeft === 1 ? ' run' : ' runs') + ' left.';
       puzzle.frog.setAttribute('cx', x(puzzle.start)); puzzle.frog.setAttribute('cy', 195); puzzle.trail.setAttribute('d', '');
@@ -112,7 +104,6 @@
   window.MDM = {
     init(config) {
       puzzle = generate(config);
-      puzzle.grade = config.grade;
       jump = 1; runs = []; triesLeft = parseInt(config.settings.tries || '3', 10); done = false; busy = false;
       puzzle.tries = triesLeft;
       const prefs = config.accessibilityPrefs || {};
@@ -125,11 +116,11 @@
       draw(config);
       $('prompt').textContent = promptText();
       $('msg').textContent = '';
-      // 1.x hosts sent the runs at the top of replayState; 2.0 results keep them in telemetry.
       const rs = config.replayState || {};
-      const logged = rs.runs || (rs.telemetry && rs.telemetry.runs);
+      const logged = rs.telemetry && rs.telemetry.runs;
       if (config.replayMode && logged) $('msg').textContent = 'Replay: the child tried jumps of ' + logged.join(', ') + '.';
       else if (saved.solved) $('msg').textContent = 'Pads reached so far: ' + saved.solved;
+      $('say').hidden = bridge.permissions.indexOf('speak') < 0;
       show();
       bridge.onReady();
     },

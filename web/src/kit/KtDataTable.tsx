@@ -1,0 +1,248 @@
+import { ActionIcon, Badge, Button, Card, CloseButton, Group, Menu, Select, Stack, Text, TextInput } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { IconDotsVertical, IconDownload, IconFilter } from '@tabler/icons-react';
+import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { downloadCsv } from '../lib/csv';
+
+export interface KtColumn<T> {
+  key: string;
+  /** Already translated. */
+  title: string;
+  /** Plain value used for filtering, sorting and CSV. */
+  value: (row: T) => string | number | null | undefined;
+  render?: (row: T) => ReactNode;
+  /** Filter control in the header: free text, or a pick list of the values present. */
+  filter?: 'text' | 'select';
+  sortable?: boolean;
+  width?: number | string;
+  /** Role in the card layout below md; false hides the column there. */
+  card?: 'title' | 'badge' | 'kv' | false;
+}
+
+export interface KtRowAction<T> {
+  label: string;
+  icon?: ReactNode;
+  color?: string;
+  onClick: (row: T) => void;
+  hidden?: (row: T) => boolean;
+  /** Shown as a button of its own instead of in the ⋯ menu. */
+  button?: boolean;
+}
+
+export interface KtDataTableProps<T> {
+  rows: T[];
+  columns: KtColumn<T>[];
+  id: (row: T) => string;
+  loading?: boolean;
+  /** Primary action when a row is clicked or its main button pressed. */
+  onOpen?: (row: T) => void;
+  openLabel?: string;
+  /** More actions in the ⋯ menu. */
+  actions?: KtRowAction<T>[];
+  /** Selection with a bulk bar. Omit both handlers to hide selection. */
+  onBulkEdit?: (rows: T[]) => void;
+  onBulkDelete?: (rows: T[]) => void;
+  /** Report mode: CSV button, no selection. */
+  csvName?: string;
+  empty?: string;
+}
+
+const cmp = (a: unknown, b: unknown) =>
+  typeof a === 'number' && typeof b === 'number' ? a - b : String(a ?? '').localeCompare(String(b ?? ''), undefined, { numeric: true });
+
+/** The one table every list in the app uses. */
+export function KtDataTable<T>(p: KtDataTableProps<T>) {
+  const { t } = useTranslation();
+  const small = useMediaQuery('(max-width: 62em)');
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [sort, setSort] = useState<DataTableSortStatus<T>>({ columnAccessor: p.columns[0]?.key ?? '', direction: 'asc' });
+  const [selected, setSelected] = useState<T[]>([]);
+  const colByKey = useMemo(() => new Map(p.columns.map((c) => [c.key, c])), [p.columns]);
+
+  const rows = useMemo(() => {
+    let r = p.rows.filter((row) =>
+      Object.entries(filters).every(([k, f]) => {
+        const c = colByKey.get(k);
+        if (!c || !f) return true;
+        const v = String(c.value(row) ?? '');
+        return c.filter === 'select' ? v === f : v.toLowerCase().includes(f.toLowerCase());
+      }),
+    );
+    const sc = colByKey.get(String(sort.columnAccessor));
+    if (sc) r = [...r].sort((a, b) => (sort.direction === 'asc' ? 1 : -1) * cmp(sc.value(a), sc.value(b)));
+    return r;
+  }, [p.rows, filters, sort, colByKey]);
+
+  const setFilter = (k: string, v: string) => setFilters((f) => ({ ...f, [k]: v }));
+  const active = Object.entries(filters).filter(([, v]) => v);
+  const selectable = !p.csvName && (p.onBulkDelete || p.onBulkEdit);
+  const sel = selected.filter((s) => p.rows.some((r) => p.id(r) === p.id(s)));
+  const rowActions = (row: T) => {
+    const all = (p.actions ?? []).filter((a) => !a.hidden?.(row));
+    const acts = all.filter((a) => !a.button);
+    return (
+      <Group gap={4} wrap="nowrap" justify="flex-end" onClick={(e) => e.stopPropagation()}>
+        {p.onOpen && (
+          <Button size="compact-sm" variant="light" onClick={() => p.onOpen!(row)}>
+            {p.openLabel ?? t('common.open')}
+          </Button>
+        )}
+        {all.filter((a) => a.button).map((a) => <Button key={a.label} size="compact-sm" variant="light" color={a.color} onClick={() => a.onClick(row)}>{a.label}</Button>)}
+        {acts.length > 0 && (
+          <Menu position="bottom-end" withinPortal>
+            <Menu.Target>
+              <ActionIcon variant="subtle" aria-label={t('common.moreActions')}>
+                <IconDotsVertical size={16} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              {acts.map((a) => (
+                <Menu.Item key={a.label} color={a.color} leftSection={a.icon} onClick={() => a.onClick(row)}>
+                  {a.label}
+                </Menu.Item>
+              ))}
+            </Menu.Dropdown>
+          </Menu>
+        )}
+      </Group>
+    );
+  };
+
+  const filterControl = (c: KtColumn<T>) => {
+    if (!c.filter) return undefined;
+    if (c.filter === 'select') {
+      const opts = [...new Set(p.rows.map((r) => String(c.value(r) ?? '')).filter(Boolean))].sort();
+      return (
+        <Select size="xs" clearable data={opts} value={filters[c.key] || null} onChange={(v) => setFilter(c.key, v ?? '')} placeholder={c.title} comboboxProps={{ withinPortal: true }} />
+      );
+    }
+    return (
+      <TextInput size="xs" value={filters[c.key] ?? ''} onChange={(e) => setFilter(c.key, e.currentTarget.value)} placeholder={c.title} rightSection={filters[c.key] ? <CloseButton size="xs" aria-label={t('common.clear')} onClick={() => setFilter(c.key, '')} /> : null} />
+    );
+  };
+
+  const chips = active.length > 0 && (
+    <Group gap="xs">
+      <IconFilter size={14} />
+      {active.map(([k, v]) => (
+        <Badge key={k} variant="light" rightSection={<CloseButton size={12} aria-label={t('common.clear')} onClick={() => setFilter(k, '')} />}>
+          {colByKey.get(k)?.title}: {v}
+        </Badge>
+      ))}
+      <Button size="compact-xs" variant="subtle" onClick={() => setFilters({})}>
+        {t('common.clearAll')}
+      </Button>
+    </Group>
+  );
+
+  const bulk = selectable && sel.length > 0 && (
+    <Group gap="xs">
+      <Text size="sm">{t('common.selected', { count: sel.length })}</Text>
+      {p.onBulkEdit && (
+        <Button size="compact-sm" variant="light" onClick={() => p.onBulkEdit!(sel)}>
+          {t('common.edit')}
+        </Button>
+      )}
+      {p.onBulkDelete && (
+        <Button size="compact-sm" variant="light" color="red" onClick={() => p.onBulkDelete!(sel)}>
+          {t('common.delete')}
+        </Button>
+      )}
+      <Button size="compact-sm" variant="subtle" onClick={() => setSelected([])}>
+        {t('common.clearSelection')}
+      </Button>
+    </Group>
+  );
+
+  const csv = p.csvName && (
+    <Button size="compact-sm" variant="light" leftSection={<IconDownload size={14} />} onClick={() => downloadCsv(p.csvName!, rows.map((r) => Object.fromEntries(p.columns.map((c) => [c.title, c.value(r) ?? '']))))}>
+      {t('common.csv')}
+    </Button>
+  );
+
+  const toolbar = (chips || bulk || csv) && (
+    <Group justify="space-between" mb="xs" wrap="wrap">
+      <Group gap="md">
+        {bulk}
+        {chips}
+      </Group>
+      {csv}
+    </Group>
+  );
+
+  if (small) {
+    const cols = p.columns.filter((c) => c.card !== false);
+    const title = cols.find((c) => c.card === 'title') ?? cols[0];
+    const badge = cols.find((c) => c.card === 'badge');
+    const kv = cols.filter((c) => c !== title && c !== badge && c.card === 'kv');
+    return (
+      <Stack gap="xs">
+        <Group gap="xs" wrap="wrap">
+          {p.columns.filter((c) => c.filter).map((c) => (
+            <div key={c.key} style={{ flex: '1 1 140px' }}>{filterControl(c)}</div>
+          ))}
+        </Group>
+        {toolbar}
+        {rows.length === 0 && <Text c="dimmed">{p.empty ?? t('common.empty')}</Text>}
+        {rows.map((row) => (
+          <Card key={p.id(row)} withBorder padding="sm" onClick={() => p.onOpen?.(row)} style={{ cursor: p.onOpen ? 'pointer' : undefined }}>
+            <Group justify="space-between" wrap="nowrap" align="flex-start">
+              <Stack gap={2} style={{ minWidth: 0 }}>
+                <Text fw={600}>{title.render ? title.render(row) : String(title.value(row) ?? '')}</Text>
+                {kv.map((c) => (
+                  <Text key={c.key} size="sm" c="dimmed">
+                    {c.title}: {c.render ? c.render(row) : String(c.value(row) ?? '')}
+                  </Text>
+                ))}
+              </Stack>
+              <Group gap="xs" wrap="nowrap">
+                {badge && (badge.render ? badge.render(row) : <Badge>{String(badge.value(row) ?? '')}</Badge>)}
+                {rowActions(row)}
+              </Group>
+            </Group>
+          </Card>
+        ))}
+      </Stack>
+    );
+  }
+
+  return (
+    <>
+      {toolbar}
+      <DataTable<T>
+        withTableBorder
+        borderRadius="sm"
+        striped
+        highlightOnHover
+        minHeight={rows.length ? undefined : 120}
+        fetching={p.loading}
+        records={rows}
+        idAccessor={(r) => p.id(r)}
+        noRecordsText={p.empty ?? t('common.empty')}
+        pinFirstColumn
+        pinLastColumn
+        sortStatus={sort}
+        onSortStatusChange={setSort}
+        selectedRecords={selectable ? sel : undefined}
+        onSelectedRecordsChange={selectable ? setSelected : undefined}
+        onRowClick={p.onOpen ? ({ record }) => p.onOpen!(record) : undefined}
+        columns={[
+          ...p.columns.map((c) => ({
+            accessor: c.key,
+            title: c.title,
+            sortable: c.sortable ?? true,
+            width: c.width,
+            render: c.render ?? ((r: T) => String(c.value(r) ?? '')),
+            filter: filterControl(c),
+            filtering: !!filters[c.key],
+          })),
+          ...(p.onOpen || (p.actions?.length ?? 0) > 0
+            ? [{ accessor: '__actions', title: '', width: 150 + (p.actions ?? []).filter((a) => a.button).length * 90, textAlign: 'right' as const, render: rowActions }]
+            : []),
+        ]}
+      />
+    </>
+  );
+}

@@ -1,44 +1,28 @@
 import type { ComponentType } from 'react';
-import type { TablerIcon } from '@tabler/icons-react';
 
-export type Role = 'viewer' | 'approver' | 'admin';
-
-/** A leaf inside a section: a control, input, information, table or custom element. */
-export type TreeItem =
-  | { kind: 'info'; id: string; label: string; description?: string; feature?: string; role?: Role }
-  | { kind: 'custom'; id: string; label?: string; component: ComponentType; feature?: string; role?: Role };
-
-export interface TreeSection {
-  id: string;
-  label: string;
-  items: TreeItem[];
-}
-
-export interface TreeCard {
-  id: string;
-  label: string;
-  description?: string;
-  sections: TreeSection[];
-}
-
+/** A tab inside a page. `render` is the tab body; cards and sections live inside it. */
 export interface TreeTab {
   id: string;
-  label: string;
-  role?: Role;
-  cards: TreeCard[];
+  labelKey: string;
+  render?: ComponentType;
+  /** Permission needed to see the tab. */
+  perm?: string;
 }
 
-/** A page is either built from tabs/cards/sections, or a special page with its own component. */
-export type TreePage = {
+/** A page in the sidebar. Pages are thin: they only name tabs, and each tab renders cards. */
+export interface TreePage {
   id: string;
-  label: string;
-  description?: string;
-  icon: TablerIcon;
-  role?: Role;
-} & ({ special: ComponentType; tabs?: never } | { tabs: TreeTab[]; special?: never });
+  labelKey: string;
+  icon: ComponentType<{ size?: number }>;
+  perm?: string;
+  /** Page without tabs. */
+  render?: ComponentType;
+  tabs?: TreeTab[];
+}
 
-export interface AppTree {
-  sidebar: TreePage[];
-  /** Same structure, not shown in the sidebar (reached from other pages). */
-  unstructured: TreePage[];
+export interface TreeGroup {
+  id: string;
+  /** Section heading in the sidebar; omit for none. */
+  labelKey?: string;
+  pages: TreePage[];
 }

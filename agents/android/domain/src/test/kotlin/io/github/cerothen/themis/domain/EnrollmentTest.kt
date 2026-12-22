@@ -28,7 +28,7 @@ class EnrollmentTest {
 
     @Test
     fun readsStampedConfig() {
-        val cfg = """{"v":1,"url":"https://t.example","token":"abc","ca":"AA:BB"}"""
+        val cfg = """{"v":2,"server":"https://t.example","token":"abc","ca":"AA:BB"}"""
         val f = apk(listOf(0x7109871a to ByteArray(32), ApkStamp.CONFIG_ID to cfg.toByteArray()))
         val text = ApkStamp.read(f)
         assertEquals(cfg, text)
@@ -41,6 +41,6 @@ class EnrollmentTest {
     fun unstampedIsNull() {
         assertNull(ApkStamp.read(apk(listOf(0x7109871a to ByteArray(32)))))
         assertNull(EnrollmentTicket.parse("hello"))
-        assertNull(EnrollmentTicket.parse("""{"url":"ftp://x","token":"t"}"""))
+        assertNull(EnrollmentTicket.parse("""{"server":"ftp://x","token":"t"}"""))
     }
 }

@@ -2,6 +2,7 @@ package games
 
 import (
 	"bytes"
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -74,6 +75,31 @@ func (s *Store) verify(id, version, tok string, now time.Time) bool {
 	return hmac.Equal([]byte(sig), []byte(s.sig(id, version, exp)))
 }
 
+// csp lets a game do anything a page can with its own files, and reach only the hosts a parent allowed.
+// The app sends the same one (CustomGameRuntime.kt).
+func (s *Store) csp(ctx context.Context, id, version, base string) string {
+	net := ""
+	if v, err := s.Version(ctx, id, version); err == nil {
+		if a, err := s.allowed(ctx); err == nil {
+			_, hosts := v.Manifest.Granted(a[id])
+			for _, h := range hosts {
+				net += " https://" + h + " wss://" + h
+			}
+		}
+	}
+	from := base + " data: blob:" + net
+	return "default-src " + from + "; script-src " + base + " blob: 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src " + from + " 'unsafe-inline'; worker-src " + base +
+		" blob:; connect-src " + from + "; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+}
+
+// Not every system knows these, and browsers refuse some files served without their type.
+func init() {
+	for ext, t := range map[string]string{".mjs": "text/javascript", ".wasm": "application/wasm", ".webp": "image/webp", ".avif": "image/avif", ".woff": "font/woff", ".woff2": "font/woff2",
+		".ttf": "font/ttf", ".otf": "font/otf", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp4": "video/mp4", ".webm": "video/webm", ".glb": "model/gltf-binary"} {
+		_ = mime.AddExtensionType(ext, t)
+	}
+}
+
 var headRe = regexp.MustCompile(`(?i)<head[^>]*>`)
 
 // ServeReplay serves package files under ReplayPrefix with a CSP that names only that path.
@@ -100,10 +126,10 @@ func (s *Store) ServeReplay(w http.ResponseWriter, r *http.Request, origin strin
 		}
 		name = n
 	}
-	base := origin + ReplayPrefix
+	// Only this version's own files, under this link. The frame's origin is opaque, so 'self' would match nothing.
+	base := origin + ReplayPrefix + strings.Join(parts[:3], "/") + "/"
 	h := w.Header()
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src "+base+"; style-src "+base+" 'unsafe-inline'; img-src "+base+" data:; media-src "+base+
-		"; font-src "+base+"; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors "+origin)
+	h.Set("Content-Security-Policy", s.csp(r.Context(), id, version, base)+"; frame-ancestors "+origin)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "private, max-age=300")
 	h.Set("Access-Control-Allow-Origin", "*") // the sandboxed frame's origin is "null"

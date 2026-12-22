@@ -1,6 +1,6 @@
 # Themis repository guide
 
-Self-hosted parental controls: Go server (`server/`), React PWA admin UI (`web/`), Kotlin Android agent (`agents/android/`). Design spec in `docs/spec/`; read the relevant spec file before changing a component, and update the spec in the same commit when the design changes.
+Self-hosted parental controls: Go server (`server/`), React PWA admin UI (`web/`), built-in games as HTML packages (`games/`), Kotlin Android agent (`agents/android/`), Go Windows agent (`agents/windows/`), Swift iOS app around the same Go core (`agents/ios/`). Design spec in `docs/spec/`; read the relevant spec file before changing a component, and update the spec in the same commit when the design changes.
 
 ## Rules
 

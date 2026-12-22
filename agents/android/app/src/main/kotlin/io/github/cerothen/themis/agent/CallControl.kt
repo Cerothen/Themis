@@ -16,12 +16,10 @@ import android.telecom.CallScreeningService
 import android.telecom.PhoneAccountHandle
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
-import android.util.Log
 import androidx.annotation.RequiresApi
 import io.github.cerothen.themis.domain.CallPolicy
-import io.github.cerothen.themis.domain.CallRules
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
+import io.github.cerothen.themis.domain.ChildRules
+import io.github.cerothen.themis.domain.DeviceEvent
 
 /** Call log, the device's own number and call rules (see docs/spec/rules-and-time.md, "Calls"). */
 object CallControl {
@@ -35,20 +33,9 @@ object CallControl {
 
     /** Device Owner grants itself the phone permissions it needs. */
     fun selfGrant(e: Enforcer) {
-        if (!e.isDeviceOwner) return
-        for (p in PERMISSIONS) runCatching { e.grantSelf(p) }.onFailure { Log.w(TAG, "could not grant $p", it) }
+        if (!e.ownsUser) return
+        for (p in PERMISSIONS) runCatching { e.grantSelf(p) }.onFailure { DebugLog.w(TAG, "could not grant $p", it) }
     }
-
-    @Serializable
-    data class Upload(
-        val id: Long,
-        @SerialName("child_id") val childId: String? = null,
-        val number: String,
-        val direction: String,
-        @SerialName("started_at") val startedAt: String,
-        @SerialName("duration_s") val durationS: Long,
-        val emergency: Boolean = false,
-    )
 
     @SuppressLint("MissingPermission") // isEmergencyNumber needs none in practice; failures fall back below
     fun isEmergency(ctx: Context, n: String?): Boolean {
@@ -60,9 +47,9 @@ object CallControl {
     }
 
     /** Call-log entries after [afterId], oldest first. Empty without the permission. */
-    fun newCalls(ctx: Context, afterId: Long, childId: String?, limit: Int = 500): List<Upload> {
+    fun newCalls(ctx: Context, afterId: Long, childId: String?, limit: Int = 500): List<DeviceEvent> {
         if (!granted(ctx, Manifest.permission.READ_CALL_LOG)) return emptyList()
-        val out = mutableListOf<Upload>()
+        val out = mutableListOf<DeviceEvent>()
         runCatching {
             ctx.contentResolver.query(
                 CallLog.Calls.CONTENT_URI,
@@ -78,10 +65,13 @@ object CallControl {
                         CallLog.Calls.BLOCKED_TYPE -> "blocked"
                         else -> "missed"
                     }
-                    out += Upload(c.getLong(0), childId, number.take(40), dir, java.time.Instant.ofEpochMilli(c.getLong(3)).toString(), c.getLong(4), isEmergency(ctx, number))
+                    out += DeviceEvent(
+                        DeviceEvent.CALL, childId, java.time.Instant.ofEpochMilli(c.getLong(3)).toString(), seq = c.getLong(0),
+                        number = number.take(40), direction = dir, durationS = c.getLong(4), emergency = isEmergency(ctx, number),
+                    )
                 }
             }
-        }.onFailure { Log.w(TAG, "call log", it) }
+        }.onFailure { DebugLog.w(TAG, "call log", it) }
         return out
     }
 
@@ -123,18 +113,19 @@ object CallControl {
     }
 
     /** The rules for whoever uses the device now; null when calls aren't restricted. */
-    fun rulesNow(ctx: Context): CallRules? {
+    fun rulesNow(ctx: Context): ChildRules? {
         val app = AgentApp.from(ctx)
-        val child = app.enforcer.childId() ?: return null
-        if (System.currentTimeMillis() < app.store.pausedUntil) return null
-        return app.store.rules?.child(child)?.calls
+        if (app.enforcer.pausedNow() || Lockout.state(app.store) == Lockout.State.RELEASED) return null
+        return app.enforcer.rulesNow()?.takeIf { it.flag("calling.restrict_incoming") || it.flag("calling.restrict_outgoing") }
     }
 
     fun allows(ctx: Context, number: String?, incoming: Boolean): Boolean {
-        val rules = rulesNow(ctx) ?: return true
+        val rules = rulesNow(ctx) ?: return true.also { DebugLog.d(TAG) { "${if (incoming) "incoming" else "outgoing"} call: no call rules in force" } }
         val app = AgentApp.from(ctx)
-        val ok = CallPolicy.allows(rules, number, incoming, isContact(ctx, number), isEmergency(ctx, number), lastEmergencyAt(ctx, app.store), System.currentTimeMillis())
-        if (!ok) Log.i(TAG, "blocked ${if (incoming) "incoming" else "outgoing"} call")
+        val contact = isContact(ctx, number)
+        val emergency = isEmergency(ctx, number)
+        val ok = CallPolicy.allows(rules, number, incoming, contact, emergency, lastEmergencyAt(ctx, app.store), System.currentTimeMillis())
+        DebugLog.i(TAG, "${if (ok) "allowed" else "blocked"} ${if (incoming) "incoming" else "outgoing"} call (number known: ${!number.isNullOrBlank()}, contact: $contact, emergency: $emergency)")
         return ok
     }
 

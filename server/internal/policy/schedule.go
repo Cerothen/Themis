@@ -1,0 +1,323 @@
+package policy
+
+import (
+	"fmt"
+	"slices"
+	"sort"
+	"time"
+)
+
+// Segment is one stretch of time governed by exactly one window. Segments
+// never overlap; a window clipped by a higher layer keeps its own limit and
+// window ref, so its limit applies to the part that is left.
+type Segment struct {
+	Start          time.Time `json:"start"`
+	End            time.Time `json:"end"`
+	Mode           string    `json:"mode"` // unlimited, time_limited, no_access, pause
+	LimitMinutes   int       `json:"limitMinutes,omitempty"`
+	EarningAllowed bool      `json:"earningAllowed,omitempty"`
+	EarningID      string    `json:"earningId,omitempty"`
+	AllowBank      bool      `json:"allowBank,omitempty"`
+	LockStatusBar  bool      `json:"lockStatusBar,omitempty"`
+	SoftwareGroup  string    `json:"softwareGroup,omitempty"`
+	WindowRef      string    `json:"windowRef"` // <schedule>/<window index>/<date>, temp/<id>, or outside/<date>
+	HolidayID      string    `json:"holidayId,omitempty"`
+	Source         *Source   `json:"source,omitempty"`
+}
+
+type layerSchedule struct {
+	s   Schedule
+	src Source
+}
+
+// occurrence is one window on one date, in absolute time, with its rank
+// (lower = higher priority).
+type occurrence struct {
+	seg  Segment
+	rank int
+}
+
+func clock(hhmm string) (int, int, error) {
+	var h, m int
+	if _, err := fmt.Sscanf(hhmm, "%d:%d", &h, &m); err != nil || h < 0 || h > 24 || m < 0 || m > 59 || (h == 24 && m != 0) {
+		return 0, 0, fmt.Errorf("bad time %q", hhmm)
+	}
+	return h, m, nil
+}
+
+// isoWeekday maps time.Weekday to 1 = Monday … 7 = Sunday.
+func isoWeekday(d time.Weekday) int {
+	if d == time.Sunday {
+		return 7
+	}
+	return int(d)
+}
+
+func holidayFor(lib Library, s Schedule, date string) (Holiday, bool) {
+	for _, id := range s.Holidays {
+		if h, ok := lib.Holidays[id]; ok && h.StartDate <= date && date <= h.EndDate {
+			return h, true
+		}
+	}
+	return Holiday{}, false
+}
+
+// windowsOn returns the windows a schedule runs on date (holiday-aware) with
+// their stored index, or -1 for a window a holiday synthesizes.
+func windowsOn(lib Library, s Schedule, date time.Time) ([]Window, []int, string) {
+	ds := date.Format(time.DateOnly)
+	wd := isoWeekday(date.Weekday())
+	h, hol := holidayFor(lib, s, ds)
+	if hol {
+		switch h.Behavior {
+		case "unlimited", "no_access":
+			return []Window{{Days: 127, Start: "00:00", End: "24:00", Mode: h.Behavior}}, []int{-1}, h.ID
+		case "as_day":
+			wd = h.Weekday
+		}
+	}
+	var ws []Window
+	var idx []int
+	for i, w := range s.Windows {
+		if w.Days&(1<<(wd-1)) != 0 {
+			ws, idx = append(ws, w), append(idx, i)
+		}
+	}
+	id := ""
+	if hol {
+		id = h.ID
+	}
+	return ws, idx, id
+}
+
+func at(day time.Time, hhmm string, loc *time.Location) (time.Time, error) {
+	h, m, err := clock(hhmm)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return time.Date(day.Year(), day.Month(), day.Day(), h, m, 0, 0, loc), nil
+}
+
+// buildSegments lays the schedules out over the coming days and returns the
+// segments plus the ids of every Earning they use.
+func buildSegments(in Input, settings map[string]Value, layers []layerSchedule) ([]Segment, []string, error) {
+	loc := time.UTC
+	if in.Device.Timezone != "" {
+		l, err := time.LoadLocation(in.Device.Timezone)
+		if err != nil {
+			return nil, nil, fmt.Errorf("time zone %q: %w", in.Device.Timezone, err)
+		}
+		loc = l
+	}
+	days := in.Days
+	if days <= 0 {
+		days = 8
+	}
+	now := in.Now.In(loc)
+	first := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	from, to := first, first.AddDate(0, 0, days)
+
+	override := ""
+	if in.Child != nil {
+		override = in.Child.EarningOverride
+	}
+	var occ []occurrence
+	rank := len(in.Temp) // temporary windows rank above every schedule
+	for _, l := range layers {
+		// The day before is included for windows that run past midnight.
+		for d := -1; d < days; d++ {
+			day := first.AddDate(0, 0, d)
+			ws, idx, hol := windowsOn(in.Library, l.s, day)
+			for k, w := range ws {
+				start, err := at(day, w.Start, loc)
+				if err != nil {
+					return nil, nil, fmt.Errorf("schedule %s: %w", l.s.ID, err)
+				}
+				end, err := at(day, w.End, loc)
+				if err != nil {
+					return nil, nil, fmt.Errorf("schedule %s: %w", l.s.ID, err)
+				}
+				if !end.After(start) {
+					end, _ = at(day.AddDate(0, 0, 1), w.End, loc)
+				}
+				ref := fmt.Sprintf("%s/%d/%s", l.s.ID, idx[k], day.Format(time.DateOnly))
+				if idx[k] < 0 {
+					ref = fmt.Sprintf("%s/h:%s/%s", l.s.ID, hol, day.Format(time.DateOnly))
+				}
+				src := l.src
+				seg := Segment{Start: start, End: end, Mode: w.Mode, LimitMinutes: w.LimitMinutes, AllowBank: w.AllowBank,
+					LockStatusBar: w.LockStatusBar, SoftwareGroup: w.SoftwareGroup, WindowRef: ref, HolidayID: hol, Source: &src}
+				if w.EarningAllowed && w.Mode != "no_access" {
+					seg.EarningAllowed, seg.EarningID = true, w.EarningID
+					if override != "" {
+						seg.EarningID = override // the child's direct earning wins over every window's
+					}
+				}
+				occ = append(occ, occurrence{seg, rank*1000 + k})
+			}
+			_ = d
+		}
+		rank++
+	}
+	for i, t := range in.Temp {
+		mode := t.Mode
+		seg := Segment{Start: t.Starts, End: t.Ends, Mode: mode, LimitMinutes: t.LimitMinutes, AllowBank: t.AllowBank && mode == "time_limited",
+			WindowRef: "temp/" + t.ID}
+		if t.EarningAllowed && (mode == "unlimited" || mode == "time_limited") {
+			seg.EarningAllowed, seg.EarningID = true, override
+		}
+		occ = append(occ, occurrence{seg, i})
+	}
+
+	outside, _ := settings["time.outside_windows"].Value.(string)
+	if outside == "" {
+		outside = "no_access"
+	}
+	segs := sweep(occ, from, to, outside, loc)
+	var earnings []string
+	for _, s := range segs {
+		if s.EarningID != "" && !slices.Contains(earnings, s.EarningID) {
+			earnings = append(earnings, s.EarningID)
+		}
+	}
+	sort.Strings(earnings)
+	return segs, earnings, nil
+}
+
+// sweep cuts [from, to) at every window edge and gives each piece to the
+// highest-ranked window covering it; pieces no window covers follow
+// time.outside_windows. Adjacent pieces of the same window merge.
+func sweep(occ []occurrence, from, to time.Time, outside string, loc *time.Location) []Segment {
+	cuts := []time.Time{from, to}
+	for _, o := range occ {
+		for _, t := range []time.Time{o.seg.Start, o.seg.End} {
+			if t.After(from) && t.Before(to) {
+				cuts = append(cuts, t)
+			}
+		}
+	}
+	// Outside stretches are cut at local midnight so their ref names a date.
+	for d := from.AddDate(0, 0, 1); d.Before(to); d = d.AddDate(0, 0, 1) {
+		cuts = append(cuts, d)
+	}
+	sort.Slice(cuts, func(i, j int) bool { return cuts[i].Before(cuts[j]) })
+	cuts = slices.CompactFunc(cuts, func(a, b time.Time) bool { return a.Equal(b) })
+
+	var out []Segment
+	for i := 0; i+1 < len(cuts); i++ {
+		a, b := cuts[i], cuts[i+1]
+		best := -1
+		for j, o := range occ {
+			if !o.seg.Start.After(a) && !o.seg.End.Before(b) && (best < 0 || o.rank < occ[best].rank) {
+				best = j
+			}
+		}
+		var s Segment
+		if best >= 0 {
+			s = occ[best].seg
+		} else {
+			s = Segment{Mode: outside, WindowRef: "outside/" + a.In(loc).Format(time.DateOnly)}
+		}
+		s.Start, s.End = a, b
+		if n := len(out); n > 0 && out[n-1].WindowRef == s.WindowRef && out[n-1].End.Equal(a) {
+			out[n-1].End = b
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// At returns the segment covering t.
+func (e Effective) At(t time.Time) (Segment, bool) {
+	for _, s := range e.Segments {
+		if !t.Before(s.Start) && t.Before(s.End) {
+			return s, true
+		}
+	}
+	return Segment{}, false
+}
+
+// EarningProfile is an Earning with its games expanded.
+type EarningProfile struct {
+	ID                  string         `json:"id"`
+	Name                string         `json:"name"`
+	SecondsPerCorrect   int            `json:"secondsPerCorrect"`
+	MaxMinutesPerWindow int            `json:"maxMinutesPerWindow"`
+	Skips               int            `json:"skips"`
+	SkipWindowMinutes   int            `json:"skipWindowMinutes"`
+	MinSeconds          int            `json:"minSeconds"`
+	Bankable            bool           `json:"bankable"`
+	TimeMultiplierPct   int            `json:"timeMultiplierPct"`
+	ArcadeToLearning    bool           `json:"arcadeToLearning"`
+	Games               []WeightedGame `json:"games"`
+}
+
+// WeightedGame is one game in an earning mix.
+type WeightedGame struct {
+	Key         string `json:"key"`
+	Weight      int    `json:"weight"`
+	GradeOffset int    `json:"gradeOffset"`
+}
+
+func earningProfile(lib Library, id string) (EarningProfile, bool) {
+	e, ok := lib.Earnings[id]
+	if !ok {
+		return EarningProfile{}, false
+	}
+	p := EarningProfile{ID: e.ID, Name: e.Name, SecondsPerCorrect: e.SecondsPerCorrect, MaxMinutesPerWindow: e.MaxMinutesPerWindow,
+		Skips: e.Skips, SkipWindowMinutes: e.SkipWindowMinutes, MinSeconds: e.MinSeconds, Bankable: e.Bankable,
+		TimeMultiplierPct: e.TimeMultiplierPct, ArcadeToLearning: e.ArcadeToLearning}
+	seen := map[string]bool{}
+	addGame := func(gid string, it EarningItem) {
+		g, ok := lib.Games[gid]
+		if !ok || seen[g.Key] {
+			return
+		}
+		seen[g.Key] = true
+		w := it.Weight
+		if w < 1 {
+			w = 1
+		}
+		p.Games = append(p.Games, WeightedGame{Key: g.Key, Weight: w, GradeOffset: it.GradeOffset})
+	}
+	for _, it := range e.Items {
+		if it.GameID != "" {
+			addGame(it.GameID, it)
+		} else if gg, ok := lib.GameGroups[it.GameGroupID]; ok {
+			for _, gid := range gg.Games {
+				addGame(gid, it)
+			}
+		}
+	}
+	return p, true
+}
+
+// ArcadeGame is a free-time game the child can start.
+type ArcadeGame struct {
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+	GradeMin int    `json:"gradeMin"`
+	GradeMax int    `json:"gradeMax"`
+}
+
+func arcade(lib Library, list []ArcadeEntry) []ArcadeGame {
+	var out []ArcadeGame
+	seen := map[string]bool{}
+	add := func(id string) {
+		if g, ok := lib.Games[id]; ok && !seen[g.Key] {
+			seen[g.Key] = true
+			out = append(out, ArcadeGame{Key: g.Key, Name: g.Name, GradeMin: g.GradeMin, GradeMax: g.GradeMax})
+		}
+	}
+	for _, a := range list {
+		if a.GameID != "" {
+			add(a.GameID)
+		} else if gg, ok := lib.GameGroups[a.GameGroupID]; ok {
+			for _, id := range gg.Games {
+				add(id)
+			}
+		}
+	}
+	return out
+}

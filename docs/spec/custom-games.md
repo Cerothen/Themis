@@ -1,60 +1,65 @@
-# Custom games (.tar packages)
+# Games on the server and the device
 
-The source specs, as the Themis team wrote them, are [custom-games-source.md](custom-games-source.md) (1.0; Part 2 is the package format) and [custom-games-source-v2.md](custom-games-source-v2.md) (2.0). Both are read. This file is what Themis implements; [the author guide](../guide/custom-games.md) is what to hand to whoever writes a game.
+What a package holds, what a game may do and how it talks to its host is in [game-packages.md](game-packages.md) (3.0). This file is how Themis runs them. The built-in games are packages too ([earning.md](earning.md#built-in-games)); their ids start with `builtin-`, and only the server itself can add or remove them. The older specs, as the Themis team wrote them, are [1.0](custom-games-source.md) and [2.0](custom-games-source-v2.md).
 
-## Spec 2.0 in short
-
-- **Arcade games** (`curriculumStrands` holds `ARCADE_REWARD`, the Themis team's choice 2026-12-15) never earn time and are never in the earning mix or on the Grades page. The tablet lists them on a Games screen (from "My time today"); while one runs the agent counts it as the app `arcade:<id>`, so it uses window time and stops when a block applies.
-- **One host script**, `shared/games/host.js`, is loaded first in every game, on the tablet and in the console viewer (the server copies it with `go generate`, the app adds `shared/games` to its assets). It defines `window.MDMBridge` (objects accepted), maps game-posted `MDM_*` messages onto it, and delivers host commands (`MDM_INIT`, `MDM_PAUSE`, `MDM_RESUME`, `MDM_MUTE`, `MDM_DESTROY`) to `window.MDM.<method>` when defined, else as a posted message, never both. It also traps uncaught errors and disables `alert`/`confirm`/`prompt`/`window.open`.
-- **Config** carries every 2.0 field plus the 1.x ones (`replayState`, `viewport`): see the guide.
-- **Saved state** (`saveState`, ≤64 KB JSON) per child and game, table `custom_game_state`, newest `updatedAt` wins; tablets fetch on opening the earning or Games screen and send unsent saves then, after each save and at check-in.
-- **Graded results** (`score`, `maxScore`, `stars` 0..5, `durationMs`, `telemetry` ≤16 KB) are stored on sessions and shown; the reward rule is unchanged.
-- **Accessibility prefs** are on the child (`reducedMotion`, `colorblindMode`, `highContrast`), in the bundle as `children[].accessibility`.
-- **Host chrome:** the tablet shows Skip only when `hostChrome.showSkip` (default on), and Pause/Mute when asked. A fatal `reportError`, or a crashed renderer, shows Try again / Skip it (no skip used).
+- **One host script**, `shared/games/host.js`, is loaded first in every game, on the tablet and in the console viewer (the server copies it with `go generate`, the app adds `shared/games` to its assets). It defines `window.MDMBridge`, maps game-posted `MDM_*` messages onto it, and delivers host commands to `window.MDM.<method>` when defined, else as a posted message, never both. Calls that wait for an answer carry an id and get `MDM_REPLY`.
+- **Arcade games** don't earn time unless an earning profile allows free-time games. While one runs the agent counts it as the app `arcade:<id>`, so it uses window time and stops when a block applies.
+- **Saved state** per child and game is in `custom_game_state`; the newest `updatedAt` wins. Devices fetch it when a game screen opens and send unsent saves then, after each save and at check-in.
 
 ## Server
 
-- Upload: `POST /api/v1/custom-games`, admin only, raw `application/x-tar`, at most 20 MB. `internal/games` reads the archive and checks it:
+- Upload: `POST /api/v1/custom-games`, needs `learning.edit`, the raw file, at most 20 MB. `internal/games/archive.go` reads the archive and `store.go` checks it:
+  - `.zip`, `.tar`, `.tar.gz`, `.tar.zst`, `.tar.xz` and `.tar.bz2`, told apart by their first bytes. A `.zip` may also hold one such archive. Decompressed it may be 20 MB at most, so a small file can't fill the memory.
   - Only plain files and folders are accepted: no links or devices, no absolute paths, no `..`, and no backslash or NUL in names.
   - One wrapper folder is stripped when `manifest.json` is not at the top.
   - At most 1000 files and 15 MB unpacked.
   - `manifest.json` and `index.html` are required.
-  - The manifest is checked field by field: kebab-case id, version, grades JK..G8, the enums, and (1.x) `SCROLLABLE_PASSAGE_G4_PLUS` only for grades 4 to 8. Every `settingsSchema` field is checked by its type, defaults included. `minSecondsPerPuzzle` can't be a setting key.
-  - `specVersion` 1.x or 2.x. For 2.x: description and curriculumStrands required; `ttsPolicy` ALLOWED/HOST_MANAGED/DISABLED, `viewportPolicy` SINGLE_SCREEN_LOCKED, orientation, graphicsBackend and `seedContract.seedMode` checked against their enums; defaults filled in and stored (`internal/games/manifest.go` `checkV2`). HTML `src`/`href` and CSS `url()` references must be relative, inside the package, not network, and match a file with exact case; `preloadAssets` must exist (`refs.go`).
-  - A `.zip` holding exactly one `.tar` is unwrapped first; the hash is the `.tar`'s.
-- `packageHash` is the SHA-256 of the uploaded bytes. The file is stored as `dataDir/games/<hash>.tar` and also unpacked into `dataDir/games/unpacked/<id>/<version>/` for replays. Uploading the same id and version again with other bytes is refused (409); the same bytes are accepted as is.
+  - Only id, name, version, grades and unusable settings can be refused. Everything else that looks wrong becomes a note on the version (`internal/games/manifest.go`), and so do file references that won't load (`refs.go`).
+- An upload is packed again as a plain `.tar`, sorted and without times, owners or macOS litter, so the same files give the same package in every format and devices only need to read `.tar`. `packageHash` is its SHA-256. It is stored as `dataDir/games/<hash>.tar` and also unpacked into `dataDir/games/unpacked/<id>/<version>/` for replays. Uploading the same id and version again with other files is refused (409); the same files are accepted as is.
+- Permissions (`internal/games/permissions.go`): `custom_game.allowed_json` holds a parent's decisions by permission name, or `internet:<host>`, set with `PUT /api/v1/custom-games/{id}/permissions`. They belong to the game, so a new version keeps them and only what it newly asks for is undecided. `speak`, `vibrate` and `keepAwake` count as allowed until a parent says no. The bundle carries what is asked for and allowed.
 - Versions: tables `custom_game` and `custom_game_version`. `custom_game_session` refers to `(game_id, version)` with `ON DELETE RESTRICT`, and `DELETE /api/v1/custom-games/{id}/versions/{version}` answers 409 while any session refers to it. A game disappears with its last version.
-- Custom games are used exactly like built-in games: each one is a question type `custom:<id>` in the child's earning question mix (Everyone or per child), with the same weight 0..10 and the same Grades on/off cells. When nothing is saved, the default mix includes every uploaded game at weight 1. Unknown `custom:` ids are refused (422); removed games drop out of saved mixes.
-- Per-child settings (`child_custom_game`): `minSecondsPerPuzzle` 3..600 (default 10), and the game's own settings, checked against the newest version's schema with defaults filled in. `GET/PUT /api/v1/children/{id}/custom-games`.
-- Delivery: the rules bundle carries `custom_games` (newest version of every uploaded game, so the tablet's game lab and Games screen can show them all: id, version, package_hash, name, grades, tts and viewport policy, spec_version, orientation, seed_mode, locales, show_skip/show_mute/show_pause, requires_audio, arcade) and per child `custom_games` (game_id, weight from the earning mix, min_seconds, settings; only games whose mix weight is above 0). Uploading a package or changing settings bumps the rules revision, so tablets pick it up through the same sync as everything else. Tablets download `GET /api/device/v1/custom-games/{id}/versions/{version}/package`.
-- Sessions: `POST /api/device/v1/custom-games/sessions`, idempotent by the tablet's session id. Each row holds the full replay tuple `(gameId, version, packageHash, grade, seed, settings, replayStateJson)`, plus passed, awarded seconds and played time. The seed is a full unsigned 64-bit decimal string. A session whose hash doesn't match the stored version is dropped. Guardians list sessions with `GET /api/v1/custom-games/sessions?child=&game=`.
+- Custom games are used exactly like built-in games: upload adds a row to `game`, and earning profiles, game groups and a child's free-time list refer to it. A game group is the way to use one everywhere.
+- Delivery: the bundle's `customGames` lists the newest version of each game the device's children can play (id, version, hash, name, grades, orientation, locales, host chrome, permissions and hosts, settings chosen on the game with defaults filled in, shortest time, `minChrome`). Uploading a package bumps the rules revision. Devices download `GET /api/device/v1/custom-games/{id}/versions/{version}/package`.
+- Sessions: `POST /api/device/v1/custom-games/sessions`, idempotent by the tablet's session id. Each row holds the full replay tuple `(gameId, version, packageHash, grade, seed, settings, replayStateJson)`, plus passed, awarded seconds and played time. The seed is a full unsigned 64-bit decimal string. A session whose hash doesn't match the stored version is dropped. Guardians list sessions with `GET /api/v1/custom-games/sessions`.
 - Replay assets: `POST /api/v1/custom-games/{id}/versions/{version}/replay-url` returns `/api/replay-assets/<id>/<version>/<expiry>.<hmac>/index.html`, valid for one hour.
   - Why signed links: the replay iframe runs with `sandbox="allow-scripts"`, so it has an opaque origin and sends no cookies. An HMAC path token (key in `dataDir/games/replay.key`) is its only credential.
-  - CSP header: every file is served with a CSP that names only `<console origin>/api/replay-assets/` for scripts, styles, images, media and fonts, plus `connect-src 'none'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'` and `frame-ancestors <console origin>`.
+  - CSP header: scripts (inline, `eval` and WebAssembly included), styles, images, media and `fetch` from this link's own path, `data:` and `blob:`, plus the hosts a parent allowed. No frames, forms or objects. The web UI's own pages send `frame-src 'self'`, so the frame can't be sent to another site either.
   - Bridge: `index.html` gets `<script src="__themis_host.js">` added right after `<head>`. That script defines `window.MDMBridge`, which forwards to the console with `postMessage`, and calls `window.MDM.init(config)` when the console sends `{type: "themis-init", config}`.
 
-## Tablet
+## Device
 
 - At every check-in (not only when the rules change, so a failed download is retried) the app downloads any missing package, checks it, and unpacks it into `filesDir/custom_games/<id>/<version>/`.
-  - The SHA-256 must equal `package_hash`.
+  - The SHA-256 must equal the bundle's hash.
   - Unpacking follows the same rules as the server: wrapper stripped, canonical-path tar-slip check, 15 MB cap.
   - Versions no longer in the bundle are removed.
-- A custom game joins the child's earning mix with its mix weight. The debug game lab lists every game in the bundle; one not yet downloaded shows greyed out until the next sync. It is shown in a WebView that loads only through `WebViewAssetLoader` at `https://appassets.androidplatform.net/games/<id>/<version>/`.
-  - `shouldInterceptRequest` drops every other host and adds the strict CSP from the source spec.
-  - File and content access, geolocation, popups and multiple windows are off.
-  - JavaScript runs, but there is no network.
-- `MDMBridge` (a `@JavascriptInterface`):
-  - `onReady` hides the loading state.
-  - `speak(text)` uses the offline TextToSpeech, and does nothing when `ttsPolicy` is `DISABLED_READING_TEST` or the child's read-aloud setting is off.
-  - `requestSkip` uses one skip from the child's allowance.
-  - `submitAnswer(passed, replayStateJson)` ends the puzzle. The game never decides the reward. The tablet pays the child's usual `minutesPerCorrect` only when `passed` is true, at least `minSecondsPerPuzzle` seconds have passed since the puzzle loaded, and the block cap has room. Every submission is logged as a session with its seed, a random unsigned 64-bit number.
+- **Browser version.** The server turns a manifest's `ecmaVersion` into the first Chrome version with all of it (`internal/games/ecma.go`), `minChrome` in the bundle; 0 is any. The app compares that with the Chrome version in its web view's user agent (`WebEngine`), leaves games that are too new out of earning mixes and free-time lists, and reports its version at check-in (`webEngine`). An agent on another engine needs a table of its own.
+- **Breaking down.** A fatal or uncaught error, a page that stops answering, a crashed renderer, or no `onReady()` within 15 seconds makes skipping that round free. The round is reported as skipped with `telemetry.crash`, and the game goes to the end of the line until the child leaves the page.
+- A game runs in a WebView at an address of its own, `https://<24 hex digits>.invalid/`, made from the game and the child. `.invalid` never exists on the internet, and a browser keeps the storage of two addresses apart, so games and children never see each other's data.
+  - Every request goes through the app: the game's own files, and the hosts a parent allowed. The same CSP header as in the web viewer closes the rest. WebRTC, which a CSP can't stop, is taken away by the host script.
+  - File and content access, popups and multiple windows are off.
+  - Camera, microphone and location are answered from the parent's choice, and Android's own permission is asked for or granted only then.
+- `GameFeatures.kt` does what a game can ask of the device: voice, speech to text, vibration, screen, brightness and flashlight. A call without the permission is refused with `NOT_ALLOWED`.
+- `submitAnswer(passed, result)` ends the round. The game never decides the reward ([earning.md](earning.md#what-a-round-earns)). Every round is logged with its seed, a random unsigned 64-bit number; a skipped one with `skipped`, a free-time one with `arcade`.
 
 ## Web app
 
-Children › Custom games has three cards:
+- **Learning › Games:** every game. **Try** plays the newest version with any grade and seed; nothing is saved. Name, colour, Free skips and the game's own settings are in its editor.
+- **A device's Status tab** shows its browser engine and names the games it is too old for.
+- **Learning › Custom games:** the button for the specification saves [game-packages.md](game-packages.md), to hand to an AI assistant. Below are the uploaded packages with their versions. **Permissions** shows what a game asks for and why. A version is deleted only when no round refers to it.
+- **Reports › Learning:** the rounds, with **Replay**. For a game with `replay: "START"` it says that only the question is the same; one with `"NONE"` isn't opened, and only what it reported is shown.
 
-- **Game packages:** upload a .tar (admins only). The table lists every version with its grades, size, SHA-256 and session count. **Try** plays a version in the sandboxed viewer with any grade, seed and settings. **Delete** is offered only for versions no session refers to.
-- **Settings per child:** the weight is set in the child's Earning question mix, like any built-in game. Here, `DynamicGameSettingsForm` shows the host setting `minSecondsPerPuzzle` and the game's own `settingsSchema` fields: switch, number inputs with the schema's min, max and step, select, and tags input.
-- **Sessions and replays:** played puzzles, newest first. **Replay** opens `SandboxedReplayViewer` with the logged tuple and `replayMode: true`. The viewer is an iframe with `sandbox="allow-scripts"` only and `referrerPolicy="no-referrer"`. It sends `themis-init` on load and shows ready, submit and error events from the game.
+The viewer is an iframe with `sandbox="allow-scripts"` only and `referrerPolicy="no-referrer"`. It sends `themis-init` on load and shows ready, submit and error events from the game. Camera, microphone and location are delegated to it only when allowed; flashlight, brightness and speech to text answer `NOT_AVAILABLE`.
 
-An example package lives in `docs/examples/custom-game/` (Number Line Hop).
+`shared/games/probe` is a package that tries to break out. It runs in the browser tests and on the emulator. An example for authors is in `docs/examples/custom-game/` (Number Line Hop).
+
+## Older packages
+
+1.x and 2.x packages need no change. They are read like this:
+
+- `curriculumStrands: ["ARCADE_REWARD"]` means `ARCADE`.
+- `seedMode` `FULL_DETERMINISTIC` and every 1.x package mean `EXACT`; `INITIAL_LAYOUT` means `START`; `NONE` means `NONE`.
+- `ecmaVersion` counts here too. Without it a 1.x package means 2018 and a 2.x one 2020.
+- `accessibility.requiresAudio` means `requiresAudio`. The 2.x default for `orientation` stays `LANDSCAPE`.
+- They get `speak`, unless `ttsPolicy` turned it off, and `vibrate`: the two they could always use. A `permissions` key in them is ignored.
+- `viewportPolicy`, `graphicsBackend`, `inputProfile`, `preloadAssets`, `contentSchema`, `prng`, `deterministicInputs` and `telemetryKeys` never changed anything and are ignored.
+- Messages (`MDM_READY`, `MDM_SUBMIT_ANSWER` and so on) posted instead of calls still work, as does listening for `MDM_INIT`. New games should use the calls.

@@ -1,0 +1,107 @@
+// Package core is the agent without Windows in it: it keeps the rules, counts time, talks to the
+// server, runs commands and games, and serves the child's pages. What it needs from the system
+// goes through Platform, so all of it runs and is tested on any computer.
+package core
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/Cerothen/themis/agents/windows/api"
+	"github.com/Cerothen/themis/agents/windows/rules"
+)
+
+// App is a program or Store app, as the rules see it and with what people call it.
+type App struct {
+	rules.App
+	Label      string
+	Version    string
+	Launchable bool // in the Start menu
+}
+
+// Seat is the Windows session in front of the screen.
+type Seat struct {
+	Session uint32
+	Account string // the account's SID; empty when nobody is signed in to Windows
+	Name    string
+	Lang    string // the account's language, such as "de-AT"
+	Locked  bool   // or the sign-in screen
+	Idle    time.Duration
+	Front   *App // the app in front; Self for our own pages
+	URL     string
+	Browser string
+}
+
+// Active reports whether somebody can use the computer in this seat now.
+func (s Seat) Active() bool { return s.Account != "" && !s.Locked }
+
+// Self is the id of our own pages as an app.
+const Self = "themis"
+
+// Facts are what check-ins say about the computer. They can change while the agent runs.
+type Facts struct {
+	OS                                   string // as the server names it; windows when empty
+	Name, Model, Manufacturer, OSVersion string
+	Build                                int
+	Tier                                 string
+	Zone                                 string // IANA name
+	Battery                              *int
+	WebEngine                            int
+	SignedBy                             string
+	Capabilities                         []api.Capability
+}
+
+// Plan is what should be in force now. Applying the same plan again must be cheap.
+type Plan struct {
+	Seat Seat
+	// Rules are the settings in force, or nil when nothing is restricted.
+	Rules *rules.Child
+	// Block reports whether a program must not run at all now.
+	Block func(rules.App) bool
+	// Cover is why the full-screen page is up; empty when it isn't.
+	Cover string
+	// Playing: a game that earns time is on that page, which keeps covering the screen.
+	Playing bool
+	// Filter: DNS goes through this agent.
+	Filter bool
+	// WireGuard is the tunnel's configuration, when the rules want one.
+	WireGuard string
+	// Installing lets new programs be installed for now.
+	Installing bool
+}
+
+// Platform is what the agent needs from the system. Calls may come from several goroutines.
+type Platform interface {
+	Facts() Facts
+	Users() []api.User
+	Seat() Seat
+	Apps() ([]App, error)
+	Icon(id string) []byte
+	Apply(Plan) error
+	// Lift ends every restriction this agent placed.
+	Lift() error
+
+	Open(s Seat, page string) error // one of our own pages
+	Launch(s Seat, app string) error
+	Notify(s Seat, title, body string)
+	Lock(s Seat) error
+	SignOut(s Seat) error
+
+	Screenshot(s Seat) ([]byte, error)
+	Input(s Seat, event json.RawMessage) error
+	Ring(on bool)
+
+	CreateUser(name string) (string, error)
+	RemoveUser(key string) (string, error)
+	SetPassword(s Seat, password string) error
+	Uninstall(app string) (string, error)
+
+	// Upstreams are the DNS servers of the current networks.
+	Upstreams() []string
+	// Update installs a newer version of this program and ends it.
+	Update(file string, r *api.Release) error
+	// Remove takes the agent off the computer and ends it.
+	Remove() error
+	Wipe() error
+	Uptime() time.Duration
+}

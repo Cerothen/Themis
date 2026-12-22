@@ -6,6 +6,7 @@ import android.os.Build
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import androidx.annotation.RequiresApi
+import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.SettingsGuard
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.ByteArrayOutputStream
@@ -17,7 +18,11 @@ import kotlin.coroutines.resumeWithException
  * Owner. As Device Owner it only tracks; suspension does the blocking.
  */
 class BlockerAccessibilityService : AccessibilityService() {
-    override fun onServiceConnected() { instance = this }
+    override fun onServiceConnected() {
+        instance = this
+        DebugLog.i(TAG, "accessibility service connected")
+        AgentService.poke(this)
+    }
 
     private val webTracker = io.github.cerothen.themis.domain.WebVisitTracker()
     private var lastBarRead = 0L
@@ -26,11 +31,13 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
-        BROWSER_BARS[pkg]?.let { readAddressBar(pkg, it) }
-        guardSettings(pkg)
+        val rules = AgentApp.from(this).enforcer.rulesNow()
+        if (rules?.flag("web.history", true) == true) BROWSER_BARS[pkg]?.let { readAddressBar(pkg, it) }
+        if (rules?.flag("android.settings_guard", true) == true) guardSettings(pkg)
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         if (pkg == currentPackage) return
         currentPackage = pkg
+        DebugLog.d(TAG) { "in front: $pkg" }
         AgentService.poke(this)
     }
 
@@ -44,13 +51,15 @@ class BlockerAccessibilityService : AccessibilityService() {
         val node = ids.firstNotNullOfOrNull { id -> root.findAccessibilityNodeInfosByViewId("$pkg:id/$id").firstOrNull() } ?: return
         if (node.isFocused) return
         val url = webTracker.observe(node.text?.toString(), System.currentTimeMillis()) ?: return
-        AgentApp.from(this).enforcer.recordWebVisit(url, pkg)
+        val app = AgentApp.from(this)
+        val child = app.enforcer.childId() ?: return
+        app.store.addEvent(DeviceEvent(DeviceEvent.WEB, child, java.time.Instant.now().toString(), seq = app.store.takeSeq(), url = "https://$url", browser = pkg))
     }
 
     /** Sends the child back out of a system screen that could switch this app off ([SettingsGuard]). */
     private fun guardSettings(pkg: String) {
         val store = AgentApp.from(this).store
-        val open = System.currentTimeMillis().let { it < store.pausedUntil || it < graceUntil }
+        val open = System.currentTimeMillis().let { it < store.pausedUntil || it < graceUntil } || Lockout.state(store) == Lockout.State.RELEASED
         if (!SettingsGuard.watches(pkg, open, store.rules != null)) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastGuardLook < SettingsGuard.THROTTLE_MS) return
@@ -59,9 +68,10 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (root.packageName?.toString() != pkg) return
         val name = applicationInfo.loadLabel(packageManager).toString()
         if (!SettingsGuard.showsAgent(texts(root), name)) return
+        DebugLog.i(TAG, "sent out of $pkg, which showed this app's settings")
         performGlobalAction(GLOBAL_ACTION_BACK)
         performGlobalAction(GLOBAL_ACTION_HOME)
-        android.widget.Toast.makeText(this, "Ask a parent to change this setting.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(this, getString(R.string.settings_guarded), android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** Every text and description on screen, depth first, at most 400 nodes. */
@@ -76,11 +86,13 @@ class BlockerAccessibilityService : AccessibilityService() {
         }
     }
 
-    override fun onInterrupt() {}
+    override fun onInterrupt() = DebugLog.d(TAG) { "interrupted" }
 
-    override fun onDestroy() { instance = null; currentPackage = null; super.onDestroy() }
+    override fun onDestroy() { DebugLog.w(TAG, "accessibility service stopped"); instance = null; currentPackage = null; super.onDestroy() }
 
     companion object {
+        private const val TAG = "Accessibility"
+
         /** Address bar view IDs of supported browsers; they can change between browser versions. */
         private val BROWSER_BARS = mapOf(
             "com.android.chrome" to listOf("url_bar"),
@@ -104,10 +116,11 @@ class BlockerAccessibilityService : AccessibilityService() {
         fun service(): BlockerAccessibilityService? = instance
 
         /** Sends the child home from a blocked app and explains why. */
-        fun block(reason: io.github.cerothen.themis.domain.BlockReason?, label: String?) {
-            val s = instance ?: return
+        fun block(why: io.github.cerothen.themis.domain.Verdict.Block?, label: String?) {
+            val s = instance ?: return DebugLog.w(TAG, "cannot block $label: the accessibility service is not running")
+            DebugLog.i(TAG, "sent home from $label: ${why?.reason}")
             s.performGlobalAction(GLOBAL_ACTION_HOME)
-            runCatching { BlockedActivity.show(s, reason, label) }
+            runCatching { BlockedActivity.show(s, why, label) }.onFailure { DebugLog.w(TAG, "blocked screen not shown", it) }
         }
 
         /** Why [capture] can't run here, or null when it can. */

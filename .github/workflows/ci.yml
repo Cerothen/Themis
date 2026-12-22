@@ -1,86 +1,269 @@
 name: CI
+# Started by hand only, to stay within the account's Actions limit:
+# Actions > CI > Run workflow, then choose the branch and what to run.
+# A release calls it too (release-server.yml).
+#
+# The jobs don't wait for each other. Each one is billed in whole minutes, so split a job only
+# where that shortens the whole run, which the release APK decides.
 on:
-  push:
-    branches: [dev, main]
-  pull_request:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to run
+        type: choice
+        options: [everything, checks, android, windows app, server packages]
+        default: everything
+  workflow_call:
+    inputs:
+      version:
+        description: Release version (s26.12.150130). Signs the APK with the release key.
+        type: string
+        required: true
+
+# A newer run of the same branch replaces the one that is still going.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # One setting everywhere, so tests and builds share what they compiled.
+  CGO_ENABLED: 0
 
 jobs:
-  test:
+  server:
+    if: inputs.version || inputs.what == 'everything' || inputs.what == 'checks'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: ./.github/actions/go
         with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache: test
       - name: Capability matrix schema
         run: |
           pip install --quiet pyyaml jsonschema
           python -c "import yaml,json,jsonschema; jsonschema.validate(yaml.safe_load(open('shared/capabilities/capabilities.yaml')), json.load(open('shared/capabilities/capabilities.schema.json')))"
-      - name: Server
+      - name: Tests
         working-directory: server
         run: |
           go vet ./...
           go test ./...
-      - name: Web
-        working-directory: web
-        run: |
-          npm ci
-          npm run gen:api
-          git diff --exit-code src/api/schema.d.ts
-          npm run typecheck
-          npm test
-          npm run build
 
-  server-builds:
-    # Same archives and .deb packages as a release, for every push. Version from the commit time.
+  web:
+    if: inputs.version || inputs.what == 'everything' || inputs.what == 'checks'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: ./.github/actions/go
         with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
+          cache: linux-amd64
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
-      - name: Build
-        run: VERSION="s$(TZ=UTC git log -1 --date=format-local:%y.%m.%d%H%M --format=%cd)" deploy/release-server.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: server-builds
-          path: dist/release/*
+          cache-dependency-path: |
+            web/package-lock.json
+            games/package-lock.json
+      - name: Install, compile the server's libraries meanwhile
+        run: |
+          (cd server && go build modernc.org/sqlite) &
+          compile=$!
+          (cd games && npm ci && npm run build) & games=$!
+          (cd web && npm ci)
+          wait $games
+          wait $compile
+      - name: API types are up to date
+        working-directory: web
+        run: |
+          npm run gen:api
+          git diff --exit-code src/api/schema.d.ts
+      - name: Types, tests, lint and build
+        working-directory: web
+        run: |
+          npm run lint & lint=$!
+          npm test & test=$!
+          npm run typecheck && npm run build
+          wait $test
+          wait $lint
+      - name: The web app in a browser
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome # comes with the machine, nothing to download
+        run: |
+          make server
+          cd web
+          npm run test:browser
 
-  android:
+  games:
+    if: inputs.version || inputs.what == 'everything' || inputs.what == 'checks'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-node@v4
         with:
-          distribution: temurin
-          java-version: 21
-      - uses: android-actions/setup-android@v3
+          node-version: 22
+          cache: npm
+          cache-dependency-path: games/package-lock.json
+      - name: Every puzzle can be solved and every screen fits
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: make test-games
+
+  packages:
+    # The archives and .deb packages of a release.
+    if: inputs.version || inputs.what == 'everything' || inputs.what == 'server packages'
+    name: packages (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - { name: linux-x64, targets: linux/amd64 windows/amd64 }
+          - { name: arm64, targets: linux/arm64 windows/arm64 }
+          - { name: armv7, targets: linux/arm/7 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/go
         with:
-          packages: "platforms;android-37.2 build-tools;37.0.0"
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Domain tests, debug and release APKs
-        working-directory: agents/android
+          cache: packages-${{ matrix.name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            games/package-lock.json
+      - name: Tool for .deb packages
+        env:
+          NFPM: 2.49.2
         run: |
-          ./gradlew :domain:test :app:assembleDebug :app:assembleRelease --console=plain \
-            -PthemisBuildTime="$(git log -1 --format=%cI)"
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          base=https://github.com/goreleaser/nfpm/releases/download/v$NFPM
+          file=nfpm_${NFPM}_Linux_x86_64.tar.gz
+          if curl -fsSLO "$base/$file" && curl -fsSL "$base/checksums.txt" | grep " $file\$" | sha256sum -c; then
+            tar -xzf "$file" nfpm
+          else
+            GOBIN=$PWD go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v$NFPM
+          fi
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Build
+        env:
+          TARGETS: ${{ matrix.targets }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          # Without a release: the commit time, so every build of one commit gets the same version.
+          export VERSION="${VERSION:-s$(TZ=UTC git log -1 --date=format-local:%y.%m.%d%H%M --format=%cd)}"
+          deploy/release-server.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-${{ matrix.name }}
+          path: dist/release/*
+          compression-level: 0
+          retention-days: 3
+
+  windows:
+    if: inputs.version || inputs.what == 'everything' || inputs.what == 'checks' || inputs.what == 'windows app'
+    name: windows (tests and app)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/go
+        with:
+          cache: windows-app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            games/package-lock.json
+            agents/windows/ui/package-lock.json
+      - name: A server with its games to test against
+        run: |
+          make games & games=$!
+          (cd server && go build modernc.org/sqlite)
+          wait $games
+          make server
+      - name: Tests
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: make test-windows
+      - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          export version="${VERSION:-s$(TZ=UTC git log -1 --date=format-local:%y.%m.%d%H%M --format=%cd)}"
+          agents/windows/build.sh "d${version#s}" dist/windows/app-setup.exe
+          test -n "$VERSION" || agents/windows/build.sh "d${version#s}" dist/windows/app-setup-debug.exe debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-app
+          path: dist/windows/*.exe
+          compression-level: 0
+          retention-days: 3
+
+  android:
+    if: inputs.version || inputs.what == 'everything' || inputs.what == 'checks' || inputs.what == 'android'
+    name: android (tests, lint, debug APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/android
+      - working-directory: agents/android
+        run: >
+          ./gradlew :domain:test :app:testDebugUnitTest :app:assembleDebug :app:lintVitalRelease
+          --console=plain -PthemisBuildTime="$(git log -1 --format=%cI)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-debug
+          path: agents/android/app/build/outputs/apk/debug/*.apk
+          compression-level: 0
+          retention-days: 3
+
+  android-release:
+    if: inputs.version || inputs.what == 'everything' || inputs.what == 'android'
+    name: android (release APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/android
+      - name: Release key
+        if: inputs.version
+        env:
+          KEYSTORE_B64: ${{ secrets.THEMIS_RELEASE_KEYSTORE_B64 }}
+        run: |
+          # Without the secret the build falls back to the debug key.
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "THEMIS_RELEASE_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::THEMIS_RELEASE_KEYSTORE_B64 is not set; the APK is signed with the public debug key"
+          fi
+      - name: Build
+        working-directory: agents/android
+        env:
+          THEMIS_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.THEMIS_RELEASE_KEYSTORE_PASSWORD }}
+          THEMIS_RELEASE_KEY_ALIAS: ${{ secrets.THEMIS_RELEASE_KEY_ALIAS }}
+          THEMIS_RELEASE_KEY_PASSWORD: ${{ secrets.THEMIS_RELEASE_KEY_PASSWORD }}
+        # Lint runs in the other job. The shrinker is the longest step of all and wants memory.
+        run: >
+          ./gradlew :app:assembleRelease
+          -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
+          "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8"
+          --console=plain -PthemisBuildTime="$(git log -1 --format=%cI)"
       - name: Release build has no development PIN
         run: |
           n=$(unzip -p agents/android/app/build/outputs/apk/release/app-release.apk 'classes*.dex' | grep -c -a -P '\x06123456\x00' || true)
           test "$n" = 0
       - uses: actions/upload-artifact@v4
         with:
-          name: android-apks
-          path: agents/android/app/build/outputs/apk/*/*.apk
+          name: android-release
+          path: agents/android/app/build/outputs/apk/release/*.apk
+          compression-level: 0
+          retention-days: 3
