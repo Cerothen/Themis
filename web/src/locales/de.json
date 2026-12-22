@@ -841,7 +841,9 @@
       "hint": "Zeiten sind in UTC. Das Protokoll kann Namen von Websites und Apps enthalten, aber keine PINs oder Passwörter. Das Gerät hört auf zu senden, wenn Sie diesen Tab verlassen."
     },
     "users": "Benutzer auf diesem Gerät",
-    "usersHint": "Die Benutzerkonten des Systems. Ein mit einem Kind verknüpftes Konto beginnt mit diesem Kind; jedes andere fragt, wer es benutzt. Das Kind lässt sich jederzeit wechseln; nach der nächsten Bildschirmsperre gilt wieder der Standard.",
+    "usersHint": "Die Benutzerkonten des Systems. Sie gehören zu diesem Gerät und folgen seinen Regeln. Ein mit einem Kind verknüpftes Konto beginnt mit diesem Kind; für jedes andere gilt die Einstellung oben. Das Kind lässt sich jederzeit wechseln; nach der nächsten Bildschirmsperre gilt wieder der Standard.",
+    "sameAsDevice": "Wie beim Gerät",
+    "account": "Benutzerkonto",
     "mainUser": "Hauptkonto",
     "userNo": "Benutzer {{n}}",
     "userNotManaged": "Nicht kontrolliert",

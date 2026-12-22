@@ -54,6 +54,8 @@ type Def[T any] struct {
 	NoDelete bool
 	// Scope limits rows a user sees (child scoping); "" for none.
 	Scope func(p *auth.Principal) (string, []any)
+	// Listed is a condition for the rows that lists show; the others can only be read by id.
+	Listed string
 	// Prepare validates and fills an item before it is written. old is nil on create.
 	Prepare func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, item *T) error
 	// Saved runs after the row is written, in the same transaction.
@@ -187,6 +189,9 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 				if col, ok := d.Filters[q]; ok && v != "" {
 					conds, args = append(conds, col+" = ?"), append(args, v)
 				}
+			}
+			if d.Listed != "" {
+				conds = append(conds, d.Listed)
 			}
 			if in.Search != "" {
 				conds, args = append(conds, "name LIKE ?"), append(args, "%"+in.Search+"%")

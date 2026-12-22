@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -34,6 +36,39 @@ var commandPermission = map[string]string{
 
 // adminOnlyCommands may only be sent by application administrators.
 var adminOnlyCommands = map[string]bool{"set_lock_password": true}
+
+// everyAccount are the commands for a whole device that each user account has to carry out itself.
+var everyAccount = []string{"sync", "pause_restrictions", "resume_restrictions", "message", "suspend_app", "unsuspend_app", "uninstall_app"}
+
+// tellAccounts passes a command for a device on to the user accounts on it.
+func (d *Deps) tellAccounts(ctx context.Context, device string, c CommandRequest, by string) error {
+	if !slices.Contains(everyAccount, c.Kind) {
+		return nil
+	}
+	ids, err := d.Devices.UserDevices(ctx, device)
+	if err != nil {
+		return err
+	}
+	if c.Kind == "pause_restrictions" {
+		// An account that is opened later must not start a pause of its own.
+		var v map[string]any
+		_ = json.Unmarshal(c.Payload, &v)
+		if m, ok := v["minutes"].(float64); ok {
+			v["until"] = d.Now().Add(time.Duration(m * float64(time.Minute))).UnixMilli()
+			c.Payload, _ = json.Marshal(v)
+		}
+	}
+	for _, id := range ids {
+		cmd, err := d.Devices.Enqueue(ctx, id, c.Kind, c.Payload, by)
+		if err != nil {
+			return err
+		}
+		if d.Hub != nil {
+			d.Hub.Deliver(context.WithoutCancel(ctx), cmd)
+		}
+	}
+	return nil
+}
 
 // EnrollmentRequest prepares a new device.
 type EnrollmentRequest struct {
@@ -275,6 +310,9 @@ func registerDevices(api huma.API, d *Deps) {
 			}
 			if d.Hub != nil {
 				d.Hub.Deliver(context.WithoutCancel(ctx), cmd)
+			}
+			if err := d.tellAccounts(ctx, in.ID, in.Body, p.UserID); err != nil {
+				return nil, err
 			}
 			details := map[string]string{"command": cmd.ID}
 			if strings.HasPrefix(in.Body.Kind, "file_") {

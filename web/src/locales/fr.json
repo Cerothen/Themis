@@ -841,7 +841,9 @@
       "hint": "Les heures sont en UTC. Le journal peut contenir des noms de sites et d'applications, mais ni codes ni mots de passe. L'appareil cesse d'envoyer quand vous quittez cet onglet."
     },
     "users": "Utilisateurs de cet appareil",
-    "usersHint": "Les comptes utilisateurs du système. Un compte associé à un enfant démarre avec cet enfant ; les autres demandent qui l’utilise. On peut changer d’enfant à tout moment ; le choix par défaut revient au prochain verrouillage de l’écran.",
+    "usersHint": "Les comptes utilisateurs du système. Ils font partie de cet appareil et suivent ses règles. Un compte associé à un enfant démarre avec cet enfant ; pour les autres, le réglage ci-dessus s’applique. On peut changer d’enfant à tout moment ; le choix par défaut revient au prochain verrouillage de l’écran.",
+    "sameAsDevice": "Comme l’appareil",
+    "account": "Compte utilisateur",
     "mainUser": "Utilisateur principal",
     "userNo": "Utilisateur {{n}}",
     "userNotManaged": "Non contrôlé",

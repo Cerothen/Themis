@@ -841,7 +841,9 @@
       "hint": "Gli orari sono in UTC. Il registro può contenere nomi di siti e app, ma non PIN né password. Il dispositivo smette di inviare quando lascia questa scheda."
     },
     "users": "Utenti di questo dispositivo",
-    "usersHint": "Gli account utente del sistema. Un account collegato a un bambino parte con quel bambino; gli altri chiedono chi lo sta usando. Si può cambiare bambino in qualsiasi momento; al successivo blocco dello schermo torna quello predefinito.",
+    "usersHint": "Gli account utente del sistema. Fanno parte di questo dispositivo e ne seguono le regole. Un account collegato a un bambino parte con quel bambino; per gli altri vale l’impostazione qui sopra. Si può cambiare bambino in qualsiasi momento; al successivo blocco dello schermo torna quello predefinito.",
+    "sameAsDevice": "Come il dispositivo",
+    "account": "Account utente",
     "mainUser": "Utente principale",
     "userNo": "Utente {{n}}",
     "userNotManaged": "Non controllato",

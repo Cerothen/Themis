@@ -841,7 +841,9 @@
       "hint": "Times are in UTC. The log can hold web and app names, but no PINs or passwords. The device stops sending when you leave this tab."
     },
     "users": "Users on this device",
-    "usersHint": "The system’s own user accounts. An account linked to a child starts with that child; any other asks who is using it. The child can be switched at any time and is back to the default after the next screen lock.",
+    "usersHint": "The system’s own user accounts. They are part of this device and follow its rules. An account linked to a child starts with that child; any other uses what is set above. The child can be switched at any time and is back to the default after the next screen lock.",
+    "sameAsDevice": "Same as the device",
+    "account": "User account",
     "mainUser": "Main user",
     "userNo": "User {{n}}",
     "userNotManaged": "Not controlled",

@@ -42,19 +42,50 @@ type execer interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }
 
-// SyncUsers gives the devices of parent's accounts the children of parent. An account that is
-// linked to a child starts with that child; any other asks who is using it.
+// SyncUsers gives the devices of parent's accounts the name, children and sign-in of parent. An
+// account that is linked to a child starts with that child; any other does what its device does.
 func SyncUsers(ctx context.Context, tx execer, parent string) error {
 	for _, q := range []string{
 		`INSERT INTO device_assignment (device_id, login_mode, default_child_id)
-		 SELECT d.id, iif(u.child_id IS NULL, 'ask', 'default_child'), u.child_id
-		 FROM device d LEFT JOIN device_user u ON u.device_id = d.parent_id AND u.key = d.user_key WHERE d.parent_id = ?
+		 SELECT d.id, iif(u.child_id IS NULL, coalesce(a.login_mode, 'default_child'), 'default_child'), coalesce(u.child_id, a.default_child_id)
+		 FROM device d LEFT JOIN device_user u ON u.device_id = d.parent_id AND u.key = d.user_key
+		 LEFT JOIN device_assignment a ON a.device_id = d.parent_id WHERE d.parent_id = ?
 		 ON CONFLICT (device_id) DO UPDATE SET login_mode = excluded.login_mode, default_child_id = excluded.default_child_id`,
+		`UPDATE device SET name = (SELECT substr(p.name || ' · ' || coalesce(nullif(u.name, ''), device.user_key), 1, 120) FROM device p
+		 LEFT JOIN device_user u ON u.device_id = p.id AND u.key = device.user_key WHERE p.id = device.parent_id)
+		 WHERE parent_id = ? AND EXISTS (SELECT 1 FROM device_user u WHERE u.device_id = device.parent_id AND u.key = device.user_key)`,
 		`DELETE FROM device_assignment_child WHERE device_id IN (SELECT id FROM device WHERE parent_id = ?)`,
 		`INSERT INTO device_assignment_child (device_id, child_id)
 		 SELECT d.id, c.child_id FROM device d JOIN device_assignment_child c ON c.device_id = d.parent_id WHERE d.parent_id = ?`,
 	} {
 		if _, err := tx.ExecContext(ctx, q, parent); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SyncAllUsers does SyncUsers for every device that has accounts, for a start after an update.
+func (s *Service) SyncAllUsers(ctx context.Context) error {
+	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT parent_id FROM device WHERE parent_id IS NOT NULL`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var parents []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		parents = append(parents, id)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	for _, id := range parents {
+		if err := SyncUsers(ctx, s.DB, id); err != nil {
 			return err
 		}
 	}

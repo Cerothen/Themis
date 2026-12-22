@@ -55,6 +55,7 @@ func demoCmd() *cobra.Command {
 			exec(`INSERT INTO device (id, name, os, model, public_key, last_seen_at) VALUES (?, 'Kitchen tablet', 'android', 'Sample tablet', x'00', ?)`, device, entity.Timestamp(time.Now()))
 			exec(`INSERT INTO device_assignment (device_id, login_mode) VALUES (?, 'ask')`, device)
 			exec(`INSERT INTO device_user (device_id, key, name, kind, managed) VALUES (?1, '0', '', 'main', 1), (?1, '10', 'Homework', 'user', 1), (?1, '11', '', 'user', 0)`, device)
+			exec(`INSERT INTO device (id, name, os, model, public_key, last_seen_at, parent_id, user_key) VALUES (?, 'Kitchen tablet · Homework', 'android', 'Sample tablet', x'02', ?, ?, '10')`, ids.New(), entity.Timestamp(time.Now()), device)
 			pc := ids.New()
 			exec(`INSERT INTO device (id, name, os, model, public_key, last_seen_at) VALUES (?, 'Study computer', 'windows', 'Sample computer', x'01', ?)`, pc, entity.Timestamp(time.Now()))
 			exec(`INSERT INTO device_assignment (device_id, login_mode) VALUES (?, 'ask')`, pc)

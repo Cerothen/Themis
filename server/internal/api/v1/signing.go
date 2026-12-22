@@ -33,7 +33,7 @@ func registerSigning(api huma.API, d *Deps, require func(context.Context, string
 			return nil, err
 		}
 		out := SigningKey{Info: *i}
-		err = d.DB.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE signed_by = ?1), count(*) FILTER (WHERE signed_by NOT IN ('', ?1)) FROM device`, i.Fingerprint).Scan(&out.Devices, &out.Others)
+		err = d.DB.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE signed_by = ?1), count(*) FILTER (WHERE signed_by NOT IN ('', ?1)) FROM device WHERE parent_id IS NULL`, i.Fingerprint).Scan(&out.Devices, &out.Others)
 		return &struct{ Body SigningKey }{out}, err
 	}
 	changed := func(ctx context.Context, how string) (*struct{ Body SigningKey }, error) {

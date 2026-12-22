@@ -15,11 +15,12 @@ type Quiet struct {
 
 // SilentSweep marks tablets not heard from for longer than after, counted from the check-in
 // they announced if that is later (and not connected now, per online) as silent, and clears the mark on tablets heard from since. It returns both
-// lists so the caller can tell admins once per change.
+// lists so the caller can tell admins once per change. User accounts of a device are left out: one
+// that nobody opens is quiet for good reason.
 func (s *Service) SilentSweep(ctx context.Context, after time.Duration, online func(string) bool) (silent, back []Quiet, err error) {
 	now := s.now()
 	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, last_seen_at, battery, silent_since IS NOT NULL, coalesce(last_seen_at >= silent_since, 0)
-		FROM device WHERE last_seen_at IS NOT NULL AND (silent_since IS NOT NULL OR max(last_seen_at, coalesce(next_checkin_at, '')) < ?)`, ts(now.Add(-after)))
+		FROM device WHERE parent_id IS NULL AND last_seen_at IS NOT NULL AND (silent_since IS NOT NULL OR max(last_seen_at, coalesce(next_checkin_at, '')) < ?)`, ts(now.Add(-after)))
 	if err != nil {
 		return nil, nil, err
 	}

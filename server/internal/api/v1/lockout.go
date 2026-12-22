@@ -25,7 +25,7 @@ func (d *Deps) WarnLockout(ctx context.Context) error {
 	}
 	type dev struct{ ID, Name, Seen string }
 	list, err := query(ctx, d, func(v *dev) []any { return []any{&v.ID, &v.Name, &v.Seen} },
-		`SELECT id, name, last_seen_at FROM device WHERE last_seen_at IS NOT NULL`)
+		`SELECT id, name, last_seen_at FROM device WHERE last_seen_at IS NOT NULL AND parent_id IS NULL`)
 	if err != nil {
 		return err
 	}

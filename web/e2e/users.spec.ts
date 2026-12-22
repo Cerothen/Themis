@@ -3,7 +3,12 @@ import { expect, test } from './app';
 test('user accounts of a device: a child and an app list for each', async ({ app, page }) => {
   await app.api('POST', '/software-groups', { name: 'Homework apps', os: 'android', packages: [{ packageName: 'org.example.draw' }] });
   await page.goto('/devices');
+  await expect(page.locator('tr', { hasText: 'Kitchen tablet' })).toHaveCount(1);
   await page.locator('tr', { hasText: 'Kitchen tablet' }).getByRole('button', { name: 'Edit' }).click();
+  // The app in the other account isn't a device of its own; the tabs show either account's.
+  await app.pick('User account', 'Homework');
+  await app.dialog().getByRole('tab', { name: 'Apps' }).click();
+  await expect(app.dialog().getByRole('combobox', { name: 'User account' })).toHaveValue('Homework');
   await app.dialog().getByRole('tab', { name: 'Rules' }).click();
   const account = page.getByTestId('user-10');
   await expect(account.getByText('Homework', { exact: true })).toBeVisible();

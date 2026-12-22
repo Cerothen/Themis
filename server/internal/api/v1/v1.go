@@ -227,7 +227,9 @@ func registerEntities(api huma.API, d *Deps) {
 			return nil
 		}})
 	crud.Register(api, env, crud.Def[Device]{Kind: "device", Path: Prefix + "/devices", Tag: "Devices", Plural: "devices", View: "devices.view",
-		Filters: map[string]string{"os": "os"}, NoCreate: true, NoDelete: true, Scope: deviceScope})
+		Filters: map[string]string{"os": "os"}, NoCreate: true, NoDelete: true, Scope: deviceScope,
+		// A user account is part of its device and shown there.
+		Listed: "parent_id IS NULL"})
 	crud.Register(api, env, crud.Def[Policy]{Kind: "policy", Path: Prefix + "/policies", Tag: "Policies", Plural: "policies", View: "policies.view",
 		Filters: map[string]string{"os": "os", "kind": "kind"}, Prepare: d.preparePolicy})
 	crud.Register(api, env, crud.Def[SoftwareGroup]{Kind: "software-group", Path: Prefix + "/software-groups", Tag: "Policy groups", Plural: "software-groups",

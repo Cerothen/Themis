@@ -91,7 +91,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
                 app.enforcer.lockNow()
             }
             "sync" -> host.checkin()
-            "pause_restrictions" -> s.pausedUntil = System.currentTimeMillis() + (value("minutes")?.intOrNull ?: 60).coerceIn(1, 24 * 60) * 60_000L
+            "pause_restrictions" -> s.pausedUntil = value("until")?.longOrNull ?: System.currentTimeMillis() + (value("minutes")?.intOrNull ?: 60).coerceIn(1, 24 * 60) * 60_000L
             "resume_restrictions" -> s.pausedUntil = 0
             "suspend_app" -> s.manualSuspended += need("package")
             "unsuspend_app" -> s.manualSuspended -= need("package")

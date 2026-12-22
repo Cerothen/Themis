@@ -11,7 +11,7 @@ import { KtFieldset } from '../../kit/KtFieldset';
 import { ChildAvatar, ChildSignIn, ChildTempWindows, ChildTime } from '../../pages/ChildWindow';
 import { DeviceFiles } from '../../pages/DeviceFiles';
 import { DeviceLogsPanel } from '../../pages/DeviceLogs';
-import { AccountOfDevice, DeviceUsers, type DeviceUser } from '../../pages/DeviceUsers';
+import { AccountOfDevice, AccountPicker, DeviceUsers, type DeviceUser } from '../../pages/DeviceUsers';
 import { DeviceActionsPanel, DeviceAppsPanel, DeviceNetworkPanel, DeviceScreenPanel, DeviceStatusPanel, useDeviceStatus } from '../../pages/DeviceWindow';
 import type { FormProps, Related } from '../define';
 import { useOptions } from '../rest';
@@ -123,6 +123,7 @@ export function DeviceForm(p: FormProps) {
   const status = useDeviceStatus(p.id);
   const can = useCan();
   const [tab, setTab] = useState('status');
+  const [account, setAccount] = useState('');
   const children = useOptions('/children');
   const a = (p.d.assignment as Assignment | undefined) ?? { loginMode: 'default_child', childIds: [], users: [] };
   const setA = (k: string, v: unknown) => p.set('assignment', { ...a, [k]: v });
@@ -143,21 +144,24 @@ export function DeviceForm(p: FormProps) {
   );
   if (!p.id) return rules;
   const id = p.id;
+  // What each user account has for itself; the rest belongs to the whole device.
+  const own = ['status', 'screen', 'apps', 'files', 'logs'];
+  const who = a.users.some((u) => u.deviceId === account) ? account : id;
   const panels: [string, boolean, () => ReactNode][] = [
-    ['status', true, () => <DeviceStatusPanel id={id} />],
+    ['status', true, () => <DeviceStatusPanel id={who} />],
     ['rules', true, () => rules],
     ['actions', true, () => <DeviceActionsPanel id={id} name={String(p.d.name ?? '')} />],
-    ['screen', can('devices.screen'), () => <DeviceScreenPanel id={id} />],
-    ['apps', true, () => <DeviceAppsPanel id={id} />],
-    ['files', can('devices.files'), () => <DeviceFiles id={id} />],
+    ['screen', can('devices.screen'), () => <DeviceScreenPanel key={who} id={who} />],
+    ['apps', true, () => <DeviceAppsPanel id={who} />],
+    ['files', can('devices.files'), () => <DeviceFiles key={who} id={who} />],
     ['network', true, () => <DeviceNetworkPanel id={id} />],
-    ['logs', !!status.data?.debugBuild && can('devices.logs'), () => <DeviceLogsPanel id={id} name={String(p.d.name ?? '')} />],
+    ['logs', !!status.data?.debugBuild && can('devices.logs'), () => <DeviceLogsPanel key={who} id={who} name={String(p.d.name ?? '')} />],
   ];
   const shown = panels.filter(([, ok]) => ok);
   return (
     <Tabs value={tab} onChange={(v) => v && setTab(v)} keepMounted={false}>
       <Tabs.List mb="md">{shown.map(([k]) => <Tabs.Tab key={k} value={k}>{t(`dev.tab.${k}`)}</Tabs.Tab>)}</Tabs.List>
-      {shown.map(([k, , body]) => <Tabs.Panel key={k} value={k}>{tab === k && body()}</Tabs.Panel>)}
+      {shown.map(([k, , body]) => <Tabs.Panel key={k} value={k}>{tab === k && <>{own.includes(k) && <AccountPicker id={id} users={a.users} value={who} onChange={setAccount} />}{body()}</>}</Tabs.Panel>)}
     </Tabs>
   );
 }

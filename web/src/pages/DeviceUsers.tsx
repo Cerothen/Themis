@@ -49,7 +49,7 @@ export function DeviceUsers({ id, os, users, ro, onChange }: { id?: string; os: 
             {u.kind === 'admin' && !u.exempt && <Alert color="orange" mb="xs">{t('dev.adminUserHint')}</Alert>}
             {u.exempt ? null : u.managed ? (
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                {u.kind !== 'main' && <Select label={t('f.defaultChildLabel')} placeholder={t('f.askWhoIsUsing')} data={children} value={u.childId ?? null} onChange={(v) => set(u, { childId: v ?? undefined })} disabled={ro} clearable searchable />}
+                {u.kind !== 'main' && <Select label={t('f.defaultChildLabel')} placeholder={t('dev.sameAsDevice')} data={children} value={u.childId ?? null} onChange={(v) => set(u, { childId: v ?? undefined })} disabled={ro} clearable searchable />}
                 <Select label={t('dev.onlyApps')} placeholder={t('dev.onlyAppsNone')} data={lists} value={u.softwareGroupId ?? null} onChange={(v) => set(u, { softwareGroupId: v ?? undefined })} disabled={ro} clearable searchable />
               </SimpleGrid>
             ) : <Text size="xs" c="dimmed">{t('dev.userNotManagedHint')}</Text>}
@@ -65,6 +65,15 @@ export function DeviceUsers({ id, os, users, ro, onChange }: { id?: string; os: 
       </Stack>
     </KtFieldset>
   );
+}
+
+/** Which user account a tab of the device window is about; nothing on a device with one. */
+export function AccountPicker({ id, users, value, onChange }: { id: string; users: DeviceUser[]; value: string; onChange: (id: string) => void }) {
+  const { t } = useTranslation();
+  const own = users.filter((u) => u.kind !== 'main' && u.deviceId);
+  if (!own.length) return null;
+  const data = [{ value: id, label: t('dev.mainUser') }, ...own.map((u) => ({ value: u.deviceId!, label: u.name || t('dev.userNo', { n: u.key }) }))];
+  return <Select label={t('dev.account')} data={data} value={value} onChange={(v) => v && onChange(v)} allowDeselect={false} mb="md" maw={320} />;
 }
 
 /** Shown instead of the rules of a user account that is listed as a device of its own. */

@@ -94,6 +94,9 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 		h.OriginPatterns = []string{p.Host}
 	}
 	a.hub, a.devices = h, devSvc
+	if err := devSvc.SyncAllUsers(ctx); err != nil {
+		return fail(err)
+	}
 	if a.push, err = push.New(cfg.DataDir, cfg.PublicURL); err != nil {
 		return fail(err)
 	}

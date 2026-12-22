@@ -395,7 +395,7 @@ class Run:
             print(sh(f"am get-current-user; ps -A -o USER,PID,NAME | grep {PKG}; su 0 tail -n 25 /data/user/{id}/{PKG}/files/debug.log; logcat -d -s AndroidRuntime DevicePolicyManager ActivityManager | grep -i 'u{id}\\|{PKG}' | tail -25"))
             sh("am switch-user 0")
             return
-        check("it isn't a device of its own in the list", len([d for d in s.items("/devices") if d["id"] == u["deviceId"] and not d.get("parentId")]) == 0)
+        check("it isn't a device of its own in the list", len([d for d in s.items("/devices") if d["id"] == u["deviceId"]]) == 0)
         apps = s.call("POST", "/software-groups", {"name": "Second's apps", "os": "android", "packages": [{"packageName": "org.nothing"}]})
         a = s.call("GET", path)
         link = lambda group: s.edit("device", self.dev, path, {**{k: a[k] for k in ("loginMode", "defaultChildId", "childIds")},

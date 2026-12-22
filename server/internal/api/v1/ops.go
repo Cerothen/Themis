@@ -432,19 +432,21 @@ func registerOps(api huma.API, d *Deps) {
 					h.DatabaseBytes += fi.Size()
 				}
 			}
-			if err := d.DB.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM child), (SELECT count(*) FROM device)`).Scan(&h.Children, &h.Devices); err != nil {
+			if err := d.DB.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM child), (SELECT count(*) FROM device WHERE parent_id IS NULL)`).Scan(&h.Children, &h.Devices); err != nil {
 				return nil, err
 			}
 			if d.Hub != nil {
-				ids, err := queryMaps(ctx, d.DB, `SELECT id FROM device`)
+				ids, err := queryMaps(ctx, d.DB, `SELECT id, coalesce(parent_id, id) AS device FROM device`)
 				if err != nil {
 					return nil, err
 				}
+				online := map[any]bool{}
 				for _, m := range ids {
 					if id, _ := m["id"].(string); d.Hub.Online(id) {
-						h.DevicesOnline++
+						online[m["device"]] = true
 					}
 				}
+				h.DevicesOnline += len(online)
 			}
 			s, err := d.backupSettings(ctx)
 			if err != nil {

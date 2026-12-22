@@ -64,11 +64,44 @@ func TestDeviceUsers(t *testing.T) {
 		t.Errorf("the account can't be switched to the other child: %v", all.Children)
 	}
 
-	// Without a link the account asks who is using it.
+	// Without a link the account does what the device does.
 	assignment["users"] = []obj{{"key": "10"}}
 	c.do("PUT", "/api/v1/devices/"+d.id+"/assignment", assignment, 200, nil)
-	if b := bundle(u); b["loginMode"] != "ask" || b["onlyApps"] != nil {
+	if b := bundle(u); b["loginMode"] != "default_child" || b["defaultChildId"] != ana || b["onlyApps"] != nil {
 		t.Errorf("unlinked account: %v", b)
+	}
+	assignment["loginMode"] = "ask"
+	c.do("PUT", "/api/v1/devices/"+d.id+"/assignment", assignment, 200, nil)
+	if b := bundle(u); b["loginMode"] != "ask" {
+		t.Errorf("unlinked account of a device that asks: %v", b)
+	}
+
+	// The two are one device in lists and on the dashboard.
+	var listed []obj
+	c.do("GET", "/api/v1/devices", nil, 200, &listed)
+	if len(listed) != 1 || listed[0]["id"] != d.id {
+		t.Errorf("devices: %v", listed)
+	}
+	u.do("PUT", "/api/device/v1/now", obj{"childId": sam, "state": "unlimited", "package": "org.school"}, 204, nil)
+	var live struct{ Devices []obj }
+	c.do("GET", "/api/v1/live", nil, 200, &live)
+	if len(live.Devices) != 1 || live.Devices[0]["id"] != d.id || live.Devices[0]["name"] != "Tablet" || live.Devices[0]["now"].(obj)["childId"] != sam {
+		t.Errorf("dashboard: %v", live.Devices)
+	}
+
+	// A pause and a message reach every account; a screenshot is one account's.
+	for _, kind := range []string{"pause_restrictions", "message", "screenshot"} {
+		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": kind, "payload": obj{"minutes": 15}}, 201, nil)
+	}
+	var cmds []obj
+	u.do("GET", "/api/device/v1/commands", nil, 200, &cmds)
+	if len(cmds) != 2 {
+		t.Errorf("commands for the account: %v", cmds)
+	}
+	for _, x := range cmds {
+		if p, _ := x["payload"].(obj); x["kind"] == "pause_restrictions" && p["until"] == nil {
+			t.Errorf("a pause without an end: %v", x)
+		}
 	}
 	c.do("POST", "/api/v1/locks", obj{"kind": "device", "id": u.id}, 200, nil)
 	c.do("PUT", "/api/v1/devices/"+u.id+"/assignment", assignment, 422, nil)
