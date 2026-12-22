@@ -1,5 +1,5 @@
 import { ActionIcon, AppShell, Avatar, Breadcrumbs, Burger, Group, Menu, NavLink, ScrollArea, Text, Anchor } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useDocumentTitle } from '@mantine/hooks';
 import { IconLogout, IconSearch, IconUserCog } from '@tabler/icons-react';
 import { Outlet, useLocation, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -25,6 +25,7 @@ export function Shell() {
   useLiveEvents();
 
   const crumbs = [page && t(page.labelKey), params.tab && page?.tabs?.find((x) => x.id === params.tab) && t(page!.tabs!.find((x) => x.id === params.tab)!.labelKey)].filter(Boolean);
+  useDocumentTitle([...crumbs].reverse().join(' · '));
 
   return (
     <AppShell header={{ height: 52 }} navbar={{ width: 230, breakpoint: 'sm', collapsed: { mobile: !open } }} padding="md" styles={{ main: { background: 'var(--themis-page)' } }}>

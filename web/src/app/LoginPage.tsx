@@ -1,4 +1,5 @@
 import { Alert, Button, Card, Center, PasswordInput, Stack, TextInput, Title } from '@mantine/core';
+import { useDocumentTitle } from '@mantine/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +24,9 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const first = cfg.data?.firstRun;
 
+  const title = first ? t('login.firstRunTitle') : t('login.title');
+  useDocumentTitle(title);
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -43,7 +47,7 @@ export function LoginPage() {
       <Card withBorder w={380} maw="100%" padding="lg">
         <form onSubmit={submit}>
           <Stack>
-            <Title order={3}>{first ? t('login.firstRunTitle') : t('login.title')}</Title>
+            <Title order={3}>{title}</Title>
             {err && <Alert color="red">{err}</Alert>}
             {cfg.data?.oidc && !first && (
               <Button component="a" href={`/api/v1/auth/oidc/start?returnTo=${encodeURIComponent(location.pathname === '/login' ? '/' : location.pathname)}`} variant="light">

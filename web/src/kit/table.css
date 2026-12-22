@@ -1,0 +1,5 @@
+/* The table paints the colour of a ticked row over its pinned cells. Behind their contents, the name stays readable. */
+.mantine-datatable tr[data-selected] td[data-pinned]::before,
+.mantine-datatable tr[data-selected] .mantine-datatable-row-selector-cell::before {
+  z-index: -1;
+}

@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './app';
 
 /** Every page and tab opens without an error, on a computer and on a phone. */
@@ -68,4 +69,44 @@ test('the app follows the chosen language', async ({ app, page }) => {
     await page.goto('/dashboard');
     await expect(page.getByText(settings, { exact: true }).first()).toBeVisible();
   }
+});
+
+/** How far the darkest and the lightest point of an element are apart, as a person sees it. */
+async function contrast(page: Page, what: Locator) {
+  const png = (await what.screenshot({ animations: 'disabled' })).toString('base64');
+  return page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d')!;
+    c.drawImage(img, 0, 0);
+    // Without the edges, where the borders are.
+    const px = c.getImageData(4, 4, img.width - 8, img.height - 8).data;
+    let min = 255, max = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      min = Math.min(min, px[i + 1]!);
+      max = Math.max(max, px[i + 1]!);
+    }
+    return max - min;
+  }, png);
+}
+
+test('a ticked row still shows its name', async ({ app, page }) => {
+  await page.goto('/children');
+  const row = page.getByRole('main').locator('tbody tr').last();
+  const name = row.locator('td').nth(1);
+  const before = await contrast(page, name);
+  await row.getByRole('checkbox').check();
+  await page.mouse.move(0, 0);
+  await expect(app.button('Clear selection')).toBeVisible();
+  expect(await contrast(page, name)).toBeGreaterThan(before / 2);
+});
+
+test('the browser tab is named after the page', async ({ app, page }) => {
+  await expect(page).toHaveTitle('Dashboard');
+  await page.goto('/groups/schedules');
+  await expect(page).toHaveTitle('Schedules · Policy groups');
+  await page.getByRole('navigation').getByText('Reports', { exact: true }).click();
+  await expect(page).toHaveTitle(/Reports$/);
+  expect(app.page).toBe(page);
 });
