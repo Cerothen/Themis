@@ -74,9 +74,14 @@ var argRe = regexp.MustCompile(`%(\d)\$[ds]`)
 // text is one text in a language the pages have, with its numbers filled in.
 func (p *pages) text(lang, key string, args ...int64) string {
 	short, _, _ := strings.Cut(strings.ToLower(lang), "-")
-	t := p.texts[short][key]
-	if t == "" {
-		t = p.texts["en"][key]
+	t := ""
+	// A text can be worded differently for a phone.
+	for _, k := range []string{key + "_" + p.a.system(), key} {
+		for _, l := range []string{short, "en"} {
+			if t == "" {
+				t = p.texts[l][k]
+			}
+		}
 	}
 	return argRe.ReplaceAllStringFunc(t, func(m string) string {
 		if n := int(m[1] - '1'); n < len(args) {
@@ -163,10 +168,31 @@ func (a *Agent) URL(session uint32, page string) string {
 		key = uuid.NewString()
 		p.keys[key] = session
 	}
-	return fmt.Sprintf("http://127.0.0.1:%d/#k=%s&page=%s", p.port, key, page)
+	return fmt.Sprintf("%s/#k=%s&page=%s", p.site().Page, key, page)
 }
 
-const pageCSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src http://*.localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+// Web is where the pages and games are. An iPhone closes every connection of an app in the
+// background, so there the app itself answers for addresses of its own (agents/ios/bridge).
+type Web struct {
+	Page   string // the pages' address, without a slash at the end
+	Game   string // a game's, with %s for its origin
+	Frames string // what the pages may show in a frame
+}
+
+// Site replaces the local web server when it is set, before the agent starts.
+var Site Web
+
+func (p *pages) site() Web {
+	if Site.Page != "" {
+		return Site
+	}
+	return Web{fmt.Sprintf("http://127.0.0.1:%d", p.port), fmt.Sprintf("http://%%s.localhost:%d", p.port), "http://*.localhost:*"}
+}
+
+// Handler answers for the pages and the games. Requests name 127.0.0.1 or a game's <origin>.localhost.
+func (a *Agent) Handler() http.Handler { return a.pages }
+
+const pageCSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src %s; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 func (p *pages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	host, port, err := net.SplitHostPort(r.Host)
@@ -186,7 +212,7 @@ func (p *pages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not here", http.StatusMisdirectedRequest)
 		return
 	}
-	w.Header().Set("Content-Security-Policy", pageCSP)
+	w.Header().Set("Content-Security-Policy", fmt.Sprintf(pageCSP, p.site().Frames))
 	name, isAPI := strings.CutPrefix(r.URL.Path, "/api/")
 	if !isAPI {
 		if name = strings.TrimPrefix(r.URL.Path, "/"); name == "" {
@@ -260,7 +286,7 @@ func (p *pages) game(w http.ResponseWriter, r *http.Request, host string) {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Security-Policy", csp(cur.game)+"; frame-ancestors http://127.0.0.1:"+strconv.Itoa(p.port))
+	w.Header().Set("Content-Security-Policy", csp(cur.game)+"; frame-ancestors "+p.site().Page)
 	name := strings.TrimPrefix(r.URL.Path, "/")
 	if name == "__themis_host.js" {
 		b, _ := webFiles.ReadFile("web/host.js")
@@ -315,6 +341,7 @@ type named struct {
 
 type view struct {
 	Version  string   `json:"version"`
+	OS       string   `json:"os"`
 	Debug    bool     `json:"debug"`
 	Lang     string   `json:"lang"`
 	Account  string   `json:"account"`
@@ -438,7 +465,7 @@ func (p *pages) view(session uint32, key string) *view {
 	a := p.a
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	v := &view{Version: Version, Debug: Debug, Lang: a.seat.Lang, Account: a.seat.Name, Enrolled: a.s.Link.Cert != "", Link: a.link, Rules: a.rules != nil, Cover: a.cover, Lockout: a.lockout()}
+	v := &view{Version: Version, OS: a.system(), Debug: Debug, Lang: a.seat.Lang, Account: a.seat.Name, Enrolled: a.s.Link.Cert != "", Link: a.link, Rules: a.rules != nil, Cover: a.cover, Lockout: a.lockout()}
 	if a.seat.Session != session || !a.seat.Active() {
 		v.Away = true
 		return v
@@ -482,7 +509,10 @@ func (p *pages) view(session uint32, key string) *view {
 	r := d.Rules
 	v.Privacy = &privacy{Retention: a.rules.Device.Retention, Collects: map[string]bool{
 		"usage": r.Flag("software.report_usage", true), "web": r.Flag("web.history", true), "dns": r.Flag("web.history", true) && r.Text("web.network_mode", "off") == "dns_filter",
-		"games": true, "screenshots": true, "files": true}}
+		"games": true, "screenshots": a.system() == "windows", "files": a.system() == "windows"}}
+	if a.system() == "ios" { // the system shows neither to an app
+		v.Privacy.Collects["web"], v.Privacy.Collects["dns"] = false, false
+	}
 	c := d.Child
 	if c == nil {
 		return v
@@ -605,7 +635,7 @@ func (p *pages) view(session uint32, key string) *view {
 		slices.SortFunc(v.Open, func(a, b named) int { return strings.Compare(strings.ToLower(a.Label), strings.ToLower(b.Label)) })
 	}
 	if a.playing.on {
-		v.Play = a.showPlay(d, p.port)
+		v.Play = a.showPlay(d)
 	}
 	return v
 }
@@ -625,7 +655,7 @@ func (a *Agent) label(id string) string {
 	return id
 }
 
-func (a *Agent) showPlay(d *rules.Policy, port int) *playing {
+func (a *Agent) showPlay(d *rules.Policy) *playing {
 	v := &playing{Free: a.playing.free, Closed: a.playing.closed}
 	if e := d.Earning(); e != nil && !v.Free {
 		v.Cap, v.Earnable = e.MaxMinutesPerWindow*60, rules.Earnable(d.Slot, e, a.entries(d.Child.ID))
@@ -639,7 +669,7 @@ func (a *Agent) showPlay(d *rules.Policy, port int) *playing {
 		a.broke("Not ready after 15 seconds")
 	}
 	g := r.game
-	v.ID, v.URL, v.Config, v.Name = r.id, fmt.Sprintf("http://%s.localhost:%d/?r=%s", origin(r.child, g.ID), port, r.id), r.config, g.Name
+	v.ID, v.URL, v.Config, v.Name = r.id, fmt.Sprintf(a.pages.site().Game+"/?r=%s", origin(r.child, g.ID), r.id), r.config, g.Name
 	v.Marker = fmt.Sprintf("%s %s · %s · seed %s", g.Name, g.Version, r.grade, r.seed)
 	v.ShowSkip, v.ShowMute, v.ShowPause, v.FreeSkip = g.ShowSkip, g.ShowMute, g.ShowPause, a.freeSkip(r)
 	v.Allowed, v.Trouble, v.Failed, v.Retries, v.Feedback = g.Permissions, r.trouble, r.failed, r.retries, r.feedback
@@ -779,7 +809,7 @@ func (p *pages) do(ctx context.Context, name, key string, in action, out map[str
 	case "leave":
 		a.mu.Lock()
 		a.quit()
-		a.signed.account, a.signed.child = "", ""
+		a.signed.account, a.signed.child, a.s.Signed = "", "", signedIn{}
 		a.mu.Unlock()
 	case "change": // the child's own sign-in
 		if child == nil || !child.Flag("login.child_can_change", true) || in.Kind != "" && !rules.Acceptable(in.Kind, in.New) {

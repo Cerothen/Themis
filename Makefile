@@ -7,7 +7,7 @@ LDFLAGS := -s -w \
 	-X github.com/Cerothen/themis/server/internal/version.Commit=$(COMMIT) \
 	-X github.com/Cerothen/themis/server/internal/version.BuiltAt=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
-.PHONY: all web games server openapi test generate test-agent test-agent-live test-browser test-emulator test-games windows-app test-windows
+.PHONY: all web games server openapi test generate test-agent test-agent-live test-browser test-emulator test-games windows-app test-windows test-ios
 all: web games server
 
 web:
@@ -60,6 +60,12 @@ test-windows:
 	cd agents/windows/ui && npm ci && npm run typecheck && npm run build
 	cd agents/windows && gofmt -l . && THEMIS_SERVER=$(CURDIR)/dist/themis go test ./... && GOOS=windows go build -o /dev/null ./cmd/agent && go build -o build/preview ./cmd/preview
 	cd agents/windows/ui && THEMIS_SERVER=$(CURDIR)/dist/themis npm test
+
+# What runs without a Mac of the iPhone and iPad app: the agent inside it against a server (run
+# `make server` first), and the rules that hold while the app is closed (needs Swift).
+test-ios:
+	cd agents/ios/bridge && gofmt -l . && go vet ./... && THEMIS_SERVER=$(CURDIR)/dist/themis go test ./...
+	cd agents/ios && swift test
 
 # The app's network code against a running server that holds demo data. Start one first:
 #   dist/themis demo --data-dir DIR

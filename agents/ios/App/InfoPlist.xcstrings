@@ -1,0 +1,14 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Finds your family’s server at home." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Findet den Server Ihrer Familie zu Hause." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Trouve le serveur de votre famille à la maison." } },
+        "it": { "stringUnit": { "state": "translated", "value": "Trova il server della famiglia a casa." } }
+      }
+    }
+  },
+  "version": "1.0"
+}

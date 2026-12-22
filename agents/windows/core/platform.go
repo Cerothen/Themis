@@ -40,6 +40,7 @@ const Self = "themis"
 
 // Facts are what check-ins say about the computer. They can change while the agent runs.
 type Facts struct {
+	OS                                   string // as the server names it; windows when empty
 	Name, Model, Manufacturer, OSVersion string
 	Build                                int
 	Tier                                 string

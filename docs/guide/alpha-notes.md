@@ -36,6 +36,10 @@ The rules, time, games, web filter logic and pages are tested against a real ser
 
 If a computer gets stuck, start it in safe mode with an administrator account and remove the app under Installed apps.
 
+## iPhone and iPad: never built
+
+The app's code is in `agents/ios`, but it was written without a Mac, so no part of it that touches iOS has been compiled or tried. You need a Mac with Xcode and a paid Apple developer account; see its README. Try first: the permission with a child's account, picking apps for a group, a window that ends while the app is closed, time running out while it is closed, a restart, and removal.
+
 ## Known limits
 
 - Android lets Themis take full control only before other users exist on a tablet. Set it up first, then add users from the device window.

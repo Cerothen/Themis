@@ -75,3 +75,38 @@ privacy_live_text:
   fr: Un parent peut faire une capture d’écran, regarder ou contrôler l’écran, faire sonner cet ordinateur et consulter ses fichiers. Tu vois un message quand il regarde l’écran ou les fichiers.
   de: Ein Elternteil kann ein Bildschirmfoto machen, den Bildschirm ansehen oder steuern, diesen Computer klingeln lassen und seine Dateien ansehen. Du siehst einen Hinweis, wenn jemand den Bildschirm oder die Dateien ansieht.
   it: Un genitore può fare uno screenshot, guardare o controllare lo schermo, far suonare questo computer e vedere i suoi file. Vedi un avviso quando guarda lo schermo o i file.
+other_apps:
+  en: Other apps
+  fr: Autres applications
+  de: Andere Apps
+  it: Altre app
+setup_text_ios:
+  en: In the web app, open Devices, then Add device, and choose iOS. Type the address and the code you see there.
+  fr: Dans l’application web, ouvrez Appareils, puis Ajouter un appareil, et choisissez iOS. Saisissez l’adresse et le code affichés.
+  de: Öffnen Sie in der Web-App Geräte, dann Gerät hinzufügen, und wählen Sie iOS. Geben Sie die Adresse und den Code von dort ein.
+  it: Nell’app web apri Dispositivi, poi Aggiungi dispositivo, e scegli iOS. Scrivi l’indirizzo e il codice che vedi lì.
+setup_unreachable_ios:
+  en: The server doesn’t answer yet. Leave this app open, it keeps trying.
+  fr: Le serveur ne répond pas encore. Laissez l’application ouverte, elle continue d’essayer.
+  de: Der Server antwortet noch nicht. Lassen Sie diese App offen, sie versucht es weiter.
+  it: Il server non risponde ancora. Lascia aperta l’app, continua a provare.
+programs_wait_ios:
+  en: Your apps wait until there is time again.
+  fr: Tes applications attendent qu’il y ait de nouveau du temps.
+  de: Deine Apps warten, bis wieder Zeit da ist.
+  it: Le tue app aspettano finché c’è di nuovo tempo.
+privacy_live_text_ios:
+  en: Parents see how long this device is used and which app groups, not what you do in them. They can’t see the screen, your messages, your photos or the websites you visit.
+  fr: Tes parents voient combien de temps cet appareil est utilisé et quels groupes d’applications, pas ce que tu y fais. Ils ne voient ni l’écran, ni tes messages, ni tes photos, ni les sites que tu visites.
+  de: Deine Eltern sehen, wie lange dieses Gerät und welche App-Gruppen benutzt werden, aber nicht, was du darin machst. Den Bildschirm, deine Nachrichten, deine Fotos und die besuchten Webseiten sehen sie nicht.
+  it: I tuoi genitori vedono per quanto tempo si usa questo dispositivo e quali gruppi di app, non che cosa ci fai. Non vedono lo schermo, i tuoi messaggi, le tue foto né i siti che visiti.
+choose_apps:
+  en: Choose the apps for the rules
+  fr: Choisir les apps pour les règles
+  de: Apps für die Regeln wählen
+  it: Scegliere le app per le regole
+choose_apps_text:
+  en: iOS tells no app what is installed. Pick here which apps belong to each group of the rules, and again when a group is added.
+  fr: iOS ne dit à aucune app ce qui est installé. Choisissez ici quelles apps appartiennent à chaque groupe des règles, et à nouveau quand un groupe s’ajoute.
+  de: iOS verrät keiner App, was installiert ist. Wählen Sie hier, welche Apps zu welcher Gruppe der Regeln gehören, und erneut, wenn eine Gruppe dazukommt.
+  it: iOS non dice a nessuna app che cosa è installato. Scegli qui quali app appartengono a ciascun gruppo delle regole, e di nuovo quando si aggiunge un gruppo.

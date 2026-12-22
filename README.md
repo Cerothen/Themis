@@ -1,6 +1,6 @@
 # Themis
 
-Self-hosted parental controls for Android tablets and phones and Windows computers. macOS and iOS agents are planned ([plan](docs/spec/platforms.md)).
+Self-hosted parental controls for Android tablets and phones and Windows computers. An iPhone and iPad app is [written but untested](agents/ios/README.md); a macOS agent is [planned](docs/spec/platforms.md).
 
 > **Alpha.** Usable, but much of it is not yet tested on real devices. Read the [alpha notes](docs/guide/alpha-notes.md) first.
 

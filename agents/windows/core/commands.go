@@ -192,6 +192,9 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 		}
 		return said("Password of " + seat.Name + " set"), nil
 	case "update_app":
+		if a.system() != "windows" {
+			return nil, errors.New("this app is updated from the App Store, TestFlight or Xcode")
+		}
 		return text(a.update(ctx, true))
 	case "ring":
 		a.os.Ring(true)
@@ -209,7 +212,7 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 		defer poke(a.due)
 		return text(a.os.RemoveUser(p.Key))
 	case "message":
-		if !seat.Active() {
+		if !seat.Active() && a.system() != "ios" { // a phone shows a notification at any time
 			return nil, errNoSeat
 		}
 		if p.FullScreen {

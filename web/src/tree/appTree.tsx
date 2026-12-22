@@ -20,7 +20,7 @@ import { UsersTab } from '../pages/UsersTab';
 import type { TreeGroup, TreeTab } from './types';
 
 const tab = (id: string, labelKey: string, perm?: string, render?: TreeTab['render']): TreeTab => ({ id, labelKey, perm, render });
-const osTab = (os: string) => tab(os, tk(`os.${os}`), undefined, () => <E.device.Tab query={{ os }} extra={<Stack gap="xs">{(os === 'android' || os === 'windows') && <div><AddDevice os={os} /></div>}<ReconnectCard os={os} /></Stack>} />);
+const osTab = (os: string) => tab(os, tk(`os.${os}`), undefined, () => <E.device.Tab query={{ os }} extra={<Stack gap="xs">{(os === 'android' || os === 'ios' || os === 'windows') && <div><AddDevice os={os} /></div>}<ReconnectCard os={os} /></Stack>} />);
 
 /** Sidebar > Page > Tab. */
 export const appTree: TreeGroup[] = [

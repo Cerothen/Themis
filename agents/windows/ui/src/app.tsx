@@ -50,7 +50,7 @@ function Home({ v, open }: { v: View; open: (page: string) => void }) {
 function App() {
   const [v, setV] = useState<View | null>(null), [page, setPage] = useState(wanted()), [covered, setCovered] = useState(false);
   useEffect(() => {
-    void loadTexts().catch(() => {}).then(() => follow((x) => { if (x) speakIn(x.lang); setV(x); }));
+    void loadTexts().catch(() => {}).then(() => follow((x) => { if (x) speakIn(x.lang, x.os); setV(x); }));
     const turn = () => setPage(wanted()); // the agent opens a page in a window that is already there
     window.addEventListener('hashchange', turn);
     // While the screen is covered nothing may be dropped on or saved from the page.
@@ -65,7 +65,7 @@ function App() {
   const home = () => setPage('home');
   if (!v.enrolled) return <Setup v={v} />;
   if (v.lockout) return <Lockout v={v} />;
-  const leave = (
+  const leave = v.os !== 'ios' && (
     <>
       <button onClick={() => void send('lock')}>{t('lock')}</button>
       <button onClick={() => void send('signout')}>{t('sign_out')}</button>

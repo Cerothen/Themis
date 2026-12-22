@@ -112,7 +112,15 @@ func (a *Agent) info() api.Info {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	f := a.facts
-	return api.Info{Name: f.Name, OS: "windows", Model: f.Model, Manufacturer: f.Manufacturer, OSVersion: f.OSVersion, SDK: f.Build, AgentVersion: Version}
+	return api.Info{Name: f.Name, OS: a.system(), Model: f.Model, Manufacturer: f.Manufacturer, OSVersion: f.OSVersion, SDK: f.Build, AgentVersion: Version}
+}
+
+// system is the platform's name on the server.
+func (a *Agent) system() string {
+	if a.facts.OS == "" {
+		return "windows"
+	}
+	return a.facts.OS
 }
 
 func (a *Agent) contacted(server time.Time) {
@@ -134,12 +142,20 @@ func (a *Agent) Enrolled() bool {
 func (a *Agent) Run(ctx context.Context) {
 	a.log.Info("started", "version", Version, "enrolled", a.Enrolled())
 	var wg sync.WaitGroup
-	for _, f := range []func(context.Context){a.ticks, a.syncs, a.socket, a.filterDNS} {
+	for _, f := range a.jobs() {
 		wg.Add(1)
 		go func() { defer wg.Done(); f(ctx) }()
 	}
 	wg.Wait()
 	a.save(true)
+}
+
+// jobs are what goes on all the time. An iPhone's DNS isn't ours to answer.
+func (a *Agent) jobs() []func(context.Context) {
+	if a.system() == "ios" {
+		return []func(context.Context){a.ticks, a.syncs, a.socket}
+	}
+	return []func(context.Context){a.ticks, a.syncs, a.socket, a.filterDNS}
 }
 
 func (a *Agent) ticks(ctx context.Context) {
@@ -292,10 +308,15 @@ func (a *Agent) Tick() {
 	was := a.seat
 	a.seat = seat
 	if !seat.Active() || seat.Account != was.Account {
-		if a.signed.child != "" {
+		// On a phone every other app sends ours to the background, so there a child stays signed in
+		// for the day.
+		if a.signed.child != "" && a.system() != "ios" {
 			a.signed.child, a.signed.account = "", ""
 		}
 		a.quit()
+	}
+	if a.system() == "ios" {
+		a.stayed()
 	}
 	if seat.Active() && !was.Active() {
 		// The child may have used another device meanwhile.
@@ -375,6 +396,21 @@ func (a *Agent) Tick() {
 		}()
 	}
 	a.pages.changed()
+}
+
+// stayed keeps who signed in until the day ends, also when the app is started again.
+func (a *Agent) stayed() {
+	day := a.Now().In(a.zone()).Format(time.DateOnly)
+	switch s := a.s.Signed; {
+	case a.signed.child != "" && (s.Child != a.signed.child || s.Day == ""):
+		a.s.Signed, a.dirty = signedIn{a.signed.child, day}, true
+	case s.Child == "":
+	case s.Day != day:
+		a.s.Signed, a.dirty = signedIn{}, true
+		a.signed.child, a.signed.account = "", ""
+	case a.signed.child == "":
+		a.signed.child, a.signed.account = s.Child, a.seat.Account
+	}
 }
 
 func childName(p *rules.Policy) string {
@@ -667,6 +703,9 @@ func (a *Agent) checkin(ctx context.Context, f Facts, wait int) error {
 	if r.Pending > 0 {
 		try("commands", a.fetchCommands)
 	}
+	if r.Handshake.UpdateAgent && a.system() != "windows" {
+		return errors.New("this app is too old for the server; install a newer one")
+	}
 	if r.Handshake.UpdateAgent {
 		// This program is too old for the server's rules: the last ones stay until it is updated.
 		try("update", func(ctx context.Context) error { _, err := a.update(ctx, false); return err })
@@ -682,7 +721,7 @@ func (a *Agent) checkin(ctx context.Context, f Facts, wait int) error {
 	try("games", a.uploadGames)
 	try("apps", a.reportApps)
 	a.mu.Lock()
-	auto := a.rules == nil || a.rules.NoChild.Flag("device.auto_update", true)
+	auto := a.system() == "windows" && (a.rules == nil || a.rules.NoChild.Flag("device.auto_update", true))
 	a.mu.Unlock()
 	if auto {
 		try("update", func(ctx context.Context) error { _, err := a.update(ctx, false); return err })

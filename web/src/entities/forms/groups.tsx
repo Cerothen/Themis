@@ -121,10 +121,10 @@ function SoftwareList(p: FormProps) {
   const byId = new Map(known.map((a) => [a.package.toLowerCase(), a]));
   const nameOf = (a: Known) => (a.label || a.package) + (wholeFolder(a.package) ? ' *' : '');
   const taken = new Set(rowsOf(p.d, 'packages').map((r) => String(r.packageName ?? '').toLowerCase()));
-  const pc = os === 'windows';
+  const pc = os === 'windows', apple = os === 'ios';
   return (
     <Stack gap="xs">
-      <Text size="xs" c="dimmed">{t(known.length ? 'f.knownApps' : 'f.knownAppsNone')}{pc && ` ${t('f.packagesHintPc')}`}</Text>
+      <Text size="xs" c="dimmed">{apple ? t('f.packagesHintIos') : t(known.length ? 'f.knownApps' : 'f.knownAppsNone')}{pc && ` ${t('f.packagesHintPc')}`}</Text>
       {known.some((a) => wholeFolder(a.package)) && <Text size="xs" c="dimmed">{t('f.folderHint')}</Text>}
       <RowList ro={p.ro} rows={rowsOf(p.d, 'packages')} onChange={(r) => p.set('packages', r)} blank={() => ({ packageName: '' })} addLabel={t('f.addApp')}
         render={(r, set, i) => {
@@ -132,7 +132,7 @@ function SoftwareList(p: FormProps) {
           const app = byId.get(value.toLowerCase());
           return (
             <Autocomplete
-              label={app ? nameOf(app) : t(pc ? 'f.programName' : 'f.packageName')} placeholder={t('f.searchApps')} value={value} limit={60} disabled={p.ro} style={{ flex: 1 }} maxDropdownHeight={320}
+              label={app ? nameOf(app) : apple ? t('f.bundleId') : t(pc ? 'f.programName' : 'f.packageName')} placeholder={t('f.searchApps')} value={value} limit={60} disabled={p.ro} style={{ flex: 1 }} maxDropdownHeight={320}
               data={known.filter((a) => a.package.toLowerCase() === value.toLowerCase() || !taken.has(a.package.toLowerCase())).map((a) => a.package)}
               filter={({ options, search, limit }) => {
                 const q = search.trim().toLowerCase();

@@ -17,7 +17,7 @@ export interface Admin {
   problems: { feature: string; reason?: string }[] | null; filter: string;
 }
 export interface View {
-  version: string; debug: boolean; lang: string; account: string; away: boolean; enrolled: boolean; link: string; rules: boolean; cover: string; exempt: boolean; lockout: string;
+  version: string; os: string; debug: boolean; lang: string; account: string; away: boolean; enrolled: boolean; link: string; rules: boolean; cover: string; exempt: boolean; lockout: string;
   children: Kid[] | null; asks: boolean; child: Kid | null; canChangeSignIn: boolean; day: Day | null; ask: { max: number; step: number; pending: number } | null;
   chores: { id: string; name: string; reward: number; status: string }[] | null; games: { key: string; name: string; grades: string[]; own: string }[] | null; earn: boolean;
   bank: { seconds: number; usable: boolean; planned: number } | null; open: Named[] | null; play: Playing | null; message: { title: string; body: string } | null;
@@ -59,20 +59,27 @@ export async function follow(show: (v: View | null) => void) {
   }
 }
 
+/** Asks the app around the pages, on an iPhone or iPad. */
+export const tellApp = (m: 'close' | 'setup') => (window as unknown as { webkit?: { messageHandlers?: { app?: { postMessage(m: string): void } } } }).webkit?.messageHandlers?.app?.postMessage(m);
+
 /** The window belongs to the helper, which closes it. */
-export const closeWindow = () => (window as unknown as { chrome?: { webview?: { postMessage(m: string): void } } }).chrome?.webview?.postMessage('close');
+export const closeWindow = () => {
+  tellApp('close');
+   (window as unknown as { chrome?: { webview?: { postMessage(m: string): void } } }).chrome?.webview?.postMessage('close');
+};
 
 // --- Texts ----------------------------------------------------------------------------------------
 
-let texts: Record<string, Record<string, string>> = {}, language = 'en';
+let texts: Record<string, Record<string, string>> = {}, language = 'en', system = '';
 export const loadTexts = async () => { texts = await (await fetch('/texts.json')).json(); };
-export function speakIn(tag: string) {
+export function speakIn(tag: string, os: string) {
+  system = os;
   const short = tag.toLowerCase().split('-')[0];
   language = texts[short] ? tag : 'en';
   document.documentElement.lang = language;
 }
 export function t(name: string, ...args: (string | number)[]): string {
-  const s = texts[language.toLowerCase().split('-')[0]]?.[name] ?? texts.en?.[name] ?? name;
+  const mine = texts[language.toLowerCase().split('-')[0]], s = mine?.[`${name}_${system}`] ?? mine?.[name] ?? texts.en?.[name] ?? name;
   return s.replace(/%(\d)\$[ds]/g, (_, n) => String(args[Number(n) - 1] ?? ''));
 }
 /** A text whose name comes from the agent, or the words themselves when it isn't one. */

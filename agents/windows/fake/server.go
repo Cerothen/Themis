@@ -165,9 +165,12 @@ func (s *Server) Window(child, mode string, minutes int, more Obj) (func() error
 }
 
 // Ticket is what the web app puts into the program it hands out.
-func (s *Server) Ticket() (*core.Settings, error) {
+func (s *Server) Ticket() (*core.Settings, error) { return s.TicketFor("windows") }
+
+// TicketFor is one for a device with another system.
+func (s *Server) TicketFor(system string) (*core.Settings, error) {
 	var t struct{ QR string }
-	if err := s.Call("POST", "/enrollments", Obj{"os": "windows"}, &t); err != nil {
+	if err := s.Call("POST", "/enrollments", Obj{"os": system}, &t); err != nil {
 		return nil, err
 	}
 	return core.ParseSettings([]byte(t.QR))

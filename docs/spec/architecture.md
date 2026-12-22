@@ -62,7 +62,8 @@ themis/
     android/            Gradle project
       app/              Android app (screens, services, Device Owner)
       domain/           plain Kotlin: bundle, time, matching, game packages (no android.* imports)
-    desktop/, ios/      planned, see platforms.md
+    windows/            Go service and helper; its core/ and ui/ also run in the iOS app
+    ios/                Swift app and Screen Time extensions around that core (gomobile)
   deploy/
     docker/             Dockerfile, compose example
     systemd/            themis.service (hardened)
@@ -81,6 +82,8 @@ themis/
 **Android:** Jetpack Compose, OkHttp, kotlinx.serialization, ZXing (`zxing-android-embedded`) for QR codes, androidx.webkit (custom games), commons-net (network time), libadb-android 3.1.1 (own wireless ADB; Apache-2.0 option, published only on JitPack, so the build allows jitpack.io for that group alone) with Conscrypt and BouncyCastle, the WireGuard tunnel library (about 14 MB of native code), the UnifiedPush connector, and Firebase Cloud Messaging. Firebase is never set up from a bundled file: the app starts it only when the server offers its own project, with analytics and auto-init off. Data is kept in files and preferences, sealed where it matters. Tests: JUnit 5 for `domain`, Robolectric (MIT) with JUnit 4 for the app. Every shipped library is listed in `Licenses.kt`.
 
 **Windows:** Go with golang.org/x/sys, miekg/dns (the DNS filter), coder/websocket, go-winio (named pipes) and go-webview2 (the web view); the child's pages use Preact and esbuild. See [platforms.md](platforms.md#windows).
+
+**iOS:** Swift with SwiftUI and Apple's FamilyControls, ManagedSettings and DeviceActivity; gomobile (golang.org/x/mobile) wraps the Go agent, XcodeGen makes the project. See [platforms.md](platforms.md#ios-and-ipados).
 
 libadb-android depends on spake2-android, which is LGPL-3.0. It is a separate library linked unmodified, which LGPL allows in an Apache-2.0 app; the APK's license notice must name it and point to its source.
 

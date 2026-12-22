@@ -357,7 +357,9 @@
     "weightHint": "Quanto spesso esce rispetto agli altri",
     "levelShiftHint": "Più facile o più difficile della classe del bambino",
     "level": "Livello",
-    "levelSame": "Stesso livello"
+    "levelSame": "Stesso livello",
+    "bundleId": "ID bundle",
+    "packagesHintIos": "Un genitore sceglie le app di questo gruppo sul dispositivo stesso, nell’app in Amministrazione, perché iOS non dice a nessuna app che cosa è installato. Le voci qui sono facoltative: un’app indicata con il suo ID bundle, come com.example.game, sparisce dalla schermata Home finché il gruppo è bloccato."
   },
   "links": {
     "createNew": "Crea nuovo...",

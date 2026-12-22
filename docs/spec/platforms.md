@@ -1,10 +1,10 @@
 # Other platforms: Windows, macOS, iOS
 
-Android is the first and primary target; Windows is the second and is built. This file explains how the Windows app works and keeps the plan for macOS and iOS. Per-feature support is in `shared/capabilities/capabilities.yaml` (`ios`, `windows`, `macos`).
+Android is the first and primary target; Windows is the second and is built; the iOS app is written but was never built on a Mac. This file explains how the Windows and iOS apps work and keeps the plan for macOS. Per-feature support is in `shared/capabilities/capabilities.yaml` (`ios`, `windows`, `macos`).
 
 ## Phones as well as tablets
 
-The agent may run on Android phones (and later iPhones), not just tablets. Every screen in the app, the earning games included, lays itself out for the space it gets, from a small portrait phone to a large landscape tablet, without scrolling inside a game.
+The agent may run on Android phones and iPhones, not just tablets. Every screen in the app, the earning games included, lays itself out for the space it gets, from a small portrait phone to a large landscape tablet, without scrolling inside a game.
 
 ## What stays the same everywhere
 
@@ -81,24 +81,26 @@ The same Go program with another `Platform`: a launchd daemon as root, a LaunchA
 
 ## iOS and iPadOS
 
-iPhones and iPads have one user, so there are no accounts to report or link.
+`agents/ios`. Written, but never built or tried: that needs a Mac, a paid Apple developer account and a device. Its [README](../../agents/ios/README.md) has the build steps.
 
-Apple's Screen Time API (FamilyControls, ManagedSettings, DeviceActivity) is the only supported route without supervision.
+The app holds the same Go agent as the Windows app (`agents/windows/core`), turned into a framework by gomobile through `agents/ios/bridge`. So enrolling, certificates, the bundle, the ledger, sign-in, games and the child's pages are the same code. The pages run in a web view under a scheme of their own (`agent://`), each game under its own origin, and nothing listens on the network. iPhones and iPads have one user, so there are no accounts to report or link; a child who signs in stays signed in for the day.
 
-- Can do: block apps and categories, schedules, time limits per software group and device, web domain blocking, earning screens inside the app.
-- Can't do: screenshots, live view, browsing history, remote install or uninstall, and raw usage numbers can't leave the device (reports render on the device only).
-- Needs Apple's Family Controls distribution entitlement, which Apple grants per developer team on request. Distribution would be through the App Store or TestFlight under one team, which is the main open question for a self-hosted project.
-- Supervised devices (Apple Configurator, needs an erase) plus a self-hosted MDM would add app install and single-app mode later if wanted.
+**iOS stops the app soon after it leaves the screen.** Apple's Screen Time holds the rules meanwhile:
 
-The Android `domain` modules stay free of Android imports, so the rules engine can move to Kotlin Multiplatform for an iOS app.
+1. Whenever the agent has worked out the rules it writes a plan (`core/ahead.go`): up to 16 steps over the next four days, each with what is open or blocked and the seconds left. The last step stays in force.
+2. `Shared/Enforcer.swift` puts the step of now in force (ManagedSettings) and asks to be called at each later step and after each stretch of use (DeviceActivity).
+3. The `Monitor` extension is started for those moments. It counts, ends the time when it is used up and tells the child 10, 5 and 1 minutes before. `Rules/` holds this logic without any Apple framework, so its tests run on Linux.
+4. When the app next runs it hands over the time that was measured, talks to the server and writes a new plan. The system also wakes it in the background when it sees fit, often a few times a day.
 
-## Order after Android
+What follows from that:
 
-1. macOS agent (same Go codebase as Windows).
-2. iOS app (depends on the Apple entitlement).
+- Changes made in the web app (more time, a pause, new rules, a message) arrive when the app next runs. A child who asked for time opens the app and gets the answer. Time used on another device counts here from then on too.
+- Time is counted in steps of a minute while there is a limit of up to an hour, else up to five minutes. iOS 26 sometimes reports a mark at once; a mark that comes sooner than that much time can have passed is ignored and counting starts anew.
+- **Which apps:** iOS tells no app what is installed. A parent picks the apps of each software group on the device (Admin, Choose the apps for the rules); they stay on the device as meaningless tokens. Entries of a software group are bundle IDs, which hide the app while the group is blocked. Only 50 apps and 50 websites can be named this way.
+- **Permission:** with a child's Apple Account in Family Sharing a parent approves, and only a parent can undo it (reported as full control). On any other account the device's passcode is enough to undo it (reported as device admin). The agent reports a missing permission like any other.
+- Not possible: names of the apps used, browsing history, screenshots, live view, remote lock, install or uninstall, calls, location while closed.
+- Supervised devices with an MDM of their own could do more (single app mode, installing apps). Not planned.
 
+## Next
 
-## Rules every agent follows
-
-- Banked time is never spent automatically. Near the end of a window that allows the bank, ask the child how much to use (slider, 0 to all), then draw from the bank only as time is used. See rules-and-time.md.
-- Call restrictions never block emergency numbers.
+The macOS agent, from the same Go code as Windows.

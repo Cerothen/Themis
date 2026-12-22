@@ -510,7 +510,7 @@ settings:
     type: bool
     os: [ios]
     default: true
-    planned: true
+    feature: integrity.prevent_uninstall
 
   - key: windows.block_task_manager
     tab: windows

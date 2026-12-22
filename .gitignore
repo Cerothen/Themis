@@ -50,3 +50,8 @@ node_modules/
 !/agents/windows/core/web/.gitkeep
 /agents/windows/build/
 /agents/windows/ui/test-results/
+
+# iOS app
+/agents/ios/build/
+/agents/ios/.build/
+/agents/ios/*.xcodeproj/

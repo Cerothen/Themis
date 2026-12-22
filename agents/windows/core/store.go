@@ -10,8 +10,12 @@ import (
 	"github.com/Cerothen/themis/agents/windows/rules"
 )
 
+// signedIn is who said who they are, and on which day.
+type signedIn struct{ Child, Day string }
+
 // state is what survives a restart, in one file that only Windows itself and administrators can open.
 type state struct {
+	Signed    signedIn           // iPhone and iPad only
 	Link      api.Link           `json:"link"`
 	Ticket    string             `json:"ticket,omitempty"` // still to be used, when setting up waits for the server
 	Shared    api.Shared         `json:"shared"`

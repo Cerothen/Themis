@@ -357,7 +357,9 @@
     "weightHint": "How often this comes up compared with the others",
     "levelShiftHint": "Easier or harder than the child’s grade",
     "level": "Level",
-    "levelSame": "Same level"
+    "levelSame": "Same level",
+    "bundleId": "Bundle ID",
+    "packagesHintIos": "A parent picks the apps of this group on the device itself, in the app under Admin, because iOS tells no app what is installed. Entries here are optional: an app named by its bundle ID, such as com.example.game, disappears from the Home Screen while the group is blocked."
   },
   "links": {
     "createNew": "Create new...",

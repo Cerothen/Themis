@@ -11,15 +11,16 @@ import { useCan } from '../api/hooks';
 import { KtCommandBlock } from '../kit/KtCommandBlock';
 import { useRegistryText } from '../lib/registryText';
 import { ManualCommands } from './ManualCommands';
+import ios from '../../../shared/guides/ios.json';
 import windows from '../../../shared/guides/windows.json';
 
 const UsbSetup = lazy(() => import('./UsbSetup').then((m) => ({ default: m.UsbSetup })));
 const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
 
-type System = 'android' | 'windows';
+type System = 'android' | 'ios' | 'windows';
 
 /** An installer with this server and a single-use code built in. */
-function useApp(os: System) {
+function useApp(os: 'android' | 'windows') {
   const { t } = useTranslation();
   return useMutation({
     mutationFn: async () => {
@@ -106,7 +107,17 @@ function Windows() {
   );
 }
 
-/** Adding a device: Android by code, over USB from this browser or with commands; Windows with an installer. */
+function Ios() {
+  const word = useRegistryText();
+  return (
+    <Stack>
+      <List type="ordered" size="sm" spacing="xs">{ios.steps.map((s) => <List.Item key={s.id}>{word(s.text)}</List.Item>)}</List>
+      <Code os="ios" />
+    </Stack>
+  );
+}
+
+/** Adding a device: Android by code, over USB from this browser or with commands; iOS by code; Windows with an installer. */
 export function AddDevice({ os }: { os: System }) {
   const { t } = useTranslation();
   const can = useCan();
@@ -119,9 +130,11 @@ export function AddDevice({ os }: { os: System }) {
         <Tabs defaultValue={os}>
           <Tabs.List mb="md">
             <Tabs.Tab value="android">{t('os.android')}</Tabs.Tab>
+            <Tabs.Tab value="ios">{t('os.ios')}</Tabs.Tab>
             <Tabs.Tab value="windows">{t('os.windows')}</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value="android"><Android opened={opened} /></Tabs.Panel>
+          <Tabs.Panel value="ios"><Ios /></Tabs.Panel>
           <Tabs.Panel value="windows"><Windows /></Tabs.Panel>
         </Tabs>
       </Modal>

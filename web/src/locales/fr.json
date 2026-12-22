@@ -357,7 +357,9 @@
     "weightHint": "Fréquence par rapport aux autres",
     "levelShiftHint": "Plus facile ou plus difficile que l’année de l’enfant",
     "level": "Niveau",
-    "levelSame": "Même niveau"
+    "levelSame": "Même niveau",
+    "bundleId": "Identifiant de bundle",
+    "packagesHintIos": "Un parent choisit les apps de ce groupe sur l’appareil même, dans l’app sous Administration, car iOS ne dit à aucune app ce qui est installé. Les entrées ici sont facultatives : une app désignée par son identifiant de bundle, comme com.example.game, disparaît de l’écran d’accueil tant que le groupe est bloqué."
   },
   "links": {
     "createNew": "Créer...",

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { clock, say, send, Sheet, Slider, span, t, useSend, type Admin, type View } from './kit.tsx';
+import { clock, say, send, Sheet, Slider, span, t, tellApp, useSend, type Admin, type View } from './kit.tsx';
 import { Secret } from './signin.tsx';
 
 const WHY: Record<string, string> = {
@@ -149,6 +149,7 @@ export function AdminPage({ v, admin, onClose }: { v: View; admin: Admin; onClos
           </div>
         </section>
       )}
+      {v.os === 'ios' && <section><h2>{t('choose_apps')}</h2><p>{t('choose_apps_text')}</p><button class="main" onClick={() => tellApp('setup')}>{t('choose_apps')}</button></section>}
       <section>
         <h2>{t('status_title')}</h2>
         <ul class="list">
