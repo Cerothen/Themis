@@ -1,15 +1,12 @@
 package games
 
 import (
-	"archive/tar"
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -70,56 +67,12 @@ type file struct {
 	data []byte
 }
 
-// Unpack reads a .tar safely: regular files and folders only, no absolute or parent paths,
-// one wrapper folder stripped, size and count capped. It returns the manifest and files.
+// Unpack reads and checks an uploaded package. It returns the manifest and files.
 func Unpack(b []byte) (*Manifest, []file, error) {
-	if len(b) > MaxPackage {
-		return nil, nil, invalid("package is larger than %d MB", MaxPackage>>20)
+	files, err := readArchive(b)
+	if err != nil {
+		return nil, nil, err
 	}
-	tr := tar.NewReader(bytes.NewReader(b))
-	var files []file
-	total := 0
-	for {
-		h, err := tr.Next()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return nil, nil, invalid("not a valid .tar archive: %v", err)
-		}
-		name, ok := cleanName(h.Name)
-		if !ok {
-			return nil, nil, invalid("unsafe path in archive: %q", h.Name)
-		}
-		switch h.Typeflag {
-		case tar.TypeDir:
-			continue
-		case tar.TypeReg, tar.TypeRegA:
-		case tar.TypeXGlobalHeader, tar.TypeXHeader:
-			continue
-		default:
-			return nil, nil, invalid("%s: only plain files and folders are allowed (no links or devices)", h.Name)
-		}
-		if name == "" {
-			continue
-		}
-		if path.Base(name) == ".DS_Store" || strings.HasPrefix(path.Base(name), "._") {
-			continue // macOS litter
-		}
-		total += int(h.Size)
-		if h.Size < 0 || total > MaxUnpacked {
-			return nil, nil, invalid("package unpacks to more than %d MB", MaxUnpacked>>20)
-		}
-		if len(files) >= MaxFiles {
-			return nil, nil, invalid("package has more than %d files", MaxFiles)
-		}
-		data, err := io.ReadAll(io.LimitReader(tr, h.Size))
-		if err != nil {
-			return nil, nil, invalid("reading %s: %v", h.Name, err)
-		}
-		files = append(files, file{name, data})
-	}
-	files = stripWrapper(files)
 	var manifest, index []byte
 	seen := map[string]bool{}
 	for _, f := range files {
@@ -224,10 +177,6 @@ func (s *Store) unpackedDir(id, version string) string {
 
 // Add checks and stores an uploaded package. The same bytes uploaded again are accepted as is.
 func (s *Store) Add(ctx context.Context, b []byte, guardianID string) (*Version, error) {
-	b, err := FromZip(b)
-	if err != nil {
-		return nil, err
-	}
 	return s.add(ctx, b, guardianID, false)
 }
 
@@ -238,6 +187,11 @@ func (s *Store) add(ctx context.Context, b []byte, guardianID string, own bool) 
 	}
 	if IsBuiltin(m.ID) != own {
 		return nil, invalid("ids starting with %q are the server's own games", builtinPrefix)
+	}
+	if !own {
+		if b, err = pack(files); err != nil {
+			return nil, err
+		}
 	}
 	sum := sha256.Sum256(b)
 	hash := hex.EncodeToString(sum[:])

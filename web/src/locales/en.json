@@ -336,7 +336,8 @@
     "chooseEarning": "Choose which questions and rates apply",
     "lockedBy": "Being edited by",
     "freeSkips": "Free skips",
-    "freeSkipsHint": "Skipping this game never uses up a skip and works with none left. Handy when a word can be hard to make out."
+    "freeSkipsHint": "Skipping this game never uses up a skip and works with none left. Handy when a word can be hard to make out.",
+    "whoUsesHint": "Children who may use the device. Anyone can switch to another of them on the device’s home page, also when it has a default child."
   },
   "links": {
     "createNew": "Create new...",
@@ -833,7 +834,22 @@
       "level_E": "Errors only",
       "newest": "Jump to the newest line",
       "hint": "Times are in UTC. The log can hold web and app names, but no PINs or passwords. The device stops sending when you leave this tab."
-    }
+    },
+    "users": "Users on this device",
+    "usersHint": "The system’s own user accounts. An account linked to a child starts with that child; any other asks who is using it. The child can be switched at any time and is back to the default after the next screen lock.",
+    "mainUser": "Main user",
+    "userNo": "User {{n}}",
+    "userNotManaged": "Not controlled",
+    "userNotManagedHint": "The app doesn’t run in this account, so no rules apply there. Remove it and add a user here instead.",
+    "userNotStarted": "Not opened yet",
+    "onlyApps": "Only allow the apps of",
+    "onlyAppsNone": "No list: the policies decide",
+    "onlyAppsHint": "Apps that aren’t in the list are blocked in that account, whichever child uses it. The phone, emergency calls, the home screen and other parts of the system always work. For apps in the list the usual rules and time limits still apply.",
+    "newUser": "New user",
+    "addUser": "Add user",
+    "removeUser": "Remove user",
+    "removeUserBody": "{{name}} and everything in it (apps, pictures, saved games) will be erased from the device. This can’t be undone.",
+    "isAccount": "This is a user account of another device. It has that device’s policies and children; choose its child and apps in that device, under Rules."
   },
   "kid": {
     "picture": "Upload a picture",
@@ -877,7 +893,8 @@
     "setSignIn": "Set sign-in"
   },
   "cg": {
-    "hint": "Your own offline games, packaged as .tar (or a .zip holding the .tar). Devices download the newest version of each. Rounds played are under Reports, Learning.",
+    "hint": "Your own games: a .zip, .tar, .tar.gz, .tar.zst, .tar.xz or .tar.bz2 with the game’s files. The specification tells you, or an AI assistant such as Claude, Gemini or Grok, how to make one. Devices download the newest version of each. Rounds played are under Reports, Learning.",
+    "spec": "Specification for making games",
     "upload": "Upload a game",
     "delete": "Delete this version?",
     "sessions": "Rounds played",

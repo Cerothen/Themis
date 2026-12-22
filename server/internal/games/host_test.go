@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"os"
+	"regexp"
 	"testing"
 )
 
@@ -41,5 +42,34 @@ func TestExamplePackage(t *testing.T) {
 	}
 	if m.SpecVersion != "3.0" || m.Replay != ReplayExact || len(m.Notes) != 0 {
 		t.Fatalf("example manifest: %+v", m)
+	}
+}
+
+// The examples in the specification must work as they stand: people and AI assistants copy them.
+func TestSpecExamples(t *testing.T) {
+	b, err := os.ReadFile("../../../docs/spec/game-packages.md")
+	if err != nil {
+		t.Skip("docs not present")
+	}
+	var manifests, pages [][]byte
+	for _, m := range regexp.MustCompile("(?s)\n```(json|html)\n(.*?)\n```").FindAllSubmatch(b, -1) {
+		switch {
+		case string(m[1]) == "html":
+			pages = append(pages, m[2])
+		case bytes.Contains(m[2], []byte(`"specVersion"`)):
+			manifests = append(manifests, m[2])
+		}
+	}
+	if len(manifests) != 2 || len(pages) != 1 {
+		t.Fatalf("found %d manifests and %d pages", len(manifests), len(pages))
+	}
+	for _, mf := range manifests {
+		m, _, err := Unpack(zipOf(t, file{"manifest.json", mf}, file{"index.html", pages[0]}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(m.Notes) != 0 || len(m.Permissions) == 0 || len(m.SettingsSchema) == 0 {
+			t.Errorf("%s: %+v", m.ID, m)
+		}
 	}
 }

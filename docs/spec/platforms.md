@@ -8,8 +8,9 @@ The agent may run on Android phones (and later iPhones), not just tablets. Every
 
 ## What stays the same everywhere
 
-- One child, one time pool, whichever device or computer they use. A Windows or macOS user account maps to a child the same way a shared device does.
+- One child, one time pool, whichever device or computer they use. A user account of the computer or tablet can have a child linked to it; another child can always sign in instead.
 - Devices enroll with the same token flow, key and certificate, and talk to the same `/api/device/v1` API and WebSocket.
+- Every agent reports the accounts of its device (`users` in the status: a key that is never reused, name, kind, whether it is managed). The web app links a child and an app list to each. On Android each account is enrolled as a device of its own under its parent ([device-onboarding.md](device-onboarding.md#user-accounts-on-a-device)); on Windows and macOS one privileged agent serves every account and gets the links in its bundle.
 - Rules bundles, ledger events and check-in intervals are platform-neutral JSON. The device's `os` field picks which capability column applies.
 - Rules behaviour is pinned by shared conformance fixtures (`shared/fixtures/bundle-v2/`, inputs and expected decisions as JSON) that every agent implementation must pass.
 
@@ -27,9 +28,9 @@ Go is the planned language: the server's rules engine and API client are Go pack
 ### Time limits
 
 - The per-user agent samples the foreground app every few seconds (foreground window process on Windows, frontmost application on macOS) and reports session lock, unlock and idle.
-- The privileged part runs the rules engine and enforces: warnings at 10, 5 and 1 minutes, then locks the session or signs the child out when time is up. Blocked apps are closed as soon as they start; Windows Pro and Enterprise can also use AppLocker for hard blocks.
+- The privileged part runs the rules engine and enforces: warnings at 10, 5 and 1 minutes, then locks the session or signs the child out when time is up. Blocked apps are closed as soon as they start; Windows can also use AppLocker for hard blocks, with rules for each account, which is how an account's app list is enforced; before Windows 10 version 2004 the Home edition ignores them, and the agent closes the apps instead. Windows itself, sign-in and the agent are always allowed.
 - Schedules use the computer's time zone. Standard accounts can't change the clock, and usage is measured on a monotonic clock anyway.
-- Earning time works the same way, with the question generator shared from the Go rules package (the Android one is Kotlin, both checked against the same fixtures and seeded outputs).
+- Earning time works the same way, with the same HTML games in the system's web view ([game-packages.md](game-packages.md)).
 
 ### Browsing history
 
@@ -45,6 +46,8 @@ Windows: captured by the per-user agent, no prompt. macOS: needs the Screen Reco
 
 ## iOS and iPadOS
 
+iPhones and iPads have one user, so there are no accounts to report or link.
+
 Apple's Screen Time API (FamilyControls, ManagedSettings, DeviceActivity) is the only supported route without supervision.
 
 - Can do: block apps and categories, schedules, time limits per software group and device, web domain blocking, earning screens inside the app.
@@ -52,7 +55,7 @@ Apple's Screen Time API (FamilyControls, ManagedSettings, DeviceActivity) is the
 - Needs Apple's Family Controls distribution entitlement, which Apple grants per developer team on request. Distribution would be through the App Store or TestFlight under one team, which is the main open question for a self-hosted project.
 - Supervised devices (Apple Configurator, needs an erase) plus a self-hosted MDM would add app install and single-app mode later if wanted.
 
-The Android `domain` modules stay free of Android imports, so the rules engine and question generator can move to Kotlin Multiplatform for an iOS app.
+The Android `domain` modules stay free of Android imports, so the rules engine can move to Kotlin Multiplatform for an iOS app.
 
 ## Order after Android
 

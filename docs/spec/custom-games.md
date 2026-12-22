@@ -8,14 +8,14 @@ What a package holds, what a game may do and how it talks to its host is in [gam
 
 ## Server
 
-- Upload: `POST /api/v1/custom-games`, needs `learning.edit`, raw `application/x-tar`, at most 20 MB. `internal/games` reads the archive and checks it:
+- Upload: `POST /api/v1/custom-games`, needs `learning.edit`, the raw file, at most 20 MB. `internal/games/archive.go` reads the archive and `store.go` checks it:
+  - `.zip`, `.tar`, `.tar.gz`, `.tar.zst`, `.tar.xz` and `.tar.bz2`, told apart by their first bytes. A `.zip` may also hold one such archive. Decompressed it may be 20 MB at most, so a small file can't fill the memory.
   - Only plain files and folders are accepted: no links or devices, no absolute paths, no `..`, and no backslash or NUL in names.
   - One wrapper folder is stripped when `manifest.json` is not at the top.
   - At most 1000 files and 15 MB unpacked.
   - `manifest.json` and `index.html` are required.
   - Only id, name, version, grades and unusable settings can be refused. Everything else that looks wrong becomes a note on the version (`internal/games/manifest.go`), and so do file references that won't load (`refs.go`).
-  - A `.zip` holding exactly one `.tar` is unwrapped first; the hash is the `.tar`'s.
-- `packageHash` is the SHA-256 of the uploaded bytes. The file is stored as `dataDir/games/<hash>.tar` and also unpacked into `dataDir/games/unpacked/<id>/<version>/` for replays. Uploading the same id and version again with other bytes is refused (409); the same bytes are accepted as is.
+- An upload is packed again as a plain `.tar`, sorted and without times, owners or macOS litter, so the same files give the same package in every format and devices only need to read `.tar`. `packageHash` is its SHA-256. It is stored as `dataDir/games/<hash>.tar` and also unpacked into `dataDir/games/unpacked/<id>/<version>/` for replays. Uploading the same id and version again with other files is refused (409); the same files are accepted as is.
 - Permissions (`internal/games/permissions.go`): `custom_game.allowed_json` holds a parent's decisions by permission name, or `internet:<host>`, set with `PUT /api/v1/custom-games/{id}/permissions`. They belong to the game, so a new version keeps them and only what it newly asks for is undecided. `speak`, `vibrate` and `keepAwake` count as allowed until a parent says no. The bundle carries what is asked for and allowed.
 - Versions: tables `custom_game` and `custom_game_version`. `custom_game_session` refers to `(game_id, version)` with `ON DELETE RESTRICT`, and `DELETE /api/v1/custom-games/{id}/versions/{version}` answers 409 while any session refers to it. A game disappears with its last version.
 - Custom games are used exactly like built-in games: upload adds a row to `game`, and earning profiles, game groups and a child's free-time list refer to it. A game group is the way to use one everywhere.
@@ -42,9 +42,20 @@ What a package holds, what a game may do and how it talks to its host is in [gam
 ## Web app
 
 - **Learning › Games:** every game. **Try** plays the newest version with any grade and seed; nothing is saved. Name, colour, Free skips and the game's own settings are in its editor.
-- **Learning › Custom games:** uploaded packages with their versions. **Permissions** shows what a game asks for and why. A version is deleted only when no round refers to it.
+- **Learning › Custom games:** the button for the specification saves [game-packages.md](game-packages.md), to hand to an AI assistant. Below are the uploaded packages with their versions. **Permissions** shows what a game asks for and why. A version is deleted only when no round refers to it.
 - **Reports › Learning:** the rounds, with **Replay**.
 
 The viewer is an iframe with `sandbox="allow-scripts"` only and `referrerPolicy="no-referrer"`. It sends `themis-init` on load and shows ready, submit and error events from the game. Camera, microphone and location are delegated to it only when allowed; flashlight, brightness and speech to text answer `NOT_AVAILABLE`.
 
 `shared/games/probe` is a package that tries to break out. It runs in the browser tests and on the emulator. An example for authors is in `docs/examples/custom-game/` (Number Line Hop).
+
+## Older packages
+
+1.x and 2.x packages need no change. They are read like this:
+
+- `curriculumStrands: ["ARCADE_REWARD"]` means `ARCADE`.
+- `seedMode` `FULL_DETERMINISTIC` and every 1.x package mean `EXACT`; `INITIAL_LAYOUT` means `START`; `NONE` means `NONE`.
+- `accessibility.requiresAudio` means `requiresAudio`. The 2.x default for `orientation` stays `LANDSCAPE`.
+- They get `speak`, unless `ttsPolicy` turned it off, and `vibrate`: the two they could always use. A `permissions` key in them is ignored.
+- `viewportPolicy`, `graphicsBackend`, `inputProfile`, `preloadAssets`, `contentSchema`, `prng`, `deterministicInputs` and `telemetryKeys` never changed anything and are ignored.
+- Messages (`MDM_READY`, `MDM_SUBMIT_ANSWER` and so on) posted instead of calls still work, as does listening for `MDM_INIT`. New games should use the calls.

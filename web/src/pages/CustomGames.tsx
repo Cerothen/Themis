@@ -9,11 +9,15 @@ import { useList, type Ent } from '../entities/rest';
 import { useEditor } from '../kit/KtEditorStack';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
+import { saveText } from '../lib/download';
 import { useFormat } from '../lib/format';
 import { asks, granted, isAllowed, TryModal, useGamePackages } from './GamePlay';
 
 type Version = Schemas['GamesVersion'];
 type Game = Schemas['GamesGame'];
+
+/** The one document a person or an AI assistant needs to make a game. */
+const saveSpec = async () => saveText('game-packages-3.0.md', (await import('../../../docs/spec/game-packages.md?raw')).default);
 
 /** A parent decides what a game may do beyond a web page. */
 function Permissions({ game, version, onClose }: { game: Game; version: Version; onClose: () => void }) {
@@ -66,7 +70,7 @@ export function CustomGames() {
   // Games made from packages also appear in the game lists.
   const reload = () => void qc.invalidateQueries();
   const upload = useMutation({
-    mutationFn: (f: File) => unwrap(api.POST('/api/v1/custom-games', { body: f as unknown as string, bodySerializer: (b) => b as unknown as File, headers: { 'Content-Type': 'application/x-tar' } })),
+    mutationFn: (f: File) => unwrap(api.POST('/api/v1/custom-games', { body: f as unknown as string, bodySerializer: (b) => b as unknown as File, headers: { 'Content-Type': 'application/octet-stream' } })),
     // A game that asks for something, or has something odd in it, shows that right away.
     onSuccess: (v) => { reload(); notifications.show({ message: t('common.saved'), color: 'green' }); if (asks(v).length || v.manifest.notes?.length) setDeciding(v); },
     onError: failed,
@@ -82,7 +86,8 @@ export function CustomGames() {
     <Stack>
       <Group justify="space-between">
         <Text size="sm" c="dimmed" style={{ flex: 1 }}>{t('cg.hint')}</Text>
-        <FileButton accept=".tar,.zip" onChange={(f) => f && upload.mutate(f)}>{(p) => <Button {...p} loading={upload.isPending}>{t('cg.upload')}</Button>}</FileButton>
+        <Button variant="default" onClick={() => void saveSpec()}>{t('cg.spec')}</Button>
+        <FileButton onChange={(f) => f && upload.mutate(f)}>{(p) => <Button {...p} loading={upload.isPending}>{t('cg.upload')}</Button>}</FileButton>
       </Group>
       <KtDataTable
         rows={versions}

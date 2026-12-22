@@ -483,6 +483,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/users/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A single-use token with which the app in another user account of this device enrols */
+        post: operations["device-user-ticket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/wake": {
         parameters: {
             query?: never;
@@ -1122,7 +1139,7 @@ export interface paths {
         /** Uploaded games and their versions */
         get: operations["list-custom-games"];
         put?: never;
-        /** Upload a game package (.tar, or a .zip holding one). It then appears under Mini-games */
+        /** Upload a game package: .zip, .tar, .tar.gz, .tar.zst, .tar.xz or .tar.bz2. It then appears in the list of games */
         post: operations["upload-custom-game"];
         delete?: never;
         options?: never;
@@ -3194,11 +3211,13 @@ export interface components {
              * @example https://example.com/api/schemas/Assignment.json
              */
             readonly $schema?: string;
-            /** @description Children allowed on the device */
+            /** @description Children allowed on the device. The device can always be switched to another of them, also when it has a default child */
             childIds: string[] | null;
             defaultChildId?: string;
             /** @enum {string} */
             loginMode: "default_child" | "ask";
+            /** @description The device's user accounts. Only key, childId and softwareGroupId can be set; accounts left out stay as they are */
+            users?: components["schemas"]["DeviceUser"][] | null;
         };
         AuditEntry: {
             action: string;
@@ -3434,6 +3453,8 @@ export interface components {
             signedBy?: string;
             /** @description IANA zone, e.g. America/Toronto */
             timezone?: string;
+            /** @description Every user account the app can see, from the account it was set up in */
+            users?: components["schemas"]["DevicesReportedUser"][] | null;
         };
         CheckinResult: {
             /**
@@ -3669,6 +3690,8 @@ export interface components {
             note?: string;
             readonly os: string;
             readonly osVersion: string;
+            /** @description Set for a user account of another device, which has that device's policies and children */
+            readonly parentId?: string;
             readonly phoneNumber: string;
             /** Format: int64 */
             readonly sdk: number;
@@ -3797,6 +3820,8 @@ export interface components {
             online: boolean;
             os: string;
             osVersion: string;
+            /** @description Set for a user account of another device */
+            parentId?: string;
             /** @description The device's own number, if known */
             phoneNumber?: string;
             /**
@@ -3841,6 +3866,20 @@ export interface components {
             /** Format: date-time */
             startsAt: string;
         };
+        DeviceUser: {
+            /** @description Who uses this account unless somebody else signs in; without one it asks. The main account uses defaultChildId */
+            childId?: string;
+            /** @description The account's own entry among the devices, once the app runs in it */
+            readonly deviceId?: string;
+            key: string;
+            /** @enum {string} */
+            readonly kind?: "main" | "user" | "guest" | "restricted";
+            /** @description The app controls this account; the choices below have no effect otherwise */
+            readonly managed?: boolean;
+            readonly name?: string;
+            /** @description Only the apps of this software group (and the system's own) are allowed in this account */
+            softwareGroupId?: string;
+        };
         DevicesCatalogApp: {
             /**
              * Format: int64
@@ -3864,6 +3903,9 @@ export interface components {
              * @description Android API level
              */
             sdk?: number;
+            /** @description With a ticket from POST /users/ticket: the account the app runs in */
+            userKey?: string;
+            userName?: string;
         };
         DevicesDeviceNow: {
             appLabel?: string;
@@ -3920,6 +3962,18 @@ export interface components {
             remainingSeconds?: number;
             /** @enum {string} */
             state: "screen_off" | "choose_child" | "no_rules" | "paused" | "locked" | "limited" | "unlimited" | "released";
+        };
+        DevicesReportedUser: {
+            /** @description The system's stable name for it: the serial number on Android, the SID on Windows, the UID on macOS */
+            key: string;
+            /**
+             * @description main: the account the app was set up in, on systems where that one is special
+             * @enum {string}
+             */
+            kind: "main" | "user" | "guest" | "restricted";
+            /** @description The app controls this account */
+            managed?: boolean;
+            name?: string;
         };
         DevicesScreenshot: {
             /**
@@ -5031,6 +5085,7 @@ export interface components {
             id: string;
             lockout: components["schemas"]["PolicyLockout"];
             loginMode: string;
+            onlyApps?: components["schemas"]["PolicyOnlyApps"];
             os: string;
             overridePinHash?: string;
             retention: {
@@ -5200,6 +5255,11 @@ export interface components {
             reason: string;
             source?: components["schemas"]["PolicySource"];
             what: string;
+        };
+        PolicyOnlyApps: {
+            id: string;
+            name: string;
+            packages: string[] | null;
         };
         PolicyPlace: {
             id: string;
@@ -5832,6 +5892,17 @@ export interface components {
             readonly updatedBy?: string;
             readonly usedBy?: components["schemas"]["UsedBy"];
             readonly username: string;
+        };
+        UserTicket: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/UserTicket.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            expiresAt: string;
+            token: string;
         };
         V2ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -6982,6 +7053,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Received"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-user-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserTicket"];
                 };
             };
             /** @description Error */

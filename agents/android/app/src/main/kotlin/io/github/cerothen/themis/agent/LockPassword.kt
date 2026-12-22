@@ -18,7 +18,7 @@ object LockPassword {
     /** Registers a reset token once (Device Owner only). Cheap to call often. */
     fun ensureToken(ctx: Context) {
         val dpm = dpm(ctx)
-        if (!dpm.isDeviceOwnerApp(ctx.packageName)) return
+        if (!AgentApp.from(ctx).enforcer.ownsUser) return
         val store = AgentApp.from(ctx).store
         val admin = admin(ctx)
         runCatching {
@@ -37,7 +37,7 @@ object LockPassword {
      */
     fun set(ctx: Context, password: String): String? {
         val dpm = dpm(ctx)
-        if (!dpm.isDeviceOwnerApp(ctx.packageName)) return "Changing the screen lock needs Device Owner"
+        if (!AgentApp.from(ctx).enforcer.ownsUser) return "Changing the screen lock needs Device Owner"
         ensureToken(ctx)
         val admin = admin(ctx)
         val token = AgentApp.from(ctx).store.lockResetToken?.let { Base64.decode(it, Base64.NO_WRAP) }

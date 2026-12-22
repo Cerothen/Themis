@@ -52,7 +52,12 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
         "airplane_mode" to Limit("no_airplane_mode", 28),
     )
 
-    private val managed: Set<String> = (lockdowns.values.flatten() + hardware.values).filter { Build.VERSION.SDK_INT >= it.minSdk }.mapTo(mutableSetOf()) { it.key } +
+    /** The rest is for the whole device: only the main user's rules set it. */
+    private val forAccount = setOf(UserManager.DISALLOW_MODIFY_ACCOUNTS, UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES, UserManager.DISALLOW_DEBUGGING_FEATURES, UserManager.DISALLOW_INSTALL_APPS)
+
+    private val wholeDevice get() = dpm.isDeviceOwnerApp(ctx.packageName)
+    private val managed: Set<String> get() = if (wholeDevice) all else all intersect forAccount
+    private val all: Set<String> = (lockdowns.values.flatten() + hardware.values).filter { Build.VERSION.SDK_INT >= it.minSdk }.mapTo(mutableSetOf()) { it.key } +
         UserManager.DISALLOW_INSTALL_APPS
 
     /**
@@ -77,6 +82,7 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
         restrictions = want
         blocked("camera").let { if (it != cameraOff) { attempt("camera") { dpm.setCameraDisabled(admin, it) }; cameraOff = it } }
         blocked("screen_capture").let { if (it != captureOff) { attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, it) }; captureOff = it } }
+        if (!wholeDevice) return
         rules.flag("android.auto_time").let { on ->
             if (on != autoTime) attempt("automatic time") {
                 if (Build.VERSION.SDK_INT >= 30) { dpm.setAutoTimeEnabled(admin, on); dpm.setAutoTimeZoneEnabled(admin, on) }
@@ -96,11 +102,15 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
     }
 
     /** Runs [block] with installs allowed, for this app's own update. */
-    fun <T> installing(block: () -> T): T {
-        val held = restrictions?.contains(UserManager.DISALLOW_INSTALL_APPS) == true
-        if (held) attempt("installs") { dpm.clearUserRestriction(admin, UserManager.DISALLOW_INSTALL_APPS) }
-        // The next pass of the enforcement loop holds installs again.
-        if (held) restrictions = restrictions!! - UserManager.DISALLOW_INSTALL_APPS
+    fun <T> installing(block: () -> T): T = without(UserManager.DISALLOW_INSTALL_APPS, block)
+
+    /** Runs [block] with new user accounts allowed; Android forbids them by itself once there is a Device Owner. */
+    fun <T> addingUser(block: () -> T): T = without(UserManager.DISALLOW_ADD_USER, block)
+
+    /** Lifts one restriction for [block]; the next pass of the enforcement loop sets it again. */
+    private fun <T> without(key: String, block: () -> T): T {
+        val held = restrictions?.contains(key) == true
+        if (held) { attempt(key) { dpm.clearUserRestriction(admin, key) }; restrictions = restrictions!! - key }
         return block()
     }
 
@@ -109,7 +119,7 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
         for (key in managed) attempt(key) { dpm.clearUserRestriction(admin, key) }
         attempt("camera") { dpm.setCameraDisabled(admin, false) }
         attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, false) }
-        if (Build.VERSION.SDK_INT >= 33) attempt("Wi-Fi") { dpm.setWifiSsidPolicy(null) }
+        if (wholeDevice && Build.VERSION.SDK_INT >= 33) attempt("Wi-Fi") { dpm.setWifiSsidPolicy(null) }
         restrictions = emptySet(); cameraOff = false; captureOff = false; wifi = null
     }
 

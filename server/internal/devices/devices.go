@@ -3,6 +3,7 @@
 package devices
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/rand"
@@ -27,7 +28,7 @@ const (
 )
 
 // Command kinds a guardian can queue.
-var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "start_logs", "suspend_app", "unsuspend_app", "uninstall_app", "update_app", "rotate_pin", "unlock_screen", "offboard", "wipe", "answer_time_request", "set_lock_password", "adjust_time", "ring", "stop_ring", "locate", "message", "allow_install", "file_list", "file_get", "file_put", "file_delete", "file_mkdir"}
+var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "start_logs", "suspend_app", "unsuspend_app", "uninstall_app", "update_app", "rotate_pin", "unlock_screen", "offboard", "wipe", "answer_time_request", "set_lock_password", "adjust_time", "ring", "stop_ring", "locate", "message", "allow_install", "create_user", "remove_user", "file_list", "file_get", "file_put", "file_delete", "file_mkdir"}
 
 // Errors returned to callers.
 var (
@@ -92,6 +93,8 @@ type DeviceInfo struct {
 	OSVersion    string `json:"osVersion,omitempty" maxLength:"50"`
 	SDK          int    `json:"sdk,omitempty" doc:"Android API level"`
 	AgentVersion string `json:"agentVersion,omitempty" maxLength:"50"`
+	UserKey      string `json:"userKey,omitempty" maxLength:"100" doc:"With a ticket from POST /users/ticket: the account the app runs in"`
+	UserName     string `json:"userName,omitempty" maxLength:"100"`
 }
 
 // Enroll consumes a token and registers a device with its P-256 public key
@@ -110,9 +113,9 @@ func (s *Service) Enroll(ctx context.Context, token, publicKeyB64 string, info D
 	}
 	defer tx.Rollback()
 	var tokID, expires, preset, tokOS string
-	var used sql.NullString
-	err = tx.QueryRowContext(ctx, `SELECT id, expires_at, used_at, preset_json, os FROM enrollment_token WHERE token_hash = ?`, hashToken(token)).
-		Scan(&tokID, &expires, &used, &preset, &tokOS)
+	var used, parent sql.NullString
+	err = tx.QueryRowContext(ctx, `SELECT id, expires_at, used_at, preset_json, os, parent_id FROM enrollment_token WHERE token_hash = ?`, hashToken(token)).
+		Scan(&tokID, &expires, &used, &preset, &tokOS, &parent)
 	if errors.Is(err, sql.ErrNoRows) || used.Valid || expires < ts(s.now()) {
 		return "", nil, ErrInvalidToken
 	}
@@ -129,13 +132,32 @@ func (s *Service) Enroll(ctx context.Context, token, publicKeyB64 string, info D
 	if info.OS != tokOS {
 		return "", nil, ErrInvalidToken
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO device (id, name, os, model, manufacturer, os_version, sdk, agent_version, public_key, preset_json, last_seen_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, info.Name, info.OS, info.Model, info.Manufacturer, info.OSVersion, info.SDK, info.AgentVersion, der, preset, ts(s.now())); err != nil {
+	if parent.Valid {
+		if info.UserKey == "" {
+			return "", nil, errors.New("userKey is needed with this ticket")
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT substr(name || ' · ' || ?, 1, 120) FROM device WHERE id = ?`, cmp.Or(info.UserName, info.UserKey), parent.String).Scan(&info.Name); err != nil {
+			return "", nil, err
+		}
+		// The same account set up again replaces its earlier device.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM device WHERE parent_id = ? AND user_key = ?`, parent.String, info.UserKey); err != nil {
+			return "", nil, err
+		}
+	} else {
+		info.UserKey = ""
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO device (id, name, os, model, manufacturer, os_version, sdk, agent_version, public_key, preset_json, last_seen_at, parent_id, user_key)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, info.Name, info.OS, info.Model, info.Manufacturer, info.OSVersion, info.SDK, info.AgentVersion, der, preset, ts(s.now()), parent, info.UserKey); err != nil {
 		return "", nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE enrollment_token SET used_at = ?, device_id = ? WHERE id = ?`, ts(s.now()), id, tokID); err != nil {
 		return "", nil, err
+	}
+	if parent.Valid {
+		if err := SyncUsers(ctx, tx, parent.String); err != nil {
+			return "", nil, err
+		}
 	}
 	return id, json.RawMessage(preset), tx.Commit()
 }
@@ -207,17 +229,18 @@ type Capability struct {
 
 // Status is what a device sends at check-in.
 type Status struct {
-	ControlTier  string       `json:"controlTier" enum:"notify,usage_access,accessibility,device_admin,device_owner"`
-	Timezone     string       `json:"timezone,omitempty" doc:"IANA zone, e.g. America/Toronto"`
-	Battery      *int         `json:"battery,omitempty" minimum:"0" maximum:"100"`
-	AgentVersion string       `json:"agentVersion,omitempty"`
-	OSVersion    string       `json:"osVersion,omitempty"`
-	SDK          int          `json:"sdk,omitempty"`
-	PhoneNumber  *string      `json:"phoneNumber,omitempty" maxLength:"40" doc:"The device's own number, when it has a SIM and the number is known; empty clears it"`
-	Debug        bool         `json:"debug,omitempty" doc:"The app is a debug build"`
-	SignedBy     string       `json:"signedBy,omitempty" maxLength:"64" doc:"Hex SHA-256 of the certificate the installed app is signed with"`
-	Capabilities []Capability `json:"capabilities,omitempty"`
-	NextCheckin  int          `json:"nextCheckinMinutes,omitempty" minimum:"0" maximum:"1440" doc:"Minutes until the device plans to check in again. A sleeping device waits longer each time"`
+	ControlTier  string         `json:"controlTier" enum:"notify,usage_access,accessibility,device_admin,device_owner"`
+	Timezone     string         `json:"timezone,omitempty" doc:"IANA zone, e.g. America/Toronto"`
+	Battery      *int           `json:"battery,omitempty" minimum:"0" maximum:"100"`
+	AgentVersion string         `json:"agentVersion,omitempty"`
+	OSVersion    string         `json:"osVersion,omitempty"`
+	SDK          int            `json:"sdk,omitempty"`
+	PhoneNumber  *string        `json:"phoneNumber,omitempty" maxLength:"40" doc:"The device's own number, when it has a SIM and the number is known; empty clears it"`
+	Debug        bool           `json:"debug,omitempty" doc:"The app is a debug build"`
+	SignedBy     string         `json:"signedBy,omitempty" maxLength:"64" doc:"Hex SHA-256 of the certificate the installed app is signed with"`
+	Capabilities []Capability   `json:"capabilities,omitempty"`
+	Users        []ReportedUser `json:"users,omitempty" doc:"Every user account the app can see, from the account it was set up in"`
+	NextCheckin  int            `json:"nextCheckinMinutes,omitempty" minimum:"0" maximum:"1440" doc:"Minutes until the device plans to check in again. A sleeping device waits longer each time"`
 }
 
 // tierRank orders control tiers from least to most control.
@@ -230,11 +253,12 @@ func TierDropped(prev, next string) bool {
 	return ok1 && ok2 && n < p
 }
 
-// Checkin records status and returns the number of queued commands.
-func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int, error) {
+// Checkin records status and returns the number of queued commands, and the devices of user
+// accounts that no longer exist, for the caller to remove.
+func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int, []string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	defer tx.Rollback()
 	var next *string
@@ -247,24 +271,30 @@ func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int,
 		debug_build = ?, signed_by = ?, sdk = CASE WHEN ? > 0 THEN ? ELSE sdk END, phone_number = coalesce(?, phone_number), last_seen_at = ?, next_checkin_at = ? WHERE id = ?`,
 		st.ControlTier, st.Timezone, st.Battery, st.AgentVersion, st.OSVersion, st.Debug, st.SignedBy, st.SDK, st.SDK, st.PhoneNumber, ts(s.now()), next, deviceID)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	if st.Capabilities != nil {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM device_capability WHERE device_id = ?`, deviceID); err != nil {
-			return 0, err
+			return 0, nil, err
 		}
 		for _, c := range st.Capabilities {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO device_capability (device_id, feature_id, available, reason) VALUES (?, ?, ?, ?)`,
 				deviceID, c.Feature, c.Available, c.Reason); err != nil {
-				return 0, err
+				return 0, nil, err
 			}
+		}
+	}
+	var gone []string
+	if st.Users != nil {
+		if gone, err = reportUsers(ctx, tx, deviceID, st.Users); err != nil {
+			return 0, nil, err
 		}
 	}
 	var pending int
 	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM device_command WHERE device_id = ? AND status IN ('queued', 'delivered')`, deviceID).Scan(&pending); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	return pending, tx.Commit()
+	return pending, gone, tx.Commit()
 }
 
 // Touch updates last_seen_at (WebSocket traffic).
@@ -287,6 +317,7 @@ type Device struct {
 	ID           string       `json:"id"`
 	Name         string       `json:"name"`
 	OS           string       `json:"os"`
+	ParentID     string       `json:"parentId,omitempty" doc:"Set for a user account of another device"`
 	Model        string       `json:"model"`
 	Manufacturer string       `json:"manufacturer"`
 	OSVersion    string       `json:"osVersion"`
@@ -313,7 +344,7 @@ type Device struct {
 	Now          *DeviceNow   `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
 }
 
-const deviceCols = `id, name, os, model, manufacturer, os_version, sdk, agent_version, debug_build, signed_by, control_tier, timezone, battery, phone_number, last_seen_at, next_checkin_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
+const deviceCols = `id, name, os, coalesce(parent_id, ''), model, manufacturer, os_version, sdk, agent_version, debug_build, signed_by, control_tier, timezone, battery, phone_number, last_seen_at, next_checkin_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
 	device_location.lat, device_location.lon, device_location.accuracy_m, device_location.provider, device_location.located_at, coalesce(device_wake.kind, '')`
 
 // deviceFrom joins each device to its latest location.
@@ -326,7 +357,7 @@ func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var rev sql.NullInt64
 	var lat, lon, acc sql.NullFloat64
 	var provider, locAt sql.NullString
-	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AgentVersion, &d.DebugBuild, &d.SignedBy, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.NextCheckin, &d.EnrolledAt,
+	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.ParentID, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AgentVersion, &d.DebugBuild, &d.SignedBy, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.NextCheckin, &d.EnrolledAt,
 		&rulesAt, &rev, &uploadAt, &silent, &lat, &lon, &acc, &provider, &locAt, &d.Wake)
 	d.Location = scanLocation(lat, lon, acc, provider, locAt)
 	if silent.Valid {

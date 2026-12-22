@@ -1,36 +1,132 @@
-# Game packages, version 3.0
+# Themis game package specification, version 3.0
 
-A game is an HTML5 page in a `.tar` file. Every Themis host runs it the same way: the Android app, the web UI's **Try** and **Replay**, and later the Windows, macOS and iOS apps. Packages written for [1.x](custom-games-source.md) and [2.x](custom-games-source-v2.md) still run; [the last section](#older-packages) says how they are read. How Themis stores, delivers and rewards games is in [custom-games.md](custom-games.md).
+This document is all you need to write a game for Themis and pack it into a file that installs. It is written for people and for AI assistants (Claude, Gemini, Grok, ChatGPT and others), and it stands on its own: nothing outside it is required.
 
-## Package
+**MUST** and **MUST NOT** mean the game fails, or the upload is refused, otherwise. **SHOULD** means the game works but is worse. **MAY** is your choice.
 
-- `manifest.json` and `index.html` at the top of an uncompressed `.tar`. One wrapper folder is fine, and so is a `.zip` holding that one `.tar`.
-- Plain files and folders only: no links, no `..`, no absolute names. At most 1000 files, 20 MB packed and 15 MB unpacked. Under 5 MB loads quickly on an old tablet.
-- Refer to your own files with relative paths, in the exact case of the file name.
-- Raise `version` for every change. The same id and version with other content is refused, because replays need the version that was played.
+## 1. Instructions for an AI assistant
 
-## Manifest
+When someone gives you this document and asks for a game:
 
-Only the first five keys are required. Keys Themis doesn't know are ignored. A wrong value in an optional key is replaced by its default, and the upload page shows a note about it.
+1. Decide the learning goal, the grades and how one round is played. If they didn't say, choose sensibly, say what you chose, and carry on.
+2. Write `manifest.json` ([section 4](#4-manifestjson)) and `index.html` ([section 5](#5-indexhtml-and-the-runtime)). Start from the complete example in [section 9](#9-complete-example); it already does everything that is required. Put CSS and JavaScript inside `index.html` unless the game is large.
+3. Check your work against [section 10](#10-checklist).
+4. Deliver **one archive**, such as `my-game-1.0.0.zip`, with `manifest.json` and `index.html` at its top ([section 3](#3-the-package)). If you can't create files, give every file in full, each in its own code block under its file name, and the command that packs them.
+5. When you change a game that was already delivered, keep its `id` and raise its `version`.
 
-| Key | Value | If left out |
+Don't invent manifest keys, `MDMBridge` functions or permissions. What isn't in this document doesn't exist.
+
+A request can be as short as: *"Follow the attached specification and make a game for grade 2 about telling time on an analog clock. Give me the .zip."*
+
+## 2. Terms
+
+| Term | Meaning |
+| --- | --- |
+| **Host** | The program that runs the game: the Themis app on a child's device, or the viewer in the parents' web app. The game behaves the same in all of them |
+| **Package** | The archive you upload: `manifest.json`, `index.html` and any other files |
+| **Round** | One puzzle, from the moment it is shown to the answer. The host loads the page anew for every round, so **a game plays exactly one round per page load** |
+| **Seed** | A number, as text, that decides the puzzle. The same seed, grade and settings always make the same round |
+| **Grade** | The school level of the round, from `JK` to `G8`. It decides how hard the puzzle is |
+| **Learning game** | `"kind": "LEARNING"`. A round that is passed earns the child screen time |
+| **Arcade game** | `"kind": "ARCADE"`. Played for fun; it uses screen time |
+| **Permission** | A parent's leave to use something beyond a plain web page, such as the camera |
+| **Try** | A parent plays the game in the web app. Nothing is stored |
+| **Replay** | A parent opens a round that a child played, to see what the child saw and answered |
+
+The grades, with the usual age and what to expect. JK and SK are the two kindergarten years.
+
+| Grade | Age | Keep in mind |
 | --- | --- | --- |
-| `specVersion` | `"3.0"` | required |
-| `id` | Lower-case letters, digits and dashes, at most 64 characters | required |
-| `name` | At most 80 characters | required |
-| `version` | At most 32 characters, such as `"1.2.0"` | required |
-| `supportedGrades` | Any of `JK`, `SK`, `G1` to `G8` | required |
-| `kind` | `LEARNING` earns time. `ARCADE` is played for fun and uses screen time | `LEARNING` |
-| `description` | What a parent reads before allowing it | empty |
-| `curriculumStrands` | Your own tags, such as `["MATH_NUMBER"]` | empty |
-| `supportedLocales` | Language tags the game has text for | `["en"]` |
-| `orientation` | `LANDSCAPE`, `PORTRAIT` or `ANY`. The app turns the screen | `ANY` |
-| `minSecondsPerPuzzle` | 0 to 600. A round finished faster earns nothing | `10` |
-| `replay` | `EXACT`: seed, grade and settings rebuild the round. `START`: they rebuild how it began. `NONE` | `NONE` |
-| `hostChrome` | `{"showSkip", "showMute", "showPause"}`: buttons the host draws | Skip only |
-| `requiresAudio` | `true` when the game can't be played without sound | `false` |
-| `permissions` | See [Permissions](#permissions) | nothing |
-| `settingsSchema` | See [Settings](#settings) | none |
+| `JK`, `SK` | 4, 5 | Can't read. Use pictures, speech and very few choices. Numbers to 10 |
+| `G1`, `G2` | 6, 7 | Reads short, simple sentences. Adds and subtracts within 20, then 100 |
+| `G3`, `G4` | 8, 9 | Reads instructions. Multiplication and division, first fractions |
+| `G5`, `G6` | 10, 11 | Decimals, fractions, longer texts, problems of several steps |
+| `G7`, `G8` | 12, 13 | Negative numbers, ratios, percentages, simple algebra |
+
+## 3. The package
+
+```text
+my-game-1.0.0.zip
+├── manifest.json      required
+├── index.html         required
+└── assets/            optional: scripts, styles, pictures, sounds, fonts, WebAssembly
+```
+
+- The archive MUST be one of `.zip`, `.tar`, `.tar.gz` (`.tgz`), `.tar.zst`, `.tar.xz` or `.tar.bz2`. Themis looks at the content, not at the name.
+- `manifest.json` and `index.html` MUST be at the top, or together inside one single folder. Both names are lower case.
+- It MUST hold plain files and folders only: no links, no `..`, no absolute paths, no password.
+- At most 20 MB packed, also once decompressed to a `.tar`; 15 MB of files; 1000 files. Under 5 MB SHOULD be the aim: old tablets load slowly.
+- File names are case-sensitive on every device: `Star.png` and `star.png` are two files. Use lower-case ASCII names.
+- Refer to files by relative path (`assets/star.png`), never `/assets/star.png` and never a web address.
+- Text files MUST be UTF-8.
+
+Pack it from inside the folder that holds `manifest.json`:
+
+```sh
+zip -r ../my-game-1.0.0.zip .            # Linux, macOS
+tar -czf ../my-game-1.0.0.tar.gz .       # Linux, macOS, Windows 10 and newer
+```
+
+```powershell
+Compress-Archive -Path * -DestinationPath ..\my-game-1.0.0.zip
+```
+
+```python
+import zipfile
+with zipfile.ZipFile("my-game-1.0.0.zip", "w", zipfile.ZIP_DEFLATED) as z:
+    for name in ["manifest.json", "index.html"]:
+        z.write(name)
+```
+
+A parent uploads the file under **Learning › Custom games**, answers what the game may do, and presses **Try**. A learning game then earns time once it is in an earning profile (**Learning › Earning**); an arcade game shows up once it is on a child's free-time list.
+
+## 4. manifest.json
+
+One JSON object. Strict JSON: no comments, no trailing commas.
+
+### 4.1 Required keys
+
+| Key | Type | Rule |
+| --- | --- | --- |
+| `specVersion` | string | `"3.0"` |
+| `id` | string | Names the game for ever. Lower-case letters and digits, in groups separated by single dashes: `telling-time`. At most 64 characters. MUST NOT start with `builtin-` |
+| `name` | string | What children and parents see. 1 to 80 characters |
+| `version` | string | 1 to 32 characters: letters, digits, `.`, `+`, `-`, starting with a letter or digit. Use `"1.0.0"` and raise it for **every** change: the same `id` and `version` with other content is refused, because a replay needs the version that was played |
+| `supportedGrades` | array of strings | At least one of `"JK"`, `"SK"`, `"G1"`, `"G2"`, `"G3"`, `"G4"`, `"G5"`, `"G6"`, `"G7"`, `"G8"`. List only grades for which the puzzle really differs or fits |
+
+### 4.2 Optional keys
+
+A wrong value here doesn't stop the upload: the default is used and the parent sees a note. Unknown keys are ignored.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `kind` | string | `"LEARNING"` | `"LEARNING"` or `"ARCADE"` |
+| `description` | string | none | What a parent reads before allowing the game. At most 1000 characters |
+| `curriculumStrands` | array of strings | `[]` | Your own tags, such as `["MATH_TIME"]`. At most 50 |
+| `supportedLocales` | array of strings | `["en"]` | Languages the game has text for, as language tags: `["en", "fr"]`. The first is the fallback |
+| `orientation` | string | `"ANY"` | `"ANY"`, `"LANDSCAPE"` or `"PORTRAIT"`. The app turns the screen; the web viewer doesn't |
+| `minSecondsPerPuzzle` | number | `10` | 0 to 600. A round finished sooner after `onReady()` earns nothing, which stops fast guessing. Set it below the time a quick child honestly needs |
+| `replay` | string | `"NONE"` | `"EXACT"`: seed, grade and settings rebuild the whole round. `"START"`: they rebuild how it began. `"NONE"`: they don't. A learning game SHOULD be `"EXACT"` |
+| `hostChrome` | object | see right | Buttons the host draws around the game: `{"showSkip": true, "showMute": false, "showPause": false}` |
+| `requiresAudio` | boolean | `false` | `true` when the game can't be played without sound, such as a spelling game |
+| `permissions` | array | `[]` | See [section 6](#6-permissions). No key means no permissions |
+| `settingsSchema` | array | `[]` | See [below](#43-settings) |
+
+### 4.3 Settings
+
+Options a parent can change for the game. They reach the game as `config.settings`, with your defaults filled in, so every key is always there. At most 100 fields. **A field that breaks these rules stops the upload.**
+
+Every field has `key` (a letter, then letters, digits or `_`; at most 40 characters; unique), `type` and `defaultValue`. `label` (80 characters) and `description` (500 characters) are what the parent reads; give both.
+
+| `type` | Also needed | `defaultValue` and the value the game gets |
+| --- | --- | --- |
+| `"BOOLEAN"` | | `true` or `false` |
+| `"INT_RANGE"` | `min`, `max`; `step` (default 1). All whole numbers, `min` below `max` | a whole number from `min` to `max` |
+| `"FLOAT_RANGE"` | `min`, `max`; `step` (default a hundredth of the range) | a number from `min` to `max` |
+| `"ENUM_SELECT"` | `options`: 1 to 50 objects `{"value": string, "label": string}` with different values | one of the `value`s, **always a string** |
+| `"STRING_LIST"` | | an array of at most 200 strings of at most 100 characters, such as spelling words. It can be empty: have words of your own |
+
+### 4.4 A manifest that uses everything
 
 ```json
 {
@@ -38,114 +134,426 @@ Only the first five keys are required. Keys Themis doesn't know are ignored. A w
   "id": "star-sounds",
   "name": "Star Sounds",
   "version": "1.0.0",
+  "description": "Hear a word and pick the picture that starts with the same sound.",
+  "kind": "LEARNING",
   "supportedGrades": ["SK", "G1"],
+  "curriculumStrands": ["LANGUAGE_PHONICS"],
+  "supportedLocales": ["en", "fr"],
+  "orientation": "ANY",
+  "minSecondsPerPuzzle": 5,
   "replay": "EXACT",
+  "hostChrome": { "showSkip": true, "showMute": true, "showPause": false },
+  "requiresAudio": true,
   "permissions": [
     "speak",
     { "name": "microphone", "reason": "Hears how loud you sing" },
     { "name": "internet", "reason": "Gets the song of the day", "hosts": ["songs.example.org"] }
+  ],
+  "settingsSchema": [
+    { "key": "choices", "type": "INT_RANGE", "label": "Pictures to choose from", "defaultValue": 3, "min": 2, "max": 6, "step": 1 },
+    { "key": "showWord", "type": "BOOLEAN", "label": "Show the word", "defaultValue": false },
+    { "key": "pace", "type": "ENUM_SELECT", "label": "Pace", "defaultValue": "calm", "options": [{ "value": "calm", "label": "Calm" }, { "value": "fast", "label": "Fast" }] },
+    { "key": "extraWords", "type": "STRING_LIST", "label": "Extra words", "defaultValue": [] }
   ]
 }
 ```
 
-### Settings
+## 5. index.html and the runtime
 
-Fields a parent can change for the game. Each has `key`, `type` and `defaultValue`, and may have `label` and `description`. A field that can't be shown is refused at upload.
+`index.html` is a normal HTML5 page. The host adds its own script before all of yours; it creates `window.MDMBridge`. **Don't add a script tag for it and don't define `MDMBridge` yourself.**
 
-| `type` | Also | Value |
+### 5.1 One round, step by step
+
+1. The host loads `index.html` in a fresh page.
+2. Your script defines `window.MDM = { init: function (config) { … } }`. This MUST happen within 5 seconds of loading, so define it straight away, not after a download.
+3. The host calls `MDM.init(config)` once.
+4. Your game makes the puzzle from `config.seed`, `config.grade` and `config.settings`, draws it, and MUST call `MDMBridge.onReady()`. Until then the child sees a loading spinner over the game. The clock for `minSecondsPerPuzzle` starts here.
+5. The child plays.
+6. Your game calls `MDMBridge.submitAnswer(passed, result)` once. The host **takes the game off the screen at that moment** and shows its own page: praise and the time earned, or the right answer. Play your own animation *before* you call it, and keep that under 2 seconds.
+7. For the next round, or when the child tries the same one again, everything starts over at step 1.
+
+### 5.2 `window.MDM`: what the host calls
+
+| Function | | When |
 | --- | --- | --- |
-| `BOOLEAN` | | `true` or `false` |
-| `INT_RANGE`, `FLOAT_RANGE` | `min`, `max`, `step` | a number |
-| `ENUM_SELECT` | `options: [{value, label}]` | one of the values |
-| `STRING_LIST` | | up to 200 texts |
+| `init(config)` | required | Once, when the page has loaded |
+| `pause()` | optional | The game loses the screen, or the child pauses. Stop timers, animation and sound |
+| `resume()` | optional | It is back |
+| `setMuted(muted)` | optional | `true` or `false`, from the host's Mute button. Needed with `showMute` |
+| `destroy()` | optional | The game is about to be closed. Stop everything |
 
-## What a game may do
+### 5.3 `config`
 
-**Anything a web page can do with its own files.** Inline and generated scripts, WebAssembly, workers, canvas, WebGL, Web Audio, video, gamepads, motion sensors, `fetch` of its own files and `localStorage` all work. Storage belongs to one game and one child on one device; use `saveState` for progress that should follow the child.
+```json
+{
+  "seed": "12345678901234567890",
+  "grade": "G2",
+  "settings": { "choices": 3 },
+  "locale": "en-CA",
+  "permissions": ["speak", "vibrate"],
+  "savedState": {},
+  "accessibilityPrefs": { "reducedMotion": false, "colorblindMode": false, "highContrast": false },
+  "safeAreaInsets": { "top": 24, "bottom": 0, "left": 0, "right": 0 },
+  "replayMode": false,
+  "replayState": null
+}
+```
 
-**Nothing else.** A game can't reach the internet, other games, the child's files, the device or the page around it. It can't open windows or dialogs, leave its page, register a service worker or make direct connections (WebRTC). A browser has no switch that rules WebRTC out for a determined author, so Themis takes it away in the script; only upload games you trust as far as their author.
-
-### Permissions
-
-Whatever goes further needs a permission. A game with no `permissions` has none. A parent sees the list and your reasons at upload and allows or refuses each one. The first three work at once unless a parent turns them off. The rest wait for a parent, and a new version that asks for more waits again for the new part.
-
-| Permission | How the game uses it | Parent must allow |
+| Key | Type | Meaning |
 | --- | --- | --- |
-| `speak` | `MDMBridge.speak(text, {rate})`: the device's voice, offline; `rate` 0.5 is half as fast. Only when read-aloud is on for the child, or with `requiresAudio` | |
-| `vibrate` | `MDMBridge.haptic(style)`: `LIGHT`, `MEDIUM`, `SUCCESS` or `ERROR` | |
-| `keepAwake` | `MDMBridge.keepAwake(on)`: the screen stays on | |
-| `listen` | `MDMBridge.listen({locale})`: speech to text, on the device only | yes |
-| `brightness` | `MDMBridge.brightness(0..1)`, or `null` for the device's own | yes |
-| `flashlight` | `MDMBridge.flashlight(on)` | yes |
-| `camera` | `navigator.mediaDevices.getUserMedia({video})` | yes |
-| `microphone` | `navigator.mediaDevices.getUserMedia({audio})` | yes |
-| `location` | `navigator.geolocation` | yes |
-| `internet` | `fetch`, images and `WebSocket`, by `https` and `wss` to the `hosts` you list and no others. `*.example.org` covers its subdomains. A parent decides about each host | yes |
+| `seed` | string | A whole number from 0 to 2^64 − 1, in decimal. It doesn't fit a JavaScript number: pass the text to `MDMBridge.random` |
+| `grade` | string | One of the grades. In **Try** a parent can pick any of yours |
+| `settings` | object | Every key of your `settingsSchema` |
+| `locale` | string | The device's language tag, such as `fr-CA`. Compare the part before the dash with your languages, and use your first one when none fits |
+| `permissions` | array of strings | What the game may use right now. The same as `MDMBridge.permissions` |
+| `savedState` | object | What the game last saved for this child with `saveState`, or `{}` |
+| `accessibilityPrefs` | object | Three booleans from the child's profile. Follow them |
+| `safeAreaInsets` | object | Space in CSS pixels that the camera notch or system bars cover. Keep it free |
+| `replayMode` | boolean | `true` when a parent looks at a played round |
+| `replayState` | any | In a replay: the `result` your game passed to `submitAnswer`. Otherwise `null` |
 
-`MDMBridge.permissions` lists the ones that are allowed and that this device has. A refusal must never stop the game: check the list, or handle the rejected promise. Everything a game turned on is turned off when it closes, pauses or loses the screen.
+There may be more keys, for older games. Ignore them.
 
-## Runtime
+### 5.4 `window.MDMBridge`: what the game calls
 
-The host loads its script before yours. It defines `window.MDMBridge`.
+These need no permission and return nothing, except `random`:
 
-### Start
-
-Define `window.MDM.init(config)`. The host calls it once the page has loaded:
-
-| `config` | |
+| Function | Meaning |
 | --- | --- |
-| `seed` | A 64-bit number as text. The same seed must give the same puzzle |
-| `grade` | `JK`, `SK`, `G1` to `G8` |
-| `settings` | A parent's choices, with your defaults filled in |
-| `locale` | One of your `supportedLocales`, picked for the device |
-| `permissions` | As `MDMBridge.permissions` |
-| `savedState` | What the child last saved, or `{}` |
-| `accessibilityPrefs` | `reducedMotion`, `colorblindMode`, `highContrast`, from the child's profile |
-| `safeAreaInsets` | `top`, `bottom`, `left`, `right`, in CSS pixels |
-| `replayMode`, `replayState` | In a replay: `true`, and what `submitAnswer` sent |
+| `onReady()` | The round is on the screen. MUST be called |
+| `submitAnswer(passed, result)` | The round is over. MUST be called exactly once. `passed` is a boolean, `result` an object ([5.5](#55-the-result)) |
+| `random(seed)` | Returns a function that gives numbers from 0 up to, but not including, 1, like `Math.random`. The same seed gives the same numbers on every device |
+| `requestSkip()` | The child wants another puzzle. The host already shows a Skip button, so you rarely need this. It can use up one of the child's skips |
+| `saveState(state)` | Keeps `state`, an object of at most 64 KB as JSON, for this child on all their devices. It replaces the last one. For stars or levels, never for the running round |
+| `reportProgress(data)` | A step within a round, at most 4 KB. For diagnosis only |
+| `reportError(error)` | `{"code": string, "message": string, "fatal": boolean}`. `fatal: true` replaces the game by a page with Try again and Skip. Errors you don't catch are reported by themselves, as not fatal |
 
-Then draw the round and call `MDMBridge.onReady()`. The round's clock starts there.
+The functions that need a permission are in [section 6](#6-permissions).
 
-`window.MDM` may also have `pause()`, `resume()`, `setMuted(muted)` and `destroy()`. Stop timers and sound in the first and last.
+### 5.5 The `result`
 
-### Calls
+An object of at most 64 KB as JSON. Every key is optional, but a learning game SHOULD give the first three:
 
-| `MDMBridge.` | |
-| --- | --- |
-| `onReady()` | The round is on the screen |
-| `submitAnswer(passed, result)` | The round is over. Call it once. `result` may hold `prompt`, `answer` and `given`, which parents read in the reports, and `score`, `maxScore`, `stars` (0 to 5), `durationMs`, `telemetry` (at most 16 KB) and whatever your replay needs. At most 64 KB together |
-| `reportProgress(data)` | A step within a round |
-| `saveState(state)` | At most 64 KB, kept for this child on all their devices. The newest save wins |
-| `requestSkip()` | The child wants another puzzle. It uses one of their skips |
-| `reportError({code, message, fatal})` | `fatal: true` offers the child Try again and Skip it |
-| `random(seed)` | A function giving numbers from 0 up to 1. The same seed gives the same numbers on every host. Use it, never `Math.random()` or the clock, for anything that decides the puzzle |
-| `speak`, `stopSpeaking`, `haptic`, `listen`, `keepAwake`, `brightness`, `flashlight` | See [Permissions](#permissions). `speak` resolves when it has finished; `listen` resolves with `{text}`, empty when nothing was understood |
+| Key | Type | Used for |
+| --- | --- | --- |
+| `prompt` | string | The question, in words. Parents read it in the reports |
+| `answer` | string | The right answer. Parents read it, and **the host shows it to a child who missed the round** (up to 200 characters) |
+| `given` | string | What the child answered. Parents read it |
+| `score`, `maxScore` | number | Shown after an arcade game |
+| `stars` | whole number, 0 to 5 | Shown after an arcade game |
+| `durationMs` | whole number, 0 or more | How long the child took |
+| `telemetry` | object | Anything else worth keeping, at most 16 KB |
+| your own keys | any | Whatever a replay needs to show the child's answer: moves, positions, choices |
 
-`speak`, `listen`, `keepAwake`, `brightness`, `flashlight` and `stopSpeaking` return promises. A refused one has the `code` `NOT_ALLOWED`, `NOT_AVAILABLE` or `FAILED`.
+**The game never decides the reward.** `passed` is all the host takes from it. A learning round earns when `passed` is `true`, it lasted at least `minSecondsPerPuzzle`, the child didn't leave the screen, and the day's limit isn't reached. Don't show earned minutes or promise any.
 
-**The host decides about rewards.** `passed` is all it takes from the game. A learning game earns the usual time when the round lasted at least `minSecondsPerPuzzle`, the child stayed on the screen and the window's cap has room.
+Be fair and honest about `passed`: `true` only when the child solved the puzzle. Two or three tries within a round are fine. After a miss the host itself offers the same puzzle again.
 
-### Replays
+### 5.6 The seed
 
-In a replay the game gets the same seed, grade, settings and version. With `replay: "EXACT"` it must show exactly the puzzle the child saw. Show the child's answer from `replayState` if you can. Nothing a replay reports is stored.
+Everything that decides the puzzle MUST come from the seed: numbers, words, order, positions, and right and wrong choices.
 
-## Good manners
+```js
+var random = MDMBridge.random(config.seed);
+function whole(min, max) { return min + Math.floor(random() * (max - min + 1)); }  // both ends included
+function shuffle(list) {
+  var a = list.slice();
+  for (var i = a.length - 1; i > 0; i--) { var j = whole(0, i), t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+```
 
-- Fit one screen with no scrolling, from a small phone held upright to a large tablet. Only a long reading text may scroll.
-- Buttons at least 48 CSS pixels. Don't tell things apart by colour alone.
-- Follow `accessibilityPrefs`, and leave `safeAreaInsets` free.
-- Start sound at the child's first tap.
-- With no host (`window.__themisHost` undefined), start yourself with a sample `config`, so that opening `index.html` in a browser works.
+- MUST NOT use `Math.random()`, the date, the time, the screen size or `savedState` to make the puzzle.
+- Always draw from `random` in the same order. Make the whole puzzle in one go at the start, not while the child plays.
+- `Math.random()` is fine for decoration such as confetti.
+- `list.sort(function () { return random() - 0.5; })` isn't the same in every browser. Use the shuffle above.
 
-[Number Line Hop](../examples/custom-game/) is a complete small example.
+### 5.7 Replays
 
-## Older packages
+A replay is the same page, with the same seed, grade, settings and version, plus `replayMode: true` and `replayState`. The game SHOULD draw the same puzzle and mark what the child answered and what was right. It MUST still call `onReady()`. Nothing a replay submits is stored, so letting the parent play on is fine. `replayState` can be `null` or hold only what a skipped round left: check before you use it.
 
-1.x and 2.x packages need no change. They are read like this:
+## 6. Permissions
 
-- `curriculumStrands: ["ARCADE_REWARD"]` means `ARCADE`.
-- `seedMode` `FULL_DETERMINISTIC` and every 1.x package mean `EXACT`; `INITIAL_LAYOUT` means `START`; `NONE` means `NONE`.
-- `accessibility.requiresAudio` means `requiresAudio`. The 2.x default for `orientation` stays `LANDSCAPE`.
-- They get `speak`, unless `ttsPolicy` turned it off, and `vibrate`: the two they could always use. A `permissions` key in them is ignored.
-- `viewportPolicy`, `graphicsBackend`, `inputProfile`, `preloadAssets`, `contentSchema`, `prng`, `deterministicInputs` and `telemetryKeys` never changed anything and are ignored.
-- Messages (`MDM_READY`, `MDM_SUBMIT_ANSWER` and so on) posted instead of calls still work, as does listening for `MDM_INIT`. New games should use the calls.
+**Without any permission a game can use everything a browser offers for its own files:** inline and generated scripts, WebAssembly, web workers, canvas, SVG, WebGL, Web Audio, audio and video files from the package, touch, mouse and keyboard, gamepads, motion sensors, `fetch` of its own files, `localStorage` and IndexedDB. In the web viewer storage lasts only as long as the page, so use `saveState` for what matters.
+
+**Without a permission it can't** reach the internet, use the camera, microphone or location, make the device speak, listen or vibrate, or control the screen and flashlight.
+
+Each entry of `permissions` is a name, or an object with a `reason` that the parent reads (at most 200 characters). Ask only for what the game uses.
+
+| Name | What the game then uses | Works at once |
+| --- | --- | --- |
+| `speak` | `MDMBridge.speak(text, {rate})` reads up to 2000 characters aloud, offline. `rate` 1 is normal, 0.5 half as fast. The promise resolves when it has finished. `MDMBridge.stopSpeaking()` stops it | yes |
+| `vibrate` | `MDMBridge.haptic(style)`: `"LIGHT"`, `"MEDIUM"`, `"SUCCESS"` or `"ERROR"`. Returns nothing | yes |
+| `keepAwake` | `MDMBridge.keepAwake(true)` keeps the screen on; `false` ends it. Only for rounds with a long pause between touches | yes |
+| `listen` | `MDMBridge.listen({locale: "en-CA"})` listens once and resolves with `{text}`: what was said, or `""`. Android 12 or newer, not in the web viewer | after a parent agrees |
+| `brightness` | `MDMBridge.brightness(level)`: 0 to 1, or `null` for the device's own | after a parent agrees |
+| `flashlight` | `MDMBridge.flashlight(true)` or `false` | after a parent agrees |
+| `camera` | `navigator.mediaDevices.getUserMedia({video: true})` | after a parent agrees |
+| `microphone` | `navigator.mediaDevices.getUserMedia({audio: true})` | after a parent agrees |
+| `location` | `navigator.geolocation` | after a parent agrees |
+| `internet` | `fetch`, pictures, sound and `WebSocket`, by `https` and `wss` only, to the host names in `hosts` and no others. The entry MUST be an object with `hosts`: 1 to 20 names without scheme, port or path. `*.example.org` stands for the subdomains. The server must allow requests from other sites (CORS). Scripts can never be loaded from the internet | after a parent agrees, host by host |
+
+Rules:
+
+- A refusal MUST NOT stop the game. Parents can say no, and many devices have no flashlight or speech recognition. Look in `MDMBridge.permissions` and leave the feature out, for example by hiding the 🔊 button.
+- `speak`, `stopSpeaking`, `listen`, `keepAwake`, `brightness` and `flashlight` return promises. A refused one rejects with an `Error` whose `code` is `"NOT_ALLOWED"` (no permission), `"NOT_AVAILABLE"` (not on this device) or `"FAILED"`.
+- `speak` also depends on whether read-aloud is on for the child, unless the manifest says `requiresAudio: true`.
+- The host turns everything off again when the game pauses, submits or closes.
+- `window.speechSynthesis`, `SpeechRecognition` and `navigator.vibrate` don't work everywhere. Use the functions above.
+
+## 7. What the sandbox stops
+
+The game runs alone. These don't work, whatever the manifest says:
+
+- Loading anything from a CDN or other site: scripts, styles, fonts, pictures. **Put every library, font and sound into the package.** With the `internet` permission, only data, pictures, styles and sound from the listed hosts work.
+- `alert`, `confirm`, `prompt`, pop-up windows, links to other pages, sending forms, iframes. Build messages into the page; handle a form with buttons and `onclick`.
+- Service workers, WebRTC and WebTransport.
+- Reading other games, the child's files, or anything about the device or the child. A game is never told who is playing.
+- Leaving or reloading the page. Never use `location`.
+
+## 8. Design rules
+
+**Screen**
+
+- The game MUST fit the screen without scrolling or zooming, from a 320 × 480 phone to a large tablet, upright and sideways (or only the one in `orientation`). The web viewer is about 750 × 520.
+- Lay it out with flexbox or grid and `%`, `vmin` and `clamp()`. Lay out again on `resize`: the device may be turned during a round.
+- Buttons and anything to touch SHOULD be at least 48 × 48 CSS pixels.
+- The game has the whole area; don't ask for full screen, and don't draw Skip, Close or Back buttons.
+
+**Browser versions**
+
+- Supported devices go back to Android 8, and some never got browser updates. JavaScript SHOULD be ES2018 or older: no `?.`, `??`, `??=`, `.at()`, `.flat()`, `replaceAll`, `Object.fromEntries`, private `#fields` or `BigInt`. In CSS avoid `gap` in flexbox (use margins), `inset`, `aspect-ratio`, `:has()` and `dvh`. If you use a build tool, target `chrome66`.
+
+**Children**
+
+- Follow `accessibilityPrefs`. `reducedMotion`: no moving, flashing or shaking. `highContrast`: strong contrast and outlines. `colorblindMode`: don't tell things apart by colour alone, which is best always.
+- Say what to do in one short sentence. For `JK` to `G1`, offer to read it aloud with `speak`.
+- Be kind about mistakes: say what was wrong and show the right answer. No lives, no shaming, no time pressure in a learning game.
+- No advertising, no purchases, no collecting of data, nothing frightening or unsuitable for the grades.
+- Start sound only after the child's first touch, and give it a setting or `showMute`.
+
+**Robustness**
+
+- Never leave a blank screen. If something the round needs fails, call `reportError({code: "LOAD", message: "…", fatal: true})`.
+- Call `submitAnswer` once: disable the buttons, or keep a flag.
+- When there is no host, because someone opened `index.html` in a browser, the game SHOULD start itself with a sample `config`. The example shows how.
+
+## 9. Complete example
+
+Two files. Packed together they install and run as they are. Copy the structure for your own game.
+
+`manifest.json`
+
+```json
+{
+  "specVersion": "3.0",
+  "id": "missing-part",
+  "name": "Missing Part",
+  "version": "1.0.0",
+  "description": "Find the number that completes the sum.",
+  "kind": "LEARNING",
+  "supportedGrades": ["G1", "G2", "G3"],
+  "curriculumStrands": ["MATH_NUMBER"],
+  "supportedLocales": ["en", "fr"],
+  "orientation": "ANY",
+  "minSecondsPerPuzzle": 3,
+  "replay": "EXACT",
+  "permissions": [
+    { "name": "speak", "reason": "Reads the question aloud" },
+    "vibrate"
+  ],
+  "settingsSchema": [
+    {
+      "key": "choices",
+      "type": "INT_RANGE",
+      "label": "Answers to choose from",
+      "description": "More answers make guessing harder.",
+      "defaultValue": 4,
+      "min": 2,
+      "max": 6,
+      "step": 1
+    }
+  ]
+}
+```
+
+`index.html`
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Missing Part</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { box-sizing: border-box; background: #14213d; color: #fff; font-family: system-ui, sans-serif; text-align: center;
+         touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+  main { height: 100%; display: flex; flex-direction: column; justify-content: space-evenly; align-items: center; }
+  #task { font-size: clamp(24px, 9vmin, 72px); font-weight: 700; }
+  #answers { display: flex; flex-wrap: wrap; justify-content: center; max-width: 95%; }
+  button { min-width: 64px; min-height: 64px; margin: 8px; padding: 0 20px; border: 4px solid transparent; border-radius: 16px;
+           background: #fca311; color: #14213d; font-size: clamp(20px, 6vmin, 40px); font-weight: 700; }
+  button.right { border-color: #fff; background: #7bd389; }
+  button.wrong { border-style: dashed; border-color: #fff; background: #ff9b9b; }
+  #note { min-height: 1.5em; font-size: clamp(16px, 4vmin, 28px); }
+  .contrast { background: #000; }
+  .contrast button { background: #ff0; color: #000; }
+</style>
+</head>
+<body>
+<main>
+  <div id="task"></div>
+  <div id="answers"></div>
+  <div id="note" role="status"></div>
+  <button id="say" aria-label="Read aloud" hidden>🔊</button>
+</main>
+<script>
+(function () {
+  'use strict';
+  var TEXT = {
+    en: { say: 'Which number is missing?', right: 'Yes!', wrong: 'Not quite. Look:' },
+    fr: { say: 'Quel nombre manque ?', right: 'Oui !', wrong: 'Pas tout à fait. Regarde :' }
+  };
+  // The biggest sum for each grade.
+  var LIMIT = { G1: 10, G2: 20, G3: 100 };
+
+  // Without a host the page was opened in a plain browser: a stand-in for trying it out.
+  var hosted = !!window.MDMBridge;
+  var host = window.MDMBridge || {
+    permissions: [],
+    onReady: function () {},
+    submitAnswer: function (passed, result) { console.log('submitAnswer', passed, result); },
+    random: function () { return Math.random; }
+  };
+  function el(id) { return document.getElementById(id); }
+
+  // The whole puzzle, from nothing but the seed, the grade and the settings.
+  function makePuzzle(config) {
+    var random = host.random(config.seed);
+    function whole(min, max) { return min + Math.floor(random() * (max - min + 1)); }
+    var limit = LIMIT[config.grade] || 10;
+    var sum = whole(5, limit);
+    var first = whole(1, sum - 1);
+    var missing = sum - first;
+    var choices = [missing];
+    while (choices.length < config.settings.choices) {
+      var other = whole(0, limit);
+      if (choices.indexOf(other) < 0) choices.push(other);
+    }
+    for (var i = choices.length - 1; i > 0; i--) {
+      var j = whole(0, i), t = choices[i];
+      choices[i] = choices[j];
+      choices[j] = t;
+    }
+    return { sum: sum, first: first, missing: missing, choices: choices };
+  }
+
+  function init(config) {
+    var puzzle = makePuzzle(config);
+    var text = TEXT[String(config.locale).split('-')[0]] || TEXT.en;
+    var prefs = config.accessibilityPrefs || {};
+    var inset = config.safeAreaInsets || {};
+    var started = Date.now();
+    var over = false;
+
+    document.body.style.padding = ['top', 'right', 'bottom', 'left'].map(function (side) { return (inset[side] || 0) + 'px'; }).join(' ');
+    document.body.classList.toggle('contrast', !!prefs.highContrast);
+
+    function sentence(n) { return puzzle.first + ' + ' + n + ' = ' + puzzle.sum; }
+    el('task').textContent = sentence('?');
+    el('note').textContent = text.say;
+
+    // Marks the right answer, and the child's own when it was another one.
+    function show(given) {
+      Array.prototype.forEach.call(el('answers').children, function (b) {
+        if (b.textContent === String(puzzle.missing)) b.classList.add('right');
+        else if (b.textContent === String(given)) b.classList.add('wrong');
+      });
+      el('task').textContent = sentence(puzzle.missing);
+    }
+
+    function answer(given) {
+      if (over) return;
+      over = true;
+      var passed = given === puzzle.missing;
+      show(given);
+      el('note').textContent = passed ? text.right : text.wrong + ' ' + sentence(puzzle.missing);
+      if (host.permissions.indexOf('vibrate') >= 0) host.haptic(passed ? 'SUCCESS' : 'ERROR');
+      // The host takes the game away once it has the answer, so let the child see theirs first.
+      setTimeout(function () {
+        host.submitAnswer(passed, {
+          prompt: sentence('?'),
+          answer: String(puzzle.missing),
+          given: String(given),
+          durationMs: Date.now() - started
+        });
+      }, passed ? 800 : 1800);
+    }
+
+    puzzle.choices.forEach(function (n) {
+      var b = document.createElement('button');
+      b.textContent = n;
+      b.onclick = function () { answer(n); };
+      el('answers').appendChild(b);
+    });
+
+    if (host.permissions.indexOf('speak') >= 0) {
+      el('say').hidden = false;
+      el('say').onclick = function () {
+        host.speak(text.say + ' ' + puzzle.first + ' + … = ' + puzzle.sum).catch(function () { el('say').hidden = true; });
+      };
+    }
+
+    // A parent looks at a played round: show what the child chose.
+    if (config.replayMode && config.replayState && config.replayState.given !== undefined) {
+      over = true;
+      show(config.replayState.given);
+      el('note').textContent = '👉 ' + config.replayState.given;
+    }
+    host.onReady();
+  }
+
+  // This game has no timers or sound to stop, so pause, resume, setMuted and destroy are left out.
+  window.MDM = { init: init };
+
+  if (!hosted) init({ seed: '1', grade: 'G2', locale: navigator.language, settings: { choices: 4 }, replayMode: false, replayState: null });
+})();
+</script>
+</body>
+</html>
+```
+
+## 10. Checklist
+
+**The upload is refused when**
+
+- [ ] the archive isn't one of the kinds in section 3, is too big, or holds links or unsafe paths;
+- [ ] `manifest.json` or `index.html` is missing, or sits deeper than one folder;
+- [ ] `manifest.json` isn't strict JSON;
+- [ ] `specVersion`, `id`, `name`, `version` or `supportedGrades` is missing or malformed;
+- [ ] a `settingsSchema` field breaks its rules, such as a default outside `min` and `max`;
+- [ ] the same `id` and `version` were uploaded before with other content.
+
+**The game is broken when**
+
+- [ ] `window.MDM.init` isn't defined, or `MDMBridge.onReady()` is never called;
+- [ ] `submitAnswer` is never called on some way to end the round, or is called twice;
+- [ ] it plays several rounds in one page load, or waits for the host to call `init` again;
+- [ ] the puzzle uses `Math.random()` or the time, so a replay shows another one;
+- [ ] it loads a library, font or picture from the internet;
+- [ ] a file name differs in upper and lower case from how it is referred to;
+- [ ] it stops when a permission is refused;
+- [ ] an `ENUM_SELECT` value is compared with a number instead of a string.
+
+**Before you deliver**
+
+- [ ] Every grade in `supportedGrades` gives a puzzle that fits its age, for any seed. No endless loops, no puzzle without or with two right answers.
+- [ ] `prompt`, `answer` and `given` are filled in, in words a parent understands.
+- [ ] With `replayMode` the child's answer is visible.
+- [ ] It fits a small phone upright and a tablet sideways without scrolling.
+- [ ] The code is ES2018 and there is no `?.` or `??` in it.
+- [ ] `version` is higher than in the last delivery.
+
+**Testing.** **Try** in the web app plays the game with any grade and seed. The same seed must give the same puzzle twice. The permissions window lists notes about anything odd in the package.

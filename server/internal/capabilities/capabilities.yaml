@@ -707,6 +707,27 @@ features:
       support: partial
       notes: sysadminctl run by the daemon
 
+  - id: device.user_apps
+    category: device
+    name: An app list for each user of the device
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.setPackagesSuspended in each user
+          notes: The app runs in every user it created. Core system apps always work
+        - tier: accessibility
+          minSdk: 26
+          api: AccessibilityService window changes
+    ios:
+      support: none
+    windows:
+      support: partial
+      notes: AppLocker rules for each account; before Windows 10 version 2004 not in the Home edition, where the agent closes other apps
+    macos:
+      support: partial
+      notes: The daemon closes other apps in the account's session
+
   - id: device.block_safe_boot
     category: device
     name: Block safe mode

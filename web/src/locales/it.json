@@ -336,7 +336,8 @@
     "chooseEarning": "Scegli quali domande e valori applicare",
     "lockedBy": "In modifica da",
     "freeSkips": "Salti gratuiti",
-    "freeSkipsHint": "Saltare questo gioco non consuma salti e funziona anche se non ne restano. Utile quando una parola è difficile da capire."
+    "freeSkipsHint": "Saltare questo gioco non consuma salti e funziona anche se non ne restano. Utile quando una parola è difficile da capire.",
+    "whoUsesHint": "Bambini che possono usare il dispositivo. Dalla pagina iniziale dell’app si può passare a un altro, anche se il dispositivo ha un bambino predefinito."
   },
   "links": {
     "createNew": "Crea nuovo...",
@@ -833,7 +834,22 @@
       "level_E": "Solo errori",
       "newest": "Vai alla riga più recente",
       "hint": "Gli orari sono in UTC. Il registro può contenere nomi di siti e app, ma non PIN né password. Il dispositivo smette di inviare quando lascia questa scheda."
-    }
+    },
+    "users": "Utenti di questo dispositivo",
+    "usersHint": "Gli account utente del sistema. Un account collegato a un bambino parte con quel bambino; gli altri chiedono chi lo sta usando. Si può cambiare bambino in qualsiasi momento; al successivo blocco dello schermo torna quello predefinito.",
+    "mainUser": "Utente principale",
+    "userNo": "Utente {{n}}",
+    "userNotManaged": "Non controllato",
+    "userNotManagedHint": "L’app non è in esecuzione in questo account, quindi lì non si applica alcuna regola. Lo rimuova e aggiunga invece un utente qui.",
+    "userNotStarted": "Non ancora aperto",
+    "onlyApps": "Consenti solo le app di",
+    "onlyAppsNone": "Nessun elenco: decidono le regole",
+    "onlyAppsHint": "Le app che non sono nell’elenco sono bloccate in quell’account, qualunque bambino lo usi. Telefono, chiamate di emergenza, schermata Home e altre parti del sistema funzionano sempre. Per le app nell’elenco valgono comunque le normali regole e i limiti di tempo.",
+    "newUser": "Nuovo utente",
+    "addUser": "Aggiungi utente",
+    "removeUser": "Rimuovi utente",
+    "removeUserBody": "{{name}} e tutto il suo contenuto (app, immagini, partite salvate) verranno cancellati dal dispositivo. L’operazione non si può annullare.",
+    "isAccount": "Questo è un account utente di un altro dispositivo. Ne ha le regole e i bambini; scelga il bambino e le app in quel dispositivo, alla voce Regole."
   },
   "kid": {
     "picture": "Carica una foto",
@@ -877,7 +893,8 @@
     "setSignIn": "Imposta accesso"
   },
   "cg": {
-    "hint": "I tuoi giochi offline, come .tar (o un .zip con il .tar). I dispositivi scaricano la versione più recente di ognuno. Le partite giocate sono in Rapporti, Apprendimento.",
+    "hint": "I tuoi giochi: un file .zip, .tar, .tar.gz, .tar.zst, .tar.xz o .tar.bz2 con i file del gioco. La specifica spiega a te, o a un assistente IA come Claude, Gemini o Grok, come crearne uno. I dispositivi scaricano la versione più recente di ognuno. Le partite giocate sono in Rapporti, Apprendimento.",
+    "spec": "Specifica per creare giochi",
     "upload": "Carica un gioco",
     "delete": "Eliminare questa versione?",
     "sessions": "Partite giocate",

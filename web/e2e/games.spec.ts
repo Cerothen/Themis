@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from './app';
@@ -32,6 +32,40 @@ test.describe('sandbox', () => {
     await expect(page.getByText(/^(Solved|Passed|Failed:.*)/).first()).toBeVisible({ timeout: 25_000 });
     await expect(page.getByText(/^Failed:/)).toHaveCount(0);
   });
+});
+
+/** The complete example of the specification, which people and AI assistants start from. */
+function specExample() {
+  const spec = readFileSync('../docs/spec/game-packages.md', 'utf8').split('## 9. Complete example')[1]!;
+  const dir = join(mkdtempSync(join(tmpdir(), 'spec-')), 'missing-part');
+  mkdirSync(dir);
+  writeFileSync(join(dir, 'manifest.json'), /```json\n([\s\S]*?)\n```/.exec(spec)![1]!);
+  writeFileSync(join(dir, 'index.html'), /```html\n([\s\S]*?)\n```/.exec(spec)![1]!);
+  return dir;
+}
+
+test('the example of the specification installs from a compressed file and plays', async ({ app, page }) => {
+  await page.goto('/learning/customGames');
+  const saving = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Specification for making games' }).click();
+  const saved = await saving;
+  expect(saved.suggestedFilename()).toBe('game-packages-3.0.md');
+  expect(readFileSync(await saved.path(), 'utf8')).toBe(readFileSync('../docs/spec/game-packages.md', 'utf8'));
+
+  const dir = specExample();
+  execFileSync('tar', ['-czf', `${dir}.tar.gz`, '-C', join(dir, '..'), 'missing-part']);
+  await page.locator('input[type=file]').setInputFiles(`${dir}.tar.gz`);
+  await expect(app.dialog().getByText('What Missing Part may do')).toBeVisible();
+  await expect(app.dialog().getByText('Notes about this package')).toHaveCount(0);
+  await app.dialog().getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('row', { name: /Missing Part/ }).getByRole('button').last().click();
+  await page.getByRole('menuitem', { name: 'Try' }).click();
+  await expect(app.dialog().getByText('Ready')).toBeVisible();
+  const game = app.dialog().frameLocator('iframe');
+  const [, first, sum] = /(\d+) \+ \? = (\d+)/.exec((await game.locator('#task').textContent())!)!;
+  await expect(game.locator('#answers button')).toHaveCount(4);
+  await game.locator('#answers').getByRole('button', { name: String(Number(sum) - Number(first)), exact: true }).click();
+  await expect(app.dialog().getByText('Passed')).toBeVisible();
 });
 
 test('every game can be tried', async ({ app, page }) => {

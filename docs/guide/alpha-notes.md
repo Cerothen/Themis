@@ -21,6 +21,7 @@ An emulated plain Android passes setup with the guide's commands, blocking, time
 
 ## Known limits
 
+- Android lets Themis take full control only before other users exist on a tablet. Set it up first, then add users from the device window.
 - Light control only reports.
 - Screenshots and live view need Android 11 or later with accessibility on. Android 8 to 10 ask on the device once.
 - Blocking calls needs Android 10 or later and one tap per role on the device.

@@ -17,7 +17,7 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 | Sign-in | `/auth/config`, `/auth/first-run`, `/auth/login`, `/auth/logout`, `/auth/oidc/*`, `/me`, `/me/password`, `/me/sessions`, `/me/tokens` |
 | Entities | `/children`, `/devices` (no create), `/policies`, `/software-groups`, `/hardware-groups`, `/wifi-groups`, `/domain-groups` (`/{id}/refresh`), `/phone-groups`, `/schedules`, `/holidays`, `/places`, `/games`, `/game-groups`, `/earnings`, `/chores`, `/users` (`/builtin`, `/{id}/password`), `/groups` |
 | Child | `/children/{id}/policies`, `/credential`, `/avatar`, `/time` (read; give or take `seconds` for `now` or the `bank`), `/temp-windows`, `/export`, `/data` (delete what was collected) |
-| Device | `/devices/{id}/policies`, `/assignment`, `/status` (everything it reports), `/apps`, `/pin`, `/pin/rotate`, `/commands`, `/screenshots`, `/live`, `/live/input`, `/logs` (debug builds), `/locations`, `/transfers`, `/uploads`, `/wireguard`; `DELETE ?pin=` is force delete |
+| Device | `/devices/{id}/policies`, `/assignment` (default children, and the child and app list of each account), `/status` (everything it reports), `/apps`, `/pin`, `/pin/rotate`, `/commands`, `/screenshots`, `/live`, `/live/input`, `/logs` (debug builds), `/locations`, `/transfers`, `/uploads`, `/wireguard`; `DELETE ?pin=` is force delete |
 | Adding devices | `/enrollments` (ticket), `/enrollments/app` (app with a ticket built in), `/reconnect-requests`, `/agents` (packages), `/signing-key` (the key every app is signed with) |
 | Requests | `/requests`, `/requests/time/{id}`, `/requests/apps/{id}`, `/requests/chores/{id}` |
 | What applies | `/settings/registry`, `/templates`, `/policies/{id}/export`, `/policies/import` (a file or a template; missing building blocks are created, same names reused), `/preview`, `/capabilities`, `/live` (who is using what right now) |
@@ -39,6 +39,7 @@ Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets
 | `devices.screen` | `screenshot`, `start_live_share {control}`, `stop_live_share` |
 | `devices.logs` | `start_logs` (debug builds only) |
 | `devices.files`, `devices.files.write` | `file_list {path}`; `file_delete`, `file_mkdir` |
+| `devices.enroll`, `devices.remove` | `create_user {name}`; `remove_user {key}` |
 | `devices.remove`, `devices.erase` | `offboard`; `wipe` |
 
 The server queues these itself: `rotate_pin`, `answer_time_request`, `adjust_time`, `allow_install`, `file_get`, `file_put`.
@@ -63,6 +64,7 @@ Every request carries `X-Request-Nonce`. Every answer carries `X-Themis-Time`, `
 | `POST /checkin` | Status, tier, capabilities; answers with the revision, waiting commands, versions, wake-up setup |
 | `GET /bundle`, `GET /lists/{hash}` | Rules; domain lists |
 | `GET /commands`, `POST /commands/{id}/result` | Commands. The WebSocket only hints that some are waiting |
+| `POST /users/ticket` | An enrolment ticket for the app in another account of this device |
 | `POST /ledger`, `GET /shared` | Time entries up, the child's totals over all devices down |
 | `POST /events` | Batches of `usage`, `dns`, `web`, `call`, `time_request`, `chore_done`, `app_request`, `location` (`history` adds it to the trail), `place`, `overuse` and `server_untrusted`. Repeats are ignored |
 | `PUT /now` | Who uses it, time left, app in front |

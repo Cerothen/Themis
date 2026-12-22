@@ -19,6 +19,8 @@ enum class BlockReason {
     ALWAYS_BLOCKED,
     /** The daily limit of the app's group is used up. */
     APP_LIMIT,
+    /** Not in the list of apps allowed in this user account. */
+    NOT_IN_ACCOUNT,
 }
 
 sealed interface Verdict {
@@ -97,6 +99,8 @@ class Policy(
     private val windowApps: Set<String> =
         slot?.segment?.takeIf { it.mode == Mode.NO_ACCESS }?.let { rules.windowGroups[it.softwareGroup] }?.toSet() ?: emptySet()
 
+    private val accountApps: Set<String>? = bundle.device.onlyApps?.packages?.toSet()
+
     private val ruleOf: Map<String, Rule> = HashMap<String, Rule>().apply {
         for (r in rules.software) for (p in r.entries) if (p !in this) put(p, r)
     }
@@ -111,6 +115,7 @@ class Policy(
     fun verdict(pkg: String): Verdict {
         if (paused || pkg in essential || pkg in extraAllowed) return Verdict.Allow(counted = false)
         if (signInOnly) return Verdict.Block(BlockReason.NO_CHILD)
+        if (accountApps != null && pkg !in accountApps) return Verdict.Block(BlockReason.NOT_IN_ACCOUNT)
         val rule = ruleOf[pkg]
         when (rule?.action) {
             Rule.DENY -> return Verdict.Block(BlockReason.ALWAYS_BLOCKED, rule.source)

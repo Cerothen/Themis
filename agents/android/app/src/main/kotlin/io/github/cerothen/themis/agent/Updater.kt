@@ -36,6 +36,7 @@ object Updater {
      */
     suspend fun check(ctx: Context, force: Boolean): Outcome {
         val app = AgentApp.from(ctx)
+        if (app.store.accountOf != null) return Outcome.UpToDate("The app in the device's main user updates it for everybody")
         val latest = app.client.latestApp() ?: return Outcome.UpToDate("The server has no app release")
         val own = PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
         when {

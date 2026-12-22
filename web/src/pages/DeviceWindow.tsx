@@ -19,7 +19,7 @@ const sendCommand = (id: string, kind: string, payload?: unknown) => unwrap(api.
 const ended = (s?: string) => s === 'done' || s === 'failed' || s === 'cancelled';
 
 /** Sends commands and says whether each one went out now or waits for the device. */
-function useSend(id: string) {
+export function useSend(id: string) {
   const { t } = useTranslation();
   return useMutation({
     mutationFn: (v: { kind: string; payload?: unknown }) => sendCommand(id, v.kind, v.payload),

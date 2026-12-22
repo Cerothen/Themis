@@ -45,6 +45,8 @@ Make a place under **Policy groups › Places** and link it in a policy to hear 
 
 Open a device for its status, commands (lock, unlock, ring, find, message, pause), screenshots and live view, apps, files and network. The child always sees a notice when you look at the screen or files.
 
+**Users of a tablet.** Add another Android user from the device window. In the device's editor you can link a child to each user, and an app list: then only those apps open there, besides the system's own. Another child can always sign in for a while; the default comes back when the screen locks.
+
 ## Notifications
 
 **Settings › Notifications** has global targets and **Personal settings** your own: a browser, email, Discord, Telegram, Matrix, a webhook and more. Pick the events and quiet hours for each; messages come in the language you choose. To get them in the browser you are using, press **Notify this browser**; it is then listed with the others. Emergency calls ignore quiet hours.

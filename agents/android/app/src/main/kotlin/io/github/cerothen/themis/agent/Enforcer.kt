@@ -51,10 +51,12 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     @Volatile var inCall = false
 
     val isDeviceOwner: Boolean get() = dpm.isDeviceOwnerApp(ctx.packageName)
+    /** Full control of this user account: as Device Owner, or as the owner of an account the Device Owner made. */
+    val ownsUser: Boolean get() = isDeviceOwner || dpm.isProfileOwnerApp(ctx.packageName)
     val isAdminActive: Boolean get() = dpm.isAdminActive(admin)
 
     /** Whether this tablet can actually block apps (Device Owner, or the accessibility service on). */
-    val canBlock: Boolean get() = isDeviceOwner || hasAccessibility
+    val canBlock: Boolean get() = ownsUser || hasAccessibility
 
     val hasUsageAccess: Boolean get() {
         val ops = ctx.getSystemService(AppOpsManager::class.java)
@@ -70,7 +72,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     }
 
     val tier: Tier get() = when {
-        isDeviceOwner -> Tier.DEVICE_OWNER
+        ownsUser -> Tier.DEVICE_OWNER
         isAdminActive && hasAccessibility -> Tier.DEVICE_ADMIN
         hasAccessibility -> Tier.ACCESSIBILITY
         hasUsageAccess -> Tier.USAGE_ACCESS
@@ -80,6 +82,11 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     fun capabilities(): List<Capability> {
         val t = tier
         fun cap(id: String, ok: Boolean, why: String) = Capability(id, ok, if (ok) null else why)
+        fun owned(id: String, minSdk: Int) = when {
+            !ownsUser -> Capability(id, false, "needs Device Owner")
+            !isDeviceOwner && id !in ACCOUNT_CAN -> Capability(id, false, "set for the whole device by its main user")
+            else -> cap(id, Build.VERSION.SDK_INT >= minSdk, "needs a newer Android version")
+        }
         return listOf(
             cap("usage.per_app_time", hasUsageAccess || hasAccessibility, "needs Usage access or Accessibility"),
             cap("usage.web_history_browser", hasAccessibility, "needs Accessibility"),
@@ -87,12 +94,12 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("calls.log", ctx.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) == android.content.pm.PackageManager.PERMISSION_GRANTED, "needs the call log permission (granted automatically with full control)"),
             cap("calls.incoming_rules", Build.VERSION.SDK_INT >= 29 && CallControl.holds(ctx, android.app.role.RoleManager.ROLE_CALL_SCREENING), "needs Android 10 and the call screening role (one tap in admin mode)"),
             cap("calls.outgoing_rules", Build.VERSION.SDK_INT >= 29 && CallControl.holds(ctx, android.app.role.RoleManager.ROLE_CALL_REDIRECTION), "needs Android 10 and the call redirection role (one tap in admin mode)"),
-            cap("connectivity.dns_filter", isDeviceOwner || !NetworkControl.needsConsent(ctx), "needs the VPN permission (allowed on the device)"),
-            cap("connectivity.wireguard", isDeviceOwner || !NetworkControl.needsConsent(ctx), "needs the VPN permission (allowed on the device)"),
+            cap("connectivity.dns_filter", ownsUser || !NetworkControl.needsConsent(ctx), "needs the VPN permission (allowed on the device)"),
+            cap("connectivity.wireguard", ownsUser || !NetworkControl.needsConsent(ctx), "needs the VPN permission (allowed on the device)"),
             cap("blocking.app_block", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.time_limits", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
-            cap("blocking.lock_now", isAdminActive || isDeviceOwner, "needs Device admin"),
-            cap("blocking.status_bar", isDeviceOwner, "needs Device Owner"),
+            cap("blocking.lock_now", isAdminActive || ownsUser, "needs Device admin"),
+            cap("blocking.status_bar", ownsUser, "needs Device Owner"),
             cap("apps.self_update", isDeviceOwner, "needs Device Owner for silent updates"),
             cap("device.location", hasLocation(), "needs the Location permission (granted by Device Owner or allowed in Admin info)"),
             cap("location.history", hasLocation(), "needs the Location permission"),
@@ -100,13 +107,16 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("files.browse", DeviceFiles.allowed(ctx), "needs access to all files (part of the USB setup, or one tap in Admin info)"),
             cap("files.transfer", DeviceFiles.allowed(ctx), "needs access to all files"),
             cap("files.delete", DeviceFiles.allowed(ctx), "needs access to all files"),
-            cap("connectivity.safe_search", isDeviceOwner || !NetworkControl.needsConsent(ctx), "needs the VPN permission"),
+            cap("connectivity.safe_search", ownsUser || !NetworkControl.needsConsent(ctx), "needs the VPN permission"),
         ) + OWNER_ONLY.map { (id, minSdk) ->
-            cap(id, isDeviceOwner && Build.VERSION.SDK_INT >= minSdk, if (isDeviceOwner) "needs a newer Android version" else "needs Device Owner")
-        } + HARDWARE.map { (id, feature) ->
+            owned(id, minSdk)
+        } + listOf(
+            cap("device.manage_users", isDeviceOwner && DeviceUsers.supported, if (isDeviceOwner) "this device only has one user" else "needs Device Owner in the device's main user"),
+            cap("device.user_apps", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
+        ) + HARDWARE.map { (id, feature) ->
             when {
                 !pm.hasSystemFeature(feature.first) -> Capability(id, false, "this device doesn't have it")
-                else -> cap(id, isDeviceOwner && Build.VERSION.SDK_INT >= feature.second, if (isDeviceOwner) "needs a newer Android version" else "needs Device Owner")
+                else -> owned(id, feature.second)
             }
         }
     }
@@ -152,6 +162,9 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .mapTo(mutableSetOf()) { it.activityInfo.packageName }
 
+    /** Whether somebody else can take over the device until the next lock. */
+    val canSwitchChild: Boolean get() = asksForChild || (store.rules?.children?.size ?: 0) > 1
+
     /** Whether children choose who they are at each unlock. */
     val asksForChild: Boolean get() = store.rules?.let { it.asks && it.children.isNotEmpty() } == true
 
@@ -171,11 +184,10 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         }.sortedBy { it.`package` }
     }
 
-    /** Who uses the device: whoever signed in, or on a device that doesn't ask, its own child. */
+    /** Who uses the device: whoever signed in since the last lock, or on a device that doesn't ask, its own child. */
     fun childId(): String? {
         val r = store.rules ?: return null
-        if (asksForChild) return store.sessionChildId?.takeIf { r.child(it) != null }
-        return (r.child(r.device.defaultChildId) ?: r.children.singleOrNull())?.id
+        return r.current(store.sessionChildId)?.id
     }
 
     /** The rules in force: the current child's, or the device's own with nobody signed in. */
@@ -217,7 +229,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         val locked = lockout == Lockout.State.LOCKED
         val blocked = foreground != null &&
             (if (locked) foreground !in essentialPackages() else foreground in manual || policy?.verdict(foreground) is Verdict.Block)
-        if (isDeviceOwner) {
+        if (ownsUser) {
             val launchable = launchablePackages()
             val want = if (locked) launchable - essentialPackages() else (policy?.suspendSet(launchable) ?: emptySet()) + manual
             val now = SystemClock.elapsedRealtime()
@@ -236,7 +248,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             lastSuspended = want
             val lockBar = !locked && policy?.lockStatusBar == true
             if (lockBar != lastStatusBarLocked) {
-                DebugLog.i(TAG, "status bar ${if (lockBar) "locked" else "open"}, accepted: ${dpm.setStatusBarDisabled(admin, lockBar)}")
+                DebugLog.i(TAG, "status bar ${if (lockBar) "locked" else "open"}, accepted: ${statusBar(lockBar)}")
                 lastStatusBarLocked = lockBar
             }
             if (full) dpm.setShortSupportMessage(admin, ctx.getString(R.string.support_message, ctx.getString(R.string.app_name)))
@@ -256,14 +268,17 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         return blocked
     }
 
+    /** Another account may only do this from Android 9 on. */
+    private fun statusBar(locked: Boolean) = (isDeviceOwner || Build.VERSION.SDK_INT >= 28) && runCatching { dpm.setStatusBarDisabled(admin, locked) }.getOrDefault(false)
+
     private var lifted = false
 
     /** Lifts every restriction this agent placed. Stays Device Owner. */
     fun liftAll() {
-        if (!isDeviceOwner || lifted) return
+        if (!ownsUser || lifted) return
         DebugLog.i(TAG, "lifting every restriction")
         dpm.setPackagesSuspended(admin, launchablePackages().toTypedArray(), false)
-        dpm.setStatusBarDisabled(admin, false)
+        statusBar(false)
         device.lift()
         dpm.setShortSupportMessage(admin, null)
         lastSuspended = null
@@ -271,7 +286,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         lifted = true
     }
 
-    fun lockNow() { if (isAdminActive || isDeviceOwner) dpm.lockNow() }
+    fun lockNow() { if (isAdminActive || ownsUser) dpm.lockNow() }
 
     /** Removes Device Owner and device admin. Only reachable from Admin info and offboarding. */
     @Suppress("DEPRECATION")
@@ -279,6 +294,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         lifted = false
         liftAll()
         if (isDeviceOwner) dpm.clearDeviceOwnerApp(ctx.packageName)
+        else if (ownsUser) dpm.clearProfileOwner(admin)
         if (isAdminActive) dpm.removeActiveAdmin(admin)
     }
 
@@ -412,6 +428,10 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             "hardware.microphone" to 26, "hardware.mobile_data" to 26, "hardware.external_storage" to 26, "hardware.tethering" to 26,
             "hardware.usb_file_transfer" to 26, "hardware.screen_capture" to 26, "integrity.release_on_expiry" to 26,
         )
+
+        /** Those that the owner of a single user account can set for that account. */
+        private val ACCOUNT_CAN = setOf("device.block_accounts", "device.block_unknown_sources", "device.block_usb_debugging", "apps.install_requests",
+            "hardware.camera", "hardware.screen_capture", "integrity.release_on_expiry")
 
         /** Features that also need the hardware itself. */
         private val HARDWARE = mapOf(

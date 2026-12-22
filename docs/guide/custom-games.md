@@ -1,57 +1,30 @@
-# Writing a game
+# Making a game
 
-A game is a web page in a package. It runs offline on the child's device and in the web app. [Game packages 3.0](../spec/game-packages.md) is the full contract; this page gets you started. Packages for 1.x and 2.0 still work.
+A game is a web page in an archive. It runs offline on the child's device and in the web app.
 
-## The smallest game
+## With an AI assistant
 
-`manifest.json`:
+1. In the web app, open **Learning › Custom games** and press **Specification for making games**. That saves one file, `game-packages-3.0.md` ([the same as here](../spec/game-packages.md)).
+2. Give the file to Claude, Gemini, Grok or another assistant and say what you want, for example: *"Follow the attached specification and make a game for grade 2 about telling time on an analog clock. Give me the .zip."*
+3. Upload what you get under **Learning › Custom games**, decide what the game may do, and press **Try**. If something is wrong, tell the assistant what you saw and ask for a higher version.
 
-```json
-{ "specVersion": "3.0", "id": "my-game", "name": "My game", "version": "1.0.0", "kind": "LEARNING", "supportedGrades": ["G1", "G2"] }
-```
+An assistant that can't make files gives you the text of `manifest.json` and `index.html`. Save both in one folder and compress them.
 
-`index.html`:
+## By hand
 
-```html
-<!doctype html>
-<meta name="viewport" content="width=device-width">
-<p id="task"></p>
-<button id="yes">Yes</button> <button id="no">No</button>
-<script>
-  window.MDM = {
-    init(config) {
-      const n = Number(BigInt(config.seed) % 100n);
-      document.getElementById('task').textContent = `Is ${n} even?`;
-      const answer = (yes) => MDMBridge.submitAnswer(yes === (n % 2 === 0),
-        { prompt: `Is ${n} even?`, answer: n % 2 ? 'No' : 'Yes', given: yes ? 'Yes' : 'No' });
-      document.getElementById('yes').onclick = () => answer(true);
-      document.getElementById('no').onclick = () => answer(false);
-      MDMBridge.onReady();
-    }
-  };
-</script>
-```
+The [specification](../spec/game-packages.md) has everything, with a complete small game to start from. [examples/custom-game](../examples/custom-game/) is a larger one.
 
-Pack and upload it under **Learning › Custom games**, then press **Try**:
+## Uploading
 
-```sh
-tar -cf my-game.tar manifest.json index.html
-```
-
-A larger example that uses every part is in [examples/custom-game](../examples/custom-game/).
+- `.zip`, `.tar`, `.tar.gz`, `.tar.zst`, `.tar.xz` and `.tar.bz2` all work, up to 20 MB.
+- Raise `version` in `manifest.json` for every change. The same version with other content is refused.
+- Games made for specification 1.x and 2.0 still work.
 
 ## Learning or free time
 
-- A `LEARNING` game earns time. Add it to an earning profile (Learning › Earning).
+- A `LEARNING` game earns time. Add it to an earning profile (**Learning › Earning**).
 - An `ARCADE` game doesn't, unless a profile says free-time games may. Put it on a child's free-time list; playing it uses screen time.
-
-## What to get right
-
-- **The seed decides the puzzle.** Use `config.seed` and `config.grade`, never `Math.random()` or the date. Then a parent can replay a round and see what the child saw. Say so with `"replay": "EXACT"`.
-- **Fill in the result.** `prompt`, `answer` and `given` appear in Reports › Learning. Whatever you pass comes back as `config.replayState` in a replay, where `config.replayMode` is `true`: show what the child did.
-- **Fit the screen.** Phones, tablets, both ways up. Don't scroll.
-- **Ask only for what you need.** Everything a web page can do offline just works, storage included. The internet, camera, microphone, location, voice, flashlight and so on need a line under `permissions`, with the reason a parent will read. Until they agree, calls are refused, so have an answer for that.
-- **The reward isn't yours to give.** Say whether the round was right; the app decides what it earns.
+- The app decides what a round earns. The game only says whether it was right.
 
 ## Testing
 

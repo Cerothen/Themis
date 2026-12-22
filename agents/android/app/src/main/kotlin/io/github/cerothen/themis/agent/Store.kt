@@ -93,6 +93,14 @@ class Store(private val context: Context) {
     /** An unverifiable server was met and parents haven't been told yet. */
     var untrustedUnreported: Boolean by flag()
     var clock: SilentClock by JsonFile("silent_clock.json", SilentClock.serializer(), SilentClock())
+    /** In another user account of a device: the id of that device. */
+    var accountOf: String? by text()
+    /** What the Device Owner handed this account to enrol with, until that worked (JSON). */
+    var pendingAccount: String? by text()
+    /** User accounts this app made on the device: Android's serial number to the name. */
+    var accounts: Map<String, String> by JsonFile("accounts.json", MapSerializer(String.serializer(), String.serializer()), emptyMap())
+    /** Another user account is on the screen (Android 11 and older, where it can't be asked). */
+    var behind: Boolean by flag()
     val enrolled: Boolean get() = deviceId != null && serverUrl != null
 
     /** Device Owner screen lock reset token (base64), registered by [LockPassword]. */
@@ -106,7 +114,7 @@ class Store(private val context: Context) {
 
     // --- Who and what now -----------------------------------------------------------------
 
-    /** The child who signed in on a shared device; cleared at screen off. */
+    /** The child who signed in; forgotten at screen off, so that the device's own child is back. */
     var sessionChildId: String? by text()
     /** Wall-clock millis until which restrictions are paused by the override PIN or a command. */
     var pausedUntil: Long by long()

@@ -304,4 +304,9 @@
     <string name="a11y_description">Notices which app is on screen so screen-time rules can be applied, and reads the address bar of web browsers for the web history report.</string>
     <string name="vpn_session">DNS filter</string>
     <string name="wake_channel">Wakes this device when a parent sends something</string>
+    <string name="why_not_in_account">Not allowed in this user account</string>
+    <string name="usage_title">Usage access is off</string>
+    <string name="usage_text">Time can only be counted with it. Turn it on for this app.</string>
+    <string name="open_account">Open %1$s</string>
+    <string name="main_account">the main user</string>
 </resources>

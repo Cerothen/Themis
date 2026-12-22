@@ -207,7 +207,8 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 		case "status":
 			var st devices.Status
 			if json.Unmarshal(m.Data, &st) == nil {
-				if _, err := h.Devices.Checkin(ctx, deviceID, st); err == nil {
+				st.Users = nil // accounts come and go with the check-in
+				if _, _, err := h.Devices.Checkin(ctx, deviceID, st); err == nil {
 					h.Event("device.status", map[string]any{"id": deviceID, "online": true, "controlTier": st.ControlTier, "battery": st.Battery})
 				}
 			}

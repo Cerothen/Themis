@@ -11,6 +11,7 @@ import { KtFieldset } from '../../kit/KtFieldset';
 import { ChildAvatar, ChildSignIn, ChildTempWindows, ChildTime } from '../../pages/ChildWindow';
 import { DeviceFiles } from '../../pages/DeviceFiles';
 import { DeviceLogsPanel } from '../../pages/DeviceLogs';
+import { AccountOfDevice, DeviceUsers, type DeviceUser } from '../../pages/DeviceUsers';
 import { DeviceActionsPanel, DeviceAppsPanel, DeviceNetworkPanel, DeviceScreenPanel, DeviceStatusPanel, useDeviceStatus } from '../../pages/DeviceWindow';
 import type { FormProps, Related } from '../define';
 import { useOptions } from '../rest';
@@ -29,12 +30,14 @@ const policyLinks = (path: string): Related => ({
 export const childPolicyLinks = policyLinks('/children');
 export const devicePolicyLinks = policyLinks('/devices');
 
+type Assignment = { loginMode: string; defaultChildId?: string; childIds: string[]; users: DeviceUser[] };
+
 export const deviceAssignment: Related = {
   key: 'assignment',
   url: (id) => `/devices/${id}/assignment`,
-  fromServer: (b) => ({ loginMode: b.loginMode, defaultChildId: b.defaultChildId, childIds: b.childIds ?? [] }),
-  toServer: (v) => v,
-  empty: { loginMode: 'default_child', childIds: [] },
+  fromServer: (b) => ({ loginMode: b.loginMode, defaultChildId: b.defaultChildId, childIds: b.childIds ?? [], users: b.users ?? [] }),
+  toServer: (v) => ({ ...(v as Assignment), users: (v as Assignment).users.map(({ key, childId, softwareGroupId }) => ({ key, childId, softwareGroupId })) }),
+  empty: { loginMode: 'default_child', childIds: [], users: [] },
 };
 
 /** Policies linked to a child or device, in order. Device editors only offer policies for the device's OS. */
@@ -121,18 +124,20 @@ export function DeviceForm(p: FormProps) {
   const can = useCan();
   const [tab, setTab] = useState('status');
   const children = useOptions('/children');
-  const a = (p.d.assignment as { loginMode: string; defaultChildId?: string; childIds: string[] }) ?? { loginMode: 'default_child', childIds: [] };
+  const a = (p.d.assignment as Assignment | undefined) ?? { loginMode: 'default_child', childIds: [], users: [] };
   const setA = (k: string, v: unknown) => p.set('assignment', { ...a, [k]: v });
   const b = useBind({ ...p, d: a as unknown as Record<string, unknown>, set: setA });
-  const rules = (
+  const rules = p.d.parentId ? <AccountOfDevice /> : (
     <Stack>
       <KtFieldset legend={t('f.whoUses')}>
         <Stack>
           {b.pick('loginMode', t('f.loginMode'), [{ value: 'default_child', label: t('f.defaultChild') }, { value: 'ask', label: t('f.askWhoIsUsing') }])}
           {a.loginMode === 'default_child' && b.pick('defaultChildId', t('f.defaultChildLabel'), children, { clearable: true })}
+          <Text size="xs" c="dimmed">{t('f.whoUsesHint')}</Text>
           <LinkRows ro={p.ro} field="childId" options={children} rows={a.childIds.map((x) => ({ childId: x }))} onChange={(r) => setA('childIds', r.map((x) => String(x.childId)))} />
         </Stack>
       </KtFieldset>
+      {a.users.length > 0 && <DeviceUsers id={p.id ?? undefined} os={String(p.d.os ?? '')} users={a.users} ro={!!p.ro} onChange={(u) => setA('users', u)} />}
       <PolicyLinks p={p} kind="device" os={String(p.d.os ?? '')} />
     </Stack>
   );

@@ -336,7 +336,8 @@
     "chooseEarning": "Wählen Sie, welche Fragen und Werte gelten",
     "lockedBy": "Wird bearbeitet von",
     "freeSkips": "Freies Überspringen",
-    "freeSkipsHint": "Dieses Spiel zu überspringen verbraucht nichts und geht auch, wenn nichts mehr übrig ist. Praktisch, wenn ein Wort schwer zu verstehen ist."
+    "freeSkipsHint": "Dieses Spiel zu überspringen verbraucht nichts und geht auch, wenn nichts mehr übrig ist. Praktisch, wenn ein Wort schwer zu verstehen ist.",
+    "whoUsesHint": "Kinder, die das Gerät benutzen dürfen. Auf der Startseite der App kann jederzeit zu einem anderen gewechselt werden, auch wenn das Gerät ein Standardkind hat."
   },
   "links": {
     "createNew": "Neu erstellen ...",
@@ -833,7 +834,22 @@
       "level_E": "Nur Fehler",
       "newest": "Zur neuesten Zeile",
       "hint": "Zeiten sind in UTC. Das Protokoll kann Namen von Websites und Apps enthalten, aber keine PINs oder Passwörter. Das Gerät hört auf zu senden, wenn Sie diesen Tab verlassen."
-    }
+    },
+    "users": "Benutzer auf diesem Gerät",
+    "usersHint": "Die Benutzerkonten des Systems. Ein mit einem Kind verknüpftes Konto beginnt mit diesem Kind; jedes andere fragt, wer es benutzt. Das Kind lässt sich jederzeit wechseln; nach der nächsten Bildschirmsperre gilt wieder der Standard.",
+    "mainUser": "Hauptkonto",
+    "userNo": "Benutzer {{n}}",
+    "userNotManaged": "Nicht kontrolliert",
+    "userNotManagedHint": "Die App läuft in diesem Konto nicht, daher gelten dort keine Regeln. Entfernen Sie es und fügen Sie stattdessen hier einen Benutzer hinzu.",
+    "userNotStarted": "Noch nicht geöffnet",
+    "onlyApps": "Nur die Apps erlauben aus",
+    "onlyAppsNone": "Keine Liste: Die Richtlinien entscheiden",
+    "onlyAppsHint": "Apps, die nicht in der Liste stehen, sind in diesem Konto gesperrt, egal welches Kind es benutzt. Telefon, Notrufe, Startbildschirm und andere Teile des Systems funktionieren immer. Für Apps in der Liste gelten weiterhin die üblichen Regeln und Zeitlimits.",
+    "newUser": "Neuer Benutzer",
+    "addUser": "Benutzer hinzufügen",
+    "removeUser": "Benutzer entfernen",
+    "removeUserBody": "{{name}} und alles darin (Apps, Bilder, Spielstände) wird vom Gerät gelöscht. Das lässt sich nicht rückgängig machen.",
+    "isAccount": "Dies ist ein Benutzerkonto eines anderen Geräts. Es hat dessen Richtlinien und Kinder; Kind und Apps wählen Sie bei jenem Gerät unter „Regeln“."
   },
   "kid": {
     "picture": "Bild hochladen",
@@ -877,7 +893,8 @@
     "setSignIn": "Anmeldung festlegen"
   },
   "cg": {
-    "hint": "Eigene Offline-Spiele als .tar (oder .zip mit dem .tar darin). Geräte laden jeweils die neueste Version. Gespielte Runden stehen unter Berichte, Lernen.",
+    "hint": "Eigene Spiele: eine .zip-, .tar-, .tar.gz-, .tar.zst-, .tar.xz- oder .tar.bz2-Datei mit den Dateien des Spiels. Die Spezifikation erklärt Ihnen oder einem KI-Assistenten wie Claude, Gemini oder Grok, wie man eines erstellt. Geräte laden jeweils die neueste Version. Gespielte Runden stehen unter Berichte, Lernen.",
+    "spec": "Spezifikation für eigene Spiele",
     "upload": "Spiel hochladen",
     "delete": "Diese Version löschen?",
     "sessions": "Gespielte Runden",

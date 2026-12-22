@@ -1,52 +1,11 @@
 package games
 
 import (
-	"archive/zip"
-	"bytes"
 	"fmt"
-	"io"
 	"path"
 	"regexp"
 	"strings"
 )
-
-// FromZip returns the one .tar inside a .zip (spec 2.0 lets packages be shared wrapped in a
-// .zip); other bytes are returned as they are. packageHash is taken from the .tar.
-func FromZip(b []byte) ([]byte, error) {
-	if !bytes.HasPrefix(b, []byte("PK\x03\x04")) {
-		return b, nil
-	}
-	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
-	if err != nil {
-		return nil, invalid("not a valid .zip: %v", err)
-	}
-	var tars []*zip.File
-	for _, f := range zr.File {
-		base := path.Base(f.Name)
-		if strings.HasSuffix(strings.ToLower(f.Name), ".tar") && !strings.HasPrefix(f.Name, "__MACOSX/") && !strings.HasPrefix(base, "._") {
-			tars = append(tars, f)
-		}
-	}
-	if len(tars) != 1 {
-		return nil, invalid("a .zip must hold exactly one .tar package (found %d)", len(tars))
-	}
-	if tars[0].UncompressedSize64 > MaxPackage {
-		return nil, invalid("package is larger than %d MB", MaxPackage>>20)
-	}
-	rc, err := tars[0].Open()
-	if err != nil {
-		return nil, invalid("reading %s: %v", tars[0].Name, err)
-	}
-	defer rc.Close()
-	out, err := io.ReadAll(io.LimitReader(rc, MaxPackage+1))
-	if err != nil {
-		return nil, invalid("reading %s: %v", tars[0].Name, err)
-	}
-	if len(out) > MaxPackage {
-		return nil, invalid("package is larger than %d MB", MaxPackage>>20)
-	}
-	return out, nil
-}
 
 var (
 	htmlRef = regexp.MustCompile(`(?i)\s(?:src|href)\s*=\s*["']([^"'#?]+)`)

@@ -48,13 +48,16 @@ type CustomGame struct {
 
 // BundleDevice holds device-level values.
 type BundleDevice struct {
-	ID              string  `json:"id"`
-	OS              string  `json:"os"`
-	Timezone        string  `json:"timezone"`
-	LoginMode       string  `json:"loginMode"` // default_child or ask
-	DefaultChildID  string  `json:"defaultChildId,omitempty"`
-	OverridePinHash string  `json:"overridePinHash,omitempty"`
-	Lockout         Lockout `json:"lockout"`
+	ID             string `json:"id"`
+	OS             string `json:"os"`
+	Timezone       string `json:"timezone"`
+	LoginMode      string `json:"loginMode"` // default_child or ask
+	DefaultChildID string `json:"defaultChildId,omitempty"`
+	// OnlyApps are the only apps allowed in the user account this device is, whoever uses it; the
+	// system's own are always allowed. Absent without such a list.
+	OnlyApps        *OnlyApps `json:"onlyApps,omitempty"`
+	OverridePinHash string    `json:"overridePinHash,omitempty"`
+	Lockout         Lockout   `json:"lockout"`
 	// Retention is how many days each kind of collected data is kept (0 = until deleted);
 	// the device shows it to the child.
 	Retention map[string]int `json:"retention"`
@@ -62,6 +65,13 @@ type BundleDevice struct {
 	WireGuard string `json:"wireguard,omitempty"`
 	// AllowUntrustedCerts lets the device accept any TLS certificate; signed responses are still checked.
 	AllowUntrustedCerts bool `json:"allowUntrustedCerts,omitempty"`
+}
+
+// OnlyApps is a software group used as the list of allowed apps.
+type OnlyApps struct {
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Packages []string `json:"packages"`
 }
 
 // Lockout is the anti-lockout configuration (server settings).
@@ -151,6 +161,7 @@ type BundleInput struct {
 	Caps            DeviceCaps
 	Retention       map[string]int
 	WireGuard       string
+	OnlyApps        *SoftwareGroup
 	AllowUntrusted  bool
 	CustomGames     []CustomGame // every uploaded package; only the ones in use are sent
 }
@@ -163,6 +174,9 @@ func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (B
 		Children: []BundleChild{}, CustomGames: []CustomGame{}}
 	if b.Device.Retention == nil {
 		b.Device.Retention = map[string]int{}
+	}
+	if g := bi.OnlyApps; g != nil {
+		b.Device.OnlyApps = &OnlyApps{ID: g.ID, Name: g.Name, Packages: nz(g.Packages)}
 	}
 	one := func(in Input) (BundleChild, error) {
 		e, err := Resolve(spec, in)

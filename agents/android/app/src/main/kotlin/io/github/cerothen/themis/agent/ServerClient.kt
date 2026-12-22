@@ -55,6 +55,9 @@ class NotAcceptedException(val reason: String) : IOException(reason)
 data class Capability(val feature: String, val available: Boolean, val reason: String? = null)
 
 @Serializable
+data class ReportedUser(val key: String, val name: String, val kind: String, val managed: Boolean)
+
+@Serializable
 data class DeviceStatus(
     val controlTier: String,
     val timezone: String? = null,
@@ -68,6 +71,8 @@ data class DeviceStatus(
     val debug: Boolean = false,
     /** Certificate (hex SHA-256) this app is signed with. */
     val signedBy: String? = null,
+    /** Every user account this app can see; only from the device's main one. */
+    val users: List<ReportedUser>? = null,
     /** So the server knows how long silence is normal. */
     val nextCheckinMinutes: Int? = null,
     /** The oldest server this app can use. */
@@ -227,6 +232,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     private data class Info(
         val name: String, val os: String = "android", val model: String = Build.MODEL.take(100), val manufacturer: String = Build.MANUFACTURER.take(100),
         val osVersion: String = Build.VERSION.RELEASE.take(50), val sdk: Int = Build.VERSION.SDK_INT, val agentVersion: String,
+        val userKey: String? = null, val userName: String? = null,
     )
     private fun info(name: String = Build.MODEL) = Info(name.take(100), agentVersion = appVersion)
 
@@ -239,8 +245,9 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     /**
      * Enrols with a one-time [ticket] and pins the server's authority. With a fingerprint in the
      * enrolment code the server must prove itself with it; without one the first answer is trusted.
+     * [account] is the key of the user account this app runs in, with a ticket from [accountTicket].
      */
-    suspend fun enroll(ticket: String, name: String): JsonObject? = withContext(Dispatchers.IO) {
+    suspend fun enroll(ticket: String, name: String, account: String? = null): JsonObject? = withContext(Dispatchers.IO) {
         if (store.caFingerprint.isNullOrBlank()) {
             val base = store.serverUrl!!.trimEnd('/')
             val chain = http.newCall(Request.Builder().url("$base$PREFIX/server-identity").build()).execute().use { r ->
@@ -250,13 +257,19 @@ class ServerClient(private val store: Store, private val appVersion: String) {
             store.caFingerprint = ServerTrust.sha256(der(chain[1]))
         }
         DeviceKey.reset()
-        val a = exchange("POST", "/enroll", json.encodeToString(EnrollBody(ticket, DeviceKey.csr(), info(name))).toByteArray(), "application/json", null)
+        val a = exchange("POST", "/enroll", json.encodeToString(EnrollBody(ticket, DeviceKey.csr(), info(name).copy(userKey = account, userName = name.take(100).takeIf { account != null }))).toByteArray(), "application/json", null)
         if (a.code !in 200..299) throw refused(a)
         val id = json.decodeFromString<Identity>(a.text)
         keep(id)
         store.deviceId = id.deviceId
         id.preset
     }
+
+    @Serializable
+    private data class AccountTicket(val token: String)
+
+    /** A single-use token for the app in another user account of this device. */
+    suspend fun accountTicket(): String = json.decodeFromString<AccountTicket>(call("POST", "/users/ticket").text).token
 
     private fun keep(id: Identity) {
         store.certificate = id.certificate

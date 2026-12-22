@@ -54,6 +54,7 @@ func demoCmd() *cobra.Command {
 			exec(`INSERT INTO place (id, name, lat, lon) VALUES (?, 'School', 43.6629, -79.3957)`, place)
 			exec(`INSERT INTO device (id, name, os, model, public_key, last_seen_at) VALUES (?, 'Kitchen tablet', 'android', 'Sample tablet', x'00', ?)`, device, entity.Timestamp(time.Now()))
 			exec(`INSERT INTO device_assignment (device_id, login_mode) VALUES (?, 'ask')`, device)
+			exec(`INSERT INTO device_user (device_id, key, name, kind, managed) VALUES (?1, '0', '', 'main', 1), (?1, '10', 'Homework', 'user', 1), (?1, '11', '', 'user', 0)`, device)
 			now, seq := time.Now().UTC(), 0
 			for i, c := range []struct {
 				name, grade, color string

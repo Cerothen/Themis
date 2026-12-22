@@ -36,6 +36,7 @@ type Device struct {
 	ID string `json:"id" db:"id" readOnly:"true"`
 	entity.Meta
 	OS           string       `json:"os" db:"os,ro" readOnly:"true"`
+	ParentID     *string      `json:"parentId,omitempty" db:"parent_id,ro" readOnly:"true" doc:"Set for a user account of another device, which has that device's policies and children"`
 	Model        string       `json:"model" db:"model,ro" readOnly:"true"`
 	Manufacturer string       `json:"manufacturer" db:"manufacturer,ro" readOnly:"true"`
 	OSVersion    string       `json:"osVersion" db:"os_version,ro" readOnly:"true"`

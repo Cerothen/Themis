@@ -137,6 +137,7 @@ func (r raw) choice(key, def string, ok ...string) string {
 func ParseManifest(b []byte) (*Manifest, error) {
 	m := Manifest{Notes: []string{}, Permissions: []Permission{}, SettingsSchema: []SettingField{}}
 	r := raw{notes: &m.Notes}
+	b = bytes.TrimPrefix(b, []byte("\ufeff")) // Windows editors put it there
 	if err := json.Unmarshal(b, &r.keys); err != nil {
 		return nil, invalid("manifest.json is not valid JSON: %v", err)
 	}

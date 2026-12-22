@@ -72,7 +72,7 @@ themis/
 
 ## Libraries
 
-**Server (Go):** Huma v2 on chi (API and OpenAPI 3.1), cobra + koanf (CLI, YAML, environment), modernc.org/sqlite (pure Go, so cross-compiling needs no C toolchain), goose, coder/websocket, go-oidc + x/oauth2, alexedwards/scs (sessions), argon2id, webpush-go, nikoksr/notify and mautrix (notification services), filippo.io/age (encrypted backups), ulid, sslmate go-pkcs12 (a provided signing key), shogo82148/androidbinary (reads an APK's package and version), golang.org/x/image (profile pictures). Certificates and signatures use the standard library.
+**Server (Go):** Huma v2 on chi (API and OpenAPI 3.1), cobra + koanf (CLI, YAML, environment), modernc.org/sqlite (pure Go, so cross-compiling needs no C toolchain), goose, coder/websocket, go-oidc + x/oauth2, alexedwards/scs (sessions), argon2id, webpush-go, nikoksr/notify and mautrix (notification services), filippo.io/age (encrypted backups), ulid, sslmate go-pkcs12 (a provided signing key), klauspost/compress and ulikunitz/xz (uploaded games in .tar.zst and .tar.xz), shogo82148/androidbinary (reads an APK's package and version), golang.org/x/image (profile pictures). Certificates and signatures use the standard library.
 
 **Web:** React, Mantine, mantine-datatable, @dnd-kit, TanStack Router, Query and Virtual (the device log), openapi-typescript + openapi-fetch, i18next, Leaflet (used directly; react-leaflet's licence isn't compatible), qrcode.react, vite-plugin-pwa, Tango ADB (`@yume-chan/*`) for USB setup. Tests: Vitest, and Playwright (Apache-2.0) for the whole app in a browser; ESLint with i18next's literal-string rule.
 

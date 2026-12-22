@@ -314,10 +314,10 @@ fun MainActivity.ControlPage() {
     val screening = !calls || CallControl.holds(this, RoleManager.ROLE_CALL_SCREENING)
     val redirection = !calls || CallControl.holds(this, RoleManager.ROLE_CALL_REDIRECTION)
     val files = DeviceFiles.allowed(this)
-    if (!e.isDeviceOwner || !e.hasAccessibility || !background || !screening || !redirection || !files) {
+    if (!e.ownsUser || !e.hasAccessibility || !background || !screening || !redirection || !files) {
         val adb by SelfPromotion.state.collectAsState()
-        Section(stringResource(if (e.isDeviceOwner) R.string.control_finish else R.string.control_full)) {
-            Text(stringResource(if (e.isDeviceOwner) R.string.control_finish_text else R.string.control_full_text))
+        Section(stringResource(if (e.ownsUser) R.string.control_finish else R.string.control_full)) {
+            Text(stringResource(if (e.ownsUser) R.string.control_finish_text else R.string.control_full_text))
             if (Build.VERSION.SDK_INT >= 30) {
                 Button(onClick = {
                     SelfPromotion.start(this@ControlPage)
@@ -325,8 +325,8 @@ fun MainActivity.ControlPage() {
                 }) { Text(stringResource(R.string.control_wireless)) }
                 Text(adb.step)
             }
-            val cmds = remember(e.isDeviceOwner) {
-                SelfPromotion.commands(this@ControlPage).filter { !e.isDeviceOwner || !it.command.startsWith("dpm set-device-owner") }.joinToString("\n") { "adb shell ${it.command}" }
+            val cmds = remember(e.ownsUser) {
+                SelfPromotion.commands(this@ControlPage).filter { !e.ownsUser || !it.command.startsWith("dpm set-device-owner") }.joinToString("\n") { "adb shell ${it.command}" }
             }
             Text(cmds, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("commands", cmds)) }) { Text(stringResource(R.string.copy)) }
@@ -337,7 +337,7 @@ fun MainActivity.ControlPage() {
             if (done) Text("✓ " + stringResource(label)) else OutlinedButton(onClick = { runCatching(act).onFailure { message = it.message } }) { Text(stringResource(label)) }
         ask(R.string.perm_usage, e.hasUsageAccess) { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
         ask(R.string.perm_accessibility, e.hasAccessibility) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        if (!e.isDeviceOwner) ask(R.string.perm_admin, e.isAdminActive) {
+        if (!e.ownsUser) ask(R.string.perm_admin, e.isAdminActive) {
             startActivity(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, e.admin))
         }
         @Suppress("BatteryLife")

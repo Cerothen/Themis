@@ -57,7 +57,7 @@ func registerCustomGames(api huma.API, d *Deps) {
 			return &struct{ Body []games.Game }{l}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "upload-custom-game", Method: http.MethodPost, Path: Prefix + "/custom-games", Tags: tags,
-		Summary: "Upload a game package (.tar, or a .zip holding one). It then appears under Mini-games", DefaultStatus: http.StatusCreated, MaxBodyBytes: games.MaxPackage},
+		Summary: "Upload a game package: .zip, .tar, .tar.gz, .tar.zst, .tar.xz or .tar.bz2. It then appears in the list of games", DefaultStatus: http.StatusCreated, MaxBodyBytes: games.MaxPackage},
 		func(ctx context.Context, in *struct {
 			RawBody []byte `contentType:"application/octet-stream"`
 		}) (*struct{ Body games.Version }, error) {

@@ -116,7 +116,7 @@ class LocationReporter(private val ctx: Context, private val app: AgentApp, priv
 
         /** Device Owner grants itself location so a missing device can be found; it can't on other tiers. */
         fun selfGrant(enforcer: Enforcer) {
-            if (!enforcer.isDeviceOwner) return
+            if (!enforcer.ownsUser) return
             val perms = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION) +
                 if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                 else listOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)

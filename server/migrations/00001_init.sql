@@ -174,6 +174,9 @@ CREATE TABLE device (
     battery          INTEGER CHECK (battery IS NULL OR battery BETWEEN 0 AND 100),
     phone_number     TEXT NOT NULL DEFAULT '',
     info_json        TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(info_json)),
+    -- Set for the app in another user account of a device: the device, and the account's key on it.
+    parent_id        TEXT REFERENCES device(id) ON DELETE CASCADE,
+    user_key         TEXT NOT NULL DEFAULT '',
     preset_json      TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(preset_json)),
     agent_package_id TEXT REFERENCES agent_package(id) ON DELETE SET NULL,
     enrolled_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
@@ -186,6 +189,22 @@ CREATE TABLE device (
     silent_since     TEXT
 );
 CREATE INDEX device_os ON device (os);
+CREATE UNIQUE INDEX device_account ON device (parent_id, user_key) WHERE parent_id IS NOT NULL;
+
+-- User accounts a device reported, and what a parent chose for each.
+CREATE TABLE device_user (
+    device_id TEXT NOT NULL REFERENCES device(id) ON DELETE CASCADE,
+    key       TEXT NOT NULL CHECK (key <> ''),
+    name      TEXT NOT NULL DEFAULT '',
+    kind      TEXT NOT NULL CHECK (kind IN ('main', 'user', 'guest', 'restricted')),
+    managed   INTEGER NOT NULL DEFAULT 0 CHECK (managed IN (0, 1)),
+    child_id  TEXT REFERENCES child(id) ON DELETE SET NULL,
+    -- Only these apps (and the system's own) are allowed in this account.
+    software_group_id TEXT REFERENCES software_group(id) ON DELETE SET NULL,
+    PRIMARY KEY (device_id, key)
+);
+CREATE INDEX device_user_child ON device_user (child_id);
+CREATE INDEX device_user_software ON device_user (software_group_id);
 
 CREATE TABLE device_assignment (
     device_id        TEXT PRIMARY KEY REFERENCES device(id) ON DELETE CASCADE,
@@ -287,6 +306,7 @@ CREATE TABLE enrollment_token (
     expires_at  TEXT NOT NULL,
     used_at     TEXT,
     device_id   TEXT REFERENCES device(id) ON DELETE SET NULL,
+    parent_id   TEXT REFERENCES device(id) ON DELETE CASCADE, -- a ticket for another account of this device
     preset_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(preset_json))
 );
 

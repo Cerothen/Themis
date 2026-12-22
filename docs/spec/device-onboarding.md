@@ -72,6 +72,20 @@ This is a self-hosted home app, so nobody needs to buy a certificate. One key si
 - Android packages are signed at upload with APK Signature Scheme v2 (`internal/apkstamp`, checked against Google's `apksigner`); every Android the app supports accepts it. Other systems follow with their agents.
 - After a change of key all stored packages are signed again, also at the next start if that was cut short. Devices report the certificate of their installed app (`signedBy` at check-in). One that differs can't update until the device is set up again; the web app says how many that affects before the change, and marks such devices afterwards.
 
+## User accounts on a device
+
+A tablet can have several Android users, a guest and restricted users. Android gives every one of them its own copy of the app with its own storage, and a device owner in the main user controls the others only through the copy that runs there.
+
+- **Order.** Android accepts a device owner only while the main user is alone. So Themis is set up first, and creates the other users itself (`create_user`, from the device window's **Users**). The device owner setting that blocks adding users stays on for everyone else.
+- **A created user** (`createAndManageUser`) starts with Themis as its profile owner. The main copy asks the server for a ticket (`POST /api/device/v1/users/ticket`), hands it over in the admin extras, and the new copy enrols by itself. When both users can be reached over the app's own ADB connection, it also gets usage access and accessibility; otherwise its home page asks for them.
+- **On the server** the copy is a `device` of its own with `parent_id` and `user_key` (Android's serial number of the user, never used twice). It isn't listed: it takes policies, PIN and default children from its parent, and its status shows under the parent's Users.
+- **Reported** at each check-in: every user with its key, name, kind (`main`, `user`, `guest`, `restricted`) and whether Themis controls it. Android tells the main copy only that a user exists that Themis didn't make (Android 9 or newer), not its name or kind, so that one is reported as a nameless `user`.
+- **Who uses it.** A parent can link a child to each user. Without a link the app asks who is using it, with the rules for "nobody signed in" until it knows. Another child can always sign in, also when the device or the user has a default child, on guests and restricted users too. The choice lasts until the screen locks.
+- **App list.** Each user can be linked to one software group. Then only the apps in it open in that user, whichever child uses it, and the child's own rules apply on top. Core system apps, the keyboard, the dialer for emergencies, settings that Android needs and Themis itself always work.
+- **What only the main user can set:** Bluetooth, Wi-Fi, factory reset, safe mode and everything else that belongs to the whole device. Those come from the rules in the main user.
+- **Users Themis didn't create** (a guest someone added while it was allowed) are reported, but can't be controlled. Block adding users to avoid them.
+- **Updates:** the main copy installs them for all users.
+
 ## Leaving
 
 Android refuses to uninstall an active device admin, and a plain app needs a person to confirm its own uninstall. "Stop managing" (`offboard`, or the button in the app's admin pages) therefore: acknowledges first (the server then deletes the device and revokes its certificate), lifts every restriction, clears Device Owner and admin, wipes local state, and then, if `WRITE_SECURE_SETTINGS` was granted at setup and an adb key exists, turns on wireless debugging and runs `pm uninstall` over its own adb connection. Android forgets adb keys unused for 7 days by default, so this often falls back to the system uninstall prompt (one tap, shown as a notification).
@@ -84,7 +98,7 @@ Android refuses to uninstall an active device admin, and a plain app needs a per
 
 Debug builds write what they do to a log of up to 1 MB on the device: every blocking decision, check-in, command, call decision, VPN change, screen and power event, setup step and crash, why Android ended the app before, and a snapshot of everything that keeps it alive (battery exemption, standby bucket, permissions). It never holds PINs, passwords, tokens or phone numbers. Read it in the device window's **Logs** tab (live, with scroll-back, filter, copy and download) or in the app's admin pages. Release builds write none of it.
 
-`agents/android/e2e/emulator.py` (`make test-emulator`) runs the app on an Android emulator against a real server: setup with the guide's own commands, blocking, time limits, lockdowns, DNS filter, calls, live view, files, logs, a killed process, deep sleep, a lost server, a restart, offboarding, and the level without Device Owner. It works without hardware acceleration, slowly.
+`agents/android/e2e/emulator.py` (`make test-emulator`) runs the app on an Android emulator against a real server: setup with the guide's own commands, blocking, time limits, lockdowns, DNS filter, calls, live view, files, logs, a killed process, deep sleep, a lost server, a second user, a restart, offboarding, and the level without Device Owner. It works without hardware acceleration, slowly.
 
 ## Screen lock PIN or password
 

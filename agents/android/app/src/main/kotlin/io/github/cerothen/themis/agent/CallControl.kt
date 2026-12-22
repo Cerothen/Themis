@@ -33,7 +33,7 @@ object CallControl {
 
     /** Device Owner grants itself the phone permissions it needs. */
     fun selfGrant(e: Enforcer) {
-        if (!e.isDeviceOwner) return
+        if (!e.ownsUser) return
         for (p in PERMISSIONS) runCatching { e.grantSelf(p) }.onFailure { DebugLog.w(TAG, "could not grant $p", it) }
     }
 

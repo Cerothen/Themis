@@ -304,4 +304,9 @@
     <string name="a11y_description">Détecte l’application affichée pour appliquer les règles de temps d’écran et lit la barre d’adresse des navigateurs pour l’historique web.</string>
     <string name="vpn_session">Filtre DNS</string>
     <string name="wake_channel">Réveille cet appareil quand un parent envoie quelque chose</string>
+    <string name="why_not_in_account">Non autorisée dans ce compte utilisateur</string>
+    <string name="usage_title">L’accès aux données d’utilisation est désactivé</string>
+    <string name="usage_text">Il est nécessaire pour compter le temps. Activez-le pour cette app.</string>
+    <string name="open_account">Ouvrir %1$s</string>
+    <string name="main_account">le compte principal</string>
 </resources>

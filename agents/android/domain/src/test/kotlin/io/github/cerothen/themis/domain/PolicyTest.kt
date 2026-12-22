@@ -46,6 +46,26 @@ class PolicyTest {
         assertEquals(100, TimeAccount.overBy(p.slot!!, used + entry(LedgerKind.USED, 100)))
     }
 
+    @Test fun `a user account with an app list only allows those apps`() {
+        val open = bundle(listOf(seg(0, 24, Mode.UNLIMITED)), software = listOf(Rule(Rule.ALLOW, entries = listOf(chat)), Rule(Rule.DENY, entries = listOf(game))))
+        val b = open.copy(device = open.device.copy(onlyApps = OnlyApps("g", "School", listOf(game, "org.school"))))
+        val p = policy(b, at(12))
+        assertEquals(BlockReason.NOT_IN_ACCOUNT, (p.verdict(chat) as Verdict.Block).reason)
+        assertEquals(BlockReason.ALWAYS_BLOCKED, (p.verdict(game) as Verdict.Block).reason, "the rules still count for apps in the list")
+        assertTrue(p.verdict("org.school") is Verdict.Allow)
+        p.essential.forEach { assertTrue(p.verdict(it) is Verdict.Allow, it) }
+    }
+
+    @Test fun `whoever signs in takes the place of the default child`() {
+        val b = RulesBundle(device = BundleDevice(defaultChildId = "a"), children = listOf(ChildRules(id = "a"), ChildRules(id = "b")))
+        assertEquals("a", b.current(null)?.id)
+        assertEquals("b", b.current("b")?.id)
+        assertEquals("a", b.current("gone")?.id)
+        val asks = b.copy(device = b.device.copy(loginMode = "ask"))
+        assertNull(asks.current(null))
+        assertEquals("b", asks.current("b")?.id)
+    }
+
     @Test
     fun firstMatchingGroupDecides() {
         val b = bundle(

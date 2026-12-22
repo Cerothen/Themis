@@ -184,7 +184,7 @@ components:
           readOnly: true
           type: string
         childIds:
-          description: Children allowed on the device
+          description: Children allowed on the device. The device can always be switched to another of them, also when it has a default child
           items:
             type: string
           type:
@@ -197,6 +197,13 @@ components:
             - default_child
             - ask
           type: string
+        users:
+          description: The device's user accounts. Only key, childId and softwareGroupId can be set; accounts left out stay as they are
+          items:
+            $ref: "#/components/schemas/DeviceUser"
+          type:
+            - array
+            - "null"
       required:
         - loginMode
         - childIds
@@ -729,6 +736,13 @@ components:
         timezone:
           description: IANA zone, e.g. America/Toronto
           type: string
+        users:
+          description: Every user account the app can see, from the account it was set up in
+          items:
+            $ref: "#/components/schemas/DevicesReportedUser"
+          type:
+            - array
+            - "null"
       required:
         - controlTier
       type: object
@@ -1239,6 +1253,10 @@ components:
         osVersion:
           readOnly: true
           type: string
+        parentId:
+          description: Set for a user account of another device, which has that device's policies and children
+          readOnly: true
+          type: string
         phoneNumber:
           readOnly: true
           type: string
@@ -1498,6 +1516,9 @@ components:
           type: string
         osVersion:
           type: string
+        parentId:
+          description: Set for a user account of another device
+          type: string
         phoneNumber:
           description: The device's own number, if known
           type: string
@@ -1585,6 +1606,39 @@ components:
         - startsAt
         - endsAt
       type: object
+    DeviceUser:
+      additionalProperties: false
+      properties:
+        childId:
+          description: Who uses this account unless somebody else signs in; without one it asks. The main account uses defaultChildId
+          type: string
+        deviceId:
+          description: The account's own entry among the devices, once the app runs in it
+          readOnly: true
+          type: string
+        key:
+          type: string
+        kind:
+          enum:
+            - main
+            - user
+            - guest
+            - restricted
+          readOnly: true
+          type: string
+        managed:
+          description: The app controls this account; the choices below have no effect otherwise
+          readOnly: true
+          type: boolean
+        name:
+          readOnly: true
+          type: string
+        softwareGroupId:
+          description: Only the apps of this software group (and the system's own) are allowed in this account
+          type: string
+      required:
+        - key
+      type: object
     DevicesCatalogApp:
       additionalProperties: false
       properties:
@@ -1633,6 +1687,13 @@ components:
           description: Android API level
           format: int64
           type: integer
+        userKey:
+          description: "With a ticket from POST /users/ticket: the account the app runs in"
+          maxLength: 100
+          type: string
+        userName:
+          maxLength: 100
+          type: string
       type: object
     DevicesDeviceNow:
       additionalProperties: false
@@ -1745,6 +1806,32 @@ components:
           type: string
       required:
         - state
+      type: object
+    DevicesReportedUser:
+      additionalProperties: false
+      properties:
+        key:
+          description: "The system's stable name for it: the serial number on Android, the SID on Windows, the UID on macOS"
+          maxLength: 100
+          minLength: 1
+          type: string
+        kind:
+          description: "main: the account the app was set up in, on systems where that one is special"
+          enum:
+            - main
+            - user
+            - guest
+            - restricted
+          type: string
+        managed:
+          description: The app controls this account
+          type: boolean
+        name:
+          maxLength: 100
+          type: string
+      required:
+        - key
+        - kind
       type: object
     DevicesScreenshot:
       additionalProperties: false
@@ -4340,6 +4427,8 @@ components:
           $ref: "#/components/schemas/PolicyLockout"
         loginMode:
           type: string
+        onlyApps:
+          $ref: "#/components/schemas/PolicyOnlyApps"
         os:
           type: string
         overridePinHash:
@@ -4804,6 +4893,24 @@ components:
         - what
         - feature
         - reason
+      type: object
+    PolicyOnlyApps:
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        packages:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - id
+        - name
+        - packages
       type: object
     PolicyPlace:
       additionalProperties: false
@@ -6211,6 +6318,25 @@ components:
         - groups
         - name
       type: object
+    UserTicket:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/UserTicket.json
+          format: uri
+          readOnly: true
+          type: string
+        expiresAt:
+          format: date-time
+          type: string
+        token:
+          type: string
+      required:
+        - token
+        - expiresAt
+      type: object
     V2ErrorDetail:
       additionalProperties: false
       properties:
@@ -7362,6 +7488,25 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Send the next part of a file (1 MiB at most)
+      tags:
+        - Device API
+  /api/device/v1/users/ticket:
+    post:
+      operationId: device-user-ticket
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserTicket"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: A single-use token with which the app in another user account of this device enrols
       tags:
         - Device API
   /api/device/v1/wake:
@@ -8857,7 +9002,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Upload a game package (.tar, or a .zip holding one). It then appears under Mini-games
+      summary: "Upload a game package: .zip, .tar, .tar.gz, .tar.zst, .tar.xz or .tar.bz2. It then appears in the list of games"
       tags:
         - Custom games
   /api/v1/custom-games/sessions:

@@ -304,4 +304,9 @@
     <string name="a11y_description">Erkennt, welche App zu sehen ist, um Bildschirmzeitregeln anzuwenden, und liest die Adresszeile von Browsern für den Webverlauf.</string>
     <string name="vpn_session">DNS-Filter</string>
     <string name="wake_channel">Weckt dieses Gerät, wenn ein Elternteil etwas sendet</string>
+    <string name="why_not_in_account">In diesem Benutzerkonto nicht erlaubt</string>
+    <string name="usage_title">Der Nutzungszugriff ist aus</string>
+    <string name="usage_text">Nur damit kann die Zeit gezählt werden. Schalten Sie ihn für diese App ein.</string>
+    <string name="open_account">%1$s öffnen</string>
+    <string name="main_account">Hauptkonto</string>
 </resources>

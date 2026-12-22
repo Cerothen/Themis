@@ -35,7 +35,7 @@ class BlockedActivity : ComponentActivity() {
         val policy = app.enforcer.policy()
         val source = intent.getStringExtra(EXTRA_SOURCE)?.takeIf { policy?.rules?.flag("device.show_block_reason", true) == true }
         // More time doesn't help with an app that is off, or whose own limit is used up.
-        val timed = policy?.child != null && reason !in setOf(null, BlockReason.NO_CHILD, BlockReason.ALWAYS_BLOCKED, BlockReason.APP_LIMIT)
+        val timed = policy?.child != null && reason !in setOf(null, BlockReason.NO_CHILD, BlockReason.ALWAYS_BLOCKED, BlockReason.APP_LIMIT, BlockReason.NOT_IN_ACCOUNT)
         fun go(i: Intent) { startActivity(i); finish() }
         setContent {
             Themed {

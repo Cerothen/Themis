@@ -156,6 +156,12 @@ type CheckinResult struct {
 	Wake      *wake.Offer       `json:"wake,omitempty" doc:"Ways this server can wake the device; register with PUT /wake"`
 }
 
+// UserTicket lets the app in another user account enrol.
+type UserTicket struct {
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
 // CommandResult acknowledges a command.
 type CommandResult struct {
 	OK     bool            `json:"ok"`
@@ -305,6 +311,23 @@ func Register(api huma.API, d *Deps) {
 				CA: base64.StdEncoding.EncodeToString(chain[1]), ServerChain: chainB64(chain)}}, nil
 		})
 
+	huma.Register(api, huma.Operation{OperationID: "device-user-ticket", Method: http.MethodPost, Path: Prefix + "/users/ticket", Tags: tags, DefaultStatus: http.StatusOK,
+		Summary: "A single-use token with which the app in another user account of this device enrols"},
+		func(ctx context.Context, _ *struct{}) (*struct{ Body UserTicket }, error) {
+			id, err := need(ctx)
+			if err != nil {
+				return nil, err
+			}
+			e, err := d.Devices.CreateUserTicket(ctx, id)
+			if errors.Is(err, devices.ErrNotFound) {
+				return nil, huma.Error403Forbidden("only the account the device was set up in can add accounts")
+			}
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body UserTicket }{UserTicket{Token: e.Token, ExpiresAt: e.ExpiresAt}}, nil
+		})
+
 	huma.Register(api, huma.Operation{OperationID: "device-checkin", Method: http.MethodPost, Path: Prefix + "/checkin", Tags: tags, Summary: "Report status; learn about commands, bundle revision and version compatibility"},
 		func(ctx context.Context, in *struct{ Body Checkin }) (*struct{ Body CheckinResult }, error) {
 			id, err := need(ctx)
@@ -313,9 +336,14 @@ func Register(api huma.API, d *Deps) {
 			}
 			var prevTier string
 			_ = d.DB.QueryRowContext(ctx, `SELECT control_tier FROM device WHERE id = ?`, id).Scan(&prevTier)
-			n, err := d.Devices.Checkin(ctx, id, in.Body.Status)
+			n, gone, err := d.Devices.Checkin(ctx, id, in.Body.Status)
 			if err != nil {
 				return nil, err
+			}
+			for _, account := range gone {
+				if err := forget(ctx, d, account, "account_removed"); err != nil {
+					return nil, err
+				}
 			}
 			if devices.TierDropped(prevTier, in.Body.ControlTier) {
 				audit(ctx, d, id, "device.tier_dropped", map[string]string{"from": prevTier, "to": in.Body.ControlTier})
@@ -383,14 +411,9 @@ func Register(api huma.API, d *Deps) {
 			}
 			if in.Body.OK && devices.RemovesDevice(cmd.Kind) {
 				// Offboard and erase end the enrolment: revoke, then forget.
-				if err := d.CA.Revoke(ctx, d.DB, dev, cmd.Kind, d.Now()); err != nil {
+				if err := forget(ctx, d, dev, cmd.Kind); err != nil {
 					return nil, err
 				}
-				if _, err := entity.Delete(ctx, d.DB, "device", dev); err != nil {
-					return nil, err
-				}
-				d.Logs.Forget(dev)
-				d.Changed(ctx, "device", dev)
 			}
 			if err := finishTransfer(ctx, d, cmd, in.Body.OK, in.Body.Result); err != nil {
 				return nil, err
@@ -401,6 +424,25 @@ func Register(api huma.API, d *Deps) {
 			}
 			return nil, nil
 		})
+}
+
+// forget revokes a device's certificate and removes it, with the user accounts on it.
+func forget(ctx context.Context, d *Deps, dev, why string) error {
+	accounts, err := d.Devices.UserDevices(ctx, dev)
+	if err != nil {
+		return err
+	}
+	for _, id := range append(accounts, dev) {
+		if err := d.CA.Revoke(ctx, d.DB, id, why, d.Now()); err != nil {
+			return err
+		}
+		if _, err := entity.Delete(ctx, d.DB, "device", id); err != nil {
+			return err
+		}
+		d.Logs.Forget(id)
+	}
+	d.Changed(ctx, "device", dev)
+	return nil
 }
 
 func deviceName(ctx context.Context, db interface {

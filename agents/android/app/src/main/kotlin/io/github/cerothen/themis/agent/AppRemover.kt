@@ -21,7 +21,7 @@ object AppRemover {
         val label = runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }
             .getOrElse { throw IllegalStateException("$pkg isn't installed") }
         ctx.packageManager.packageInstaller.uninstall(pkg, result(ctx, pkg.hashCode(), label))
-        return if (AgentApp.from(ctx).enforcer.isDeviceOwner) "Removing $label" else "Asked the child to confirm removing $label"
+        return if (AgentApp.from(ctx).enforcer.ownsUser) "Removing $label" else "Asked the child to confirm removing $label"
     }
 
     private fun result(ctx: Context, code: Int, label: String) = PendingIntent.getBroadcast(

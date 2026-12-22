@@ -102,8 +102,8 @@ def reset():
     if "ComponentInfo{" + PKG not in sh("dumpsys device_policy | grep -A3 'Device Owner'"):
         sh(f"dpm remove-active-admin {PKG}/.agent.AdminReceiver")
         # Uninstalled before Android is done, the admin stays "being removed" and can't be set again.
-        wait(lambda: PKG not in sh("dumpsys device_policy | grep -A9 'Enabled Device Admins'"), 60, 2)
-        if "Success" in adb("uninstall", PKG):
+        gone = wait(lambda: PKG not in sh("dumpsys device_policy | grep -A9 'Enabled Device Admins'"), 120, 2)
+        if gone and "Success" in adb("uninstall", PKG):
             return
     print("-- removing the app of an earlier run", flush=True)
     adb("root")
@@ -300,7 +300,7 @@ class Run:
             with open(d + "/probe.tar", "rb") as f:
                 s.call("POST", "/custom-games", f.read(), "application/x-tar")
         s.command(self.dev, "sync")
-        have = lambda: int(sh(f"run-as {PKG} find files/custom_games -name .package_hash | wc -l") or 0)
+        have = lambda: int(sh(f"run-as {PKG} find files/custom_games 2>/dev/null -name .package_hash | wc -l") or 0)
         check("every game is downloaded", wait(lambda: have() == len(listed) + 1, 180, 3), f"{have()} of {len(listed) + 1}")
 
         def play(key, grade, seed, until, seconds=45):
@@ -343,6 +343,37 @@ class Run:
         end()
         self.policy("Open", {"time.outside_windows": "unlimited"})
         sh("input keyevent 3")
+
+    def users(self):
+        """A second Android user with its own child and app list."""
+        s = self.s
+        r = s.command(self.dev, "create_user", {"name": "Second"}, 240)
+        check("Themis adds a user", r["status"] == "done", r.get("result") or r.get("error") or r["status"])
+        path = f"/devices/{self.dev}/assignment"
+        second = lambda: next((u for u in s.call("GET", path)["users"] if u["name"] == "Second"), None)
+        id = max(map(int, re.findall(r"UserInfo\{(\d+):", sh("pm list users"))))
+        sh(f"am switch-user {id}")
+        u = wait(lambda: (lambda u: u if u and u["deviceId"] else None)(second()), 400, 5)
+        check("the app in the new user joins its device", u and u["managed"], u)
+        if not u:
+            return
+        check("it isn't a device of its own in the list", len([d for d in s.items("/devices") if d["id"] == u["deviceId"] and not d.get("parentId")]) == 0)
+        apps = s.call("POST", "/software-groups", {"name": "Second's apps", "os": "android", "packages": [{"packageName": "org.nothing"}]})
+        a = s.call("GET", path)
+        link = lambda group: s.edit("device", self.dev, path, {**{k: a[k] for k in ("loginMode", "defaultChildId", "childIds")},
+                                    "users": [{"key": u["key"], "childId": self.kid, "softwareGroupId": group}]})
+        sh(f"pm install-existing --user {id} {GAME}")
+        state = lambda who: (lambda m: m and m[1])(re.search(rf"User {who}:.*suspended=(\w+)", sh(f"dumpsys -t 60 package {GAME}")))
+        link(None)
+        check("without an app list its child's rules decide", wait(lambda: state(id) == "false", 90, 2))
+        link(apps["id"])
+        check("only the apps of its list open in it", wait(lambda: state(id) == "true", 90, 2))
+        check("the main user keeps its own rules", state(0) == "false")
+        sh("am switch-user 0")
+        time.sleep(5)
+        r = s.command(self.dev, "remove_user", {"key": u["key"]}, 120)
+        check("Themis removes the user", r["status"] == "done" and f"{{{id}:" not in sh("pm list users"), r.get("result") or r["status"])
+        check("and the server forgets it", wait(lambda: second() is None, 90, 3))
 
     def alive(self):
         end = self.window("no_access")
@@ -506,7 +537,7 @@ def build_game(out):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "games", "alive", "server_gone", "live_view", "calls", "logs", "files", "sleep", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "games", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "sleep", "reboot", "offboard", "fallback"]
 
 
 def main():

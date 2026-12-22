@@ -18,6 +18,7 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/domainlist"
 	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/ids"
@@ -39,9 +40,21 @@ type linksIn struct {
 
 // Assignment says who uses a device and how they sign in.
 type Assignment struct {
-	LoginMode      string   `json:"loginMode" enum:"default_child,ask"`
-	DefaultChildID *string  `json:"defaultChildId,omitempty"`
-	ChildIDs       []string `json:"childIds" doc:"Children allowed on the device"`
+	LoginMode      string       `json:"loginMode" enum:"default_child,ask"`
+	DefaultChildID *string      `json:"defaultChildId,omitempty"`
+	ChildIDs       []string     `json:"childIds" doc:"Children allowed on the device. The device can always be switched to another of them, also when it has a default child"`
+	Users          []DeviceUser `json:"users,omitempty" doc:"The device's user accounts. Only key, childId and softwareGroupId can be set; accounts left out stay as they are"`
+}
+
+// DeviceUser is a user account on a device.
+type DeviceUser struct {
+	Key             string  `json:"key"`
+	Name            string  `json:"name,omitempty" readOnly:"true"`
+	Kind            string  `json:"kind,omitempty" enum:"main,user,guest,restricted" readOnly:"true"`
+	Managed         bool    `json:"managed,omitempty" readOnly:"true" doc:"The app controls this account; the choices below have no effect otherwise"`
+	DeviceID        string  `json:"deviceId,omitempty" readOnly:"true" doc:"The account's own entry among the devices, once the app runs in it"`
+	ChildID         *string `json:"childId,omitempty" doc:"Who uses this account unless somebody else signs in; without one it asks. The main account uses defaultChildId"`
+	SoftwareGroupID *string `json:"softwareGroupId,omitempty" doc:"Only the apps of this software group (and the system's own) are allowed in this account"`
 }
 
 // TempWindow is a temporary override for a child.
@@ -191,7 +204,25 @@ func registerLinks(api huma.API, d *Deps) {
 			}
 			a.ChildIDs = append(a.ChildIDs, c)
 		}
-		return &struct{ Body Assignment }{a}, rows.Err()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		rows.Close()
+		users, err := d.DB.QueryContext(ctx, `SELECT u.key, u.name, u.kind, u.managed, coalesce(d.id, ''), u.child_id, u.software_group_id
+			FROM device_user u LEFT JOIN device d ON d.parent_id = u.device_id AND d.user_key = u.key
+			WHERE u.device_id = ? ORDER BY u.kind <> 'main', u.name, u.key`, id)
+		if err != nil {
+			return nil, err
+		}
+		defer users.Close()
+		for users.Next() {
+			var u DeviceUser
+			if err := users.Scan(&u.Key, &u.Name, &u.Kind, &u.Managed, &u.DeviceID, &u.ChildID, &u.SoftwareGroupID); err != nil {
+				return nil, err
+			}
+			a.Users = append(a.Users, u)
+		}
+		return &struct{ Body Assignment }{a}, users.Err()
 	}
 	huma.Register(api, huma.Operation{OperationID: "get-device-assignment", Method: http.MethodGet, Path: Prefix + "/devices/{id}/assignment", Tags: dv, Summary: "Who uses a device"},
 		func(ctx context.Context, in *idPath) (*struct{ Body Assignment }, error) {
@@ -220,7 +251,23 @@ func registerLinks(api huma.API, d *Deps) {
 			if err := crud.CheckLock(ctx, d.env, p, "device", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
-			for _, c := range in.Body.ChildIDs {
+			var parent sql.NullString
+			if err := d.DB.QueryRowContext(ctx, `SELECT parent_id FROM device WHERE id = ?`, in.ID).Scan(&parent); err != nil {
+				return nil, err
+			}
+			if parent.Valid {
+				return nil, unprocessable("this is a user account; set who uses it in its device")
+			}
+			kids := in.Body.ChildIDs
+			if in.Body.DefaultChildID != nil {
+				kids = append(kids, *in.Body.DefaultChildID)
+			}
+			for _, u := range in.Body.Users {
+				if u.ChildID != nil {
+					kids = append(kids, *u.ChildID)
+				}
+			}
+			for _, c := range kids {
 				if !p.CanSeeChild(c) {
 					return nil, unprocessable("unknown child %q", c)
 				}
@@ -238,14 +285,18 @@ func registerLinks(api huma.API, d *Deps) {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM device_assignment_child WHERE device_id = ?`, in.ID); err != nil {
 				return nil, err
 			}
-			kids := in.Body.ChildIDs
-			if in.Body.DefaultChildID != nil {
-				kids = append(kids, *in.Body.DefaultChildID)
-			}
 			for _, c := range kids {
 				if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO device_assignment_child (device_id, child_id) VALUES (?, ?)`, in.ID, c); err != nil {
 					return nil, crud.Err(err)
 				}
+			}
+			for _, u := range in.Body.Users {
+				if _, err := tx.ExecContext(ctx, `UPDATE device_user SET child_id = ?, software_group_id = ? WHERE device_id = ? AND key = ?`, u.ChildID, u.SoftwareGroupID, in.ID, u.Key); err != nil {
+					return nil, crud.Err(err)
+				}
+			}
+			if err := devices.SyncUsers(ctx, tx, in.ID); err != nil {
+				return nil, err
 			}
 			if err := tx.Commit(); err != nil {
 				return nil, err

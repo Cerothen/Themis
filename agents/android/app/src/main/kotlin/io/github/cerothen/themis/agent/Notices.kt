@@ -102,6 +102,7 @@ class Notices(private val ctx: Context) {
                     BlockReason.TIME_UP -> R.string.why_time_up
                     BlockReason.DAILY_LIMIT -> R.string.why_daily
                     BlockReason.APP_LIMIT -> R.string.why_app_limit
+                    BlockReason.NOT_IN_ACCOUNT -> R.string.why_not_in_account
                     BlockReason.ALWAYS_BLOCKED, null -> R.string.why_blocked
                 },
             )

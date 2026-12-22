@@ -91,6 +91,8 @@ class AgentService : Service(), Commands.Host {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_USER_FOREGROUND)
+            addAction(Intent.ACTION_USER_BACKGROUND)
             if (DebugLog.enabled) {
                 addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
                 addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
@@ -187,7 +189,8 @@ class AgentService : Service(), Commands.Host {
         }.onFailure { DebugLog.w(TAG, "could not set the alarm", it) }
     }
 
-    private val screenOn get() = getSystemService(PowerManager::class.java).isInteractive
+    /** This user account is on the screen and the screen is on. */
+    private val screenOn get() = getSystemService(PowerManager::class.java).isInteractive && DeviceUsers.inFront(this)
 
     /**
      * An app came, went or was turned off: report the list, and see whether a push can still (or
@@ -217,20 +220,25 @@ class AgentService : Service(), Commands.Host {
         DebugLog.d(TAG) { "push ${if (app.store.wakeRegistered != null) "ready" else "gone"}: next check-in in ${(left / 60_000L).coerceAtLeast(1)} min" }
     }
 
-    /** Shared devices: forget the child at screen off and ask again at unlock. */
+    /** Forgets who signed in at screen off, and when another user account comes to the front; shared devices ask again at unlock. */
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val e = app.enforcer
             val pm = getSystemService(PowerManager::class.java)
             DebugLog.i(TAG, "${intent.action?.substringAfterLast('.')}${if (pm.isDeviceIdleMode) ", dozing" else ""}${if (pm.isPowerSaveMode) ", battery saver" else ""}")
             when (intent.action) {
+                Intent.ACTION_USER_FOREGROUND -> app.store.behind = false
+                Intent.ACTION_USER_BACKGROUND -> app.store.behind = true
+            }
+            when (intent.action) {
                 PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED, PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED -> return
-                Intent.ACTION_SCREEN_OFF -> {
+                Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_BACKGROUND -> {
                     // The processor stays on until the connection is closed properly: otherwise the
                     // server would send into a dead one instead of waking the device with a push.
                     socketUntil = SystemClock.elapsedRealtime() + SCREEN_OFF_LINGER_MS
                     keepAwake(context, SCREEN_OFF_LINGER_MS + AFTER_SYNC_AWAKE_MS)
-                    if (e.asksForChild) app.store.sessionChildId = null
+                    // Whoever was switched to is gone; a device with its own child is that child's again.
+                    app.store.sessionChildId = null
                     asleepDone = 0
                     scheduleCheckin(checkinWait(0))
                 }
@@ -240,7 +248,7 @@ class AgentService : Service(), Commands.Host {
                     asleepDone = 0
                     nextCheckinAt = minOf(nextCheckinAt, lastCheckinAt + checkinWait(0) * 60_000L)
                     socketWake.trySend(Unit)
-                    if (intent.action == Intent.ACTION_USER_PRESENT) askWho()
+                    if (intent.action != Intent.ACTION_SCREEN_ON) askWho()
                     if (Lockout.state(app.store) == Lockout.State.LOCKED) MainActivity.open(context)
                 }
             }
@@ -249,7 +257,7 @@ class AgentService : Service(), Commands.Host {
     }
 
     private fun askWho() {
-        if (app.enforcer.asksForChild && app.enforcer.childId() == null && Lockout.state(app.store) == Lockout.State.NORMAL) ChildPickerActivity.show(this)
+        if (DeviceUsers.inFront(this) && app.enforcer.asksForChild && app.enforcer.childId() == null && Lockout.state(app.store) == Lockout.State.NORMAL) ChildPickerActivity.show(this)
     }
 
     /** Fetch the children's shared time at the next loop (screen on, or another device uploaded). */
@@ -494,6 +502,7 @@ class AgentService : Service(), Commands.Host {
             phoneNumber = CallControl.ownNumber(this),
             capabilities = e.capabilities(),
             debug = BuildConfig.DEBUG,
+            users = DeviceUsers.report(this),
             signedBy = Updater.ownSigners(this).firstOrNull(),
             nextCheckinMinutes = nextCheckinMinutes,
         )

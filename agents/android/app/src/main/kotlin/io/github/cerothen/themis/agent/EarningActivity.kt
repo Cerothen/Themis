@@ -104,7 +104,7 @@ class EarningActivity : ComponentActivity() {
     /** Device Owner grants it silently; otherwise Android asks. */
     private suspend fun androidPermission(name: String): Boolean {
         fun have() = ContextCompat.checkSelfPermission(this, name) == PackageManager.PERMISSION_GRANTED
-        if (!have() && app.enforcer.isDeviceOwner) runCatching { app.enforcer.grantSelf(name) }
+        if (!have() && app.enforcer.ownsUser) runCatching { app.enforcer.grantSelf(name) }
         if (have()) return true
         if (permissionAnswer != null) return false
         return suspendCancellableCoroutine { c ->

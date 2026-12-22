@@ -1,5 +1,6 @@
 package io.github.cerothen.themis.agent
 
+import android.provider.Settings
 import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
@@ -99,6 +100,10 @@ fun MainActivity.HomePage() {
     }
     if (p == null) { Text(stringResource(R.string.waiting_for_rules)); return }
     if (!e.canBlock) Text(stringResource(R.string.notice_cannot_block), color = MaterialTheme.colorScheme.error)
+    if (!e.hasUsageAccess && !e.hasAccessibility) Section(stringResource(R.string.usage_title)) {
+        Text(stringResource(R.string.usage_text))
+        Button(onClick = { runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } }) { Text(stringResource(R.string.allow)) }
+    }
     if (NetworkControl.modeNow(this) != NetworkControl.Mode.NONE && NetworkControl.needsConsent(this)) Section(stringResource(R.string.vpn_title)) {
         Text(stringResource(R.string.vpn_text))
         Button(onClick = { NetworkControl.consentIntent(this@HomePage)?.let { vpnConsent.launch(it) } }) { Text(stringResource(R.string.allow)) }
@@ -157,13 +162,17 @@ fun MainActivity.HomePage() {
 private fun MainActivity.HomeFooter(child: ChildRules?) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = { go(Page.PRIVACY) }) { Text(stringResource(R.string.privacy)) }
-        if (child != null && app.enforcer.asksForChild) {
+        if (child != null && app.enforcer.canSwitchChild) {
             if (child.flag("login.child_can_change", true)) TextButton(onClick = { go(Page.SIGN_IN) }) { Text(stringResource(R.string.my_sign_in)) }
             TextButton(onClick = {
-                app.store.sessionChildId = null
-                AgentService.poke(this@HomeFooter)
+                // A device that asks belongs to nobody until somebody signs in.
+                if (app.enforcer.asksForChild) { app.store.sessionChildId = null; AgentService.poke(this@HomeFooter) }
                 ChildPickerActivity.show(this@HomeFooter)
             }) { Text(stringResource(R.string.switch_child)) }
+        }
+        val accounts = remember { DeviceUsers.others(this@HomeFooter) }
+        accounts.forEach { (name, open) ->
+            TextButton(onClick = { runCatching { open() }.onFailure { message = it.message } }) { Text(stringResource(R.string.open_account, name)) }
         }
         TextButton(onClick = { go(Page.LICENSES) }) { Text(stringResource(R.string.licenses)) }
         if (BuildConfig.DEBUG) TextButton(onClick = { startActivity(GameLabActivity.intent(this@HomeFooter)) }) { Text("Game lab (debug)") }

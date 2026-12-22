@@ -25,7 +25,7 @@ class AgentApp : Application() {
             ),
         )
         WakePush.initFirebase(this)
-        if (store.enrolled) AgentService.start(this)
+        if (store.enrolled) AgentService.start(this) else DeviceUsers.resume(this)
     }
 
     companion object {

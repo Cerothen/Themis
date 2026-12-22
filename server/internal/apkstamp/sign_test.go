@@ -97,4 +97,3 @@ func TestApksigner(t *testing.T) {
 	}
 	check("EC")
 }
-

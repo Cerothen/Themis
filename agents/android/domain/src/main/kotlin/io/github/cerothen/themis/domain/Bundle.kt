@@ -197,6 +197,10 @@ data class LockoutConfig(
     val ntpServer: String = "time.android.com",
 )
 
+/** A software group used as the list of allowed apps. */
+@Serializable
+data class OnlyApps(val id: String = "", val name: String = "", val packages: List<String> = emptyList())
+
 @Serializable
 data class BundleDevice(
     val id: String = "",
@@ -205,6 +209,8 @@ data class BundleDevice(
     /** default_child, or ask (the child picks at unlock). */
     val loginMode: String = "default_child",
     val defaultChildId: String = "",
+    /** The only apps allowed in this user account of the device, whoever uses it; null without such a list. */
+    val onlyApps: OnlyApps? = null,
     val overridePinHash: String = "",
     val lockout: LockoutConfig = LockoutConfig(),
     /** Kind of collected data to days kept; 0 = until a parent deletes it. */
@@ -227,6 +233,10 @@ data class RulesBundle(
 
     /** Whether children choose who they are on this device. */
     val asks: Boolean get() = device.loginMode == "ask"
+
+    /** Who uses the device: [signedIn], else its default child; null when somebody has to say who they are. */
+    fun current(signedIn: String?): ChildRules? =
+        signedIn?.let(::child) ?: if (asks) null else child(device.defaultChildId) ?: children.singleOrNull()
 
     fun toJson(): String = json.encodeToString(serializer(), this)
 

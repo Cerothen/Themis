@@ -28,7 +28,7 @@ var commandPermission = map[string]string{
 	"message": "devices.command", "uninstall_app": "devices.command", "update_app": "devices.command",
 	"suspend_app": "devices.command", "unsuspend_app": "devices.command", "set_lock_password": "devices.command",
 	"screenshot": "devices.screen", "start_live_share": "devices.screen", "stop_live_share": "devices.screen",
-	"start_logs": "devices.logs",
+	"start_logs": "devices.logs", "create_user": "devices.enroll", "remove_user": "devices.remove",
 	"rotate_pin": "devices.pin", "offboard": "devices.remove", "wipe": "devices.erase",
 	"file_list": "devices.files", "file_delete": "devices.files.write", "file_mkdir": "devices.files.write",
 }
@@ -90,7 +90,7 @@ func (d *Deps) RotatePIN(ctx context.Context, q entity.Querier, deviceID string)
 func (d *Deps) readPIN(ctx context.Context, deviceID string) (OverridePIN, error) {
 	var sealed []byte
 	var o OverridePIN
-	if err := d.DB.QueryRowContext(ctx, `SELECT pin_encrypted, rotated_at FROM device_override_pin WHERE device_id = ?`, deviceID).Scan(&sealed, &o.RotatedAt); err != nil {
+	if err := d.DB.QueryRowContext(ctx, `SELECT pin_encrypted, rotated_at FROM device_override_pin WHERE device_id = (SELECT coalesce(parent_id, id) FROM device WHERE id = ?)`, deviceID).Scan(&sealed, &o.RotatedAt); err != nil {
 		return o, err
 	}
 	b, err := d.Sealer.Open(sealed)
@@ -314,7 +314,11 @@ func registerDevices(api huma.API, d *Deps) {
 			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
-			if _, err := d.RotatePIN(ctx, d.DB, in.ID); err != nil {
+			var of string
+			if err := d.DB.QueryRowContext(ctx, `SELECT coalesce(parent_id, id) FROM device WHERE id = ?`, in.ID).Scan(&of); err != nil {
+				return nil, crud.Err(err)
+			}
+			if _, err := d.RotatePIN(ctx, d.DB, of); err != nil {
 				return nil, crud.Err(err)
 			}
 			d.Audit(ctx, "device.pin_rotated", "device/"+in.ID, nil)

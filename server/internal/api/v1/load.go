@@ -213,6 +213,14 @@ func LoadChild(ctx context.Context, q entity.Querier, id string) (*policy.Child,
 	return pc, err
 }
 
+// rootDevice is the device whose policies and PIN apply: a user account has those of its device.
+func rootDevice(d *Device) string {
+	if d.ParentID != nil {
+		return *d.ParentID
+	}
+	return d.ID
+}
+
 // LoadDevice reads a device and what it reported about its capabilities.
 func LoadDevice(ctx context.Context, q entity.Querier, id string) (policy.Device, policy.DeviceCaps, error) {
 	d, err := crud.Get[Device](ctx, q, "device", id)
@@ -220,7 +228,7 @@ func LoadDevice(ctx context.Context, q entity.Querier, id string) (policy.Device
 		return policy.Device{}, policy.DeviceCaps{}, err
 	}
 	pd := policy.Device{ID: d.ID, OS: d.OS, Timezone: d.Timezone, SDK: d.SDK, Tier: d.ControlTier, Agent: d.AgentVersion}
-	if pd.Policies, err = linkedPolicies(ctx, q, "device_id", id); err != nil {
+	if pd.Policies, err = linkedPolicies(ctx, q, "device_id", rootDevice(d)); err != nil {
 		return pd, policy.DeviceCaps{}, err
 	}
 	caps := policy.DeviceCaps{OS: d.OS, SDK: d.SDK, Tier: d.ControlTier, Reported: map[string]policy.Capability{}}
@@ -330,7 +338,16 @@ func LoadBundleInput(ctx context.Context, q entity.Querier, s *seal.Sealer, devi
 		bi.LoginMode = "default_child"
 	}
 	bi.DefaultChildID = def.String
-	_ = q.QueryRowContext(ctx, `SELECT pin_hash FROM device_override_pin WHERE device_id = ?`, deviceID).Scan(&bi.OverridePinHash)
+	_ = q.QueryRowContext(ctx, `SELECT pin_hash FROM device_override_pin WHERE device_id = (SELECT coalesce(parent_id, id) FROM device WHERE id = ?)`, deviceID).Scan(&bi.OverridePinHash)
+	var only sql.NullString
+	err = q.QueryRowContext(ctx, `SELECT u.software_group_id FROM device d JOIN device_user u ON u.device_id = coalesce(d.parent_id, d.id)
+		AND iif(d.parent_id IS NULL, u.kind = 'main', u.key = d.user_key) WHERE d.id = ?`, deviceID).Scan(&only)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return bi, err
+	}
+	if g, ok := base.Library.Software[only.String]; ok {
+		bi.OnlyApps = &g
+	}
 	bi.Lockout = policy.Lockout{ExpireDays: 90, NTPServer: "time.android.com"}
 	var lk struct {
 		ExpireDays   *int    `json:"expireDays"`

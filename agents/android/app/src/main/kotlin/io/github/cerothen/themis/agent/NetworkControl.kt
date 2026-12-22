@@ -112,14 +112,14 @@ object NetworkControl {
 
     private fun devicePolicy(ctx: Context, mode: Mode, lockdown: Boolean) {
         val dpm = ctx.getSystemService(DevicePolicyManager::class.java)
-        if (!dpm.isDeviceOwnerApp(ctx.packageName)) return
+        if (!AgentApp.from(ctx).enforcer.ownsUser) return
         val admin = ComponentName(ctx, AdminReceiver::class.java)
         runCatching {
             val mine = dpm.getAlwaysOnVpnPackage(admin) == ctx.packageName
             if (mode != Mode.NONE) dpm.setAlwaysOnVpnPackage(admin, ctx.packageName, lockdown)
             else if (mine) dpm.setAlwaysOnVpnPackage(admin, null, false)
             val dns = mode == Mode.DNS
-            if (Build.VERSION.SDK_INT >= 29) {
+            if (Build.VERSION.SDK_INT >= 29 && dpm.isDeviceOwnerApp(ctx.packageName)) {
                 if (dns) {
                     dpm.setGlobalPrivateDnsModeOpportunistic(admin)
                     dpm.addUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS)

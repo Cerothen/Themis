@@ -336,7 +336,8 @@
     "chooseEarning": "Choisissez les questions et les taux à appliquer",
     "lockedBy": "En cours de modification par",
     "freeSkips": "Passages gratuits",
-    "freeSkipsHint": "Passer ce jeu n’utilise aucun passage et marche même s’il n’en reste plus. Pratique quand un mot est difficile à comprendre."
+    "freeSkipsHint": "Passer ce jeu n’utilise aucun passage et marche même s’il n’en reste plus. Pratique quand un mot est difficile à comprendre.",
+    "whoUsesHint": "Enfants autorisés à utiliser l’appareil. On peut passer à un autre depuis la page d’accueil de l’app, même si l’appareil a un enfant par défaut."
   },
   "links": {
     "createNew": "Créer...",
@@ -833,7 +834,22 @@
       "level_E": "Erreurs seulement",
       "newest": "Aller à la dernière ligne",
       "hint": "Les heures sont en UTC. Le journal peut contenir des noms de sites et d'applications, mais ni codes ni mots de passe. L'appareil cesse d'envoyer quand vous quittez cet onglet."
-    }
+    },
+    "users": "Utilisateurs de cet appareil",
+    "usersHint": "Les comptes utilisateurs du système. Un compte associé à un enfant démarre avec cet enfant ; les autres demandent qui l’utilise. On peut changer d’enfant à tout moment ; le choix par défaut revient au prochain verrouillage de l’écran.",
+    "mainUser": "Utilisateur principal",
+    "userNo": "Utilisateur {{n}}",
+    "userNotManaged": "Non contrôlé",
+    "userNotManagedHint": "L’app ne fonctionne pas dans ce compte, aucune règle ne s’y applique donc. Supprimez-le et ajoutez plutôt un utilisateur ici.",
+    "userNotStarted": "Pas encore ouvert",
+    "onlyApps": "N’autoriser que les apps de",
+    "onlyAppsNone": "Aucune liste : les règles décident",
+    "onlyAppsHint": "Les apps absentes de la liste sont bloquées dans ce compte, quel que soit l’enfant qui l’utilise. Le téléphone, les appels d’urgence, l’écran d’accueil et les autres éléments du système fonctionnent toujours. Les règles et limites de temps habituelles s’appliquent aux apps de la liste.",
+    "newUser": "Nouvel utilisateur",
+    "addUser": "Ajouter un utilisateur",
+    "removeUser": "Supprimer l’utilisateur",
+    "removeUserBody": "{{name}} et tout son contenu (apps, images, parties enregistrées) seront effacés de l’appareil. Cette action est irréversible.",
+    "isAccount": "Ceci est un compte utilisateur d’un autre appareil. Il en a les règles et les enfants ; choisissez son enfant et ses apps dans cet appareil, sous Règles."
   },
   "kid": {
     "picture": "Importer une photo",
@@ -877,7 +893,8 @@
     "setSignIn": "Définir la connexion"
   },
   "cg": {
-    "hint": "Vos propres jeux hors ligne, en .tar (ou un .zip contenant le .tar). Les appareils téléchargent la version la plus récente de chacun. Les parties jouées sont sous Rapports, Apprentissage.",
+    "hint": "Vos propres jeux : un fichier .zip, .tar, .tar.gz, .tar.zst, .tar.xz ou .tar.bz2 avec les fichiers du jeu. La spécification vous explique, à vous ou à un assistant IA comme Claude, Gemini ou Grok, comment en créer un. Les appareils téléchargent la version la plus récente de chacun. Les parties jouées sont sous Rapports, Apprentissage.",
+    "spec": "Spécification pour créer un jeu",
     "upload": "Importer un jeu",
     "delete": "Supprimer cette version ?",
     "sessions": "Parties jouées",
