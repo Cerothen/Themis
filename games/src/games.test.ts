@@ -35,7 +35,7 @@ describe.each(Object.entries(modules).map(([path, m]) => [path.split('/')[2], m.
       expect(g.check(p, start), `${at} solved from the start`).toBe(false);
       expect(g.check(p, end), `${at} not solved by ${JSON.stringify(end)}`).toBe(true);
       expect(g.ready?.(p, end) ?? true, `${at} not ready`).toBe(true);
-      for (const t of [g.prompt(p), g.answer(p), g.given(p, end), g.say?.(p) ?? 'ok']) expect(t, at).toMatch(/^(?!.*(undefined|NaN|null|\[object)).+/s);
+      for (const t of [g.prompt(p), g.answer(p), g.given(p, end), g.title?.(p) ?? 'ok', ...[g.say?.(p) ?? 'ok'].flat()]) expect(t, at).toMatch(/^(?!.*(undefined|NaN|null|\[object)).+/s);
       texts.add(JSON.stringify(p));
     }
     // Not the same few again and again.

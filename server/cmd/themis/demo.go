@@ -65,8 +65,8 @@ func demoCmd() *cobra.Command {
 				name, grade, color string
 				asked              [6][2]string
 			}{
-				{"Alex", "3", "#2f9e44", [6][2]string{{"622 + 55 = ?", "677"}, {"5 × 2 = ?", "10"}, {"20 ÷ 5 = ?", "4"}, {"346 + 421 = ?", "767"}, {"319 − 89 = ?", "230"}, {"4 × 3 = ?", "12"}}},
-				{"Sam", "6", "#1971c2", [6][2]string{{"62228 + 5505 = ?", "67733"}, {"11 × 3 = ?", "33"}, {"110 ÷ 11 = ?", "10"}, {"34574 + 42062 = ?", "76636"}, {"31875 − 8952 = ?", "22923"}, {"9 × 8 = ?", "72"}}},
+				{"Alex", "3", "#2f9e44", [6][2]string{{"8 ÷ 2 = ?", "4"}, {"20 ÷ 4 = ?", "5"}, {"612 + 311 = ?", "923"}, {"244 + 422 = ?", "666"}, {"980 + 8 = ?", "988"}, {"584 − 1 = ?", "583"}}},
+				{"Sam", "6", "#1971c2", [6][2]string{{"27 ÷ 3 = ?", "9"}, {"110 ÷ 10 = ?", "11"}, {"61173 + 31112 = ?", "92285"}, {"24473 + 42107 = ?", "66580"}, {"97929 + 875 = ?", "98804"}, {"58328 − 142 = ?", "58186"}}},
 			} {
 				child := ids.New()
 				exec(`INSERT INTO child (id, name, grade, color) VALUES (?, ?, ?, ?)`, child, c.name, c.grade, c.color)
@@ -86,7 +86,7 @@ func demoCmd() *cobra.Command {
 						if arithmetic == "" {
 							continue
 						}
-						// What the arithmetic game asks for seeds 1 to 6 at this grade.
+						// What the arithmetic game asks for these seeds at this grade.
 						task := c.asked[q]
 						given := task[1]
 						if outcome == "wrong" {
@@ -95,7 +95,7 @@ func demoCmd() *cobra.Command {
 						state, _ := json.Marshal(map[string]string{"prompt": task[0], "answer": task[1], "given": given, "state": given})
 						exec(`INSERT INTO custom_game_session (id, child_id, device_id, game_id, version, package_hash, grade, seed, settings_json, replay_state_json, passed, awarded_seconds, played_at, received_at)
 							SELECT ?, ?, ?, game_id, version, package_hash, ?, ?, '{}', ?, ?, ?, ?, ? FROM custom_game_version WHERE game_id = ?`,
-							ids.New(), child, device, "G"+c.grade, strconv.Itoa(q+1), string(state), outcome == "correct", credit, entity.Timestamp(at.Add(-time.Duration(q)*time.Minute)), entity.Timestamp(at), arithmetic)
+							ids.New(), child, device, "G"+c.grade, strconv.Itoa([]int{2, 3, 8, 9, 10, 11}[q]), string(state), outcome == "correct", credit, entity.Timestamp(at.Add(-time.Duration(q)*time.Minute)), entity.Timestamp(at), arithmetic)
 					}
 					seq++
 					exec(`INSERT INTO time_ledger (id, child_id, device_id, kind, seconds, occurred_at, device_seq) VALUES (?, ?, ?, 'earned', 240, ?, ?)`, ids.New(), child, device, entity.Timestamp(at), seq)

@@ -350,7 +350,7 @@ Each entry of `permissions` is a name, or an object with a `reason` that the par
 
 | Name | What the game then uses | Works at once |
 | --- | --- | --- |
-| `speak` | `MDMBridge.speak(text, {rate})` reads up to 2000 characters aloud, offline. `rate` 1 is normal, 0.5 half as fast. The promise resolves when it has finished. `MDMBridge.stopSpeaking()` stops it | yes |
+| `speak` | `MDMBridge.speak(text, {rate})` reads up to 2000 characters aloud, offline. `rate` 1 is normal, 0.5 half as fast. The promise resolves when it has finished. With `onWord: (start, end) => …` in the options the game hears where each word begins in the text, to light it up as it is read; not every voice tells, so a game that hears nothing in the first half second should guess from the lengths of the words. `MDMBridge.stopSpeaking()` stops it | yes |
 | `vibrate` | `MDMBridge.haptic(style)`: `"LIGHT"`, `"MEDIUM"`, `"SUCCESS"` or `"ERROR"`. Returns nothing | yes |
 | `keepAwake` | `MDMBridge.keepAwake(true)` keeps the screen on; `false` ends it. Only for rounds with a long pause between touches | yes |
 | `listen` | `MDMBridge.listen({locale: "en-CA"})` listens once and resolves with `{text}`: what was said, or `""`. Android 12 or newer, not in the web viewer | after a parent agrees |

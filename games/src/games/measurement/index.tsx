@@ -1,4 +1,7 @@
+import { mix } from '../../kit/mix';
 import { num, number, quiz, type Quiz } from '../../kit/quiz';
+import clocks, { clock } from './clock';
+import order from './order';
 
 const FACTS: [string, number][] = [
   ['How many days are in a week?', 7], ['How many hours are in a day?', 24], ['How many minutes are in an hour?', 60],
@@ -9,9 +12,14 @@ const COINS: [string, number][] = [['nickel', 5], ['dime', 10], ['quarter', 25],
 const UNITS: [string, string, number][] = [['m', 'cm', 100], ['km', 'm', 1000], ['kg', 'g', 1000], ['L', 'mL', 1000], ['hours', 'minutes', 60], ['minutes', 'seconds', 60], ['cm', 'mm', 10]];
 /** The bigger one first. */
 const COMPARE: Record<string, [string, string][]> = {
-  'is longer': [['a bus', 'a pencil'], ['a snake', 'a worm'], ['a train', 'a car'], ['a bed', 'a shoe'], ['a giraffe\'s neck', 'a cat\'s tail']],
-  'is heavier': [['an elephant', 'a mouse'], ['a bowling ball', 'a balloon'], ['a watermelon', 'a grape'], ['a car', 'a bicycle'], ['a dog', 'a feather']],
-  'holds more': [['a bathtub', 'a cup'], ['a pool', 'a bucket'], ['a pot', 'a spoon'], ['a jug', 'a glass'], ['a bottle', 'a thimble']],
+  'is longer': [['a bus', 'a pencil'], ['a snake', 'a bug'], ['a train', 'a car'], ['a bed', 'a shoe'], ['a whale', 'a fish']],
+  'is heavier': [['an elephant', 'a mouse'], ['a bowling ball', 'a balloon'], ['a watermelon', 'an apple'], ['a car', 'a bicycle'], ['a dog', 'a leaf']],
+  'holds more': [['a bathtub', 'a cup'], ['a pot', 'a spoon'], ['a truck', 'a shopping cart'], ['a barrel', 'a glass'], ['a bottle', 'a spoon']],
+};
+const PICTURES: Record<string, string> = {
+  'a bus': '🚌', 'a pencil': '✏️', 'a snake': '🐍', 'a bug': '🐞', 'a train': '🚆', 'a car': '🚗', 'a bed': '🛏️', 'a shoe': '👟', 'a whale': '🐳', 'a fish': '🐟', 'an elephant': '🐘', 'a mouse': '🐭',
+  'a bowling ball': '🎳', 'a balloon': '🎈', 'a watermelon': '🍉', 'an apple': '🍎', 'a bicycle': '🚲', 'a dog': '🐕', 'a leaf': '🍃', 'a bathtub': '🛁', 'a cup': '☕', 'a pot': '🍲', 'a spoon': '🥄',
+  'a truck': '🚚', 'a shopping cart': '🛒', 'a barrel': '🛢️', 'a glass': '🥛', 'a bottle': '🍾',
 };
 /** What to measure, the best unit first. */
 const BEST: [string, string[]][] = [
@@ -20,21 +28,21 @@ const BEST: [string, string[]][] = [
   ['the medicine in a spoon', ['mL', 'L', 'g']], ['the length of an ant', ['mm', 'm', 'km']], ['how long a movie lasts', ['hours', 'seconds', 'days']],
   ['how long a sneeze lasts', ['seconds', 'hours', 'minutes']],
 ];
-const clock = (minutes: number) => `${((Math.floor(minutes / 60) + 11) % 12) + 1}:${String(minutes % 60).padStart(2, '0')}`;
 
-export default quiz((r, g) => {
+const questions = quiz((r, g) => {
   const n = g.n;
   const ask = (text: string, answer: number, more?: Partial<Quiz>) => number(text, answer, g, r, { sign: false, ...more });
   const kinds: [boolean, () => Quiz][] = [
     [n <= 1, () => {
       const what = r.pick(Object.keys(COMPARE)), [big, small] = r.pick(COMPARE[what]), choices = r.shuffle([big, small]);
-      return { text: `Which ${what}: ${choices[0]} or ${choices[1]}?`, answer: big, choices };
+      return { text: `Which ${what}: ${choices[0]} or ${choices[1]}?`, answer: big, choices, pictures: { [big]: PICTURES[big], [small]: PICTURES[small] } };
     }],
     [n >= 1 && n <= 3, () => {
       const [thing, units] = r.pick(BEST);
       return { text: `Which unit would you use to measure ${thing}?`, answer: units[0], choices: r.shuffle(units) };
     }],
-    [n <= 2, () => { const [q, a] = r.pick(FACTS); return ask(q, a); }],
+    // Time comes with grade 1.
+    [n >= 1 && n <= 2, () => { const [q, a] = r.pick(FACTS); return ask(q, a); }],
     [n >= 1, () => {
       const pool = n >= 2 ? COINS : COINS.slice(0, 3), count = r.int(2, n >= 2 ? 5 : 3);
       const mine = Array.from({ length: count }, () => r.pick(pool));
@@ -79,3 +87,6 @@ export default quiz((r, g) => {
   ];
   return r.pick(kinds.filter(([fits]) => fits))[1]();
 }, { calculator: true });
+
+/** Questions, things to put in order to grade 6, and from grades 1 to 4 a clock to set. */
+export default mix({ questions, order, clocks }, (r, g) => { const k = r.int(1, 10); return g.n <= 6 && k <= 3 ? 'order' : g.n >= 1 && g.n <= 4 && k <= 6 ? 'clocks' : 'questions'; });

@@ -1,6 +1,7 @@
 import { game, type ViewProps } from '../../kit/game';
 import { Points } from '../../kit/points';
 import { num } from '../../kit/quiz';
+import { Read } from '../../kit/read';
 import type { Rng } from '../../kit/rng';
 import { Split } from '../../kit/ui';
 
@@ -26,7 +27,7 @@ function View({ p, s, set, live }: ViewProps<Puzzle, Point[]>) {
         )}
       </Points>
     }>
-      <ul class="clues">{p.clues.map((c, i) => <li key={i}>{c.text}</li>)}</ul>
+      <ul class="clues">{p.clues.map((c, i) => <li key={i}><Read text={c.text} /></li>)}</ul>
       <p class="count">{s.length} of {p.clues.length} {p.clues.length === 1 ? 'bolt' : 'bolts'}</p>
     </Split>
   );
@@ -64,7 +65,7 @@ export default game<Puzzle, Point[]>({
   check: (p, s) => s.length === p.clues.length && p.clues.every((c) => has(s, c.at)),
   solve: (p) => p.clues.map((c) => c.at),
   prompt: (p) => (p.clues.length === 1 ? p.clues[0].text : 'Put a bolt at each point'),
-  say: (p) => p.clues.map((c) => c.text).join('. '),
+  say: (p) => p.clues.map((c) => c.text),
   answer: (p) => p.clues.map((c) => (p.numbers ? name(c.at) : c.text)).join(', '),
   given(p, s) {
     if (p.numbers) return s.map(name).join(', ') || '–';

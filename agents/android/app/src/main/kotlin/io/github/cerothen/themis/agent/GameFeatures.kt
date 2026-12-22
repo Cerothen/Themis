@@ -75,20 +75,22 @@ class GameFeatures(
     /** Checks a permission and gets the Android one behind it, for the camera, microphone and location of the page. */
     suspend fun open(permission: String, android: String): Boolean = permission in available() && androidPermission(android)
 
-    /** Runs one call of the game and gives [reply] the answer, or a [GameRefusal]. */
-    fun request(name: String, args: JsonObject, reply: (Result<JsonElement>) -> Unit) {
+    /** Runs one call of the game and gives [reply] the answer, or a [GameRefusal]. [word] hears each word read aloud. */
+    fun request(name: String, args: JsonObject, word: (Int, Int) -> Unit, reply: (Result<JsonElement>) -> Unit) {
         scope.launch {
-            reply(runCatching { run(name, args) }.onFailure { DebugLog.i(TAG, "${pkg.gameId}: $name refused: ${it.message}") })
+            reply(runCatching { run(name, args, word) }.onFailure { DebugLog.i(TAG, "${pkg.gameId}: $name refused: ${it.message}") })
         }
     }
 
-    private suspend fun run(name: String, args: JsonObject): JsonElement {
+    private suspend fun run(name: String, args: JsonObject, word: (Int, Int) -> Unit): JsonElement {
         fun arg(k: String) = args[k] as? JsonPrimitive
         if (name == "stopSpeaking") { tts.stop(); return JsonNull }
         if (name !in pkg.permissions) throw GameRefusal(GameRefusal.NOT_ALLOWED, "$name is not allowed for this game")
         if (name !in available()) throw GameRefusal(GameRefusal.NOT_AVAILABLE, "$name is not available here")
         when (name) {
-            GamePermission.SPEAK -> suspendCancellableCoroutine { c -> tts.say(arg("text")?.content.orEmpty().take(2000), arg("rate")?.floatOrNull ?: 1f) { if (c.isActive) c.resume(Unit) } }
+            GamePermission.SPEAK -> suspendCancellableCoroutine { c ->
+                tts.say(arg("text")?.content.orEmpty().take(2000), arg("rate")?.floatOrNull ?: 1f, { a, b -> scope.launch { word(a, b) } }) { if (c.isActive) c.resume(Unit) }
+            }
             GamePermission.KEEP_AWAKE -> awake(arg("on")?.booleanOrNull == true)
             GamePermission.BRIGHTNESS -> bright(arg("level")?.floatOrNull?.coerceIn(0.01f, 1f))
             GamePermission.FLASHLIGHT -> torch(arg("on")?.booleanOrNull == true)

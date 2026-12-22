@@ -2,12 +2,12 @@ import { useEffect } from 'preact/hooks';
 import { useRun } from '../../kit/animate';
 import { game, type ViewProps } from '../../kit/game';
 import type { Rng } from '../../kit/rng';
-import { Button, Split, Svg } from '../../kit/ui';
+import { Button, cx, Drag, Split, Svg } from '../../kit/ui';
 
 type Style = 'cups' | 'halves' | 'quarters' | 'ml' | 'fractions' | 'litres' | 'ratio' | 'percent' | 'units';
 interface Beaker { parts: number; liquid: 0 | 1; unit?: string }
 /** Amounts are whole parts of size: millilitres, or how many parts make one. */
-interface Puzzle { style: Style; size: number; capacity: number; target: number; beakers: Beaker[]; ratio?: [number, number]; most?: number; pours: number[] }
+interface Puzzle { style: Style; size: number; capacity: number; target: number; beakers: Beaker[]; ratio?: [number, number]; most?: number; pours: number[]; /** The flask fills while the child adds, instead of only at the end. */ see?: boolean }
 
 const INK = ['#c04a6b', '#4a7fd0'];
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
@@ -44,17 +44,21 @@ function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, number[]>) {
   const { at, started, run, reset } = useRun(live, prefs.reducedMotion);
   useEffect(() => { if (live) reset(); }, [s]);
   const busy = !live || started, H = 230, unit = H / p.capacity;
+  const shown = p.see && live && !started ? s.length : at, add = (i: number) => { if (!busy && s.length < (p.most ?? 14)) set((old) => [...old, i]); };
   let level = 0;
   const layers = s.map((i, k) => {
-    const part = Math.max(0, Math.min(1, at - k)), h = Math.max(0, Math.min(p.beakers[i].parts * part, p.capacity - level)) * unit, y = 270 - level * unit - h;
+    const part = Math.max(0, Math.min(1, shown - k)), h = Math.max(0, Math.min(p.beakers[i].parts * part, p.capacity - level)) * unit, y = 270 - level * unit - h;
     level += p.beakers[i].parts * part;
-    return <rect key={k} x={62} y={y} width={176} height={h} fill={INK[p.beakers[i].liquid]} />;
+    return <rect key={k} x={62} y={y} width={176} height={h} class={cx(p.see && 'poured')} style={{ transformOrigin: `150px ${y + h}px` }} fill={INK[p.beakers[i].liquid]} />;
   });
   const line = 270 - p.target * unit, over = level > p.capacity;
   return (
     <Split board={
-      <Svg w={300} h={290} label="A flask">
+      <Svg w={300} h={290} label="A flask" data-drop="flask">
+        <rect width={300} height={290} fill="transparent" />
         <g>{layers}</g>
+        {level > 0 && [0, 1, 2, 3].map((i) => <circle key={i} class={`bubble in${i * 2}`} cx={86 + i * 43} cy={262} r={4 + (i % 2) * 2} fill="#fff" opacity={0.45} style={{ '--up': `${-Math.min(level, p.capacity) * unit + 14}px` }} />)}
+        {p.see && Array.from({ length: p.capacity }, (_, i) => <line key={i} x1={62} x2={(i + 1) % p.size ? 78 : 92} y1={270 - (i + 1) * unit} y2={270 - (i + 1) * unit} stroke="#b0bec5" stroke-width={3} />)}
         <path d="M62 30 V260 Q62 272 74 272 H226 Q238 272 238 260 V30" fill="none" stroke="#b0bec5" stroke-width={6} stroke-linecap="round" />
         {over && <text x={150} y={24} text-anchor="middle" font-size={26}>💦</text>}
         <line x1={50} x2={250} y1={line} y2={line} stroke="#ffc857" stroke-width={5} stroke-dasharray="12 7" />
@@ -63,8 +67,8 @@ function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, number[]>) {
     }>
       <div class="program">{s.map((b, k) => <button type="button" key={k} class="block" style={{ background: INK[p.beakers[b].liquid], color: '#fff' }} disabled={busy} aria-label="Take back" onClick={() => set((old) => old.filter((_, j) => j !== k))}>{label(p, p.beakers[b].parts, p.beakers[b].unit)}</button>)}{!s.length && 'Your pours'}</div>
       {p.most && <p class="count">{s.length} of {p.most} pours</p>}
-      <div class="row blocks">{p.beakers.map((b, i) => <Button key={i} disabled={busy || s.length >= (p.most ?? 14)} onTap={() => set((old) => [...old, i])}><span style={{ color: b.liquid ? '#8fb8ff' : '#ff8fb1' }}>🧪</span> {label(p, b.parts, b.unit)}</Button>)}</div>
-      {live && <Button kind="go wide" disabled={busy || !s.length} onTap={() => run(s.length, s.length * 500, () => { finish(s); setTimeout(reset, 1200); })}>Pour</Button>}
+      <div class="row blocks">{p.beakers.map((b, i) => <Drag key={i} kind="btn" disabled={busy || s.length >= (p.most ?? 14)} onTap={() => add(i)} onDrop={() => add(i)}><span style={{ color: b.liquid ? '#8fb8ff' : '#ff8fb1' }}>🧪</span> &nbsp;{label(p, b.parts, b.unit)}</Drag>)}</div>
+      {live && <Button kind="go wide" disabled={busy || !s.length} onTap={() => p.see ? finish(s) : run(s.length, s.length * 500, () => { finish(s); setTimeout(reset, 1200); })}>{p.see ? 'Check' : 'Pour'}</Button>}
     </Split>
   );
 }
@@ -73,8 +77,8 @@ const of = (...parts: number[]): Beaker[] => parts.map((n) => ({ parts: n, liqui
 const mix = (a: number[], b: number[]): Beaker[] => [...a.map((n): Beaker => ({ parts: n, liquid: 0 })), ...b.map((n): Beaker => ({ parts: n, liquid: 1 }))];
 
 function make(r: Rng, n: number): Omit<Puzzle, 'pours'> {
-  if (n === -1) return { style: 'cups', size: 1, capacity: 7, target: r.int(1, 6), beakers: of(1, 2) };
-  if (n === 0) return { style: 'halves', size: 2, capacity: 8, target: r.int(1, 7), beakers: of(1, 2) };
+  if (n === -1) return { see: true, style: 'cups', size: 1, capacity: 7, target: r.int(1, 6), beakers: of(1, 2) };
+  if (n === 0) return { see: true, style: 'halves', size: 2, capacity: 8, target: r.int(1, 7), beakers: of(1, 2) };
   if (n === 1) return { style: 'cups', size: 1, capacity: 12, target: r.int(3, 10), beakers: of(1, 2, 5), most: 0 };
   if (n === 2) return { style: 'quarters', size: 4, capacity: 14, target: r.int(3, 12), beakers: of(2, 1), most: 0 };
   if (n === 3) return { style: 'ml', size: 50, capacity: 44, target: r.int(6, 40), beakers: of(2, 5, 10), most: 0 };
@@ -124,7 +128,7 @@ export default game<Puzzle, number[]>({
   given: (p, s) => s.map((i) => label(p, p.beakers[i].parts, p.beakers[i].unit)).join(' + ') || '–',
   calculator: true,
   tries: 3,
-  help: () => 'Tap beakers to line up your pours',
+  help: (p) => (p.see ? 'Pour beakers into the flask up to the yellow line' : 'Tap beakers to line up your pours'),
   hint: (p, s) => ({ exact: '', under: 'Not enough.', over: 'Too much.', mix: 'The right amount, but the wrong mix.', many: 'The right amount, but too many pours.' })[result(p, s)] + ' Change it and try again.',
   View,
 });

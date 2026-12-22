@@ -7,7 +7,8 @@
  *    haptic, reportError, requestSkip. Objects are accepted and sent on as JSON text.
  *  - For what needs a permission: request(name, args) and its short forms listen, flashlight,
  *    keepAwake, brightness and stopSpeaking. They and speak return promises; a refusal has the
- *    code NOT_ALLOWED, NOT_AVAILABLE or FAILED. permissions lists what works here.
+ *    code NOT_ALLOWED, NOT_AVAILABLE or FAILED. permissions lists what works here. speak calls its
+ *    onWord(start, end) as each word begins, where the voice tells (MDM_WORD).
  *  - random(seed): the seeded generator every Themis host has, the same everywhere.
  *  - Game -> host messages (MDM_READY, MDM_SUBMIT_ANSWER, ...) posted to this window are handled
  *    the same way.
@@ -38,10 +39,10 @@
   }
   // Calls that wait for an answer.
   var waiting = {}, calls = 0;
-  function ask(m) {
+  function ask(m, word) {
     m.id = ++calls;
     return new Promise(function (done, fail) {
-      waiting[m.id] = { done: done, fail: fail };
+      waiting[m.id] = { done: done, fail: fail, word: word };
       out(m);
     });
   }
@@ -89,7 +90,7 @@
     reportProgress: function (data) { out({ type: 'progress', data: text(data) }); },
     submitAnswer: function (passed, result) { out({ type: 'submit', passed: !!passed, result: text(result) }); },
     saveState: function (state) { out({ type: 'save', state: text(state) }); },
-    speak: function (t, opts) { return quiet(ask({ type: 'speak', text: String(t || ''), rate: Number(opts && opts.rate) || 1 })); },
+    speak: function (t, opts) { return quiet(ask({ type: 'speak', text: String(t || ''), rate: Number(opts && opts.rate) || 1 }, opts && opts.onWord)); },
     haptic: function (style) { out({ type: 'haptic', style: String(style || 'LIGHT') }); },
     reportError: function (err) {
       err = err || {};
@@ -124,6 +125,11 @@
   // Host -> game.
   var methods = { MDM_INIT: 'init', MDM_PAUSE: 'pause', MDM_RESUME: 'resume', MDM_MUTE: 'setMuted', MDM_DESTROY: 'destroy' };
   function send(cmd) {
+    if (cmd.type === 'MDM_WORD') {
+      var s = waiting[cmd.id];
+      if (s && typeof s.word === 'function') s.word(cmd.start, cmd.end);
+      return;
+    }
     if (cmd.type === 'MDM_REPLY') {
       var w = waiting[cmd.id];
       delete waiting[cmd.id];

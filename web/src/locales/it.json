@@ -1000,7 +1000,8 @@
     "download": "Scarica",
     "played_one": "{{count}} partita giocata",
     "played_other": "{{count}} partite giocate",
-    "keptForReplay": "Conservata, perché le partite giocate con essa si possono rivedere"
+    "keptForReplay": "Conservata, perché le partite giocate con essa si possono rivedere",
+    "noVoice": "Questo browser non ha una voce in grado di leggere questo gioco. Aggiungi una voce inglese nelle impostazioni vocali del sistema o prova un altro browser."
   },
   "add": {
     "title": "Aggiungi dispositivo",

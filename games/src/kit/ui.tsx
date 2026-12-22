@@ -1,7 +1,8 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { calculate, calculatorKeys, formatNumber } from './calculator';
-import { haptic, speak } from './host';
+import { haptic } from './host';
+import { read } from './read';
 
 export const COLORS = ['#ffc857', '#8bd17c', '#8fb8ff', '#ff8fb1', '#c3a6ff', '#ff9f5a'];
 
@@ -64,6 +65,8 @@ export function Drag({ onDrop, onTap, disabled, children, kind, label }: { onDro
     const x0 = e.clientX, y0 = e.clientY;
     let far = false;
     setAt({ x: 0, y: 0 });
+    // Lights up the places it can go to.
+    document.body.classList.add('dragging');
     track(e, (m) => {
       far ||= Math.hypot(m.clientX - x0, m.clientY - y0) > 10;
       setAt({ x: m.clientX - x0, y: m.clientY - y0 });
@@ -73,6 +76,7 @@ export function Drag({ onDrop, onTap, disabled, children, kind, label }: { onDro
       const place = far && !cancelled ? dropAt(u) : null;
       if (el.current) el.current.style.pointerEvents = '';
       setAt(null);
+      document.body.classList.remove('dragging');
       if (cancelled) return;
       if (place !== null) { haptic('LIGHT'); onDrop(place); } else if (!far && onTap) { haptic('LIGHT'); onTap(); }
     });
@@ -130,8 +134,8 @@ export function Stepper({ value, min, max, step = 1, onChange, text, name, leap,
 export function Hear({ word }: { word: string }) {
   return (
     <div class="row">
-      <Button kind="soft hear" onTap={() => void speak(word)}>🔊 Hear the word</Button>
-      <Button kind="soft hear" onTap={() => void speak(word, 0.5)}>🐢 Slowly</Button>
+      <Button kind="soft hear" onTap={() => read([word])}>🔊 Hear the word</Button>
+      <Button kind="soft hear" onTap={() => read([word], 0.5)}>🐢 Slowly</Button>
     </div>
   );
 }
@@ -165,6 +169,14 @@ export function Calculator({ grade, onClose }: { grade: number; onClose: () => v
       </div>
     </div>
   );
+}
+
+const CHEERS: [string, string][] = [['🌟', 'Great!'], ['🚀', 'Super!'], ['🎉', 'You did it!'], ['🦄', 'Amazing!'], ['🏆', 'Well done!'], ['🐬', 'Brilliant!']];
+
+/** A word of praise, another one each time. */
+export function Cheer({ seed }: { seed: string }) {
+  const [face, word] = CHEERS[[...seed].reduce((t, c) => t + c.charCodeAt(0), 0) % CHEERS.length];
+  return <div class="cheer" role="status"><b>{face}</b>{word}</div>;
 }
 
 export function Confetti() {

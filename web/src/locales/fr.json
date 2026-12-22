@@ -1000,7 +1000,8 @@
     "download": "Télécharger",
     "played_one": "{{count}} partie jouée",
     "played_other": "{{count}} parties jouées",
-    "keptForReplay": "Conservée, car des parties jouées avec elle peuvent être rejouées"
+    "keptForReplay": "Conservée, car des parties jouées avec elle peuvent être rejouées",
+    "noVoice": "Ce navigateur n’a pas de voix capable de lire ce jeu. Ajoutez une voix anglaise dans les réglages vocaux du système ou essayez un autre navigateur."
   },
   "add": {
     "title": "Ajouter un appareil",

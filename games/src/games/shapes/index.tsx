@@ -1,8 +1,11 @@
+import { mix } from '../../kit/mix';
 import { number, quiz, type Quiz } from '../../kit/quiz';
+import fence from './fence';
+import holes from './holes';
 
 const POLYGONS: [string, number][] = [['triangle', 3], ['square', 4], ['rectangle', 4], ['pentagon', 5], ['hexagon', 6], ['octagon', 8]];
 
-export default quiz((r, g) => {
+const questions = quiz((r, g) => {
   const n = g.n, young = n <= 2;
   const count = (what: string) => {
     const [shape, k] = r.pick(POLYGONS);
@@ -25,3 +28,6 @@ export default quiz((r, g) => {
   ];
   return r.pick(kinds.filter(([fits]) => fits))[1]();
 }, { calculator: true });
+
+/** Questions, shapes to put in their holes for the youngest, and rectangles to draw from grade 3. */
+export default mix({ questions, holes, fence }, (r, g) => (g.n <= 2 ? (r.int(1, 5) <= 3 ? 'holes' : 'questions') : g.n <= 6 && r.int(1, 5) <= 2 ? 'fence' : 'questions'));

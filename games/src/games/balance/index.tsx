@@ -64,7 +64,7 @@ export default game<Puzzle, number | null>({
   check: (p, s) => s === p.answer,
   solve: (p) => p.answer,
   prompt: () => 'Balance the scale!',
-  say: (p) => `Which weight balances the scale? ${equation(p).replace('?', 'what')}`,
+  say: (p) => ['Balance the scale!', equation(p)],
   answer: (p) => equation(p).replace('?', num(p.answer)),
   given: (_, s) => (s === null ? '–' : num(s)),
   tries: 2,

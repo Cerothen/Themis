@@ -2,7 +2,9 @@ import { type Game, game, type ViewProps } from './game';
 import type { Grade } from './grades';
 import type { Rng } from './rng';
 import { Figure, Pies, type FigureSpec } from './figure';
-import { Button, cx, Keypad, Split } from './ui';
+import { Read, useSaid, within } from './read';
+import { Things, type ThingsSpec } from './things';
+import { Button, cx, Drag, Keypad, Split } from './ui';
 
 /** A question with one answer, tapped from a few choices or typed. */
 export interface Quiz {
@@ -13,7 +15,14 @@ export interface Quiz {
   figure?: FigureSpec;
   /** The answer may be below zero. */
   sign?: boolean;
-  say?: string;
+  /** What to do, above a text that doesn't say it. */
+  ask?: string;
+  /** Read aloud instead of the text. */
+  say?: string | string[];
+  /** A picture for a choice. */
+  pictures?: Record<string, string>;
+  /** Things to count, or to take away. */
+  things?: ThingsSpec;
   /** Two fractions (parts, of how many) shown as cakes. */
   pies?: [number, number][];
 }
@@ -24,24 +33,42 @@ export const same = (a: string, b: string) => value(a) === value(b) || (/\d/.tes
 const HOLE = /(?<=^|\s)\?(?=\s|,|$)/;
 /** Whether the "?" is a place to fill in rather than the end of a sentence. */
 const hasBlank = (q: Quiz) => HOLE.test(q.text);
+/** Choices that are words, and not numbers, signs or pictures. */
+const wordy = (c: string) => /[a-z]/i.test(c);
+
+/** One answer to choose: tapped, or dragged into the blank when there is one. It lights up while it is read. */
+function Choice({ c, i, blank, picture, chosen, live, onPick }: { c: string; i: number; blank: boolean; picture?: string; chosen: boolean; live: boolean; onPick: () => void }) {
+  const said = useSaid(c) && wordy(c);
+  const inside = picture ? <><b class="picture">{picture}</b>{c}</> : c;
+  if (blank) return <Drag kind={cx('btn pick', `in${i}`, !live && chosen && 'on')} disabled={!live} onTap={onPick} onDrop={(to) => { if (to === 'blank') onPick(); }}>{inside}</Drag>;
+  return <Button kind={cx(`in${i}`, said && 'said', !live && chosen && 'on', picture && 'pictured')} onTap={onPick}>{inside}</Button>;
+}
 
 function View({ p, s, set, finish, live }: ViewProps<Quiz, string>) {
   const blank = hasBlank(p);
-  const hole = <span class="blank">{s || '\u00a0'}</span>;
-  const at = p.text.search(HOLE);
-  const text = blank && <div class={cx('equation', p.text.length > 16 && 'small')}>{p.text.slice(0, at)}{hole}{p.text.slice(at + 1)}</div>;
-  const figure = p.figure && <Figure f={p.figure} />;
+  const hole = <span class="blank" data-drop="blank">{s || '\u00a0'}</span>;
+  const text = blank && <div class={cx('equation', p.text.length > 16 && 'small', !/[\w<>]/.test(p.text) && 'icons')}><Read text={p.text} hole={hole} /></div>;
+  const board = p.figure ? <Figure f={p.figure} /> : p.things && <Things {...p.things} />;
   if (p.choices) {
-    const words = p.choices.some((c) => c.length > 3 && !/^−?\d+$/.test(c));
-    const buttons = <div class={cx('choices', words && 'words')}>{p.choices.map((c) => <Button key={c} kind={!live && c === s ? 'on' : undefined} onTap={() => finish(c)}>{c}</Button>)}</div>;
-    return figure ? <Split board={figure}>{buttons}</Split> : <>{p.pies && <Pies pies={p.pies} />}{text}{buttons}</>;
+    const buttons = (
+      <div class={cx('choices', !p.pictures && p.choices.some((c) => c.length > 3 && wordy(c)) && 'words')}>
+        {p.choices.map((c, i) => <Choice key={c} c={c} i={i} blank={blank} picture={p.pictures?.[c]} chosen={c === s} live={live} onPick={() => finish(c)} />)}
+      </div>
+    );
+    return board ? <Split board={board}>{text}{buttons}</Split> : <>{p.pies && <Pies pies={p.pies} />}{text}{buttons}</>;
   }
   const typed = !blank && <div class="equation small typed">{hole}</div>;
   return (
-    <Split board={figure || text || typed}>
-      <div class="entry">{figure && typed}<Keypad value={s} onChange={set} sign={p.sign} /></div>
+    <Split board={board || text || typed}>
+      <div class="entry">{board && (text || typed)}<Keypad value={s} onChange={set} sign={p.sign} /></div>
     </Split>
   );
+}
+
+/** What is read aloud: the question, and then the choices that are words and not in it already. */
+function script(p: Quiz): string[] {
+  const say = typeof p.say === 'string' ? [p.say] : p.say ?? [...(p.ask ? [p.ask] : []), p.text];
+  return [...say, ...(p.choices ?? []).filter((c) => wordy(c) && !say.some((t) => within(t, c)))];
 }
 
 /** Makes a game of a function that draws questions. */
@@ -52,11 +79,12 @@ export function quiz(make: (r: Rng, g: Grade) => Quiz, more: Partial<Game<Quiz, 
     check: (p, s) => same(s, p.answer),
     solve: (p) => p.answer,
     prompt: (p) => p.text,
-    say: (p) => p.say ?? p.text,
+    title: (p) => p.ask,
+    say: script,
     answer: (p) => p.answer,
     given: (_, s) => s,
     ready: (p, s) => (p.choices ? null : /\d/.test(s)),
-    ownPrompt: hasBlank,
+    ownPrompt: (p) => hasBlank(p) && !p.ask,
     View,
     ...more,
   });

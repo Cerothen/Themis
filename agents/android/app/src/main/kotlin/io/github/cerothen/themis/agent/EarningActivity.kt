@@ -422,7 +422,7 @@ class EarningActivity : ComponentActivity() {
             val bridge = remember(round) {
                 GameBridge(round.controller, object : GameHost {
                     override fun ready() { if (round.pane.loading) { round.pane.loading = false; round.loadedAt = Instant.now() } }
-                    override fun request(name: String, args: JsonObject, reply: (Result<JsonElement>) -> Unit) = round.features.request(name, args, reply)
+                    override fun request(name: String, args: JsonObject, word: (Int, Int) -> Unit, reply: (Result<JsonElement>) -> Unit) = round.features.request(name, args, word, reply)
                     override fun submit(passed: Boolean, result: String) = customSubmit(round, passed, result)
                     override fun skip() = this@EarningActivity.skip()
                     override fun save(state: String) {

@@ -35,21 +35,49 @@ function direct(m: Record<string, unknown>): GameEvent | null {
 /** What this page can do for a game; camera, microphone and location are the browser's own. */
 const SUPPORTED = ['speak', 'vibrate', 'keepAwake', 'camera', 'microphone', 'location', 'internet'];
 
+/** Kept while it speaks: Chrome drops an utterance nobody holds, and its events with it. */
+const held = new Set<SpeechSynthesisUtterance>();
+
+/** The browser's voices, which some browsers load only when first asked. */
+const voices = () => new Promise<SpeechSynthesisVoice[]>((done) => {
+  const have = speechSynthesis.getVoices();
+  if (have.length) return done(have);
+  const finish = () => { clearTimeout(late); speechSynthesis.removeEventListener('voiceschanged', finish); done(speechSynthesis.getVoices()); };
+  const late = setTimeout(finish, 1500);
+  speechSynthesis.addEventListener('voiceschanged', finish);
+});
+
+/** Reads a text aloud in the game's language, whatever language this page has. */
+async function speak(text: string, rate: number, lang: string, word: (start: number, end: number) => void): Promise<void> {
+  const short = lang.toLowerCase().split('-')[0];
+  const fits = (await voices()).filter((v) => v.lang.toLowerCase().replace('_', '-').split('-')[0] === short);
+  if (!fits.length) throw Object.assign(new Error(`no ${short} voice`), { code: 'NOT_AVAILABLE' });
+  if (speechSynthesis.speaking || speechSynthesis.pending) {
+    speechSynthesis.cancel();
+    // Chrome loses what is said in the same moment as cancel().
+    await new Promise((r) => setTimeout(r, 80));
+  }
+  speechSynthesis.resume();
+  await new Promise<void>((done, fail) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = fits.find((v) => v.default) ?? fits.find((v) => v.localService) ?? fits[0];
+    u.lang = u.voice.lang;
+    u.rate = Math.min(2, Math.max(0.4, rate));
+    u.onboundary = (e) => { if (e.name === 'word') word(e.charIndex, e.charIndex + (e.charLength || 1)); };
+    u.onend = () => done();
+    u.onerror = (e) => (e.error === 'interrupted' || e.error === 'canceled' ? done() : fail(Object.assign(new Error(e.error), { code: 'FAILED' })));
+    held.clear();
+    held.add(u);
+    speechSynthesis.speak(u);
+  });
+}
+
 /** Answers a game's call that waits for one. The rest need a device. */
-async function answer(ev: GameEvent, allowed: string[], muted: boolean): Promise<void> {
+async function answer(ev: GameEvent, allowed: string[], muted: boolean, lang: string, word: (start: number, end: number) => void): Promise<void> {
   const name = ev.type === 'speak' ? 'speak' : ev.name ?? '';
   if (name === 'stopSpeaking') return window.speechSynthesis?.cancel();
   if (!allowed.includes(name)) throw Object.assign(new Error(`${name} is not allowed for this game`), { code: 'NOT_ALLOWED' });
-  if (name === 'speak' && 'speechSynthesis' in window) {
-    speechSynthesis.cancel();
-    if (muted) return;
-    return new Promise((done) => {
-      const u = new SpeechSynthesisUtterance(ev.text ?? '');
-      u.rate = ev.rate ?? 1;
-      u.onend = u.onerror = () => done();
-      speechSynthesis.speak(u);
-    });
-  }
+  if (name === 'speak' && 'speechSynthesis' in window) return muted ? undefined : speak(ev.text ?? '', ev.rate ?? 1, lang, word);
   if (name === 'keepAwake') return;
   throw Object.assign(new Error(`${name} needs a device`), { code: 'NOT_AVAILABLE' });
 }
@@ -58,12 +86,13 @@ async function answer(ev: GameEvent, allowed: string[], muted: boolean): Promise
  * Plays a stored game version in an iframe with sandbox="allow-scripts" only: an opaque origin with
  * no cookies, storage or access to this page. Files come from a short-lived signed path.
  */
-export function GameViewer({ gameId, version, config, permissions }: { gameId: string; version: string; config: GameConfig; permissions: string[] }) {
+export function GameViewer({ gameId, version, config, permissions, lang = 'en' }: { gameId: string; version: string; config: GameConfig; permissions: string[]; /** What the game's texts are in. */ lang?: string }) {
   const { t, i18n } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
   const [events, setEvents] = useState<GameEvent[]>([]);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [silent, setSilent] = useState(false);
   const link = useQuery({
     queryKey: ['replay-url', gameId, version],
     queryFn: () => unwrap(api.POST('/api/v1/custom-games/{id}/versions/{version}/replay-url', { params: { path: { id: gameId, version } } })),
@@ -85,7 +114,11 @@ export function GameViewer({ gameId, version, config, permissions }: { gameId: s
       if (ev.type === 'speak' || ev.type === 'request') {
         const id = ev.id;
         const reply = (r: object) => frame.current?.contentWindow?.postMessage({ type: 'themis-cmd', cmd: { type: 'MDM_REPLY', id, ...r } }, '*');
-        void answer(ev, permissions, muted).then(() => reply({ ok: true, value: null }), (x: Error & { code?: string }) => reply({ ok: false, code: x.code ?? 'FAILED', message: x.message }));
+        const word = (start: number, end: number) => frame.current?.contentWindow?.postMessage({ type: 'themis-cmd', cmd: { type: 'MDM_WORD', id, start, end } }, '*');
+        void answer(ev, permissions, muted, lang, word).then(() => reply({ ok: true, value: null }), (x: Error & { code?: string }) => {
+          if (ev?.type === 'speak' && x.code !== 'NOT_ALLOWED') setSilent(true);
+          reply({ ok: false, code: x.code ?? 'FAILED', message: x.message });
+        });
         return;
       }
       const got = ev;
@@ -93,7 +126,9 @@ export function GameViewer({ gameId, version, config, permissions }: { gameId: s
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [muted, permissions]);
+  }, [muted, permissions, lang]);
+  // Nothing goes on talking after the game is closed.
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
   const post = (m: unknown) => frame.current?.contentWindow?.postMessage(m, '*');
   const command = (cmd: Record<string, unknown>) => post({ type: 'themis-cmd', cmd });
@@ -136,6 +171,7 @@ export function GameViewer({ gameId, version, config, permissions }: { gameId: s
         <Switch size="xs" label={t('cg.mute')} checked={muted} onChange={(e) => { setMuted(e.currentTarget.checked); command({ type: 'MDM_MUTE', muted: e.currentTarget.checked }); }} />
         {submit && <Badge color={submit.passed ? 'green' : 'red'}>{t(submit.passed ? 'cg.passed' : 'cg.notPassed')}</Badge>}
       </Group>
+      {silent && <Text size="xs" c="dimmed">{t('cg.noVoice')}</Text>}
       {error && <Text size="xs" c="red">{error.message}</Text>}
     </Stack>
   );

@@ -40,7 +40,8 @@ A game is one object (`games/src/kit/game.ts`):
 
 - `make(random, grade)` makes the puzzle. It depends on nothing but the seed and the grade, so both make the same puzzle again on any device.
 - `begin`, `check` and `solve` give the starting state, say whether a state is right, and give a right one. A state is plain JSON and goes into the report.
-- `prompt`, `say`, `answer` and `given` are the texts for the screen, the voice and the report.
+- `prompt`, `say`, `answer` and `given` are the texts for the screen, the voice and the report. `say` is one text or several, each as it stands on the screen.
+- A game can be of several kinds of puzzle (`kit/mix.tsx`): Measurement asks questions, puts things in order and sets clocks.
 - `View` draws a puzzle with a state. The runner around it adds the prompt, read-aloud, calculator, Check button, hints after a miss, confetti, and in a replay the tabs "What was answered", "Right answer" and "Play it".
 
 **Versions.** A package's version is the hash of its content. A server with changed games stores the new version, and keeps the old one as long as a played round refers to it. A replay therefore always runs the exact game the child had.
@@ -53,8 +54,8 @@ Ranges follow the strands of the Ontario curriculum: Mathematics 2020, Language 
 
 | Grades | Examples |
 | --- | --- |
-| JK, SK, 1 | Numbers to 20, picking from four answers, sink or float, printing letters, nickels and dimes, a mirror line |
-| 2, 3 | Three-digit sums, times tables, equal parts, change from $3, code with repeats, first cursive |
+| JK, SK, 1 | Numbers to 20 with things to count, picture patterns, more and fewer, shapes in their holes, ribbons in order, picking from four answers, sink or float, printing letters, nickels and dimes, a mirror line |
+| 2, 3 | Three-digit sums, number tiles that make a sum, a clock to set, part of a cake, times tables, equal parts, change from $3, code with repeats, first cursive |
 | 4 to 6 | Fractions and decimals, area, bills to $100, means, food chains, circuits, coordinates |
 | 7, 8 | Negative numbers, two-step equations, volume, ratios and percent, medians, transformations |
 
@@ -62,7 +63,11 @@ Ranges follow the strands of the Ontario curriculum: Mathematics 2020, Language 
 
 - A wrong try is no disaster: a short shake and a hint, never an error screen. Games with one obvious answer end at the first miss; others allow two or three.
 - Trying everything must never pay: the number of tries is limited, and a hint doesn't give the answer away.
+- Something to move, colour, count or build comes before a question with an answer to pick. What goes into a gap can be dragged there.
 - Everything can be done with taps; dragging is never the only way.
+- **Reading aloud** lights up each word on the screen while it is said, and an answer while it is named, so that a child learns which word is which. In JK to grade 2 the line that says what to do is read too. A voice that doesn't report its words is followed by a guess from their length.
+- In JK and SK the picture shows what the child has done so far (the flask fills with every pour, things can be counted by tapping). Later the child has to work it out first.
+- Time (clocks, minutes, days) starts in grade 1.
 - Emoji only where Android 8 has them.
 - **Calculator:** offered where working it out is a step towards something else (word problems, measurement, shapes, money, cannon, potion, timing, bolts, map pin, data bars), never in drill games, and not in JK and SK. Keys by grade: 1 to 3 `+ −`; 4 and 5 add `× ÷`; 6 adds `.` and `%`; 7 and 8 add `( ) x² √ π`.
 - **Hearing a word:** the word can be heard again, also slowly. The app uses the best English voice on the device that works offline.

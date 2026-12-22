@@ -14,7 +14,7 @@ function voice(lang: string): SpeechSynthesisVoice | undefined {
 let awake: WakeLockSentinel | undefined;
 
 /** Does what a game asks for and is allowed to; the answer goes back to it. */
-async function answer(m: FromGame, allowed: string[], lang: string, muted: boolean): Promise<void> {
+async function answer(m: FromGame, allowed: string[], lang: string, muted: boolean, word: (start: number, end: number) => void): Promise<void> {
   const name = m.type === 'speak' ? 'speak' : m.name ?? '';
   const refuse = (code: string, why: string) => Object.assign(new Error(why), { code });
   if (name === 'stopSpeaking') return speechSynthesis.cancel();
@@ -28,6 +28,7 @@ async function answer(m: FromGame, allowed: string[], lang: string, muted: boole
       u.voice = voice(lang) ?? null;
       u.rate = Math.min(2, Math.max(0.4, m.rate ?? 1));
       return new Promise((done, fail) => {
+        u.onboundary = (e) => { if (e.name === 'word') word(e.charIndex, e.charIndex + (e.charLength || 1)); };
         u.onend = () => done();
         u.onerror = (e) => (e.error === 'interrupted' || e.error === 'canceled' ? done() : fail(refuse('FAILED', e.error)));
         speechSynthesis.speak(u);
@@ -60,7 +61,7 @@ export function Play({ play }: { play: Playing }) {
       heard.current = Date.now();
       if (m.type === 'speak' || m.type === 'request') {
         const reply = (r: object) => command({ type: 'MDM_REPLY', id: m.id, ...r });
-        answer(m, p.config.permissions as string[], String(p.config.locale), now.current.muted).then(() => reply({ ok: true, value: null }), (x) => reply({ ok: false, code: x.code ?? 'FAILED', message: x.message }));
+        answer(m, p.config.permissions as string[], String(p.config.locale), now.current.muted, (start, end) => command({ type: 'MDM_WORD', id: m.id, start, end })).then(() => reply({ ok: true, value: null }), (x) => reply({ ok: false, code: x.code ?? 'FAILED', message: x.message }));
       } else if (['ready', 'save', 'error', 'submit', 'skip'].includes(m.type)) {
         void send('game', { id: p.id, game: { type: m.type, passed: !!m.passed, result: m.result ?? '', state: m.state ?? '', message: m.message ?? '', fatal: !!m.fatal, crash: !!m.crash } });
         if (m.type === 'ready' && now.current.muted) command({ type: 'MDM_MUTE', muted: true });

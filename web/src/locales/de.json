@@ -1000,7 +1000,8 @@
     "download": "Herunterladen",
     "played_one": "{{count}} Runde gespielt",
     "played_other": "{{count}} Runden gespielt",
-    "keptForReplay": "Bleibt erhalten, weil damit gespielte Runden wiederholt werden können"
+    "keptForReplay": "Bleibt erhalten, weil damit gespielte Runden wiederholt werden können",
+    "noVoice": "Dieser Browser hat keine Stimme, die dieses Spiel vorlesen kann. Fügen Sie in den Spracheinstellungen des Systems eine englische Stimme hinzu oder nehmen Sie einen anderen Browser."
   },
   "add": {
     "title": "Gerät hinzufügen",

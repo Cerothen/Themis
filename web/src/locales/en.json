@@ -1000,7 +1000,8 @@
     "download": "Download",
     "played_one": "{{count}} round played",
     "played_other": "{{count}} rounds played",
-    "keptForReplay": "Kept, because rounds were played with it and can be replayed"
+    "keptForReplay": "Kept, because rounds were played with it and can be replayed",
+    "noVoice": "This browser has no voice that can read this game aloud. Add an English voice in the system’s speech settings, or try another browser."
   },
   "add": {
     "title": "Add device",

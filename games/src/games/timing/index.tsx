@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { useRun } from '../../kit/animate';
 import { game, type ViewProps } from '../../kit/game';
 import type { Rng } from '../../kit/rng';
+import { Read } from '../../kit/read';
 import { Button, Split, Stepper, Svg } from '../../kit/ui';
 
 /** A light the car reaches so many ticks after leaving; green at tick first, then every so many ticks. */
@@ -20,6 +21,9 @@ function rule(p: Puzzle, l: Light): string {
   const away = p.style === 'rate' ? `${l.metres} m away` : `${l.at} ticks away`;
   return `${away}, green ${l.first ? `at tick ${l.first}, then ` : ''}every ${l.every} ticks`;
 }
+
+/** What the child reads to work it out. */
+const clues = (p: Puzzle) => [...(p.speed ? [`The car drives ${p.speed} m per tick`] : []), ...p.lights.map((l, i) => `${p.lights.length > 1 ? `Light ${i + 1}: ` : 'The light: '}${rule(p, l)}`)];
 
 function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, number>) {
   const { at, started, run, reset } = useRun(live, prefs.reducedMotion);
@@ -48,8 +52,7 @@ function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, number>) {
       </Svg>
     }>
       <ul class="clues">
-        {p.speed && <li>The car drives {p.speed} m per tick</li>}
-        {p.lights.map((l, i) => <li key={i}>{p.lights.length > 1 ? `Light ${i + 1}: ` : 'The light: '}{rule(p, l)}</li>)}
+        {clues(p).map((t) => <li key={t}><Read text={t} /></li>)}
       </ul>
       <Stepper name="Leave at" text={when(p, s)} value={s} min={1} max={p.last} leap={p.last > 20 ? 10 : undefined} disabled={busy} onChange={set} />
       {live && <Button kind="go wide" disabled={busy} onTap={() => run(wait + stop + 0.6, 700 + (wait + stop) * 180, () => { finish(s); setTimeout(reset, 1200); })}>Go</Button>}
@@ -70,6 +73,14 @@ function draw(r: Rng, n: number): Puzzle {
   return { style: 'rate', speed, lights: ats.map((at) => ({ at, every: r.int(3, 6), first: n === 8 ? r.int(0, 3) : 0, metres: at * speed })), last: n === 6 ? 40 : n === 7 ? 50 : 60 };
 }
 
+function question(p: Puzzle): string {
+  const l = p.lights[0];
+  if (p.style === 'beat') return `The light turns green on beat ${l.first}. When should the car go?`;
+  if (p.style === 'skip') return `The light is green every ${l.every} ticks. The car takes ${l.at} ticks to get there. When can it leave?`;
+  if (p.style === 'clock') return `It is ${time(p, 0)}. The drive to the light takes ${l.at * 5} minutes. When should you leave?`;
+  return 'When should the car leave, so that every light is green when it gets there?';
+}
+
 /** Choose when the car leaves, so that every light is green when it gets there. */
 export default game<Puzzle, number>({
   // Possible, and not so easy that most starts work.
@@ -77,14 +88,8 @@ export default game<Puzzle, number>({
   begin: (p) => starts(p).find((t) => !right(p, t))!,
   check: right,
   solve: (p) => starts(p).find((t) => right(p, t))!,
-  prompt(p) {
-    const l = p.lights[0];
-    if (p.style === 'beat') return `The light turns green on beat ${l.first}. When should the car go?`;
-    if (p.style === 'skip') return `The light is green every ${l.every} ticks. The car takes ${l.at} ticks to get there. When can it leave?`;
-    if (p.style === 'clock') return `It is ${time(p, 0)}. The drive to the light takes ${l.at * 5} minutes. When should you leave?`;
-    return 'When should the car leave, so that every light is green when it gets there?';
-  },
-  say: (p) => `When should the car leave? ${p.speed ? `It drives ${p.speed} metres per tick. ` : ''}${p.lights.map((l, i) => `Light ${i + 1}: ${rule(p, l).replace(' m ', ' metres ')}`).join('. ')}`,
+  prompt: question,
+  say: (p) => (p.lights.length > 1 ? [question(p), ...clues(p)] : question(p)),
   answer: (p) => starts(p).filter((t) => right(p, t)).slice(0, 4).map((t) => when(p, t)).join(' or '),
   given: when,
   calculator: true,

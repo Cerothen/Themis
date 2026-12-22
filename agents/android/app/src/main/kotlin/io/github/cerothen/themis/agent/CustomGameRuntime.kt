@@ -109,7 +109,7 @@ interface GameHost {
     fun submit(passed: Boolean, result: String)
     fun skip()
     /** A call that waits for an answer: speak, listen, flashlight and so on. */
-    fun request(name: String, args: JsonObject, reply: (Result<JsonElement>) -> Unit)
+    fun request(name: String, args: JsonObject, word: (Int, Int) -> Unit, reply: (Result<JsonElement>) -> Unit)
     fun save(state: String) {}
     fun progress(data: String) {}
     fun haptic(style: String) {}
@@ -146,7 +146,7 @@ class GameBridge(private val controller: GameController, private val host: GameH
         }
     }
 
-    private fun ask(id: String, name: String, args: JsonObject) = host.request(name, args) { controller.reply(id, it) }
+    private fun ask(id: String, name: String, args: JsonObject) = host.request(name, args, { a, b -> controller.word(id, a, b) }) { controller.reply(id, it) }
 }
 
 /**
@@ -174,6 +174,9 @@ class GameController {
     internal var view: WebView? = null
     var muted = false
         set(v) { field = v; send("""{"type":"MDM_MUTE","muted":$v}""") }
+
+    /** The voice reached a word of what the game asked it to read. */
+    fun word(id: String, start: Int, end: Int) { id.toLongOrNull()?.let { send("""{"type":"MDM_WORD","id":$it,"start":$start,"end":$end}""") } }
 
     /** Answers a call of the game. */
     fun reply(id: String, r: Result<JsonElement>) {

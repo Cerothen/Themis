@@ -3,10 +3,11 @@ import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Game, Prefs } from './game';
 import { gradeOf } from './grades';
-import { bridge, haptic, speak, type Config } from './host';
+import { bridge, haptic, type Config } from './host';
+import { Read, read } from './read';
 import { Rng } from './rng';
 import { calculatorKeys } from './calculator';
-import { Button, Calculator, Confetti, cx } from './ui';
+import { Button, Calculator, Cheer, Confetti, cx } from './ui';
 import './style.css';
 
 interface Report<S> { prompt: string; answer: string; given: string; durationMs: number; state: S }
@@ -32,15 +33,20 @@ function Round<P, S>({ g, config, p }: { g: Game<P, S>; config: Config; p: P }) 
   const prefs: Prefs = { reducedMotion: false, colorblindMode: false, highContrast: false, ...config.accessibilityPrefs };
   const n = gradeOf(config.grade).n;
   const ready = g.ready?.(p, s) ?? null;
-  const prompt = g.prompt(p);
+  const prompt = g.prompt(p), title = g.title?.(p) ?? prompt;
+  const tries = (typeof g.tries === 'function' ? g.tries(p) : g.tries) ?? 1;
+  const calculator = typeof g.calculator === 'function' ? g.calculator(p) : g.calculator;
   const say = g.say ? g.say(p) : prompt;
-  const canSpeak = !!say && !!bridge()?.permissions.includes('speak');
+  const help = g.help?.(p);
+  /** The youngest also hear what to do. */
+  const aloud = say === null ? [] : [...(typeof say === 'string' ? [say] : say), ...(help && n <= 2 && !g.audio ? [help] : [])];
+  const canSpeak = aloud.length > 0 && !!bridge()?.permissions.includes('speak');
 
   useEffect(() => {
     if (config.replayMode && !left) set(g.solve(p));
     bridge()?.onReady();
     started.current = Date.now();
-    if (g.audio && !config.replayMode && say) void speak(say);
+    if (g.audio && !config.replayMode) read(aloud);
   }, []);
 
   const finish = (end: S) => {
@@ -49,7 +55,7 @@ function Round<P, S>({ g, config, p }: { g: Game<P, S>; config: Config; p: P }) 
     set(() => end);
     if (!passed) {
       setMissed(true);
-      if (misses + 1 < (g.tries ?? 1)) {
+      if (misses + 1 < tries) {
         haptic('ERROR');
         setMisses(misses + 1);
         setNote(g.hint?.(p, end) ?? 'Not yet. Look again.');
@@ -82,16 +88,17 @@ function Round<P, S>({ g, config, p }: { g: Game<P, S>; config: Config; p: P }) 
         </div>
       )}
       <div class="head">
-        {!g.ownPrompt?.(p) && <h1 class={prompt.length > 90 ? 'long' : prompt.length > 40 ? 'mid' : undefined}>{prompt}</h1>}
-        {canSpeak && <Button kind="soft" label="Read it aloud" onTap={() => void speak(say)}>🔊</Button>}
-        {g.calculator && calculatorKeys(n).length > 0 && <Button kind="soft" label="Calculator" onTap={() => setCalc(true)}>🧮</Button>}
+        {!g.ownPrompt?.(p) && <h1 class={title.length > 90 ? 'long' : title.length > 40 ? 'mid' : undefined}><Read text={title} /></h1>}
+        {canSpeak && <Button kind="soft" label="Read it aloud" onTap={() => read(aloud)}>🔊</Button>}
+        {calculator && calculatorKeys(n).length > 0 && <Button kind="soft" label="Calculator" onTap={() => setCalc(true)}>🧮</Button>}
       </div>
       <div class={cx('stage', !live && 'locked')} key={view}>
         <g.View p={p} s={s} set={(v) => { if (live && !missed) set(v as S); }} finish={finish} prefs={prefs} live={live} />
       </div>
-      {note && view === 'play' && <p class="note">{note}</p>}
+      {note && view === 'play' && <p class="note"><Read text={note} /></p>}
       {ready !== null && view === 'play' && <Button kind="go wide" disabled={!live || missed || !ready} onTap={() => finish(s)}>Check</Button>}
       {over && !prefs.reducedMotion && <Confetti />}
+      {over && <Cheer seed={config.seed} />}
       {calc && <Calculator grade={n} onClose={() => setCalc(false)} />}
     </div>
   );

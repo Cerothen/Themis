@@ -24,10 +24,13 @@ export const isAllowed = (g: Game, key: string) => g.allowed?.[key] ?? ['speak',
 /** What is asked for and allowed, as devices get it. */
 export const granted = (g: Game | undefined, v: Version | undefined) => (g && v ? [...new Set(asks(v).filter((a) => isAllowed(g, a.key)).map((a) => a.name as string))] : []);
 
+/** The language a game shows its texts in here: ours when it has it, else its first. */
+const spokenIn = (v: Version, ours: string) => (v.manifest.supportedLocales?.includes(ours) ? ours : v.manifest.supportedLocales?.[0]);
+
 const randomSeed = () => crypto.getRandomValues(new BigUint64Array(1))[0].toString();
 /** Plays one version with a chosen grade, seed and settings; nothing is saved. */
 function Try({ v, chosen, permissions }: { v: Version; chosen: Record<string, unknown>; permissions: string[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [grade, setGrade] = useState(v.manifest.supportedGrades?.[0] ?? '');
   const [seed, setSeed] = useState(randomSeed);
   const schema = v.manifest.settingsSchema ?? [];
@@ -41,7 +44,7 @@ function Try({ v, chosen, permissions }: { v: Version; chosen: Record<string, un
         <TextInput label={t('cg.seed')} value={seed} onChange={(e) => setSeed(e.currentTarget.value.replace(/\D/g, '').slice(0, 20))} />
         <Button variant="default" onClick={() => setSeed(randomSeed())}>{t('cg.newSeed')}</Button>
       </Group>
-      <GameViewer gameId={v.gameId} version={v.version} config={config} permissions={permissions} />
+      <GameViewer gameId={v.gameId} version={v.version} config={config} permissions={permissions} lang={spokenIn(v, i18n.language)} />
       {schema.length > 0 && <GameSettings schema={schema} values={values} onChange={setValues} />}
     </Stack>
   );
@@ -74,7 +77,7 @@ export function reported(s: Session): { state: unknown; prompt?: string; answer?
 
 /** A played round exactly as the child had it: the same version, seed, grade and settings. */
 export function ReplayModal({ round, onClose }: { round: Session | null; onClose: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const fmt = useFormat();
   const packages = useGamePackages();
   const listed = useList<Ent>('/games').data;
@@ -88,7 +91,7 @@ export function ReplayModal({ round, onClose }: { round: Session | null; onClose
         <Stack>
           <Table variant="vertical" layout="fixed"><Table.Tbody>{facts.map(([k, v]) => <Table.Tr key={k}><Table.Th w={130}>{t(k)}</Table.Th><Table.Td>{v}</Table.Td></Table.Tr>)}</Table.Tbody></Table>
           {version && version.manifest.replay !== 'EXACT' && <Alert variant="light">{t(version.manifest.replay === 'START' ? 'cg.sameStart' : 'cg.noReplay')}</Alert>}
-          {version ? version.manifest.replay !== 'NONE' && <GameViewer gameId={round.gameId} version={round.version} permissions={granted(game, version)} config={{ seed: round.seed, grade: round.grade, settings: round.settings ?? {}, replayMode: true, replayState: said.state }} />
+          {version ? version.manifest.replay !== 'NONE' && <GameViewer gameId={round.gameId} version={round.version} permissions={granted(game, version)} lang={spokenIn(version, i18n.language)} config={{ seed: round.seed, grade: round.grade, settings: round.settings ?? {}, replayMode: true, replayState: said.state }} />
             : packages.isLoading ? <Loader size="sm" /> : <Text>{t('cg.missing')}</Text>}
         </Stack>
       )}

@@ -29,15 +29,20 @@ export interface Game<P, S> {
   solve(p: P): S;
   /** The task, on the screen and in the report. */
   prompt(p: P): string;
-  /** Read aloud instead of the prompt; null when reading it is the exercise. */
-  say?(p: P): string | null;
+  /**
+   * Read aloud instead of the prompt; null when reading it is the exercise. A list for several texts
+   * on the screen, each lit up word by word.
+   */
+  say?(p: P): string | string[] | null;
+  /** Above the game instead of the prompt, when the prompt says more than the child needs to read. */
+  title?(p: P): string | undefined;
   /** In words for the report: the right answer, and what the child did. */
   answer(p: P): string;
   given(p: P, s: S): string;
   /** Shows a Check button that works once this is true. Without it, or with null, the game ends itself with finish. */
   ready?(p: P, s: S): boolean | null;
   /** How often the child may be wrong; the last time ends the round. 1 unless it says so. */
-  tries?: number;
+  tries?: number | ((p: P) => number);
   /** What to do, below the game until the first miss. */
   help?(p: P): string;
   /** What is wrong with a state, after a miss with tries left. It must not give the answer away. */
@@ -45,7 +50,7 @@ export interface Game<P, S> {
   /** What is left of a state after such a miss; all of it when not given. */
   again?(p: P, s: S): S;
   /** Offers the calculator of the grade. Not where working it out is the point. */
-  calculator?: boolean;
+  calculator?: boolean | ((p: P) => boolean);
   /** The prompt is part of the game's own picture, so it isn't repeated above it. */
   ownPrompt?(p: P): boolean;
   /** Can't be played without hearing it; say() is spoken at the start. */

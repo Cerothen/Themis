@@ -155,3 +155,25 @@ test('a built-in game is downloaded, changed, uploaded and put back', async ({ a
   await page.getByRole('dialog', { name: 'Delete this version?' }).getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('2.0-mine')).toHaveCount(0);
 });
+
+test('a game reads aloud and lights up each word', async ({ app, page }) => {
+  // The browser of the tests has no voices, so one that says two words and stays at the second.
+  await page.addInitScript(() => {
+    const voice = { name: 'Test', lang: 'en-CA', default: true, localService: true, voiceURI: 'test' };
+    const said: string[] = [];
+    Object.assign(window, { said });
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class { constructor(public text: string) {} } });
+    Object.defineProperty(window, 'speechSynthesis', { value: {
+      speaking: false, pending: false, getVoices: () => [voice], addEventListener() {}, removeEventListener() {}, resume() {}, cancel() {},
+      speak(u: { text: string; onboundary: (e: object) => void }) { said.push(u.text); setTimeout(() => u.onboundary({ name: 'word', charIndex: u.text.indexOf(' ') + 1, charLength: 1 }), 50); },
+    } });
+  });
+  await page.goto('/learning/games');
+  await page.getByRole('row', { name: /Word problems/ }).getByRole('button', { name: 'Try' }).click();
+  await expect(app.dialog().getByText('Ready')).toBeVisible();
+  const game = app.dialog().frameLocator('iframe');
+  await game.getByRole('button', { name: 'Read it aloud' }).click();
+  const words = (await game.locator('h1').textContent())!.split(' ');
+  await expect(game.locator('.lit')).toHaveText(words[1]!);
+  expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual([expect.stringContaining(`${words[0]} ${words[1]}`)]);
+});

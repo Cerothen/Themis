@@ -1,4 +1,5 @@
 import { game, type ViewProps } from '../../kit/game';
+import { Read } from '../../kit/read';
 import { cx, Drag, Split } from '../../kit/ui';
 
 interface Performer { kind: string; hat: string; size: number }
@@ -65,7 +66,7 @@ function View({ p, s, set, live }: ViewProps<Puzzle, State>) {
         ))}
       </div>
     }>
-      <ul class={cx("clues", p.clues.length > 3 && "many")}>{p.clues.map((c, i) => <li key={i} style={!live && s.every((v) => v !== null) ? { borderColor: holds(p, c, s as number[]) ? '#8bd17c' : '#ff8a80' } : undefined}>{text(p, c)}</li>)}</ul>
+      <ul class={cx("clues", p.clues.length > 3 && "many")}>{p.clues.map((c, i) => <li key={i} style={!live && s.every((v) => v !== null) ? { borderColor: holds(p, c, s as number[]) ? '#8bd17c' : '#ff8a80' } : undefined}><Read text={text(p, c)} /></li>)}</ul>
       <div class="tray">{p.performers.map((who, i) => !s.includes(i) && <Drag key={i} disabled={!live} label={p.hats ? `${who.hat} hat` : who.kind} onDrop={(d) => put(i, Number(d))} onTap={() => { const free = s.indexOf(null); if (free >= 0) put(i, free); }}><Face who={who} n={n} small /></Drag>)}</div>
     </Split>
   );
@@ -100,7 +101,7 @@ export default game<Puzzle, State>({
   check: (p, s) => s.every((v) => v !== null) && p.clues.every((c) => holds(p, c, s as number[])),
   solve: (p) => p.answer,
   prompt: () => 'Put everyone on the right podium',
-  say: (p) => p.clues.map((c) => text(p, c)).join(' '),
+  say: (p) => p.clues.map((c) => text(p, c)),
   answer: (p) => p.answer.map((i) => p.performers[i][p.hats ? 'hat' : 'kind']).join(', '),
   given: (p, s) => s.map((i) => (i === null ? '–' : p.performers[i][p.hats ? 'hat' : 'kind'])).join(', '),
   ready: (_, s) => !s.includes(null),
