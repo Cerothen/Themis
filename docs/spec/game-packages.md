@@ -89,7 +89,7 @@ One JSON object. Strict JSON: no comments, no trailing commas.
 | Key | Type | Rule |
 | --- | --- | --- |
 | `specVersion` | string | `"3.0"` |
-| `id` | string | Names the game for ever. Lower-case letters and digits, in groups separated by single dashes: `telling-time`. At most 64 characters. MUST NOT start with `builtin-` |
+| `id` | string | Names the game for ever. Lower-case letters and digits, in groups separated by single dashes: `telling-time`. At most 64 characters. MUST NOT start with `builtin-`, except in a changed copy of a built-in game, which keeps its id and takes that game's place |
 | `name` | string | What children and parents see. 1 to 80 characters |
 | `version` | string | 1 to 32 characters: letters, digits, `.`, `+`, `-`, starting with a letter or digit. Use `"1.0.0"` and raise it for **every** change: the same `id` and `version` with other content is refused, because a replay needs the version that was played |
 | `supportedGrades` | array of strings | At least one of `"JK"`, `"SK"`, `"G1"`, `"G2"`, `"G3"`, `"G4"`, `"G5"`, `"G6"`, `"G7"`, `"G8"`. List only grades for which the puzzle really differs or fits |

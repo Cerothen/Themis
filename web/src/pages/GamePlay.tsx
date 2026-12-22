@@ -6,6 +6,7 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { game as GameEntity } from '../entities';
 import { GameSettings } from '../entities/forms/gameSettings';
 import { useList, type Ent } from '../entities/rest';
+import { downloadGame } from '../lib/download';
 import { useFormat } from '../lib/format';
 import { GameViewer, type GameConfig } from './GameViewer';
 
@@ -46,7 +47,7 @@ function Try({ v, chosen, permissions }: { v: Version; chosen: Record<string, un
   );
 }
 
-/** Tries the newest version of the game behind an entry in the list of games. */
+/** Tries the active version of the game behind an entry in the list of games. */
 export function TryModal({ entry, version, onClose }: { entry?: Ent; version?: Version; onClose: () => void }) {
   const { t } = useTranslation();
   const packages = useGamePackages();
@@ -98,10 +99,11 @@ export function ReplayModal({ round, onClose }: { round: Session | null; onClose
 /** Learning > Games: every game can be played right here. */
 export function GamesTab() {
   const { t } = useTranslation();
+  const packages = useGamePackages();
   const [trying, setTrying] = useState<Ent | null>(null);
   return (
     <>
-      <GameEntity.Tab actions={[{ label: t('cg.try'), button: true, onClick: setTrying }]} />
+      <GameEntity.Tab actions={[{ label: t('cg.try'), button: true, onClick: setTrying }, { label: t('cg.download'), onClick: (r) => { const v = packages.data?.find((g) => g.key === r.key)?.versions?.[0]; if (v) downloadGame(v); } }]} />
       <TryModal entry={trying ?? undefined} onClose={() => setTrying(null)} />
     </>
   );

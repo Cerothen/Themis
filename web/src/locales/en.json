@@ -947,7 +947,7 @@
   "cg": {
     "needs": "Needs",
     "minChrome": "Runs with Chrome or Android System WebView {{version}} and later. Older devices don't offer it.",
-    "hint": "Your own games: a .zip, .tar, .tar.gz, .tar.zst, .tar.xz or .tar.bz2 with the game’s files. The specification tells you, or an AI assistant such as Claude, Gemini or Grok, how to make one. Devices download the newest version of each. Rounds played are under Reports, Learning.",
+    "hint": "Your own games: a .zip, .tar, .tar.gz, .tar.zst, .tar.xz or .tar.bz2 with the game’s files. The specification tells you, or an AI assistant such as Claude, Gemini or Grok, how to make one. You can also download a built-in game, change it and upload it here to replace it. An upload becomes the active version; earlier ones are kept. Rounds played are under Reports, Learning.",
     "spec": "Specification for making games",
     "upload": "Upload a game",
     "delete": "Delete this version?",
@@ -990,7 +990,17 @@
     "task": "Task",
     "given": "Child’s answer",
     "answer": "Right answer",
-    "missing": "This version of the game is no longer on the server."
+    "missing": "This version of the game is no longer on the server.",
+    "versions": "Versions",
+    "versionsHint": "Devices get the active version. Download one, change it (give it a new version in manifest.json) and upload it under Custom games to replace this game; every earlier version stays here to go back to.",
+    "active": "Active",
+    "own": "Built in",
+    "use": "Make active",
+    "nowActive": "Devices now get version {{version}}.",
+    "download": "Download",
+    "played_one": "{{count}} round played",
+    "played_other": "{{count}} rounds played",
+    "keptForReplay": "Kept, because rounds were played with it and can be replayed"
   },
   "add": {
     "title": "Add device",

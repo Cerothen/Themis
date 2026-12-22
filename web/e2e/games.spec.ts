@@ -124,3 +124,34 @@ test('free skips are a choice per game', async ({ app, page }) => {
   const games = (await app.api('GET', '/games')) as { key: string; freeSkips: boolean }[];
   expect(games.filter((g) => g.freeSkips).map((g) => g.key).sort()).toEqual(['spelling', 'tangram', 'word_forge']);
 });
+
+test('a built-in game is downloaded, changed, uploaded and put back', async ({ app, page }) => {
+  await page.goto('/learning/games');
+  const row = page.getByRole('row', { name: /Word Search/i });
+  await row.getByRole('button').last().click();
+  const saving = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Download' }).click();
+  const zip = await (await saving).path();
+  const dir = mkdtempSync(join(tmpdir(), 'own-'));
+  execFileSync('unzip', ['-q', zip, '-d', dir]);
+  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...manifest, version: '2.0-mine' }));
+  execFileSync('tar', ['-czf', `${dir}.tar.gz`, '-C', dir, '.']);
+  await page.goto('/learning/customGames');
+  await page.locator('input[type=file]').setInputFiles(`${dir}.tar.gz`);
+  await app.dialog().getByRole('button', { name: 'Save' }).click();
+  const mine = page.getByRole('row', { name: /2\.0-mine/ });
+  await expect(mine.getByText('Active')).toBeVisible();
+  const first = page.getByRole('row', { name: new RegExp(manifest.version) });
+  await first.getByRole('button', { name: 'Make active' }).click();
+  await expect(first.getByText('Active')).toBeVisible();
+  await expect(mine.getByRole('button', { name: 'Make active' })).toBeVisible();
+
+  await page.goto('/learning/games');
+  await row.getByRole('button', { name: 'Edit' }).click();
+  await app.tab('Versions');
+  await expect(app.dialog().getByText('2.0-mine')).toBeVisible();
+  await app.dialog().getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog', { name: 'Delete this version?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('2.0-mine')).toHaveCount(0);
+});

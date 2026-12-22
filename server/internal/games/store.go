@@ -1,6 +1,8 @@
 package games
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -10,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,7 +33,7 @@ const (
 var (
 	ErrNotFound   = errors.New("no such game or version")
 	ErrReferenced = errors.New("sessions refer to this version; it is kept so they can be replayed")
-	ErrBuiltin    = errors.New("this game comes with the server; leave it out of the earnings and game lists instead")
+	ErrBuiltin    = errors.New("this version comes with the server and stays; leave the game out of the earnings and game lists instead")
 	ErrConflict   = errors.New("this game id and version were already uploaded with different content; raise the version")
 )
 
@@ -150,20 +153,22 @@ type Version struct {
 	UnpackedSize int64    `json:"unpackedSize"`
 	Files        int      `json:"files"`
 	UploadedAt   string   `json:"uploadedAt" format:"date-time"`
+	Active       bool     `json:"active" doc:"The one devices get"`
+	Own          bool     `json:"own" doc:"Came with the server; can't be deleted"`
 	Sessions     int      `json:"sessions" doc:"Sessions that refer to it; a version with any can't be deleted"`
 	Manifest     Manifest `json:"manifest"`
 }
 
-// Game is a package id with its versions, newest upload first.
+// Game is a package id with its versions: the active one first, then the newest upload.
 type Game struct {
 	ID       string    `json:"id"`
 	Key      string    `json:"key" doc:"Its key in the list of games"`
-	Builtin  bool      `json:"builtin" doc:"Comes with the server; can't be deleted"`
-	Name     string    `json:"name" doc:"From the newest version"`
+	Builtin  bool      `json:"builtin" doc:"A game of the server; uploaded versions may replace it"`
+	Name     string    `json:"name" doc:"From the active version"`
 	Versions []Version `json:"versions"`
-	// Permissions as decided by a parent, and what the newest version still waits for.
+	// Permissions as decided by a parent, and what the active version still waits for.
 	Allowed   map[string]bool `json:"allowed" doc:"Decisions by permission name, or internet:<host>"`
-	Undecided []string        `json:"undecided" doc:"Asked for by the newest version, off until decided"`
+	Undecided []string        `json:"undecided" doc:"Asked for by the active version, off until decided"`
 }
 
 func now() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000Z") }
@@ -175,18 +180,101 @@ func (s *Store) unpackedDir(id, version string) string {
 	return filepath.Join(s.Dir, "unpacked", id, version)
 }
 
-// Add checks and stores an uploaded package. The same bytes uploaded again are accepted as is.
+// Add checks and stores an uploaded package and makes it the version devices get. The versions
+// before it stay. The same package uploaded again is accepted as is.
 func (s *Store) Add(ctx context.Context, b []byte, guardianID string) (*Version, error) {
-	return s.add(ctx, b, guardianID, false)
+	v, err := s.add(ctx, b, guardianID, false)
+	if err != nil {
+		return nil, err
+	}
+	return s.Activate(ctx, v.GameID, v.Version)
 }
+
+// Activate makes a stored version the one devices get.
+func (s *Store) Activate(ctx context.Context, id, version string) (*Version, error) {
+	if _, err := s.Version(ctx, id, version); err != nil {
+		return nil, err
+	}
+	if _, err := s.DB.ExecContext(ctx, `UPDATE custom_game SET active_version = ? WHERE id = ?`, version, id); err != nil {
+		return nil, err
+	}
+	if err := s.settle(ctx, id); err != nil {
+		return nil, err
+	}
+	s.changed(ctx)
+	return s.Version(ctx, id, version)
+}
+
+// settle gives the game's entry in the lists the grades of its active version.
+func (s *Store) settle(ctx context.Context, id string) error {
+	v, err := active(ctx, s.DB, id)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil // it went with its last version
+		}
+		return err
+	}
+	lo, hi := gradeRange(v.Manifest.SupportedGrades)
+	_, err = s.DB.ExecContext(ctx, `UPDATE game SET grade_min = ?, grade_max = ? WHERE custom_game_id = ? AND (grade_min <> ? OR grade_max <> ?)`, lo, hi, id, lo, hi)
+	return err
+}
+
+// active is the version of a game devices get.
+func active(ctx context.Context, q querier, id string) (*Version, error) {
+	v, err := scanVersion(q.QueryRowContext(ctx, `SELECT `+versionCols+versionFrom+` WHERE v.game_id = ?`+versionOrder+` LIMIT 1`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return &v, err
+}
+
+// Export is a version as a .zip that can be changed and uploaded again, with a name for the file.
+func (s *Store) Export(ctx context.Context, id, version string) (name string, b []byte, err error) {
+	v, err := s.Version(ctx, id, version)
+	if err != nil {
+		return "", nil, err
+	}
+	raw, err := os.ReadFile(s.Path(v.PackageHash))
+	if err != nil {
+		return "", nil, err
+	}
+	files, err := readArchive(raw)
+	if err != nil {
+		return "", nil, err
+	}
+	var buf bytes.Buffer
+	z := zip.NewWriter(&buf)
+	for _, f := range files {
+		w, err := z.Create(f.name)
+		if err != nil {
+			return "", nil, err
+		}
+		if _, err := w.Write(f.data); err != nil {
+			return "", nil, err
+		}
+	}
+	if err := z.Close(); err != nil {
+		return "", nil, err
+	}
+	return id + "-" + unsafeName.ReplaceAllString(version, "_") + ".zip", buf.Bytes(), nil
+}
+
+var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
 func (s *Store) add(ctx context.Context, b []byte, guardianID string, own bool) (*Version, error) {
 	m, files, err := Unpack(b)
 	if err != nil {
 		return nil, err
 	}
-	if IsBuiltin(m.ID) != own {
-		return nil, invalid("ids starting with %q are the server's own games", builtinPrefix)
+	if IsBuiltin(m.ID) && !own {
+		// A changed copy of a built-in game takes its place, under the same id.
+		var n int
+		if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM custom_game WHERE id = ?`, m.ID).Scan(&n); err != nil {
+			return nil, err
+		}
+		if n == 0 {
+			return nil, invalid("ids starting with %q are the server's own games, and there is none called %q", builtinPrefix, m.ID)
+		}
 	}
 	if !own {
 		if b, err = pack(files); err != nil {
@@ -238,19 +326,19 @@ func (s *Store) add(ctx context.Context, b []byte, guardianID string, own bool) 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO custom_game (id, created_at) VALUES (?, ?) ON CONFLICT (id) DO NOTHING`, m.ID, now()); err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO custom_game_version (game_id, version, package_hash, size, unpacked_size, files, manifest_json, uploaded_at, uploaded_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, m.ID, m.Version, hash, len(b), unpacked, len(files), string(mj), now(), by); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO custom_game_version (game_id, version, package_hash, size, unpacked_size, files, manifest_json, uploaded_at, uploaded_by, own)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, m.ID, m.Version, hash, len(b), unpacked, len(files), string(mj), now(), by, own); err != nil {
 		return nil, err
 	}
 	// The learning pages list it like any other game. One that must be heard starts with free
 	// skips: a device's voice doesn't say every word clearly.
 	lo, hi := gradeRange(m.SupportedGrades)
 	kind := "custom"
-	if own {
+	if IsBuiltin(m.ID) {
 		kind = "builtin"
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO game (id, name, type, key, category, grade_min, grade_max, custom_game_id, free_skips) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET grade_min = excluded.grade_min, grade_max = excluded.grade_max, custom_game_id = excluded.custom_game_id`,
+		ON CONFLICT (key) DO UPDATE SET custom_game_id = excluded.custom_game_id`,
 		ids.New(), m.Name, kind, KeyOf(m.ID), kind, lo, hi, m.ID, m.RequiresAudio); err != nil {
 		return nil, err
 	}
@@ -294,12 +382,20 @@ func writeFile(p string, b []byte) error {
 }
 
 const versionCols = `v.game_id, v.version, v.package_hash, v.size, v.unpacked_size, v.files, v.uploaded_at, v.manifest_json,
-	(SELECT count(*) FROM custom_game_session x WHERE x.game_id = v.game_id AND x.version = v.version)`
+	(SELECT count(*) FROM custom_game_session x WHERE x.game_id = v.game_id AND x.version = v.version), v.own,
+	v.version = CASE WHEN EXISTS (SELECT 1 FROM custom_game_version a WHERE a.game_id = c.id AND a.version = c.active_version) THEN c.active_version
+		ELSE (SELECT a.version FROM custom_game_version a WHERE a.game_id = c.id ORDER BY a.own DESC, a.uploaded_at DESC, a.rowid DESC LIMIT 1) END AS active`
+
+const (
+	versionFrom = ` FROM custom_game_version v JOIN custom_game c ON c.id = v.game_id`
+	// The active version first. Without a chosen one that is the server's own, or the newest.
+	versionOrder = ` ORDER BY v.game_id, active DESC, v.uploaded_at DESC, v.rowid DESC`
+)
 
 func scanVersion(r interface{ Scan(...any) error }) (Version, error) {
 	var v Version
 	var mj string
-	err := r.Scan(&v.GameID, &v.Version, &v.PackageHash, &v.Size, &v.UnpackedSize, &v.Files, &v.UploadedAt, &mj, &v.Sessions)
+	err := r.Scan(&v.GameID, &v.Version, &v.PackageHash, &v.Size, &v.UnpackedSize, &v.Files, &v.UploadedAt, &mj, &v.Sessions, &v.Own, &v.Active)
 	if err == nil {
 		err = json.Unmarshal([]byte(mj), &v.Manifest)
 		v.Manifest.MinChrome = MinChrome(v.Manifest.EcmaVersion)
@@ -309,20 +405,20 @@ func scanVersion(r interface{ Scan(...any) error }) (Version, error) {
 
 // Version returns one stored version.
 func (s *Store) Version(ctx context.Context, id, version string) (*Version, error) {
-	v, err := scanVersion(s.DB.QueryRowContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v WHERE v.game_id = ? AND v.version = ?`, id, version))
+	v, err := scanVersion(s.DB.QueryRowContext(ctx, `SELECT `+versionCols+versionFrom+` WHERE v.game_id = ? AND v.version = ?`, id, version))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return &v, err
 }
 
-// List returns every game with its versions, newest upload first.
+// List returns every game with its versions, the active one first.
 func (s *Store) List(ctx context.Context) ([]Game, error) {
 	allowed, err := s.allowed(ctx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v ORDER BY v.game_id, v.uploaded_at DESC, v.rowid DESC`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+versionCols+versionFrom+versionOrder)
 	if err != nil {
 		return nil, err
 	}
@@ -385,7 +481,9 @@ func (s *Store) Allow(ctx context.Context, id string, decided Allowed) error {
 
 // Delete removes a version no session refers to; the game goes with its last version.
 func (s *Store) Delete(ctx context.Context, id, version string) error {
-	if IsBuiltin(id) {
+	if v, err := s.Version(ctx, id, version); err != nil {
+		return err
+	} else if v.Own {
 		return ErrBuiltin
 	}
 	return s.remove(ctx, id, version)
@@ -419,6 +517,9 @@ func (s *Store) remove(ctx context.Context, id, version string) error {
 		_ = os.Remove(s.Path(v.PackageHash))
 	}
 	_ = os.RemoveAll(s.unpackedDir(id, version))
+	if err := s.settle(ctx, id); err != nil {
+		return err
+	}
 	s.changed(ctx)
 	return nil
 }

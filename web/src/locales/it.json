@@ -947,7 +947,7 @@
   "cg": {
     "needs": "Richiede",
     "minChrome": "Funziona con Chrome o Android System WebView {{version}} e successivi. I dispositivi più vecchi non lo offrono.",
-    "hint": "I tuoi giochi: un file .zip, .tar, .tar.gz, .tar.zst, .tar.xz o .tar.bz2 con i file del gioco. La specifica spiega a te, o a un assistente IA come Claude, Gemini o Grok, come crearne uno. I dispositivi scaricano la versione più recente di ognuno. Le partite giocate sono in Rapporti, Apprendimento.",
+    "hint": "I tuoi giochi: un file .zip, .tar, .tar.gz, .tar.zst, .tar.xz o .tar.bz2 con i file del gioco. La specifica spiega a te, o a un assistente IA come Claude, Gemini o Grok, come crearne uno. Puoi anche scaricare un gioco integrato, modificarlo e caricarlo qui per sostituirlo. Un caricamento diventa la versione attiva; le precedenti restano. Le partite giocate sono in Rapporti, Apprendimento.",
     "spec": "Specifica per creare giochi",
     "upload": "Carica un gioco",
     "delete": "Eliminare questa versione?",
@@ -990,7 +990,17 @@
     "task": "Esercizio",
     "given": "Risposta del bambino",
     "answer": "Risposta giusta",
-    "missing": "Questa versione del gioco non è più sul server."
+    "missing": "Questa versione del gioco non è più sul server.",
+    "versions": "Versioni",
+    "versionsHint": "I dispositivi ricevono la versione attiva. Scaricane una, modificala (con una nuova versione in manifest.json) e caricala in Giochi personalizzati per sostituire questo gioco; tutte le versioni precedenti restano qui.",
+    "active": "Attiva",
+    "own": "Integrata",
+    "use": "Rendi attiva",
+    "nowActive": "I dispositivi ricevono ora la versione {{version}}.",
+    "download": "Scarica",
+    "played_one": "{{count}} partita giocata",
+    "played_other": "{{count}} partite giocate",
+    "keptForReplay": "Conservata, perché le partite giocate con essa si possono rivedere"
   },
   "add": {
     "title": "Aggiungi dispositivo",

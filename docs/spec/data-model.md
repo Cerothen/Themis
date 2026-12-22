@@ -1,6 +1,6 @@
 # Data model
 
-SQLite in one file. The schema is `server/migrations/00001_init.sql`; this page explains how the tables fit together. Ids are ULIDs and times are UTC text. The database has **one connection**, so code never runs a query on it while a transaction or result set is open.
+SQLite in one file. The schema is `server/migrations/00001_init.sql` and the numbered files after it, which goose applies at the start; a published file never changes, a change of the schema is a new file; this page explains how the tables fit together. Ids are ULIDs and times are UTC text. The database has **one connection**, so code never runs a query on it while a transaction or result set is open.
 
 Every table a parent edits has `name`, `note`, `color`, and when and by whom it was created and changed. `server/internal/entity` declares each kind once (table, permission, what refers to it), and list, delete, usage and locks work from that.
 

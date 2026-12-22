@@ -2,6 +2,7 @@ import { Group, Stack, Text, Badge, NumberInput, Select, SimpleGrid } from '@man
 import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../../api/client';
 import type { FormTab } from '../../kit/KtFormState';
+import { GameVersions } from '../../pages/GameVersions';
 import type { FormProps } from '../define';
 import { useOptions } from '../rest';
 import { GameSettings } from './gameSettings';
@@ -10,7 +11,15 @@ import { LinkRows, useBind, type Row } from './ui';
 const rowsOf = (d: FormProps['d'], k: string) => (d[k] as Row[] | null) ?? [];
 const gradeName = (n: unknown) => (n === -1 ? 'JK' : n === 0 ? 'SK' : String(n));
 
-export function GameForm(p: FormProps) {
+export function useGameTabs(p: FormProps): FormTab[] {
+  const { t } = useTranslation();
+  return [
+    { id: 'settings', label: t('cg.settings'), fields: ['freeSkips', 'settings'], content: () => <GameOptions {...p} /> },
+    { id: 'versions', label: t('cg.versions'), content: () => <GameVersions gameKey={String(p.d.key)} ro={p.ro} /> },
+  ];
+}
+
+function GameOptions(p: FormProps) {
   const { t } = useTranslation();
   const b = useBind(p);
   return (

@@ -322,7 +322,7 @@ func registerEntities(api huma.API, d *Deps) {
 	crud.Register(api, env, crud.Def[Place]{Kind: "place", Path: Prefix + "/places", Tag: "Policy groups", Plural: "places", View: "policies.view"})
 	crud.Register(api, env, crud.Def[Game]{Kind: "game", Path: Prefix + "/games", Tag: "Learning", Plural: "games", View: "policies.view", NoCreate: true, NoDelete: true,
 		Prepare: func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, g *Game) error {
-			m, err := games.Newest(ctx, tx, old.Key)
+			m, err := games.Active(ctx, tx, old.Key)
 			if err != nil {
 				return err
 			}
@@ -333,7 +333,7 @@ func registerEntities(api huma.API, d *Deps) {
 			return nil
 		},
 		Loaded: func(ctx context.Context, q entity.Querier, g *Game) error {
-			m, err := games.Newest(ctx, q, g.Key)
+			m, err := games.Active(ctx, q, g.Key)
 			if err == nil {
 				g.SettingsSchema = m.SettingsSchema
 			}

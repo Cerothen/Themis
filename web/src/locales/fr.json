@@ -947,7 +947,7 @@
   "cg": {
     "needs": "Nécessite",
     "minChrome": "Fonctionne avec Chrome ou Android System WebView {{version}} et plus récent. Les appareils plus anciens ne le proposent pas.",
-    "hint": "Vos propres jeux : un fichier .zip, .tar, .tar.gz, .tar.zst, .tar.xz ou .tar.bz2 avec les fichiers du jeu. La spécification vous explique, à vous ou à un assistant IA comme Claude, Gemini ou Grok, comment en créer un. Les appareils téléchargent la version la plus récente de chacun. Les parties jouées sont sous Rapports, Apprentissage.",
+    "hint": "Vos propres jeux : un fichier .zip, .tar, .tar.gz, .tar.zst, .tar.xz ou .tar.bz2 contenant les fichiers du jeu. La spécification vous explique, à vous ou à un assistant IA comme Claude, Gemini ou Grok, comment en créer un. Vous pouvez aussi télécharger un jeu intégré, le modifier et l’importer ici pour le remplacer. Un import devient la version active ; les précédentes sont conservées. Les parties jouées sont sous Rapports, Apprentissage.",
     "spec": "Spécification pour créer un jeu",
     "upload": "Importer un jeu",
     "delete": "Supprimer cette version ?",
@@ -990,7 +990,17 @@
     "task": "Exercice",
     "given": "Réponse de l’enfant",
     "answer": "Bonne réponse",
-    "missing": "Cette version du jeu n’est plus sur le serveur."
+    "missing": "Cette version du jeu n’est plus sur le serveur.",
+    "versions": "Versions",
+    "versionsHint": "Les appareils reçoivent la version active. Téléchargez-en une, modifiez-la (avec un nouveau numéro de version dans manifest.json) et importez-la sous Jeux personnalisés pour remplacer ce jeu ; toutes les versions précédentes restent ici.",
+    "active": "Active",
+    "own": "Intégrée",
+    "use": "Activer",
+    "nowActive": "Les appareils reçoivent maintenant la version {{version}}.",
+    "download": "Télécharger",
+    "played_one": "{{count}} partie jouée",
+    "played_other": "{{count}} parties jouées",
+    "keptForReplay": "Conservée, car des parties jouées avec elle peuvent être rejouées"
   },
   "add": {
     "title": "Ajouter un appareil",

@@ -15,7 +15,7 @@ import (
 //go:embed all:builtin
 var builtin embed.FS
 
-// builtinPrefix starts the package id of every game the server brings itself; uploads can't use it.
+// builtinPrefix starts the package id of every game the server brings itself.
 const builtinPrefix = "builtin-"
 
 // IsBuiltin tells the server's own games from uploaded ones.
@@ -29,8 +29,8 @@ func KeyOf(id string) string {
 	return KeyPrefix + id
 }
 
-// InstallBuiltin stores the games this server brings. Another version than before becomes the
-// newest; earlier ones stay as long as a played round refers to them.
+// InstallBuiltin stores the games this server brings. A new version takes the place of the
+// server's earlier one, which stays as long as a played round refers to it.
 func (s *Store) InstallBuiltin(ctx context.Context) error {
 	entries, err := fs.ReadDir(builtin, "builtin")
 	if err != nil {
@@ -49,7 +49,7 @@ func (s *Store) InstallBuiltin(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if err := s.onlyNewest(ctx, v); err != nil {
+		if err := s.renew(ctx, v); err != nil {
 			return err
 		}
 		n++
@@ -60,14 +60,24 @@ func (s *Store) InstallBuiltin(ctx context.Context) error {
 	return nil
 }
 
-// onlyNewest makes v the version devices get, and removes others that no round refers to.
-func (s *Store) onlyNewest(ctx context.Context, v *Version) error {
-	if _, err := s.DB.ExecContext(ctx, `UPDATE custom_game_version SET uploaded_at = ? WHERE game_id = ? AND version = ?
-		AND EXISTS (SELECT 1 FROM custom_game_version o WHERE o.game_id = custom_game_version.game_id AND o.uploaded_at > custom_game_version.uploaded_at)`,
-		now(), v.GameID, v.Version); err != nil {
+// renew makes v the version devices get, unless an uploaded one has taken the game's place, and
+// removes the server's earlier ones that no round refers to.
+func (s *Store) renew(ctx context.Context, v *Version) error {
+	now, err := active(ctx, s.DB, v.GameID)
+	if err != nil {
 		return err
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT version FROM custom_game_version WHERE game_id = ? AND version <> ?`, v.GameID, v.Version)
+	if now.Own && now.Version != v.Version {
+		if _, err := s.Activate(ctx, v.GameID, v.Version); err != nil {
+			return err
+		}
+	} else if now.Own {
+		// Pinned, so that the next release is told apart from a choice.
+		if _, err := s.DB.ExecContext(ctx, `UPDATE custom_game SET active_version = ? WHERE id = ?`, v.Version, v.GameID); err != nil {
+			return err
+		}
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT version FROM custom_game_version WHERE game_id = ? AND version <> ? AND own`, v.GameID, v.Version)
 	if err != nil {
 		return err
 	}

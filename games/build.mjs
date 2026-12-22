@@ -24,9 +24,10 @@ const result = await build({
       }));
     },
   }],
+  // Not minified: people download these games, change them and upload them again.
   // The oldest version of the game spec, so that every device has games. tsconfig.json has the same
   // for the library functions, which esbuild doesn't replace.
-  target: ['es2018', 'chrome64'], bundle: true, minify: true, write: false, metafile: true, outdir: 'out', format: 'iife', legalComments: 'none',
+  target: ['es2018', 'chrome64'], bundle: true, minify: false, charset: 'utf8', write: false, metafile: true, outdir: 'out', format: 'iife', legalComments: 'none',
   jsx: 'automatic', jsxImportSource: 'preact', loader: { '.json': 'json' }, logLevel: 'warning',
 });
 const read = (name) => result.outputFiles.find((f) => f.path.replaceAll('\\', '/').endsWith(`/out/${name}`)).text;

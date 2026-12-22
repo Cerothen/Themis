@@ -49,7 +49,7 @@ themis/
     internal/hub live push wake notify    WebSockets, live view, wake-ups, notifications
     internal/domainlist games agents backup   list fetching, game packages, app packages, backups
     internal/signing apkstamp exestamp        the key every app is signed with; signing the Android and Windows apps and adding a ticket
-    migrations/         one SQL migration (goose)
+    migrations/         SQL migrations (goose); changes are new files
     openapi/            generated openapi.yaml (committed, checked in CI)
   web/                  Vite + React + TypeScript
     src/tree/           sidebar, pages and tabs

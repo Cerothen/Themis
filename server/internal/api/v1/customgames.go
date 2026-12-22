@@ -48,7 +48,7 @@ func registerCustomGames(api huma.API, d *Deps) {
 		}
 		return nil
 	}
-	huma.Register(api, huma.Operation{OperationID: "list-custom-games", Method: http.MethodGet, Path: Prefix + "/custom-games", Tags: tags, Summary: "Uploaded games and their versions"},
+	huma.Register(api, huma.Operation{OperationID: "list-custom-games", Method: http.MethodGet, Path: Prefix + "/custom-games", Tags: tags, Summary: "All games made as packages, with their versions"},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body []games.Game }, error) {
 			if err := view(ctx); err != nil {
 				return nil, err
@@ -88,6 +88,45 @@ func registerCustomGames(api huma.API, d *Deps) {
 			}
 			d.Audit(ctx, "custom_game.permissions", "custom-game/"+in.ID, in.Body.Allowed)
 			return nil, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "activate-custom-game-version", Method: http.MethodPut, Path: Prefix + "/custom-games/{id}/active", Tags: tags,
+		Summary: "Choose the version devices get"},
+		func(ctx context.Context, in *struct {
+			ID   string `path:"id" maxLength:"64"`
+			Body struct {
+				Version string `json:"version" minLength:"1" maxLength:"32"`
+			}
+		}) (*struct{ Body games.Version }, error) {
+			if err := auth.Require(auth.FromContext(ctx), "learning.edit"); err != nil {
+				return nil, crud.Err(err)
+			}
+			v, err := d.Games.Activate(ctx, in.ID, in.Body.Version)
+			if err != nil {
+				return nil, GameErr(err)
+			}
+			d.Audit(ctx, "custom_game.activated", "custom-game/"+in.ID, map[string]string{"version": v.Version})
+			return &struct{ Body games.Version }{*v}, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "download-custom-game-version", Method: http.MethodGet, Path: Prefix + "/custom-games/{id}/versions/{version}/package", Tags: tags,
+		Summary:   "A version as a .zip, to change it and upload it again",
+		Responses: map[string]*huma.Response{"200": {Description: "The package", Content: map[string]*huma.MediaType{"application/zip": {Schema: &huma.Schema{Type: "string", Format: "binary"}}}}}},
+		func(ctx context.Context, in *GameVersionPath) (*struct {
+			ContentType string `header:"Content-Type"`
+			Disposition string `header:"Content-Disposition"`
+			Body        []byte
+		}, error) {
+			if err := view(ctx); err != nil {
+				return nil, err
+			}
+			name, b, err := d.Games.Export(ctx, in.ID, in.Version)
+			if err != nil {
+				return nil, GameErr(err)
+			}
+			return &struct {
+				ContentType string `header:"Content-Type"`
+				Disposition string `header:"Content-Disposition"`
+				Body        []byte
+			}{"application/zip", `attachment; filename="` + name + `"`, b}, nil
 		})
 	huma.Register(api, huma.Operation{OperationID: "delete-custom-game-version", Method: http.MethodDelete, Path: Prefix + "/custom-games/{id}/versions/{version}", Tags: tags,
 		Summary: "Delete a version (409 while played rounds refer to it)", DefaultStatus: http.StatusNoContent},

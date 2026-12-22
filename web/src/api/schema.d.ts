@@ -1136,7 +1136,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Uploaded games and their versions */
+        /** All games made as packages, with their versions */
         get: operations["list-custom-games"];
         put?: never;
         /** Upload a game package: .zip, .tar, .tar.gz, .tar.zst, .tar.xz or .tar.bz2. It then appears in the list of games */
@@ -1157,6 +1157,23 @@ export interface paths {
         /** Played rounds with their replay data, newest first */
         get: operations["list-custom-game-sessions"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-games/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the version devices get */
+        put: operations["activate-custom-game-version"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1193,6 +1210,23 @@ export interface paths {
         post?: never;
         /** Delete a version (409 while played rounds refer to it) */
         delete: operations["delete-custom-game-version"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-games/{id}/versions/{version}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A version as a .zip, to change it and upload it again */
+        get: operations["download-custom-game-version"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3212,6 +3246,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        "Activate-custom-game-versionRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Activate-custom-game-versionRequest.json
+             */
+            readonly $schema?: string;
+            version: string;
+        };
         ActivityReport: {
             /**
              * Format: uri
@@ -4411,14 +4454,14 @@ export interface components {
             allowed: {
                 [key: string]: boolean;
             };
-            /** @description Comes with the server; can't be deleted */
+            /** @description A game of the server; uploaded versions may replace it */
             builtin: boolean;
             id: string;
             /** @description Its key in the list of games */
             key: string;
-            /** @description From the newest version */
+            /** @description From the active version */
             name: string;
-            /** @description Asked for by the newest version, off until decided */
+            /** @description Asked for by the active version, off until decided */
             undecided: string[] | null;
             versions: components["schemas"]["GamesVersion"][] | null;
         };
@@ -4552,10 +4595,14 @@ export interface components {
              * @example https://example.com/api/schemas/GamesVersion.json
              */
             readonly $schema?: string;
+            /** @description The one devices get */
+            active: boolean;
             /** Format: int64 */
             files: number;
             gameId: string;
             manifest: components["schemas"]["GamesManifest"];
+            /** @description Came with the server; can't be deleted */
+            own: boolean;
             /** @description SHA-256 of the .tar bytes as stored */
             packageHash: string;
             /**
@@ -9078,6 +9125,41 @@ export interface operations {
             };
         };
     };
+    "activate-custom-game-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Activate-custom-game-versionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesVersion"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "allow-custom-game-permissions": {
         parameters: {
             query?: never;
@@ -9129,6 +9211,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "download-custom-game-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The package */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
             };
             /** @description Error */
             default: {

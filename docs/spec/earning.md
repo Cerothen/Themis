@@ -34,7 +34,7 @@ Built-in games are ordinary game packages (3.0, [game-packages.md](game-packages
 | `shared/games/registry.yaml` | Key, name, category, grades and the first value of Free skips |
 | `games/src/games/<key>/index.tsx` | One game |
 | `games/src/kit/` | What games share: random numbers, grade ranges and word lists (JSON, not code), drag and drop, keypad, calculator, drawing, the runner |
-| `games/build.mjs` | Makes one self-contained page per game (about 40 KB, for ES2018: Chrome 64 and later) and packs it into `server/internal/games/builtin/<key>.tar`. `make games`; the packages are not in Git |
+| `games/build.mjs` | Makes one self-contained page per game (about 60 KB, for ES2018: Chrome 64 and later) and packs it into `server/internal/games/builtin/<key>.tar`. `make games`; not minified, so that a downloaded game can be read and changed; the packages are not in Git |
 
 A game is one object (`games/src/kit/game.ts`):
 

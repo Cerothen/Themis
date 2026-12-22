@@ -13,7 +13,7 @@ A React single-page app (Vite, TypeScript, Mantine), embedded in the server bina
 | Devices | One tab per system. "Add device" on Android and Windows opens on that system's way: code, preconfigured app, USB, commands, or the Windows program |
 | Policies | Child, Device, Defaults. Export from the row menu; import a file or start from a template. The default policies can only be edited: they can't be made, deleted or changed in bulk, and none of their settings can be unset |
 | Policy groups | Software, Hardware, Wi-Fi, Domains, Phone numbers, Schedules, Holidays, Places |
-| Learning | Games, Custom games, Game groups, Earning |
+| Learning | Games (every one can be tried and downloaded), Custom games (uploads, which also replace built-in games), Game groups, Earning |
 | Reports | Usage, Activity, Learning, Policy, Location. The last 7 days unless changed |
 | Settings | Server, Users and groups, Sign-in (administrators: OIDC and forward auth, read-only when the configuration file sets them), Notifications, Agents, Activity log |
 

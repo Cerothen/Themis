@@ -7,11 +7,11 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { useList, type Ent } from '../entities/rest';
 import { useEditor } from '../kit/KtEditorStack';
-import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
-import { saveText } from '../lib/download';
+import { downloadGame, saveText } from '../lib/download';
 import { useFormat } from '../lib/format';
 import { asks, granted, isAllowed, TryModal, useGamePackages } from './GamePlay';
+import { useVersions } from './GameVersions';
 
 type Version = Schemas['GamesVersion'];
 type Game = Schemas['GamesGame'];
@@ -54,18 +54,25 @@ function Permissions({ game, version, onClose }: { game: Game; version: Version;
   );
 }
 
+const GRADES = ['JK', 'SK', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'];
+/** Neighbouring grades as a span: JK–G3. */
+const gradeSpan = (list: string[]) => {
+  const at = list.map((g) => GRADES.indexOf(g)).sort((a, b) => a - b);
+  return list.length > 2 && at[at.length - 1] - at[0] === list.length - 1 ? `${GRADES[at[0]]}–${GRADES[at[at.length - 1]]}` : list.join(', ');
+};
+
 const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
 /** Learning > Custom games: uploaded packages and what they may do. */
 export function CustomGames() {
   const { t } = useTranslation();
   const fmt = useFormat();
-  const confirm = useConfirm();
   const qc = useQueryClient();
   // The package's entry in the game lists holds its name, colour and chosen settings.
   const listed = useList<Ent>('/games').data;
-  const entity = (gameId: string) => listed?.find((g) => g.key === `custom:${gameId}`);
   const ed = useEditor();
   const games = useGamePackages();
+  const entity = (gameId: string) => listed?.find((g) => g.key === game(gameId)?.key);
+  const { use, remove } = useVersions();
   const [trying, setTrying] = useState<Version | null>(null);
   const [deciding, setDeciding] = useState<Version | null>(null);
   // Games made from packages also appear in the game lists.
@@ -76,13 +83,8 @@ export function CustomGames() {
     onSuccess: (v) => { reload(); notifications.show({ message: t('common.saved'), color: 'green' }); if (asks(v).length || v.manifest.notes?.length) setDeciding(v); },
     onError: failed,
   });
-  const remove = async (v: Version) => {
-    if (!(await confirm({ title: t('cg.delete'), body: `${v.manifest.name} ${v.version}`, confirmLabel: t('common.delete'), danger: true }))) return;
-    await unwrap(api.DELETE('/api/v1/custom-games/{id}/versions/{version}', { params: { path: { id: v.gameId, version: v.version } } })).then(reload, failed);
-  };
-  const versions = (games.data ?? []).filter((g) => !g.builtin).flatMap((g) => g.versions ?? []);
+  const versions = (games.data ?? []).filter((g) => g.versions?.some((v) => !v.own)).flatMap((g) => g.versions ?? []);
   const game = (id: string) => games.data?.find((g) => g.id === id);
-  const newest = (v: Version) => game(v.gameId)?.versions?.[0]?.version === v.version;
   return (
     <Stack>
       <Group justify="space-between">
@@ -97,15 +99,16 @@ export function CustomGames() {
         columns={[
           { key: 'name', title: t('f.name'), card: 'title', filter: 'text', value: (v) => v.manifest.name },
           { key: 'version', title: t('ops.version'), card: 'kv', value: (v) => v.version },
-          { key: 'grades', title: t('f.grades'), card: 'kv', value: (v) => (v.manifest.supportedGrades ?? []).join(', ') },
+          { key: 'active', title: t('cg.active'), card: 'badge', filter: 'select', value: (v) => (v.active ? t('cg.active') : ''), render: (v) => <Group gap={4}>{v.active && <Badge color="green">{t('cg.active')}</Badge>}{v.own && <Badge variant="light">{t('cg.own')}</Badge>}</Group> },
+          { key: 'grades', title: t('f.grades'), card: 'kv', value: (v) => gradeSpan(v.manifest.supportedGrades ?? []) },
           { key: 'ecma', title: t('cg.needs'), card: 'kv', value: (v) => v.manifest.ecmaVersion, render: (v) => <Text size="sm" title={t('cg.minChrome', { version: v.manifest.minChrome || '64' })}>{`ES${v.manifest.ecmaVersion}`}</Text> },
           { key: 'size', title: t('ops.size'), card: 'kv', value: (v) => v.size, render: (v) => fmt.number(v.size) },
           { key: 'sessions', title: t('cg.sessions'), card: 'kv', value: (v) => v.sessions },
           { key: 'permissions', title: t('cg.perm.title'), card: 'badge', value: (v) => granted(game(v.gameId), v).length,
-            render: (v) => newest(v) && (game(v.gameId)?.undecided ?? []).length > 0 ? <Badge color="yellow">{t('cg.perm.waiting')}</Badge> : <Text size="sm">{t('cg.perm.count', { on: granted(game(v.gameId), v).length, all: new Set(asks(v).map((a) => a.name)).size })}</Text> },
+            render: (v) => v.active && (game(v.gameId)?.undecided ?? []).length > 0 ? <Badge color="yellow">{t('cg.perm.waiting')}</Badge> : <Text size="sm">{t('cg.perm.count', { on: granted(game(v.gameId), v).length, all: new Set(asks(v).map((a) => a.name)).size })}</Text> },
           { key: 'uploadedAt', title: t('f.when'), card: 'kv', value: (v) => v.uploadedAt, render: (v) => fmt.dateTime(v.uploadedAt) },
         ]}
-        actions={[{ label: t('cg.try'), button: true, onClick: setTrying }, { label: t('cg.settings'), button: true, hidden: (v) => !entity(v.gameId), onClick: (v) => ed.open('game', entity(v.gameId)!.id) }, { label: t('cg.perm.title'), hidden: (v) => !newest(v), onClick: setDeciding }, { label: t('common.delete'), color: 'red', onClick: (v) => void remove(v) }]}
+        actions={[{ label: t('cg.try'), button: true, onClick: setTrying }, { label: t('cg.use'), button: true, hidden: (v) => v.active, onClick: (v) => use.mutate(v) }, { label: t('cg.settings'), hidden: (v) => !entity(v.gameId), onClick: (v) => ed.open('game', entity(v.gameId)!.id) }, { label: t('cg.perm.title'), hidden: (v) => !v.active, onClick: setDeciding }, { label: t('cg.download'), onClick: downloadGame }, { label: t('common.delete'), color: 'red', hidden: (v) => v.own, onClick: (v) => void remove(v) }]}
       />
       <Modal opened={!!deciding && !!game(deciding.gameId)} onClose={() => setDeciding(null)} title={deciding ? t('cg.perm.of', { name: deciding.manifest.name }) : ''}>
         {deciding && game(deciding.gameId) && <Permissions key={deciding.gameId + deciding.version} game={game(deciding.gameId)!} version={deciding} onClose={() => setDeciding(null)} />}

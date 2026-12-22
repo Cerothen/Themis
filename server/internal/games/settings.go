@@ -29,17 +29,16 @@ type querier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// Newest is the manifest of the newest version behind a key in the list of games.
-func Newest(ctx context.Context, q querier, key string) (*Manifest, error) {
-	v, err := scanVersion(q.QueryRowContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v WHERE v.game_id = (SELECT custom_game_id FROM game WHERE key = ?)
-		ORDER BY v.uploaded_at DESC, v.rowid DESC LIMIT 1`, key))
+// Active is the manifest of the version devices get for the game behind a key in the list of games.
+func Active(ctx context.Context, q querier, key string) (*Manifest, error) {
+	v, err := scanVersion(q.QueryRowContext(ctx, `SELECT `+versionCols+versionFrom+` WHERE v.game_id = (SELECT custom_game_id FROM game WHERE key = ?)`+versionOrder+` LIMIT 1`, key))
 	if errors.Is(err, sql.ErrNoRows) {
 		return &Manifest{}, nil // every version was deleted
 	}
 	return &v.Manifest, err
 }
 
-// BundleGames is the newest version of every stored game, by id.
+// BundleGames is the active version of every stored game, by id.
 func BundleGames(ctx context.Context, q querier) ([]policy.CustomGame, error) {
 	chosen := map[string]map[string]any{}
 	allowed := map[string]Allowed{}
@@ -62,7 +61,7 @@ func BundleGames(ctx context.Context, q querier) ([]policy.CustomGame, error) {
 		chosen[id], allowed[id] = v, a
 	}
 	rows.Close()
-	if rows, err = q.QueryContext(ctx, `SELECT `+versionCols+` FROM custom_game_version v ORDER BY v.game_id, v.uploaded_at DESC, v.rowid DESC`); err != nil {
+	if rows, err = q.QueryContext(ctx, `SELECT `+versionCols+versionFrom+versionOrder); err != nil {
 		return nil, err
 	}
 	defer rows.Close()

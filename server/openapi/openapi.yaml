@@ -1,5 +1,22 @@
 components:
   schemas:
+    Activate-custom-game-versionRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Activate-custom-game-versionRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        version:
+          maxLength: 32
+          minLength: 1
+          type: string
+      required:
+        - version
+      type: object
     ActivityReport:
       additionalProperties: false
       properties:
@@ -2602,7 +2619,7 @@ components:
           description: Decisions by permission name, or internet:<host>
           type: object
         builtin:
-          description: Comes with the server; can't be deleted
+          description: A game of the server; uploaded versions may replace it
           type: boolean
         id:
           type: string
@@ -2610,10 +2627,10 @@ components:
           description: Its key in the list of games
           type: string
         name:
-          description: From the newest version
+          description: From the active version
           type: string
         undecided:
-          description: Asked for by the newest version, off until decided
+          description: Asked for by the active version, off until decided
           items:
             type: string
           type:
@@ -2943,6 +2960,9 @@ components:
           format: uri
           readOnly: true
           type: string
+        active:
+          description: The one devices get
+          type: boolean
         files:
           format: int64
           type: integer
@@ -2950,6 +2970,9 @@ components:
           type: string
         manifest:
           $ref: "#/components/schemas/GamesManifest"
+        own:
+          description: Came with the server; can't be deleted
+          type: boolean
         packageHash:
           description: SHA-256 of the .tar bytes as stored
           type: string
@@ -2976,6 +2999,8 @@ components:
         - unpackedSize
         - files
         - uploadedAt
+        - active
+        - own
         - sessions
         - manifest
       type: object
@@ -9229,7 +9254,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Uploaded games and their versions
+      summary: All games made as packages, with their versions
       tags:
         - Custom games
     post:
@@ -9301,6 +9326,38 @@ paths:
       summary: Played rounds with their replay data, newest first
       tags:
         - Custom games
+  /api/v1/custom-games/{id}/active:
+    put:
+      operationId: activate-custom-game-version
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Activate-custom-game-versionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GamesVersion"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Choose the version devices get
+      tags:
+        - Custom games
   /api/v1/custom-games/{id}/permissions:
     put:
       operationId: allow-custom-game-permissions
@@ -9355,6 +9412,47 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Delete a version (409 while played rounds refer to it)
+      tags:
+        - Custom games
+  /api/v1/custom-games/{id}/versions/{version}/package:
+    get:
+      operationId: download-custom-game-version
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - in: path
+          name: version
+          required: true
+          schema:
+            maxLength: 32
+            type: string
+      responses:
+        "200":
+          content:
+            application/zip:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                type: string
+          description: The package
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: A version as a .zip, to change it and upload it again
       tags:
         - Custom games
   /api/v1/custom-games/{id}/versions/{version}/replay-url:
