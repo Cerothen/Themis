@@ -177,3 +177,20 @@ test('a game reads aloud and lights up each word', async ({ app, page }) => {
   await expect(game.locator('.lit')).toHaveText(words[1]!);
   expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual([expect.stringContaining(`${words[0]} ${words[1]}`)]);
 });
+
+test('a grade is chosen while trying a game', async ({ app, page }) => {
+  await page.goto('/learning/games');
+  await page.getByRole('row', { name: /Missing number/ }).getByRole('button', { name: 'Try' }).click();
+  const grade = app.dialog().getByRole('combobox', { name: 'Grade' });
+  await app.pick('Grade', '3');
+  await expect(grade).toHaveValue('G3');
+  await expect(app.dialog().getByText('Ready')).toBeVisible();
+});
+
+test('lists open in front of an editor inside an editor', async ({ app, page }) => {
+  await page.goto('/learning/games');
+  await page.getByRole('row', { name: /Missing number/ }).getByRole('button', { name: 'Edit' }).click();
+  await app.dialog().getByRole('button', { name: 'Try' }).click();
+  await app.pick('Grade', '2');
+  await expect(app.dialog().getByRole('combobox', { name: 'Grade' })).toHaveValue('G2');
+});

@@ -1,4 +1,4 @@
-import { createTheme, type MantineColorScheme } from '@mantine/core';
+import { createTheme, Popover, Tooltip, type MantineColorScheme } from '@mantine/core';
 import { useSyncExternalStore } from 'react';
 
 export interface ThemeDef {
@@ -30,12 +30,19 @@ export const THEMES: ThemeDef[] = [
 
 export const themeById = (id: string | undefined): ThemeDef => THEMES.find((t) => t.id === id) ?? THEMES[0];
 
+/** Windows go up to 1000 (KtConfirm). Lists, menus and hints open from them, so they lie above. */
+export const ABOVE_WINDOWS = 1100;
+
 /** Mantine theme for a ThemeDef. Colours the app draws itself use the CSS variables below. */
 export const mantineTheme = (t: ThemeDef) =>
   createTheme({
     primaryColor: t.primary,
     defaultRadius: 'md',
     fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    components: {
+      Popover: Popover.extend({ defaultProps: { zIndex: ABOVE_WINDOWS } }), // selects, menus and date pickers too
+      Tooltip: Tooltip.extend({ defaultProps: { zIndex: ABOVE_WINDOWS } }),
+    },
   });
 
 /** Sets the page and surface colours (Mantine paints cards, header and sidebar with --mantine-color-body). */

@@ -10,7 +10,7 @@ import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useMe } from './api/hooks';
 import { router } from './app/router';
-import { applyThemeVars, mantineTheme, themeById, usePreviewedTheme } from './app/themes';
+import { ABOVE_WINDOWS, applyThemeVars, mantineTheme, themeById, usePreviewedTheme } from './app/themes';
 import { ConfirmProvider } from './kit/KtConfirm';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, refetchOnWindowFocus: true } } });
@@ -22,7 +22,7 @@ function Themed() {
   useEffect(() => applyThemeVars(th), [th]);
   return (
     <MantineProvider theme={mantineTheme(th)} forceColorScheme={th.scheme}>
-      <Notifications position="top-right" />
+      <Notifications position="top-right" zIndex={ABOVE_WINDOWS + 100} />
       <ConfirmProvider>
         <RouterProvider router={router} />
       </ConfirmProvider>
