@@ -112,10 +112,6 @@ def reset():
     adb("wait-for-device", timeout=600)
     booted()
     adb("uninstall", PKG)
-    # Until it starts again, Android takes the admin for one that "is being removed".
-    sh("stop; sleep 3; start")
-    time.sleep(5)
-    booted()
 
 
 # --- server -----------------------------------------------------------------------------------
@@ -216,9 +212,10 @@ class Run:
         for c in json.load(open(HERE + "/../../../shared/guides/device-owner.json"))["commands"]:
             if not owner and c["id"] == "device_owner":
                 continue
-            for _ in range(4):
+            for _ in range(6):
                 out = sh(c["command"].replace("{{package}}", PKG))
-                if "already some accounts" not in out:
+                # A refused try takes the admin off again, which lasts a while too.
+                if not re.search("already some accounts|is being removed", out):
                     break
                 # Android 14 counts accounts in the background and says this until it has; have it count again.
                 adb("root")

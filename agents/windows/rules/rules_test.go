@@ -1,0 +1,197 @@
+package rules
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+type fixture struct {
+	Bundle Bundle
+	Expect []struct {
+		At                                       time.Time
+		ChildID, Mode, WindowRef, EarningID, App string
+		LimitMinutes                             int
+		AppAllowed                               bool
+	}
+}
+
+func load(t *testing.T, name string) fixture {
+	b, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f fixture
+	if err := json.Unmarshal(b, &f); err != nil {
+		t.Fatal(name, err)
+	}
+	return f
+}
+
+const fixtures = "../../../shared/fixtures/bundle-v2/"
+
+// The same bundles and decisions the server and the Android agent are held to.
+func TestFixtures(t *testing.T) {
+	files, _ := filepath.Glob(fixtures + "*.json")
+	if len(files) < 3 {
+		t.Fatal("fixtures are missing")
+	}
+	for _, name := range files {
+		f := load(t, name)
+		zone, err := time.LoadLocation(f.Bundle.Device.Timezone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range f.Expect {
+			p := Decide(Input{Bundle: &f.Bundle, Child: f.Bundle.Child(e.ChildID), Now: e.At, Zone: zone})
+			s := p.Slot
+			if s == nil || s.Mode != e.Mode || s.Ref != e.WindowRef || s.LimitMinutes != e.LimitMinutes || s.EarningID != e.EarningID {
+				t.Errorf("%s %v %s: %+v, want %+v", filepath.Base(name), e.At, e.ChildID, s, e)
+			}
+			if e.App != "" && e.ChildID != "" {
+				if v := p.Verdict(App{Keys: []string{e.App}}); (v.Reason == AlwaysBlocked) == e.AppAllowed {
+					t.Errorf("%s %v %s: %+v", filepath.Base(name), e.At, e.App, v)
+				}
+			}
+		}
+	}
+}
+
+func TestOfflineRepeatsThePlainWeek(t *testing.T) {
+	f := load(t, fixtures+"layering.json")
+	zone, _ := time.LoadLocation(f.Bundle.Device.Timezone)
+	at, _ := time.Parse(time.RFC3339, "2026-12-22T09:00:00-05:00")
+	c := &f.Bundle.Children[0]
+	fresh, later := At(c, at, zone, nil), At(c, at.In(zone).AddDate(0, 0, 13*7), zone, nil) // across the clock change
+	if !later.Stale || later.Mode != fresh.Mode || refDay(later.Ref) != "2027-03-23" || later.Start.In(zone).Format("15:04") != fresh.Start.In(zone).Format("15:04") {
+		t.Errorf("%+v\n%+v", fresh, later)
+	}
+}
+
+func now() time.Time { return time.Date(2026, 12, 22, 16, 0, 0, 0, time.UTC) }
+
+func child(settings map[string]any, seg Segment, soft ...Rule) *Bundle {
+	seg.Start, seg.End, seg.WindowRef = now().Add(-time.Hour), now().Add(time.Hour), "s/w/2026-12-22"
+	return &Bundle{Children: []Child{{ID: "c", Settings: settings, Segments: []Segment{seg}, Software: soft}}}
+}
+
+func decide(b *Bundle, a Account, used map[string]int64, es ...Entry) *Policy {
+	return Decide(Input{Bundle: b, Account: a, Child: b.Current(a, ""), Now: now(), Zone: time.UTC, Entries: es, UsedToday: used})
+}
+
+func TestVerdicts(t *testing.T) {
+	game := App{Keys: []string{"game.exe"}, Path: "c:/games/fun/game.exe", Publisher: "fun inc."}
+	note := App{Keys: []string{"notepad.exe"}, System: true}
+	shell := App{Keys: []string{"explorer.exe"}, System: true, Essential: true}
+	limited := Segment{Mode: TimeLimited, LimitMinutes: 30}
+	spent := Entry{Kind: Used, Seconds: 1800, Ref: "s/w/2026-12-22"}
+
+	p := decide(child(nil, limited), Account{}, nil, Entry{Kind: Used, Seconds: 600, Ref: "s/w/2026-12-22"})
+	if v := p.Verdict(game); v.Blocked() || !v.Counted || *p.Remaining != 1200 {
+		t.Error(v, *p.Remaining)
+	}
+	p = decide(child(nil, limited), Account{}, nil, spent)
+	if p.Verdict(game).Reason != TimeUp || p.Verdict(note).Reason != TimeUp || p.Verdict(shell).Blocked() {
+		t.Error("time is up", p.Verdict(game), p.Verdict(shell))
+	}
+	for _, entry := range []string{"GAME.exe", `C:\Games\*`, `c:\games\fun\*.exe`, "publisher:Fun Inc."} {
+		p = decide(child(nil, limited, Rule{Action: "allow", Entries: []string{entry}}), Account{}, nil, spent)
+		if p.Verdict(game).Blocked() {
+			t.Errorf("%s should always be allowed", entry)
+		}
+		p = decide(child(nil, Segment{Mode: Unlimited}, Rule{Action: "deny", Entries: []string{entry}}), Account{}, nil)
+		if p.Verdict(game).Reason != AlwaysBlocked || p.Verdict(note).Blocked() {
+			t.Errorf("%s should be blocked", entry)
+		}
+	}
+	p = decide(child(map[string]any{"software.unmatched": "deny"}, Segment{Mode: Unlimited}), Account{}, nil)
+	if !p.Verdict(game).Blocked() || p.Verdict(note).Blocked() {
+		t.Error("what isn't listed is blocked, except Windows itself")
+	}
+	p = decide(child(nil, Segment{Mode: Unlimited}), Account{OnlyApps: &OnlyApps{Packages: []string{"other.exe"}}}, nil)
+	if p.Verdict(game).Reason != NotInAccount || p.Verdict(note).Blocked() {
+		t.Error("the account's list", p.Verdict(game))
+	}
+	group := Rule{Action: "limit", LimitMinutes: 10, Entries: []string{"game.exe", "other.exe"}}
+	p = decide(child(nil, Segment{Mode: Unlimited}, group), Account{}, map[string]int64{"game.exe": 200, "other.exe": 300, "third.exe": 900})
+	if n := p.AppSecondsLeft(game); n == nil || *n != 100 {
+		t.Error("a group's apps count together", n)
+	}
+	p = decide(child(nil, limited), Account{Exempt: true}, nil, spent)
+	if p.Verdict(game).Blocked() || p.Reason != "" {
+		t.Error("a parent's account has no rules")
+	}
+	b := child(nil, limited)
+	b.Device.LoginMode = "ask"
+	p = decide(b, Account{}, nil)
+	if p.Child != nil || p.Reason != NoChild || p.Verdict(game).Reason != NoChild || p.Verdict(shell).Blocked() {
+		t.Error("somebody has to sign in", p.Reason)
+	}
+	if b.Current(Account{ChildID: "c"}, "") == nil {
+		t.Error("the account's own child needs no sign-in")
+	}
+}
+
+func TestBank(t *testing.T) {
+	s := &Slot{Ref: "r", Segment: Segment{Mode: TimeLimited, LimitMinutes: 1, AllowBank: true}}
+	es := []Entry{{Kind: Used, Seconds: 60, Ref: "r", Seq: 1}}
+	if n := BankToSpend(s, es, 90, 500, nil); n != 60 {
+		t.Error(n)
+	}
+	es = append(es, Entry{Kind: BankSpent, Seconds: 60, Ref: "r", Seq: 2}, Entry{Kind: Used, Seconds: 20, Ref: "r", Seq: 3})
+	if n := UnusedDraw(s, es, nil); n != 40 {
+		t.Error(n)
+	}
+	if n := Bank(es, 100, 1); n != 40 {
+		t.Error(n)
+	}
+	zero := int64(0)
+	if BankToSpend(s, es[:1], 90, 500, &zero) != 0 {
+		t.Error("the day's limit comes first")
+	}
+}
+
+func TestMore(t *testing.T) {
+	h := HashSecret("4711")
+	if !CheckSecret(h, "4711") || CheckSecret(h, "4712") || CheckSecret("x", "") {
+		t.Error("secrets")
+	}
+	f := NewDomainFilter(&Child{Domains: []Rule{{Action: "allow", Entries: []string{"ok.bad.example"}}, {Action: "deny", Entries: []string{"*.Bad.example"}, Lists: []string{"h"}}}},
+		func(string) []string { return []string{"ads.example"} })
+	for name, want := range map[string]bool{"ok.bad.example": false, "www.bad.example.": true, "bad.example": true, "x.ads.example": true, "notbad.example": false} {
+		if f.Blocks(name) != want {
+			t.Error(name)
+		}
+	}
+	for in, want := range map[string]string{"https://Example.org/A/": "example.org/A", "how to fly": "", "about:blank": "", "example.org:8080?q=1": "example.org:8080?q=1", "ftp://a.b": ""} {
+		if got := CleanURL(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+	if SafeName("www.google.co.uk", true, "") == "" || SafeName("mail.google.com", true, "") != "" || SafeName("youtube.com", false, "strict") != "restrict.youtube.com" {
+		t.Error("safe names")
+	}
+	one := []WeightedGame{{Key: "a", Weight: 1}}
+	if Offer(one, map[string]bool{"a": true}, true)[0].Key != BasicGame || Offer(nil, nil, true)[0].Key != BasicGame || Offer(one, nil, true)[0].Key != "a" || len(Offer(nil, nil, false)) != 0 {
+		t.Error("something is always offered")
+	}
+	c := SilentClock{}
+	c.Contact(1, 1000, 1000)
+	c.Tick(1000+400*dayMs, 2000) // the clock was moved, one second passed
+	if c.SilentMs != 1000 || c.Expired(Lockout{ExpireDays: 90}) {
+		t.Error(c)
+	}
+	c.Tick(0, 2000+90*dayMs)
+	if !c.Expired(Lockout{ExpireDays: 90}) || c.Expired(Lockout{}) {
+		t.Error(c)
+	}
+	var g Guard
+	for range 5 {
+		g.Note(false)
+	}
+	if w := g.Wait(); w < 29*time.Second || w > 30*time.Second {
+		t.Error(w)
+	}
+}

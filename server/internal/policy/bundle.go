@@ -167,6 +167,9 @@ type BundleInput struct {
 	CustomGames     []CustomGame // every uploaded package; only the ones in use are sent
 }
 
+// BasicGame is the built-in game that runs on every device, for when nothing else does.
+const BasicGame = "arithmetic"
+
 // BuildBundle resolves every allowed child, and nobody, on the device.
 func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (Bundle, error) {
 	b := Bundle{Version: BundleVersion, Revision: bi.Revision, GeneratedAt: bi.Base.Now.UTC(),
@@ -232,6 +235,10 @@ func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (B
 	}
 	used, everyOwn := map[string]bool{}, false
 	for _, c := range b.Children {
+		// A device that can't run any of the chosen games falls back on this one.
+		if len(c.Arcade)+len(c.Earnings) > 0 {
+			used[BasicGame] = true
+		}
 		for _, a := range c.Arcade {
 			used[a.Key] = true
 		}
