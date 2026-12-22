@@ -116,7 +116,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
                     suspendCancellableCoroutine { k -> host.location.locateNow { if (k.isActive) k.resumeWith(kotlin.Result.success(it)) } }
                 } ?: "No location fix within a minute",
             )
-            "create_user" -> return message(DeviceUsers.create(ctx, need("name").take(60)))
+            "create_user" -> return message(DeviceUsers.create(ctx, need("name").take(60)).also { host.checkin() })
             "remove_user" -> return message(DeviceUsers.remove(ctx, need("key")).also { host.checkin() })
             "message" -> {
                 if (flag("fullScreen")) AlertActivity.show(ctx, AlertActivity.Kind.MESSAGE, text("title"), text("body"))
