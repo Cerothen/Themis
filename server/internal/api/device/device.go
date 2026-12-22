@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -358,6 +359,7 @@ func Register(api huma.API, d *Deps) {
 				return nil, err
 			}
 			list, err := d.Devices.Commands(ctx, id, true, 50)
+			slices.Reverse(list) // oldest first: a pause and its end must run in that order
 			for _, c := range list {
 				_ = d.Devices.MarkDelivered(ctx, c.ID)
 			}

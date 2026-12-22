@@ -136,6 +136,19 @@ func TestLiveConnections(t *testing.T) {
 		}
 	}
 
+	// What waited is fetched in the order it was sent: a pause and its end must not swap.
+	for _, kind := range []string{"pause_restrictions", "resume_restrictions"} {
+		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": kind, "payload": obj{"minutes": 5}}, 201, nil)
+	}
+	var waiting []obj
+	d.do("GET", "/api/device/v1/commands", nil, 200, &waiting)
+	if len(waiting) != 2 || waiting[0]["kind"] != "pause_restrictions" {
+		t.Fatalf("order: %v", waiting)
+	}
+	for _, w := range waiting {
+		d.do("POST", "/api/device/v1/commands/"+w["id"].(string)+"/result", obj{"ok": true, "result": obj{}}, 204, nil)
+	}
+
 	c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "sync", "payload": obj{}}, 201, nil)
 	ws := dialWS(t, d.client, "/api/device/v1/ws")
 	if m := next(t, ws, "command"); m["data"].(obj)["kind"] != "sync" {

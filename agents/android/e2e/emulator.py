@@ -81,6 +81,11 @@ def front():
     return m[1] if m else ""
 
 
+def awake():
+    """With the screen off the app may close its connection, and orders wait for the next check-in."""
+    sh("input keyevent 224; wm dismiss-keyguard")
+
+
 def open_game(host=None):
     sh(f"am force-stop {GAME}; am start -W -n {GAME}/.Main" + (f" --es host {host}" if host else ""))
 
@@ -203,8 +208,12 @@ class Run:
         check("setup commands", not failed, "; ".join(failed))
         before = {d["id"] for d in s.items("/devices")}
         sh(f"am start -W -n {PKG}/.agent.MainActivity")
-        wait(lambda: tap("Connect"), 60)
-        new = wait(lambda: [d["id"] for d in s.items("/devices") if d["id"] not in before], 60, 1)
+        new = None
+        for _ in range(3):  # a busy emulator loses a tap now and then
+            wait(lambda: tap("Connect"), 60)
+            new = wait(lambda: [d["id"] for d in s.items("/devices") if d["id"] not in before], 30, 1)
+            if new:
+                break
         if not check("the app reads its settings and connects over a self-signed certificate", new, "" if new else "; ".join(texts()[:3])):
             sys.exit(1)
         self.dev = new[0]
@@ -262,7 +271,7 @@ class Run:
 
     def alive(self):
         end = self.window("no_access")
-        wait(suspended)
+        check("blocked before the test", wait(suspended))
         old = pid()
         sh(f"su 0 kill -9 {old}")
         t = time.time()
@@ -280,9 +289,14 @@ class Run:
 
     def reboot(self):
         end = self.window("no_access")
-        wait(suspended)
-        adb("reboot")
-        time.sleep(5)
+        check("blocked before the test", wait(suspended))
+        # The restart of the power menu. "adb reboot" skips the orderly shutdown, and Android then
+        # loses what it was told in the last ten seconds.
+        try:
+            adb("shell", "svc power reboot", timeout=20)
+        except subprocess.TimeoutExpired:
+            pass
+        time.sleep(20)
         adb("wait-for-device", timeout=600)
         booted()
         check("blocked right after a restart", suspended())
@@ -294,7 +308,7 @@ class Run:
 
     def server_gone(self):
         end = self.window("no_access")
-        wait(suspended)
+        check("blocked before the test", wait(suspended))
         self.s.stop()
         time.sleep(20)
         check("blocking holds without the server", suspended())
@@ -340,7 +354,7 @@ class Run:
             sh(f"am start -a android.intent.action.CALL{'_EMERGENCY' if number in ('911', '112') else ''} -d tel:{number}")
             out = wait(lambda: re.search(r"(allowed|blocked) outgoing call", app_log()[seen:]), 12, 1)
             active = "mCallState=2" in sh("dumpsys telephony.registry")
-            sh("input keyevent 6")
+            sh("input keyevent 6; input keyevent 224")  # with no call left, "end call" turns the screen off
             return (out and out[1]), active
 
         check("a stranger can't be called", dial("6505550199")[0] == "blocked")
@@ -414,6 +428,7 @@ def main():
         for step in ["enroll", *a.only.split(",")] if a.only else STEPS:
             print(f"-- {step}", flush=True)
             try:
+                awake()
                 getattr(run, step)()
             except Exception as e:  # one broken step must not hide the others
                 check(step, False, f"{type(e).__name__}: {e}")
