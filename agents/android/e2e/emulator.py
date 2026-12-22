@@ -288,6 +288,26 @@ class Run:
         end()
         check("news arrives after waking up", wait(lambda: not suspended(), 60, 1))
 
+    def sleep(self):
+        """The real waits, with the shortest setting: takes 11 minutes."""
+        self.policy("Sleep", {"device.checkin_minutes": 5})
+        wait(lambda: "rules " in app_log(), 10)
+        time.sleep(5)
+        lines = len(app_log().splitlines())
+        new = lambda: "\n".join(app_log().splitlines()[lines:])
+        sh("input keyevent 223; dumpsys battery unplug; dumpsys deviceidle force-idle")
+        check("the connection is closed soon after the screen goes off", wait(lambda: not self.status()["online"], 60, 1))
+        check("an alarm is set that goes off in deep sleep", re.search(r"ELAPSED_WAKEUP[^\n]*" + re.escape(PKG), sh("dumpsys alarm")))
+        check("shown as asleep, not offline", self.status()["connection"] == "asleep", self.status().get("nextCheckinAt"))
+        for n in (1, 2):
+            check(f"check-in {n} in deep sleep", wait(lambda: new().count("checked in after") >= n, 360, 3))
+        wait(lambda: "asleep, 2 done" in new(), 60, 2)
+        found = re.findall(r"location for this check-in: (.*)", new())
+        check("the second check-in looks for a location", len(found) == 1, "; ".join(found))
+        sh("dumpsys deviceidle unforce; dumpsys battery reset")
+        awake()
+        check("connected after waking up", wait(lambda: self.status()["online"], 60, 1))
+
     def reboot(self):
         end = self.window("no_access")
         check("blocked before the test", wait(suspended))
@@ -412,7 +432,7 @@ def build_game(out):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "alive", "server_gone", "live_view", "calls", "logs", "files", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "alive", "server_gone", "live_view", "calls", "logs", "files", "sleep", "reboot", "offboard", "fallback"]
 
 
 def main():

@@ -220,6 +220,35 @@ func TestQuietDevicesAndLockoutWarnings(t *testing.T) {
 		t.Fatalf("a device that came back and left again was not reported: %q", got)
 	}
 
+	// A sleeping device announces its next check-in; until that is overdue, silence is normal.
+	seen(0)
+	sweep()
+	next := func(in time.Duration, connection string, messages int) {
+		t.Helper()
+		if _, err := a.DB.Exec(`UPDATE device SET next_checkin_at = ? WHERE id = ?`, entity.Timestamp(time.Now().Add(in)), d.id); err != nil {
+			t.Fatal(err)
+		}
+		var st obj
+		c.do("GET", "/api/v1/devices/"+d.id+"/status", nil, 200, &st)
+		if got := sweep(); len(got) != messages || st["connection"] != connection {
+			t.Fatalf("next check-in in %v: %v, messages %q", in, st["connection"], got)
+		}
+	}
+	d.do("POST", "/api/device/v1/checkin", obj{"controlTier": "device_owner", "nextCheckinMinutes": 160}, 200, nil)
+	var planned string
+	if err := a.DB.QueryRow(`SELECT next_checkin_at FROM device WHERE id = ?`, d.id).Scan(&planned); err != nil {
+		t.Fatal(err)
+	}
+	if at, err := time.Parse(time.RFC3339, planned); err != nil || time.Until(at).Round(time.Minute) != 160*time.Minute {
+		t.Fatalf("next check-in: %v %v", planned, err)
+	}
+	seen(150 * time.Minute)
+	next(10*time.Minute, "asleep", 0)
+	next(-50*time.Minute, "asleep", 0)
+	next(-70*time.Minute, "offline", 1)
+	seen(0)
+	sweep()
+
 	warn := func(days int) []string {
 		seen(time.Duration(days)*24*time.Hour + time.Hour)
 		if err := a.Deps.WarnLockout(t.Context()); err != nil {

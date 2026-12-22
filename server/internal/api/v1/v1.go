@@ -117,6 +117,7 @@ func (d *Deps) Changed(ctx context.Context, kind, id string) {
 		if d.Hub != nil {
 			d.Hub.NotifyDevices("rules.changed")
 		}
+		d.Wake.RulesChanged(ctx) // calls and the VPN follow the rules with the screen off, too
 	}
 	if kind == "domain-group" && d.ListsDue != nil {
 		select {

@@ -67,6 +67,7 @@
   "Never": "Nie",
   "Connection": "Verbindung",
   "Check-in interval with the screen off": "Kontaktintervall bei ausgeschaltetem Bildschirm",
+  "The first wait after the screen goes off. If the server can wake the device with a push, the waits grow to 2, 4 and then 8 times as long. Every other check-in brings a fresh location.": "Die erste Wartezeit, nachdem der Bildschirm ausgeht. Kann der Server das Gerät mit einer Push-Nachricht wecken, werden die Wartezeiten 2-, 4- und dann 8-mal so lang. Jede zweite Meldung bringt einen frischen Standort.",
   "Check-in interval with the screen on": "Kontaktintervall bei eingeschaltetem Bildschirm",
   "Location": "Standort",
   "Report location": "Standort melden",

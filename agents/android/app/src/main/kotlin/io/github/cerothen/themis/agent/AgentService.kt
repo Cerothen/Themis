@@ -1,6 +1,8 @@
 package io.github.cerothen.themis.agent
 
+import android.app.AlarmManager
 import android.app.Notification
+import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -20,6 +22,7 @@ import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.PinHash
 import io.github.cerothen.themis.domain.Policy
+import io.github.cerothen.themis.domain.SleepSchedule
 import io.github.cerothen.themis.domain.Symbols
 import io.github.cerothen.themis.domain.UntrustedServerException
 import io.github.cerothen.themis.domain.UsageMeter
@@ -61,7 +64,9 @@ class AgentService : Service(), Commands.Host {
     private val app get() = AgentApp.from(this)
     private val meter = UsageMeter()
     private val appUsage = AppUsageMeter()
+    /** When the next check-in is due (elapsed time); 0 asks for one now. */
     @Volatile private var nextCheckinAt = 0L
+    @Volatile private var lastCheckinAt = 0L
     @Volatile private var socket: WebSocket? = null
     private val uploads = Mutex()
     private val rulesFetch = Mutex()
@@ -112,7 +117,8 @@ class AgentService : Service(), Commands.Host {
         // A null intent means that Android restarted the service after ending the process.
         if (intent == null) DebugLog.w(TAG, "restarted by Android")
         when (intent?.action) {
-            ACTION_CHECKIN -> checkin()
+            ACTION_CHECKIN -> { keepAwake(this, SOCKET_LINGER_MS); checkin() }
+            ACTION_DUE -> keepAwake(this, SYNC_AWAKE_MS) // the loop sees that it is time
             ACTION_UPLOAD -> uploadDue = true
         }
         wake.trySend(Unit)
@@ -148,6 +154,32 @@ class AgentService : Service(), Commands.Host {
 
     override fun poke() { wake.trySend(Unit) }
 
+    /** Check-ins since the screen went off, and whether the last one failed. */
+    @Volatile private var asleepDone = 0
+    private var failed = false
+
+    /** Minutes until the next check-in, once [done] of them happened since the screen went off. */
+    private fun checkinWait(done: Int): Int {
+        val rules = app.enforcer.rulesNow() ?: return 5
+        return if (screenOn) rules.int("device.checkin_screen_on_minutes", 5).coerceIn(1, 24 * 60)
+        else SleepSchedule.minutes(rules.int("device.checkin_minutes", 20), done, push = app.store.wakeRegistered != null)
+    }
+
+    /**
+     * Sets the next check-in. With the screen off the processor stops and no timer in this app
+     * runs, so Android gets an alarm that also goes off in deep sleep.
+     */
+    private fun scheduleCheckin(minutes: Int) {
+        nextCheckinAt = SystemClock.elapsedRealtime() + minutes * 60_000L
+        if (screenOn) return
+        val alarms = getSystemService(AlarmManager::class.java)
+        val due = PendingIntent.getForegroundService(this, 0, Intent(this, AgentService::class.java).setAction(ACTION_DUE), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        runCatching {
+            if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, nextCheckinAt, due)
+            else alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, nextCheckinAt, due)
+        }.onFailure { DebugLog.w(TAG, "could not set the alarm", it) }
+    }
+
     private val screenOn get() = getSystemService(PowerManager::class.java).isInteractive
 
     /** Shared devices: forget the child at screen off and ask again at unlock. */
@@ -159,12 +191,19 @@ class AgentService : Service(), Commands.Host {
             when (intent.action) {
                 PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED, PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED -> return
                 Intent.ACTION_SCREEN_OFF -> {
-                    socketUntil = SystemClock.elapsedRealtime() + SOCKET_LINGER_MS
+                    // The processor stays on until the connection is closed properly: otherwise the
+                    // server would send into a dead one instead of waking the device with a push.
+                    socketUntil = SystemClock.elapsedRealtime() + SCREEN_OFF_LINGER_MS
+                    keepAwake(context, SCREEN_OFF_LINGER_MS + AFTER_SYNC_AWAKE_MS)
                     if (e.asksForChild) app.store.sessionChildId = null
+                    asleepDone = 0
+                    scheduleCheckin(checkinWait(0))
                 }
                 else -> {
                     // The child may have used another device meanwhile: fetch their shared time first.
                     sharedDue = true
+                    asleepDone = 0
+                    nextCheckinAt = minOf(nextCheckinAt, lastCheckinAt + checkinWait(0) * 60_000L)
                     socketWake.trySend(Unit)
                     if (intent.action == Intent.ACTION_USER_PRESENT) askWho()
                     if (Lockout.state(app.store) == Lockout.State.LOCKED) MainActivity.open(context)
@@ -200,7 +239,7 @@ class AgentService : Service(), Commands.Host {
             // nothing counts down, so wake only for the next check-in or a lingering socket.
             val wait = when {
                 screenOn -> 15_000L
-                socket != null -> 60_000L
+                socket != null -> (socketUntil - SystemClock.elapsedRealtime()).coerceIn(1_000L, 60_000L)
                 else -> (nextCheckinAt - SystemClock.elapsedRealtime()).coerceIn(15_000L, 5 * 60_000L)
             }
             withTimeoutOrNull(wait) { wake.receive() }
@@ -320,11 +359,19 @@ class AgentService : Service(), Commands.Host {
     /** One check-in: status, commands, rules and everything waiting to go up. */
     private suspend fun syncAll() {
         val s = app.store
+        // A push or a change also starts a check-in; only those on schedule count for the waits.
+        val scheduled = !screenOn && nextCheckinAt > 0
+        nextCheckinAt = Long.MAX_VALUE // set to 0 meanwhile, it asks for another one right after this
+        val done = if (scheduled) asleepDone + 1 else asleepDone
+        var ok = false
+        if (!screenOn) keepAwake(this, SYNC_AWAKE_MS)
         SyncStatus.running = true
         val began = SystemClock.elapsedRealtime()
         val name = getString(R.string.step_checkin)
         try {
-            val r = app.client.checkin(status())
+            val r = app.client.checkin(status(checkinWait(done)))
+            ok = true
+            lastCheckinAt = SystemClock.elapsedRealtime()
             SyncStatus.record(name, null)
             SyncStatus.lastCheckinAt = System.currentTimeMillis()
             DebugLog.i(TAG, "checked in after ${SystemClock.elapsedRealtime() - began} ms: rules ${r.revision} (have ${s.rules?.revision ?: "none"}), ${r.pendingCommands} commands${s.handshake?.let { ", $it" } ?: ""}")
@@ -344,6 +391,9 @@ class AgentService : Service(), Commands.Host {
             if (r.revision != s.rules?.revision || old == null || old < Instant.now().minusSeconds(12 * 3600)) step(R.string.step_rules) { syncRules() }
             // Tried again at every check-in, so a download that failed once isn't stuck until the rules change.
             else s.rules?.let { downloads() }
+            if (scheduled && SleepSchedule.locates(asleepDone)) {
+                DebugLog.i(TAG, "location for this check-in: ${location.freshFix()}")
+            }
             step(R.string.step_upload) { upload() }
             step(R.string.step_shared) { syncShared() }
             step(R.string.step_games) {
@@ -366,10 +416,14 @@ class AgentService : Service(), Commands.Host {
             if (untrusted(e)) warnUntrusted()
         } finally {
             SyncStatus.running = false
-            val rules = app.enforcer.rulesNow()
-            val min = if (screenOn) rules?.int("device.checkin_screen_on_minutes", 5) else rules?.int("device.checkin_minutes", 20)
-            nextCheckinAt = SystemClock.elapsedRealtime() + (min ?: 5).coerceIn(1, 24 * 60) * 60_000L
-            DebugLog.d(TAG) { "next check-in in ${min ?: 5} min" }
+            if (scheduled && asleepDone + 1 == done) asleepDone = done
+            // A single failure (Wi-Fi still waking up) is tried again soon, a lost network at the usual pace.
+            val min = if (!ok && !failed) minOf(RETRY_MINUTES, checkinWait(asleepDone)) else checkinWait(asleepDone)
+            failed = !ok
+            if (nextCheckinAt != 0L) scheduleCheckin(min)
+            // After a push the connection stays a little longer for what comes next.
+            if (!screenOn) keepAwake(this, maxOf(0, socketUntil - SystemClock.elapsedRealtime()) + AFTER_SYNC_AWAKE_MS, shorten = true)
+            DebugLog.d(TAG) { "next check-in in $min min${if (screenOn) "" else ", asleep, $asleepDone done"}" }
         }
     }
 
@@ -392,7 +446,7 @@ class AgentService : Service(), Commands.Host {
         notices.tell(getString(R.string.untrusted_title), getString(R.string.untrusted_text), Notices.UNTRUSTED_ID)
     }
 
-    private fun status(): DeviceStatus {
+    private fun status(nextCheckinMinutes: Int): DeviceStatus {
         val e = app.enforcer
         val battery = getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         return DeviceStatus(
@@ -405,6 +459,7 @@ class AgentService : Service(), Commands.Host {
             phoneNumber = CallControl.ownNumber(this),
             capabilities = e.capabilities(),
             debug = BuildConfig.DEBUG,
+            nextCheckinMinutes = nextCheckinMinutes,
         )
     }
 
@@ -463,7 +518,12 @@ class AgentService : Service(), Commands.Host {
         val now = SystemClock.elapsedRealtime()
         val limited = screenOn && now - lastQuickUpload >= 60_000 && app.enforcer.policy()?.let { p -> p.child != null && (p.counting || p.rules.software.any { it.limitMinutes > 0 }) } == true
         if (!limited && !uploadDue) return
-        runCatching { upload() }.onFailure { DebugLog.w(TAG, "quick upload", it) }
+        val due = uploadDue
+        runCatching { upload() }.onFailure {
+            DebugLog.w(TAG, "quick upload", it)
+            // News for parents can't wait for a check-in hours from now.
+            if (due && nextCheckinAt - now > RETRY_MINUTES * 60_000L) scheduleCheckin(RETRY_MINUTES)
+        }
     }
 
     private var sentTotals: Set<DeviceEvent> = emptySet()
@@ -581,8 +641,29 @@ class AgentService : Service(), Commands.Host {
     companion object {
         private const val TAG = "AgentService"
         private const val SOCKET_LINGER_MS = 2 * 60_000L
+        private const val SCREEN_OFF_LINGER_MS = 30_000L
         private const val ACTION_CHECKIN = "checkin"
         private const val ACTION_UPLOAD = "upload"
+        private const val ACTION_DUE = "due"
+        private const val RETRY_MINUTES = 5
+        private const val SYNC_AWAKE_MS = 3 * 60_000L
+        private const val AFTER_SYNC_AWAKE_MS = 10_000L
+
+        private var awake: PowerManager.WakeLock? = null
+        private var awakeUntil = 0L
+
+        /**
+         * Keeps the processor running for [ms], or for as long as an earlier call asked for unless
+         * [shorten]. It ends by itself.
+         */
+        @Synchronized
+        fun keepAwake(ctx: Context, ms: Long, shorten: Boolean = false) {
+            val now = SystemClock.elapsedRealtime()
+            awakeUntil = if (shorten) now + ms else maxOf(awakeUntil, now + ms)
+            val lock = awake ?: ctx.applicationContext.getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "themis:checkin").apply { setReferenceCounted(false) }.also { awake = it }
+            lock.acquire(awakeUntil - now)
+        }
 
         fun start(ctx: Context) = ctx.startForegroundService(Intent(ctx, AgentService::class.java))
 

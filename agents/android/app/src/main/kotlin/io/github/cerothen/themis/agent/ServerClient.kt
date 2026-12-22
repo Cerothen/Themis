@@ -66,6 +66,8 @@ data class DeviceStatus(
     val phoneNumber: String? = null,
     val capabilities: List<Capability> = emptyList(),
     val debug: Boolean = false,
+    /** So the server knows how long silence is normal. */
+    val nextCheckinMinutes: Int? = null,
     /** The oldest server this app can use. */
     val minServer: String = BuildConfig.MIN_SERVER,
 )

@@ -66,6 +66,8 @@ export function DeviceStatusPanel({ id }: { id: string }) {
     [t('f.number'), s.phoneNumber ?? ''],
     [t('f.enrolled'), fmt.dateTime(s.enrolledAt)],
     [t('f.lastSeen'), fmt.relative(s.lastSeenAt)],
+    [t('f.nextCheckin'), s.connection === 'asleep' && s.nextCheckinAt ? fmt.dateTime(s.nextCheckinAt) : ''],
+    [t('dev.wake'), t(`dev.wakeBy_${s.wake ?? 'none'}`)],
     [t('dev.rulesAt'), fmt.relative(s.lastRulesAt)],
     [t('dev.uploadAt'), fmt.relative(s.lastUploadAt)],
     [t('dev.app'), s.now?.appLabel || s.now?.package || ''],

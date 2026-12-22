@@ -686,6 +686,12 @@ components:
         minServer:
           description: Oldest server this agent supports
           type: string
+        nextCheckinMinutes:
+          description: Minutes until the device plans to check in again. A sleeping device waits longer each time
+          format: int64
+          maximum: 1440
+          minimum: 0
+          type: integer
         osVersion:
           type: string
         phoneNumber:
@@ -1417,7 +1423,7 @@ components:
             - array
             - "null"
         connection:
-          description: "online: live connection; asleep: missed at most two check-ins (normal when the screen is off); offline: longer"
+          description: "online: live connection; asleep: no connection, but its next check-in is not long overdue (normal when the screen is off); offline: longer"
           enum:
             - online
             - asleep
@@ -1452,6 +1458,10 @@ components:
         model:
           type: string
         name:
+          type: string
+        nextCheckinAt:
+          description: When the device plans to check in again, unless it is woken or used before
+          format: date-time
           type: string
         now:
           $ref: "#/components/schemas/DevicesDeviceNow"

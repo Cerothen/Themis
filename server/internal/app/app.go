@@ -100,6 +100,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 		return fail(err)
 	}
 	h.Waker = a.wake
+	a.wake.Online = h.Online
 
 	tlsFingerprint := ""
 	switch cfg.Listen.TLS {

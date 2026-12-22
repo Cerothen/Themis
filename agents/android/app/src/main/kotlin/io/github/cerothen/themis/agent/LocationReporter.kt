@@ -14,8 +14,11 @@ import androidx.core.location.LocationManagerCompat
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.Geofence
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.util.concurrent.Executors
+import kotlin.coroutines.resume
 
 /**
  * Finds the device for parents. Usually it only listens to the passive provider, which costs no
@@ -69,9 +72,15 @@ class LocationReporter(private val ctx: Context, private val app: AgentApp, priv
     fun locateNow(done: (String) -> Unit) {
         if (!allowed()) { done("Location permission not granted on the device"); return }
         if (!LocationManagerCompat.isLocationEnabled(lm)) { done("Location is turned off on the device"); return }
-        LocationManagerCompat.getCurrentLocation(lm, provider(), null as androidx.core.os.CancellationSignal?, Executors.newSingleThreadExecutor()) { loc: Location? ->
+        LocationManagerCompat.getCurrentLocation(lm, provider(), null as androidx.core.os.CancellationSignal?, worker) { loc: Location? ->
             if (loc == null) done("No location fix right now") else { offer(loc, force = true); done("Location sent") }
         }
+    }
+
+    /** A fresh fix before a check-in with the screen off, unless parents turned location off. */
+    suspend fun freshFix(): String {
+        if (app.enforcer.rulesNow()?.flag("device.location", true) != true) return "off"
+        return withTimeoutOrNull(FIX_WAIT_MS) { suspendCancellableCoroutine { k -> locateNow { if (k.isActive) k.resume(it) } } } ?: "no fix in time"
     }
 
     @Synchronized
@@ -100,6 +109,8 @@ class LocationReporter(private val ctx: Context, private val app: AgentApp, priv
 
     companion object {
         private const val TAG = "LocationReporter"
+        private val worker by lazy { Executors.newSingleThreadExecutor() }
+        private const val FIX_WAIT_MS = 30_000L
         private const val MIN_METRES = 50f
         private const val MIN_GAP_MS = 15 * 60_000L
 

@@ -24,8 +24,6 @@ const (
 	ChallengeTTL  = 2 * time.Minute
 	TokenTTL      = time.Hour
 	// Check-in cadence the device must keep (docs/spec/rules-and-time.md).
-	CheckinScreenOff = 20 * time.Minute
-	CheckinScreenOn  = 5 * time.Minute
 )
 
 // Command kinds a guardian can queue.
@@ -218,6 +216,7 @@ type Status struct {
 	PhoneNumber  *string      `json:"phoneNumber,omitempty" maxLength:"40" doc:"The device's own number, when it has a SIM and the number is known; empty clears it"`
 	Debug        bool         `json:"debug,omitempty" doc:"The app is a debug build"`
 	Capabilities []Capability `json:"capabilities,omitempty"`
+	NextCheckin  int          `json:"nextCheckinMinutes,omitempty" minimum:"0" maximum:"1440" doc:"Minutes until the device plans to check in again. A sleeping device waits longer each time"`
 }
 
 // tierRank orders control tiers from least to most control.
@@ -237,10 +236,15 @@ func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int,
 		return 0, err
 	}
 	defer tx.Rollback()
+	var next *string
+	if st.NextCheckin > 0 {
+		at := ts(s.now().Add(time.Duration(st.NextCheckin) * time.Minute))
+		next = &at
+	}
 	_, err = tx.ExecContext(ctx, `UPDATE device SET control_tier = coalesce(nullif(?, ''), control_tier), timezone = coalesce(nullif(?, ''), timezone),
 		battery = ?, agent_version = coalesce(nullif(?, ''), agent_version), os_version = coalesce(nullif(?, ''), os_version),
-		debug_build = ?, sdk = CASE WHEN ? > 0 THEN ? ELSE sdk END, phone_number = coalesce(?, phone_number), last_seen_at = ? WHERE id = ?`,
-		st.ControlTier, st.Timezone, st.Battery, st.AgentVersion, st.OSVersion, st.Debug, st.SDK, st.SDK, st.PhoneNumber, ts(s.now()), deviceID)
+		debug_build = ?, sdk = CASE WHEN ? > 0 THEN ? ELSE sdk END, phone_number = coalesce(?, phone_number), last_seen_at = ?, next_checkin_at = ? WHERE id = ?`,
+		st.ControlTier, st.Timezone, st.Battery, st.AgentVersion, st.OSVersion, st.Debug, st.SDK, st.SDK, st.PhoneNumber, ts(s.now()), next, deviceID)
 	if err != nil {
 		return 0, err
 	}
@@ -293,6 +297,7 @@ type Device struct {
 	Battery      *int         `json:"battery,omitempty"`
 	PhoneNumber  string       `json:"phoneNumber,omitempty" doc:"The device's own number, if known"`
 	LastSeenAt   *string      `json:"lastSeenAt,omitempty" format:"date-time"`
+	NextCheckin  *string      `json:"nextCheckinAt,omitempty" format:"date-time" doc:"When the device plans to check in again, unless it is woken or used before"`
 	EnrolledAt   string       `json:"enrolledAt" format:"date-time"`
 	LastRulesAt  *string      `json:"lastRulesAt,omitempty" format:"date-time" doc:"Last time the device fetched its rules"`
 	RulesRev     *int64       `json:"rulesRevision,omitempty" doc:"Rules revision the device holds"`
@@ -300,13 +305,13 @@ type Device struct {
 	SilentSince  *string      `json:"silentSince,omitempty" format:"date-time" doc:"Set when admins were told the tablet went quiet; cleared when it is heard from"`
 	Location     *Location    `json:"location,omitempty" doc:"Latest location the tablet reported"`
 	Online       bool         `json:"online" doc:"Has an open live connection right now"`
-	Connection   string       `json:"connection" enum:"online,asleep,offline" doc:"online: live connection; asleep: missed at most two check-ins (normal when the screen is off); offline: longer"`
+	Connection   string       `json:"connection" enum:"online,asleep,offline" doc:"online: live connection; asleep: no connection, but its next check-in is not long overdue (normal when the screen is off); offline: longer"`
 	Wake         string       `json:"wake,omitempty" enum:"fcm,unifiedpush" doc:"How the server can wake it between check-ins, if at all"`
 	Capabilities []Capability `json:"capabilities,omitempty"`
 	Now          *DeviceNow   `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
 }
 
-const deviceCols = `id, name, os, model, manufacturer, os_version, sdk, agent_version, debug_build, control_tier, timezone, battery, phone_number, last_seen_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
+const deviceCols = `id, name, os, model, manufacturer, os_version, sdk, agent_version, debug_build, control_tier, timezone, battery, phone_number, last_seen_at, next_checkin_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
 	device_location.lat, device_location.lon, device_location.accuracy_m, device_location.provider, device_location.located_at, coalesce(device_wake.kind, '')`
 
 // deviceFrom joins each device to its latest location.
@@ -319,7 +324,7 @@ func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var rev sql.NullInt64
 	var lat, lon, acc sql.NullFloat64
 	var provider, locAt sql.NullString
-	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AgentVersion, &d.DebugBuild, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.EnrolledAt,
+	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AgentVersion, &d.DebugBuild, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.NextCheckin, &d.EnrolledAt,
 		&rulesAt, &rev, &uploadAt, &silent, &lat, &lon, &acc, &provider, &locAt, &d.Wake)
 	d.Location = scanLocation(lat, lon, acc, provider, locAt)
 	if silent.Valid {
@@ -403,9 +408,9 @@ func (s *Service) Get(ctx context.Context, id string) (*Device, error) {
 // once the device confirms an offboard or wipe, the caller revokes and deletes it.
 func RemovesDevice(kind string) bool { return kind == "offboard" || kind == "wipe" }
 
-// AsleepFor is how long after its last contact a tablet counts as asleep rather than offline:
-// two missed screen-off check-ins plus some slack.
-const AsleepFor = 3*CheckinScreenOff + 5*time.Minute
+// AsleepFor is how long after its last contact, or after the check-in it announced, a tablet
+// counts as asleep rather than offline.
+const AsleepFor = 65 * time.Minute
 
 // SetConnection fills Online and Connection from whether the device has a live socket now.
 func (d *Device) SetConnection(online bool, now time.Time) {
@@ -413,7 +418,7 @@ func (d *Device) SetConnection(online bool, now time.Time) {
 	switch {
 	case online:
 		d.Connection = "online"
-	case d.LastSeenAt != nil && seenWithin(*d.LastSeenAt, now, AsleepFor):
+	case d.LastSeenAt != nil && seenWithin(*d.LastSeenAt, now, AsleepFor), d.NextCheckin != nil && seenWithin(*d.NextCheckin, now, AsleepFor):
 		d.Connection = "asleep"
 	default:
 		d.Connection = "offline"

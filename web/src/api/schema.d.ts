@@ -3331,6 +3331,11 @@ export interface components {
             debug?: boolean;
             /** @description Oldest server this agent supports */
             minServer?: string;
+            /**
+             * Format: int64
+             * @description Minutes until the device plans to check in again. A sleeping device waits longer each time
+             */
+            nextCheckinMinutes?: number;
             osVersion?: string;
             /** @description The device's own number, when it has a SIM and the number is known; empty clears it */
             phoneNumber?: string;
@@ -3663,7 +3668,7 @@ export interface components {
             battery?: number;
             capabilities?: components["schemas"]["ReportedCapability"][] | null;
             /**
-             * @description online: live connection; asleep: missed at most two check-ins (normal when the screen is off); offline: longer
+             * @description online: live connection; asleep: no connection, but its next check-in is not long overdue (normal when the screen is off); offline: longer
              * @enum {string}
              */
             connection: "online" | "asleep" | "offline";
@@ -3690,6 +3695,11 @@ export interface components {
             manufacturer: string;
             model: string;
             name: string;
+            /**
+             * Format: date-time
+             * @description When the device plans to check in again, unless it is woken or used before
+             */
+            nextCheckinAt?: string;
             /** @description Latest report of who uses it and the time left */
             now?: components["schemas"]["DevicesDeviceNow"];
             /** @description Has an open live connection right now */

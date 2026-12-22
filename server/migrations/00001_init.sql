@@ -176,6 +176,8 @@ CREATE TABLE device (
     agent_package_id TEXT REFERENCES agent_package(id) ON DELETE SET NULL,
     enrolled_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     last_seen_at     TEXT,
+    -- When the device said it would check in again; silence until then is normal.
+    next_checkin_at  TEXT,
     last_rules_at    TEXT,
     rules_revision   INTEGER,
     last_upload_at   TEXT,

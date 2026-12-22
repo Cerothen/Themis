@@ -112,6 +112,7 @@ object WakePush {
 
     internal fun woken(ctx: Context) {
         DebugLog.i(TAG, "woken by the server")
+        AgentService.keepAwake(ctx, 60_000)
         runCatching { AgentService.checkinNow(ctx) }.onFailure { DebugLog.w(TAG, "start check-in", it) }
     }
 
