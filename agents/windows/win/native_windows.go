@@ -54,13 +54,6 @@ func call(p *windows.LazyProc, args ...uintptr) uintptr {
 
 func u32(name string, args ...uintptr) uintptr { return call(user32.NewProc(name), args...) }
 
-func boolArg(b bool) uintptr {
-	if b {
-		return 1
-	}
-	return 0
-}
-
 // processPath is the program a process runs.
 func processPath(h windows.Handle) (string, error) {
 	buf := make([]uint16, 32768)

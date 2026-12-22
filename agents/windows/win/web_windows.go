@@ -366,10 +366,10 @@ func (w *web) remember() {
 		}
 	}
 	var gates []string
-	for _, a := range adapters() {
-		if len(a.gateways) == 0 {
-			continue
-		}
+	list := adapters()
+	// Those that lead to the internet first; the others may know names of a VPN.
+	slices.SortStableFunc(list, func(a, b adapter) int { return min(len(b.gateways), 1) - min(len(a.gateways), 1) })
+	for _, a := range list {
 		old, changed := w.s.DNS[a.guid]
 		if !changed {
 			add(servers(strings.Join(a.servers, ",")))

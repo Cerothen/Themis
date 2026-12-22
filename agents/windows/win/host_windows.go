@@ -267,17 +267,31 @@ func (h *host) heard(session uint32, at *attached, kind string, data json.RawMes
 		at.mu.Unlock()
 	case "home":
 		return h.Open(core.Seat{Session: session}, "home")
+	case "noruntime":
+		at.mu.Lock()
+		at.noWeb = true
+		at.mu.Unlock()
+		h.log.Error("the pages can't be shown: the WebView2 runtime is missing")
 	case "noweb":
 		at.mu.Lock()
 		at.noWeb = true
 		at.mu.Unlock()
-		h.log.Error("the pages can't be shown: the WebView2 runtime is missing or broken", "err", string(data))
+		h.log.Error("the pages can't be shown", "err", string(data), "loose", exists(h.loose()))
+		if !exists(h.loose()) {
+			// The browser may insist on more access to the helper than it gets. Without the pages
+			// nothing works, and a helper that is ended comes back.
+			_ = os.WriteFile(h.loose(), nil, 0o600)
+			at.wire.close()
+		}
 	}
 	return nil
 }
 
+func (h *host) loose() string { return filepath.Join(h.dir, "loose") }
+
 // startIn runs this program in a session as the user who is signed in there. The account itself
-// may only wait for the process to end; it can't end it or read its memory.
+// may only wait for the process to end; it can't end it or read its memory. When the web view
+// didn't start that way, the account may also share handles with it.
 func (h *host) startIn(session uint32, sid, args string) (process windows.Handle, pid uint32, err error) {
 	var t windows.Token
 	if err := windows.WTSQueryUserToken(session, &t); err != nil {
@@ -289,7 +303,11 @@ func (h *host) startIn(session uint32, sid, args string) (process windows.Handle
 		return 0, 0, err
 	}
 	defer windows.DestroyEnvironmentBlock(env)
-	sd, err := windows.SecurityDescriptorFromString("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x101000;;;" + sid + ")(A;;RC;;;OW)")
+	rights := "0x101000"
+	if exists(h.loose()) {
+		rights = "0x101440"
+	}
+	sd, err := windows.SecurityDescriptorFromString("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;" + rights + ";;;" + sid + ")(A;;RC;;;OW)")
 	if err != nil {
 		return 0, 0, err
 	}
@@ -360,31 +378,35 @@ func (h *host) screen(p core.Plan) error {
 		h.mu.Unlock()
 		return nil
 	}
+	want := p.Cover
+	if want == "" && p.Playing {
+		want = "playing"
+	}
 	at, w, err := h.reach(p.Seat.Session)
 	if err == nil {
 		at.mu.Lock()
 		was := at.cover
-		at.cover = p.Cover
+		at.cover = want
 		covered := at.last.Covered && time.Since(at.at) < 5*time.Second
 		at.mu.Unlock()
 		switch {
-		case p.Cover != "" && was == "":
+		case want != "" && was == "":
 			text := coverText[strings.ToLower(p.Seat.Lang + "  ")[:2]]
 			if text == "" {
 				text = coverText["en"]
 			}
 			err = w.tell("show", showPage{URL: h.url(p.Seat.Session, "home"), Text: text, Cover: true})
-		case p.Cover == "" && was != "":
+		case want == "" && was != "":
 			err = w.tell("uncover", nil)
 		}
-		if covered || p.Cover == "" {
+		if covered || want == "" {
 			h.mu.Lock()
 			h.covering = time.Time{}
 			h.mu.Unlock()
 			return err
 		}
 	}
-	if p.Cover == "" {
+	if want == "" {
 		return nil // nothing to cover; the helper comes by itself
 	}
 	h.mu.Lock()

@@ -76,7 +76,7 @@ func (service) Execute(_ []string, requests <-chan svc.ChangeRequest, status cha
 	}
 	const accepts = svc.AcceptStop | svc.AcceptShutdown | svc.AcceptSessionChange
 	status <- svc.Status{State: svc.Running, Accepts: accepts}
-	result := uint32(0)
+	result, off := uint32(0), false
 loop:
 	for {
 		select {
@@ -86,7 +86,10 @@ loop:
 			switch r.Cmd {
 			case svc.Interrogate:
 				status <- r.CurrentStatus
-			case svc.Stop, svc.Shutdown:
+			case svc.Stop:
+				break loop
+			case svc.Shutdown: // there is little time, and the service is there again at the next start
+				off = true
 				break loop
 			case svc.SessionChange:
 				h.web.hurry()
@@ -101,7 +104,7 @@ loop:
 	case <-finished:
 	case <-time.After(15 * time.Second):
 	}
-	if result == 0 { // otherwise it is back in a second
+	if result == 0 && !off { // after an error it is back in a second
 		h.web.release()
 	}
 	h.detach()

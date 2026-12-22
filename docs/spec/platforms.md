@@ -30,7 +30,7 @@ The agent may run on Android phones (and later iPhones), not just tablets. Every
 ### Service and helper
 
 - The **service** runs as SYSTEM and holds the rules, the keys and the server connection. Its folder `%ProgramData%\Themis` opens for SYSTEM and administrators only. Every change to Windows is written down there (`changes.json`) before it is made, so that the next start or the uninstaller can undo it. Windows starts it again when it stops, and in safe mode too.
-- In each signed-in account the service starts a **helper** as that user, the same program, which shows the pages, sees which program is in front, and takes screenshots. A standard user can't end it: its process only allows that to SYSTEM and administrators. If it goes away anyway, the service starts it again within a second or two.
+- In each signed-in account the service starts a **helper** as that user, the same program, which shows the pages, sees which program is in front, and takes screenshots. A standard user can't end it: its process only allows that to SYSTEM and administrators. (Should WebView2 refuse to start that way, the account also gets the right to share handles with it, which weakens this.) If it goes away anyway, the service starts it again within a second or two.
 - Both talk over a named pipe with a random name, open to that user only; the service checks that the process at the other end is the one it started. The helper never decides anything. A child who controlled it could hide which program is in front, so the service also looks at the running programs itself.
 - The pages are served on `127.0.0.1` by the service. A window only gets answers with the key it was opened with, any other host name is refused, and every game has an origin of its own.
 
@@ -41,7 +41,7 @@ One service serves every account of the computer, unlike Android. It reports the
 ### Time and apps
 
 - Time counts while the account is in front, unlocked and somebody uses it: after 10 minutes without a key, the mouse or a program that keeps the screen on, it stops. A computer that sleeps doesn't count.
-- When time is up, a **full-screen page** covers every monitor, on top of everything. It says why, offers earning, asking and the bank, lists the programs that are still allowed, and always has **Lock** and **Sign out**. Programs aren't closed, so nothing unsaved is lost.
+- When time is up, a **full-screen page** covers every monitor, on top of everything. It says why, offers earning, asking and the bank, lists the programs that are still allowed, and always has **Lock** and **Sign out**. Programs aren't closed, so nothing unsaved is lost; their sound is silenced. A game that earns time stays on that page, with sound.
 - A program that a parent turned off, that used up its own limit, or that isn't on the account's app list, is closed when it starts: first politely, then by force after a few seconds. The page says what was closed and lets the child ask for it.
 - Programs are named by file name or the name in their version details (renaming doesn't help), Store apps by their package family name. A software group may also hold a folder (`C:\Games\*`) or `publisher:Name`. Windows itself, sign-in, accessibility tools and Themis always run.
 - Command windows and tools like the Registry Editor are closed when the child opens them. One that a game starts in passing stays.

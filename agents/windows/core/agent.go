@@ -402,6 +402,7 @@ func (a *Agent) plan(p *rules.Policy, cover string) Plan {
 	if p.Paused {
 		return plan
 	}
+	plan.Playing = cover == "" && a.play != nil && !a.playing.free && p.Reason != "" && a.lockout() == ""
 	plan.Rules = p.Rules
 	switch p.Rules.Text("web.network_mode", "off") {
 	case "dns_filter":

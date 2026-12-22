@@ -203,4 +203,12 @@ test('playing for time and in free time', async ({ page, pc }) => {
   await expect(page.getByText('This game ran into a problem.')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByRole('heading', { name: '2 min' })).toBeVisible();
+  // A game that earns while nothing else is allowed keeps the page on the whole screen.
+  await pc.order('window', { mode: 'time_limited', minutes: 0, more: { earningAllowed: true } });
+  await expect.poll(async () => (await pc.order('plan')).cover).not.toBe('');
+  await page.getByRole('button', { name: 'Earn time' }).click();
+  await ready();
+  await expect.poll(() => pc.order('plan')).toEqual({ cover: '', playing: true });
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect.poll(async () => (await pc.order('plan')).playing).toBe(false);
 });

@@ -59,6 +59,8 @@ type Plan struct {
 	Block func(rules.App) bool
 	// Cover is why the full-screen page is up; empty when it isn't.
 	Cover string
+	// Playing: a game that earns time is on that page, which keeps covering the screen.
+	Playing bool
 	// Filter: DNS goes through this agent.
 	Filter bool
 	// WireGuard is the tunnel's configuration, when the rules want one.

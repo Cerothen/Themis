@@ -39,36 +39,86 @@ func create(class, iface string) uintptr {
 	return out
 }
 
-// speakers runs f with the volume control (IAudioEndpointVolume) of the default speakers.
-func speakers(f func(volume uintptr)) {
+// speakers runs f with one of the interfaces of the default speakers.
+func speakers(iface string, f func(uintptr)) {
 	devices := create("{BCDE0395-E52F-467C-8E3D-C4579291692E}", "{A95664D2-9614-4F35-A746-DE8DB63617E6}")
 	if devices == 0 {
 		return
 	}
 	defer release(devices)
-	var device, volume uintptr
+	var device, out uintptr
 	if com(devices, 4, 0, 1, uintptr(unsafe.Pointer(&device))) != 0 || device == 0 { // GetDefaultAudioEndpoint
 		return
 	}
 	defer release(device)
-	if com(device, 3, uintptr(unsafe.Pointer(guid("{5CDF2C82-841E-4546-9722-0CF74078229A}"))), 23, 0, uintptr(unsafe.Pointer(&volume))) != 0 || volume == 0 { // Activate
+	if com(device, 3, uintptr(unsafe.Pointer(guid(iface))), 23, 0, uintptr(unsafe.Pointer(&out))) != 0 || out == 0 { // Activate
 		return
 	}
-	defer release(volume)
-	f(volume)
+	defer release(out)
+	f(out)
 }
 
-// mute turns the sound off or on, and tells whether it was off.
-func mute(on bool) (was bool) {
-	speakers(func(v uintptr) {
-		var m int32
-		com(v, 15, uintptr(unsafe.Pointer(&m))) // GetMute
-		was = m != 0
-		if was != on {
-			com(v, 14, boolArg(on), 0) // SetMute
+// unmute turns the sound of the computer on.
+func unmute() {
+	speakers("{5CDF2C82-841E-4546-9722-0CF74078229A}", func(v uintptr) { com(v, 14, 0, 0) }) // IAudioEndpointVolume.SetMute
+}
+
+// hush silences every program but our own pages, or gives them their sound back. It remembers
+// whom it silenced, and can be called again for programs that started since.
+func hush(on bool, silenced map[uint32]bool) {
+	as := func(obj uintptr, iface string) (out uintptr) {
+		com(obj, 0, uintptr(unsafe.Pointer(guid(iface))), uintptr(unsafe.Pointer(&out))) // QueryInterface
+		return out
+	}
+	speakers("{77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F}", func(manager uintptr) { // IAudioSessionManager2
+		var list uintptr
+		if com(manager, 5, uintptr(unsafe.Pointer(&list))) != 0 || list == 0 { // GetSessionEnumerator
+			return
+		}
+		defer release(list)
+		var n int32
+		com(list, 3, uintptr(unsafe.Pointer(&n))) // GetCount
+		for i := range uintptr(max(n, 0)) {
+			var session uintptr
+			if com(list, 4, i, uintptr(unsafe.Pointer(&session))) != 0 || session == 0 { // GetSession
+				continue
+			}
+			who, volume := as(session, "{BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D}"), as(session, "{87CE5498-68D6-44E5-9215-6DA47EF883D8}") // IAudioSessionControl2, ISimpleAudioVolume
+			if who != 0 && volume != 0 {
+				var pid uint32
+				com(who, 14, uintptr(unsafe.Pointer(&pid))) // GetProcessId
+				var off int32
+				com(volume, 6, uintptr(unsafe.Pointer(&off))) // GetMute
+				switch {
+				case on && off == 0 && !ours(pid):
+					com(volume, 5, 1, 0) // SetMute
+					silenced[pid] = true
+				case !on && silenced[pid]:
+					com(volume, 5, 0, 0)
+				}
+			}
+			release(who)
+			release(volume)
+			release(session)
 		}
 	})
-	return was
+	if !on {
+		clear(silenced)
+	}
+}
+
+// ours reports whether a process is this program or the web view it started.
+func ours(pid uint32) bool {
+	if pid == windows.GetCurrentProcessId() {
+		return true
+	}
+	p, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(p)
+	file, err := processPath(p)
+	return err == nil && base(file) == "msedgewebview2.exe"
 }
 
 // ring plays a loud chime over and over, or stops it. A muted computer rings too.
@@ -78,7 +128,7 @@ func ring(on bool) {
 		call(play, 0, 0, 0)
 		return
 	}
-	mute(false)
+	unmute()
 	const async, memory, loop = 1, 4, 8
 	call(play, uintptr(unsafe.Pointer(&chime()[0])), 0, async|memory|loop)
 }

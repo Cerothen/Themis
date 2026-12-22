@@ -29,7 +29,7 @@ func Helper(pipe string) error {
 	if err != nil {
 		return err
 	}
-	h := &helper{jobs: make(chan func(), 64)}
+	h := &helper{jobs: make(chan func(), 64), quiet: map[uint32]bool{}}
 	h.wire = newWire(conn, h.handle)
 	go func() {
 		h.wire.listen()
@@ -76,7 +76,8 @@ type helper struct {
 	text    string
 	shades  []uintptr
 	hook    uintptr
-	wasMute bool
+	quiet   map[uint32]bool // programs that were silenced
+	held    int
 
 	mu    sync.Mutex
 	cover bool
@@ -364,7 +365,7 @@ func (h *helper) show(p showPage) error {
 		h.mu.Unlock()
 		h.spread()
 		h.hook = u32("SetWindowsHookExW", 13, keyFilter, call(kernel32.NewProc("GetModuleHandleW"), 0), 0)
-		h.wasMute = mute(true)
+		hush(true, h.quiet)
 	}
 	if !h.covered {
 		if u32("IsIconic", h.window) != 0 || u32("IsWindowVisible", h.window) == 0 {
@@ -383,6 +384,14 @@ func (h *helper) show(p showPage) error {
 		// Making the web view takes a second or more, and handles other messages meanwhile.
 		h.making = true
 		go h.do(h.browser)
+		time.AfterFunc(30*time.Second, func() {
+			h.do(func() {
+				if h.web == nil && !h.noWeb {
+					h.noWeb = true
+					go func() { _ = h.wire.tell("noweb", "the web view doesn't start") }()
+				}
+			})
+		})
 	}
 	return nil
 }
@@ -401,7 +410,8 @@ func (h *helper) browser() {
 		go func() { _ = h.wire.tell("noweb", err.Error()) }()
 	}
 	if v, err := webviewloader.GetAvailableCoreWebView2BrowserVersionString(""); err != nil || v == "" {
-		without(errors.New("there is no WebView2 runtime"))
+		h.noWeb = true
+		go func() { _ = h.wire.tell("noruntime", nil) }()
 		return
 	}
 	w := edge.NewChromium()
@@ -469,6 +479,9 @@ func (h *helper) spread() {
 
 // hold keeps the page on top while the screen is covered.
 func (h *helper) hold() {
+	if h.held++; h.held%8 == 0 { // every few seconds
+		hush(true, h.quiet)
+	}
 	for _, s := range h.shades {
 		u32("SetWindowPos", s, topmost, 0, 0, 0, 0, swpNoMove|swpShow|0x10)
 	}
@@ -513,9 +526,7 @@ func (h *helper) uncover() {
 		u32("UnhookWindowsHookEx", h.hook)
 		h.hook = 0
 	}
-	if !h.wasMute {
-		mute(false)
-	}
+	hush(false, h.quiet)
 	for _, s := range h.shades {
 		u32("DestroyWindow", s)
 	}

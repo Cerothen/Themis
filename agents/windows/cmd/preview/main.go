@@ -154,6 +154,9 @@ func run(ctx context.Context, binary string, setUp, verbose bool) error {
 			return out, err
 		case "edit":
 			return nil, s.Edit(o.Kind, o.Path, o.Method, o.Body)
+		case "plan":
+			p := pc.Plan()
+			return fake.Obj{"cover": p.Cover, "playing": p.Playing}, nil
 		case "events":
 			return pc.Events, nil
 		}
