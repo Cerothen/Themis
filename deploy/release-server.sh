@@ -2,6 +2,7 @@
 # Builds server release artifacts into dist/release: archives for Linux
 # and Windows, .deb packages, and checksums.txt.
 #   VERSION=s26.12.150130 deploy/release-server.sh
+# TARGETS="linux/amd64 windows/amd64" builds only those.
 # Needs Go, Node (for the web UI) and nfpm (go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,7 +16,7 @@ rm -rf "$OUT" && mkdir -p "$OUT"
 
 LDFLAGS="-s -w -X github.com/Cerothen/themis/server/internal/version.Version=$VERSION -X github.com/Cerothen/themis/server/internal/version.Commit=$COMMIT -X github.com/Cerothen/themis/server/internal/version.BuiltAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-targets="linux/amd64 linux/arm64 linux/arm/7 windows/amd64 windows/arm64"
+targets="${TARGETS:-linux/amd64 linux/arm64 linux/arm/7 windows/amd64 windows/arm64}"
 for t in $targets; do
   IFS=/ read -r os arch arm <<<"$t"
   label=$arch; [ -n "${arm:-}" ] && label="armv$arm"

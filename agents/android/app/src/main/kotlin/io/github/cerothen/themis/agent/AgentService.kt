@@ -78,9 +78,10 @@ class AgentService : Service(), Commands.Host {
         super.onCreate()
         running = this
         DebugLog.i(TAG, "service created")
-        DebugLog.state(this)
+        // First of all: Android ends an app that takes more than a few seconds to show this notice.
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, Notices.STATUS_ID, notices.status(app.enforcer.policy()), type)
+        scope.launch { DebugLog.state(this@AgentService) }
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -93,8 +94,10 @@ class AgentService : Service(), Commands.Host {
             }
         })
         scope.launch { runCatching { LockPassword.ensureToken(this@AgentService) } }
-        LocationReporter.selfGrant(app.enforcer)
-        CallControl.selfGrant(app.enforcer)
+        scope.launch {
+            LocationReporter.selfGrant(app.enforcer)
+            CallControl.selfGrant(app.enforcer)
+        }
         // A new call (above all an emergency call) is uploaded at once, so parents hear quickly.
         runCatching {
             contentResolver.registerContentObserver(android.provider.CallLog.Calls.CONTENT_URI, true, object : android.database.ContentObserver(android.os.Handler(mainLooper)) {

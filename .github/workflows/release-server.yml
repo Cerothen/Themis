@@ -4,59 +4,23 @@ on:
     tags: ['s*']
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
-  release:
+  # All checks and packages, as in a run by hand; nothing is published when one fails.
+  build:
+    uses: ./.github/workflows/ci.yml
+    with:
+      version: ${{ github.ref_name }}
+    secrets: inherit
+
+  image:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
-      - name: Build
-        env:
-          VERSION: ${{ github.ref_name }}
-        run: deploy/release-server.sh
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: "platforms;android-37.2 build-tools;37.0.0"
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Android release APK
-        env:
-          KEYSTORE_B64: ${{ secrets.THEMIS_RELEASE_KEYSTORE_B64 }}
-          THEMIS_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.THEMIS_RELEASE_KEYSTORE_PASSWORD }}
-          THEMIS_RELEASE_KEY_ALIAS: ${{ secrets.THEMIS_RELEASE_KEY_ALIAS }}
-          THEMIS_RELEASE_KEY_PASSWORD: ${{ secrets.THEMIS_RELEASE_KEY_PASSWORD }}
-        run: |
-          # With the secret set, sign with the release key; without it the build falls back to the debug key.
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            export THEMIS_RELEASE_KEYSTORE="$RUNNER_TEMP/release.jks"
-          else
-            echo "::warning::THEMIS_RELEASE_KEYSTORE_B64 is not set; the APK is signed with the public debug key"
-          fi
-          cd agents/android
-          ./gradlew :app:assembleRelease --console=plain -PthemisBuildTime="$(git log -1 --format=%cI)"
-          n=$(unzip -p app/build/outputs/apk/release/app-release.apk 'classes*.dex' | grep -c -a -P '\x06123456\x00' || true)
-          test "$n" = 0
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/release/themis-agent-${{ github.ref_name }}.apk"
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # Alpha: every release is marked as a pre-release.
-        run: gh release create "${{ github.ref_name }}" dist/release/* --title "Themis alpha ${{ github.ref_name }}" --generate-notes --prerelease
-      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -72,6 +36,38 @@ jobs:
           build-args: |
             VERSION=${{ github.ref_name }}
             COMMIT=${{ github.sha }}
-          tags: |
-            ghcr.io/cerothen/themis:${{ github.ref_name }}
-            ghcr.io/cerothen/themis:latest
+          tags: ghcr.io/cerothen/themis:${{ github.ref_name }}
+
+  publish:
+    needs: [build, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: server-*
+          path: release
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-release
+          path: apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        # Alpha: every release is marked as a pre-release.
+        run: |
+          mv apk/app-release.apk "release/themis-agent-$TAG.apk"
+          (cd release && rm -f checksums.txt && sha256sum * > ../checksums.txt && mv ../checksums.txt .)
+          gh release create "$TAG" release/* --title "Themis alpha $TAG" --generate-notes --prerelease
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: The image becomes the latest
+        run: docker buildx imagetools create -t ghcr.io/cerothen/themis:latest "ghcr.io/cerothen/themis:${{ github.ref_name }}"

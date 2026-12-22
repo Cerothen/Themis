@@ -29,4 +29,8 @@ Components are versioned independently. The server reports its own version and t
 
 ## CI builds
 
-Nothing builds on a push or a pull request, to stay within the account's Actions limit. Started by hand (Actions > CI > Run workflow, then choose the branch), CI runs all checks and builds the server (all release archives and .deb packages, artifact `server-builds`) and the Android app (artifact `android-apks`). Both are deleted after 3 days. These builds use the commit time in UTC instead of the build time, so rebuilding a commit gives the same version. Tagged releases (`s…`) still publish to GitHub Releases and GHCR.
+Nothing builds on a push or a pull request, to stay within the account's Actions limit. CI starts by hand: Actions > CI > Run workflow, then choose the branch and what to run (everything, checks, android, server packages). Its artifacts (`server-*`, `android-debug`, `android-release`) are deleted after 3 days. These builds use the commit time in UTC instead of the build time, so rebuilding a commit gives the same version.
+
+The jobs run side by side and don't wait for each other: server tests, web app (types, tests, lint, browser), server packages (three groups of platforms), Android tests with lint and the debug APK, and the release APK, which takes longest. Each kind of Go build and Gradle keep their own cache.
+
+A pushed tag `s…` runs the same workflow, signs the APK with the release key and builds the Docker image meanwhile. Only when everything passed does it publish to GitHub Releases and mark the image as `latest`.

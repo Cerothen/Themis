@@ -1,6 +1,7 @@
 # Multi-stage build: web UI, then a static Go binary, then a minimal runtime.
+# Both build stages run on the building machine and Go compiles for the target, without emulation.
 # Build from the repository root:  docker build -f deploy/docker/Dockerfile .
-FROM node:22-alpine AS web
+FROM --platform=$BUILDPLATFORM node:22-alpine AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -8,7 +9,7 @@ COPY web/ ./
 COPY server/openapi/ /src/server/openapi/
 RUN mkdir -p /src/server/internal/webui/dist && npm run build
 
-FROM golang:1.26-alpine AS server
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS server
 ARG VERSION=s0.0.0-dev
 ARG COMMIT=unknown
 WORKDIR /src/server
@@ -16,7 +17,8 @@ COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/ ./
 COPY --from=web /src/server/internal/webui/dist/ ./internal/webui/dist/
-RUN CGO_ENABLED=0 go build -trimpath \
+ARG TARGETOS TARGETARCH TARGETVARIANT
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} go build -trimpath \
     -ldflags "-s -w -X github.com/Cerothen/themis/server/internal/version.Version=${VERSION} -X github.com/Cerothen/themis/server/internal/version.Commit=${COMMIT} -X github.com/Cerothen/themis/server/internal/version.BuiltAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     -o /out/themis ./cmd/themis
 

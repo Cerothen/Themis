@@ -72,8 +72,9 @@ def pid():
 
 
 def suspended():
-    m = re.search(r"User 0:.*suspended=(\w+)", sh(f"dumpsys package {GAME}"))
-    return m and m[1] == "true"
+    """None while Android gives no answer, as it does for a while after a start."""
+    m = re.search(r"User 0:.*suspended=(\w+)", sh(f"dumpsys -t 60 package {GAME}"))
+    return m[1] == "true" if m else None
 
 
 def front():
@@ -299,7 +300,8 @@ class Run:
         time.sleep(20)
         adb("wait-for-device", timeout=600)
         booted()
-        check("blocked right after a restart", suspended())
+        wait(lambda: suspended() is not None, 120, 1)
+        check("blocked right after a restart", suspended(), "before the app started" if not pid() else "")
         t = time.time()
         check("the app starts by itself after a restart", wait(pid, 180, 2), f"{time.time() - t:.0f} s")
         check("and connects", wait(lambda: self.status()["online"], 180, 2))
