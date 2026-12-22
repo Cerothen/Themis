@@ -103,6 +103,12 @@ class AgentService : Service(), Commands.Host {
             LocationReporter.selfGrant(app.enforcer)
             CallControl.selfGrant(app.enforcer)
         }
+        registerReceiver(appsReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        })
         // A new call (above all an emergency call) is uploaded at once, so parents hear quickly.
         runCatching {
             contentResolver.registerContentObserver(android.provider.CallLog.Calls.CONTENT_URI, true, object : android.database.ContentObserver(android.os.Handler(mainLooper)) {
@@ -138,6 +144,7 @@ class AgentService : Service(), Commands.Host {
     override fun onDestroy() {
         DebugLog.w(TAG, "service destroyed")
         runCatching { unregisterReceiver(screenReceiver) }
+        runCatching { unregisterReceiver(appsReceiver) }
         location.follow(null)
         running = null
         scope.cancel()
@@ -162,7 +169,7 @@ class AgentService : Service(), Commands.Host {
     private fun checkinWait(done: Int): Int {
         val rules = app.enforcer.rulesNow() ?: return 5
         return if (screenOn) rules.int("device.checkin_screen_on_minutes", 5).coerceIn(1, 24 * 60)
-        else SleepSchedule.minutes(rules.int("device.checkin_minutes", 20), done, push = app.store.wakeRegistered != null)
+        else SleepSchedule.minutes(rules.int("device.checkin_minutes", 20), rules.int("device.checkin_no_push_minutes", 30), done, push = app.store.wakeRegistered != null)
     }
 
     /**
@@ -181,6 +188,34 @@ class AgentService : Service(), Commands.Host {
     }
 
     private val screenOn get() = getSystemService(PowerManager::class.java).isInteractive
+
+    /**
+     * An app came, went or was turned off: report the list, and see whether a push can still (or
+     * now) wake this device, because the waits between check-ins depend on it.
+     */
+    private val appsReceiver = object : BroadcastReceiver() {
+        private var source: String? = null
+        private var known = false
+
+        override fun onReceive(context: Context, intent: Intent) {
+            val now = WakePush.source(context)
+            val changed = known && now != source || !known && now != null && app.store.wakeRegistered == null
+            source = now
+            known = true
+            val list = intent.action != Intent.ACTION_PACKAGE_CHANGED && !intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+            if (!list && !changed) return
+            DebugLog.i(TAG, "${intent.action?.substringAfterLast('.')} ${intent.data?.schemeSpecificPart}; a push could come from ${now ?: "nowhere"}")
+            checkin()
+        }
+    }
+
+    /** The device can be woken by a push from now on, or no longer: the running wait changes with it. */
+    private fun wakeChanged() {
+        if (screenOn || nextCheckinAt == 0L || nextCheckinAt == Long.MAX_VALUE) return
+        val left = lastCheckinAt + checkinWait(asleepDone) * 60_000L - SystemClock.elapsedRealtime()
+        scheduleCheckin((left / 60_000L).toInt().coerceAtLeast(1))
+        DebugLog.d(TAG) { "push ${if (app.store.wakeRegistered != null) "ready" else "gone"}: next check-in in ${(left / 60_000L).coerceAtLeast(1)} min" }
+    }
 
     /** Shared devices: forget the child at screen off and ask again at unlock. */
     private val screenReceiver = object : BroadcastReceiver() {
@@ -674,6 +709,8 @@ class AgentService : Service(), Commands.Host {
             val r = running
             if (r != null) r.wake.trySend(Unit) else if (AgentApp.from(ctx).store.enrolled) start(ctx)
         }
+
+        fun wakeChanged() { running?.wakeChanged() }
 
         fun checkinNow(ctx: Context) = ctx.startForegroundService(Intent(ctx, AgentService::class.java).setAction(ACTION_CHECKIN))
 

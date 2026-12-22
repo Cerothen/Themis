@@ -54,6 +54,9 @@ object WakePush {
     private fun distributor(ctx: Context): String? =
         UnifiedPush.getAckDistributor(ctx) ?: UnifiedPush.getDistributors(ctx).firstOrNull()?.also { UnifiedPush.saveDistributor(ctx, it) }
 
+    /** The app a push would come through: a UnifiedPush app, else Google Play services. */
+    fun source(ctx: Context): String? = distributor(ctx) ?: "com.google.android.gms".takeIf { playServices(ctx) }
+
     /** Called after each check-in with what the server offers. Registers, switches or removes the wake target. */
     suspend fun sync(ctx: Context, offer: ServerClient.WakeOffer?) {
         val app = ctx.applicationContext as AgentApp
@@ -105,7 +108,7 @@ object WakePush {
         val app = ctx.applicationContext as AgentApp
         scope.launch {
             runCatching { app.client.putWake(target) }
-                .onSuccess { app.store.wakeRegistered = registered; DebugLog.i(TAG, "registered for ${target.kind}") }
+                .onSuccess { app.store.wakeRegistered = registered; AgentService.wakeChanged(); DebugLog.i(TAG, "registered for ${target.kind}") }
                 .onFailure { DebugLog.w(TAG, "register wake target", it) }
         }
     }
@@ -120,6 +123,7 @@ object WakePush {
         val app = ctx.applicationContext as AgentApp
         DebugLog.w(TAG, "the push app dropped the registration")
         app.store.wakeRegistered = null
+        AgentService.wakeChanged()
         scope.launch { runCatching { app.client.deleteWake() } }
     }
 }

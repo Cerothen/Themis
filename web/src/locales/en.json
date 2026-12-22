@@ -723,7 +723,7 @@
     "wake": "Push wake-up",
     "wakeBy_unifiedpush": "UnifiedPush",
     "wakeBy_fcm": "Firebase",
-    "wakeBy_none": "None: it checks in every 20 minutes or so",
+    "wakeBy_none": "None: it checks in every 30 minutes or so",
     "uploadAt": "Activity sent",
     "app": "Open now",
     "timeLeft": "Time left",

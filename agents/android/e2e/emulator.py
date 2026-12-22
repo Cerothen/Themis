@@ -290,7 +290,7 @@ class Run:
 
     def sleep(self):
         """The real waits, with the shortest setting: takes 11 minutes."""
-        self.policy("Sleep", {"device.checkin_minutes": 5})
+        self.policy("Sleep", {"device.checkin_no_push_minutes": 5})
         wait(lambda: "rules " in app_log(), 10)
         time.sleep(5)
         lines = len(app_log().splitlines())

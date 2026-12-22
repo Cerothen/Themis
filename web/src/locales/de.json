@@ -723,7 +723,7 @@
     "wake": "Wecken per Push",
     "wakeBy_unifiedpush": "UnifiedPush",
     "wakeBy_fcm": "Firebase",
-    "wakeBy_none": "Keines: es meldet sich etwa alle 20 Minuten",
+    "wakeBy_none": "Keines: es meldet sich etwa alle 30 Minuten",
     "uploadAt": "Aktivität gesendet",
     "app": "Jetzt offen",
     "timeLeft": "Restzeit",

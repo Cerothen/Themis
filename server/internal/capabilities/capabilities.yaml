@@ -564,7 +564,7 @@ features:
       mechanisms:
         - tier: notify
           minSdk: 26
-          api: UnifiedPush (any distributor app, e.g. ntfy; Web Push encrypted) or Firebase Cloud Messaging high-priority data message (server's own Firebase project, needs Google Play services); the tablet then checks in. Check-ins (after 20, 40, 80, then every 160 minutes asleep) stay the fallback
+          api: UnifiedPush (any distributor app, e.g. ntfy; Web Push encrypted) or Firebase Cloud Messaging high-priority data message (server's own Firebase project, needs Google Play services); the tablet then checks in. Check-ins (after 20, 40, 80, then every 160 minutes asleep; every 30 when no push is set up) stay the fallback
     ios:
       support: partial
       notes: APNs MDM push wakes the device for MDM commands

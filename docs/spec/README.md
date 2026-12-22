@@ -29,7 +29,7 @@ Themis is self-hosted parental control for Android tablets and phones: a Go serv
 | Rules | Three tiers: children and devices, ordered policies, reusable groups. The first policy that sets a value wins |
 | Limits | Belong to the child. A device has a default child or asks who is using it |
 | Time zone | Schedules run in the device's current time zone |
-| Push | Check-in every 5 min with the screen on; asleep after 20, 40, 80, then every 160 min (every 20 without push); WebSocket while the screen is on. Optional wake-ups by UnifiedPush or your own Firebase project |
+| Push | Check-in every 5 min with the screen on; asleep after 20, 40, 80, then every 160 min (every 30 without push); WebSocket while the screen is on. Optional wake-ups by UnifiedPush or your own Firebase project |
 | Screen | Screenshots on demand only, plus live view; the child is always told |
 | Lost server | Restrictions lift after 90 days without contact (a setting) |
 | Device identity | The server's own certificate authority; both sides check each other above TLS |

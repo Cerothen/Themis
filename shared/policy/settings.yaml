@@ -243,13 +243,25 @@ settings:
     tab: device
     section: Connection
     name: Check-in interval with the screen off
-    help: The first wait after the screen goes off. If the server can wake the device with a push, the waits grow to 2, 4 and then 8 times as long. Every other check-in brings a fresh location.
+    help: The first wait after the screen goes off, for a device that the server can wake with a push. The next waits are 2, 4 and then 8 times as long. Every other check-in brings a fresh location.
     type: int
     min: 5
     max: 120
     unit: minutes
     os: [android, ios, windows, macos]
     default: 20
+
+  - key: device.checkin_no_push_minutes
+    tab: device
+    section: Connection
+    name: Check-in interval without a push
+    help: Used all the time the screen is off when the device has no push app and no Firebase. The device looks again whenever an app is installed or removed.
+    type: int
+    min: 5
+    max: 240
+    unit: minutes
+    os: [android]
+    default: 30
 
   - key: device.checkin_screen_on_minutes
     tab: device

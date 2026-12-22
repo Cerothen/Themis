@@ -723,7 +723,7 @@
     "wake": "Riattivazione via push",
     "wakeBy_unifiedpush": "UnifiedPush",
     "wakeBy_fcm": "Firebase",
-    "wakeBy_none": "Nessuna: contatto ogni 20 minuti circa",
+    "wakeBy_none": "Nessuna: contatto ogni 30 minuti circa",
     "uploadAt": "Attività inviata",
     "app": "Aperta ora",
     "timeLeft": "Tempo rimasto",

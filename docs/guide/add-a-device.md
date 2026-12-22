@@ -36,7 +36,7 @@ A sleeping device saves its battery and contacts the server rarely. So that a ne
 - **UnifiedPush**: install a push app such as [ntfy](https://ntfy.sh) on the device, open it once and let it run without battery limits. Themis finds it by itself at the next check-in.
 - **Firebase**: fill in `wake.fcm` in the server's configuration with your own Firebase project. The device needs Google Play services.
 
-The device's **Status** tab shows which one is used under **Push wake-up**. With a push, the device checks in 20, 40 and 80 minutes after the screen went off, then every 160 minutes. Without one it checks in every 20 minutes, and commands wait until then. Blocking works from the rules on the device either way, and turning the screen on connects at once.
+The device's **Status** tab shows which one is used under **Push wake-up**. With a push, the device checks in 20, 40 and 80 minutes after the screen went off, then every 160 minutes. Without one it checks in every 30 minutes, and commands wait until then. It looks for a push app again whenever an app is installed or removed. Blocking works from the rules on the device either way, and turning the screen on connects at once.
 
 ## On the device
 
