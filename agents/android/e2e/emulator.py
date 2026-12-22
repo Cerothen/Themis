@@ -96,10 +96,10 @@ def reset():
     print("-- removing the app of an earlier run", flush=True)
     adb("root")
     adb("wait-for-device")
-    sh("stop; rm -f /data/system/device_owner_2.xml /data/system/device_policies.xml; setprop sys.boot_completed 0; start")
+    sh("stop; rm -f /data/system/device_owner_2.xml /data/system/device_policies.xml; sync; reboot")
+    time.sleep(5)
+    adb("wait-for-device", timeout=600)
     booted()
-    adb("unroot")
-    adb("wait-for-device")
     adb("uninstall", PKG)
 
 
@@ -213,12 +213,12 @@ class Run:
         st = wait(lambda: (lambda d: d if d["controlTier"] == want and d["online"] else None)(self.status()), 60, 1)
         check(f"control level {want}, live connection", st)
         check("the server knows it is a debug build", self.status()["debugBuild"])
+        self.policy("Open", {"time.outside_windows": "unlimited"})
 
     def status(self):
         return self.s.call("GET", f"/devices/{self.dev}/status")
 
     def blocking(self):
-        self.policy("Open", {"time.outside_windows": "unlimited"})
         check("apps open without limits", wait(lambda: not suspended()))
         end = self.window("no_access")
         t = time.time()
@@ -283,7 +283,7 @@ class Run:
         wait(suspended)
         adb("reboot")
         time.sleep(5)
-        subprocess.run([f"{SDK}/platform-tools/adb", "wait-for-device"], timeout=600)
+        adb("wait-for-device", timeout=600)
         booted()
         check("blocked right after a restart", suspended())
         t = time.time()
@@ -365,7 +365,6 @@ class Run:
     def fallback(self):
         """The level below Device Owner: the accessibility service sends the child home."""
         self.enroll(owner=False)
-        self.policy("Open", {"time.outside_windows": "unlimited"})
         end = self.window("no_access")
         time.sleep(6)
         open_game()
