@@ -705,6 +705,26 @@ func (c *Client) Package(ctx context.Context, w io.Writer) error {
 	return err
 }
 
+// AppFile downloads an installer; its checksum is the caller's to check.
+func (c *Client) AppFile(ctx context.Context, id string, w io.Writer) error {
+	_, err := c.call(ctx, http.MethodGet, "/app-files/"+url.PathEscape(id), nil, "", w)
+	return err
+}
+
+func (c *Client) TerminalInput(ctx context.Context, id string, after int64, cols, rows int) (in TerminalInput, err error) {
+	err = c.json(ctx, http.MethodGet, fmt.Sprintf("/terminals/%s/input?after=%d&cols=%d&rows=%d", url.PathEscape(id), after, cols, rows), nil, &in)
+	return in, err
+}
+
+// TerminalOutput reports whether the parent is still there.
+func (c *Client) TerminalOutput(ctx context.Context, id string, o TerminalOutput) (bool, error) {
+	var r struct {
+		KeepOpen bool `json:"keepOpen"`
+	}
+	err := c.json(ctx, http.MethodPost, "/terminals/"+url.PathEscape(id)+"/output", o, &r)
+	return r.KeepOpen, err
+}
+
 func (c *Client) Game(ctx context.Context, id, version string) ([]byte, error) {
 	return c.call(ctx, http.MethodGet, "/custom-games/"+url.PathEscape(id)+"/versions/"+url.PathEscape(version)+"/package", nil, "", nil)
 }

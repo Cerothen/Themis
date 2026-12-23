@@ -69,7 +69,7 @@ Ranges follow the strands of the Ontario curriculum: Mathematics 2020, Language 
 - In JK and SK the picture shows what the child has done so far (the flask fills with every pour, things can be counted by tapping). Later the child has to work it out first.
 - Time (clocks, minutes, days) starts in grade 1.
 - Emoji only where Android 8 has them.
-- **Calculator:** offered where working it out is a step towards something else (word problems, measurement, shapes, money, cannon, potion, timing, bolts, map pin, data bars), never in drill games, and not in JK and SK. Keys by grade: 1 to 3 `+ −`; 4 and 5 add `× ÷`; 6 adds `.` and `%`; 7 and 8 add `( ) x² √ π`.
+- **Calculator:** offered where working it out is a step towards something else (word problems, measurement, shapes, money, cannon, potion, timing, bolts, map pin, data bars), never in drill games, and not in JK and SK. Keys by grade: 1 to 3 `+ −`; 4 and 5 add `× ÷`; 6 adds `.` and `%`; 7 and 8 add `( ) x² √ π`. After `=`, "Use Answer" closes it and puts the result into the game's answer (`place` in the kit); it is missing where the answer isn't one number (choices, coins, the clock), and off for a number that can't be the answer, such as 2.5 where whole numbers are typed.
 - **Hearing a word:** the word can be heard again, also slowly. The app uses the best English voice on the device that works offline.
 
 ## What a round earns

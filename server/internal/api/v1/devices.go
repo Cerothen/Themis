@@ -33,6 +33,8 @@ var commandPermission = map[string]string{
 	"start_logs": "devices.logs", "create_user": "devices.enroll", "remove_user": "devices.remove",
 	"rotate_pin": "devices.pin", "offboard": "devices.remove", "wipe": "devices.erase",
 	"file_list": "devices.files", "file_delete": "devices.files.write", "file_mkdir": "devices.files.write",
+	"install_app": "devices.install", "package_list": "devices.view", "package_search": "devices.install", "package_update": "devices.install",
+	"package_uninstall": "devices.install", "install_manager": "devices.install",
 }
 
 // adminOnlyCommands may only be sent by application administrators.
@@ -296,6 +298,9 @@ func registerDevices(api huma.API, d *Deps) {
 				if _, err := cleanPath(f.Path); err != nil {
 					return nil, err
 				}
+			}
+			if err := d.checkInstall(ctx, &in.Body); err != nil {
+				return nil, err
 			}
 			if in.Body.Kind == "start_logs" {
 				if err := d.debugBuild(ctx, in.ID); err != nil {

@@ -6,11 +6,16 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/jpeg"
+	"io"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -173,6 +178,64 @@ func (c *Computer) SetPassword(_ core.Seat, p string) error { return c.note("pas
 func (c *Computer) Uninstall(app string) (string, error) {
 	return "Removed.", c.note("uninstall " + app)
 }
+
+func (c *Computer) Install(in core.Install) (string, error) {
+	what := in.Source + " " + in.ID
+	if in.Path != "" {
+		b, err := os.ReadFile(in.Path)
+		if err != nil {
+			return "", err
+		}
+		what = "file " + filepath.Base(in.Path) + " " + in.Arguments + " " + string(b)
+	}
+	return "Installed " + in.Name, c.note("install " + what)
+}
+
+func (c *Computer) Packages() (core.Packages, error) {
+	return core.Packages{Managers: []core.Manager{{ID: "winget", Installed: true}, {ID: "chocolatey"}, {ID: "unigetui"}},
+		Packages: []core.Package{{Manager: "winget", ID: "Git.Git", Name: "Git", Version: "2.40", Available: "2.47"}}}, nil
+}
+
+func (c *Computer) FindPackages(manager, query string) ([]core.Package, error) {
+	return []core.Package{{Manager: manager, ID: "Found." + query, Name: query}}, nil
+}
+
+func (c *Computer) UpdatePackage(manager, id string, _ core.Seat) (string, error) {
+	return "Updated.", c.note("update " + manager + " " + id)
+}
+
+func (c *Computer) UninstallPackage(manager, id string, _ core.Seat) (string, error) {
+	return "Removed.", c.note("remove " + manager + " " + id)
+}
+
+func (c *Computer) AddManager(manager string) (string, error) {
+	return "Installed.", c.note("add " + manager)
+}
+
+// echo is a shell that says back what it is told, until it hears "exit".
+type echo struct {
+	*io.PipeReader
+	w *io.PipeWriter
+}
+
+func (e echo) Write(b []byte) (int, error) {
+	if strings.HasPrefix(string(b), "exit") {
+		return len(b), e.w.Close()
+	}
+	return e.w.Write(append([]byte("said "), b...))
+}
+func (e echo) Close() error { _ = e.w.Close(); return e.PipeReader.Close() }
+func (e echo) Resize(cols, rows int) error {
+	_, err := fmt.Fprintf(e.w, "%dx%d", cols, rows)
+	return err
+}
+func (e echo) Line() bool { return true }
+
+func (c *Computer) Shell(cols, rows int) (core.Shell, error) {
+	r, w := io.Pipe()
+	return echo{r, w}, nil
+}
+
 func (c *Computer) Upstreams() []string                      { return c.upstreams }
 func (c *Computer) Update(file string, r *api.Release) error { return c.note("update " + r.Version) }
 func (c *Computer) Remove() error                            { return c.note("remove") }

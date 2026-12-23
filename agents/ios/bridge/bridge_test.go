@@ -14,6 +14,7 @@ import (
 
 // app stands in for the Swift side.
 type app struct {
+	store string
 	sync.Mutex
 	plan  core.Ahead
 	plans int
@@ -31,8 +32,9 @@ func (a *app) Notify(title, body string) {
 	a.said = append(a.said, title+"|"+body)
 	a.Unlock()
 }
-func (a *app) Ring(bool) {}
-func (a *app) Ended()    { a.Lock(); a.ended = true; a.Unlock() }
+func (a *app) Ring(bool)                   {}
+func (a *app) Store(id, name, note string) { a.store = id }
+func (a *app) Ended()                      { a.Lock(); a.ended = true; a.Unlock() }
 func (a *app) Ahead(plan string) {
 	a.Lock()
 	defer a.Unlock()

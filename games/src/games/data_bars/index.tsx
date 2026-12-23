@@ -78,6 +78,7 @@ export default game<Puzzle, number[]>({
   given: (p, s) => p.items.map(([, name], i) => (free(p, i) ? `${name} ${s[i]}` : '')).filter(Boolean).join(', '),
   ready: (p, s) => s.every((h, i) => h > 0 || !free(p, i)),
   calculator: true,
+  place: (p) => (p.goal === 'match' ? undefined : (s, v) => (v >= 0 && v <= p.max && v % p.step === 0 ? [...s.slice(0, -1), v] : null)),
   tries: 2,
   help: (p) => (p.goal === 'match' ? 'Drag each bar to its height' : 'Drag the last bar, or use the buttons'),
   hint(p, s) {

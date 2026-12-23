@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -195,7 +196,8 @@ func TestLive(t *testing.T) {
 	if r := p.do("signin", obj{"child": other, "secret": "4711"}); r["wrong"] != nil || name() != other {
 		t.Fatalf("sign in: %v, %q", r, name())
 	}
-	wait("open after signing in", func() bool { a.Tick(); return pc.Plan().Cover == "" })
+	// The hours of the sample family may still cover it.
+	wait("open after signing in", func() bool { a.Tick(); return pc.Plan().Cover != "no_child" })
 	must(s.Edit("device", dev, "/devices/"+dev+"/policies", obj{"policyIds": []string{}}))
 	pc.Change(func(s *coreSeat) { s.Locked = true })
 	wait("locked again", func() bool { return p.view()["away"] == true })
@@ -361,6 +363,66 @@ func TestLive(t *testing.T) {
 			t.Errorf("%s: %v; done: %v", c.kind, r, pc.Events)
 		}
 	}
+	file, err := s.Upload("setup.exe", "/S", []byte("a program"))
+	must(err)
+	for _, c := range []struct {
+		kind string
+		in   obj
+		did  string
+	}{{"install_app", obj{"source": "file", "id": file}, "install file setup.exe /S a program"}, {"install_app", obj{"source": "winget", "id": "Mozilla.Firefox"}, "install winget Mozilla.Firefox"},
+		{"install_manager", obj{"manager": "chocolatey"}, "add chocolatey"}, {"package_update", obj{"manager": "winget", "id": "Git.Git"}, "update winget Git.Git"},
+		{"package_uninstall", obj{"manager": "winget", "id": "Git.Git"}, "remove winget Git.Git"}} {
+		r, err := s.Command(dev, c.kind, c.in)
+		must(err)
+		if r["status"] != "done" || !pc.Did(c.did) {
+			t.Errorf("%s: %v; done: %v", c.kind, r, pc.Events)
+		}
+	}
+	r, err := s.Command(dev, "package_list", nil)
+	must(err)
+	if l, _ := json.Marshal(r["result"]); !strings.Contains(string(l), `"available":"2.47"`) || !strings.Contains(string(l), `"managers":[`) {
+		t.Errorf("packages: %v", r)
+	}
+	r, err = s.Command(dev, "package_search", obj{"manager": "winget", "query": "paint"})
+	must(err)
+	if l, _ := json.Marshal(r["result"]); !strings.Contains(string(l), "Found.paint") {
+		t.Errorf("package search: %v", r)
+	}
+	if err := s.Call("POST", "/devices/"+dev+"/commands", obj{"kind": "install_app", "payload": obj{"source": "winget", "id": "--evil"}}, nil); err == nil {
+		t.Error("an id that is an option was taken")
+	}
+
+	// A terminal: what is typed arrives, a new size too, and it ends from either side.
+	term := func() (string, func(want string)) {
+		var o struct{ ID string }
+		must(s.Call("POST", "/devices/"+dev+"/terminal", obj{"cols": 80, "rows": 24}, &o))
+		var all string
+		var at int64
+		return o.ID, func(want string) {
+			t.Helper()
+			wait("the terminal shows "+want, func() bool {
+				var v struct {
+					Data  []byte
+					Next  int64
+					Ended bool
+				}
+				must(s.Call("GET", fmt.Sprintf("/terminals/%s/output?after=%d", o.ID, at), nil, &v))
+				all, at = all+string(v.Data), v.Next
+				return v.Ended && want == "" || want != "" && strings.Contains(all, want)
+			})
+		}
+	}
+	id, shows := term()
+	must(s.Call("POST", "/terminals/"+id+"/input", obj{"data": []byte("dir")}, nil))
+	shows("said dir")
+	must(s.Call("POST", "/terminals/"+id+"/input", obj{"size": obj{"cols": 100, "rows": 30}}, nil))
+	shows("100x30")
+	must(s.Call("POST", "/terminals/"+id+"/input", obj{"data": []byte("exit")}, nil))
+	shows("")
+	id, shows = term()
+	must(s.Call("POST", "/terminals/"+id+"/input", obj{"data": []byte("ver")}, nil))
+	shows("said ver")
+	must(s.Call("DELETE", "/terminals/"+id, nil, nil))
 	wait("the installed programs arrive", func() bool {
 		var apps any
 		must(s.Call("GET", "/devices/"+dev+"/apps", nil, &apps))

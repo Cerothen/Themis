@@ -89,6 +89,8 @@ type payload struct {
 	Size                                           int64
 	Approved, FullScreen, Control                  bool
 	Package, Password, Name, Key                   string
+	ID, Source, Manager, Query, TerminalID         string
+	File                                           *api.AppFile
 	Title, Body, ChildID, Path, TransferID, SHA256 string
 }
 
@@ -116,6 +118,10 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 	}
 	text := func(s string, err error) (map[string]any, error) { return said(s), err }
 	switch c.Kind {
+	case "install_app", "package_list", "package_search", "package_update", "package_uninstall", "install_manager":
+		return a.software(ctx, c, p, seat)
+	case "start_terminal":
+		return text("", a.terminal(p.TerminalID))
 	case "lock":
 		if seat.Account == "" {
 			return said("Nobody is signed in to Windows"), nil
@@ -136,6 +142,7 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 		if p.Package == "" {
 			return nil, errors.New("package is missing")
 		}
+		poke(a.due) // the list of apps tells it
 		return set(func() {
 			if c.Kind == "suspend_app" {
 				a.s.Suspended[p.Package] = true

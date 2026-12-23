@@ -116,9 +116,10 @@ enum Enforcer {
         say(String(format: NSLocalizedString("min_left", comment: ""), minutes), "")
     }
 
-    static func say(_ title: String, _ body: String) {
+    static func say(_ title: String, _ body: String, open page: URL? = nil) {
         let note = UNMutableNotificationContent()
         (note.title, note.body, note.sound) = (title, body, .default)
+        if let page { note.userInfo["open"] = page.absoluteString }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: note, trigger: nil))
     }
 

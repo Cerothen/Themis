@@ -119,6 +119,7 @@ export default game<Puzzle, State>({
   answer: (p) => `${p.angles.length > 1 ? `${p.solution.angle}°, ` : ''}power ${p.solution.power}`,
   given: (p, s) => `${p.angles.length > 1 ? `${s.angle}°, ` : ''}power ${s.power}`,
   calculator: true,
+  place: (p) => (p.angles.length > 1 ? undefined : (s, v) => (Number.isInteger(v) && v >= 1 && v <= p.powers ? { ...s, power: v } : null)),
   tries: 3,
   hint: (p, s) => ({ scored: '', short: 'Too short.', long: 'Too far.', wall: 'It hit the wall.', rim: 'Off the rim, so close!' })[fly(p, s).end] + ' Change it and try again.',
   View,

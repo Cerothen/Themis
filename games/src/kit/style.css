@@ -73,6 +73,19 @@ h1.long { font-size: clamp(16px, 3vmin, 24px); font-weight: 500; }
 .calc-ops { grid-template-columns: 56px; }
 .calc-ops.many { grid-template-columns: repeat(3, 56px); }
 .calc .btn { padding: 4px; }
+.calc .go { padding: 4px 12px; }
+.calc output small { float: left; width: 110px; text-align: left; font-size: 13px; font-weight: 400; line-height: 1.2; color: var(--dim); }
+@media (max-width: 420px) {
+  .calc-digits { grid-template-columns: repeat(3, 50px); }
+  .calc-ops.many { grid-template-columns: repeat(3, 50px); }
+}
+@media (max-height: 420px) {
+  .calc { padding: 6px 12px; }
+  .calc output { font-size: 24px; padding: 2px 12px; margin-bottom: 4px; }
+  .calc .btn { min-height: 42px; }
+  .calc-digits, .calc-ops { grid-gap: 4px; }
+  .calc .row { margin-top: 4px; }
+}
 /* A phone on its side: every bit of height counts. */
 @media (max-height: 420px) and (min-aspect-ratio: 23/20) {
   .page { padding: 4px 12px; }

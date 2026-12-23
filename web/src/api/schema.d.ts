@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/device/v1/app-files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an installer that an install_app command for this device names; check its SHA-256 */
+        get: operations["device-app-file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/app/latest": {
         parameters: {
             query?: never;
@@ -499,6 +516,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/terminals/{id}/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a parent typed after a position; waits up to 20 s. Asking for a position confirms everything before it */
+        get: operations["device-terminal-input"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device/v1/terminals/{id}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send what the shell shows; end it when keepOpen is false */
+        post: operations["device-terminal-output"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/transfers/{id}": {
         parameters: {
             query?: never;
@@ -599,6 +650,41 @@ export interface paths {
         put: operations["set-default-agent"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Uploaded installers for devices */
+        get: operations["list-app-files"];
+        put?: never;
+        /** Upload an installer (.apk, .apks, .apkm, .xapk, .exe, .msi, .msix). Send install_app {source: file, id} to put it on a device */
+        post: operations["upload-app-file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an uploaded installer; devices keep the app */
+        delete: operations["delete-app-file"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1575,6 +1661,23 @@ export interface paths {
         get: operations["get-device-status"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{id}/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a shell on a device. Only the user who opened it can use it; it ends a minute after its output was last fetched */
+        post: operations["open-terminal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3151,6 +3254,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terminals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End the shell */
+        delete: operations["close-terminal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminals/{id}/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Type into the shell, or tell it a new window size */
+        post: operations["terminal-input"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminals/{id}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the shell showed after a position; waits up to 20 s for something new */
+        get: operations["terminal-output"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transfers/{id}/content": {
         parameters: {
             query?: never;
@@ -3455,6 +3609,31 @@ export interface components {
             package: string;
             /** Format: int64 */
             seconds: number;
+        };
+        AppfilesFile: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/AppfilesFile.json
+             */
+            readonly $schema?: string;
+            /** @description Windows: passed to the installer so that it asks no questions */
+            arguments?: string;
+            createdAt: string;
+            fileName: string;
+            id: string;
+            /** Format: int64 */
+            minSdk?: number;
+            name: string;
+            /** @enum {string} */
+            os: "android" | "windows";
+            packageName?: string;
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+            version?: string;
+            /** Format: int64 */
+            versionCode?: number;
         };
         AppsResult: {
             /**
@@ -4082,6 +4261,29 @@ export interface components {
             /** @description These are the first lines of the whole log */
             restart?: boolean;
         };
+        "Device-terminal-outputRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-terminal-outputRequest.json
+             */
+            readonly $schema?: string;
+            data?: string;
+            ended?: boolean;
+            /** @description The shell takes whole lines and doesn't echo them */
+            line?: boolean;
+            /** @description Why it ended, when it wasn't the shell itself */
+            why?: string;
+        };
+        "Device-terminal-outputResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-terminal-outputResponse.json
+             */
+            readonly $schema?: string;
+            keepOpen: boolean;
+        };
         DeviceLive: {
             /** Format: int64 */
             battery?: number;
@@ -4256,6 +4458,11 @@ export interface components {
             /** @description Has a launcher icon, so a child can open it */
             launchable: boolean;
             package: string;
+            /**
+             * @description Why it doesn't open there: a parent suspended it, the rules block it now, or it is switched off on the device
+             * @enum {string}
+             */
+            state?: "suspended" | "blocked" | "disabled";
             /** @description Preinstalled by the manufacturer */
             system?: boolean;
             version?: string;
@@ -5335,6 +5542,15 @@ export interface components {
             scopes: string[] | null;
             usernameClaim: string;
         };
+        "Open-terminalResponse": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Open-terminalResponse.json
+             */
+            readonly $schema?: string;
+            id: string;
+        };
         OverridePIN: {
             /**
              * Format: uri
@@ -6225,6 +6441,69 @@ export interface components {
             name: string;
             note: string;
         };
+        "Terminal-inputRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Terminal-inputRequest.json
+             */
+            readonly $schema?: string;
+            /** @description Base64 of the bytes */
+            data?: string;
+            size?: components["schemas"]["TerminalSize"];
+        };
+        TerminalInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TerminalInput.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            cols: number;
+            /** @description Base64 */
+            data: string;
+            /** @description The parent left: end the shell */
+            ended: boolean;
+            /** Format: int64 */
+            next: number;
+            /** Format: int64 */
+            rows: number;
+        };
+        TerminalOutput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TerminalOutput.json
+             */
+            readonly $schema?: string;
+            /** @description Base64 of the bytes, for a terminal emulator */
+            data: string;
+            ended: boolean;
+            /** @description The shell takes whole lines and doesn't echo them; the terminal has to */
+            line: boolean;
+            /**
+             * Format: int64
+             * @description Pass as after to get what follows
+             */
+            next: number;
+            /** @description The device has opened the shell */
+            started: boolean;
+            /** @description Why it ended */
+            why?: string;
+        };
+        TerminalSize: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/TerminalSize.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            cols: number;
+            /** Format: int64 */
+            rows: number;
+        };
         TestOutBody: {
             /**
              * Format: uri
@@ -6613,6 +6892,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "device-app-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "device-latest-app": {
         parameters: {
             query?: never;
@@ -7600,6 +7910,77 @@ export interface operations {
             };
         };
     };
+    "device-terminal-input": {
+        parameters: {
+            query?: {
+                after?: number;
+                /** @description The size the shell has now; a different one is answered at once */
+                cols?: number;
+                rows?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalInput"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-terminal-output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-terminal-outputRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device-terminal-outputResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "device-get-chunk": {
         parameters: {
             query?: {
@@ -7859,6 +8240,103 @@ export interface operations {
         };
     };
     "set-default-agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-app-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppfilesFile"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "upload-app-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** @description Windows: passed to the installer so that it asks no questions, such as /S */
+                    arguments?: string;
+                    /** Format: binary */
+                    file: string;
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppfilesFile"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-app-file": {
         parameters: {
             query?: never;
             header?: never;
@@ -10488,6 +10966,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceStatus"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "open-terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalSize"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Open-terminalResponse"];
                 };
             };
             /** @description Error */
@@ -15591,6 +16104,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateInfo"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "close-terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "terminal-input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Terminal-inputRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "terminal-output": {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalOutput"];
                 };
             };
             /** @description Error */

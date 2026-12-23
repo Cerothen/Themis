@@ -11,6 +11,7 @@ type InstalledApp struct {
 	Version    string `json:"version,omitempty" maxLength:"100"`
 	System     bool   `json:"system,omitempty" doc:"Preinstalled by the manufacturer"`
 	Launchable bool   `json:"launchable" doc:"Has a launcher icon, so a child can open it"`
+	State      string `json:"state,omitempty" enum:"suspended,blocked,disabled" doc:"Why it doesn't open there: a parent suspended it, the rules block it now, or it is switched off on the device"`
 }
 
 // CatalogApp is an app seen on any device, for pickers.
@@ -38,8 +39,8 @@ func (s *Service) SetApps(ctx context.Context, deviceID string, apps []Installed
 			is_system = excluded.is_system, updated_at = excluded.updated_at`, a.Package, a.Label, a.System, now); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO device_app (device_id, package_name, version, launchable) VALUES (?, ?, ?, ?)`,
-			deviceID, a.Package, a.Version, a.Launchable); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO device_app (device_id, package_name, version, launchable, state) VALUES (?, ?, ?, ?, ?)`,
+			deviceID, a.Package, a.Version, a.Launchable, a.State); err != nil {
 			return err
 		}
 	}
@@ -48,7 +49,7 @@ func (s *Service) SetApps(ctx context.Context, deviceID string, apps []Installed
 
 // Apps lists what a device has installed, launchable apps first.
 func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, d.launchable
+	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, d.launchable, d.state
 		FROM device_app d JOIN app a ON a.package_name = d.package_name
 		WHERE d.device_id = ? ORDER BY d.launchable DESC, lower(a.label), d.package_name`, deviceID)
 	if err != nil {
@@ -58,7 +59,7 @@ func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, er
 	out := []InstalledApp{}
 	for rows.Next() {
 		var a InstalledApp
-		if err := rows.Scan(&a.Package, &a.Label, &a.Version, &a.System, &a.Launchable); err != nil {
+		if err := rows.Scan(&a.Package, &a.Label, &a.Version, &a.System, &a.Launchable, &a.State); err != nil {
 			return nil, err
 		}
 		out = append(out, a)

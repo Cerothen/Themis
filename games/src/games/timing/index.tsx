@@ -93,6 +93,7 @@ export default game<Puzzle, number>({
   answer: (p) => starts(p).filter((t) => right(p, t)).slice(0, 4).map((t) => when(p, t)).join(' or '),
   given: when,
   calculator: true,
+  place: (p) => (p.style === 'clock' ? undefined : (_, v) => (Number.isInteger(v) && v >= 1 && v <= p.last ? v : null)),
   tries: 3,
   hint: (p, s) => `Light ${p.lights.findIndex((l) => !green(l, s + l.at)) + 1} was red. Change it and try again.`,
   View,

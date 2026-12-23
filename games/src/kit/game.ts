@@ -51,6 +51,11 @@ export interface Game<P, S> {
   again?(p: P, s: S): S;
   /** Offers the calculator of the grade. Not where working it out is the point. */
   calculator?: boolean | ((p: P) => boolean);
+  /**
+   * Where the calculator's "Use Answer" puts its number: the state with it, or null when it can't be the answer.
+   * Undefined for a puzzle that isn't answered with one number.
+   */
+  place?(p: P): ((s: S, v: number) => S | null) | undefined;
   /** The prompt is part of the game's own picture, so it isn't repeated above it. */
   ownPrompt?(p: P): boolean;
   /** Can't be played without hearing it; say() is spoken at the start. */

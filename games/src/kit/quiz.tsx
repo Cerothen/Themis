@@ -57,10 +57,10 @@ function View({ p, s, set, finish, live }: ViewProps<Quiz, string>) {
     );
     return board ? <Split board={board}>{text}{buttons}</Split> : <>{p.pies && <Pies pies={p.pies} />}{text}{buttons}</>;
   }
-  const typed = !blank && <div class="equation small typed">{hole}</div>;
+  const box = !blank && <div class="equation small typed">{hole}</div>;
   return (
-    <Split board={board || text || typed}>
-      <div class="entry">{board && (text || typed)}<Keypad value={s} onChange={set} sign={p.sign} /></div>
+    <Split board={board || text || box}>
+      <div class="entry">{board && (text || box)}<Keypad value={s} onChange={set} sign={p.sign} /></div>
     </Split>
   );
 }
@@ -70,6 +70,12 @@ function script(p: Quiz): string[] {
   const say = typeof p.say === 'string' ? [p.say] : p.say ?? [...(p.ask ? [p.ask] : []), p.text];
   return [...say, ...(p.choices ?? []).filter((c) => wordy(c) && !say.some((t) => within(t, c)))];
 }
+
+/** A number as the keypad could have typed it: whole, not too long, and below zero only where that can be. */
+export const typed = (v: number, sign?: boolean) => {
+  const n = Number(v.toFixed(8));
+  return Number.isInteger(n) && Math.abs(n) < 1e9 && (sign || n >= 0) ? num(n) : null;
+};
 
 /** Makes a game of a function that draws questions. */
 export function quiz(make: (r: Rng, g: Grade) => Quiz, more: Partial<Game<Quiz, string>> = {}) {
@@ -84,6 +90,7 @@ export function quiz(make: (r: Rng, g: Grade) => Quiz, more: Partial<Game<Quiz, 
     answer: (p) => p.answer,
     given: (_, s) => s,
     ready: (p, s) => (p.choices ? null : /\d/.test(s)),
+    place: (p) => (p.choices ? undefined : (_, v) => typed(v, p.sign)),
     ownPrompt: (p) => hasBlank(p) && !p.ask,
     View,
     ...more,

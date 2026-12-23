@@ -36,6 +36,11 @@ describe.each(Object.entries(modules).map(([path, m]) => [path.split('/')[2], m.
       expect(g.check(p, end), `${at} not solved by ${JSON.stringify(end)}`).toBe(true);
       expect(g.ready?.(p, end) ?? true, `${at} not ready`).toBe(true);
       for (const t of [g.prompt(p), g.answer(p), g.given(p, end), g.title?.(p) ?? 'ok', ...[g.say?.(p) ?? 'ok'].flat()]) expect(t, at).toMatch(/^(?!.*(undefined|NaN|null|\[object)).+/s);
+      const place = g.place?.(p), number = /-?\d+(\.\d+)?/.exec(g.given(p, end).replace('−', '-'))?.[0];
+      if (place) {
+        expect(g.check(p, place(start, Number(number))), `${at} calculator's ${number} isn't the answer`).toBe(true);
+        expect(place(start, 0.123), at).toBeNull();
+      }
       texts.add(JSON.stringify(p));
     }
     // Not the same few again and again.

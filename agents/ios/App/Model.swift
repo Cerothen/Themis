@@ -122,7 +122,19 @@ final class Model: ObservableObject {
 }
 
 /// The agent's Host. It is called from any thread, so what only the main thread may read is kept.
-final class Phone: NSObject, BridgeHostProtocol, @unchecked Sendable {
+final class Phone: NSObject, BridgeHostProtocol, UNUserNotificationCenterDelegate, @unchecked Sendable {
+    override init() {
+        super.init()
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard let page = (response.notification.request.content.userInfo["open"] as? String).flatMap(URL.init) else { return }
+        await UIApplication.shared.open(page)
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
+
     private let lock = NSLock()
     private var name = "iPhone", version = "", build = 0, allowed = false, battery: Int?
     private var ringing: Task<Void, Never>?
@@ -159,6 +171,11 @@ final class Phone: NSObject, BridgeHostProtocol, @unchecked Sendable {
 
     func open(_ page: String?) { Task { @MainActor in Model.shared.show(page ?? "home") } }
     func notify(_ title: String?, body: String?) { Enforcer.say(title ?? "", body ?? "") }
+    /// Only a person can install an app. A tap on the notification opens its page in the store.
+    func store(_ id: String?, name: String?, note: String?) {
+        guard let id, let page = URL(string: "itms-apps://apps.apple.com/app/id\(id)") else { return }
+        Enforcer.say(name ?? "", note ?? "", open: page)
+    }
     func ahead(_ plan: String?) { Task { @MainActor in Model.shared.follow(plan ?? "") } }
     func ended() { Task { @MainActor in Model.shared.ended() } }
 

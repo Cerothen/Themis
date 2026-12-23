@@ -75,6 +75,6 @@
 - A wrong try shakes and gives a hint. Most games allow two or three tries; those with one obvious answer end at the first miss.
 - Everything works with taps; dragging is never the only way.
 - In JK to grade 2 the task is read aloud and each word lights up as it is said.
-- A calculator is offered where working something out is only a step on the way, never in drill games and not in JK and SK.
+- A calculator is offered where working something out is only a step on the way, never in drill games and not in JK and SK. After =, **Use Answer** closes it and puts the result into the answer box, where the game has one for a number.
 - **Free skips** means that skipping costs nothing. It is on from the start for games that depend on hearing a word well. Change it in the game's settings ([Games](learning.md#games)).
 - Every built-in game can be downloaded, changed and uploaded again to replace the original ([Custom games](custom-games.md#change-a-built-in-game)).

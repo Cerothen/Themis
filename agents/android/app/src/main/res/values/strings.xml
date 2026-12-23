@@ -313,4 +313,9 @@
     <string name="usage_text">Time can only be counted with it. Turn it on for this app.</string>
     <string name="open_account">Open %1$s</string>
     <string name="main_account">the main user</string>
+    <string name="store_text">A parent chose this app. Tap to open it in the store.</string>
+    <string name="terminal_title">A parent is using a terminal</string>
+    <string name="terminal_text">A parent is working in a terminal on this device.</string>
+    <string name="installing_app">A parent installs %1$s</string>
+    <string name="installing_app_tap">Tap to install it</string>
 </resources>

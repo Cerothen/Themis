@@ -313,4 +313,9 @@
     <string name="usage_text">Nur damit kann die Zeit gezählt werden. Schalten Sie ihn für diese App ein.</string>
     <string name="open_account">%1$s öffnen</string>
     <string name="main_account">Hauptkonto</string>
+    <string name="store_text">Ein Elternteil hat diese App ausgesucht. Tippe, um sie im Store zu öffnen.</string>
+    <string name="terminal_title">Ein Elternteil nutzt ein Terminal</string>
+    <string name="terminal_text">Ein Elternteil arbeitet in einem Terminal auf diesem Gerät.</string>
+    <string name="installing_app">Ein Elternteil installiert %1$s</string>
+    <string name="installing_app_tap">Tippe, um es zu installieren</string>
 </resources>

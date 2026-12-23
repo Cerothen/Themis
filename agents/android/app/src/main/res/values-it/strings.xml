@@ -313,4 +313,9 @@
     <string name="usage_text">Serve per contare il tempo. Attivalo per questa app.</string>
     <string name="open_account">Apri %1$s</string>
     <string name="main_account">l’account principale</string>
+    <string name="store_text">Un genitore ha scelto questa app. Tocca per aprirla nello store.</string>
+    <string name="terminal_title">Un genitore usa un terminale</string>
+    <string name="terminal_text">Un genitore sta lavorando in un terminale su questo dispositivo.</string>
+    <string name="installing_app">Un genitore installa %1$s</string>
+    <string name="installing_app_tap">Tocca per installarla</string>
 </resources>

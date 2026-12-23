@@ -25,6 +25,7 @@ export function mix(kinds: Record<string, Game<any, any>>, pick: (r: Rng, g: Gra
     hint: (m, s) => of(m).hint?.(m.p, s) ?? 'Not yet. Look again.',
     again: (m, s) => { const { again } = of(m); return again ? again(m.p, s) : s; },
     calculator: (m) => { const { calculator } = of(m); return !!(typeof calculator === 'function' ? calculator(m.p) : calculator); },
+    place: (m) => of(m).place?.(m.p),
     ownPrompt: (m) => of(m).ownPrompt?.(m.p) ?? false,
     View: (v: ViewProps<Mixed, unknown>) => { const { View } = of(v.p); return <View {...v} p={v.p.p} />; },
   });

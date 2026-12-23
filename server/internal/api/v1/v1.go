@@ -17,6 +17,7 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/agents"
 	"github.com/Cerothen/themis/server/internal/api/crud"
+	"github.com/Cerothen/themis/server/internal/appfiles"
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/ca"
 	"github.com/Cerothen/themis/server/internal/capabilities"
@@ -31,6 +32,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/notify"
 	"github.com/Cerothen/themis/server/internal/policyspec"
 	"github.com/Cerothen/themis/server/internal/seal"
+	"github.com/Cerothen/themis/server/internal/terminal"
 	"github.com/Cerothen/themis/server/internal/updater"
 	"github.com/Cerothen/themis/server/internal/wake"
 )
@@ -56,6 +58,9 @@ type Deps struct {
 	Live    *live.Frames
 	Updates *updater.Manager
 	Logs    *devlog.Logs
+	// AppFiles are installers for devices, Terminals the open shells on them.
+	AppFiles  *appfiles.Store
+	Terminals *terminal.Sessions
 	// TLSFingerprint is the SHA-256 of the self-signed TLS authority, when there is one.
 	TLSFingerprint string
 	// ListsDue wakes the domain list loop after a group was saved.
@@ -76,7 +81,15 @@ func Register(api huma.API, d *Deps) {
 	if d.Logs == nil {
 		d.Logs = &devlog.Logs{}
 	}
+	if d.AppFiles == nil {
+		d.AppFiles = &appfiles.Store{DB: d.DB, DataDir: d.Cfg.DataDir}
+	}
+	if d.Terminals == nil {
+		d.Terminals = &terminal.Sessions{Now: d.Now}
+	}
 	registerEntities(api, d)
+	registerInstalls(api, d)
+	registerTerminal(api, d)
 	registerLogs(api, d)
 	registerBranding(api, d)
 	registerAuth(api, d)

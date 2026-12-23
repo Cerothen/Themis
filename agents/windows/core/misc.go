@@ -125,6 +125,21 @@ func (a *Agent) syncAvatars(ctx context.Context, r *rules.Bundle) error {
 
 // --- Apps ----------------------------------------------------------------------------------------
 
+// stateOf is why an app doesn't open here now, or "".
+func (a *Agent) stateOf(x App) string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for id := range a.s.Suspended {
+		if x.Matches(id) {
+			return "suspended"
+		}
+	}
+	if p := a.policy(); p != nil && !p.Paused && a.blocks(p, x.App) != "" {
+		return "blocked"
+	}
+	return ""
+}
+
 // reportApps sends the list of installed apps when it changed.
 func (a *Agent) reportApps(ctx context.Context) error {
 	apps, err := a.os.Apps()
@@ -139,7 +154,7 @@ func (a *Agent) reportApps(ctx context.Context) error {
 	}
 	list := []api.InstalledApp{}
 	for id, x := range byID {
-		list = append(list, api.InstalledApp{Package: id, Label: cut(x.Label, 200), Version: cut(x.Version, 100), System: x.System || x.Essential, Launchable: x.Launchable})
+		list = append(list, api.InstalledApp{Package: id, Label: cut(x.Label, 200), Version: cut(x.Version, 100), System: x.System || x.Essential, Launchable: x.Launchable, State: a.stateOf(x)})
 	}
 	slices.SortFunc(list, func(a, b api.InstalledApp) int { return strings.Compare(a.Package, b.Package) })
 	hash := api.SHA256([]byte(fmt.Sprint(list)))

@@ -67,6 +67,8 @@ type Agent struct {
 	play          *round // the game on the screen
 	playing       playState
 	live, sharing bool // a parent controls, or sees, the screen
+	adding        bool // something is being installed for a parent
+	shells        int  // open terminals
 	shares        int  // counts the live views, so that one that ends leaves a newer one alone
 	pages         *pages
 	quick         time.Time // last upload between check-ins
@@ -444,6 +446,9 @@ func (a *Agent) watched() string {
 	if time.Now().Before(a.filesUntil) {
 		out = append(out, a.pages.text(a.seat.Lang, "files_text"))
 	}
+	if a.shells > 0 {
+		out = append(out, a.pages.text(a.seat.Lang, "terminal_text"))
+	}
 	return strings.Join(out, " ")
 }
 
@@ -462,6 +467,7 @@ func (a *Agent) plan(p *rules.Policy, cover string) Plan {
 			return a.blocks(p, x) != ""
 		}
 	}
+	plan.Installing = a.adding
 	if p.Paused {
 		return plan
 	}

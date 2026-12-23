@@ -140,7 +140,8 @@ export function Hear({ word }: { word: string }) {
   );
 }
 
-export function Calculator({ grade, onClose }: { grade: number; onClose: () => void }) {
+/** With `use`, "Use Answer" puts the result into the game; `fits` is false for a number that can't be the answer. */
+export function Calculator({ grade, onClose, use }: { grade: number; onClose: () => void; use?: { fits: (v: number) => boolean; put: (v: number) => void } }) {
   const [text, setText] = useState('');
   const [done, setDone] = useState(false);
   const equals = () => {
@@ -156,16 +157,16 @@ export function Calculator({ grade, onClose }: { grade: number; onClose: () => v
     else setText((done && /[\d.(√π]/.test(k) ? '' : text) + k);
     setDone(false);
   };
-  const extra = calculatorKeys(grade);
+  const extra = calculatorKeys(grade), result = done ? calculate(text) : null;
   return (
     <div class="overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div class="calc" role="dialog" aria-label="Calculator">
-        <output>{text || '0'}</output>
+        <output>{use && result !== null && !use.fits(result) && <small>The answer here can't be this number.</small>}{text || '0'}</output>
         <div class="calc-keys">
           <div class="calc-digits">{['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', '⌫'].map((k) => <Button key={k} onTap={() => press(k)}>{k}</Button>)}</div>
           <div class={cx('calc-ops', extra.length > 4 && 'many')}>{extra.map((k) => <Button key={k} kind="soft" onTap={() => press(k)}>{k === '²' ? 'x²' : k}</Button>)}</div>
         </div>
-        <div class="row"><Button kind="soft" onTap={onClose}>Close</Button><Button kind="go" onTap={() => press('=')}>=</Button></div>
+        <div class="row"><Button kind="soft" onTap={onClose}>Close</Button><Button kind="go" onTap={() => press('=')}>=</Button>{use && <Button kind="go" disabled={result === null || !use.fits(result)} onTap={() => { use.put(result!); onClose(); }}>Use Answer</Button>}</div>
       </div>
     </div>
   );

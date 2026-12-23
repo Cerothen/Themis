@@ -36,6 +36,7 @@ function Round<P, S>({ g, config, p }: { g: Game<P, S>; config: Config; p: P }) 
   const prompt = g.prompt(p), title = g.title?.(p) ?? prompt;
   const tries = (typeof g.tries === 'function' ? g.tries(p) : g.tries) ?? 1;
   const calculator = typeof g.calculator === 'function' ? g.calculator(p) : g.calculator;
+  const place = g.place?.(p);
   const say = g.say ? g.say(p) : prompt;
   const help = g.help?.(p);
   /** The youngest also hear what to do. */
@@ -99,7 +100,8 @@ function Round<P, S>({ g, config, p }: { g: Game<P, S>; config: Config; p: P }) 
       {ready !== null && view === 'play' && <Button kind="go wide" disabled={!live || missed || !ready} onTap={() => finish(s)}>Check</Button>}
       {over && !prefs.reducedMotion && <Confetti />}
       {over && <Cheer seed={config.seed} />}
-      {calc && <Calculator grade={n} onClose={() => setCalc(false)} />}
+      {calc && <Calculator grade={n} onClose={() => setCalc(false)}
+        use={place && live && !missed ? { fits: (v) => place(s, v) !== null, put: (v) => set((old) => place(old, v) ?? old) } : undefined} />}
     </div>
   );
 }

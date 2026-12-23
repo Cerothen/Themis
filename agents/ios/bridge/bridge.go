@@ -39,6 +39,8 @@ type Host interface {
 	Open(page string)
 	Notify(title, body string)
 	Ring(on bool)
+	// Store asks whoever uses the device to open an app's page in the App Store, by its number.
+	Store(id, name, note string)
 	// Ahead is called with what the rules will say over the next days (core.Ahead) when it changed.
 	Ahead(plan string)
 	// Ended: this device doesn't belong to a server any more, and nothing is restricted.
@@ -262,19 +264,35 @@ func (p *phone) Remove() error {
 	return nil
 }
 
-func (p *phone) Users() []api.User                      { return nil }
-func (p *phone) Apps() ([]core.App, error)              { return nil, nil }
-func (p *phone) Icon(string) []byte                     { return nil }
-func (p *phone) Launch(core.Seat, string) error         { return errCannot }
-func (p *phone) Lock(core.Seat) error                   { return errCannot }
-func (p *phone) SignOut(core.Seat) error                { return errCannot }
-func (p *phone) Screenshot(core.Seat) ([]byte, error)   { return nil, errCannot }
-func (p *phone) Input(core.Seat, json.RawMessage) error { return errCannot }
-func (p *phone) CreateUser(string) (string, error)      { return "", errCannot }
-func (p *phone) RemoveUser(string) (string, error)      { return "", errCannot }
-func (p *phone) SetPassword(core.Seat, string) error    { return errCannot }
-func (p *phone) Uninstall(string) (string, error)       { return "", errCannot }
-func (p *phone) Upstreams() []string                    { return nil }
-func (p *phone) Update(string, *api.Release) error      { return errCannot }
-func (p *phone) Wipe() error                            { return errCannot }
-func (p *phone) Uptime() time.Duration                  { return time.Duration(p.b.host.Uptime()) * time.Millisecond }
+func (p *phone) Users() []api.User                                          { return nil }
+func (p *phone) Apps() ([]core.App, error)                                  { return nil, nil }
+func (p *phone) Icon(string) []byte                                         { return nil }
+func (p *phone) Launch(core.Seat, string) error                             { return errCannot }
+func (p *phone) Lock(core.Seat) error                                       { return errCannot }
+func (p *phone) SignOut(core.Seat) error                                    { return errCannot }
+func (p *phone) Screenshot(core.Seat) ([]byte, error)                       { return nil, errCannot }
+func (p *phone) Input(core.Seat, json.RawMessage) error                     { return errCannot }
+func (p *phone) CreateUser(string) (string, error)                          { return "", errCannot }
+func (p *phone) RemoveUser(string) (string, error)                          { return "", errCannot }
+func (p *phone) SetPassword(core.Seat, string) error                        { return errCannot }
+func (p *phone) Uninstall(string) (string, error)                           { return "", errCannot }
+func (p *phone) Packages() (core.Packages, error)                           { return core.Packages{}, errCannot }
+func (p *phone) FindPackages(string, string) ([]core.Package, error)        { return nil, errCannot }
+func (p *phone) UpdatePackage(string, string, core.Seat) (string, error)    { return "", errCannot }
+func (p *phone) UninstallPackage(string, string, core.Seat) (string, error) { return "", errCannot }
+func (p *phone) AddManager(string) (string, error)                          { return "", errCannot }
+func (p *phone) Shell(int, int) (core.Shell, error)                         { return nil, errCannot }
+
+// Install offers an app's page in the App Store: no app may install another.
+func (p *phone) Install(in core.Install) (string, error) {
+	if in.Source != "appstore" {
+		return "", errors.New("an iPhone or iPad installs apps from the App Store only")
+	}
+	p.b.host.Store(in.ID, in.Name, in.Note)
+	return "Asked on the device to open the App Store; someone has to press Get there", nil
+}
+
+func (p *phone) Upstreams() []string               { return nil }
+func (p *phone) Update(string, *api.Release) error { return errCannot }
+func (p *phone) Wipe() error                       { return errCannot }
+func (p *phone) Uptime() time.Duration             { return time.Duration(p.b.host.Uptime()) * time.Millisecond }

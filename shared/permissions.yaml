@@ -18,6 +18,8 @@ permissions:
   - { id: devices.edit, group: Devices, name: "Rename devices, assign children and link device policies" }
   - { id: devices.enroll, group: Devices, name: "Enroll new devices" }
   - { id: devices.command, group: Devices, name: "Sync, lock, unlock, ring and update devices" }
+  - { id: devices.install, group: Devices, name: "Upload apps and install, update or remove software on devices" }
+  - { id: devices.terminal, group: Devices, name: "Open a terminal on devices" }
   - { id: devices.pin, group: Devices, name: "View and rotate override PINs" }
   - { id: devices.screen, group: Devices, name: "Take screenshots and view the live screen" }
   - { id: devices.control, group: Devices, name: "Control the live screen remotely" }

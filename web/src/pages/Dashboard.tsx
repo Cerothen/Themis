@@ -21,7 +21,7 @@ export function Dashboard() {
   const tiles: [string, number | undefined, () => void, boolean][] = [
     [t('nav.children'), children.data?.length, go('children'), can('children.view')],
     [t('nav.devices'), devices.data?.length, go('devices'), can('devices.view')],
-    [t('nav.policies'), policies.data?.length, go('policies'), can('policies.view')],
+    [t('nav.policies'), policies.data?.filter((p) => !p.isDefault).length, go('policies'), can('policies.view')],
   ];
   return (
     <Stack>

@@ -157,6 +157,56 @@ components:
         - package
         - seconds
       type: object
+    AppfilesFile:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/AppfilesFile.json
+          format: uri
+          readOnly: true
+          type: string
+        arguments:
+          description: "Windows: passed to the installer so that it asks no questions"
+          type: string
+        createdAt:
+          type: string
+        fileName:
+          type: string
+        id:
+          type: string
+        minSdk:
+          format: int64
+          type: integer
+        name:
+          type: string
+        os:
+          enum:
+            - android
+            - windows
+          type: string
+        packageName:
+          type: string
+        sha256:
+          type: string
+        size:
+          format: int64
+          type: integer
+        version:
+          type: string
+        versionCode:
+          format: int64
+          type: integer
+      required:
+        - id
+        - name
+        - os
+        - fileName
+        - sha256
+        - size
+        - createdAt
+      type: object
     AppsResult:
       additionalProperties: false
       properties:
@@ -1542,6 +1592,44 @@ components:
       required:
         - lines
       type: object
+    Device-terminal-outputRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-terminal-outputRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          contentEncoding: base64
+          type: string
+        ended:
+          type: boolean
+        line:
+          description: The shell takes whole lines and doesn't echo them
+          type: boolean
+        why:
+          description: Why it ended, when it wasn't the shell itself
+          maxLength: 500
+          type: string
+      type: object
+    Device-terminal-outputResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-terminal-outputResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        keepOpen:
+          type: boolean
+      required:
+        - keepOpen
+      type: object
     DeviceLive:
       additionalProperties: false
       properties:
@@ -1862,6 +1950,13 @@ components:
         package:
           maxLength: 255
           minLength: 1
+          type: string
+        state:
+          description: "Why it doesn't open there: a parent suspended it, the rules block it now, or it is switched off on the device"
+          enum:
+            - suspended
+            - blocked
+            - disabled
           type: string
         system:
           description: Preinstalled by the manufacturer
@@ -4372,6 +4467,21 @@ components:
         - allowedEmailDomains
         - endSessionLogout
       type: object
+    Open-terminalResponse:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Open-terminalResponse.json
+          format: uri
+          readOnly: true
+          type: string
+        id:
+          type: string
+      required:
+        - id
+      type: object
     OverridePIN:
       additionalProperties: false
       properties:
@@ -6511,6 +6621,117 @@ components:
         - kind
         - note
       type: object
+    Terminal-inputRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Terminal-inputRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          contentEncoding: base64
+          description: Base64 of the bytes
+          maxLength: 100000
+          type: string
+        size:
+          $ref: "#/components/schemas/TerminalSize"
+      type: object
+    TerminalInput:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/TerminalInput.json
+          format: uri
+          readOnly: true
+          type: string
+        cols:
+          format: int64
+          type: integer
+        data:
+          contentEncoding: base64
+          description: Base64
+          type: string
+        ended:
+          description: "The parent left: end the shell"
+          type: boolean
+        next:
+          format: int64
+          type: integer
+        rows:
+          format: int64
+          type: integer
+      required:
+        - data
+        - next
+        - cols
+        - rows
+        - ended
+      type: object
+    TerminalOutput:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/TerminalOutput.json
+          format: uri
+          readOnly: true
+          type: string
+        data:
+          contentEncoding: base64
+          description: Base64 of the bytes, for a terminal emulator
+          type: string
+        ended:
+          type: boolean
+        line:
+          description: The shell takes whole lines and doesn't echo them; the terminal has to
+          type: boolean
+        next:
+          description: Pass as after to get what follows
+          format: int64
+          type: integer
+        started:
+          description: The device has opened the shell
+          type: boolean
+        why:
+          description: Why it ended
+          type: string
+      required:
+        - data
+        - next
+        - started
+        - line
+        - ended
+      type: object
+    TerminalSize:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/TerminalSize.json
+          format: uri
+          readOnly: true
+          type: string
+        cols:
+          format: int64
+          maximum: 500
+          minimum: 10
+          type: integer
+        rows:
+          format: int64
+          maximum: 300
+          minimum: 2
+          type: integer
+      required:
+        - cols
+        - rows
+      type: object
     TestOutBody:
       additionalProperties: false
       properties:
@@ -7322,6 +7543,29 @@ info:
   version: s0.0.0-dev
 openapi: 3.1.0
 paths:
+  /api/device/v1/app-files/{id}:
+    get:
+      operationId: device-app-file
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/octet-stream: {}
+          description: The file
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Download an installer that an install_app command for this device names; check its SHA-256
+      tags:
+        - Device API
   /api/device/v1/app/latest:
     get:
       operationId: device-latest-app
@@ -8095,6 +8339,82 @@ paths:
       summary: End a temporary window early (override PIN)
       tags:
         - Device API
+  /api/device/v1/terminals/{id}/input:
+    get:
+      operationId: device-terminal-input
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: after
+          schema:
+            format: int64
+            type: integer
+        - description: The size the shell has now; a different one is answered at once
+          explode: false
+          in: query
+          name: cols
+          schema:
+            description: The size the shell has now; a different one is answered at once
+            format: int64
+            type: integer
+        - explode: false
+          in: query
+          name: rows
+          schema:
+            format: int64
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TerminalInput"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: What a parent typed after a position; waits up to 20 s. Asking for a position confirms everything before it
+      tags:
+        - Device API
+  /api/device/v1/terminals/{id}/output:
+    post:
+      operationId: device-terminal-output
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Device-terminal-outputRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device-terminal-outputResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Send what the shell shows; end it when keepOpen is false
+      tags:
+        - Device API
   /api/device/v1/transfers/{id}:
     get:
       operationId: device-get-chunk
@@ -8353,6 +8673,95 @@ paths:
       summary: Make a package the one /app serves
       tags:
         - Agents
+  /api/v1/app-files:
+    get:
+      operationId: list-app-files
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/AppfilesFile"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Uploaded installers for devices
+      tags:
+        - App files
+    post:
+      operationId: upload-app-file
+      requestBody:
+        content:
+          multipart/form-data:
+            encoding:
+              arguments:
+                contentType: text/plain
+              file:
+                contentType: application/octet-stream
+              name:
+                contentType: text/plain
+            schema:
+              properties:
+                arguments:
+                  description: "Windows: passed to the installer so that it asks no questions, such as /S"
+                  maxLength: 500
+                  type: string
+                file:
+                  contentEncoding: binary
+                  contentMediaType: application/octet-stream
+                  format: binary
+                  type: string
+                name:
+                  maxLength: 120
+                  type: string
+              required:
+                - file
+              type: object
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppfilesFile"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: "Upload an installer (.apk, .apks, .apkm, .xapk, .exe, .msi, .msix). Send install_app {source: file, id} to put it on a device"
+      tags:
+        - App files
+  /api/v1/app-files/{id}:
+    delete:
+      operationId: delete-app-file
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Delete an uploaded installer; devices keep the app
+      tags:
+        - App files
   /api/v1/apps:
     get:
       operationId: list-apps
@@ -10672,6 +11081,37 @@ paths:
       summary: "Everything the device reports: hardware, capabilities, connection, now, location"
       tags:
         - Devices
+  /api/v1/devices/{id}/terminal:
+    post:
+      operationId: open-terminal
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TerminalSize"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Open-terminalResponse"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Open a shell on a device. Only the user who opened it can use it; it ends a minute after its output was last fetched
+      tags:
+        - Terminal
   /api/v1/devices/{id}/transfers:
     get:
       operationId: list-transfers
@@ -15270,6 +15710,85 @@ paths:
       summary: Starter policy templates; import one with POST /policies/import
       tags:
         - Policies
+  /api/v1/terminals/{id}:
+    delete:
+      operationId: close-terminal
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: End the shell
+      tags:
+        - Terminal
+  /api/v1/terminals/{id}/input:
+    post:
+      operationId: terminal-input
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Terminal-inputRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Type into the shell, or tell it a new window size
+      tags:
+        - Terminal
+  /api/v1/terminals/{id}/output:
+    get:
+      operationId: terminal-output
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: after
+          schema:
+            format: int64
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TerminalOutput"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: What the shell showed after a position; waits up to 20 s for something new
+      tags:
+        - Terminal
   /api/v1/transfers/{id}/content:
     get:
       operationId: get-transfer-content

@@ -383,6 +383,7 @@ func Register(api huma.API, d *Deps) {
 	registerFiles(api, d, tags)
 	registerAgent(api, d, tags)
 	registerMedia(api, d, tags)
+	registerInstalls(api, d, tags)
 
 	huma.Register(api, huma.Operation{OperationID: "device-commands", Method: http.MethodGet, Path: Prefix + "/commands", Tags: tags, Summary: "Commands waiting for this device"},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body []devices.Command }, error) {

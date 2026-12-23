@@ -157,6 +157,31 @@ type InstalledApp struct {
 	Version    string `json:"version,omitempty"`
 	System     bool   `json:"system"`
 	Launchable bool   `json:"launchable"`
+	State      string `json:"state,omitempty"`
+}
+
+// AppFile is an installer that a parent uploaded.
+type AppFile struct {
+	ID        string `json:"id"`
+	FileName  string `json:"fileName"`
+	Arguments string `json:"arguments"`
+	SHA256    string `json:"sha256"`
+}
+
+// TerminalInput is what a parent typed, and the size of their window.
+type TerminalInput struct {
+	Data  []byte `json:"data"`
+	Next  int64  `json:"next"`
+	Cols  int    `json:"cols"`
+	Rows  int    `json:"rows"`
+	Ended bool   `json:"ended"`
+}
+
+type TerminalOutput struct {
+	Data  []byte `json:"data,omitempty"`
+	Line  bool   `json:"line,omitempty"`
+	Ended bool   `json:"ended,omitempty"`
+	Why   string `json:"why,omitempty"`
 }
 
 type Release struct {

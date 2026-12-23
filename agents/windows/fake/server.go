@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
@@ -174,6 +175,32 @@ func (s *Server) TicketFor(system string) (*core.Settings, error) {
 		return nil, err
 	}
 	return core.ParseSettings([]byte(t.QR))
+}
+
+// Upload puts an installer on the server and returns its id.
+func (s *Server) Upload(file, arguments string, content []byte) (string, error) {
+	var b bytes.Buffer
+	w := multipart.NewWriter(&b)
+	_ = w.WriteField("arguments", arguments)
+	f, _ := w.CreateFormFile("file", file)
+	_, _ = f.Write(content)
+	_ = w.Close()
+	req, err := http.NewRequestWithContext(context.Background(), "POST", s.URL+"/api/v1/app-files", &b)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	req.Header.Set("Origin", s.URL)
+	r, err := s.http.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer r.Body.Close()
+	var out struct{ ID string }
+	if err := json.NewDecoder(r.Body).Decode(&out); err != nil || out.ID == "" {
+		return "", fmt.Errorf("upload: %s %w", r.Status, err)
+	}
+	return out.ID, nil
 }
 
 // Command sends the computer one and waits for the answer.
