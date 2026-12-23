@@ -86,14 +86,27 @@ test('software group: known software is found by name', async ({ app, page }) =>
   await app.button('New software group').click();
   await app.dialog().getByRole('textbox', { name: 'Name', exact: true }).fill('Found');
   await app.tab('Apps');
-  await app.button('Add app').click();
   const field = page.getByPlaceholder('Name or package');
-  await field.fill(one.label);
-  await page.getByRole('option', { name: one.label }).first().click();
-  await expect(field).toHaveValue(one.package);
-  await expect(page.getByRole('combobox', { name: one.label })).toBeVisible();
+  // By name or by id; a picked one goes into the list at once.
+  await field.fill('mojang');
+  await page.getByRole('option', { name: one.label }).click();
+  await expect(field).toHaveValue('');
+  const row = (name: string | RegExp) => app.dialog().getByRole('row', { name });
+  await expect(row(one.label)).toContainText(one.package);
+  await field.fill('block');
+  await expect(page.getByRole('option')).toHaveCount(0);
+  // Anything else is typed, and has to be an id.
+  await field.fill('nothing like it');
+  await field.press('Enter');
+  await expect(app.dialog().getByRole('row')).toHaveCount(2);
+  await field.fill('app.my.own');
+  await field.press('Enter');
+  await expect(field).toHaveValue('');
+  await field.fill('com.other');
   await app.button('Add app').click();
-  await field.last().fill('com.my.own');
+  await expect(app.dialog().locator('tbody tr')).toContainText(['app.my.own', one.label, 'Other']);
+  await row(/app\.my\.own/).getByRole('button', { name: 'Remove' }).click();
+  await expect(app.dialog().locator('tbody tr')).toHaveCount(2);
   await app.save();
 });
 

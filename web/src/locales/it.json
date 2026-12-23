@@ -145,7 +145,8 @@
     "update_running": "È già in corso l’installazione di un aggiornamento.",
     "update_by_hand": "Questo server non può aggiornarsi da solo. Il motivo è in Impostazioni, Aggiornamenti.",
     "updates_off": "Gli aggiornamenti dall’app web sono disattivati nel file di configurazione.",
-    "switch_user": "L’utente sullo schermo del dispositivo non lo consente. Passi all’utente principale sul dispositivo e riprovi."
+    "switch_user": "L’utente sullo schermo del dispositivo non lo consente. Passi all’utente principale sul dispositivo e riprovi.",
+    "own_app": "Questa app gestisce il dispositivo e non può essere sospesa né disinstallata. Per liberare il dispositivo usa «Smetti di gestire»."
   },
   "f": {
     "accessibility": "Accessibilità",
@@ -978,7 +979,8 @@
     "activeMain": "L’utente principale è sullo schermo.",
     "activeUser": "{{name}} è sullo schermo. Tutto qui riguarda questo utente.",
     "switchMain": "Passa all’utente principale",
-    "switchTo": "Apri sul dispositivo"
+    "switchTo": "Apri sul dispositivo",
+    "ownApp": "Gestisce questo dispositivo"
   },
   "kid": {
     "picture": "Carica una foto",

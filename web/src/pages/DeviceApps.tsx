@@ -182,7 +182,7 @@ function Managers({ id, jobs }: { id: string; jobs: Jobs }) {
   const install = (p: Package) => jobs.send.mutate({ kind: 'install_app', payload: { source: p.manager, id: p.id, name: p.name } });
   const act = (kind: string) => (p: Package) => jobs.send.mutate({ kind, payload: { manager: p.manager, id: p.id, name: p.name } });
   const shared = [
-    { key: 'name', title: t('f.name'), card: 'title' as const, filter: 'text' as const, value: (p: Package) => p.name },
+    { key: 'name', title: t('f.name'), card: 'title' as const, filter: 'text' as const, search: (p: Package) => `${p.name}\n${p.id}`, value: (p: Package) => p.name },
     { key: 'id', title: t('inst.packageId'), card: 'kv' as const, filter: 'text' as const, value: (p: Package) => p.id },
     { key: 'version', title: t('ops.version'), card: 'kv' as const, value: (p: Package) => p.version ?? '' },
   ];
@@ -266,7 +266,7 @@ export function DeviceAppsPanel({ id, os }: { id: string; os: string }) {
   const remove = async (a: Schemas['DevicesInstalledApp']) => {
     if (await confirm({ title: t('dev.uninstall'), body: a.label || a.package, confirmLabel: t('dev.uninstall'), danger: true })) send.mutate({ kind: 'uninstall_app', payload: { package: a.package } });
   };
-  const state = (a: Schemas['DevicesInstalledApp']) => (a.state ? t(`dev.appState.${a.state as 'blocked'}`) : '');
+  const state = (a: Schemas['DevicesInstalledApp']) => (a.state ? t(`dev.appState.${a.state as 'blocked'}`) : a.own ? t('dev.ownApp') : '');
   return (
     <Stack>
       <InstallCard id={id} os={os} jobs={jobs} />
@@ -277,16 +277,16 @@ export function DeviceAppsPanel({ id, os }: { id: string; os: string }) {
         id={(a) => a.package}
         loading={q.isLoading}
         columns={[
-          { key: 'label', title: t('f.name'), card: 'title', filter: 'text', value: (a) => a.label || a.package, render: (a) => <Group gap={6} wrap="nowrap"><Image src={`/api/v1/apps/${encodeURIComponent(a.package)}/icon`} alt="" loading="lazy" w={24} h={24} /><span>{a.label || a.package}</span></Group> },
-          { key: 'state', title: t('dev.tab.status'), card: 'badge', filter: 'select', value: state, render: (a) => a.state && <Badge size="sm" variant="light" color={STATE_COLORS[a.state]}>{state(a)}</Badge> },
+          { key: 'label', title: t('f.name'), card: 'title', filter: 'text', search: (a) => `${a.label}\n${a.package}`, value: (a) => a.label || a.package, render: (a) => <Group gap={6} wrap="nowrap"><Image src={`/api/v1/apps/${encodeURIComponent(a.package)}/icon`} alt="" loading="lazy" w={24} h={24} /><span>{a.label || a.package}</span></Group> },
+          { key: 'state', title: t('dev.tab.status'), card: 'badge', filter: 'select', value: state, render: (a) => (a.state ? <Badge size="sm" variant="light" color={STATE_COLORS[a.state]}>{state(a)}</Badge> : a.own && <Badge size="sm" variant="light">{t('dev.ownApp')}</Badge>) },
           { key: 'package', title: t('f.packageName'), card: 'kv', filter: 'text', value: (a) => a.package },
           { key: 'version', title: t('ops.version'), card: 'kv', value: (a) => a.version ?? '' },
           { key: 'system', title: t('dev.system'), card: 'badge', filter: 'select', value: (a) => (a.system ? t('dev.system') : '') },
         ]}
         actions={can('devices.command') ? [
-          { label: t('dev.suspend'), hidden: (a) => a.state === 'suspended', onClick: (a) => send.mutate({ kind: 'suspend_app', payload: { package: a.package } }) },
-          { label: t('dev.unsuspend'), onClick: (a) => send.mutate({ kind: 'unsuspend_app', payload: { package: a.package } }) },
-          { label: t('dev.uninstall'), color: 'red', onClick: (a) => void remove(a) },
+          { label: t('dev.suspend'), hidden: (a) => !!a.own || a.state === 'suspended', onClick: (a) => send.mutate({ kind: 'suspend_app', payload: { package: a.package } }) },
+          { label: t('dev.unsuspend'), hidden: (a) => !!a.own && a.state !== 'suspended', onClick: (a) => send.mutate({ kind: 'unsuspend_app', payload: { package: a.package } }) },
+          { label: t('dev.uninstall'), color: 'red', hidden: (a) => !!a.own, onClick: (a) => void remove(a) },
         ] : undefined}
       />
     </Stack>

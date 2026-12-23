@@ -96,6 +96,9 @@ type payload struct {
 
 var errNoSeat = errors.New("nobody is using the computer right now")
 
+// errOwn: without its own agent the computer would be out of control.
+var errOwn = errors.New("this app manages the computer and can't be suspended or removed as an app")
+
 func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) {
 	var p payload
 	if len(c.Payload) > 0 {
@@ -142,6 +145,9 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 		if p.Package == "" {
 			return nil, errors.New("package is missing")
 		}
+		if p.Package == Self {
+			return nil, errOwn
+		}
 		poke(a.due) // the list of apps tells it
 		return set(func() {
 			if c.Kind == "suspend_app" {
@@ -186,6 +192,9 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 		a.tell("install_yes", "install_yes_text", int64(n))
 		return text("", a.syncRules(ctx))
 	case "uninstall_app":
+		if p.Package == Self {
+			return nil, errOwn
+		}
 		return text(a.os.Uninstall(p.Package))
 	case "set_lock_password":
 		if seat.Account == "" {

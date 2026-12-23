@@ -10,7 +10,7 @@ Apps or programs that belong together, for one system. In a policy the group is 
 
 ![A software group](images/software-group.webp)
 
-Pick from the software your devices have reported, by name, or type an entry:
+The field above the list searches the software your devices have reported, by name and by ID; picking one adds it. Anything else can be typed in and added with **Add app** or Enter. To correct an entry, remove it and add the right one. What to enter:
 
 | System | What to enter |
 | --- | --- |

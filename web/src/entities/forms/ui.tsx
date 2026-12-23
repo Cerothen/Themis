@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Checkbox, Group, NumberInput, Paper, Select, Stack, Switch, TextInput, type SelectProps } from '@mantine/core';
 import { IconArrowDown, IconArrowUp, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
-import { type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { info } from '../../help/help';
 import { KtOrderedLinks, type LinkItem } from '../../kit/KtOrderedLinks';
@@ -49,10 +49,24 @@ export function RowList({ rows, onChange, render, blank, addLabel, ro, ordered }
     [n[i], n[to]] = [n[to], n[i]];
     onChange(n);
   };
+  // The button stays above the list however long it is. A new row comes right below it, or last
+  // where the order counts, and is brought into view then.
+  const last = useRef<HTMLDivElement>(null);
+  const [added, setAdded] = useState(0);
+  useEffect(() => { if (added) last.current?.scrollIntoView({ block: 'nearest' }); }, [added]);
+  const add = () => {
+    onChange(ordered ? [...rows, blank()] : [blank(), ...rows]);
+    if (ordered) setAdded((n) => n + 1);
+  };
   return (
     <Stack gap="xs">
+      <div>
+        <Button size="compact-sm" variant="light" leftSection={<IconPlus size={14} />} disabled={ro} onClick={add}>
+          {addLabel}
+        </Button>
+      </div>
       {rows.map((r, i) => (
-        <Paper key={i} withBorder p="xs">
+        <Paper key={i} ref={i === rows.length - 1 ? last : undefined} withBorder p="xs">
           <Group align="flex-start" className="kt-row" wrap="nowrap" gap="xs">
             <Group align="flex-start" className="kt-row" gap="xs" style={{ flex: 1 }}>
               {render(r, (k, v) => onChange(rows.map((x, j) => (j === i ? { ...x, [k]: v } : x))), i)}
@@ -69,11 +83,6 @@ export function RowList({ rows, onChange, render, blank, addLabel, ro, ordered }
           </Group>
         </Paper>
       ))}
-      <div>
-        <Button size="compact-sm" variant="light" leftSection={<IconPlus size={14} />} disabled={ro} onClick={() => onChange([...rows, blank()])}>
-          {addLabel}
-        </Button>
-      </div>
     </Stack>
   );
 }

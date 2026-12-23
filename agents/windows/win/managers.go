@@ -12,6 +12,10 @@ import (
 
 // Reading what package managers print. Running them is in managers_windows.go.
 
+// own reports whether an id of an installed program, also as a package manager writes it
+// (ARP\Machine\X64\name), is this agent.
+func own(id string) bool { return strings.EqualFold(id[strings.LastIndexByte(id, '\\')+1:], serviceName) }
+
 // cells is how many columns of a console a character takes.
 func cells(r rune) int {
 	if r >= 0x1100 && (r <= 0x115f || r >= 0x2e80 && r <= 0xa4cf || r >= 0xac00 && r <= 0xd7a3 || r >= 0xf900 && r <= 0xfaff || r >= 0xfe30 && r <= 0xfe6f || r >= 0xff00 && r <= 0xff60 || r >= 0xffe0 && r <= 0xffe6 || r >= 0x1f300 && r <= 0x1faff) {

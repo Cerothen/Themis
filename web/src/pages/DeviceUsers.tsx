@@ -33,6 +33,12 @@ export function DeviceUsers({ id, os, users, ro, onChange }: { id?: string; os: 
     <KtFieldset legend={t('dev.users')}>
       <Stack gap="xs">
         <Text size="xs" c="dimmed">{t(pc ? 'dev.usersHintPc' : 'dev.usersHint')}</Text>
+        {!ro && id && can('devices.enroll') && (
+          <Group align="flex-start" className="kt-row">
+            <KtTextInput rule={pc ? rules.windowsUser : rules.any} label={t('dev.newUser')} description={pc ? t('dev.newUserPcHint') : undefined} value={name} maxLength={60} onChange={(e) => setName(e.currentTarget.value)} style={{ flex: 1 }} />
+            <Button variant="light" disabled={!name.trim() || (pc && !!rules.windowsUser(name))} loading={send.isPending} onClick={() => send.mutate({ kind: 'create_user', payload: { name: name.trim() } }, { onSuccess: () => setName('') })}>{t('dev.addUser')}</Button>
+          </Group>
+        )}
         {users.map((u) => (
           <Paper key={u.key} withBorder p="sm" data-testid={`user-${u.key}`}>
             <Group justify="space-between" mb="xs">
@@ -64,12 +70,6 @@ export function DeviceUsers({ id, os, users, ro, onChange }: { id?: string; os: 
           </Paper>
         ))}
         {users.some((u) => u.softwareGroupId) && <Text size="xs" c="dimmed">{t('dev.onlyAppsHint')}</Text>}
-        {!ro && id && can('devices.enroll') && (
-          <Group align="flex-start" className="kt-row">
-            <KtTextInput rule={pc ? rules.windowsUser : rules.any} label={t('dev.newUser')} description={pc ? t('dev.newUserPcHint') : undefined} value={name} maxLength={60} onChange={(e) => setName(e.currentTarget.value)} style={{ flex: 1 }} />
-            <Button variant="light" disabled={!name.trim() || (pc && !!rules.windowsUser(name))} loading={send.isPending} onClick={() => send.mutate({ kind: 'create_user', payload: { name: name.trim() } }, { onSuccess: () => setName('') })}>{t('dev.addUser')}</Button>
-          </Group>
-        )}
       </Stack>
     </KtFieldset>
   );

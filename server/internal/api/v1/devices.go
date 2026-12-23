@@ -376,6 +376,18 @@ func registerDevices(api huma.API, d *Deps) {
 					return nil, err
 				}
 			}
+			// Without its own app the device would be out of control; leaving is offboard.
+			if in.Body.Kind == "suspend_app" || in.Body.Kind == "uninstall_app" {
+				var a struct {
+					Package string `json:"package"`
+				}
+				_ = json.Unmarshal(in.Body.Payload, &a)
+				if own, err := d.Devices.IsOwnApp(ctx, a.Package); err != nil {
+					return nil, err
+				} else if own {
+					return nil, huma.Error409Conflict("own_app")
+				}
+			}
 			if err := d.checkInstall(ctx, &in.Body); err != nil {
 				return nil, err
 			}

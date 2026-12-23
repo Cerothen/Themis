@@ -363,6 +363,13 @@ func TestLive(t *testing.T) {
 			t.Errorf("%s: %v; done: %v", c.kind, r, pc.Events)
 		}
 	}
+	for _, kind := range []string{"suspend_app", "uninstall_app"} {
+		r, err := s.Command(dev, kind, obj{"package": core.Self})
+		must(err)
+		if r["status"] == "done" || pc.Did("uninstall "+core.Self) {
+			t.Errorf("%s of the agent itself: %v", kind, r)
+		}
+	}
 	file, err := s.Upload("setup.exe", "/S", []byte("a program"))
 	must(err)
 	for _, c := range []struct {

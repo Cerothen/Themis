@@ -97,7 +97,10 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
             "sync" -> host.checkin()
             "pause_restrictions" -> s.pausedUntil = value("until")?.longOrNull ?: System.currentTimeMillis() + (value("minutes")?.intOrNull ?: 60).coerceIn(1, 24 * 60) * 60_000L
             "resume_restrictions" -> s.pausedUntil = 0
-            "suspend_app" -> s.manualSuspended += need("package")
+            "suspend_app" -> {
+                require(need("package") != ctx.packageName) { "This app manages the device and can't be suspended" }
+                s.manualSuspended += need("package")
+            }
             "unsuspend_app" -> s.manualSuspended -= need("package")
             "rotate_pin" -> host.syncRules()
             "answer_time_request" -> answered(text("childId"), flag("approved"), value("minutes")?.intOrNull ?: 0)

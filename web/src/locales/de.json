@@ -145,7 +145,8 @@
     "update_running": "Es wird bereits ein Update installiert.",
     "update_by_hand": "Dieser Server kann sich nicht selbst aktualisieren. Unter Einstellungen, Updates steht, warum.",
     "updates_off": "Updates über die Web-App sind in der Konfigurationsdatei ausgeschaltet.",
-    "switch_user": "Der Benutzer am Bildschirm des Geräts lässt das nicht zu. Wechseln Sie am Gerät zum Hauptbenutzer und versuchen Sie es erneut."
+    "switch_user": "Der Benutzer am Bildschirm des Geräts lässt das nicht zu. Wechseln Sie am Gerät zum Hauptbenutzer und versuchen Sie es erneut.",
+    "own_app": "Diese App verwaltet das Gerät und kann nicht angehalten oder deinstalliert werden. Um das Gerät freizugeben, nutzen Sie „Verwaltung beenden“."
   },
   "f": {
     "accessibility": "Barrierefreiheit",
@@ -978,7 +979,8 @@
     "activeMain": "Der Hauptbenutzer ist am Bildschirm.",
     "activeUser": "{{name}} ist am Bildschirm. Alles hier betrifft diesen Benutzer.",
     "switchMain": "Zum Hauptbenutzer wechseln",
-    "switchTo": "Auf dem Gerät öffnen"
+    "switchTo": "Auf dem Gerät öffnen",
+    "ownApp": "Verwaltet dieses Gerät"
   },
   "kid": {
     "picture": "Bild hochladen",

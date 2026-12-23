@@ -4,6 +4,12 @@ import (
 	"context"
 )
 
+// defaultAgent is the Android app's id unless it is built with another one (themisApplicationId).
+const defaultAgent = "io.github.cerothen.themis"
+
+// ownApps selects the ids of the app that manages devices: the built-in one and uploaded builds.
+const ownApps = `(SELECT '` + defaultAgent + `' UNION SELECT package_name FROM agent_package WHERE package_name <> '')`
+
 // InstalledApp is one app a device reports.
 type InstalledApp struct {
 	Package    string `json:"package" minLength:"1" maxLength:"255"`
@@ -11,6 +17,7 @@ type InstalledApp struct {
 	Version    string `json:"version,omitempty" maxLength:"100"`
 	System     bool   `json:"system,omitempty" doc:"Preinstalled by the manufacturer"`
 	Launchable bool   `json:"launchable" doc:"Has a launcher icon, so a child can open it"`
+	Own        bool   `json:"own,omitempty" readOnly:"true" doc:"The app that manages the device, which can't be suspended or uninstalled; 'offboard' ends its control"`
 	State      string `json:"state,omitempty" enum:"suspended,blocked,disabled" doc:"Why it doesn't open there: a parent suspended it, the rules block it now, or it is switched off on the device"`
 }
 
@@ -49,7 +56,7 @@ func (s *Service) SetApps(ctx context.Context, deviceID string, apps []Installed
 
 // Apps lists what a device has installed, launchable apps first.
 func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, d.launchable, d.state
+	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, d.launchable, d.state, d.package_name IN `+ownApps+`
 		FROM device_app d JOIN app a ON a.package_name = d.package_name
 		WHERE d.device_id = ? ORDER BY d.launchable DESC, lower(a.label), d.package_name`, deviceID)
 	if err != nil {
@@ -59,12 +66,18 @@ func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, er
 	out := []InstalledApp{}
 	for rows.Next() {
 		var a InstalledApp
-		if err := rows.Scan(&a.Package, &a.Label, &a.Version, &a.System, &a.Launchable, &a.State); err != nil {
+		if err := rows.Scan(&a.Package, &a.Label, &a.Version, &a.System, &a.Launchable, &a.State, &a.Own); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
 	}
 	return out, rows.Err()
+}
+
+// IsOwnApp reports whether pkg is the app that manages devices.
+func (s *Service) IsOwnApp(ctx context.Context, pkg string) (own bool, err error) {
+	err = s.DB.QueryRowContext(ctx, `SELECT ? IN `+ownApps, pkg).Scan(&own)
+	return own, err
 }
 
 // Catalog lists every app seen on any device, or only on devices of one operating system.

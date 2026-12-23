@@ -755,17 +755,17 @@ features:
 
   - id: device.manage_users
     category: device
-    name: Create and remove users
+    name: Create, remove and switch users
     android:
       mechanisms:
         - tier: device_owner
           minSdk: 26
-          api: DevicePolicyManager.createAndManageUser / removeUser
+          api: DevicePolicyManager.createAndManageUser / removeUser / switchUser
     ios:
       support: none
     windows:
       support: full
-      notes: "Local standard accounts"
+      notes: "Local standard accounts; Windows has no way to switch to one from outside"
     macos:
       support: partial
       notes: sysadminctl run by the daemon

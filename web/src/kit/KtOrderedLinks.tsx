@@ -79,10 +79,44 @@ export function KtOrderedLinks({
   const shown = sorted ? [...items].sort((a, b) => byName(a.label, b.label)) : items;
   return (
     <div>
-      {bulk && !disabled && (
+      {!disabled && (
         <Group gap="xs" mb="xs">
-          <Button size="compact-sm" variant="light" disabled={free.length === 0} onClick={() => onChange([...items, ...free.map(linked)])}>{t('links.addAll')}</Button>
-          <Button size="compact-sm" variant="light" color="red" disabled={items.length === 0} onClick={() => onChange([])}>{t('links.removeAll')}</Button>
+          <Menu position="bottom-start" withinPortal onClose={() => setFind('')}>
+            <Menu.Target>
+              <ActionIcon.Group>
+                <ActionIcon variant="default" size="lg" aria-label={t('links.link')} w="auto" px="sm">
+                  <IconPlus size={16} />
+                  <Text size="sm" ml={6}>
+                    {t('links.link')}
+                  </Text>
+                  <IconChevronDown size={14} />
+                </ActionIcon>
+              </ActionIcon.Group>
+            </Menu.Target>
+            <Menu.Dropdown mah={320} style={{ overflowY: 'auto' }}>
+              {free.length > 8 && <TextInput size="xs" m={4} placeholder={t('links.find')} aria-label={t('links.find')} value={find} onChange={(e) => setFind(e.currentTarget.value)} />}
+              {found.map((o) => (
+                <Menu.Item key={o.value} leftSection={<KtColorDot color={o.color} />} rightSection={o.hint && <Text size="xs" c="dimmed">{o.hint}</Text>} onClick={() => onChange([...items, linked(o)])}>
+                  {o.label}
+                </Menu.Item>
+              ))}
+              {free.length === 0 && <Menu.Label>{t('links.nothingToLink')}</Menu.Label>}
+              {onCreateNew && (
+                <>
+                  <Menu.Divider />
+                  <Menu.Item leftSection={<IconPlus size={14} />} onClick={onCreateNew}>
+                    {t('links.createNew')}
+                  </Menu.Item>
+                </>
+              )}
+            </Menu.Dropdown>
+          </Menu>
+          {bulk && (
+            <>
+              <Button size="compact-sm" variant="light" disabled={free.length === 0} onClick={() => onChange([...items, ...free.map(linked)])}>{t('links.addAll')}</Button>
+              <Button size="compact-sm" variant="light" color="red" disabled={items.length === 0} onClick={() => onChange([])}>{t('links.removeAll')}</Button>
+            </>
+          )}
         </Group>
       )}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
@@ -98,38 +132,6 @@ export function KtOrderedLinks({
         <Text size="sm" c="dimmed" mb="xs">
           {t('links.empty')}
         </Text>
-      )}
-      {!disabled && (
-        <Menu position="bottom-start" withinPortal onClose={() => setFind('')}>
-          <Menu.Target>
-            <ActionIcon.Group>
-              <ActionIcon variant="default" size="lg" aria-label={t('links.link')} w="auto" px="sm">
-                <IconPlus size={16} />
-                <Text size="sm" ml={6}>
-                  {t('links.link')}
-                </Text>
-                <IconChevronDown size={14} />
-              </ActionIcon>
-            </ActionIcon.Group>
-          </Menu.Target>
-          <Menu.Dropdown mah={320} style={{ overflowY: 'auto' }}>
-            {free.length > 8 && <TextInput size="xs" m={4} placeholder={t('links.find')} aria-label={t('links.find')} value={find} onChange={(e) => setFind(e.currentTarget.value)} />}
-            {found.map((o) => (
-              <Menu.Item key={o.value} leftSection={<KtColorDot color={o.color} />} rightSection={o.hint && <Text size="xs" c="dimmed">{o.hint}</Text>} onClick={() => onChange([...items, linked(o)])}>
-                {o.label}
-              </Menu.Item>
-            ))}
-            {free.length === 0 && <Menu.Label>{t('links.nothingToLink')}</Menu.Label>}
-            {onCreateNew && (
-              <>
-                <Menu.Divider />
-                <Menu.Item leftSection={<IconPlus size={14} />} onClick={onCreateNew}>
-                  {t('links.createNew')}
-                </Menu.Item>
-              </>
-            )}
-          </Menu.Dropdown>
-        </Menu>
       )}
     </div>
   );

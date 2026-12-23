@@ -3606,6 +3606,7 @@ export interface components {
             status: string;
         };
         AppSeconds: {
+            label?: string;
             package: string;
             /** Format: int64 */
             seconds: number;
@@ -4468,6 +4469,8 @@ export interface components {
             label: string;
             /** @description Has a launcher icon, so a child can open it */
             launchable: boolean;
+            /** @description The app that manages the device, which can't be suspended or uninstalled; 'offboard' ends its control */
+            readonly own?: boolean;
             package: string;
             /**
              * @description Why it doesn't open there: a parent suspended it, the rules block it now, or it is switched off on the device

@@ -203,3 +203,25 @@ func TestDeviceUsers(t *testing.T) {
 	report(main)
 	c.do("GET", "/api/v1/devices/"+late.id, nil, 404, nil)
 }
+
+// The app that manages a device can't be suspended or uninstalled like another app.
+func TestOwnApp(t *testing.T) {
+	_, c := startWithAdmin(t)
+	d := enrolTablet(t, c)
+	const agent = "io.github.cerothen.themis"
+	d.do("PUT", "/api/device/v1/apps", obj{"apps": []obj{{"package": agent, "label": "Agent", "launchable": true}, {"package": "org.game", "label": "Game", "launchable": true}}}, 200, nil)
+	var apps []obj
+	c.do("GET", "/api/v1/devices/"+d.id+"/apps", nil, 200, &apps)
+	if len(apps) != 2 || apps[0]["own"] != true || apps[1]["own"] != nil {
+		t.Errorf("apps: %v", apps)
+	}
+	for _, kind := range []string{"suspend_app", "uninstall_app"} {
+		var e obj
+		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": kind, "payload": obj{"package": agent}}, 409, &e)
+		if e["detail"] != "own_app" {
+			t.Errorf("%s: %v", kind, e)
+		}
+		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": kind, "payload": obj{"package": "org.game"}}, 201, nil)
+	}
+	c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "unsuspend_app", "payload": obj{"package": agent}}, 201, nil)
+}

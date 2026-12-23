@@ -71,7 +71,7 @@ export function Requests() {
             <Card withBorder>
               <KtDataTable rows={q.data?.apps ?? []} id={(r) => r.id} loading={q.isLoading} columns={[
                 { key: 'childName', title: t('rep.child'), card: 'title', filter: 'select', value: (r) => r.childName },
-                { key: 'label', title: t('rep.app'), card: 'kv', value: (r) => r.label || r.package },
+                { key: 'label', title: t('rep.app'), card: 'kv', filter: 'text', search: (r) => `${r.label}\n${r.package}`, value: (r) => r.label || r.package },
                 { key: 'package', title: t('req.packageName'), card: 'kv', value: (r) => r.package },
                 { key: 'status', title: t('n.state'), card: 'badge', value: (r) => state(r.status) },
               ]} actions={[

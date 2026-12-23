@@ -167,6 +167,9 @@ func (h *host) UpdatePackage(manager, id string, s core.Seat) (string, error) {
 }
 
 func (h *host) UninstallPackage(manager, id string, s core.Seat) (string, error) {
+	if own(id) {
+		return "", errors.New("this app manages the computer and can't be removed that way")
+	}
 	return h.change("uninstall", manager, id, id, s)
 }
 

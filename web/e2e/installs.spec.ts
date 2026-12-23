@@ -36,6 +36,7 @@ test('an app from the store and a file go to a tablet, and the list says what is
     { package: 'org.example.one', label: 'One', launchable: true, system: false, state: 'suspended' },
     { package: 'org.example.two', label: 'Two', launchable: true, system: false, state: 'blocked' },
     { package: 'org.example.three', label: 'Three', launchable: true, system: false },
+    { package: 'org.example.agent', label: 'Keeper', launchable: true, system: false, own: true },
   ] }));
   await page.route('**/api/v1/apps/*/icon', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
   const files = [{ id: 'f1', name: 'Paint', os: 'android', fileName: 'paint.apk', version: '1.2', sha256: '', size: 2_500_000, createdAt: new Date().toISOString() }];
@@ -48,6 +49,16 @@ test('an app from the store and a file go to a tablet, and the list says what is
   await app.tab('Apps');
   await expect(page.getByRole('row', { name: /One/ }).getByText('Suspended by you')).toBeVisible();
   await expect(page.getByRole('row', { name: /Two/ }).getByText('Blocked by the rules now')).toBeVisible();
+  // Looking for a name finds the id too.
+  await page.getByRole('columnheader', { name: /^Name/ }).getByRole('button').last().click();
+  await page.getByPlaceholder('Name', { exact: true }).fill('example.two');
+  await expect(page.getByRole('row', { name: /One/ })).toHaveCount(0);
+  await expect(page.getByRole('row', { name: /Two/ })).toBeVisible();
+  await page.getByPlaceholder('Name', { exact: true }).fill('');
+  await page.keyboard.press('Escape');
+  // The app that manages the tablet can't be taken away by mistake.
+  await expect(page.getByRole('row', { name: /Keeper/ }).getByText('Manages this device')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Keeper/ }).getByRole('button')).toHaveCount(0);
 
   await page.locator('input[type=file]').setInputFiles({ name: 'paint.apk', mimeType: 'application/octet-stream', buffer: Buffer.from('PK') });
   await app.button('Upload and install').click();

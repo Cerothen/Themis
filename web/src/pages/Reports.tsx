@@ -10,6 +10,7 @@ import { useList, useOptions, type Ent } from '../entities/rest';
 import { valueText } from '../kit/KtSettingField';
 import { useRegistryText } from '../lib/registryText';
 import { info } from '../help/help';
+import { AppField, useKnownApps } from '../kit/AppField';
 import { KtTextInput } from '../kit/KtInput';
 import { rules } from '../lib/validate';
 import { KtDataTable } from '../kit/KtDataTable';
@@ -64,7 +65,8 @@ function Usage({ query }: { query: Query }) {
       </Block>
       <Block title={t('rep.byApp')}>
         <KtDataTable csvName="usage-by-app" loading={q.isLoading} rows={q.data?.apps ?? []} id={(r) => r.package} columns={[
-          { key: 'package', title: t('rep.app'), card: 'title', filter: 'text', value: (r) => r.package },
+          { key: 'label', title: t('rep.app'), card: 'title', filter: 'text', search: (r) => `${r.label}\n${r.package}`, value: (r) => r.label || r.package },
+          { key: 'package', title: t('req.packageName'), card: 'kv', value: (r) => r.package },
           { key: 'seconds', title: t('rep.screenTime'), card: 'kv', value: (r) => r.seconds, render: (r) => fmt.duration(r.seconds) },
         ]} />
       </Block>
@@ -169,6 +171,7 @@ export function PolicyReport() {
   const fmt = useFormat();
   const kids = useOptions('/children');
   const devices = useOptions('/devices');
+  const known = useKnownApps();
   const [f, setF] = useState({ deviceId: '', childId: '', at: '', app: '', domain: '', number: '', ssid: '' });
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const run = useMutation({
@@ -192,7 +195,7 @@ export function PolicyReport() {
         <TextInput type="datetime-local" {...info('testAt', t('rep.at'))} value={f.at} onChange={(e) => set('at')(e.currentTarget.value)} />
       </Group>
       <Group align="flex-start" className="kt-row">
-        <TextInput {...info('testApp', t('rep.app'))} value={f.app} onChange={(e) => set('app')(e.currentTarget.value)} />
+        <AppField {...info('testApp', t('rep.app'))} known={known} value={f.app} onChange={set('app')} />
         <KtTextInput rule={rules.domain} {...info('domain', t('rep.domain'))} value={f.domain} onChange={(e) => set('domain')(e.currentTarget.value)} />
         <KtTextInput rule={rules.phone} {...info('phone', t('rep.number'))} value={f.number} onChange={(e) => set('number')(e.currentTarget.value)} />
         <KtTextInput rule={rules.ssid} {...info('ssid', t('rep.network'))} value={f.ssid} onChange={(e) => set('ssid')(e.currentTarget.value)} />

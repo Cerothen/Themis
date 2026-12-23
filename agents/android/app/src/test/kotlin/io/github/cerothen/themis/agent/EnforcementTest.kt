@@ -124,7 +124,7 @@ class EnforcementTest {
     @Test
     fun `an app blocked by a parent stays blocked, and lifting frees everything`() {
         app.store.rules = rules()
-        app.store.manualSuspended = setOf(GAME, "com.android.phone")
+        app.store.manualSuspended = setOf(GAME, "com.android.phone", app.packageName)
         assertTrue(apply())
         assertTrue(suspended(GAME))
         assertFalse("not even by name", suspended("com.android.phone"))

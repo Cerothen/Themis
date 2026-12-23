@@ -1,14 +1,16 @@
-import { Alert, Autocomplete, Checkbox, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput, type ComboboxItem } from '@mantine/core';
-import { useQuery } from '@tanstack/react-query';
+import { Alert, Button, Checkbox, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegistry } from '../../api/hooks';
 import { tk } from '../../i18n';
 import { useRegistryText } from '../../lib/registryText';
-import { api, unwrap, type Schemas } from '../../api/client';
 import { Info, info } from '../../help/help';
+import { AppField, nameOf, useKnownApps, wholeFolder } from '../../kit/AppField';
+import { KtDataTable } from '../../kit/KtDataTable';
 import { useProblem, type FormTab } from '../../kit/KtFormState';
 import { byName } from '../../kit/KtOrderedLinks';
-import type { Problem } from '../../lib/problems';
+import { problemText, type Problem } from '../../lib/problems';
 import { appRule, rules, type Rule } from '../../lib/validate';
 import type { FormProps } from '../define';
 import { useOptions } from '../rest';
@@ -129,45 +131,60 @@ export const holidayProblems = (d: FormProps['d']): Problem[] => {
 
 export const placeProblems = (d: FormProps['d']): Problem[] => (d.lat == null || d.lon == null ? [{ path: 'lat', code: 'place' }] : []);
 
-type Known = Schemas['DevicesCatalogApp'];
-/** A Windows program that is known by its folder stands for everything in it. */
-const wholeFolder = (id: string) => /[\\/]\*$/.test(id);
-
-/** Programs seen on the devices, found by name or by id; anything else can be typed in. */
+/** Programs in a group, by name. One field adds to them: known software by name or id, or any id typed in. */
 function SoftwareList(p: FormProps) {
   const { t } = useTranslation();
   const problem = useProblem();
   const os = String(p.d.os ?? 'android');
-  const known = useQuery({ queryKey: ['apps', os], queryFn: () => unwrap(api.GET('/api/v1/apps', { params: { query: { os: os as 'android' } } })) }).data ?? [];
-  const byId = new Map(known.map((a) => [a.package.toLowerCase(), a]));
-  const nameOf = (a: Known) => (a.label || a.package) + (wholeFolder(a.package) ? ' *' : '');
-  const taken = new Set(rowsOf(p.d, 'packages').map((r) => String(r.packageName ?? '').toLowerCase()));
+  const known = useKnownApps(os);
+  const rows = rowsOf(p.d, 'packages').map((r, i) => {
+    const id = String(r.packageName ?? '');
+    const app = known.find((a) => a.package.toLowerCase() === id.toLowerCase());
+    return { id, name: app ? nameOf(app) : id, wrong: problem(`packages[${i}].packageName`) };
+  });
+  const taken = new Set(rows.map((r) => r.id.toLowerCase()));
   const pc = os === 'windows', apple = os === 'ios';
+  const [text, setText] = useState('');
+  const [wrong, setWrong] = useState<string>();
+  const picked = useRef<string>(undefined);
+  const add = (typed: string) => {
+    const q = typed.trim();
+    if (!q) return;
+    const same = (v: string) => v.toLowerCase() === q.toLowerCase();
+    const id = (known.find((a) => same(a.package)) ?? known.find((a) => same(a.label)))?.package ?? q;
+    const bad = appRule(os)(id);
+    setWrong(bad && problemText(bad));
+    if (bad) return;
+    setText('');
+    if (!taken.has(id.toLowerCase())) p.set('packages', [...rowsOf(p.d, 'packages'), { packageName: id }]);
+  };
+  // An id that was typed or pasted is not lost by going on without pressing Add; a word somebody looked for is no id.
+  const leave = () => {
+    const q = text.trim().toLowerCase();
+    if (q && !appRule(os)(q) && !known.some((a) => `${a.label}\n${a.package}`.toLowerCase().includes(q))) add(text);
+  };
   return (
     <Stack gap="xs">
       <Text size="xs" c="dimmed">{apple ? t('f.packagesHintIos') : t(known.length ? 'f.knownApps' : 'f.knownAppsNone')}{pc && ` ${t('f.packagesHintPc')}`}</Text>
       {known.some((a) => wholeFolder(a.package)) && <Text size="xs" c="dimmed">{t('f.folderHint')}</Text>}
-      <RowList ro={p.ro} rows={rowsOf(p.d, 'packages')} onChange={(r) => p.set('packages', r)} blank={() => ({ packageName: '' })} addLabel={t('f.addApp')}
-        render={(r, set, i) => {
-          const value = String(r.packageName ?? '');
-          const app = byId.get(value.toLowerCase());
-          return (
-            <Autocomplete
-              {...(app ? { label: nameOf(app) } : os === 'android' ? info('packageName', t('f.packageName')) : { label: t(apple ? 'f.bundleId' : 'f.programName') })} placeholder={t('f.searchApps')} value={value} limit={60} disabled={p.ro} style={{ flex: 1 }} maxDropdownHeight={320}
-              data={known.filter((a) => a.package.toLowerCase() === value.toLowerCase() || !taken.has(a.package.toLowerCase())).map((a) => a.package)}
-              filter={({ options, search, limit }) => {
-                const q = search.trim().toLowerCase();
-                const hit = (id: string) => id.toLowerCase().includes(q) || !!byId.get(id.toLowerCase())?.label.toLowerCase().includes(q);
-                // With a finished choice in the field, opening the list shows everything again.
-                return (options as ComboboxItem[]).filter((o) => !q || byId.has(q) || hit(o.value)).slice(0, limit);
-              }}
-              renderOption={({ option }) => {
-                const a = byId.get(option.value.toLowerCase());
-                return <div><Text size="sm">{a ? nameOf(a) : option.value}</Text><Text size="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>{option.value}</Text></div>;
-              }}
-              error={problem(`packages[${i}].packageName`)} onChange={(v) => set('packageName', v)} />
-          );
-        }} />
+      {!p.ro && (
+        <Group gap="xs" align="flex-start" wrap="nowrap" onKeyDownCapture={() => { picked.current = undefined; }}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!picked.current) add(text); } }}>
+          <AppField aria-label={t('f.addApp')} known={known} taken={taken} value={text} error={wrong} style={{ flex: 1 }} onBlur={leave}
+            onOptionSubmit={(id) => { picked.current = id; add(id); }}
+            // The field takes over the option after it was picked; it is in the list by then.
+            onChange={(v) => { setWrong(undefined); setText(v === picked.current ? '' : v); }} />
+          <Button variant="light" leftSection={<IconPlus size={14} />} disabled={!text.trim()} onClick={() => add(text)}>{t('f.addApp')}</Button>
+        </Group>
+      )}
+      <KtDataTable
+        rows={rows} id={(r) => r.id}
+        columns={[
+          { key: 'name', title: t('f.name'), card: 'title', filter: 'text', search: (r) => `${r.name}\n${r.id}`, value: (r) => r.name },
+          { key: 'id', title: t(os === 'android' ? 'f.packageName' : apple ? 'f.bundleId' : 'f.programName'), card: 'kv', value: (r) => r.id, render: (r) => <><Text size="sm" style={{ wordBreak: 'break-all' }}>{r.id}</Text>{r.wrong && <Text size="xs" c="red">{r.wrong}</Text>}</> },
+        ]}
+        actions={p.ro ? undefined : [{ label: t('links.remove'), button: true, color: 'red', onClick: (r) => { picked.current = undefined; p.set('packages', rowsOf(p.d, 'packages').filter((x) => x.packageName !== r.id)); } }]}
+      />
     </Stack>
   );
 }

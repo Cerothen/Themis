@@ -8,6 +8,14 @@ import (
 	"github.com/Cerothen/themis/agents/windows/core"
 )
 
+func TestOwn(t *testing.T) {
+	for id, want := range map[string]bool{serviceName: true, `ARP\Machine\X64\` + serviceName: true, "Git.Git": false, "": false} {
+		if own(id) != want {
+			t.Errorf("%q: %v", id, !want)
+		}
+	}
+}
+
 func TestWingetTable(t *testing.T) {
 	out := "\r   - \r   \\ \r" + strings.Join([]string{
 		"Name                    ID                   Version    Verfügbar  Quelle",

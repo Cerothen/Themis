@@ -148,6 +148,8 @@ components:
     AppSeconds:
       additionalProperties: false
       properties:
+        label:
+          type: string
         package:
           type: string
         seconds:
@@ -1968,6 +1970,10 @@ components:
           type: string
         launchable:
           description: Has a launcher icon, so a child can open it
+          type: boolean
+        own:
+          description: The app that manages the device, which can't be suspended or uninstalled; 'offboard' ends its control
+          readOnly: true
           type: boolean
         package:
           maxLength: 255

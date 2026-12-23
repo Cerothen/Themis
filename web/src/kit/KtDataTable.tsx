@@ -15,6 +15,8 @@ export interface KtColumn<T> {
   render?: (row: T) => ReactNode;
   /** Filter control in the header: free text, or a pick list of the values present. */
   filter?: 'text' | 'select';
+  /** What a text filter looks through instead of the value, such as a name with its id. */
+  search?: (row: T) => string;
   sortable?: boolean;
   width?: number | string;
   /** Role in the card layout below md; false hides the column there. */
@@ -71,7 +73,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
         const c = colByKey.get(k);
         if (!c || !f) return true;
         const v = String(c.value(row) ?? '');
-        return c.filter === 'select' ? v === f : v.toLowerCase().includes(f.toLowerCase());
+        return c.filter === 'select' ? v === f : (c.search?.(row) ?? v).toLowerCase().includes(f.toLowerCase());
       }),
     );
     const sc = colByKey.get(String(sort.columnAccessor));

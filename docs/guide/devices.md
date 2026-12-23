@@ -88,7 +88,7 @@ Uploaded files stay on the server for other devices until you delete them there.
 
 ### What is installed
 
-**Status** says what can't be used right now: *Suspended by you*, *Blocked by the rules now*, or *Turned off* on the device itself. **Suspend** greys an app out until you press **Allow again**; **Uninstall** removes it. *Show background apps* adds parts of the system. To block an app for good or in groups use a [software group](groups.md#software-groups) in a policy.
+**Status** says what can't be used right now: *Suspended by you*, *Blocked by the rules now*, or *Turned off* on the device itself. **Suspend** greys an app out until you press **Allow again**; **Uninstall** removes it. The app marked *Manages this device* has neither, because without it the device would be out of control; to let a device go use **Stop managing**. *Show background apps* adds parts of the system. To block an app for good or in groups use a [software group](groups.md#software-groups) in a policy.
 
 ## Files
 

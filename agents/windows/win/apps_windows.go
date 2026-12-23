@@ -181,7 +181,7 @@ func (p *programs) installed(names func([]string) map[string]string) ([]core.App
 	// than the one file its Start menu entry opens.
 	for _, u := range uninstallers() {
 		dir := u.folder(p.windir)
-		if u.name == "" || u.hidden || dir == "" {
+		if u.name == "" || u.hidden || dir == "" || own(u.key) {
 			continue
 		}
 		if st, err := os.Stat(dir); err != nil || !st.IsDir() {

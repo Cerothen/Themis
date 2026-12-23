@@ -145,7 +145,8 @@
     "update_running": "Une mise à jour est déjà en cours d’installation.",
     "update_by_hand": "Ce serveur ne peut pas se mettre à jour lui-même. La raison se trouve sous Paramètres, Mises à jour.",
     "updates_off": "Les mises à jour depuis l’application web sont désactivées dans le fichier de configuration.",
-    "switch_user": "L’utilisateur à l’écran de l’appareil ne le permet pas. Passez l’appareil à l’utilisateur principal et réessayez."
+    "switch_user": "L’utilisateur à l’écran de l’appareil ne le permet pas. Passez l’appareil à l’utilisateur principal et réessayez.",
+    "own_app": "Cette application gère l’appareil et ne peut être ni suspendue ni désinstallée. Pour libérer l’appareil, utilisez « Ne plus gérer »."
   },
   "f": {
     "accessibility": "Accessibilité",
@@ -978,7 +979,8 @@
     "activeMain": "L’utilisateur principal est à l’écran.",
     "activeUser": "{{name}} est à l’écran. Tout ici concerne cet utilisateur.",
     "switchMain": "Passer à l’utilisateur principal",
-    "switchTo": "Ouvrir sur l’appareil"
+    "switchTo": "Ouvrir sur l’appareil",
+    "ownApp": "Gère cet appareil"
   },
   "kid": {
     "picture": "Importer une photo",

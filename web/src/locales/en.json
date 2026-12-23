@@ -145,7 +145,8 @@
     "update_running": "An update is already being installed.",
     "update_by_hand": "This server can’t update itself. Settings, Updates says why.",
     "updates_off": "Updates from the web app are turned off in the configuration file.",
-    "switch_user": "The user who is on the device’s screen does not allow this. Switch the device to the main user and try again."
+    "switch_user": "The user who is on the device’s screen does not allow this. Switch the device to the main user and try again.",
+    "own_app": "This app manages the device and can’t be suspended or uninstalled. To let the device go use Stop managing."
   },
   "f": {
     "accessibility": "Accessibility",
@@ -978,7 +979,8 @@
     "activeMain": "The main user is on the screen.",
     "activeUser": "{{name}} is on the screen. Everything here is about this user.",
     "switchMain": "Switch to the main user",
-    "switchTo": "Open on the device"
+    "switchTo": "Open on the device",
+    "ownApp": "Manages this device"
   },
   "kid": {
     "picture": "Upload a picture",
