@@ -1004,7 +1004,8 @@
     "wakeLimited": "Battery saving can cut off {{app}} while the device sleeps. On the device, open Settings, Apps, {{app}}, Battery and choose Unrestricted.",
     "popOut": "Open in new tab",
     "popOutBlocked": "Your browser blocked the new tab. Allow pop-ups for this page and try again.",
-    "liveEnded": "The live view has ended."
+    "liveEnded": "The live view has ended.",
+    "wakeUnconnected": "On the device, {{app}} hasn’t been connected to its server for a day, so nothing can reach it. Open it there once and set its battery use to Unrestricted, then try again."
   },
   "kid": {
     "picture": "Upload a picture",

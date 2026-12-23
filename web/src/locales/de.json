@@ -1004,7 +1004,8 @@
     "wakeLimited": "Der Akkusparmodus kann {{app}} trennen, während das Gerät schläft. Öffnen Sie auf dem Gerät Einstellungen, Apps, {{app}}, Akku und wählen Sie Uneingeschränkt.",
     "popOut": "In neuem Tab öffnen",
     "popOutBlocked": "Ihr Browser hat den neuen Tab blockiert. Erlauben Sie Pop-ups für diese Seite und versuchen Sie es erneut.",
-    "liveEnded": "Die Live-Ansicht ist beendet."
+    "liveEnded": "Die Live-Ansicht ist beendet.",
+    "wakeUnconnected": "Auf dem Gerät war {{app}} seit einem Tag nicht mit dem eigenen Server verbunden, deshalb kommt nichts an. Öffnen Sie die App dort einmal, stellen Sie den Akkuverbrauch auf „Nicht eingeschränkt“ und versuchen Sie es noch einmal."
   },
   "kid": {
     "picture": "Bild hochladen",

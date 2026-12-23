@@ -144,4 +144,11 @@ func TestAnswers(t *testing.T) {
 	if len(sent) != 1 || s.Offer(ctx, "d1").Unreliable {
 		t.Fatalf("an answered wake-up: sent %d times, unreliable %v", len(sent), s.Offer(ctx, "d1").Unreliable)
 	}
+	// What ntfy says when no push app listens: check in often from the first time on.
+	if _, err := d.Exec(`UPDATE device_wake SET last_error = ?`, errDisconnected.Error()); err != nil {
+		t.Fatal(err)
+	}
+	if !s.Offer(ctx, "d1").Unreliable {
+		t.Fatal("a push app without a connection must count as unreliable")
+	}
 }

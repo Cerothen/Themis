@@ -128,8 +128,9 @@ func (s *Service) Offer(ctx context.Context, deviceID string) *Offer {
 	}
 	o := &Offer{}
 	var missed int
-	_ = s.DB.QueryRowContext(ctx, `SELECT kind, missed FROM device_wake WHERE device_id = ?`, deviceID).Scan(&o.Registered, &missed)
-	o.Unreliable = missed >= Unreliable
+	var failure string
+	_ = s.DB.QueryRowContext(ctx, `SELECT kind, missed, last_error FROM device_wake WHERE device_id = ?`, deviceID).Scan(&o.Registered, &missed, &failure)
+	o.Unreliable = missed >= Unreliable || failure == errDisconnected.Error()
 	if s.unifiedPush {
 		o.UnifiedPushVapid = s.Push.PublicKey
 	}
@@ -231,6 +232,10 @@ func (s *Service) send(deviceID string, p *planned) {
 	}
 }
 
+// errDisconnected is ntfy's answer 507: no push app has listened on this address for a day, so
+// nothing sent to it can arrive.
+var errDisconnected = errors.New("push service answered 507: the push app on the device is not connected")
+
 // ErrNoTarget means the tablet has not registered a usable wake target.
 var ErrNoTarget = errors.New("tablet has no wake target")
 
@@ -302,7 +307,9 @@ func (s *Service) push(ctx context.Context, deviceID string) error {
 	default:
 		return ErrNoTarget
 	}
-	if err == nil && status >= 300 {
+	if err == nil && kind == UnifiedPush && status == http.StatusInsufficientStorage {
+		err = errDisconnected
+	} else if err == nil && status >= 300 {
 		err = fmt.Errorf("push service answered %d", status)
 	}
 	if status == http.StatusNotFound || status == http.StatusGone {

@@ -60,7 +60,8 @@ export function DeviceFooter({ id }: { id: string }) {
     mutationFn: () => unwrap(api.POST('/api/v1/devices/{id}/wake', { params: { path: { id } } })),
     onSuccess: (r) => {
       if (r.result === 'sent') return void answers();
-      notifications.show({ message: r.result === 'failed' ? `${t('dev.wakeResult.failed')} ${r.error ?? ''}` : t(`dev.wakeResult.${r.result}`), color: r.result === 'failed' ? 'red' : r.result === 'no_target' ? 'yellow' : 'green' });
+      if (r.result === 'failed') void qc.invalidateQueries({ queryKey: deviceStatus(id).queryKey });
+      notifications.show({ message: r.result === 'failed' ? `${t('dev.wakeResult.failed')} ${unconnected(r.error) ? t('dev.wakeUnconnected', { app: t('dev.pushApp') }) : r.error ?? ''}` : t(`dev.wakeResult.${r.result}`), autoClose: r.result === 'failed' ? 20_000 : undefined, color: r.result === 'failed' ? 'red' : r.result === 'no_target' ? 'yellow' : 'green' });
     },
     onError: failed,
   });
@@ -121,15 +122,18 @@ const deviceStatus = (id: string) => queryOptions({
 export const useDeviceStatus = (id?: string | null) => useQuery({ ...deviceStatus(id ?? ''), enabled: !!id, refetchInterval: 30_000 });
 
 /** Says that wake-ups fail, and what is known about why. */
+/** ntfy answers 507 when no push app has listened for a device in a day. */
+const unconnected = (error?: string) => !!error?.includes('507');
+
 function WakeTrouble({ w }: { w?: Schemas['DevicesWakeups'] }) {
   const { t } = useTranslation();
   const fmt = useFormat();
-  if (!w || (!w.missed && !w.limited)) return null;
+  if (!w || (!w.missed && !w.limited && !unconnected(w.error))) return null;
   const app = w.app || t('dev.pushApp');
   return (
-    <Alert color={w.missed ? 'orange' : 'yellow'} title={w.missed ? t('dev.wakeMissed', { count: w.missed }) : undefined}>
+    <Alert color={w.missed || unconnected(w.error) ? 'orange' : 'yellow'} title={w.missed ? t('dev.wakeMissed', { count: w.missed }) : undefined}>
       {w.missed > 0 && <Text size="sm">{t('dev.wakeMissedText', { when: fmt.relative(w.sentAt) })}</Text>}
-      {w.error && <Text size="sm">{t('dev.wakeError', { error: w.error })}</Text>}
+      {w.error && <Text size="sm">{unconnected(w.error) ? t('dev.wakeUnconnected', { app }) : t('dev.wakeError', { error: w.error })}</Text>}
       {w.limited && <Text size="sm">{t('dev.wakeLimited', { app })}</Text>}
     </Alert>
   );

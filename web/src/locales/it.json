@@ -1004,7 +1004,8 @@
     "wakeLimited": "Il risparmio batteria può scollegare {{app}} mentre il dispositivo dorme. Sul dispositivo apri Impostazioni, App, {{app}}, Batteria e scegli Senza limitazioni.",
     "popOut": "Apri in una nuova scheda",
     "popOutBlocked": "Il browser ha bloccato la nuova scheda. Consenti i pop-up per questa pagina e riprova.",
-    "liveEnded": "La vista dal vivo è terminata."
+    "liveEnded": "La vista dal vivo è terminata.",
+    "wakeUnconnected": "Sul dispositivo, {{app}} non è connessa al suo server da un giorno, quindi nulla può raggiungerla. Aprila una volta lì, imposta la batteria su “Senza limitazioni” e riprova."
   },
   "kid": {
     "picture": "Carica una foto",

@@ -1004,7 +1004,8 @@
     "wakeLimited": "L’économie de batterie peut couper {{app}} pendant la veille. Sur l’appareil, ouvrez Paramètres, Applications, {{app}}, Batterie et choisissez Sans restriction.",
     "popOut": "Ouvrir dans un nouvel onglet",
     "popOutBlocked": "Votre navigateur a bloqué le nouvel onglet. Autorisez les fenêtres pour cette page et réessayez.",
-    "liveEnded": "La vue en direct est terminée."
+    "liveEnded": "La vue en direct est terminée.",
+    "wakeUnconnected": "Sur l’appareil, {{app}} n’est plus connectée à son serveur depuis un jour, rien ne peut donc l’atteindre. Ouvrez-la une fois sur l’appareil, réglez sa batterie sur « Sans restriction », puis réessayez."
   },
   "kid": {
     "picture": "Importer une photo",
