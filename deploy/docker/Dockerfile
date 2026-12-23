@@ -7,7 +7,7 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
 COPY server/openapi/ /src/server/openapi/
-COPY docs/spec/game-packages.md /src/docs/spec/
+COPY docs/ /src/docs/
 RUN mkdir -p /src/server/internal/webui/dist && npm run build
 
 FROM --platform=$BUILDPLATFORM node:22-alpine AS games

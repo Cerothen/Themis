@@ -1,10 +1,13 @@
-import { Alert, Anchor, Badge, Button, Card, Code, FileInput, Group, PasswordInput, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, Code, FileInput, Group, PasswordInput, Select, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, unwrap } from '../api/client';
+import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
+import { info } from '../help/help';
+import { KtTextInput } from '../kit/KtInput';
+import { needed, rules } from '../lib/validate';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
@@ -13,6 +16,10 @@ import { useFormat } from '../lib/format';
 /** These carry their version inside. */
 const VERSIONED = ['android', 'windows'];
 const OSES = ['android', 'windows', 'macos', 'ios'] as const;
+
+type Package = Schemas['AgentsPackage'];
+/** Which of two packages of a system is newer: by version, and by upload when that is the same. */
+const newer = (a: Package, b: Package) => (a.version.localeCompare(b.version, undefined, { numeric: true }) || a.createdAt.localeCompare(b.createdAt)) > 0;
 
 /** The key every app is signed with: the server's own, or one a parent provides. */
 function SigningCard() {
@@ -55,7 +62,7 @@ function SigningCard() {
       {k.others > 0 && <Alert color="orange">{t('ops.otherKey', { count: k.others })}</Alert>}
       <Group align="flex-end">
         <FileInput label={t('ops.ownKey')} description={t('ops.ownKeyHint')} value={file} onChange={setFile} style={{ flex: 1, minWidth: 220 }} />
-        <PasswordInput label={t('ops.keyPassword')} autoComplete="off" value={password} onChange={(e) => setPassword(e.currentTarget.value)} style={{ minWidth: 180 }} />
+        <PasswordInput {...info('keyPassword', t('ops.keyPassword'))} autoComplete="off" value={password} onChange={(e) => setPassword(e.currentTarget.value)} style={{ minWidth: 180 }} />
         <Button disabled={!file} loading={change.isPending} onClick={() => void ask(true)}>{t('ops.ownKey')}</Button>
       </Group>
       <Group>
@@ -87,31 +94,44 @@ export function Agents() {
       // openapi-fetch sends a FormData body as multipart.
       return unwrap(api.POST('/api/v1/agents', { body: form as never, bodySerializer: (b) => b as unknown as FormData }));
     },
-    onSuccess: () => { setFile(null); setVersion(''); reload(); notifications.show({ message: t('common.saved'), color: 'green' }); },
+    onSuccess: async (added) => {
+      const before = (q.data ?? []).find((r) => r.os === added.os && r.isDefault);
+      setFile(null);
+      setVersion('');
+      reload();
+      notifications.show({ message: t('common.saved'), color: 'green' });
+      // The first package of a system is its default already.
+      if (added.isDefault || !before || !newer(added, before)) return;
+      if (await confirm({ title: t('ops.newDefaultTitle', { version: added.version }), body: t('ops.newDefaultBody', { version: added.version, old: before.version, system: t(`os.${added.os as (typeof OSES)[number]}`) }), confirmLabel: t('ops.makeDefault'), cancelLabel: t('ops.keepDefault', { version: before.version }) })) setDefault.mutate(added.id);
+    },
     onError: failed,
   });
   const setDefault = useMutation({ mutationFn: (id: string) => unwrap(api.PUT('/api/v1/agents/{id}/default', { params: { path: { id } } })), onSuccess: reload, onError: failed });
   const remove = useMutation({ mutationFn: (id: string) => unwrap(api.DELETE('/api/v1/agents/{id}', { params: { path: { id } } })), onSuccess: reload, onError: failed });
+  const all = q.data ?? [];
+  const newest = new Set(OSES.flatMap((o) => all.filter((r) => r.os === o).reduce<Package[]>((top, r) => (!top[0] || newer(r, top[0]) ? [r] : top), []).map((r) => r.id)));
   return (
     <Stack>
       <KtFieldset legend={t('ops.upload')}>
         <Group align="flex-end">
           <Select label={t('ops.system')} allowDeselect={false} data={OSES.map((o) => ({ value: o, label: t(`os.${o}`) }))} value={os} onChange={(v) => v && setOs(v)} />
-          {!VERSIONED.includes(os) && <TextInput label={t('ops.version')} value={version} onChange={(e) => setVersion(e.currentTarget.value)} />}
-          <FileInput label={t('ops.file')} value={file} onChange={setFile} style={{ flex: 1, minWidth: 200 }} />
-          <Button disabled={!file || (!VERSIONED.includes(os) && !version.trim())} loading={upload.isPending} onClick={() => upload.mutate()}>{t('ops.upload')}</Button>
+          {!VERSIONED.includes(os) && <KtTextInput rule={rules.version} {...info('agentVersion', t('ops.version'))} value={version} onChange={(e) => setVersion(e.currentTarget.value)} />}
+          <FileInput {...info('agentFile', t('ops.file'))} value={file} onChange={setFile} style={{ flex: 1, minWidth: 200 }} />
+          <Button disabled={!file || (!VERSIONED.includes(os) && !!needed(rules.version)(version))} loading={upload.isPending} onClick={() => upload.mutate()}>{t('ops.upload')}</Button>
         </Group>
         <Text size="xs" c="dimmed">{t('ops.downloadAt')} <Anchor href="/app" size="xs">{`${location.origin}/app`}</Anchor></Text>
       </KtFieldset>
       <Card withBorder>
         <KtDataTable
-          rows={q.data ?? []}
+          rows={all}
+          startSort={{ key: 'createdAt', direction: 'desc' }}
+          rowLook={(r) => ({ bold: r.isDefault, color: newest.has(r.id) ? 'teal' : undefined })}
           id={(r) => r.id}
           loading={q.isLoading}
           columns={[
             { key: 'name', title: t('f.name'), card: 'title', value: (r) => r.name },
             { key: 'os', title: t('ops.system'), card: 'kv', filter: 'select', value: (r) => t(`os.${r.os as (typeof OSES)[number]}`) },
-            { key: 'version', title: t('ops.version'), card: 'kv', value: (r) => r.version },
+            { key: 'version', title: t('ops.version'), card: 'kv', value: (r) => r.version, render: (r) => <Group component="span" gap={6} wrap="nowrap">{r.version}{newest.has(r.id) && <Badge component="span" size="xs" color="teal">{t('ops.latest')}</Badge>}</Group> },
             { key: 'createdAt', title: t('f.when'), card: 'kv', value: (r) => r.createdAt, render: (r) => fmt.dateTime(r.createdAt) },
             { key: 'isDefault', title: t('ops.served'), card: 'badge', value: (r) => (r.isDefault ? t('ops.default') : '') },
           ]}

@@ -2,6 +2,7 @@ import { ActionIcon, Button, Checkbox, Group, NumberInput, Paper, Select, Stack,
 import { IconArrowDown, IconArrowUp, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { info } from '../../help/help';
 import { KtOrderedLinks, type LinkItem } from '../../kit/KtOrderedLinks';
 import { useEditor } from '../../kit/KtEditorStack';
 import { useCan } from '../../api/hooks';
@@ -11,21 +12,31 @@ import type { Option } from '../rest';
 
 export type Row = Record<string, unknown>;
 
-/** Text, number and switch bindings for a draft field. */
+/** The label of a field, with an (i) when the catalogues have a text for it. */
+function useLabel() {
+  const { i18n } = useTranslation();
+  return (id: string, label: string) => (i18n.exists(`info.${id}`) ? info(id, label) : { label });
+}
+
+/**
+ * Text, number and switch bindings for a draft field. A text info.<field> explains it by itself;
+ * `info` names another one.
+ */
 export function useBind({ d, set, ro }: FormProps, prefix = '') {
   const problem = useProblem();
   const error = (k: string) => problem(prefix + k);
+  const named = useLabel();
   return {
     text: (k: string, label: string, extra?: { placeholder?: string }) => (
-      <TextInput label={label} value={String(d[k] ?? '')} onChange={(e) => set(k, e.currentTarget.value)} disabled={ro} error={error(k)} {...extra} />
+      <TextInput {...named(k, label)} value={String(d[k] ?? '')} onChange={(e) => set(k, e.currentTarget.value)} disabled={ro} error={error(k)} {...extra} />
     ),
     num: (k: string, label: string, { optional, ...o }: { min?: number; max?: number; step?: number; suffix?: string; optional?: boolean } = {}) => (
-      <NumberInput label={label} value={optional && d[k] == null ? '' : Number(d[k] ?? 0)} onChange={(v) => set(k, typeof v === 'number' ? v : optional ? undefined : 0)} disabled={ro} error={error(k)} allowDecimal={false} {...o} />
+      <NumberInput {...named(k, label)} value={optional && d[k] == null ? '' : Number(d[k] ?? 0)} onChange={(v) => set(k, typeof v === 'number' ? v : optional ? undefined : 0)} disabled={ro} error={error(k)} allowDecimal={false} {...o} />
     ),
-    bool: (k: string, label: string, description?: string) => <Switch label={label} description={description} checked={!!d[k]} onChange={(e) => set(k, e.currentTarget.checked)} disabled={ro} error={error(k)} />,
-    check: (k: string, label: string, description?: string) => <Checkbox label={label} description={description} checked={!!d[k]} onChange={(e) => set(k, e.currentTarget.checked)} disabled={ro} error={error(k)} />,
-    pick: (k: string, label: string, data: SelectProps['data'], o: { clearable?: boolean } = {}) => (
-      <Select label={label} data={data} value={(d[k] as string | null | undefined) ?? (o.clearable ? null : '')} onChange={(v) => set(k, v ?? (o.clearable ? undefined : ''))} disabled={ro} error={error(k)} allowDeselect={!!o.clearable} clearable={o.clearable} searchable />
+    bool: (k: string, label: string, description?: string) => <Switch {...named(k, label)} description={description} checked={!!d[k]} onChange={(e) => set(k, e.currentTarget.checked)} disabled={ro} error={error(k)} />,
+    check: (k: string, label: string, description?: string) => <Checkbox {...named(k, label)} description={description} checked={!!d[k]} onChange={(e) => set(k, e.currentTarget.checked)} disabled={ro} error={error(k)} />,
+    pick: (k: string, label: string, data: SelectProps['data'], o: { clearable?: boolean; info?: string } = {}) => (
+      <Select {...named(o.info ?? k, label)} data={data} value={(d[k] as string | null | undefined) ?? (o.clearable ? null : '')} onChange={(v) => set(k, v ?? (o.clearable ? undefined : ''))} disabled={ro} error={error(k)} allowDeselect={!!o.clearable} clearable={o.clearable} searchable />
     ),
   };
 }
@@ -113,14 +124,14 @@ export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, a
 }
 
 /** A pick list of one kind of item, with buttons to open the chosen one and to make a new one. */
-export function PickLink({ label, value, onChange, options, kind, ro, ...rest }: { label?: string; value?: string; onChange: (id: string | undefined) => void; options: Option[]; kind: string; ro: boolean } & Pick<SelectProps, 'description' | 'error' | 'placeholder' | 'clearable' | 'aria-label'>) {
+export function PickLink({ label, explain, value, onChange, options, kind, ro, ...rest }: { label?: string; /** Its text under info in the catalogues. */ explain?: string; value?: string; onChange: (id: string | undefined) => void; options: Option[]; kind: string; ro: boolean } & Pick<SelectProps, 'description' | 'error' | 'placeholder' | 'clearable' | 'aria-label'>) {
   const { t } = useTranslation();
   const ed = useEditor();
   const can = useCan();
   const def = entityDefs.get(kind);
   return (
     <Group gap="xs" align="flex-end" wrap="nowrap">
-      <Select label={label} searchable data={options.map((o) => ({ value: o.value, label: o.hint ? `${o.label} (${o.hint})` : o.label }))} value={value ?? null} onChange={(v) => onChange(v ?? undefined)} disabled={ro} style={{ flex: 1 }} {...rest} inputWrapperOrder={['label', 'description', 'input', 'error']} />
+      <Select {...(explain && label ? info(explain, label) : { label })} searchable data={options.map((o) => ({ value: o.value, label: o.hint ? `${o.label} (${o.hint})` : o.label }))} value={value ?? null} onChange={(v) => onChange(v ?? undefined)} disabled={ro} style={{ flex: 1 }} {...rest} inputWrapperOrder={['label', 'description', 'input', 'error']} />
       {value && <ActionIcon variant="default" size="lg" aria-label={t('links.open')} title={t('links.open')} onClick={() => ed.open(kind, value)}><IconPencil size={16} /></ActionIcon>}
       {!ro && def && can(def.editPerm) && <Button variant="light" leftSection={<IconPlus size={14} />} onClick={() => ed.open(kind, null, (id) => onChange(id))}>{t('links.new')}</Button>}
     </Group>

@@ -8,6 +8,9 @@ import { useMe, useRegistry } from '../api/hooks';
 import { useList, useOptions, type Ent } from '../entities/rest';
 import { valueText } from '../kit/KtSettingField';
 import { useRegistryText } from '../lib/registryText';
+import { info } from '../help/help';
+import { KtTextInput } from '../kit/KtInput';
+import { rules } from '../lib/validate';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useFormat } from '../lib/format';
@@ -179,14 +182,14 @@ export function PolicyReport() {
       <Group align="flex-end">
         <Select label={t('rep.device')} data={devices} value={f.deviceId || null} onChange={(v) => set('deviceId')(v ?? '')} />
         <Select label={t('rep.child')} data={kids} value={f.childId || null} onChange={(v) => set('childId')(v ?? '')} clearable />
-        <TextInput type="datetime-local" label={t('rep.at')} value={f.at} onChange={(e) => set('at')(e.currentTarget.value)} />
+        <TextInput type="datetime-local" {...info('testAt', t('rep.at'))} value={f.at} onChange={(e) => set('at')(e.currentTarget.value)} />
       </Group>
       <Group align="flex-end">
-        <TextInput label={t('rep.app')} value={f.app} onChange={(e) => set('app')(e.currentTarget.value)} />
-        <TextInput label={t('rep.domain')} value={f.domain} onChange={(e) => set('domain')(e.currentTarget.value)} />
-        <TextInput label={t('rep.number')} value={f.number} onChange={(e) => set('number')(e.currentTarget.value)} />
-        <TextInput label={t('rep.network')} value={f.ssid} onChange={(e) => set('ssid')(e.currentTarget.value)} />
-        <Button disabled={!f.deviceId} loading={run.isPending} onClick={() => run.mutate()}>{t('rep.check')}</Button>
+        <TextInput {...info('testApp', t('rep.app'))} value={f.app} onChange={(e) => set('app')(e.currentTarget.value)} />
+        <KtTextInput rule={rules.domain} {...info('domain', t('rep.domain'))} value={f.domain} onChange={(e) => set('domain')(e.currentTarget.value)} />
+        <KtTextInput rule={rules.phone} {...info('phone', t('rep.number'))} value={f.number} onChange={(e) => set('number')(e.currentTarget.value)} />
+        <KtTextInput rule={rules.ssid} {...info('ssid', t('rep.network'))} value={f.ssid} onChange={(e) => set('ssid')(e.currentTarget.value)} />
+        <Button disabled={!f.deviceId || !!rules.domain(f.domain) || !!rules.phone(f.number) || !!rules.ssid(f.ssid)} loading={run.isPending} onClick={() => run.mutate()}>{t('rep.check')}</Button>
       </Group>
       {run.isError && <Text c="red">{errorText(run.error)}</Text>}
       {r && (

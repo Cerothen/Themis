@@ -15,9 +15,26 @@ A React single-page app (Vite, TypeScript, Mantine), embedded in the server bina
 | Policy groups | Software, Hardware, Wi-Fi, Domains, Phone numbers, Schedules, Holidays, Places |
 | Learning | Games (every one can be tried and downloaded), Custom games (uploads, which also replace built-in games), Game groups, Earning |
 | Reports | Usage, Activity, Learning, Policy, Location. The last 7 days unless changed |
-| Settings | Server, Users and groups, Sign-in (administrators: OIDC and forward auth, read-only when the configuration file sets them), Notifications, Agents, Activity log |
+| Settings | Server, Users and groups, Sign-in (administrators: OIDC and forward auth, read-only when the configuration file sets them), Notifications, Agents (newest first; the latest of each system coloured, the default in bold; uploading a newer one asks whether it becomes the default), Activity log |
+| Help | The documents of `docs/guide`, with contents and search. Also readable signed out |
 
-Personal settings (language, theme, time zone, sessions, tokens, password, notifications) are under the account menu. The app wears a theme while it is pointed at in the list. Ctrl+K searches pages and items.
+Personal settings (language, theme, time zone, sessions, tokens, password, notifications) are under the account menu. The app wears a theme while it is pointed at in the list. Ctrl+K searches pages, items and the help.
+
+## Help
+
+The user guide in `docs/guide` (and the spec it links to) is built into the app as it is, so the help always fits the version. Documents and pictures are fetched when somebody reads them and aren't in the PWA's cache. They are in English only, and the page says so in other languages.
+
+- **Where help is linked:** `web/src/help/topics.ts` names a document and heading for every page, tab, editor, editor tab and window. The **?** opens it in a drawer beside the work, so nothing typed is lost; with Ctrl or in a new tab it is the page `/help/…`.
+- **(i):** a field gets one when `info.<field>` exists in the catalogues (four languages); policy settings take theirs from `shared/policy/settings.yaml`. It ends with a link to the page's help.
+- **Reference pages** (settings, permissions, what works where, notification services, built-in games) are made from `shared/` by `npm run docs` in `web/`.
+- **Pictures** are taken from the real app with made-up data by `npm run screenshots`.
+- **Tests** fail when a page, tab or editor has no help, a link, heading or picture is missing, a document isn't in the contents, a reference page is out of date, or an (i) text is unused.
+
+A change to a feature changes its document in the same commit.
+
+## Checking input
+
+Whatever is typed freely is checked by a rule of `web/src/lib/validate.ts`, built on validator.js: addresses, domains, emails, numbers, package names, keys, headers, tunnels and so on. The error stands at the field once it is left, with what to type instead; empty required fields are only marked when saving. The server checks again and has the last word.
 
 ## Entities and editors
 

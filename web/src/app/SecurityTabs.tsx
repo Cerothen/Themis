@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
 import { errorText } from '../api/errors';
+import { info } from '../help/help';
 import { useCan, usePermissions } from '../api/hooks';
 import { MIN_PASSWORD } from '../lib/password';
 import { permissionOptions, useRegistryText } from '../lib/registryText';
@@ -89,8 +90,8 @@ export function TokensTab() {
       <Text size="sm" c="dimmed">{t('sec.tokensHint')}</Text>
       <MultiSelect label={t('sec.tokenPermissions')} description={t('sec.tokenPermissionsHint')} data={permissionOptions(mine, word)} value={perms} onChange={setPerms} searchable clearable />
       <Group align="flex-end">
-        <TextInput label={t('sec.tokenName')} value={name} onChange={(e) => setName(e.currentTarget.value)} style={{ flex: 1 }} />
-        <Select label={t('sec.tokenExpires')} value={days} onChange={(v) => setDays(v ?? '')} allowDeselect={false} w={140} data={[...[30, 90, 365].map((n) => ({ value: String(n), label: t('sec.days', { n }) })), { value: '', label: t('sec.never') }]} />
+        <TextInput label={t('sec.tokenName')} maxLength={120} value={name} onChange={(e) => setName(e.currentTarget.value)} style={{ flex: 1 }} />
+        <Select {...info('tokenExpires', t('sec.tokenExpires'))} value={days} onChange={(v) => setDays(v ?? '')} allowDeselect={false} w={140} data={[...[30, 90, 365].map((n) => ({ value: String(n), label: t('sec.days', { n }) })), { value: '', label: t('sec.never') }]} />
         <Button disabled={!name.trim()} loading={create.isPending} onClick={() => create.mutate()}>{t('sec.createToken')}</Button>
       </Group>
       {secret && (

@@ -26,6 +26,13 @@ export function partAt(d: Record<string, unknown>, path: string): unknown {
   return m[3] === undefined ? v : (v as unknown[] | null)?.[Number(m[3])];
 }
 
+/** Whether there is a text at exactly this path. */
+export function typedAt(d: Record<string, unknown>, path: string): boolean {
+  let v: unknown = d;
+  for (const k of path.split(/[.[\]]+/).filter(Boolean)) v = (v as Record<string, unknown> | null | undefined)?.[k];
+  return typeof v === 'string' && v !== '';
+}
+
 const snap = (d: Record<string, unknown>, path: string) => JSON.stringify(partAt(d, path)) ?? '';
 export const mark = (d: Record<string, unknown>, list: Problem[]): Marked[] => list.map((p) => ({ ...p, was: snap(d, p.path) }));
 export const stillWrong = (d: Record<string, unknown>, list: Marked[]) => list.filter((p) => snap(d, p.path) === p.was);

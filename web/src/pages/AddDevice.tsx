@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
 import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
+import { HelpTitle } from '../help/help';
+import { WINDOW_HELP } from '../help/topics';
 import { KtCommandBlock } from '../kit/KtCommandBlock';
 import { useRegistryText } from '../lib/registryText';
 import { ManualCommands } from './ManualCommands';
@@ -126,7 +128,7 @@ export function AddDevice({ os }: { os: System }) {
   return (
     <>
       <Button leftSection={<IconPlus size={16} />} onClick={() => setOpened(true)}>{t('add.title')}</Button>
-      <Modal opened={opened} onClose={() => setOpened(false)} title={t('add.title')} size="lg">
+      <Modal opened={opened} onClose={() => setOpened(false)} title={<HelpTitle to={WINDOW_HELP.addDevice}>{t('add.title')}</HelpTitle>} size="lg">
         <Tabs defaultValue={os}>
           <Tabs.List mb="md">
             <Tabs.Tab value="android">{t('os.android')}</Tabs.Tab>

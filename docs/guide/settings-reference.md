@@ -1,0 +1,431 @@
+<!-- Made from shared/policy/settings.yaml by web/scripts/reference.mjs. Change it there, then run "npm run docs" in web/. -->
+
+# Every policy setting
+
+What each setting of a policy does, tab by tab as in the policy editor. A setting is **Unset** until you press **Set**; an unset one is decided by the next policy in the list and, in the end, by the default policy of the device's system. The defaults below are what a new server starts with. How the order works is in [How rules work](how-rules-work.md).
+
+The badge beside a setting in the editor shows what it needs on a device. **Needs** names the same feature; [What works where](what-works-where.md) says which devices have it.
+
+## Time and schedules
+
+Schedules are linked on this tab. See [Schedules and holidays](schedules.md).
+
+### Outside every schedule window
+
+What happens when no schedule window covers the current time.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Outside schedules | No access, No limit | No access | Android, iPhone and iPad, Windows, macOS | [Time limits per app group and whole device](what-works-where.md) |
+
+### Whole-device daily limit
+
+Total minutes a day across all windows, counted per child on all their devices. 0 means no extra daily limit.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Daily limit | 0 to 1440 minutes | 0 minutes | Android, iPhone and iPad, Windows, macOS | [Time limits per app group and whole device](what-works-where.md) |
+
+### Lock status bar and Quick Settings in No access
+
+Keeps the child from reading notifications or changing quick settings while there is no access.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| No access | On or off | Off | Android | [Disable status bar and Quick Settings during No access](what-works-where.md) |
+
+### Child can ask for more time
+
+Shows a button with which the child asks for more minutes and gives a reason. A parent decides.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Asking for time | On or off | On | Android, iPhone and iPad, Windows, macOS | Nothing special |
+
+### Longest request a child can make
+
+Upper end of the ask-for-time slider on the device.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Asking for time | 1 to 60 minutes | 60 minutes | Android, iPhone and iPad, Windows, macOS | [Time limits per app group and whole device](what-works-where.md) |
+
+### Request slider step
+
+With 5 the child can ask for 5, 10, 15 minutes and so on.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Asking for time | 1 to 30 minutes | 1 minutes | Android, iPhone and iPad, Windows, macOS | [Time limits per app group and whole device](what-works-where.md) |
+
+### Show chores on the device
+
+The child sees their chores and ticks them on the device. The time comes once a parent approves.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Chores | On or off | On | Android, iPhone and iPad, Windows, macOS | [Chores for bonus minutes](what-works-where.md) |
+
+## Software
+
+Software groups are linked on this tab, each with Allow, Deny or Limit. See [Software groups](groups.md#software-groups).
+
+### Apps not in any linked software group
+
+Follow the schedule (counted against time), or block them always.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Apps in no group | Follow the schedule, Always blocked | Follow the schedule | Android, iPhone and iPad, Windows, macOS | [Block an app or app group](what-works-where.md) |
+
+### Report time per app
+
+Needed for Reports, Usage and for limits on single apps to show how much is used.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Reporting | On or off | On | Android, iPhone and iPad, Windows, macOS | [Time in each app](what-works-where.md) |
+
+### Children can ask to install an app
+
+The child shares a Play Store link, or asks on the page that says a program is blocked; a parent approves it into a software group.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Install requests | On or off | Off | Android, Windows | [App install requests](what-works-where.md) |
+
+## Web
+
+Domain groups are linked on this tab, each with Allow or Deny. See [Domain groups](groups.md#domain-groups).
+
+### Network filtering
+
+DNS filter blocks domains from linked domain groups. WireGuard sends traffic through the tunnel set on each device.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Filtering | Off, DNS filter, WireGuard tunnel | Off | Android, Windows | [DNS filter (domain log and blocking)](what-works-where.md) |
+
+### Block traffic outside the filter (lockdown)
+
+Without this a child who turns the filter off is online unfiltered. With it nothing gets through while the filter is down, so a mistake in its setup cuts the device off.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Filtering | On or off | Off | Android, Windows | [DNS filter (domain log and blocking)](what-works-where.md) |
+
+### Domains not in any linked domain group
+
+Allowed: only the domains you block are closed. Blocked: only the domains you allow open, which suits young children but takes work to keep up.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Domains in no group | Allowed, Blocked | Allowed | Android, Windows | [DNS filter (domain log and blocking)](what-works-where.md) |
+
+### Record web history from browser address bars
+
+Lists the pages opened in Chrome, Firefox, Edge, Samsung Internet and Brave under Reports, Activity. The child sees that this is collected.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Reporting | On or off | On | Android, Windows | [Websites visited (supported browsers)](what-works-where.md) |
+
+### Force SafeSearch
+
+Answers Google, Bing and DuckDuckGo with their safe endpoints. Needs network filtering set to DNS filter.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| SafeSearch and YouTube | On or off | Off | Android, Windows | [SafeSearch and YouTube Restricted Mode](what-works-where.md) |
+
+### YouTube Restricted Mode
+
+Needs network filtering set to DNS filter.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| SafeSearch and YouTube | Off, Moderate, Strict | Off | Android, Windows | [SafeSearch and YouTube Restricted Mode](what-works-where.md) |
+
+## Calling
+
+Phone groups are linked on this tab, each with Allow or Deny. See [Phone groups](groups.md#phone-groups). Emergency numbers are never blocked, whatever is set here.
+
+### Restrict incoming calls
+
+Choose under Rules whose calls are blocked. Emergency numbers are never blocked.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Restrictions | On or off | Off | Android | [Reject incoming calls by number (all, unknown callers, number list)](what-works-where.md) |
+
+### Restrict outgoing calls
+
+Choose under Rules whose calls are blocked. Emergency numbers are never blocked.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Restrictions | On or off | Off | Android | [Stop outgoing calls by number](what-works-where.md) |
+
+### Block all calls
+
+For numbers that no linked phone group mentions. Works only for the directions that are restricted above.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Rules | None, Incoming, Outgoing, Both | None | Android | [Reject incoming calls by number (all, unknown callers, number list)](what-works-where.md) |
+
+### Block unknown numbers (not in contacts, or hidden)
+
+Stops callers who hide their number or aren’t in the device’s contacts. A number in a linked phone group is decided there first.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Rules | None, Incoming, Outgoing, Both | None | Android | [Reject incoming calls by number (all, unknown callers, number list)](what-works-where.md) |
+
+### Upload the call log
+
+Lists number, direction and length of calls under Reports, Activity. What was said is never recorded.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Reporting | On or off | On | Android | [Call log report and the phone's own number](what-works-where.md) |
+
+## Games and learning
+
+### Free-time games (arcade) available
+
+Linked games can be played outside earning; playing uses available time.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Free-time games | On or off | Off | Android, Windows | Nothing special |
+
+### Read questions aloud
+
+Uses the voice of the device and lights up each word as it is said.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Learning | By grade (JK to 2), Always, Never | By grade (JK to 2) | Android, Windows | Nothing special |
+
+## Device
+
+### Check-in interval with the screen off
+
+The first wait after the screen goes off, for a device that the server can wake with a push. The next waits are 2, 4 and then 8 times as long. Every other check-in brings a fresh location.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Connection | 5 to 120 minutes | 20 minutes | Android, iPhone and iPad, Windows, macOS | Nothing special |
+
+### Check-in interval without a push
+
+Used all the time the screen is off when the device has no push app and no Firebase. The device looks again whenever an app is installed or removed.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Connection | 5 to 240 minutes | 30 minutes | Android | Nothing special |
+
+### Check-in interval with the screen on
+
+How often the device sends activity and looks for changes in use, besides its live connection.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Connection | 1 to 60 minutes | 5 minutes | Android, iPhone and iPad, Windows, macOS | Nothing special |
+
+### Report location
+
+Shows the last known position in the device window. Needed for places and for the location history.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Location | On or off | On | Android | [Last known location](what-works-where.md) |
+
+### Location check interval
+
+Shorter notices arrivals sooner and uses more battery.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Location | 1 to 120 minutes | 15 minutes | Android | [Last known location](what-works-where.md) |
+
+### Keep a location history
+
+Stores each fix for the retention period so a path can be drawn on a map.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Location | On or off | Off | Android | [Location history](what-works-where.md) |
+
+### Install agent updates automatically
+
+Installs the default version from Settings, Agents at the next check-in. Silent with full control; otherwise somebody taps Update.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Agent | On or off | On | Android, Windows, macOS | [Update the Themis app from the server](what-works-where.md) |
+
+### With no child signed in
+
+Applies on shared devices while nobody is signed in.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Sign-in | Only sign-in, Home and emergency calls, Device policies only | Only sign-in, Home and emergency calls | Android, Windows | Nothing special |
+
+### Children can change their own sign-in
+
+PIN, password, symbol or pattern, after entering the current one.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Sign-in | On or off | On | Android, iPhone and iPad, Windows, macOS | Nothing special |
+
+### Show why something is blocked
+
+Tells the child which rule closed an app, for example the schedule or a daily limit.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Block reason | On or off | On | Android, Windows | Nothing special |
+
+## Hardware
+
+Hardware groups are linked on this tab. See [Hardware groups](groups.md#hardware-groups).
+
+### Hardware feature in no group
+
+What happens to a hardware feature that no linked hardware group names.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Features in no group | Allow, Block | Allow | Android | Nothing special |
+
+## Wi-Fi
+
+Wi-Fi groups are linked on this tab. See [Wi-Fi groups](groups.md#wi-fi-groups).
+
+### Wi-Fi network in no group
+
+What happens to a network that no linked Wi-Fi group names. Block means only the listed networks can be used.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Networks in no group | Allow, Block | Allow | Android, iPhone and iPad, Windows, macOS | [Allow or block Wi-Fi networks by name](what-works-where.md) |
+
+## Places
+
+Places are linked on this tab: tell me on arrival, on leaving, or both. There is nothing else to set. See [Places](places.md).
+
+## Android
+
+### Back out of Settings screens that could remove the agent
+
+Leaves the screen when the child opens the page for removing the app or its permissions. A pause, or the PIN for 10 minutes, lifts it.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Tamper protection | On or off | On | Android | [Keep the child out of settings that switch Themis off](what-works-where.md) |
+
+### Block safe mode
+
+Safe mode starts Android without added apps, this one included.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Tamper protection | On or off | On | Android | [Block safe mode](what-works-where.md) |
+
+### Block factory reset from Settings
+
+A reset from the recovery menu with the device’s buttons can’t be blocked on any Android device.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Tamper protection | On or off | On | Android | [Block factory reset from Settings](what-works-where.md) |
+
+### Block adding users
+
+A new user would start without rules. Add users from the device window instead.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Accounts and users | On or off | On | Android | [Block adding users](what-works-where.md) |
+
+### Block adding or removing accounts
+
+Turn this on after you have added the accounts the device needs, such as Google.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Accounts and users | On or off | Off | Android | [Block adding or removing accounts](what-works-where.md) |
+
+### Force automatic date, time and time zone
+
+Schedules follow the device’s clock, so the child shouldn’t be able to change it.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Clock | On or off | On | Android | [Force automatic time and time zone](what-works-where.md) |
+
+### Block installing from unknown sources
+
+Apps can then only come from a store. Updates of this app still work with full control.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Installs | On or off | Off | Android | [Block installing from unknown sources](what-works-where.md) |
+
+### Block USB debugging
+
+Applied after setup and lifted automatically before offboarding.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Installs | On or off | Off | Android | [Block USB debugging](what-works-where.md) |
+
+## iOS
+
+### Block deleting apps
+
+The child can’t delete any app from the device, this one included.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Tamper protection | On or off | On | iPhone and iPad | [Prevent removing Themis](what-works-where.md) |
+
+## Windows
+
+### Block Task Manager for the child account
+
+Task Manager can end programs. A standard account can’t end this app with it, but other programs you rely on.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Tamper protection | On or off | On | Windows | [Keep the child out of settings that switch Themis off](what-works-where.md) |
+
+### Block command windows and the Registry Editor
+
+Command Prompt, PowerShell, Windows Terminal, script hosts and the Registry Editor. Turn it off for a child who learns programming.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Tamper protection | On or off | On | Windows | [Keep the child out of settings that switch Themis off](what-works-where.md) |
+
+### Block private windows in browsers
+
+Chrome, Edge, Firefox, Brave and Vivaldi. Private windows would leave no web history.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Web browsers | On or off | On | Windows | [Websites visited (supported browsers)](what-works-where.md) |
+
+## macOS
+
+### Block System Settings for the child account
+
+Keeps the child from changing network, time and account settings.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Tamper protection | On or off | On | macOS | Nothing special |

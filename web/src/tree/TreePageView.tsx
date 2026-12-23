@@ -1,8 +1,19 @@
-import { Stack, Tabs, Title } from '@mantine/core';
+import { Group, Stack, Tabs, Title } from '@mantine/core';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '../api/hooks';
+import { HelpLink, HelpTopic } from '../help/help';
+import { pageHelp } from '../help/topics';
 import { pageById } from './appTree';
+
+function Head({ label, help }: { label: string; help: string }) {
+  return (
+    <Group justify="space-between" wrap="nowrap">
+      <Title order={2}>{label}</Title>
+      <HelpLink to={help} />
+    </Group>
+  );
+}
 
 /** Renders a page of the tree: its title and tabs (tab chosen by the URL). */
 export function TreePageView({ pageId, tabId }: { pageId: string; tabId?: string }) {
@@ -16,15 +27,15 @@ export function TreePageView({ pageId, tabId }: { pageId: string; tabId?: string
     const Body = page.render;
     return (
       <Stack>
-        <Title order={2}>{t(page.labelKey)}</Title>
-        {Body && <Body />}
+        <Head label={t(page.labelKey)} help={pageHelp(page.id)} />
+        <HelpTopic value={pageHelp(page.id)}>{Body && <Body />}</HelpTopic>
       </Stack>
     );
   }
   const active = tabs.find((x) => x.id === tabId) ?? tabs[0];
   return (
     <Stack>
-      <Title order={2}>{t(page.labelKey)}</Title>
+      <Head label={t(page.labelKey)} help={pageHelp(page.id, active.id)} />
       <Tabs value={active.id} onChange={(v) => v && nav({ to: '/$page/$tab', params: { page: page.id, tab: v } })} keepMounted={false}>
         <Tabs.List style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
           {tabs.map((x) => (
@@ -37,7 +48,7 @@ export function TreePageView({ pageId, tabId }: { pageId: string; tabId?: string
           const Body = x.render;
           return (
             <Tabs.Panel key={x.id} value={x.id} pt="md">
-              {Body && <Body />}
+              <HelpTopic value={pageHelp(page.id, x.id)}>{Body && <Body />}</HelpTopic>
             </Tabs.Panel>
           );
         })}

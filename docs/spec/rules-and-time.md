@@ -89,7 +89,7 @@ Fixtures in `shared/fixtures/bundle-v2/` hold bundles with expected decisions. T
 - **What parents can see** lists what is collected and for how long.
 - A permanent notice says the device is managed. Warnings come at 10, 5 and 1 minutes. A screenshot, live view or file browsing always shows a notice.
 - `device.show_block_reason` names the rule that blocked an app.
-- **Override PIN:** opens Admin info (server, sync, control, pause, temporary window, stop managing). Every fifth wrong try locks entry for 30 s, doubling up to 1 h. Uses are logged.
+- **Override PIN:** opens Admin info (server, sync, control, pause, temporary window, stop managing). Every fifth wrong try locks entry for 30 s, doubling up to 1 h. Temporary windows started there are logged.
 - **Settings guard** (`android.settings_guard`): with accessibility on, the app backs out of system screens that show its name. A pause, or 10 minutes after the PIN, lifts it.
 
 ## Calls

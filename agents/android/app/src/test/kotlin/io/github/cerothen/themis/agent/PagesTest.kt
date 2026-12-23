@@ -1,6 +1,8 @@
 package io.github.cerothen.themis.agent
 
 import android.app.Activity
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -125,6 +127,7 @@ class PagesTest {
     /** One test for all languages: Compose only redraws after a change in the first test of a run. */
     @Test
     fun everyPageInEveryLanguage() {
+        shadowOf(app.getSystemService(DevicePolicyManager::class.java)).setDeviceOwner(ComponentName(app, AdminReceiver::class.java))
         for (lang in listOf("en", "fr", "de", "it")) {
             RuntimeEnvironment.setQualifiers("+$lang")
             pages(lang)

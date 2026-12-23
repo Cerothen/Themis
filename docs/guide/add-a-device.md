@@ -15,6 +15,8 @@ Open **Devices › Android › Add device**. Four ways, all ending in the same p
 
 A code works once, for 30 minutes. The app package comes from **Settings › Agents**; upload the release there first.
 
+![Adding a device](images/add-device.webp)
+
 ## 2. Choose how much control
 
 | Choice | What it can do | Setup |
@@ -26,6 +28,8 @@ A code works once, for 30 minutes. The app package comes from **Settings › Age
 For **Full** on Android 11 and later the app walks you through wireless debugging and sets itself up with no computer. Otherwise use USB or the commands.
 
 If Android says "there are already some accounts" after you removed them all, restart the device, wait two minutes and try again. Android 14 and later count accounts in the background and refuse until that is done.
+
+![Typing the code by hand](images/windows-setup.webp)
 
 ## 3. Say who uses it
 
@@ -44,7 +48,7 @@ The device's **Status** tab shows which one is used under **Push wake-up**. With
 
 ## On the device
 
-Tap **Admin** at the top left of the app and enter the override PIN, which is shown in the device's **Actions** tab. From there you can pause the rules, start a temporary window, see the sync state, or stop managing the device. It works offline.
+Tap **Admin** at the top left of the app and enter the override PIN, which is shown in the device's **Actions** tab. From there you can pause the rules, start a temporary window, see the sync state, or stop managing the device. It works offline ([What the child sees](on-the-device.md#admin-pages)).
 
 ## A Windows computer
 
@@ -62,7 +66,7 @@ What a child sees:
 - When time is up a page covers the whole screen. Programs stay open behind it, so nothing is lost. **Lock** and **Sign out** always work.
 - A program that isn't allowed closes when it starts, and the page says why.
 
-Good to know:
+More about it: [Windows computers](windows.md). Good to know:
 
 - Programs go into a **software group** by file name (`minecraft.exe`), as a folder (`C:\Games\*`) or as `publisher:Name`. The device's **Apps** tab shows what is installed.
 - Command windows, the Registry Editor, Task Manager and private browser windows are closed to children unless a policy allows them.

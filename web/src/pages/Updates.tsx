@@ -7,6 +7,7 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { codeFor, errorText } from '../api/errors';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtCommandBlock } from '../kit/KtCommandBlock';
+import { info } from '../help/help';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useFormat } from '../lib/format';
 
@@ -68,7 +69,7 @@ export function UpdateSettings() {
       </KtFieldset>
       <KtFieldset legend={t('up.when')}>
         <Select label={t('up.mode')} allowDeselect={false} value={s.mode} data={(['off', 'notify', 'auto'] as const).map((value) => ({ value, label: t(`up.modes.${value}`) }))} description={t(`up.modeHints.${s.mode}`)} onChange={(v) => v && save.mutate({ ...s, mode: v as Settings['mode'] })} />
-        {s.mode !== 'off' && <NumberInput label={t('up.interval')} min={1} max={720} allowDecimal={false} defaultValue={s.intervalHours} onBlur={(e) => { const n = Math.min(720, Math.max(1, Number(e.currentTarget.value) || 24)); if (n !== s.intervalHours) save.mutate({ ...s, intervalHours: n }); }} />}
+        {s.mode !== 'off' && <NumberInput {...info('checkEvery', t('up.interval'))} min={1} max={720} allowDecimal={false} defaultValue={s.intervalHours} onBlur={(e) => { const n = Math.min(720, Math.max(1, Number(e.currentTarget.value) || 24)); if (n !== s.intervalHours) save.mutate({ ...s, intervalHours: n }); }} />}
         <Switch label={t('up.previews')} description={t('up.previewsHint')} checked={s.previews} onChange={(e) => save.mutate({ ...s, previews: e.currentTarget.checked })} />
       </KtFieldset>
       {others.length > 0 && <KtFieldset legend={t('up.others')}>{others.map((r) => <Notes key={r.version} r={r} mine={r.version === u.current} />)}</KtFieldset>}

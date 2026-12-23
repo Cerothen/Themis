@@ -21,10 +21,20 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/app(\/|$)/],
         importScripts: ['/push-sw.js'],
         runtimeCaching: [],
+        // The help is fetched when somebody reads it.
+        globIgnores: ['**/node_modules/**/*', 'assets/help/**'],
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        chunkFileNames: (c) => (c.moduleIds.some((id) => id.includes('/docs/')) ? 'assets/help/[name]-[hash].js' : 'assets/[name]-[hash].js'),
+      },
+    },
+  },
   server: {
+    fs: { allow: ['..'] },
     proxy: { '/api': { target: process.env.API_TARGET ?? 'http://localhost:8080', changeOrigin: false } },
   },
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },

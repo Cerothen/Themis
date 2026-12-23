@@ -1,10 +1,14 @@
-import { Alert, Button, Card, Center, PasswordInput, Stack, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Card, Center, Group, PasswordInput, Stack, TextInput, Title } from '@mantine/core';
 import { useDocumentTitle } from '@mantine/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
 import { errorText } from '../api/errors';
+import { HelpLink, info } from '../help/help';
+import { WINDOW_HELP } from '../help/topics';
+import { KtTextInput } from '../kit/KtInput';
+import { rules } from '../lib/validate';
 import { MIN_PASSWORD } from '../lib/password';
 import { useAuthConfig } from '../api/hooks';
 
@@ -47,7 +51,7 @@ export function LoginPage() {
       <Card withBorder w={380} maw="100%" padding="lg">
         <form onSubmit={submit}>
           <Stack>
-            <Title order={3}>{title}</Title>
+            <Group justify="space-between" wrap="nowrap"><Title order={3}>{title}</Title><HelpLink to={WINDOW_HELP.login} icon /></Group>
             {err && <Alert color="red">{err}</Alert>}
             {cfg.data?.oidc && !first && (
               <Button component="a" href={`/api/v1/auth/oidc/start?returnTo=${encodeURIComponent(location.pathname === '/login' ? '/' : location.pathname)}`} variant="light">
@@ -56,10 +60,10 @@ export function LoginPage() {
             )}
             {(cfg.data?.builtin || first) && (
               <>
-                <TextInput label={t('login.username')} value={username} onChange={(e) => setUsername(e.currentTarget.value)} autoComplete="username" required />
-                {first && <TextInput label={t('login.displayName')} value={name} onChange={(e) => setName(e.currentTarget.value)} />}
+                <KtTextInput rule={first ? rules.username : rules.any} {...(first ? info('username', t('login.username')) : { label: t('login.username') })} value={username} onChange={(e) => setUsername(e.currentTarget.value)} autoComplete="username" required />
+                {first && <TextInput {...info('displayName', t('login.displayName'))} value={name} onChange={(e) => setName(e.currentTarget.value)} />}
                 <PasswordInput label={t('login.password')} description={first ? t('sec.resetHint', { n: MIN_PASSWORD }) : undefined} minLength={first ? MIN_PASSWORD : undefined} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete={first ? 'new-password' : 'current-password'} required />
-                <Button type="submit" loading={busy}>
+                <Button type="submit" loading={busy} disabled={!!first && !!rules.username(username)}>
                   {first ? t('login.createAdmin') : t('login.signIn')}
                 </Button>
               </>

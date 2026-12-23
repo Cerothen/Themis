@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { useList, type Ent } from '../entities/rest';
+import { HelpTitle } from '../help/help';
+import { WINDOW_HELP } from '../help/topics';
 import { useEditor } from '../kit/KtEditorStack';
 import { KtDataTable } from '../kit/KtDataTable';
 import { downloadGame, saveText } from '../lib/download';
@@ -110,7 +112,7 @@ export function CustomGames() {
         ]}
         actions={[{ label: t('cg.try'), button: true, onClick: setTrying }, { label: t('cg.use'), button: true, hidden: (v) => v.active, onClick: (v) => use.mutate(v) }, { label: t('cg.settings'), hidden: (v) => !entity(v.gameId), onClick: (v) => ed.open('game', entity(v.gameId)!.id) }, { label: t('cg.perm.title'), hidden: (v) => !v.active, onClick: setDeciding }, { label: t('cg.download'), onClick: downloadGame }, { label: t('common.delete'), color: 'red', hidden: (v) => v.shipped || isLast(game(v.gameId), v), onClick: (v) => void remove(v) }]}
       />
-      <Modal opened={!!deciding && !!game(deciding.gameId)} onClose={() => setDeciding(null)} title={deciding ? t('cg.perm.of', { name: deciding.manifest.name }) : ''}>
+      <Modal opened={!!deciding && !!game(deciding.gameId)} onClose={() => setDeciding(null)} title={<HelpTitle to={WINDOW_HELP.gamePermissions}>{deciding ? t('cg.perm.of', { name: deciding.manifest.name }) : ''}</HelpTitle>}>
         {deciding && game(deciding.gameId) && <Permissions key={deciding.gameId + deciding.version} game={game(deciding.gameId)!} version={deciding} onClose={() => setDeciding(null)} />}
       </Modal>
       <TryModal version={trying ?? undefined} entry={trying ? entity(trying.gameId) : undefined} onClose={() => setTrying(null)} />

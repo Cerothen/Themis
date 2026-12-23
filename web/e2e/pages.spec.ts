@@ -30,7 +30,7 @@ test('time added on the dashboard', async ({ app, page }) => {
 
 test('search finds pages and opens them', async ({ app, page }) => {
   await page.keyboard.press('Control+k');
-  await page.getByPlaceholder('Search pages and items').fill('schedules');
+  await page.getByPlaceholder('Search pages, items and help').fill('schedules');
   await page.waitForTimeout(400);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/groups\/schedules/);

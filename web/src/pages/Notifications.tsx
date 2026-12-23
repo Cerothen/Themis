@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Checkbox, Group, Modal, PasswordInput, Select, SimpleGrid, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
+import { Alert, Button, Card, Checkbox, Group, Modal, Select, SimpleGrid, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -8,6 +8,10 @@ import { errorText } from '../api/errors';
 import { useCan, useMe } from '../api/hooks';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
+import { info, HelpTitle, HelpTopic } from '../help/help';
+import { WINDOW_HELP } from '../help/topics';
+import { KtPasswordInput, KtTextarea, KtTextInput } from '../kit/KtInput';
+import { serviceRule, type Rule } from '../lib/validate';
 import { KtFieldset } from '../kit/KtFieldset';
 import { LANGUAGES } from '../i18n';
 import { useFormat } from '../lib/format';
@@ -65,19 +69,27 @@ function Editor({ target, start, cat, onClose }: { target: Target | null; start:
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['notify-targets'] }); saved(t); onClose(); },
     onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
   });
+  /** What a field needs; a secret already saved may stay empty. */
+  const rule = (f: { id: string; optional?: boolean }): Rule => {
+    const r = serviceRule(b.service, f.id);
+    const kept = !!target && target.service === b.service && !!target.secretsSet?.includes(f.id);
+    return (v) => (v.trim() ? r(v) : f.optional || kept ? '' : 'required');
+  };
+  const wrong = b.service !== 'browser' && (service?.fields ?? []).some((f) => rule(f)(b.config[f.id] ?? ''));
   const events = b.events ?? [];
   return (
-    <Modal opened onClose={onClose} title={target ? target.name : t('n.add')} size="lg">
-      <Stack>
+    <Modal opened onClose={onClose} title={<HelpTitle to={WINDOW_HELP.notifyTarget}>{target ? target.name : t('n.add')}</HelpTitle>} size="lg">
+      <HelpTopic value="notification-services.md"><Stack>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <TextInput label={t('f.name')} value={b.name} onChange={(e) => set('name', e.currentTarget.value)} required />
-          <Select label={t('n.service')} searchable allowDeselect={false} data={(cat.services ?? []).map((s) => ({ value: s.id, label: word(s.name) }))} value={b.service} onChange={(v) => v && setB((x) => ({ ...x, service: v, config: {} }))} />
+          <Select {...info('service', t('n.service'))} searchable allowDeselect={false} data={(cat.services ?? []).map((s) => ({ value: s.id, label: word(s.name) }))} value={b.service} onChange={(v) => v && setB((x) => ({ ...x, service: v, config: {} }))} />
         </SimpleGrid>
         <KtFieldset legend={t('n.settings')}>
           {b.service === 'browser' ? <BrowserFields config={b.config} onChange={(config) => setB((x) => ({ ...x, config, name: x.name || config.browser }))} /> : (service?.fields ?? []).map((f) => {
             const kept = !!target && target.service === b.service && !!target.secretsSet?.includes(f.id);
             const props = {
-              key: f.id,
+              key: `${b.service}.${f.id}`,
+              rule: rule(f),
               label: word(f.name),
               description: kept ? t('n.secretKept') : f.kind === 'list' ? t('n.listHint') : undefined,
               required: !f.optional && !kept,
@@ -87,8 +99,8 @@ function Editor({ target, start, cat, onClose }: { target: Target | null; start:
                 setB((x) => { const config = { ...x.config, [f.id]: v }; if (!v) delete config[f.id]; return { ...x, config }; });
               },
             };
-            if (f.id === 'headers') return <Textarea {...props} autosize minRows={2} />;
-            return f.secret ? <PasswordInput {...props} autoComplete="off" /> : <TextInput {...props} />;
+            if (f.id === 'headers') return <KtTextarea {...props} autosize minRows={2} />;
+            return f.secret ? <KtPasswordInput {...props} autoComplete="off" /> : <KtTextInput {...props} />;
           })}
         </KtFieldset>
         <KtFieldset legend={t('n.events')}>
@@ -104,7 +116,7 @@ function Editor({ target, start, cat, onClose }: { target: Target | null; start:
           <SimpleGrid cols={{ base: 1, sm: 3 }}>
             <TextInput type="time" label={t('n.from')} value={b.quietStart ?? ''} onChange={(e) => set('quietStart', e.currentTarget.value)} />
             <TextInput type="time" label={t('n.to')} value={b.quietEnd ?? ''} onChange={(e) => set('quietEnd', e.currentTarget.value)} />
-            <Select label={t('n.minUrgency')} allowDeselect={false} data={[{ value: 'low', label: t('n.low') }, { value: 'normal', label: t('n.normal') }, { value: 'high', label: t('n.high') }]} value={b.minUrgency} onChange={(v) => v && set('minUrgency', v as Body['minUrgency'])} />
+            <Select {...info('minUrgency', t('n.minUrgency'))} allowDeselect={false} data={[{ value: 'low', label: t('n.low') }, { value: 'normal', label: t('n.normal') }, { value: 'high', label: t('n.high') }]} value={b.minUrgency} onChange={(v) => v && set('minUrgency', v as Body['minUrgency'])} />
           </SimpleGrid>
         </KtFieldset>
         <Select label={t('personal.language')} allowDeselect={false} data={[{ value: '', label: t(b.global ? 'n.languageDefault' : 'n.languageMine') }, ...LANGUAGES.map((l) => ({ value: l.id, label: l.name }))]} value={b.language ?? ''} onChange={(v) => set('language', (v ?? '') as Body['language'])} />
@@ -112,9 +124,9 @@ function Editor({ target, start, cat, onClose }: { target: Target | null; start:
         {can('notify.global') && <Switch label={t('n.household')} description={t('n.householdHint')} disabled={!!target} checked={!!b.global} onChange={(e) => set('global', e.currentTarget.checked)} />}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button loading={save.isPending} disabled={!b.name.trim() || (b.service === 'browser' && !b.config.endpoint)} onClick={() => save.mutate()}>{t('common.save')}</Button>
+          <Button loading={save.isPending} disabled={!b.name.trim() || wrong || (b.service === 'browser' && !b.config.endpoint)} onClick={() => save.mutate()}>{t('common.save')}</Button>
         </Group>
-      </Stack>
+      </Stack></HelpTopic>
     </Modal>
   );
 }

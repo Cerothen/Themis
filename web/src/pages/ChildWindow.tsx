@@ -7,6 +7,7 @@ import shared from '../../../shared/symbols.json';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
+import { info } from '../help/help';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useFormat } from '../lib/format';
 
@@ -57,7 +58,7 @@ export function ChildSignIn({ id }: { id: string }) {
     <KtFieldset legend={t('kid.signIn')}>
       <Stack gap="xs">
         <Text size="xs" c="dimmed">{t('kid.signInHint')}</Text>
-        <Select label={t('kid.signInWith')} data={KINDS.map((k) => ({ value: k, label: t(`kid.kind.${k}`) }))} value={kind} allowDeselect={false} onChange={(v) => { setKind((v as Kind) ?? 'pin'); setSecret(''); }} maw={260} />
+        <Select {...info('signInWith', t('kid.signInWith'))} data={KINDS.map((k) => ({ value: k, label: t(`kid.kind.${k}`) }))} value={kind} allowDeselect={false} onChange={(v) => { setKind((v as Kind) ?? 'pin'); setSecret(''); }} maw={260} />
         {(kind === 'pin' || kind === 'password') && <PasswordInput label={t(`kid.kind.${kind}`)} description={kind === 'pin' ? t('kid.pinRule') : undefined} inputMode={kind === 'pin' ? 'numeric' : undefined} autoComplete="new-password" value={secret} onChange={(e) => setSecret(e.currentTarget.value)} maw={260} />}
         {kind === 'symbol' && <Group gap={4}>{shared.symbols.map((s) => <Button key={s.id} size="compact-lg" aria-label={s.id} aria-pressed={secret === s.id} variant={secret === s.id ? 'filled' : 'subtle'} onClick={() => setSecret(s.id)}>{s.emoji}</Button>)}</Group>}
         {kind === 'pattern' && (
@@ -110,12 +111,12 @@ export function ChildTempWindows({ id }: { id: string }) {
           </Group>
         ))}
         <Group align="flex-end">
-          <Select label={t('kid.modeLabel')} data={MODES.map((m) => ({ value: m, label: t(`kid.mode.${m}`) }))} value={mode} allowDeselect={false} onChange={(v) => v && setMode(v as typeof mode)} />
-          <NumberInput label={t('kid.lasts')} min={5} max={1440} step={15} value={minutes} onChange={(v) => setMinutes(Number(v) || 60)} w={130} />
+          <Select {...info('windowMode', t('kid.modeLabel'))} data={MODES.map((m) => ({ value: m, label: t(`kid.mode.${m}`) }))} value={mode} allowDeselect={false} onChange={(v) => v && setMode(v as typeof mode)} />
+          <NumberInput {...info('tempLasts', t('kid.lasts'))} min={5} max={1440} step={15} value={minutes} onChange={(v) => setMinutes(Number(v) || 60)} w={130} />
           {mode === 'time_limited' && <NumberInput label={t('f.limitMinutes')} min={1} max={1440} step={15} value={limit} onChange={(v) => setLimit(Number(v) || 30)} w={130} />}
           <Button loading={add.isPending} onClick={() => add.mutate()}>{t('kid.start')}</Button>
         </Group>
-        {mode !== 'unlimited' && <Switch label={t('f.canEarn')} checked={earn} onChange={(e) => setEarn(e.currentTarget.checked)} />}
+        {mode !== 'unlimited' && <Switch {...info('canEarn', t('f.canEarn'))} checked={earn} onChange={(e) => setEarn(e.currentTarget.checked)} />}
       </Stack>
     </KtFieldset>
   );
@@ -145,7 +146,7 @@ export function ChildTime({ id }: { id: string }) {
           <Text size="sm">{t('kid.bank', { time: fmt.duration(q.data?.bankSeconds ?? 0) })}</Text>
         </Group>
         <Group align="flex-end">
-          <NumberInput label={t('req.minutes')} min={1} max={600} step={STEP} value={minutes} onChange={(v) => setMinutes(Number(v) || STEP)} w={110} />
+          <NumberInput {...info('giveMinutes', t('req.minutes'))} min={1} max={600} step={STEP} value={minutes} onChange={(v) => setMinutes(Number(v) || STEP)} w={110} />
           {(['now', 'bank'] as const).map((target) => (
             <Button.Group key={target}>
               <Button variant="default" onClick={() => change.mutate({ seconds: -minutes * 60, target })}>{t(`kid.take.${target}`)}</Button>

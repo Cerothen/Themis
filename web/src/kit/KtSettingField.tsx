@@ -1,6 +1,7 @@
 import { Group, NumberInput, SegmentedControl, Select, Stack, Switch, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../api/client';
+import { Info } from '../help/help';
 import { useRegistryText } from '../lib/registryText';
 import { KtSupportBadge } from './KtSupportBadge';
 
@@ -40,12 +41,8 @@ export function KtSettingField({
         <div style={{ minWidth: 0, flex: 1 }}>
           <Text size="sm" fw={500}>
             {reg(setting.name)}
+            {setting.help && <Info text={reg(setting.help)} />}
           </Text>
-          {setting.help && (
-            <Text size="xs" c="dimmed">
-              {reg(setting.help)}
-            </Text>
-          )}
         </div>
         <Group gap="xs" wrap="nowrap">
           {setting.feature && <KtSupportBadge feature={setting.feature} />}
@@ -61,9 +58,10 @@ export function KtSettingField({
           />}
         </Group>
       </Group>
-      {setting.type === 'bool' && <Switch checked={!!shown} disabled={lock} onChange={(e) => onChange(e.currentTarget.checked)} />}
+      {setting.type === 'bool' && <Switch aria-label={reg(setting.name)} checked={!!shown} disabled={lock} onChange={(e) => onChange(e.currentTarget.checked)} />}
       {setting.type === 'int' && (
         <NumberInput
+          aria-label={reg(setting.name)}
           value={typeof shown === 'number' ? shown : ''}
           min={setting.min ?? undefined}
           max={setting.max ?? undefined}
@@ -74,7 +72,7 @@ export function KtSettingField({
         />
       )}
       {setting.type === 'enum' && (
-        <Select value={String(shown ?? '')} data={(setting.options ?? []).map((o) => ({ value: o.value, label: reg(o.name) }))} disabled={lock} allowDeselect={false} onChange={(v) => v && onChange(v)} />
+        <Select aria-label={reg(setting.name)} value={String(shown ?? '')} data={(setting.options ?? []).map((o) => ({ value: o.value, label: reg(o.name) }))} disabled={lock} allowDeselect={false} onChange={(v) => v && onChange(v)} />
       )}
       {error && <Text size="xs" c="red">{error}</Text>}
       {unset && (

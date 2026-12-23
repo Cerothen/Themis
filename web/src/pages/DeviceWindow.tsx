@@ -6,6 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { useCan, useCapabilities, useMe } from '../api/hooks';
+import { info } from '../help/help';
+import { KtTextarea } from '../kit/KtInput';
+import { rules } from '../lib/validate';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
 import { useRegistryText } from '../lib/registryText';
@@ -204,7 +207,7 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
           <Group gap="xs">{quick.map((k) => <Button key={k} variant="light" size="compact-md" onClick={() => send.mutate({ kind: k })}>{t(`dev.cmd.${k}`)}</Button>)}</Group>
           <KtFieldset legend={t('dev.pause')}>
             <Group align="flex-end">
-              <Select label={t('dev.pauseFor')} data={['5', '15', '30', '60', '90'].map((m) => ({ value: m, label: fmt.duration(Number(m) * 60) }))} value={minutes} onChange={(v) => v && setMinutes(v)} allowDeselect={false} />
+              <Select {...info('pauseFor', t('dev.pauseFor'))} data={['5', '15', '30', '60', '90'].map((m) => ({ value: m, label: fmt.duration(Number(m) * 60) }))} value={minutes} onChange={(v) => v && setMinutes(v)} allowDeselect={false} />
               <Button onClick={() => send.mutate({ kind: 'pause_restrictions', payload: { minutes: Number(minutes) } })}>{t('dev.pause')}</Button>
               <Button variant="default" onClick={() => send.mutate({ kind: 'resume_restrictions' })}>{t('dev.resume')}</Button>
             </Group>
@@ -214,7 +217,7 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
               <TextInput label={t('dev.messageTitle')} value={title} maxLength={100} onChange={(e) => setTitle(e.currentTarget.value)} />
               <Textarea label={t('dev.messageBody')} value={body} maxLength={1000} autosize minRows={2} onChange={(e) => setBody(e.currentTarget.value)} />
               <Group>
-                <Switch label={t('dev.fullScreen')} checked={full} onChange={(e) => setFull(e.currentTarget.checked)} />
+                <Switch {...info('fullScreen', t('dev.fullScreen'))} checked={full} onChange={(e) => setFull(e.currentTarget.checked)} />
                 <Button disabled={!body.trim()} onClick={() => send.mutate({ kind: 'message', payload: { title, body, fullScreen: full } }, { onSuccess: () => { setTitle(''); setBody(''); } })}>{t('dev.send')}</Button>
               </Group>
             </Stack>
@@ -457,9 +460,9 @@ export function DeviceNetworkPanel({ id }: { id: string }) {
         {q.data?.configured && <Text size="sm">{t('dev.wireguardSet', { when: fmt.dateTime(q.data.updatedAt) })}</Text>}
         {can('devices.edit') && (
           <>
-            <Textarea label={t('dev.wireguardConfig')} value={config} onChange={(e) => setConfig(e.currentTarget.value)} autosize minRows={6} maxRows={16} styles={{ input: { fontFamily: 'monospace' } }} />
+            <KtTextarea rule={rules.wireguard} {...info('wireguardConfig', t('dev.wireguardConfig'))} value={config} onChange={(e) => setConfig(e.currentTarget.value)} autosize minRows={6} maxRows={16} styles={{ input: { fontFamily: 'monospace' } }} />
             <Group>
-              <Button disabled={!config.trim()} loading={save.isPending} onClick={() => save.mutate(config)}>{t('common.save')}</Button>
+              <Button disabled={!config.trim() || !!rules.wireguard(config)} loading={save.isPending} onClick={() => save.mutate(config)}>{t('common.save')}</Button>
               {q.data?.configured && <Button variant="light" color="red" onClick={() => save.mutate('')}>{t('dev.wireguardRemove')}</Button>}
             </Group>
           </>

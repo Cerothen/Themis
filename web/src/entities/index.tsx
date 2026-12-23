@@ -1,10 +1,11 @@
 import { tk } from '../i18n';
 import { KtColorBadge } from '../kit/KtColorBadge';
 import { useFormat } from '../lib/format';
+import { rules } from '../lib/validate';
 import { defineEntity } from './define';
 import type { Ent } from './rest';
 import { ChildGeneral, ChoreForm, IdpClaim, UserForm, childPolicyLinks, deviceAssignment, devicePolicyLinks, useChildTabs, useDeviceTabs, useGroupTabs } from './forms/people';
-import { BEHAVIORS, HolidayForm, OsField, holidayProblems, placeProblems, rowProblems, useDomainTabs, useHardwareTabs, usePhoneTabs, usePlaceTabs, useScheduleTabs, useSoftwareTabs, useWifiTabs, windowProblems } from './forms/groups';
+import { BEHAVIORS, HolidayForm, OsField, holidayProblems, placeProblems, rowProblems, appProblems, sourceProblems, wifiProblems, useDomainTabs, useHardwareTabs, usePhoneTabs, usePlaceTabs, useScheduleTabs, useSoftwareTabs, useWifiTabs, windowProblems } from './forms/groups';
 import { useGameTabs, useEarningTabs, useGameGroupTabs } from './forms/learning';
 import { GameFooter } from '../pages/GamePlay';
 import { DeviceFooter } from '../pages/DeviceWindow';
@@ -57,7 +58,7 @@ export const policy = defineEntity({
 export const softwareGroup = defineEntity({
   kind: 'software-group', path: '/software-groups', one: tk('e.software.one'), many: tk('e.software.many'), ...prim,
   columns: (t) => [osCol(t), num('packages', t('f.apps'))].map((c) => (c.key === 'packages' ? { ...c, value: count('packages') } : c)),
-  blank: () => ({ name: '', os: 'android', packages: [] }), useTabs: useSoftwareTabs, General: OsField, generalFields: ['os'], check: rowProblems('packages', 'packageName'), sorted: { packages: 'packageName' },
+  blank: () => ({ name: '', os: 'android', packages: [] }), useTabs: useSoftwareTabs, General: OsField, generalFields: ['os'], check: appProblems, sorted: { packages: 'packageName' },
 });
 export const hardwareGroup = defineEntity({
   kind: 'hardware-group', path: '/hardware-groups', one: tk('e.hardware.one'), many: tk('e.hardware.many'), ...prim,
@@ -67,7 +68,7 @@ export const hardwareGroup = defineEntity({
 export const wifiGroup = defineEntity({
   kind: 'wifi-group', path: '/wifi-groups', one: tk('e.wifi.one'), many: tk('e.wifi.many'), ...prim,
   columns: (t) => [{ key: 'networks', title: t('f.networks'), card: 'kv', value: count('networks') }],
-  blank: () => ({ name: '', networks: [] }), useTabs: useWifiTabs, check: rowProblems('networks', 'ssid'),
+  blank: () => ({ name: '', networks: [] }), useTabs: useWifiTabs, check: wifiProblems,
 });
 export const schedule = defineEntity({
   kind: 'schedule', path: '/schedules', one: tk('e.schedule.one'), many: tk('e.schedule.many'), ...prim,
@@ -82,12 +83,12 @@ export const holiday = defineEntity({
 export const domainGroup = defineEntity({
   kind: 'domain-group', path: '/domain-groups', one: tk('e.domain.one'), many: tk('e.domain.many'), ...prim,
   columns: (t) => [{ key: 'domains', title: t('f.domains'), card: 'kv', value: count('domains') }, { key: 'sourceUrl', title: t('f.sourceUrl'), card: false, value: (r) => str(r.sourceUrl) }],
-  blank: () => ({ name: '', sourceUrl: '', sourceFormat: 'hosts', refreshHours: 24, domains: [] }), useTabs: useDomainTabs, check: rowProblems('domains', 'domain'), sorted: { domains: 'domain' }, serverKeys: ['lastRefreshedAt', 'lastError'],
+  blank: () => ({ name: '', sourceUrl: '', sourceFormat: 'hosts', refreshHours: 24, domains: [] }), useTabs: useDomainTabs, check: sourceProblems, sorted: { domains: 'domain' }, serverKeys: ['lastRefreshedAt', 'lastError'],
 });
 export const phoneGroup = defineEntity({
   kind: 'phone-group', path: '/phone-groups', one: tk('e.phone.one'), many: tk('e.phone.many'), ...prim,
   columns: (t) => [{ key: 'numbers', title: t('f.numbers'), card: 'kv', value: count('numbers') }],
-  blank: () => ({ name: '', numbers: [] }), useTabs: usePhoneTabs, check: rowProblems('numbers', 'number'), sorted: { numbers: 'label' },
+  blank: () => ({ name: '', numbers: [] }), useTabs: usePhoneTabs, check: rowProblems('numbers', 'number', rules.phone), sorted: { numbers: 'label' },
 });
 export const place = defineEntity({
   kind: 'place', path: '/places', one: tk('e.place.one'), many: tk('e.place.many'), ...prim,
@@ -114,7 +115,7 @@ export const earning = defineEntity({
 export const user = defineEntity({
   kind: 'user', path: '/users', one: tk('e.user.one'), many: tk('e.user.many'), viewPerm: 'users.manage', editPerm: 'users.manage', noCreate: true,
   columns: (t) => [{ key: 'username', title: t('f.username'), filter: 'text', card: 'kv', value: (r) => str(r.username) }, { key: 'isAdmin', title: t('f.isAdmin'), card: 'badge', value: (r) => (r.isAdmin ? t('f.isAdmin') : '') }, { key: 'lastLoginAt', title: t('f.lastLogin'), card: false, value: (r) => str(r.lastLoginAt) }],
-  blank: () => ({ name: '', groups: [] }), Form: UserForm, serverKeys: ['username', 'lastLoginAt'],
+  blank: () => ({ name: '', groups: [] }), Form: UserForm, check: (d) => { const code = rules.email(str(d.email)); return code ? [{ path: 'email', code }] : []; }, serverKeys: ['username', 'lastLoginAt'],
 });
 export const group = defineEntity({
   kind: 'group', path: '/groups', one: tk('e.group.one'), many: tk('e.group.many'), viewPerm: 'users.manage', editPerm: 'users.manage',

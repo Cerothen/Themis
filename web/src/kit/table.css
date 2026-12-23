@@ -3,3 +3,7 @@
 .mantine-datatable tr[data-selected] .mantine-datatable-row-selector-cell::before {
   z-index: -1;
 }
+
+/* A row that stands out, such as the latest version. */
+.kt-coloured { background: var(--kt-row); }
+.mantine-datatable tr.kt-coloured td { background: linear-gradient(var(--kt-row), var(--kt-row)), var(--mantine-color-body); }

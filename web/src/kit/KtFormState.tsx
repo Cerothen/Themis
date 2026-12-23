@@ -27,6 +27,10 @@ export function useProblem() {
   };
 }
 
+/** Told which tab of an editor is open, for the help about it. */
+const TabCtx = createContext<(tab: string) => void>(() => {});
+export const EditorTab = TabCtx.Provider;
+
 export interface FormTab {
   id: string;
   /** Already translated. */
@@ -55,6 +59,8 @@ export function KtFormTabs({ tabs, start }: { tabs: FormTab[]; start: string }) 
     // Only when a save was refused: the person may look around with errors left.
   }, [s.refused]);
   const shown = tabs.some((x) => x.id === tab) ? tab : tabs[0]?.id;
+  const tell = useContext(TabCtx);
+  useEffect(() => { if (shown) tell(shown); }, [shown, tell]);
   return (
     <Tabs value={shown} onChange={(v) => v && setTab(v)} keepMounted={false}>
       <Tabs.List mb="md" style={{ overflowX: 'auto', overflowY: 'hidden', flexWrap: 'nowrap' }}>

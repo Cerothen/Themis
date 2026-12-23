@@ -21,8 +21,8 @@ test('sign-in settings: a wrong provider is explained and the server goes on', a
   const proxies = page.getByRole('combobox', { name: 'Addresses of the proxy' });
   await proxies.fill('nonsense');
   await proxies.press('Enter');
-  await app.button('Save').last().click();
   await expect(page.getByText('Use an IP address such as').first()).toBeVisible();
+  await expect(app.button('Save').last()).toBeDisabled();
   await app.api('PUT', '/settings/sign-in/oidc', { ...kept.oidc, enabled: false });
 });
 

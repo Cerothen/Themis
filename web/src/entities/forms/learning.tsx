@@ -1,6 +1,7 @@
 import { Group, Stack, Text, Badge, NumberInput, Select, SimpleGrid } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../../api/client';
+import { info } from '../../help/help';
 import type { FormTab } from '../../kit/KtFormState';
 import { GameVersions } from '../../pages/GameVersions';
 import type { FormProps } from '../define';
@@ -82,7 +83,7 @@ function Rewards(p: FormProps) {
         {b.num('skips', t('f.skips'), { min: 0, max: 50 })}
         {b.num('skipWindowMinutes', t('f.skipWindow'), { min: 1, max: 1440 })}
         {b.num('minSeconds', t('f.minSeconds'), { min: 0, max: 120 })}
-        <Select label={t('f.multiplierPct')} disabled={p.ro} allowDeselect={false} value={String(p.d.timeMultiplierPct ?? 100)} data={['25', '50', '100', '200']} onChange={(v) => p.set('timeMultiplierPct', Number(v))} />
+        <Select {...info('timeMultiplierPct', t('f.multiplierPct'))} disabled={p.ro} allowDeselect={false} value={String(p.d.timeMultiplierPct ?? 100)} data={['25', '50', '100', '200']} onChange={(v) => p.set('timeMultiplierPct', Number(v))} />
       </SimpleGrid>
       {b.bool('bankable', t('f.bankable'))}
       {b.bool('arcadeToLearning', t('f.arcadeToLearning'))}

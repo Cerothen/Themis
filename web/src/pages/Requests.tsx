@@ -7,6 +7,8 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { useOptions } from '../entities/rest';
+import { HelpTitle, info } from '../help/help';
+import { WINDOW_HELP } from '../help/topics';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { linkParam } from '../lib/link';
@@ -96,13 +98,13 @@ export function Requests() {
           </Card>
         </KtFieldset>
       )}
-      <Modal opened={!!time} onClose={() => setTime(null)} title={time?.childName}>
+      <Modal opened={!!time} onClose={() => setTime(null)} title={<HelpTitle to={WINDOW_HELP.approveTime}>{time?.childName}</HelpTitle>}>
         <Stack>
-          <NumberInput label={t('req.minutes')} min={1} max={240} allowDecimal={false} value={minutes} onChange={(v) => setMinutes(Number(v) || 1)} />
+          <NumberInput {...info('approveMinutes', t('req.minutes'))} min={1} max={240} allowDecimal={false} value={minutes} onChange={(v) => setMinutes(Number(v) || 1)} />
           <Group justify="flex-end"><Button loading={decideTime.isPending} onClick={() => decideTime.mutate({ id: time!.id, approve: true, minutes })}>{t('req.approve')}</Button></Group>
         </Stack>
       </Modal>
-      <Modal opened={!!app} onClose={() => setApp(null)} title={app?.label || app?.package}>
+      <Modal opened={!!app} onClose={() => setApp(null)} title={<HelpTitle to={WINDOW_HELP.approveTime}>{app?.label || app?.package}</HelpTitle>}>
         <Stack>
           <Select label={t('req.addTo')} description={t('req.addToHint')} data={groups} value={group} onChange={setGroup} />
           <Group justify="flex-end"><Button disabled={!group} loading={decideApp.isPending} onClick={() => decideApp.mutate({ id: app!.id, approve: true, softwareGroupId: group! })}>{t('req.approve')}</Button></Group>

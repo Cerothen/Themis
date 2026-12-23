@@ -20,7 +20,7 @@ Self-hosted parental controls for Android tablets and phones and Windows compute
 
 1. [Install the server](docs/guide/install.md) (Debian package, Docker, or a Windows zip).
 2. [Add a device](docs/guide/add-a-device.md). On Android, "full control" is set up from the device itself over wireless debugging, or from the web app over USB. No factory reset is needed.
-3. [Everyday use](docs/guide/everyday-use.md).
+3. [Getting started](docs/guide/getting-started.md): the first child, policy and device. The whole [guide](docs/guide/index.md) is also in the web app under **Help**.
 
 To look around first, `themis demo --data-dir demo` fills an empty folder with a made-up family, then `themis serve --data-dir demo` runs it (sign in as `demo`, password `demo-demo-demo`).
 

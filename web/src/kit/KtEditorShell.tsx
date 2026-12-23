@@ -1,11 +1,14 @@
 import { ActionIcon, Alert, Button, Group, ScrollArea, Text, Title } from '@mantine/core';
 import { IconArrowLeft, IconX } from '@tabler/icons-react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '../api/hooks';
 import { useEditLock } from '../lib/useEditLock';
 import { useFormat } from '../lib/format';
+import { HelpLink, HelpTopic } from '../help/help';
+import { editorHelp } from '../help/topics';
 import { useConfirm } from './KtConfirm';
+import { EditorTab } from './KtFormState';
 import { EditorCrumbs, useEditorLevel } from './KtEditorStack';
 
 export interface EditorShellProps {
@@ -33,6 +36,8 @@ export function KtEditorShell(p: EditorShellProps) {
   const isAdmin = useMe().data?.isAdmin;
   const lvl = useEditorLevel();
   const lock = useEditLock(p.kind, p.id, p.dirty);
+  const [tab, setTab] = useState<string>();
+  const help = editorHelp(p.kind, tab);
   useEffect(() => lvl?.setTitle(p.title), [lvl, p.title]);
 
   const close = () => (lvl ? lvl.close() : p.onClose());
@@ -64,9 +69,12 @@ export function KtEditorShell(p: EditorShellProps) {
             <Title order={4} lineClamp={1}>{p.title}</Title>
           </div>
         </Group>
-        <ActionIcon variant="subtle" onClick={close} aria-label={t('common.close')}>
-          <IconX size={18} />
-        </ActionIcon>
+        <Group gap={4} wrap="nowrap">
+          <HelpLink to={help} icon />
+          <ActionIcon variant="subtle" onClick={close} aria-label={t('common.close')}>
+            <IconX size={18} />
+          </ActionIcon>
+        </Group>
       </Group>
 
       {lock.state === 'locked' && (
@@ -90,7 +98,7 @@ export function KtEditorShell(p: EditorShellProps) {
       )}
 
       <ScrollArea style={{ flex: 1 }} p="md" type="auto">
-        <div style={{ padding: 'var(--mantine-spacing-md)' }}>{p.children(lock.readOnly)}</div>
+        <div style={{ padding: 'var(--mantine-spacing-md)' }}><HelpTopic value={help}><EditorTab value={setTab}>{p.children(lock.readOnly)}</EditorTab></HelpTopic></div>
       </ScrollArea>
 
       <Group justify="space-between" p="sm" style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}>

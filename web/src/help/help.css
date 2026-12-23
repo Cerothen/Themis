@@ -1,0 +1,10 @@
+.kt-help { max-width: 860px; scroll-margin-top: 80px; }
+.kt-help :is(h1, h2, h3, h4, h5) { scroll-margin-top: 72px; }
+.kt-help h1 { margin-top: 0; }
+.kt-help td, .kt-help th { vertical-align: top; }
+.kt-help-note p:last-child { margin-bottom: 0; }
+.kt-help-picture { display: block; margin: 0 0 var(--mantine-spacing-md); padding: 0; border: 0; background: none; cursor: zoom-in; max-width: 100%; }
+.kt-help-picture img { display: block; max-width: 100%; max-height: 520px; margin: 0; border: 1px solid var(--mantine-color-default-border); border-radius: 6px; }
+
+/* The (i) sits in the label but isn't part of its name. */
+.kt-info { vertical-align: middle; margin-inline-start: 4px; margin-top: -2px; }

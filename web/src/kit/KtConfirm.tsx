@@ -9,6 +9,8 @@ export interface ConfirmOptions {
   list?: { id: string; label: string }[];
   listTitle?: string;
   confirmLabel?: string;
+  /** What saying no means, when "Cancel" would leave that open. */
+  cancelLabel?: string;
   danger?: boolean;
   /** The person must type this to confirm (force delete PIN, ERASE, folder name). */
   typed?: string;
@@ -68,7 +70,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           )}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => close(false)}>
-              {t('common.cancel')}
+              {o?.cancelLabel ?? t('common.cancel')}
             </Button>
             <Button color={o?.danger ? 'red' : undefined} disabled={!!o?.typed && typed !== o.typed} onClick={() => close(true)}>
               {o?.confirmLabel ?? t('common.confirm')}

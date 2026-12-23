@@ -1,0 +1,137 @@
+<!-- Made from shared/capabilities/capabilities.yaml by web/scripts/reference.mjs. Change it there, then run "npm run docs" in web/. -->
+
+# What works where
+
+Which features a device has depends on its system, its version and how much control you gave the app. The web app shows the same as badges beside settings and in the device window under **Status**, **What this device can do**.
+
+## Levels of control on Android
+
+Each level can do everything the ones above it can. How to reach them is in [Add a device](add-a-device.md#2-choose-how-much-control).
+
+| Level | What it adds | How it is given |
+| --- | --- | --- |
+| Notify | App installed with notifications only. Reminders the child can ignore. | Install the app and allow notifications. |
+| Usage | Reads screen-on time, time per app and the foreground app. | Usage Access toggle in Settings. |
+| Accessibility | Sees window changes instantly, can cover blocked apps, read browser address bars and take screenshots. | Accessibility service and Display over other apps. Android 13+ sideloads also need "Allow restricted settings" unless installed over ADB. |
+| Device Admin | Can lock the screen and makes the app need deactivation before it can be uninstalled. | Device admin activation in Settings. |
+| Device Owner | Full management. Suspend apps, silent installs, user and account restrictions, kiosk mode. | adb shell dpm set-device-owner with no accounts on the device (self-promotion over wireless ADB, WebUSB wizard or manual), or QR provisioning after a factory reset. |
+
+The column **Android** names the lowest level and version that has a feature. A second entry is a better way that a higher level brings. iPhone and iPad follow what is planned in an app that was never tried on a device ([iPhone and iPad](ios.md)); macOS has no app yet, so its column shows what is planned.
+
+## Usage and history
+
+| Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
+| --- | --- | --- | --- | --- | --- |
+| Screen-on time | Usage, Android 8+ | Yes | In part | Yes | iPhone and iPad: Counted by the marks Screen Time reports, to the minute or five; reaches the server when the app next runs. Windows: Session lock, unlock and idle time. |
+| "My time today" screen for the child | Notify, Android 8+ | Yes | Yes | Yes | iPhone and iPad: The app's own page. Windows: The app's window. |
+| Time in each app | Usage, Android 8+ | Yes | No | Yes | iPhone and iPad: Apple does not let apps read it outside the EU. Windows: The program in front. |
+| Live view of the running app | Usage, Android 8+; Accessibility, Android 8+ | Yes | No | Yes | Usage: Seconds of delay. Accessibility: Instant. |
+| Websites visited (supported browsers) | Accessibility, Android 8+ | In part | No | In part | Chrome, Firefox, Samsung Internet, Edge, Brave. Needs per-browser view IDs that can change between browser versions; incognito tabs are read too. Shows what the address bar shows (some browsers show only the site). Windows: Read from the address bar of Chrome, Edge, Firefox, Brave, Opera and Vivaldi; private windows can be blocked. |
+| Domains contacted by every app | Notify, Android 8+; Device Owner, Android 8+ | In part | No | In part | Notify: User consents once; the child can turn the VPN off. Device Owner: Cannot be turned off. Windows: While the DNS filter is on. |
+
+## Blocking and limits
+
+| Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
+| --- | --- | --- | --- | --- | --- |
+| Block an app or app group | Accessibility, Android 8+; Device Owner, Android 8+ | Yes | Yes | Yes | Accessibility: Brief flash of the blocked app is possible. Device Owner: Tamper-proof; suspended apps are greyed out on the launcher. iPhone and iPad: Screen Time shields for the apps a parent picks on the device for each group; up to 50 apps also by bundle ID. Windows: The service closes blocked programs as they start. |
+| Time limits per app group and whole device | Accessibility, Android 8+; Device Owner, Android 8+ | Yes | Yes | Yes | iPhone and iPad: Works for four days ahead without the app running; changes arrive when the app next runs. Windows: A full-screen page covers the screen when time is up; programs keep running behind it. |
+| Always-allowed apps | Accessibility, Android 8+; Device Owner, Android 8+ | Yes | Yes | Yes | iPhone and iPad: The apps a parent picked for the group on the device. |
+| Always-blocked apps | Accessibility, Android 8+; Device Owner, Android 8+ | Yes | Yes | Yes | Accessibility: Essential apps (launcher, dialer, this app) are never blocked. A rules pause lifts it. iPhone and iPad: The picked apps, and up to 50 by bundle ID. |
+| Daily time limit per app or app group | Accessibility, Android 8+; Device Owner, Android 8+ | Yes | Yes | Yes | iPhone and iPad: For the apps a parent picked for the group on the device. |
+| Holidays and exception days | Accessibility, Android 8+; Device Owner, Android 8+ | Yes | Yes | Yes |  |
+| Add or take away minutes | Accessibility, Android 8+; Device Owner, Android 8+ | Yes | Yes | Yes | iPhone and iPad: Arrives when the app next runs. |
+| Chores for bonus minutes | Notify, Android 8+ | Yes | Yes | Yes |  |
+| Lock the screen now | Device Admin, Android 8+ | Yes | No | Yes | Windows: LockWorkStation in the child's session. |
+| Disable status bar and Quick Settings during No access | Device Owner, Android 8+ | No | No | No |  |
+| Kiosk (single-app or allowlisted apps) | Device Owner, Android 8+; Device Owner, Android 9+ | No | No | No | Device Owner: Choose which system UI stays visible in kiosk. iPhone and iPad: Guided Access can be turned on by hand. |
+
+## Screen viewing
+
+| Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
+| --- | --- | --- | --- | --- | --- |
+| On-demand screenshot | Notify, Android 8+; Accessibility, Android 11+ | Yes | No | In part | Notify: Asks the child each time unless setup ran `appops set <package> PROJECT_MEDIA allow`. Shows a cast icon while capturing. Accessibility: Rate limited by the system. The child sees a notification. |
+| Live screen sharing | Notify, Android 8+; Accessibility, Android 11+ | Yes | No | In part | Notify: Consent prompt on the tablet for each session, Device Owner included, unless setup ran `appops set <package> PROJECT_MEDIA allow`. Accessibility: No prompt, low frame rate. |
+| Remote control during live view (tap, swipe, back, home) | Accessibility, Android 8+ | Yes | No | In part | Unattended, no prompt; only while a guardian is connected with "View and control" (needs the devices.control permission). The child sees a notice the whole time. Without the accessibility service the session is view only. iPhone and iPad: Not possible for third-party apps. |
+
+## App management
+
+| Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
+| --- | --- | --- | --- | --- | --- |
+| Installed apps list | Notify, Android 8+ | Yes | No | Yes | iPhone and iPad: iOS tells no app what is installed. Windows: Installed programs and Store packages. |
+| Uninstall an app remotely | Notify, Android 8+; Device Owner, Android 8+ | In part | No | In part | Notify: Child must confirm. Device Owner: Silent. Windows: Store apps, and programs that can be removed without questions. |
+| Update the Themis app from the server | Notify, Android 8+; Device Owner, Android 8+ | Yes | No | Yes | Notify: Child must tap Update. Device Owner: Silent. Must keep the same signing key and package ID or Device Owner is lost. iPhone and iPad: Through the App Store or TestFlight, or by hand. Windows: Service updates itself. |
+| Custom earning games from uploaded packages | Notify, Android 8+ | Yes | Yes | Yes | iPhone and iPad: In a web view inside the app. Windows: Needs the WebView2 runtime, which Windows 11 has and Windows 10 gets with Edge. |
+| App install requests | Device Owner, Android 8+ | In part | No | No | Windows: Asked from the page that says a program is blocked. |
+
+## Device restrictions
+
+| Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
+| --- | --- | --- | --- | --- | --- |
+| Wake a sleeping tablet for a command | Notify, Android 8+ | In part | No | Yes | iPhone and iPad: The system decides when the app may run in the background, often a few times a day. Windows: A live connection while the computer is awake; a sleeping computer isn't woken. |
+| Ring a missing tablet | Notify, Android 8+ | Yes | In part | Yes | iPhone and iPad: Only while the app is open. |
+| Last known location | Notify, Android 8+ | No | No | In part | iPhone and iPad: Find My does this. |
+| Messages from a guardian | Notify, Android 8+ | Yes | In part | Yes | iPhone and iPad: Arrive when the app next runs. |
+| Profile pictures on the child picker | Notify, Android 8+ | Yes | Yes | Yes |  |
+| Set, change or remove the screen lock PIN or password | Device Owner, Android 8+ | In part | No | No | When the tablet already has a screen lock, Android activates the reset token only after the next unlock with it. Patterns can be replaced or removed, not set. Windows: Local account password reset by the agent service. |
+| Block adding or removing accounts | Device Owner, Android 8+ | In part | No | In part | Windows: A standard account can't add Windows accounts. |
+| Block adding users | Device Owner, Android 8+ | In part | No | In part | Windows: Standard accounts cannot add users. |
+| Create and remove users | Device Owner, Android 8+ | Yes | No | In part | Windows: Local standard accounts. |
+| An app list for each user of the device | Device Owner, Android 8+; Accessibility, Android 8+ | Yes | No | In part | Device Owner: The app runs in every user it created. Core system apps always work. Windows: The service closes every other program in that account; Windows itself always works. |
+| Block safe mode | Device Owner, Android 8+ | No | No | No |  |
+| Block factory reset from Settings | Device Owner, Android 8+ | In part | No | In part | Reset from the recovery menu cannot be blocked. Windows: Reset needs an admin account. |
+| Force automatic time and time zone | Device Owner, Android 9+; Device Owner, Android 11+ | Yes | Yes | Yes | iPhone and iPad: Screen Time keeps the clock automatic. Windows: A standard account can't change the clock, but it can change the time zone. |
+| Block installing from unknown sources | Device Owner, Android 8+ | No | No | No |  |
+| Block USB debugging | Device Owner, Android 9+ | No | No | No | Lifted automatically before offboarding. |
+
+## Connectivity
+
+| Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
+| --- | --- | --- | --- | --- | --- |
+| Block airplane mode | Device Owner, Android 9+ | No | No | No |  |
+| Block Wi-Fi changes | Device Owner, Android 8+ | No | No | No | Windows: Standard accounts can still switch networks. |
+| DNS filter (domain log and blocking) | Notify, Android 8+; Device Owner, Android 8+ | Yes | In part | Yes | Notify: The child allows the VPN once and can turn it off in Settings. Apps with their own encrypted DNS (DoH/DoT) bypass it. Device Owner: Android 10+ also forces Private DNS to automatic and blocks changing it (setGlobalPrivateDnsModeOpportunistic, DISALLOW_CONFIG_PRIVATE_DNS). Only one VPN can run at a time. iPhone and iPad: Up to 50 of the blocked sites, in every browser. Lists and logs of visited sites are not possible. Windows: DNS server in the service; the network adapters are pointed to it. |
+| Which app looked up each domain (domain report) | Notify, Android 10+ | No | No | Yes | The system resolver sends each lookup from a socket owned by the asking app. Lookups answered from the resolver's cache are not seen again. Android 9 and older show "Unknown". iPhone and iPad: Not planned. |
+| WireGuard tunnel pushed from the server | Notify, Android 8+; Device Owner, Android 8+ | In part | No | In part | Notify: The child allows the VPN once and can turn it off. Replaces the DNS filter while on (one VPN at a time). iPhone and iPad: The WireGuard app can be set up by hand. Windows: Needs WireGuard for Windows installed. |
+| Exempt from battery optimisation | Notify, Android 8+ | No | No | No | User approves; some OEMs need extra per-brand steps. Windows: Not needed for a Windows service. |
+| SafeSearch and YouTube Restricted Mode | Device Owner, Android 8+ | Yes | No | No | Needs the DNS filter VPN. Windows: With the DNS filter. |
+| Add Wi-Fi networks with their password | Device Owner, Android 10+ | No | No | No |  |
+| Allow or block Wi-Fi networks by name | Device Owner, Android 13+; Device Owner, Android 8+ | No | No | No | Device Owner: Android 13 and later. Device Owner: Best effort on older versions. |
+
+## Tamper protection
+
+| Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
+| --- | --- | --- | --- | --- | --- |
+| Permanent "managed device" notification | Notify, Android 8+; Device Owner, Android 14+ | Yes | No | Yes | Notify: Android 14+ lets users swipe it away below Device Owner; the app re-posts it. Device Owner: Cannot be dismissed. Windows: Icon beside the clock. |
+| Prevent removing Themis | Device Admin, Android 8+; Device Owner, Android 8+ | Yes | In part | Yes | Device Owner: Only the override PIN in admin mode can release Device Owner. iPhone and iPad: No app can be deleted. With a child's Apple Account only a parent can undo the permission; otherwise the device's passcode is enough. Windows: Service runs as SYSTEM; standard accounts cannot stop or remove it. |
+| Keep the child out of settings that switch Themis off | Accessibility, Android 8+ | Yes | No | Yes | Covers the accessibility toggle, device admin, app info (force stop, clear data, uninstall) and the uninstall prompt. Lifted while rules are paused and for 10 minutes after the override PIN is entered on the tablet. Screen layouts vary by manufacturer. iPhone and iPad: The Screen Time passcode protects the settings instead. Windows: A standard account can't stop the service; Task Manager, command windows and the Registry Editor can be blocked. |
+| Tamper alerts | Notify, Android 8+; Accessibility, Android 8+ | In part | In part | Yes | Windows: Missed check-ins. |
+| Anti-lockout expiry | Device Owner, Android 8+ | Yes | In part | No | Best effort without Device Owner. iPhone and iPad: When the app next runs. |
+
+## Hardware
+
+| Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
+| --- | --- | --- | --- | --- | --- |
+| Turn off the camera | Device Owner, Android 8+ | No | No | No |  |
+| Block the microphone | Device Owner, Android 9+ | No | No | No | The system mutes it. Lifted while a call is active, so emergency calls always work. |
+| Block Bluetooth | Device Owner, Android 8+ | No | No | No |  |
+| Block mobile data settings | Device Owner, Android 8+ | No | No | No |  |
+| Block NFC | Device Owner, Android 15+ | No | No | No | Android 15 and later only. |
+| Block USB file transfer | Device Owner, Android 8+ | No | No | No |  |
+| Block SD cards and external storage | Device Owner, Android 8+ | No | No | No |  |
+| Block tethering and hotspot | Device Owner, Android 8+ | No | No | No |  |
+| Block screen capture | Device Owner, Android 8+ | No | No | No |  |
+
+## Location and places
+
+| Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
+| --- | --- | --- | --- | --- | --- |
+| Location history | Notify, Android 8+ | No | No | No |  |
+| Place arrival and departure alerts | Notify, Android 8+ | No | No | No |  |
+
+## Files
+
+| Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
+| --- | --- | --- | --- | --- | --- |
+| Browse files on the device | Device Owner, Android 11+; Notify, Android 8+ | Yes | No | No | Device Owner: /Android/data and /Android/obb of other apps stay hidden on Android 11 and later. |
+| Download and upload files | Device Owner, Android 11+ | Yes | No | No |  |
+| Delete files and create folders | Device Owner, Android 11+ | Yes | No | No |  |

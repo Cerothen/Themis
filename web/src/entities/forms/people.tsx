@@ -9,6 +9,7 @@ import { tk } from '../../i18n';
 import { useConfirm } from '../../kit/KtConfirm';
 import type { FormTab } from '../../kit/KtFormState';
 import { KtFieldset } from '../../kit/KtFieldset';
+import { info } from '../../help/help';
 import { ChildAvatar, ChildSignIn, ChildTempWindows, ChildTime } from '../../pages/ChildWindow';
 import { DeviceFiles } from '../../pages/DeviceFiles';
 import { DeviceLogsPanel } from '../../pages/DeviceLogs';
@@ -105,7 +106,7 @@ export function useChildTabs(p: FormProps): FormTab[] {
       id: 'rules', label: t('dev.tab.rules'), fields: ['policyIds', 'earningOverrideId'], content: () => (
         <Stack>
           <PolicyLinks p={p} kind="child" />
-          <PickLink kind="earning" label={t('f.earningOverride')} options={earnings} value={(p.d.earningOverrideId as string | null) ?? undefined} onChange={(v) => p.set('earningOverrideId', v)} clearable ro={p.ro} />
+          <PickLink kind="earning" explain="earningOverride" label={t('f.earningOverride')} options={earnings} value={(p.d.earningOverrideId as string | null) ?? undefined} onChange={(v) => p.set('earningOverrideId', v)} clearable ro={p.ro} />
         </Stack>
       ),
     },
@@ -186,7 +187,7 @@ export function ChoreForm(p: FormProps) {
     <Stack>
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         {b.num('rewardSeconds', t('f.rewardSeconds'), { min: 15, max: 14400, step: 15 })}
-        {b.pick('kind', t('f.choreKind'), [{ value: 'repeat', label: t('f.repeat') }, { value: 'once', label: t('f.once') }])}
+        {b.pick('kind', t('f.choreKind'), [{ value: 'repeat', label: t('f.repeat') }, { value: 'once', label: t('f.once') }], { info: 'choreKind' })}
       </SimpleGrid>
       <KtFieldset legend={t('f.days')}>
         <Group gap="md">
@@ -237,7 +238,7 @@ export function useGroupTabs(p: FormProps): FormTab[] {
           <RowList ro={p.ro} rows={rules} onChange={(r) => p.set('rules', r)} addLabel={t('f.addRule')} blank={() => ({ permission: perms.find((x) => !rules.some((r) => r.permission === x.id))?.id ?? '', effect: 'allow' })}
             render={(r, set) => (
               <>
-                <Select label={t('f.permission')} searchable data={permissionOptions(perms, reg)} value={String(r.permission ?? '')} onChange={(v) => v && set('permission', v)} disabled={p.ro} style={{ flex: 1 }} allowDeselect={false} />
+                <Select {...info('permission', t('f.permission'))} searchable data={permissionOptions(perms, reg)} value={String(r.permission ?? '')} onChange={(v) => v && set('permission', v)} disabled={p.ro} style={{ flex: 1 }} allowDeselect={false} />
                 <SegmentedControl size="xs" disabled={p.ro} value={String(r.effect)} onChange={(v) => set('effect', v)} data={[{ value: 'allow', label: t('f.allow') }, { value: 'deny', label: t('f.deny') }]} />
               </>
             )} />

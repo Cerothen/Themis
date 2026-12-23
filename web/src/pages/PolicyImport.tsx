@@ -7,6 +7,8 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { entityDefs } from '../entities/define';
+import { HelpTitle } from '../help/help';
+import { WINDOW_HELP } from '../help/topics';
 import { useEditor } from '../kit/KtEditorStack';
 
 type Done = Schemas['PolicyImported'];
@@ -45,7 +47,7 @@ export function PolicyImport() {
   return (
     <>
       <Button variant="default" leftSection={<IconFileImport size={16} />} onClick={() => setOpen(true)}>{t('pol.import')}</Button>
-      <Modal opened={open} onClose={close} title={t('pol.import')} size="lg">
+      <Modal opened={open} onClose={close} title={<HelpTitle to={WINDOW_HELP.policyImport}>{t('pol.import')}</HelpTitle>} size="lg">
         {run.data ? (
           <Stack>
             <Result r={run.data} />

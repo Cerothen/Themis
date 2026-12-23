@@ -1,10 +1,13 @@
-import { Alert, Button, Card, Group, NumberInput, Stack, Switch, TextInput, Text } from '@mantine/core';
+import { Alert, Button, Card, Group, NumberInput, Stack, Switch, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
+import { info } from '../help/help';
+import { KtTextInput } from '../kit/KtInput';
+import { rules } from '../lib/validate';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
@@ -29,15 +32,15 @@ function ServerCard() {
     <Card withBorder>
       <Stack>
         <KtFieldset legend={t('f.editLocks')}>
-          <NumberInput label={t('f.editLockMinutes')} min={1} max={120} value={s.editLockMinutes} onChange={(v) => setS({ ...s, editLockMinutes: Number(v) || 10 })} allowDecimal={false} />
+          <NumberInput {...info('editLockMinutes', t('f.editLockMinutes'))} min={1} max={120} value={s.editLockMinutes} onChange={(v) => setS({ ...s, editLockMinutes: Number(v) || 10 })} allowDecimal={false} />
         </KtFieldset>
         <KtFieldset legend={t('f.antiLockout')}>
           <Text size="xs" c="dimmed">{t('f.antiLockoutHint')}</Text>
           <NumberInput label={t('f.expireDays')} description={t('f.zeroNever')} min={0} max={3650} value={s.lockout.expireDays} onChange={(v) => setS({ ...s, lockout: { ...s.lockout, expireDays: Number(v) || 0 } })} allowDecimal={false} />
-          <Switch label={t('f.wipeOnExpiry')} checked={s.lockout.wipeOnExpiry} onChange={(e) => setS({ ...s, lockout: { ...s.lockout, wipeOnExpiry: e.currentTarget.checked } })} />
-          <TextInput label={t('f.ntpServer')} value={s.lockout.ntpServer} onChange={(e) => setS({ ...s, lockout: { ...s.lockout, ntpServer: e.currentTarget.value } })} />
+          <Switch {...info('wipeOnExpiry', t('f.wipeOnExpiry'))} checked={s.lockout.wipeOnExpiry} onChange={(e) => setS({ ...s, lockout: { ...s.lockout, wipeOnExpiry: e.currentTarget.checked } })} />
+          <KtTextInput rule={rules.host} {...info('ntpServer', t('f.ntpServer'))} value={s.lockout.ntpServer} onChange={(e) => setS({ ...s, lockout: { ...s.lockout, ntpServer: e.currentTarget.value } })} />
         </KtFieldset>
-        <Group justify="flex-end"><Button loading={save.isPending} onClick={() => save.mutate(s)}>{t('common.save')}</Button></Group>
+        <Group justify="flex-end"><Button loading={save.isPending} disabled={!!rules.host(s.lockout.ntpServer)} onClick={() => save.mutate(s)}>{t('common.save')}</Button></Group>
       </Stack>
     </Card>
   );
@@ -73,7 +76,7 @@ function RetentionCard() {
             key: 'days', title: t('f.keepDays'), card: 'kv', sortable: false, value: (r) => r.days,
             render: (r) => (
               <Group gap="xs" wrap="nowrap">
-                <NumberInput w={110} min={0} max={3650} allowDecimal={false} value={edit[r.kind] ?? r.days} onChange={(v) => setEdit({ ...edit, [r.kind]: Number(v) || 0 })} />
+                <NumberInput aria-label={`${t(`ret.${r.kind}`)}: ${t('f.keepDays')}`} w={110} min={0} max={3650} allowDecimal={false} value={edit[r.kind] ?? r.days} onChange={(v) => setEdit({ ...edit, [r.kind]: Number(v) || 0 })} />
                 <Button size="compact-sm" variant="light" disabled={edit[r.kind] === undefined || edit[r.kind] === r.days} onClick={() => set.mutate({ kind: r.kind, days: edit[r.kind] })}>{t('common.save')}</Button>
               </Group>
             ),

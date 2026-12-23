@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
+import { info } from '../help/help';
 import { KtDataTable } from '../kit/KtDataTable';
 import { useFormat } from '../lib/format';
 
@@ -78,8 +79,8 @@ export function BackupsCard() {
           <Select label={t('ops.frequency')} allowDeselect={false} data={[{ value: 'daily', label: t('ops.daily') }, { value: 'weekly', label: t('ops.weekly') }]} value={s.frequency} onChange={(v) => v && setS({ ...s, frequency: v as Settings['frequency'] })} />
           <NumberInput label={t('ops.keep')} description={t('ops.keepHint')} min={0} max={365} allowDecimal={false} value={s.keep} onChange={(v) => setS({ ...s, keep: Number(v) || 0 })} />
         </Group>
-        <Switch label={t('ops.includeMedia')} checked={s.includeMedia} onChange={(e) => setS({ ...s, includeMedia: e.currentTarget.checked })} />
-        <PasswordInput label={t('ops.passphrase')} description={q.data?.hasPassphrase ? t('ops.passphraseSet') : t('ops.passphraseNone')} autoComplete="new-password" value={pass} onChange={(e) => setPass(e.currentTarget.value)} />
+        <Switch {...info('includeMedia', t('ops.includeMedia'))} checked={s.includeMedia} onChange={(e) => setS({ ...s, includeMedia: e.currentTarget.checked })} />
+        <PasswordInput {...info('passphrase', t('ops.passphrase'))} description={q.data?.hasPassphrase ? t('ops.passphraseSet') : t('ops.passphraseNone')} autoComplete="new-password" value={pass} onChange={(e) => setPass(e.currentTarget.value)} />
         {!q.data?.hasPassphrase && !pass && <Alert color="yellow">{t('ops.unencrypted')}</Alert>}
         <Group justify="flex-end">
           {q.data?.hasPassphrase && <Button variant="subtle" color="orange" onClick={() => save.mutate('')}>{t('ops.removePassphrase')}</Button>}

@@ -1,9 +1,12 @@
-import { Alert, Badge, Button, Group, Paper, Select, SimpleGrid, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { Alert, Badge, Button, Group, Paper, Select, SimpleGrid, Stack, Switch, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../api/client';
 import { useCan } from '../api/hooks';
 import { useOptions } from '../entities/rest';
+import { info } from '../help/help';
+import { KtTextInput } from '../kit/KtInput';
+import { rules } from '../lib/validate';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useSend } from './DeviceWindow';
@@ -50,7 +53,7 @@ export function DeviceUsers({ id, os, users, ro, onChange }: { id?: string; os: 
             {u.exempt ? null : u.managed ? (
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 {u.kind !== 'main' && <Select label={t('f.defaultChildLabel')} placeholder={t('dev.sameAsDevice')} data={children} value={u.childId ?? null} onChange={(v) => set(u, { childId: v ?? undefined })} disabled={ro} clearable searchable />}
-                <Select label={t('dev.onlyApps')} placeholder={t('dev.onlyAppsNone')} data={lists} value={u.softwareGroupId ?? null} onChange={(v) => set(u, { softwareGroupId: v ?? undefined })} disabled={ro} clearable searchable />
+                <Select {...info('onlyApps', t('dev.onlyApps'))} placeholder={t('dev.onlyAppsNone')} data={lists} value={u.softwareGroupId ?? null} onChange={(v) => set(u, { softwareGroupId: v ?? undefined })} disabled={ro} clearable searchable />
               </SimpleGrid>
             ) : <Text size="xs" c="dimmed">{t('dev.userNotManagedHint')}</Text>}
           </Paper>
@@ -58,8 +61,8 @@ export function DeviceUsers({ id, os, users, ro, onChange }: { id?: string; os: 
         {users.some((u) => u.softwareGroupId) && <Text size="xs" c="dimmed">{t('dev.onlyAppsHint')}</Text>}
         {!ro && id && can('devices.enroll') && (
           <Group align="flex-end">
-            <TextInput label={t('dev.newUser')} description={pc ? t('dev.newUserPcHint') : undefined} value={name} maxLength={60} onChange={(e) => setName(e.currentTarget.value)} style={{ flex: 1 }} />
-            <Button variant="light" disabled={!name.trim()} loading={send.isPending} onClick={() => send.mutate({ kind: 'create_user', payload: { name: name.trim() } }, { onSuccess: () => setName('') })}>{t('dev.addUser')}</Button>
+            <KtTextInput rule={pc ? rules.windowsUser : rules.any} label={t('dev.newUser')} description={pc ? t('dev.newUserPcHint') : undefined} value={name} maxLength={60} onChange={(e) => setName(e.currentTarget.value)} style={{ flex: 1 }} />
+            <Button variant="light" disabled={!name.trim() || (pc && !!rules.windowsUser(name))} loading={send.isPending} onClick={() => send.mutate({ kind: 'create_user', payload: { name: name.trim() } }, { onSuccess: () => setName('') })}>{t('dev.addUser')}</Button>
           </Group>
         )}
       </Stack>

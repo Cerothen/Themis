@@ -1,6 +1,8 @@
-# Making a game
+# Custom games
 
-A game is a web page in an archive. It runs offline on the child's device and in the web app.
+You can add your own games under **Learning › Custom games**. A game is a web page in an archive. It runs offline on the child's device and in the web app.
+
+![Custom games](images/custom-games.webp)
 
 ## With an AI assistant
 
@@ -12,13 +14,35 @@ An assistant that can't make files gives you the text of `manifest.json` and `in
 
 ## By hand
 
-The [specification](../spec/game-packages.md) has everything, with a complete small game to start from. [examples/custom-game](../examples/custom-game/) is a larger one.
+The [specification](../spec/game-packages.md) has everything, with a complete small game to start from. [A larger example](https://github.com/Cerothen/themis/tree/dev/docs/examples/custom-game) is in the source code.
 
 ## Uploading
 
 - `.zip`, `.tar`, `.tar.gz`, `.tar.zst`, `.tar.xz` and `.tar.bz2` all work, up to 20 MB.
 - Raise `version` in `manifest.json` for every change. The same version with other content is refused.
 - Games made for specification 1.x and 2.0 still work.
+
+The upload becomes the active version at once. Problems with the file are listed with what to change.
+
+## Permissions
+
+A game only has its own page: no internet, no camera, nothing about the child beyond the grade and the language. If it wants more, its manifest says so, and you decide for each point: named internet addresses, reading aloud, listening, vibration, keeping the screen on, brightness, flashlight, camera, microphone and location.
+
+- Until you allow something, the game runs without it.
+- A new version that asks for more has to wait for you again. **Needs** in the list shows *Waiting for you*.
+- Each permission can be changed at any time.
+
+## Versions
+
+Every upload is kept. The **Versions** tab of a game shows them all, with the one devices get marked **Active**.
+
+- **Make active** goes back to an earlier version, or forward again.
+- **Download** saves the package, to change it.
+- Deleting a version warns you when rounds in the learning report were played with it: a replay then uses the active version, which may ask something else.
+
+### Change a built-in game
+
+Download it from its **Versions** tab, change it, raise the version in `manifest.json`, and upload it under **Custom games**. It replaces the original on every device. A server update brings new versions of built-in games but never replaces one you uploaded; to go back, make the built-in version active.
 
 ## Learning or free time
 

@@ -6,6 +6,8 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { game as GameEntity } from '../entities';
 import { GameSettings } from '../entities/forms/gameSettings';
 import { useList, type Ent } from '../entities/rest';
+import { HelpTitle, info } from '../help/help';
+import { WINDOW_HELP } from '../help/topics';
 import { downloadGame } from '../lib/download';
 import { useFormat } from '../lib/format';
 import { GameViewer, type GameConfig } from './GameViewer';
@@ -41,7 +43,7 @@ function Try({ v, chosen, permissions }: { v: Version; chosen: Record<string, un
     <Stack>
       <Group align="flex-end">
         <Select label={t('f.grade')} data={v.manifest.supportedGrades ?? []} value={grade} allowDeselect={false} onChange={(g) => g && setGrade(g)} w={100} />
-        <TextInput label={t('cg.seed')} value={seed} onChange={(e) => setSeed(e.currentTarget.value.replace(/\D/g, '').slice(0, 20))} />
+        <TextInput {...info('seed', t('cg.seed'))} value={seed} onChange={(e) => setSeed(e.currentTarget.value.replace(/\D/g, '').slice(0, 20))} />
         <Button variant="default" onClick={() => setSeed(randomSeed())}>{t('cg.newSeed')}</Button>
       </Group>
       <GameViewer gameId={v.gameId} version={v.version} config={config} permissions={permissions} lang={spokenIn(v, i18n.language)} />
@@ -57,7 +59,7 @@ export function TryModal({ entry, version, onClose }: { entry?: Ent; version?: V
   const game = packages.data?.find((g) => (version ? g.id === version.gameId : g.key === entry?.key));
   const v = version ?? game?.versions?.[0];
   return (
-    <Modal opened={!!entry || !!version} onClose={onClose} title={entry?.name ?? (v ? `${v.manifest.name} ${v.version}` : '')} size="xl" zIndex={600}>
+    <Modal opened={!!entry || !!version} onClose={onClose} title={<HelpTitle to={WINDOW_HELP.tryGame}>{entry?.name ?? (v ? `${v.manifest.name} ${v.version}` : '')}</HelpTitle>} size="xl" zIndex={600}>
       {game && v ? <Try v={v} permissions={granted(game, v)} chosen={(entry?.settings as Record<string, unknown> | undefined) ?? {}} /> : packages.isLoading ? <Loader size="sm" /> : <Text>{t('cg.missing')}</Text>}
     </Modal>
   );
@@ -90,7 +92,7 @@ export function ReplayModal({ round, onClose }: { round: Session | null; onClose
   const said = round ? reported(round) : undefined;
   const facts = round && said ? ([['cg.task', said.prompt], ['cg.given', said.given], ['cg.answer', said.answer], ['f.grade', round.grade], ['cg.seed', round.seed], ['ops.version', round.version], ['f.when', fmt.dateTime(round.playedAt)]] as const).filter(([, v]) => v) : [];
   return (
-    <Modal opened={!!round} onClose={onClose} title={listed?.find((g) => g.key === game?.key)?.name ?? game?.name ?? ''} size="xl">
+    <Modal opened={!!round} onClose={onClose} title={<HelpTitle to={WINDOW_HELP.replay}>{listed?.find((g) => g.key === game?.key)?.name ?? game?.name ?? ''}</HelpTitle>} size="xl">
       {round && said && (
         <Stack>
           <Table variant="vertical" layout="fixed"><Table.Tbody>{facts.map(([k, v]) => <Table.Tr key={k}><Table.Th w={130}>{t(k)}</Table.Th><Table.Td>{v}</Table.Td></Table.Tr>)}</Table.Tbody></Table>

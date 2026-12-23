@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNod
 import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../api/client';
 import { useCan } from '../api/hooks';
+import { info } from '../help/help';
+import { rules } from '../lib/validate';
 import { KtColorDot } from '../kit/KtColorBadge';
 import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable, type KtColumn, type KtRowAction } from '../kit/KtDataTable';
@@ -15,7 +17,7 @@ import { registerEditor, useEditor, type EditorProps } from '../kit/KtEditorStac
 import { PALETTE } from '../lib/color';
 import { useFormat } from '../lib/format';
 import { errorText } from '../api/errors';
-import { mark, problemsOf, problemText, stillWrong, type Marked, type Problem } from '../lib/problems';
+import { mark, problemsOf, problemText, stillWrong, typedAt, type Marked, type Problem } from '../lib/problems';
 import { API, rest, useList, type Ent } from './rest';
 
 export type Draft = Record<string, unknown>;
@@ -88,13 +90,13 @@ function NameField({ d, set, ro }: FormProps) {
 function ColorField({ d, set, ro }: FormProps) {
   const { t } = useTranslation();
   const problem = useProblem();
-  return <ColorInput label={t('f.color')} value={String(d.color ?? '')} onChange={(v) => set('color', v)} swatches={PALETTE} disabled={ro} error={problem('color')} format="hex" withPicker={false} placeholder={t('f.noColor')} />;
+  return <ColorInput {...info('color', t('f.color'))} value={String(d.color ?? '')} onChange={(v) => set('color', v)} swatches={PALETTE} disabled={ro} error={problem('color')} format="hex" withPicker={false} placeholder={t('f.noColor')} />;
 }
 
 function NoteField({ d, set, ro }: FormProps) {
   const { t } = useTranslation();
   const problem = useProblem();
-  return <Textarea label={t('f.note')} value={String(d.note ?? '')} onChange={(e) => set('note', e.currentTarget.value)} disabled={ro} error={problem('note')} autosize minRows={1} maxRows={5} />;
+  return <Textarea {...info('note', t('f.note'))} value={String(d.note ?? '')} onChange={(e) => set('note', e.currentTarget.value)} maxLength={4000} disabled={ro} error={problem('note')} autosize minRows={1} maxRows={5} />;
 }
 
 const GENERAL = ['name', 'color', 'note'];
@@ -224,9 +226,16 @@ export function defineEntity(def: EntityDef) {
       }))];
       notifications.show({ title: t('editor.notSaved'), message: <>{lines.slice(0, 5).map((l) => <div key={l}>{l}</div>)}</>, color: 'red', autoClose: 10_000 });
     };
+    const found = (draft: Draft): Problem[] => [...(rules.color(String(draft.color ?? '')) ? [{ path: 'color', code: 'color' }] : []), ...(def.check?.(draft) ?? [])];
+    /** After leaving a field: what was typed wrongly shows at once, what is still empty only when saving. */
+    const look = () => {
+      if (!d) return;
+      const list = mark(d, found(d).filter((p) => typedAt(d, p.path)));
+      if (list.length) setMarked((m) => ({ ...m, list: [...stillWrong(d, m.list).filter((x) => !list.some((y) => y.path === x.path)), ...list] }));
+    };
     const trySave = () => {
       if (!d) return;
-      const list = [...(String(d.name ?? '').trim() ? [] : [{ path: 'name', code: 'name' }]), ...(def.check?.(d) ?? [])];
+      const list = [...(String(d.name ?? '').trim() ? [] : [{ path: 'name', code: 'name' }]), ...found(d)];
       if (list.length) refuse(d, list);
       else save.mutate(d);
     };
@@ -242,7 +251,7 @@ export function defineEntity(def: EntityDef) {
           if (loaded.error) return <Text c="red">{errorText(loaded.error)}</Text>;
           if (!d) return null;
           const p: FormProps = { d, set, ro, id };
-          return <KtFormState value={{ d, start, problems, refused: marked.refused }}>{def.useTabs ? <TabbedForm def={def} p={p} /> : <PlainForm def={def} p={p} />}</KtFormState>;
+          return <KtFormState value={{ d, start, problems, refused: marked.refused }}><div onBlur={ro ? undefined : look}>{def.useTabs ? <TabbedForm def={def} p={p} /> : <PlainForm def={def} p={p} />}</div></KtFormState>;
         }}
       </KtEditorShell>
     );

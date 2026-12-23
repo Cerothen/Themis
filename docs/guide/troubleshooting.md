@@ -1,0 +1,72 @@
+# Troubleshooting
+
+## A rule doesn't do what it should
+
+1. Open **Reports › Policy**, choose the child and the device, and look at the setting or test the app or website. It names the policy that decided.
+2. *Not applied on this device* says what is missing: a permission, more control, or a newer system.
+3. Look at *Rules fetched* in the device's **Status**. If it is older than your change, press **Wake** or **Sync**.
+4. Is a temporary window or a pause running? The dashboard shows it on the child's card.
+
+| What you see | Usual reason |
+| --- | --- |
+| The child's policy seems ignored | Nobody is signed in on a shared device, or another policy higher in the list answers first |
+| An app is blocked though its group is allowed | A group above it denies it, the time is used up, or the account has an app list |
+| A limit counts too much | Time from the child's other devices belongs to it |
+| Websites aren't blocked | *Network filtering* isn't *DNS filter*, or the VPN permission is missing |
+| No time per app | *Usage access* is off on the device |
+| Nothing can be blocked | The app has *Light* control ([levels](add-a-device.md#2-choose-how-much-control)) |
+
+## A device is offline or slow to react
+
+- **Asleep** is normal. Without a push service it answers only at its next check-in ([Let the server wake it](add-a-device.md#4-let-the-server-wake-it)).
+- **Offline:** is it charged and on the internet? Can it open the server's address in a browser? Behind a proxy, `/api/device/` must be reachable without a sign-in.
+- Some makers stop apps in the background. On the device, **Admin**, **Control** has a button *Keep running in the background*.
+- **Admin**, **Status and sync** on the device shows each step of the last sync with its error.
+
+## Setting up
+
+| Message | What to do |
+| --- | --- |
+| There are already some accounts on the device | Remove every account, restart, wait two minutes, try again |
+| The device has several users or a work profile | Remove them first; add users afterwards in the web app |
+| The browser can't use USB devices | Use Chrome or Edge on a computer, or the commands |
+| The device is busy or not found over USB | Run `adb kill-server` on the computer; accept *Allow USB debugging* on the device |
+| The code has expired | Each works once, for 30 minutes. Make a new one |
+| No Android app has been uploaded | Upload it under [Agents](agents.md) |
+| Windows protected your PC | **More info**, **Run anyway** |
+
+## The device says it can't verify its server
+
+Something else answered in the server's place: a hotel or school sign-in page, another server at the same address, or a server restored from an old backup. The rules stay as they are. If you moved the server, take its data folder along; the address can be changed on the device under **Admin**, **Reconnect**.
+
+## The app doesn't update
+
+*Signed with another key* means that the app came from somewhere else, or the server's key was changed. Set the device up again once ([App signing](agents.md#app-signing)).
+
+## I can't sign in
+
+- Forgotten password: another administrator resets it, or on the server `sudo -u themis themis user reset-password <name>`.
+- *Too many attempts*: wait some minutes.
+- Single sign-on fails: sign in with a password and look at **Settings › Sign-in**, which says what is wrong.
+
+## I forgot the PIN of a device
+
+It is in the web app: the device's **Actions** tab, **Show PIN**.
+
+## No notifications arrive
+
+Press **Send test** in the target. A target that failed shows the reason. Check its events, quiet hours and lowest urgency. A browser must be allowed to show notifications in the system's settings, too. For an address on your own network see [`security.allowPrivateFetch`](configuration.md#security).
+
+## A game doesn't load or looks wrong
+
+The device's **Status** names games that its *Android System WebView* is too old for; update that in Google Play. A game that crashes can be skipped for free.
+
+Under **Try** or **Replay** a game that stays on *Loading* usually means that you opened the web app at another address than the server's `publicUrl`. Use that address ([Configuration](configuration.md#address-and-tls)).
+
+## The server doesn't start
+
+Read its log: `journalctl -u themis -n 50`, or `docker compose logs themis`. It names the key or file that is wrong. If the data folder is broken, [restore a backup](command-line.md#restore).
+
+## Report a problem
+
+Open an issue on the project's GitHub page with the versions from **Settings › Updates** and the device's **Status**. Remove names and addresses first.

@@ -1,0 +1,68 @@
+# Games and earning
+
+Children can earn screen time by solving learning games, or play free-time games as part of their screen time. All games run on the device without internet.
+
+![A learning game on a tablet](images/app-earning.webp)
+
+To let a child earn: set their **grade** ([Children](children.md)), make or choose an [earning profile](#earning), and link it to a window of a [schedule](schedules.md#windows) with *Can earn time with questions*.
+
+## Games
+
+**Learning › Games** lists the 29 [built-in games](built-in-games.md) and your own.
+
+![The list of games](images/games.webp)
+
+Open a game to change its name, colour and note, and:
+
+- **Free skips:** skipping this game never uses up a skip. It is on from the start for games that depend on hearing a word well.
+- **Game settings**, if the game has any.
+- **Versions:** which version devices get ([Versions](custom-games.md#versions)).
+
+## Try a game
+
+**Try** opens a game in the browser as a child would see it.
+
+![Trying a game](images/try-game.webp)
+
+- Choose the **grade**. **New seed** makes another puzzle; the same seed, grade and settings always give the same one.
+- **Pause** and **Mute** do what the app does when the child leaves or mutes it.
+- Nothing you play here is recorded or earns time.
+
+## Game groups
+
+A set of games to link at once, in an earning profile or on a child's free-time list. **Add all** and **Remove all** fill or empty it. **Add new games automatically** puts every game that is uploaded or comes with an update into the group.
+
+## Earning
+
+An earning profile says what a right answer is worth.
+
+![An earning profile](images/earning.webp)
+
+| Setting | Meaning | Starts as |
+| --- | --- | --- |
+| Seconds earned per correct answer | For a right answer at the first try. A right second try earns half, later ones nothing | 60 |
+| Most minutes per window | After this nothing more can be earned until the next window | 30 |
+| Skips, and skip window | How many puzzles may be passed over in that time | 3 in 60 minutes |
+| Shortest answer | A faster answer earns nothing | 3 seconds |
+| Time multiplier | Makes everything worth more or less, such as double on weekends | 100 % |
+| Earned time can be banked | On: unused time stays in the [bank](time-and-bank.md#the-bank). Off: it is lost with the window | On |
+| Free-time games can also earn time | Lets games without a learning goal pay out | Off |
+
+The time spent on games isn't charged. A profile is linked to a schedule window; the child's own profile (**Rules** tab of the child) replaces it everywhere.
+
+## Question mix
+
+Which games come up. Leave it empty for every built-in game that suits the grade, or link games and game groups:
+
+- **Weight** 1 to 10: how often it comes up compared with the others.
+- **Level** -2 to +2: easier or harder than the child's grade, for a child who is ahead in math but not in spelling.
+
+There is always something to play: if nothing in the mix runs on a device, it offers Arithmetic.
+
+## Children who click through
+
+A child who only clicks to get to the next question earns nothing by it. After 10 quick answers in a row (under 5 seconds each on average, at least 65 % of them wrong) the time they earned is taken back, earning ends for that window, the child is told why and you get a message. Slow, honest mistakes before that are not touched.
+
+The rounds stay in [Reports › Learning](reports.md#learning), marked **Revoked**, and can be replayed.
+
+![Earning was stopped](images/app-revoked.webp)

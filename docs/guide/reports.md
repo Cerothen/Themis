@@ -1,0 +1,52 @@
+# Reports
+
+Five views of what happened. Choose the child, the device and the dates at the top; the last 7 days are shown first. How far back they go depends on [retention](server-settings.md#retention).
+
+The child can see in the app what is collected ([What the child sees](on-the-device.md#what-parents-can-see)).
+
+## Usage
+
+Screen time by day and by app, and **Time totals**: used, earned, given, spent from the bank, taken away.
+
+![Usage](images/report-usage.webp)
+
+Per app, the device needs *Usage access* on Android; on Windows it works by itself; iPhones and iPads give no names. The policy setting [Report time per app](settings-reference.md#software) turns it off.
+
+## Activity
+
+![Activity](images/report-activity.webp)
+
+- **Websites:** domains the device looked up, how often, and how many were blocked. Needs the DNS filter. These are looked up by apps too, so not every one was visited by the child.
+- **Pages visited:** addresses read from the browser, with [Record web history](settings-reference.md#web) turned on. Works in the common browsers and shows what the address bar shows, private windows included on Android.
+- **Calls:** number, direction, length, and calls that rules blocked, with [Upload the call log](settings-reference.md#calling) turned on.
+
+## Learning
+
+Questions by day and type with right, wrong and skipped answers and the time earned, and below them **every round**: the task, the child's answer and the right one.
+
+![Learning](images/report-learning.webp)
+
+Special results: **Revoked** (time taken back after [clicking through](learning.md#children-who-click-through)) and **Game crashed** (skipping was free).
+
+### Replay
+
+**Replay** opens a round exactly as the child had it: the same version of the game, grade, puzzle and settings. Its tabs show what was answered and the right answer, and let you play it. That settles "but I did it right". The bottom-left corner of the child's screen shows the version, grade and seed as well.
+
+Free-time games may play out differently each time and have no replay.
+
+## Policy
+
+What applies to a child on a device at a moment, and why.
+
+![Policy](images/report-policy.webp)
+
+- **At:** choose a moment, such as Saturday at 20:00. Empty means now.
+- **Schedule at that time** shows the window that counts.
+- **Effective settings** lists every setting with its value and the policy it came from. *Not applied on this device* gives the reason, such as *Needs a higher control level*.
+- **Tests:** type an app, a domain, a number or a Wi-Fi network to see whether it is allowed and which group decided.
+
+Start here when something is blocked that shouldn't be, or the other way round.
+
+## Location
+
+The path on a map and the list of arrivals and departures, for children with [places](places.md) or a location history.

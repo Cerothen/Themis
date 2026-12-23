@@ -21,11 +21,14 @@ export function Shell() {
   const logout = useLogout();
   const nav = useNavigate();
   const params = useParams({ strict: false }) as { page?: string; tab?: string };
-  const page = pageById(params.page ?? 'dashboard');
+  const inHelp = /^\/help(\/|$)/.test(useLocation().pathname);
+  const at = inHelp ? 'help' : (params.page ?? 'dashboard');
+  const page = pageById(at);
   useLiveEvents();
 
   const crumbs = [page && t(page.labelKey), params.tab && page?.tabs?.find((x) => x.id === params.tab) && t(page!.tabs!.find((x) => x.id === params.tab)!.labelKey)].filter(Boolean);
-  useDocumentTitle([...crumbs].reverse().join(' · '));
+  // The help names the document itself.
+  useDocumentTitle(inHelp ? '' : [...crumbs].reverse().join(' · '));
 
   return (
     <AppShell header={{ height: 52 }} navbar={{ width: 230, breakpoint: 'sm', collapsed: { mobile: !open } }} padding="md" styles={{ main: { background: 'var(--themis-page)' } }}>
@@ -69,7 +72,7 @@ export function Shell() {
                     key={p.id}
                     label={t(p.labelKey)}
                     leftSection={<p.icon size={18} />}
-                    active={(params.page ?? 'dashboard') === p.id}
+                    active={at === p.id}
                     onClick={() => {
                       close();
                       void nav({ to: '/$page', params: { page: p.id } });

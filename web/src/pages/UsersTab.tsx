@@ -6,6 +6,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../api/errors';
 import { rest, useOptions } from '../entities/rest';
+import { info, HelpTitle, HelpTopic } from '../help/help';
+import { WINDOW_HELP } from '../help/topics';
+import { KtTextInput } from '../kit/KtInput';
+import { needed, rules } from '../lib/validate';
 import { MIN_PASSWORD } from '../lib/password';
 import * as E from '../entities';
 import { KtFieldset } from '../kit/KtFieldset';
@@ -31,16 +35,16 @@ function NewUser() {
   return (
     <>
       <Button leftSection={<IconPlus size={16} />} onClick={() => setOpen(true)}>{t('f.newUser')}</Button>
-      <Modal opened={open} onClose={() => setOpen(false)} title={t('f.newUser')}>
-        <Stack>
-          <TextInput label={t('f.username')} value={u.username} onChange={(e) => setU({ ...u, username: e.currentTarget.value })} required />
+      <Modal opened={open} onClose={() => setOpen(false)} title={<HelpTitle to={WINDOW_HELP.newUser}>{t('f.newUser')}</HelpTitle>}>
+        <HelpTopic value={WINDOW_HELP.newUser}><Stack>
+          <KtTextInput rule={rules.username} {...info('username', t('f.username'))} value={u.username} onChange={(e) => setU({ ...u, username: e.currentTarget.value })} required />
           <TextInput label={t('f.name')} value={u.name} onChange={(e) => setU({ ...u, name: e.currentTarget.value })} />
-          <TextInput label={t('f.email')} value={u.email} onChange={(e) => setU({ ...u, email: e.currentTarget.value })} />
+          <KtTextInput rule={rules.email} {...info('email', t('f.email'))} value={u.email} onChange={(e) => setU({ ...u, email: e.currentTarget.value })} />
           <PasswordInput label={t('login.password')} description={t('sec.resetHint', { n: MIN_PASSWORD })} autoComplete="new-password" value={u.password} onChange={(e) => setU({ ...u, password: e.currentTarget.value })} required />
-          <Switch label={t('f.isAdmin')} checked={u.isAdmin} onChange={(e) => setU({ ...u, isAdmin: e.currentTarget.checked })} />
+          <Switch {...info('isAdmin', t('f.isAdmin'))} checked={u.isAdmin} onChange={(e) => setU({ ...u, isAdmin: e.currentTarget.checked })} />
           {!u.isAdmin && <MultiSelect label={t('f.permissionGroups')} data={groups} value={u.groups} onChange={(v) => setU({ ...u, groups: v })} />}
-          <Group justify="flex-end"><Button variant="default" onClick={() => setOpen(false)}>{t('common.cancel')}</Button><Button disabled={!u.username.trim() || u.password.length < MIN_PASSWORD} onClick={() => void go()}>{t('common.save')}</Button></Group>
-        </Stack>
+          <Group justify="flex-end"><Button variant="default" onClick={() => setOpen(false)}>{t('common.cancel')}</Button><Button disabled={!!needed(rules.username)(u.username) || !!rules.email(u.email) || u.password.length < MIN_PASSWORD} onClick={() => void go()}>{t('common.save')}</Button></Group>
+        </Stack></HelpTopic>
       </Modal>
     </>
   );

@@ -5,6 +5,10 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
+import { info, HelpTitle, HelpTopic } from '../help/help';
+import { WINDOW_HELP } from '../help/topics';
+import { KtTextInput } from '../kit/KtInput';
+import { rules } from '../lib/validate';
 import { useMe } from '../api/hooks';
 import { LANGUAGES, setLanguage } from '../i18n';
 import { NotificationSettings } from '../pages/Notifications';
@@ -27,6 +31,8 @@ function ThemeOption({ id, name, checked }: { id: string; name: string; checked:
 }
 
 /** The signed-in person's own settings. */
+const HELP = { notifications: WINDOW_HELP['personal/notifications'], sessions: WINDOW_HELP['personal/sessions'], tokens: WINDOW_HELP['personal/tokens'] };
+
 export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const me = useMe().data;
@@ -51,12 +57,15 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
     if (!opened) previewTheme(null);
     else if (chosen !== undefined) previewTheme(chosen || 'dark');
   }, [opened, chosen]);
+  const [tab, setTab] = useState('general');
+  const help = tab in HELP ? HELP[tab as keyof typeof HELP] : WINDOW_HELP.personal;
   if (!p) return null;
   const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => setP({ ...p, [k]: v });
   const zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
   return (
-    <Modal opened={opened} onClose={onClose} title={t('personal.title')} size="lg" fullScreen={false}>
-      <Tabs defaultValue="general">
+    <Modal opened={opened} onClose={onClose} title={<HelpTitle to={help}>{t('personal.title')}</HelpTitle>} size="lg" fullScreen={false}>
+      <HelpTopic value={help}>
+      <Tabs value={tab} onChange={(v) => v && setTab(v)}>
         <Tabs.List mb="md" style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
           {(['general', 'notifications', 'sessions', 'tokens'] as const).map((x) => (
             <Tabs.Tab key={x} value={x}>
@@ -67,7 +76,7 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
         <Tabs.Panel value="general">
           <Stack>
             <TextInput label={t('personal.name')} value={p.name} onChange={(e) => set('name', e.currentTarget.value)} />
-            <TextInput label={t('personal.email')} value={p.email} onChange={(e) => set('email', e.currentTarget.value)} />
+            <KtTextInput rule={rules.email} {...info('email', t('personal.email'))} value={p.email} onChange={(e) => set('email', e.currentTarget.value)} />
             <Select label={t('personal.theme')} data={THEMES.map((x) => ({ value: x.id, label: x.name }))} value={p.theme || 'dark'} onChange={(v) => v && set('theme', v)} allowDeselect={false}
               maxDropdownHeight={420}
               onDropdownClose={() => previewTheme(p.theme || 'dark')}
@@ -78,7 +87,7 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
             <Text size="xs" c="dimmed">{t('personal.timezoneHint')}</Text>
             <Group justify="flex-end">
               <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
-              <Button loading={save.isPending} onClick={() => save.mutate(p)}>{t('common.save')}</Button>
+              <Button loading={save.isPending} disabled={!!rules.email(p.email)} onClick={() => save.mutate(p)}>{t('common.save')}</Button>
             </Group>
           </Stack>
         </Tabs.Panel>
@@ -95,6 +104,7 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
           <TokensTab />
         </Tabs.Panel>
       </Tabs>
+      </HelpTopic>
     </Modal>
   );
 }

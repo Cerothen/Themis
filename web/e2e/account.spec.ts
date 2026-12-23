@@ -75,7 +75,7 @@ test.describe('notifications', () => {
     await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Phone');
     await app.pick('Service', 'ntfy');
     await app.pick('Language', 'Deutsch');
-    for (const field of await dialog.getByRole('textbox').all()) if ((await field.getAttribute('required')) !== null && !(await field.inputValue())) await field.fill('family');
+    for (const field of await dialog.getByRole('textbox').all()) if ((await field.getAttribute('required')) !== null && !(await field.inputValue())) await field.fill('https://ntfy.sh/family');
     await app.save();
     await expect(page.locator('tr', { hasText: 'Phone' })).toBeVisible();
   });

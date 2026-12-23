@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, FileButton, Group, Loader, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, FileButton, Group, Loader, Stack, Table, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -6,6 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
 import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
+import { info } from '../help/help';
+import { KtTextInput } from '../kit/KtInput';
+import { rules } from '../lib/validate';
 import { useConfirm } from '../kit/KtConfirm';
 import { useFormat } from '../lib/format';
 
@@ -96,8 +99,8 @@ export function DeviceFiles({ id }: { id: string }) {
       {write && (
         <Group align="flex-end">
           <FileButton onChange={(f) => f && upload.mutate(f)}>{(props) => <Button {...props} variant="light" loading={upload.isPending}>{t('files.upload')}</Button>}</FileButton>
-          <TextInput label={t('files.newFolder')} value={folder} onChange={(e) => setFolder(e.currentTarget.value)} />
-          <Button variant="default" disabled={!folder.trim() || folder.includes('/')} onClick={() => change.mutate({ kind: 'file_mkdir', path: join(dir, folder.trim()) })}>{t('files.create')}</Button>
+          <KtTextInput rule={rules.folder} {...info('newFolder', t('files.newFolder'))} value={folder} onChange={(e) => setFolder(e.currentTarget.value)} />
+          <Button variant="default" disabled={!folder.trim() || !!rules.folder(folder)} onClick={() => change.mutate({ kind: 'file_mkdir', path: join(dir, folder.trim()) })}>{t('files.create')}</Button>
         </Group>
       )}
       {!!transfers.data?.length && (

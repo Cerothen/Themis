@@ -1,4 +1,4 @@
-import { IconChartBar, IconDevices, IconLayoutDashboard, IconPuzzle, IconSchool, IconSettings, IconShieldCheck, IconUsers } from '@tabler/icons-react';
+import { IconChartBar, IconDevices, IconHelpCircle, IconLayoutDashboard, IconPuzzle, IconSchool, IconSettings, IconShieldCheck, IconUsers } from '@tabler/icons-react';
 import { Stack } from '@mantine/core';
 import { tk } from '../i18n';
 import * as E from '../entities';
@@ -108,6 +108,8 @@ export const appTree: TreeGroup[] = [
           tab('audit', tk('tabs.audit'), 'audit.view', AuditLog),
         ],
       },
+      // The router shows the documents (help/HelpPage).
+      { id: 'help', labelKey: tk('nav.help'), icon: IconHelpCircle },
     ],
   },
 ];

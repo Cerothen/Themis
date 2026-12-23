@@ -71,7 +71,7 @@ export function PolicyKind(p: FormProps) {
   if (p.id) return null;
   return (
     <SimpleGrid cols={{ base: 1, sm: 2 }}>
-      {b.pick('kind', t('f.policyKind'), [{ value: 'child', label: t('f.childPolicy') }, { value: 'device', label: t('f.devicePolicy') }])}
+      {b.pick('kind', t('f.policyKind'), [{ value: 'child', label: t('f.childPolicy') }, { value: 'device', label: t('f.devicePolicy') }], { info: 'policyKind' })}
       {p.d.kind === 'device' && b.pick('os', t('f.os'), ['android', 'ios', 'windows', 'macos'].map((o) => ({ value: o, label: t(`os.${o}`) })))}
     </SimpleGrid>
   );
