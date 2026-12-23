@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
 import io.github.cerothen.themis.domain.ChildRules
@@ -89,7 +88,7 @@ class ChildPickerActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     ChildAvatar(child, 110.dp)
-                    Text(child.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(child.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 }
             }
         }

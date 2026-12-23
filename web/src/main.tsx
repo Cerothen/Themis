@@ -15,6 +15,7 @@ import { router } from './app/router';
 import { ABOVE_WINDOWS, applyThemeVars, mantineTheme, themeById, usePreviewedTheme } from './app/themes';
 import { HelpProvider } from './help/help';
 import { ConfirmProvider } from './kit/KtConfirm';
+import { KtFullText } from './kit/KtFullText';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, refetchOnWindowFocus: true } } });
 
@@ -29,6 +30,7 @@ function Themed() {
   return (
     <MantineProvider theme={theme} forceColorScheme={th.scheme}>
       <Notifications position="top-right" zIndex={ABOVE_WINDOWS + 100} />
+      <KtFullText />
       <ConfirmProvider>
         <HelpProvider>
           <RouterProvider router={router} />

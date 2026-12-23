@@ -80,7 +80,7 @@ Its footer has Wake, Sync and Ring (Stop while it rings). Live view asks for a n
 
 ## Text
 
-English, French, German and Italian in `web/src/locales/*.json`. ESLint refuses literal text in JSX, and a test finds missing and unused keys. Setting, hardware feature and permission names come from `shared/` in English; `locales/registry/*.json` translate them by that text, and a test finds missing ones. Dates, numbers and durations go through `useFormat` (Intl, the person's time zone). API errors have codes the page translates.
+Text that doesn't fit ends in "…" and shows in full under the mouse, at the keyboard's focus and on a long press (`KtFullText`, once for the whole app; it finds cut-off text by itself). English, French, German and Italian in `web/src/locales/*.json`. ESLint refuses literal text in JSX, and a test finds missing and unused keys. Setting, hardware feature and permission names come from `shared/` in English; `locales/registry/*.json` translate them by that text, and a test finds missing ones. Dates, numbers and durations go through `useFormat` (Intl, the person's time zone). API errors have codes the page translates.
 
 ## Live
 
