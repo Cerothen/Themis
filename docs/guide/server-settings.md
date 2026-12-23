@@ -28,7 +28,7 @@ How many days each kind of data is kept. Everything starts at 30 days, except th
 What a device does when it can't reach the server for a long time.
 
 - **Lift restrictions after (days):** 90 to begin with. The device then drops its rules and offers to reconnect or to stop being managed. 0 never lifts.
-- **Offer erase instead of lifting:** the device stays locked and offers only to reconnect or to be erased. Nothing is erased without somebody confirming it on the device. Emergency calls always work.
+- **Offer erase instead of lifting:** the device stays locked and offers only to reconnect or to be erased. Nothing is erased without somebody confirming it on the device. Emergency calls always work. **Admin** with the device PIN works too: pause the rules there to use the device without erasing it.
 - **Time server:** Android devices ask it for the real time, so that changing the clock can't cheat this countdown.
 
 You are told 30, 14, 7 and 1 days before.

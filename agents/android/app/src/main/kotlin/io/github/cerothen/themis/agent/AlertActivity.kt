@@ -106,8 +106,7 @@ class AlertActivity : ComponentActivity() {
                 .setFullScreenIntent(pi, true)
                 .setCategory(if (kind == Kind.RING) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_MESSAGE)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setOngoing(kind == Kind.RING)
-                .setAutoCancel(kind != Kind.RING)
+                .setAutoCancel(true)
                 .build()
             ctx.getSystemService(NotificationManager::class.java).notify(if (kind == Kind.RING) RING_ID else MESSAGE_ID, n)
         }

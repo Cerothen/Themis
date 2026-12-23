@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -52,6 +53,7 @@ type Agent struct {
 	remaining     *int64 // at the last tick, in the window lastRef
 	lastRef       string
 	cover         string
+	filesUntil    time.Time // a parent looks through files
 	grace         time.Time // an allowed app was just opened: the full-screen page stays away
 	front         string
 	url           string
@@ -240,6 +242,12 @@ func (a *Agent) lockout() string {
 	case a.rules == nil || !a.s.Clock.Expired(a.rules.Device.Lockout):
 		return ""
 	case a.rules.Device.Lockout.WipeOnExpiry:
+		// A parent who knows the PIN paused the rules or gave time here: that holds until it ends.
+		if now := a.Now(); now.Before(a.s.Paused) || slices.ContainsFunc(a.s.Temp, func(w rules.TempWindow) bool {
+			return w.Mode != rules.NoAccess && !now.Before(w.StartsAt) && now.Before(w.EndsAt)
+		}) {
+			return ""
+		}
 		return "locked"
 	}
 	return "released"
@@ -279,6 +287,9 @@ func (a *Agent) coverFor(p *rules.Policy) string {
 	}
 	if p == nil || p.Paused || p.Reason == "" {
 		return ""
+	}
+	if p.Child == nil && a.rules.MustSignIn() {
+		return p.Reason // whatever is open, even what is always allowed
 	}
 	// A game that earns time runs in our own window, and an app that is always allowed stays usable.
 	if a.play != nil && !a.playing.free && p.Earning() != nil {
@@ -420,8 +431,23 @@ func childName(p *rules.Policy) string {
 	return p.Child.Name
 }
 
+// watched is what a parent is doing on this device right now, or "".
+func (a *Agent) watched() string {
+	var out []string
+	switch {
+	case a.sharing && a.live:
+		out = append(out, a.pages.text(a.seat.Lang, "live_control_text"))
+	case a.sharing:
+		out = append(out, a.pages.text(a.seat.Lang, "live_view_text"))
+	}
+	if time.Now().Before(a.filesUntil) {
+		out = append(out, a.pages.text(a.seat.Lang, "files_text"))
+	}
+	return strings.Join(out, " ")
+}
+
 func (a *Agent) plan(p *rules.Policy, cover string) Plan {
-	plan := Plan{Seat: a.seat, Cover: cover, Block: func(rules.App) bool { return false }}
+	plan := Plan{Seat: a.seat, Cover: cover, Note: a.watched(), Block: func(rules.App) bool { return false }}
 	if a.lockout() == "locked" {
 		plan.Block = func(x rules.App) bool { return !x.Essential && !x.System && x.ID() != Self }
 	}

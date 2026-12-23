@@ -14,6 +14,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	v1 "github.com/Cerothen/themis/server/internal/api/v1"
 )
 
 func (c *client) raw(method, path, contentType string, body []byte, want int) []byte {
@@ -99,6 +101,26 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 	dc.raw("GET", d+"/children/nobody/avatar", "", nil, 404)
 	dc.do("PUT", d+"/children/"+child+"/credential", obj{"kind": "pin", "hash": "1234"}, 422, nil)
 	dc.do("PUT", d+"/children/"+child+"/credential", obj{"kind": "pin", "hash": "pbkdf2-sha256$1000$aaaa$bbbb"}, 204, nil)
+	// A device whose copy is old asks the server, five wrong tries a minute.
+	hash, _ := v1.HashCredential("2580")
+	dc.do("PUT", d+"/children/"+child+"/credential", obj{"kind": "pin", "hash": hash}, 204, nil)
+	try := func(kid, secret string, code int, ok any) {
+		t.Helper()
+		var out obj
+		dc.do("POST", d+"/sign-in/check", obj{"childId": kid, "secret": secret}, code, &out)
+		if out["ok"] != ok {
+			t.Fatalf("%q of %q: %v", secret, kid, out)
+		}
+	}
+	try("nobody", "2580", 404, nil)
+	for range 6 {
+		try(child, "2580", 200, true) // right ones don't count
+	}
+	for range 4 {
+		try(child, "1111", 200, false)
+	}
+	try("", "2580", 200, false) // the device PIN is another one
+	try(child, "2580", 429, nil)
 	c.do("PUT", v+"/devices/"+dev+"/wireguard", obj{"config": "nonsense"}, 422, nil)
 	c.do("PUT", v+"/devices/"+dev+"/wireguard", obj{"config": "[Interface]\nPrivateKey = x\n[Peer]\nPublicKey = y"}, 200, nil)
 	var b obj

@@ -38,6 +38,8 @@ Games and [game groups](learning.md#game-groups) the child finds under **Free-ti
 
 How the child signs in on devices that ask who is using them: nothing (they only tap their name), a PIN of 4 to 12 digits, a password, picking their symbol out of four, or a pattern through at least 4 dots. Symbols and patterns suit children who can't read yet.
 
+Whether a device asks is set in its [Children](devices.md) tab, or for many devices at once with [With no child signed in](settings-reference.md#device) in a device policy.
+
 Sign-in works without internet: the device only gets a scrambled form that can be checked but not read. Nobody can look up the current sign-in; set a new one when it is forgotten. With the policy setting [Children can change their own sign-in](settings-reference.md#device) they can do it themselves on the device.
 
 ## Data

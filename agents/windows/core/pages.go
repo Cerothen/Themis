@@ -745,29 +745,44 @@ type action struct {
 
 var errNo = errors.New("no")
 
-// check tries a secret; after five misses every further try has to wait, longer each time.
-func (a *Agent) check(who string, ok func() bool, out map[string]any) bool {
-	a.mu.Lock()
-	g := a.s.Guards[who]
-	if g == nil {
-		g = &rules.Guard{}
-		a.s.Guards[who] = g
+// check tries a secret of a child, or the device PIN for nobody. One that isn't right here may have
+// been changed a moment ago, so the server is asked before anybody is told it is wrong.
+func (a *Agent) check(ctx context.Context, child, secret string, here func() bool, out map[string]any) bool {
+	wait := func() bool {
+		w := a.s.Tries.Wait()
+		if w > 0 {
+			out["wait"] = int(w/time.Second) + 1
+		}
+		return w > 0
 	}
-	wait := g.Wait()
-	a.mu.Unlock()
-	if wait > 0 {
-		out["wait"] = int(wait/time.Second) + 1
+	a.mu.Lock()
+	if wait() {
+		a.mu.Unlock()
 		return false
 	}
-	good := ok()
-	a.mu.Lock()
-	g.Note(good)
-	a.dirty = true
-	if w := g.Wait(); w > 0 {
-		out["wait"] = int(w/time.Second) + 1
-	}
+	a.s.Tries.Take()
 	a.mu.Unlock()
-	return good
+	ok := here()
+	if !ok && secret != "" {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		var err error
+		if ok, err = a.Client.CheckSecret(ctx, child, secret); err != nil {
+			a.log.Info("server not asked about a sign-in", "err", err)
+		}
+		if ok {
+			poke(a.due) // the rules here are old
+		}
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.dirty = true
+	if ok {
+		a.s.Tries.Right()
+	} else {
+		wait()
+	}
+	return ok
 }
 
 func (p *pages) do(ctx context.Context, name, key string, in action, out map[string]any) error {
@@ -810,7 +825,7 @@ func (p *pages) do(ctx context.Context, name, key string, in action, out map[str
 		if target == nil {
 			return errNo
 		}
-		if c := target.Credential; c != nil && c.Kind != "none" && c.Kind != "" && !a.check(target.ID, func() bool { return rules.CheckSecret(c.Hash, in.Secret) }, out) {
+		if c := target.Credential; c != nil && c.Kind != "none" && c.Kind != "" && !a.check(ctx, target.ID, in.Secret, func() bool { return rules.CheckSecret(c.Hash, in.Secret) }, out) {
 			out["wrong"] = true
 			return nil
 		}
@@ -829,7 +844,7 @@ func (p *pages) do(ctx context.Context, name, key string, in action, out map[str
 		if child == nil || !child.Flag("login.child_can_change", true) || in.Kind != "" && !rules.Acceptable(in.Kind, in.New) {
 			return errNo
 		}
-		if c := child.Credential; c != nil && c.Kind != "none" && c.Kind != "" && !a.check(child.ID, func() bool { return rules.CheckSecret(c.Hash, in.Secret) }, out) {
+		if c := child.Credential; c != nil && c.Kind != "none" && c.Kind != "" && !a.check(ctx, child.ID, in.Secret, func() bool { return rules.CheckSecret(c.Hash, in.Secret) }, out) {
 			out["wrong"] = true
 			return nil
 		}
@@ -969,7 +984,7 @@ func (p *pages) doAdmin(ctx context.Context, name, key string, in action, child 
 		if hash == "" && extraPIN == "" {
 			return errors.New("no_pin_yet")
 		}
-		if !a.check("pin", func() bool {
+		if !a.check(ctx, "", in.Secret, func() bool {
 			return extraPIN != "" && in.Secret == extraPIN || hash != "" && rules.CheckSecret(hash, in.Secret)
 		}, out) {
 			out["wrong"] = true

@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
     fun unlock() {
         unlockedUntil = SystemClock.elapsedRealtime() + ADMIN_MS
         BlockerAccessibilityService.adminGrace()
+        SignInHold.openForAdmin(this)
         go(Page.ADMIN)
     }
 

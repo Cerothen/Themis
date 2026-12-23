@@ -192,7 +192,7 @@ features:
           notes: User consents once; the child can turn the VPN off.
         - tier: device_owner
           minSdk: 26
-          api: DevicePolicyManager.setAlwaysOnVpnPackage(lockdown = true)
+          api: DevicePolicyManager.setAlwaysOnVpnPackage
           notes: Cannot be turned off.
     ios:
       support: none
@@ -825,7 +825,7 @@ features:
           notes: The child allows the VPN once and can turn it off in Settings. Apps with their own encrypted DNS (DoH/DoT) bypass it.
         - tier: device_owner
           minSdk: 26
-          api: DevicePolicyManager.setAlwaysOnVpnPackage (optional lockdown) + Chrome DnsOverHttpsMode=off managed setting
+          api: DevicePolicyManager.setAlwaysOnVpnPackage + Chrome DnsOverHttpsMode=off managed setting
           notes: Android 10+ also forces Private DNS to automatic and blocks changing it (setGlobalPrivateDnsModeOpportunistic, DISALLOW_CONFIG_PRIVATE_DNS). Only one VPN can run at a time.
     ios:
       support: partial
@@ -980,6 +980,53 @@ features:
     macos:
       support: full
       notes: Menu bar item from the per-user agent
+    verify: true
+
+  - id: integrity.wifi_help
+    category: integrity
+    name: Turn Wi-Fi on for a while after a day without contact
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          maxSdk: 28
+          api: WifiManager.setWifiEnabled
+          notes: Android 10+ only allows it to a device owner.
+        - tier: device_owner
+          minSdk: 29
+          api: WifiManager.setWifiEnabled
+          notes: Up to 30 minutes, once in 24 hours, after 30 minutes of use without contact.
+    ios:
+      support: none
+    windows:
+      support: none
+      notes: Not built.
+    macos:
+      support: none
+    verify: true
+
+  - id: integrity.must_sign_in
+    category: integrity
+    name: Nothing but the sign-in page until somebody signs in
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: AccessibilityService (brings the sign-in page back and shuts the notification shade)
+          notes: The home screen can be seen for a moment.
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.setLockTaskPackages and Activity.startLockTask, with the lock screen and power menu left on
+          notes: No Home, recent apps, notifications or quick settings. The phone app and emergency calls keep working.
+    ios:
+      support: partial
+      notes: Every app is closed; the home screen and Control Center can't be hidden.
+    windows:
+      support: full
+      notes: The page covers the whole screen.
+    macos:
+      support: partial
+      notes: A page over the whole screen, planned.
     verify: true
 
   - id: integrity.prevent_uninstall

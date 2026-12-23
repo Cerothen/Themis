@@ -1,4 +1,5 @@
-import { Group, NumberInput, SegmentedControl, Select, Stack, Switch, Text } from '@mantine/core';
+import { Group, NumberInput, SegmentedControl, Select, Stack, Switch, Text, Tooltip } from '@mantine/core';
+import { IconDeviceMobileStar, IconUserStar } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../api/client';
 import { Info } from '../help/help';
@@ -42,6 +43,7 @@ export function KtSettingField({
           <Text size="sm" fw={500}>
             {reg(setting.name)}
             {setting.help && <Info text={reg(setting.help)} />}
+            {setting.kinds?.length ? <OnlyIn kind={setting.kinds[0]} /> : null}
           </Text>
         </div>
         <Group gap="xs" wrap="nowrap">
@@ -81,6 +83,18 @@ export function KtSettingField({
         </Text>
       )}
     </Stack>
+  );
+}
+
+/** Marks a setting that the other kind of policy doesn't have. */
+function OnlyIn({ kind }: { kind: string }) {
+  const { t } = useTranslation();
+  const text = t(kind === 'device' ? 'settings.onlyDevice' : 'settings.onlyChild');
+  const Icon = kind === 'device' ? IconDeviceMobileStar : IconUserStar;
+  return (
+    <Tooltip label={text} multiline maw={280} events={{ hover: true, focus: true, touch: true }}>
+      <span role="img" aria-label={text} tabIndex={0} style={{ display: 'inline-flex', verticalAlign: 'middle', marginInlineStart: 4, color: 'var(--mantine-color-grape-text)' }}><Icon size={16} /></span>
+    </Tooltip>
   );
 }
 

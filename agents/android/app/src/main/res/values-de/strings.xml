@@ -123,6 +123,7 @@
     <string name="pin">PIN</string>
     <string name="password">Passwort</string>
     <string name="pattern_hint">Zeichne dein Muster durch mindestens 4 Punkte</string>
+    <string name="checking">Wird geprüft …</string>
     <string name="wrong_try">Das stimmt nicht. Versuche es noch einmal.</string>
     <string name="too_many">Zu viele Versuche. Warte %1$d Sekunden.</string>
     <string name="sign_in_broken">Diese Anmeldung funktioniert nicht mehr. Bitte einen Elternteil um eine neue.</string>

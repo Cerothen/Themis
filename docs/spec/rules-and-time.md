@@ -63,18 +63,24 @@ A list of games and game groups on each child, shown in the app when `games.arca
 
 ## Shared devices and sign-in
 
-`default_child`: the device always runs as that child. `ask`: the child picks their name and signs in with nothing, a PIN, a password, their symbol out of four, or a 3 x 3 pattern. Only a salted hash (PBKDF2) reaches the device, so it works offline. The choice is forgotten when the screen goes off. Until someone is signed in, `device.no_child_access` applies. With `login.child_can_change` a child can change their own sign-in on the device. Symbols are listed in `shared/symbols.json`.
+`default_child`: the device always runs as that child. `ask`: the child picks their name and signs in with nothing, a PIN, a password, their symbol out of four, or a 3 x 3 pattern. Only a salted hash (PBKDF2) reaches the device, so it works offline. The choice is forgotten when the screen goes off (iOS: at the end of the day). Until someone is signed in, `device.no_child_access` applies. It is only in device policies, because no child policy applies then: `sign_in_only` blocks the apps, `unrestricted` nothing, and `must_sign_in` makes every device ask, also one with a default child, and leaves nothing but the sign-in page, the phone and emergency calls. On Android that is lock task mode with full control, and with accessibility only the page coming back; Windows covers the screen; iOS shields the apps. The device PIN, a pause and the anti-lockout lift it. An account of a computer or tablet that is linked to a child counts as signed in. With `login.child_can_change` a child can change their own sign-in on the device. Symbols are listed in `shared/symbols.json`.
+
+**Checking a secret.** The device compares with the hash it got at the last sync, so signing in works offline. If that says no, or is still calculating on a slow device, it asks `POST /api/device/v1/sign-in/check`, which knows a change made a moment ago; without an answer in 5 seconds the secret is wrong. Meanwhile the input is locked and shows a wheel. Android keeps an HMAC of a secret that was right, under a key in the Android key store and only for the current hash, and recognises it at once the next time. Five wrong tries a minute are allowed per device, for all children and the device PIN together; the server counts the same way.
 
 ## Offline
 
 The bundle holds 8 days of finished segments and a plain week. A device offline for longer repeats that week by weekday. Uploads wait in order and are safe to repeat.
+
+**Wi-Fi turned off.** When Wi-Fi is off and the server hasn't been reached for 24 hours, in which the screen was on for at least 30 minutes, an Android device with full control (before Android 10 any) turns Wi-Fi on for up to 30 minutes, at most once in 24 hours, and tries a check-in every minute. It turns it off again once everything is synced or the time is over, and leaves it alone if somebody turns it off meanwhile (`WifiHelp`). Windows doesn't do this, and iOS lets no app do it.
 
 ## Anti-lockout
 
 A lost server must not lock a child out for good. These are server settings (Settings › Server), the same for every device. The device counts how long the server has been silent, using its own uptime and network time (the server to ask is a setting), so changing the clock doesn't help. After 90 days (a setting, 0 for never):
 
 - by default the **restrictions lift**. The device offers to stop being managed (keeps data, removes the app) or to reconnect, and enforces again as soon as the server answers;
-- with "erase instead of release" it **stays locked** and offers only Erase or Reconnect, plus emergency calls. Nothing is ever erased without a person confirming on the device.
+- with "erase instead of release" it **stays locked** and offers only Erase or Reconnect, plus emergency calls and Admin. Nothing is ever erased without a person confirming on the device.
+
+The device PIN is stored on the device and doesn't expire, so Admin opens in both states. A pause or a temporary window started there opens a device that stayed locked until it ends.
 
 Parents are warned at 30, 14, 7 and 1 days, by the server.
 
@@ -88,9 +94,9 @@ Fixtures in `shared/fixtures/bundle-v2/` hold bundles with expected decisions. T
 
 - **Home** shows time left or why apps are locked, the bank, use per device, free-time games, chores and asking for time.
 - **What parents can see** lists what is collected and for how long.
-- A permanent notice says the device is managed. Warnings come at 10, 5 and 1 minutes. A screenshot, live view or file browsing always shows a notice.
+- One permanent notice says the device is managed, and it is the only one that can't be dismissed (on Windows the icon beside the clock). Its text also tells what lasts, such as a live view or somebody looking through files. Everything else is a notice about something that happened: warnings at 10, 5 and 1 minutes, a screenshot, a parent's answer.
 - `device.show_block_reason` names the rule that blocked an app.
-- **Override PIN:** opens Admin info (server, sync, control, pause, temporary window, stop managing). Every fifth wrong try locks entry for 30 s, doubling up to 1 h. Temporary windows started there are logged.
+- **Override PIN:** opens Admin info (server, sync, control, pause, temporary window, stop managing). Five wrong tries a minute, shared with the children's sign-ins. Temporary windows started there are logged.
 - **Settings guard** (`android.settings_guard`): with accessibility on, the app backs out of system screens that show its name. A pause, or 10 minutes after the PIN, lifts it.
 
 ## Calls

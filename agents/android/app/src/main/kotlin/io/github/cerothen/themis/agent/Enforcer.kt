@@ -251,7 +251,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
                 .takeIf { it.isNotEmpty() }?.let { DebugLog.w(TAG, "could not suspend: ${it.joinToString()}") }
             if (plan.unsuspend.isNotEmpty()) dpm.setPackagesSuspended(admin, plan.unsuspend.toTypedArray(), false)
             lastSuspended = want
-            val lockBar = !locked && policy?.lockStatusBar == true
+            val lockBar = !locked && (policy?.lockStatusBar == true || SignInHold.wanted(AgentApp.from(ctx)))
             if (lockBar != lastStatusBarLocked) {
                 DebugLog.i(TAG, "status bar ${if (lockBar) "locked" else "open"}, accepted: ${statusBar(lockBar)}")
                 lastStatusBarLocked = lockBar

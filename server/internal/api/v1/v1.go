@@ -440,6 +440,10 @@ func (d *Deps) preparePolicy(ctx context.Context, tx *sql.Tx, p *auth.Principal,
 			pr.add("unknown", "settings.%s", k)
 			continue
 		}
+		if !s.In(pol.Kind) { // offered here before it moved to the other kind only; it never did anything
+			delete(pol.Settings, k)
+			continue
+		}
 		if pol.OS != nil && !slices.Contains(s.OS, *pol.OS) {
 			pr.add("wrong_os", "settings.%s", k)
 		} else if code := checkSettingValue(s, v); code != "" {

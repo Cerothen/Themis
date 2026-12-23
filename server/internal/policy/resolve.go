@@ -110,7 +110,7 @@ func Resolve(spec policyspec.Spec, in Input) (Effective, error) {
 			continue
 		}
 		for _, p := range chain {
-			if v, ok := p.Settings[s.Key]; ok {
+			if v, ok := p.Settings[s.Key]; ok && s.In(p.Kind) {
 				e.Settings[s.Key] = Value{Value: v, Source: Source{PolicyID: p.ID, PolicyName: p.Name}}
 				break
 			}

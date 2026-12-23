@@ -1407,6 +1407,26 @@ components:
       required:
         - apps
       type: object
+    Device-check-secretRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Device-check-secretRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        childId:
+          description: "Empty: the device PIN"
+          type: string
+        secret:
+          maxLength: 128
+          minLength: 1
+          type: string
+      required:
+        - secret
+      type: object
     Device-child-credentialRequest:
       additionalProperties: false
       properties:
@@ -5520,6 +5540,13 @@ components:
           type: string
         key:
           type: string
+        kinds:
+          description: "The only kinds of policy that offer it: child or device; both when left out"
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         max:
           format: int64
           type: integer
@@ -5956,6 +5983,21 @@ components:
         - windows
         - holidays
         - name
+      type: object
+    SecretAnswer:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/SecretAnswer.json
+          format: uri
+          readOnly: true
+          type: string
+        ok:
+          type: boolean
+      required:
+        - ok
       type: object
     ServerSettings:
       additionalProperties: false
@@ -7897,6 +7939,31 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Time, chores and requests of this device's children, from all their devices
+      tags:
+        - Device API
+  /api/device/v1/sign-in/check:
+    post:
+      operationId: device-check-secret
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Device-check-secretRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecretAnswer"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Whether a child's sign-in or the device PIN is right now, for a device whose copy may be old
       tags:
         - Device API
   /api/device/v1/temp-windows:

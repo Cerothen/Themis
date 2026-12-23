@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import io.github.cerothen.themis.domain.Credential
 import io.github.cerothen.themis.domain.LocalTempWindow
 import io.github.cerothen.themis.domain.Mode
-import io.github.cerothen.themis.domain.PinGuard
 import io.github.cerothen.themis.domain.UntrustedServerException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -135,10 +134,10 @@ fun MainActivity.PinPage() {
     SecretInput(Credential.PIN, emptyList(), round, !busy) { pin ->
         busy = true
         scope.launch {
-            when (val r = SignIn.checkDevicePin(app.store, pin)) {
-                PinGuard.Result.Ok -> unlock()
-                is PinGuard.Result.Wrong -> message = getString(R.string.wrong_try)
-                is PinGuard.Result.LockedOut -> message = getString(R.string.too_many, (r.retryInMs + 999) / 1000)
+            when (val r = SignIn.checkDevicePin(app, pin)) {
+                SignIn.Result.Ok -> unlock()
+                SignIn.Result.Wrong -> message = getString(R.string.wrong_try)
+                is SignIn.Result.Wait -> message = getString(R.string.too_many, (r.ms + 999) / 1000)
                 null -> message = getString(R.string.no_pin_yet)
             }
             round++
@@ -380,6 +379,8 @@ fun MainActivity.LockoutPage(state: Lockout.State) {
         }
     }
     Button(onClick = { go(Page.RECONNECT) }) { Text(stringResource(R.string.reconnect)) }
+    // The PIN is kept on the device, so it works however long the server has been away.
+    OutlinedButton(onClick = { go(Page.PIN) }) { Text(stringResource(R.string.admin)) }
     OutlinedButton(onClick = { startActivity(Intent(Intent.ACTION_DIAL)) }) { Text(stringResource(R.string.emergency_call)) }
 }
 

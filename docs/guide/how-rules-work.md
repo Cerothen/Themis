@@ -45,6 +45,8 @@ On Android a push app that wakes the device, such as ntfy, always keeps running 
 
 A change reaches a connected device within seconds. A sleeping one is woken if it has a push service, about a minute after your last change; otherwise it gets the change at its next check-in or when the screen comes on ([Let the server wake it](add-a-device.md#4-let-the-server-wake-it)). Without internet a device keeps following the last rules: it holds 8 days of them and then repeats that week.
 
+If somebody turns Wi-Fi off, an Android device with full control helps itself: after 24 hours without contact, with at least 30 minutes of use, it turns Wi-Fi on for up to 30 minutes to catch up, once a day, and then off again.
+
 ## If the server is gone
 
 A server that disappears must not lock a child out for good. After 90 days without contact a device lifts its rules by itself and offers to reconnect or to be let go. You are told 30, 14, 7 and 1 days before. The time, and whether it should stay locked instead, are under [Server settings](server-settings.md#anti-lockout).

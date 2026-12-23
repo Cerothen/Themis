@@ -27,6 +27,7 @@ import io.github.cerothen.themis.domain.Symbols
 import io.github.cerothen.themis.domain.UntrustedServerException
 import io.github.cerothen.themis.domain.UsageMeter
 import io.github.cerothen.themis.domain.Verdict
+import io.github.cerothen.themis.domain.WifiHelp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -240,6 +241,7 @@ class AgentService : Service(), Commands.Host {
                     keepAwake(context, SCREEN_OFF_LINGER_MS + AFTER_SYNC_AWAKE_MS)
                     // Whoever was switched to is gone; a device with its own child is that child's again.
                     app.store.sessionChildId = null
+                    SignInHold.screenOff()
                     asleepDone = 0
                     scheduleCheckin(checkinWait(0))
                 }
@@ -258,7 +260,7 @@ class AgentService : Service(), Commands.Host {
     }
 
     private fun askWho() {
-        if (DeviceUsers.inFront(this) && app.enforcer.asksForChild && app.enforcer.childId() == null && Lockout.state(app.store) == Lockout.State.NORMAL) ChildPickerActivity.show(this)
+        if (DeviceUsers.inFront(this) && (app.enforcer.asksForChild && app.enforcer.childId() == null || SignInHold.wanted(app)) && Lockout.state(app.store) == Lockout.State.NORMAL) ChildPickerActivity.show(this)
     }
 
     /** Fetch the children's shared time at the next loop (screen on, or another device uploaded). */
@@ -300,6 +302,7 @@ class AgentService : Service(), Commands.Host {
         val e = app.enforcer
         val s = app.store
         withContext(Dispatchers.IO) { Lockout.tick(s) }
+        helpWifi()
         // Lost control (e.g. accessibility turned off): check in now so parents hear about it.
         val tier = e.tier
         if (lastTier != null && tier < lastTier!!) nextCheckinAt = 0
@@ -326,6 +329,7 @@ class AgentService : Service(), Commands.Host {
         e.recordUsed(meter.drain())
         recordUsage(fg, policy?.rules)
         val blockedNow = e.apply(policy, if (fg == game) null else fg, screenOn)
+        SignInHold.step(app, fg, screenOn)
         DebugLog.change(TAG) {
             "child ${policy?.childId ?: "nobody"}, window ${policy?.slot?.ref ?: "none"}, ${policy?.blockReason?.let { "locked: $it" } ?: if (policy == null) "no rules yet" else "open"}" +
                 "${if (policy?.paused == true) ", paused" else ""}, app ${fg ?: "unknown"}${if (blockedNow) " blocked" else ""}"
@@ -341,6 +345,32 @@ class AgentService : Service(), Commands.Host {
         val key = listOf(n.extras.getCharSequence(Notification.EXTRA_TEXT), n.actions?.joinToString { it.title }).joinToString("|")
         if (key != lastNoticeKey) { lastNoticeKey = key; notices.postStatus(n) }
         reportNow(policy, fg)
+    }
+
+    private var wifiHelp: WifiHelp? = null
+    private var wifiTryAt = 0L
+
+    /** Wi-Fi that somebody turned off keeps the rules old: see [WifiHelp]. */
+    @Suppress("DEPRECATION") // still works for a device owner, and before Android 10 for every app
+    private fun helpWifi() {
+        if (!app.store.enrolled || !app.enforcer.isDeviceOwner && Build.VERSION.SDK_INT >= 29) return
+        val wm = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java) ?: return
+        val now = SystemClock.elapsedRealtime()
+        val old = wifiHelp ?: app.store.wifiHelp
+        val clock = app.store.clock
+        // The stored count is a few minutes behind at most.
+        val silent = if (clock.contactAt == 0L) 0 else clock.silentMs + (now - clock.lastElapsed).coerceAtLeast(0)
+        val (new, todo) = old.step(silent, now, screenOn, wm.isWifiEnabled, SyncStatus.running)
+        wifiHelp = new
+        val saved = app.store.wifiHelp
+        if (todo != WifiHelp.Do.NOTHING || new.triedAt != saved.triedAt || new.leftMs == 0L != (saved.leftMs == 0L) || now - saved.lastElapsed !in 0..5 * 60_000L) app.store.wifiHelp = new
+        if (todo != WifiHelp.Do.NOTHING) {
+            val done = runCatching { wm.setWifiEnabled(todo == WifiHelp.Do.TURN_ON) }.getOrDefault(false)
+            DebugLog.i(TAG, "Wi-Fi ${if (todo == WifiHelp.Do.TURN_ON) "on: no contact for ${silent / 3_600_000} hours" else "off again"}, accepted: $done")
+        }
+        // While it is on because of this, a check-in is tried every minute until one works.
+        if (new.leftMs > 0 && silent >= WifiHelp.AFTER_MS && !SyncStatus.running && now - wifiTryAt >= 60_000 &&
+            getSystemService(android.net.ConnectivityManager::class.java).activeNetwork != null) { wifiTryAt = now; nextCheckinAt = 0 }
     }
 
     private var lastNow: NowReport? = null
@@ -523,6 +553,7 @@ class AgentService : Service(), Commands.Host {
         if (s.handshake == "update_agent") return@withLock
         val b = app.client.bundle()
         s.rules = b
+        QuickCheck.prune(s)
         DebugLog.i(TAG, "rules ${b.revision} stored: ${b.children.size} children, asks who: ${b.asks}")
         SyncStatus.lastRulesChangeAt = System.currentTimeMillis()
         // The rules carry these windows now.

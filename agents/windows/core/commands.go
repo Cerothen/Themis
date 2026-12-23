@@ -271,13 +271,15 @@ func (a *Agent) toldNow() {
 // share sends pictures of the screen until nobody watches any more.
 func (a *Agent) share(control bool) {
 	a.mu.Lock()
-	already := a.sharing
+	already, same := a.sharing, a.sharing && a.live == control
 	a.sharing, a.live = true, control
 	seat := a.seat
 	a.mu.Unlock()
-	if control {
+	switch {
+	case same:
+	case control:
 		a.tell("live_control", "live_control_text")
-	} else {
+	default:
 		a.tell("live_view", "live_view_text")
 	}
 	if already {

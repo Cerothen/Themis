@@ -36,6 +36,7 @@ function settings() {
     return [`## ${t.name}`, LINKED[t.id], ...bySection.map((sec) => mine.filter((s) => s.section === sec).map((s) => [
       `### ${s.name}`,
       s.help && dot(s.help),
+      s.kinds?.length && `*Only in ${s.kinds[0]} policies.*`,
       table(['Under', 'Choices', 'Default', 'Systems', 'Needs'], [[s.section, values(s), first(s), s.os.map((o) => OS[o]).join(', '), s.feature ? `[${features.get(s.feature)}](what-works-where.md)` : 'Nothing special']]),
     ].filter(Boolean).join('\n\n')).join('\n\n'))].filter(Boolean).join('\n\n');
   });
@@ -45,6 +46,8 @@ function settings() {
 What each setting of a policy does, tab by tab as in the policy editor. A setting is **Unset** until you press **Set**; an unset one is decided by the next policy in the list and, in the end, by the default policy of the device's system. The defaults below are what a new server starts with. How the order works is in [How rules work](how-rules-work.md).
 
 The badge beside a setting in the editor shows what it needs on a device. **Needs** names the same feature; [What works where](what-works-where.md) says which devices have it.
+
+Nearly every setting is in child policies and in device policies alike. The few that only one of them has carry a small symbol beside their name in the editor, and a remark here.
 
 ${parts.join('\n\n')}
 `;

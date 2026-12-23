@@ -13,6 +13,7 @@ import io.github.cerothen.themis.domain.RulesBundle
 import io.github.cerothen.themis.domain.Segment
 import io.github.cerothen.themis.domain.SharedState
 import io.github.cerothen.themis.domain.SilentClock
+import io.github.cerothen.themis.domain.WifiHelp
 import io.github.cerothen.themis.domain.games.CustomSession
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -94,6 +95,7 @@ class Store(private val context: Context) {
     /** An unverifiable server was met and parents haven't been told yet. */
     var untrustedUnreported: Boolean by flag()
     var clock: SilentClock by JsonFile("silent_clock.json", SilentClock.serializer(), SilentClock())
+    var wifiHelp: WifiHelp by JsonFile("wifi_help.json", WifiHelp.serializer(), WifiHelp())
     /** In another user account of a device: the id of that device. */
     var accountOf: String? by text()
     /** What the Device Owner handed this account to enrol with, until that worked (JSON). */
@@ -123,7 +125,10 @@ class Store(private val context: Context) {
     var sessionChildId: String? by text()
     /** Wall-clock millis until which restrictions are paused by the override PIN or a command. */
     var pausedUntil: Long by long()
-    var pinFailures: Int by int()
+    /** Wrong sign-ins and PINs of the last minute, so a restart doesn't clear them. */
+    var wrongTries: Int by int()
+    /** Sign-in hash to what [QuickCheck] keeps of the secret behind it. */
+    var quickChecks: Map<String, String> by JsonFile("quick_checks.json", MapSerializer(String.serializer(), String.serializer()), emptyMap())
     /** Apps a parent suspended by command, on top of the rules. */
     var manualSuspended: Set<String>
         get() = prefs.getStringSet("manualSuspended", emptySet())!!

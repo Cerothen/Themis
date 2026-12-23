@@ -64,7 +64,6 @@ function App() {
   if (!v || v.away) return <main class="narrow center"><p class="big">{t('one_moment')}</p></main>;
   const home = () => setPage('home');
   if (!v.enrolled) return <Setup v={v} />;
-  if (v.lockout) return <Lockout v={v} />;
   const leave = v.os !== 'ios' && (
     <>
       <button onClick={() => void send('lock')}>{t('lock')}</button>
@@ -85,6 +84,7 @@ function App() {
       )}
     </>
   );
+  if (v.lockout) return <><Lockout v={v} onAdmin={() => setPage('admin')} />{over}</>;
   if (v.play) return <><Play play={v.play} />{over}</>;
   const who = !v.child && !v.exempt && (v.children?.length ?? 0) > 0;
   return (

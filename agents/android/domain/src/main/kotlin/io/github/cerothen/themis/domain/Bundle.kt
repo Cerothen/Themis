@@ -236,8 +236,11 @@ data class RulesBundle(
 ) {
     fun child(id: String): ChildRules? = children.firstOrNull { it.id == id }
 
+    /** Nothing but the sign-in page until a child signs in or a parent opens the device. */
+    val mustSignIn: Boolean get() = noChild.text("device.no_child_access") == "must_sign_in"
+
     /** Whether children choose who they are on this device. */
-    val asks: Boolean get() = device.loginMode == "ask"
+    val asks: Boolean get() = device.loginMode == "ask" || mustSignIn
 
     /** Who uses the device: [signedIn], else its default child; null when somebody has to say who they are. */
     fun current(signedIn: String?): ChildRules? =

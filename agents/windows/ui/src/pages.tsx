@@ -168,7 +168,7 @@ export function AdminPage({ v, admin, onClose }: { v: View; admin: Admin; onClos
 }
 
 /** The server stayed away for longer than the parents allow. */
-export function Lockout({ v }: { v: View }) {
+export function Lockout({ v, onAdmin }: { v: View; onAdmin: () => void }) {
   const { go, problem } = useSend(), locked = v.lockout === 'locked';
   return (
     <main class="narrow">
@@ -177,6 +177,8 @@ export function Lockout({ v }: { v: View }) {
       <Address old="" />
       <p class="problem" role="alert">{problem}</p>
       {locked ? <Confirm text={t('erase_q')} label={t('erase')} run={() => void go('admin/erase')} /> : <Confirm text={t('offboard_q')} label={t('offboard')} run={() => void go('admin/remove')} />}
+      {/* The PIN is kept on the computer, so it works however long the server has been away. */}
+      <button onClick={onAdmin}>{t('admin')}</button>
     </main>
   );
 }

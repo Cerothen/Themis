@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, picture, t, useSend, type Kid } from './kit.tsx';
 import symbols from '../../../../shared/symbols.json';
 
@@ -33,7 +33,19 @@ export function Pattern({ onDone }: { onDone: (dots: string) => void }) {
 }
 
 /** Asks for one secret of a kind. */
-export function Secret({ kind, choices, onDone, busy }: { kind: string; choices?: string[]; onDone: (s: string) => void; busy?: boolean }) {
+export function Secret({ busy, ...p }: { kind: string; choices?: string[]; onDone: (s: string) => void; busy?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  // Nothing can be typed or drawn while it is checked; then the field is ready again.
+  useEffect(() => { if (!busy) box.current?.querySelector('input')?.focus(); }, [busy]);
+  return (
+    <div class="checking" aria-busy={busy}>
+      <div ref={box} inert={busy}><Fields {...p} busy={busy} /></div>
+      {busy && <span class="wheel" role="status" aria-label={t('checking')} />}
+    </div>
+  );
+}
+
+function Fields({ kind, choices, onDone, busy }: { kind: string; choices?: string[]; onDone: (s: string) => void; busy?: boolean }) {
   const [text, setText] = useState('');
   if (kind === 'pattern') return <Pattern onDone={onDone} />;
   if (kind === 'symbol') {

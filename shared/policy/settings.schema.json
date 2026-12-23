@@ -43,6 +43,7 @@
           "max": { "type": "integer" },
           "unit": { "type": "string" },
           "os": { "type": "array", "items": { "$ref": "#/$defs/os" }, "minItems": 1, "uniqueItems": true },
+          "kinds": { "type": "array", "items": { "enum": ["child", "device"] }, "minItems": 1, "maxItems": 1 },
           "default": {
             "oneOf": [
               { "$ref": "#/$defs/scalar" },

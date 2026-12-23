@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.Credential
-import io.github.cerothen.themis.domain.PinGuard
 import io.github.cerothen.themis.domain.Symbols
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
@@ -56,7 +55,7 @@ class ChildPickerActivity : ComponentActivity() {
         setContent {
             Themed {
                 var chosen by remember { mutableStateOf<ChildRules?>(null) }
-                BackHandler { if (chosen != null) chosen = null else moveTaskToBack(true) }
+                BackHandler { if (chosen != null) chosen = null else if (!SignInHold.held) moveTaskToBack(true) }
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val c = chosen
                     if (c == null) People(children) { if ((it.credential?.kind ?: Credential.NONE) == Credential.NONE) pick(it) else chosen = it }
@@ -106,10 +105,10 @@ class ChildPickerActivity : ComponentActivity() {
         SecretInput(kind, symbols, round, !busy) { secret ->
             busy = true
             scope.launch {
-                when (val r = SignIn.check(c, secret)) {
-                    PinGuard.Result.Ok -> pick(c)
-                    is PinGuard.Result.Wrong -> error = getString(R.string.wrong_try)
-                    is PinGuard.Result.LockedOut -> error = getString(R.string.too_many, (r.retryInMs + 999) / 1000)
+                when (val r = SignIn.check(app, c, secret)) {
+                    SignIn.Result.Ok -> pick(c)
+                    SignIn.Result.Wrong -> error = getString(R.string.wrong_try)
+                    is SignIn.Result.Wait -> error = getString(R.string.too_many, (r.ms + 999) / 1000)
                     null -> error = getString(R.string.sign_in_broken)
                 }
                 round++
@@ -122,6 +121,7 @@ class ChildPickerActivity : ComponentActivity() {
 
     private fun pick(child: ChildRules) {
         app.store.sessionChildId = child.id
+        SignInHold.leave(this)
         AgentService.poke(this)
         finish()
     }
@@ -130,12 +130,13 @@ class ChildPickerActivity : ComponentActivity() {
         private const val NOTIFY_ID = 20
 
         /**
-         * Opens the picker. Device Owner apps may start activities from the background; on other
-         * tiers Android may block that, so a full-screen notification is posted as well.
+         * Opens the picker. A Device Owner or an accessibility service may start activities from the
+         * background; without either Android may block that, so a notification opens it as well.
          */
         fun show(ctx: Context) {
             val intent = Intent(ctx, ChildPickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             runCatching { ctx.startActivity(intent) }
+            if (AgentApp.from(ctx).enforcer.canBlock) return
             val pi = PendingIntent.getActivity(ctx, 3, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(ctx, AgentApp.CH_ALERTS)
                 .setSmallIcon(R.drawable.ic_shield)
@@ -144,7 +145,8 @@ class ChildPickerActivity : ComponentActivity() {
                 .setContentIntent(pi)
                 .setFullScreenIntent(pi, true)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                .setOngoing(true)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
                 .build()
             ctx.getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, n)
         }

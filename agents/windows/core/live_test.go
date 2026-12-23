@@ -183,6 +183,25 @@ func TestLive(t *testing.T) {
 	pc.Change(func(s *coreSeat) { s.Locked = false })
 	wait("back to the usual child", func() bool { return name() == kid })
 
+	// A policy that wants everybody to sign in: also here, where it would be the usual child.
+	must1, err := s.Create("/policies", obj{"name": "Sign in", "kind": "device", "os": "windows", "settings": obj{"device.no_child_access": "must_sign_in"}, "items": []obj{}})
+	must(err)
+	must(s.Edit("device", dev, "/devices/"+dev+"/policies", obj{"policyIds": []string{must1}}))
+	pc.Show("explorer.exe")
+	wait("nobody gets past the sign-in", func() bool { a.Tick(); return name() == "" && pc.Plan().Cover == "no_child" })
+	if r := p.do("signin", obj{"child": other, "secret": "4712"}); r["wrong"] != true || name() != "" {
+		t.Fatalf("a wrong PIN: %v", r)
+	}
+	if r := p.do("signin", obj{"child": other, "secret": "4711"}); r["wrong"] != nil || name() != other {
+		t.Fatalf("sign in: %v, %q", r, name())
+	}
+	wait("open after signing in", func() bool { a.Tick(); return pc.Plan().Cover == "" })
+	must(s.Edit("device", dev, "/devices/"+dev+"/policies", obj{"policyIds": []string{}}))
+	pc.Change(func(s *coreSeat) { s.Locked = true })
+	wait("locked again", func() bool { return p.view()["away"] == true })
+	pc.Change(func(s *coreSeat) { s.Locked = false })
+	wait("the usual child again", func() bool { return name() == kid })
+
 	// Time.
 	pc.Show("minecraft.exe")
 	end, err := s.Window(kid, "time_limited", 1, nil)

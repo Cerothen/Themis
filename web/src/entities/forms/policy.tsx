@@ -94,6 +94,9 @@ function Section({ p, settings, name, os }: { p: FormProps; settings: Setting[];
   );
 }
 
+/** Whether this kind of policy has the setting. */
+const inKind = (s: Setting, kind: string) => !s.kinds?.length || s.kinds.includes(kind);
+
 /** The policy's tabs, sections and fields all come from the settings registry; linked groups sit on the tab they belong to. */
 export function usePolicyTabs(p: FormProps): FormTab[] {
   const { t } = useTranslation();
@@ -101,7 +104,7 @@ export function usePolicyTabs(p: FormProps): FormTab[] {
   const reg = useRegistry().data;
   const os = p.d.kind === 'device' ? String(p.d.os ?? 'android') : undefined;
   return (reg?.tabs ?? [])
-    .map((tab) => ({ tab, settings: (reg?.settings ?? []).filter((s) => s.tab === tab.id && (!os || (s.os ?? []).includes(os))), links: ITEM_KINDS[tab.id] ?? [] }))
+    .map((tab) => ({ tab, settings: (reg?.settings ?? []).filter((s) => s.tab === tab.id && inKind(s, String(p.d.kind)) && (!os || (s.os ?? []).includes(os))), links: ITEM_KINDS[tab.id] ?? [] }))
     .filter((x) => x.settings.length || x.links.length)
     .map((x) => {
       const keys = x.settings.map((s) => s.key);

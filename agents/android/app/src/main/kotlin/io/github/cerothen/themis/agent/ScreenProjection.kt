@@ -1,7 +1,6 @@
 package io.github.cerothen.themis.agent
 
 import android.app.Activity
-import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -47,7 +46,9 @@ class ScreenProjection : Service() {
             return START_NOT_STICKY
         }
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
-        ServiceCompat.startForeground(this, NOTIFY_ID, notice(), type)
+        // Android wants a notification here; the permanent one serves both services.
+        val app = AgentApp.from(this)
+        ServiceCompat.startForeground(this, Notices.STATUS_ID, Notices(this).status(app.enforcer.policy()), type)
         try {
             val mpm = getSystemService(MediaProjectionManager::class.java)
             val p = mpm.getMediaProjection(intent.getIntExtra(EXTRA_CODE, 0), data) ?: throw IllegalStateException("No projection")
@@ -86,14 +87,6 @@ class ScreenProjection : Service() {
         reader = null
         projection = null
     }
-
-    private fun notice(): Notification = NotificationCompat.Builder(this, AgentApp.CH_ALERTS)
-        .setSmallIcon(R.drawable.ic_shield)
-        .setContentTitle(getString(R.string.captured))
-        .setContentText(getString(R.string.captured_text))
-        .setOngoing(true)
-        .setOnlyAlertOnce(true)
-        .build()
 
     /** The newest frame as JPEG, at most [maxSide] pixels on its long side, or null when none came yet. */
     private fun frame(maxSide: Int, quality: Int): ByteArray? {
@@ -144,7 +137,7 @@ class ScreenProjection : Service() {
 
     companion object {
         private const val TAG = "ScreenProjection"
-        private const val NOTIFY_ID = 30
+        private const val ASK_ID = 31
         private const val EXTRA_CODE = "code"
         private const val EXTRA_DATA = "data"
         private const val ACTION_STOP = "stop"
@@ -172,12 +165,12 @@ class ScreenProjection : Service() {
                     .setContentIntent(pi)
                     .setAutoCancel(true)
                     .build()
-                runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).notify(NOTIFY_ID + 1, n) }
+                runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).notify(ASK_ID, n) }
             }
             try {
                 withTimeout(90_000) { d.await() }
             } finally {
-                runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).cancel(NOTIFY_ID + 1) }
+                runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).cancel(ASK_ID) }
             }
         }
 

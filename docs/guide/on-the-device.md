@@ -40,17 +40,19 @@ Warnings come 10, 5 and 1 minutes before the time is up.
 
 ![Who is using this device](images/app-sign-in.webp)
 
-On a shared device each child taps their name and signs in the way you set ([Sign-in and display](children.md#sign-in-and-display)). After the next screen lock the device is back to its usual child, or asks again. Too many wrong tries make it wait.
+On a shared device each child taps their name and signs in the way you set ([Sign-in and display](children.md#sign-in-and-display)). After the next screen lock the device is back to its usual child, or asks again. If the device doesn't recognise what was typed it asks the server, in case you changed it a moment ago; a small wheel turns meanwhile. After five wrong tries within a minute everybody has to wait, whoever's sign-in it was.
+
+To make every device ask, also one that belongs to a single child, set [With no child signed in](settings-reference.md#device) to **Must sign in** in a device policy. Android then shows no home screen and no quick settings until a child signs in or you enter the device PIN. That needs full control (*Device Owner*); with less, the sign-in page keeps coming back.
 
 ## What parents can see
 
 ![What parents can see](images/app-privacy.webp)
 
-The app tells the child openly what is collected and for how long. Android shows a permanent notice that the device is managed, and another one whenever somebody looks at the screen or files. Themis doesn't hide itself.
+The app tells the child openly what is collected and for how long. Android shows one permanent notice that the device is managed. Its text changes while somebody looks at the screen or files. On Windows the icon beside the clock does the same. Other notices tell about something that happened, such as your answer to a request, and can be swiped away. Themis doesn't hide itself.
 
 ## Admin pages
 
-Tap **Admin** at the top left and enter the **override PIN**. It is shown in the web app in the device's [Actions](devices.md#actions) tab and works without internet. Every fifth wrong try locks the entry, for 30 seconds at first and up to an hour. Temporary windows started there are in the [activity log](activity-log.md).
+Tap **Admin** at the top left and enter the **override PIN**. It is shown in the web app in the device's [Actions](devices.md#actions) tab and works without internet. It never expires: it opens the admin pages however long the device has been offline, also when [anti-lockout](server-settings.md#anti-lockout) has set in. Five wrong tries within a minute make the device wait. On a device that must sign in, the PIN opens it for 10 minutes or until the screen goes off. Temporary windows started there are in the [activity log](activity-log.md).
 
 ![Admin pages](images/app-admin.webp)
 

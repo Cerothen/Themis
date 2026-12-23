@@ -76,7 +76,13 @@ func (a *Agent) files(ctx context.Context, kind string, p payload) (map[string]a
 	if err != nil {
 		return nil, err
 	}
-	a.tell("files_title", "files_text")
+	a.mu.Lock()
+	first := time.Now().After(a.filesUntil)
+	a.filesUntil = time.Now().Add(2 * time.Minute)
+	a.mu.Unlock()
+	if first { // the rest of the visit is told by the icon beside the clock
+		a.tell("files_title", "files_text")
+	}
 	switch kind {
 	case "file_list":
 		return list(path)

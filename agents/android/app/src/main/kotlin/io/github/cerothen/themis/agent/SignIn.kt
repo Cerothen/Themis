@@ -5,16 +5,20 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,12 +26,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -35,35 +43,73 @@ import androidx.compose.ui.unit.sp
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.Credential
 import io.github.cerothen.themis.domain.DotPattern
-import io.github.cerothen.themis.domain.PinGuard
 import io.github.cerothen.themis.domain.PinHash
 import io.github.cerothen.themis.domain.Symbols
+import io.github.cerothen.themis.domain.TryLimit
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** Checks secrets against their hashes. Wrong tries are counted for as long as the app runs, so closing a screen doesn't reset them. */
+/**
+ * Checks what children and parents type to get in. The device knows the hashes and gets new ones
+ * with every sync, so this works offline. A secret that isn't right here may have been changed a
+ * moment ago: the server is asked before anybody is told it is wrong.
+ */
 object SignIn {
-    private val lock = Mutex()
-    private val guards = mutableMapOf<String, Pair<String, PinGuard>>()
-
-    /** Checks [secret] against [child]'s sign-in; null means there is nothing to check. */
-    suspend fun check(child: ChildRules, secret: String): PinGuard.Result? = check(child.id, child.credential?.takeIf { it.kind != Credential.NONE }?.hash, secret, 0) {}
-
-    /** Checks the device PIN. Its failures are kept across restarts. */
-    suspend fun checkDevicePin(store: Store, pin: String): PinGuard.Result? {
-        // Debug builds only: BuildConfig.DEV_ADMIN_PIN is empty in release.
-        if (BuildConfig.DEV_ADMIN_PIN.isNotEmpty() && pin == BuildConfig.DEV_ADMIN_PIN) return PinGuard.Result.Ok
-        return check("device", store.rules?.device?.overridePinHash?.ifEmpty { null }, pin, store.pinFailures) { store.pinFailures = it }
+    sealed interface Result {
+        data object Ok : Result
+        data object Wrong : Result
+        data class Wait(val ms: Long) : Result
     }
 
-    private suspend fun check(id: String, hash: String?, secret: String, failures: Int, keep: (Int) -> Unit): PinGuard.Result? = withContext(Dispatchers.Default) {
-        lock.withLock {
-            val decoded = hash?.let(PinHash::decodeOrNull) ?: return@withContext null
-            val guard = guards[id]?.takeIf { it.first == hash }?.second ?: PinGuard(decoded, failures).also { guards[id] = hash to it }
-            guard.check(secret, SystemClock.elapsedRealtime()).also { keep(guard.failures); DebugLog.i("SignIn", "${if (id == "device") "device PIN" else "child sign-in"}: ${it.javaClass.simpleName}, ${guard.failures} wrong in a row") }
-        }
+    private const val TAG = "SignIn"
+    private const val SERVER_MS = 5_000L
+    private val lock = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var limit: TryLimit? = null
+
+    /** Checks [secret] against [child]'s sign-in; null means there is nothing to check. */
+    suspend fun check(app: AgentApp, child: ChildRules, secret: String): Result? {
+        val c = child.credential?.takeIf { it.kind != Credential.NONE } ?: return null
+        return check(app, child.id, c.hash, secret)
+    }
+
+    /** Checks the device PIN; null when the device has none. */
+    suspend fun checkDevicePin(app: AgentApp, pin: String): Result? {
+        // Debug builds only: BuildConfig.DEV_ADMIN_PIN is empty in release.
+        if (BuildConfig.DEV_ADMIN_PIN.isNotEmpty() && pin == BuildConfig.DEV_ADMIN_PIN) return Result.Ok
+        return check(app, "", app.store.rules?.device?.overridePinHash?.ifEmpty { null } ?: return null, pin)
+    }
+
+    private suspend fun check(app: AgentApp, childId: String, hash: String, secret: String): Result = lock.withLock {
+        val store = app.store
+        val tries = limit ?: TryLimit(store.wrongTries, SystemClock.elapsedRealtime()).also { limit = it }
+        tries.waitMs(SystemClock.elapsedRealtime()).let { if (it > 0) return@withLock Result.Wait(it) }
+        val started = SystemClock.elapsedRealtime()
+        val ok = QuickCheck.knows(store, hash, secret) || slowly(app, childId, hash, secret)
+        DebugLog.i(TAG, "${if (childId.isEmpty()) "device PIN" else "child sign-in"} ${if (ok) "right" else "wrong"} after ${SystemClock.elapsedRealtime() - started} ms")
+        if (ok) return@withLock Result.Ok
+        store.wrongTries = tries.wrong(SystemClock.elapsedRealtime())
+        tries.waitMs(SystemClock.elapsedRealtime()).let { if (it > 0) Result.Wait(it) else Result.Wrong }
+    }
+
+    /** The hash takes seconds on a slow device, so the server is asked meanwhile: the first yes counts. */
+    private suspend fun slowly(app: AgentApp, childId: String, hash: String, secret: String): Boolean {
+        val here = scope.async { (PinHash.decodeOrNull(hash)?.matches(secret) == true).also { if (it) QuickCheck.keep(app.store, hash, secret) } }
+        val there = scope.async { runCatching { app.client.checkSecret(childId, secret) }.onFailure { DebugLog.i(TAG, "server not asked: ${it.message}") }.getOrDefault(false) }
+        val server = scope.async { withTimeoutOrNull(SERVER_MS) { there.await() } == true }
+        val (first, other) = select { here.onAwait { it to server }; server.onAwait { it to here } }
+        if (first) return true
+        val ok = other.await()
+        // Right only by the server's word: the rules here are old.
+        if (ok && here.isCompleted && !here.await()) AgentService.checkinNow(app)
+        return ok
     }
 
     /** The picture [child] picks at sign-in. Usually found ahead of time, because it is slow. */
@@ -76,10 +122,20 @@ object SignIn {
 
 /**
  * Takes one secret of [kind] and hands it to [onDone]. [symbols] are the pictures to choose
- * from. Bump [round] to clear it for another try.
+ * from. Bump [round] to clear it for another try. While the secret is checked it is not [enabled]
+ * and shows a wheel.
  */
 @Composable
 fun SecretInput(kind: String, symbols: List<String>, round: Int, enabled: Boolean = true, onDone: (String) -> Unit) {
+    val checking = stringResource(R.string.checking)
+    Box(contentAlignment = Alignment.Center) {
+        Column(Modifier.alpha(if (enabled) 1f else 0.35f), horizontalAlignment = Alignment.CenterHorizontally) { SecretFields(kind, symbols, round, enabled, onDone) }
+        if (!enabled) CircularProgressIndicator(Modifier.semantics { contentDescription = checking })
+    }
+}
+
+@Composable
+private fun SecretFields(kind: String, symbols: List<String>, round: Int, enabled: Boolean, onDone: (String) -> Unit) {
     when (kind) {
         Credential.SYMBOL -> FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -96,13 +152,16 @@ fun SecretInput(kind: String, symbols: List<String>, round: Int, enabled: Boolea
         else -> {
             val pin = kind == Credential.PIN
             var text by remember(round, kind) { mutableStateOf("") }
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(round) { if (round > 0) runCatching { focus.requestFocus() } } // the field was off during the check
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 OutlinedTextField(
                     text, { text = if (pin) it.filter { c -> c in '0'..'9' }.take(12) else it.take(64) },
                     label = { Text(stringResource(if (pin) R.string.pin else R.string.password)) },
                     visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = if (pin) KeyboardType.NumberPassword else KeyboardType.Password),
-                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = if (pin) KeyboardType.NumberPassword else KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions { if (text.isNotEmpty()) onDone(text) },
+                    singleLine = true, enabled = enabled, modifier = Modifier.focusRequester(focus),
                 )
                 Button(onClick = { onDone(text) }, enabled = enabled && text.isNotEmpty()) { Text(stringResource(R.string.ok)) }
             }

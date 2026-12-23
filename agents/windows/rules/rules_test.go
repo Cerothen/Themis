@@ -187,11 +187,20 @@ func TestMore(t *testing.T) {
 	if !c.Expired(Lockout{ExpireDays: 90}) || c.Expired(Lockout{}) {
 		t.Error(c)
 	}
-	var g Guard
+	var g Tries
 	for range 5 {
-		g.Note(false)
+		if w := g.Wait(); w > 0 {
+			t.Error("too early", w)
+		}
+		g.Take()
+		g.Right() // right ones don't count
+		g.Take()
 	}
-	if w := g.Wait(); w < 29*time.Second || w > 30*time.Second {
+	if w := g.Wait(); w < 59*time.Second || w > time.Minute {
+		t.Error(w)
+	}
+	again := Tries{N: g.N} // after a restart
+	if w := again.Wait(); w < 59*time.Second || w > time.Minute {
 		t.Error(w)
 	}
 }

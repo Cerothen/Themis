@@ -183,6 +183,11 @@ class Run:
         self.kid = self.s.items("/children")[0]["id"]
         self.dev = None
 
+    def lasting(self):
+        """What the app's notifications that can't be dismissed say; there must never be more than one."""
+        mine = [n for n in sh("dumpsys notification --noredact").split("NotificationRecord(") if f"pkg={PKG} " in n[:200]]
+        return [m[1] if (m := re.search(r"android\.text=\S* ?\(?(.*?)\)?\n", n)) else "" for n in mine if re.search(r"flags=\S*(ONGOING_EVENT|FOREGROUND_SERVICE)|flags=0x[0-9a-f]*[2367abef]\b", n)]
+
     def window(self, mode, minutes=60, earning=False):
         iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
         w = self.s.call("POST", f"/children/{self.kid}/temp-windows", {"mode": mode, "limitMinutes": minutes if mode == "time_limited" else 0, "earningAllowed": earning,
@@ -279,6 +284,71 @@ class Run:
         check("changed lockdowns reach Android", have, "" if have else re.sub(r"\s+", " ", sh("dumpsys user | grep -A12 'Effective restrictions' | head -14")))
         self.policy("Open", {"time.outside_windows": "unlimited"})
         check("and are lifted again", wait(lambda: not held("no_modify_accounts"), 90))
+
+    def sign_in(self):
+        """A device policy that wants everybody to sign in: nothing but that page until then."""
+        s = self.s
+        s.edit("child", self.kid, f"/children/{self.kid}/credential", {"kind": "pin", "secret": "2580"})
+        p = s.call("POST", "/policies", {"name": "Must sign in", "kind": "device", "os": "android", "settings": {"device.no_child_access": "must_sign_in"}, "items": []})
+        s.edit("device", self.dev, f"/devices/{self.dev}/policies", {"policyIds": [p["id"]]})
+        name = next(c["name"] for c in s.items("/children") if c["id"] == self.kid)
+        held = lambda: "mLockTaskModeState=LOCKED" in sh("dumpsys activity activities")
+        check("the sign-in page comes up and holds the device", wait(lambda: held() and front() == PKG, 60, 2), front())
+        sh("input keyevent 3")
+        open_game()
+        sh("cmd statusbar expand-settings")
+        time.sleep(3)
+        check("no Home, no app, no quick settings", front() == PKG and not any("Internet" in x or "Bluetooth" in x for x in texts()), front())
+
+        def enter(secret):
+            wait(lambda: any("PIN" in x for x in texts()), 30, 1)
+            tap("PIN") or sh("input keyevent 61")
+            sh(f"input text {secret}; input keyevent 66")
+
+        def right(what, before):
+            m = wait(lambda: (lambda l: l[-1] if len(l) > before else None)(re.findall(what + r" right after (\d+) ms", app_log())), 60, 1)
+            return int(m) if m else None
+
+        wait(lambda: tap(name), 30, 1)
+        enter("1111")
+        check("a wrong PIN is refused", wait(lambda: "child sign-in wrong after" in app_log(), 40, 1) and held())
+        enter("2580")
+        first = right("child sign-in", 0)
+        check("the right one opens the device", first is not None and wait(lambda: not held(), 30, 1), f"{first} ms")
+        sh("input keyevent 3")
+        check("Home works again", wait(lambda: front() != PKG, 20, 1), front())
+        sh("input keyevent 223")
+        time.sleep(3)
+        awake()
+        check("the next unlock asks again", wait(lambda: held() and front() == PKG, 60, 2), front())
+        wait(lambda: tap(name), 30, 1)
+        enter("2580")
+        again = right("child sign-in", 1)
+        check("and knows the PIN at once", again is not None and again < first, f"{again} ms")
+        sh("input keyevent 223")
+        time.sleep(3)
+        awake()
+        wait(lambda: held() and front() == PKG, 60, 2)
+        wait(lambda: tap("Admin"), 30, 1)
+        enter(s.call("GET", f"/devices/{self.dev}/pin")["pin"])
+        check("a parent opens it with the device PIN", wait(lambda: not held(), 60, 1))
+        s.edit("device", self.dev, f"/devices/{self.dev}/policies", {"policyIds": []})
+        time.sleep(5)
+
+    def wifi_help(self):
+        """Wi-Fi was turned off a day ago and the device was used since: it comes on until everything is synced."""
+        sh("svc wifi disable; svc data disable")
+        wait(lambda: "disabled" in sh("cmd wifi status"), 20, 1)
+        sh(f"am force-stop {PKG}")
+        clock = json.loads(sh(f"run-as {PKG} cat files/silent_clock.json"))
+        clock["silentMs"] = 25 * 3600_000
+        for name, content in (("silent_clock", clock), ("wifi_help", {"usedMs": 31 * 60_000, "lastSilent": 25 * 3600_000 - 1})):
+            adb("shell", f"echo '{json.dumps(content)}' | run-as {PKG} sh -c 'cat > files/{name}.json'")
+        sh(f"am start -n {PKG}/.agent.MainActivity")
+        check("Wi-Fi comes on after a day without contact", wait(lambda: "Wi-Fi on: no contact for 25 hours, accepted: true" in app_log() and "enabled" in sh("cmd wifi status").splitlines()[0], 60, 2))
+        check("and goes off once everything is synced", wait(lambda: "Wi-Fi off again, accepted: true" in app_log(), 240, 3) and wait(lambda: "disabled" in sh("cmd wifi status").splitlines()[0], 20, 1))
+        sh("svc wifi enable; svc data enable")
+        check("then the device is back", wait(lambda: self.status()["online"], 120, 2))
 
     def dns(self):
         g = self.s.call("POST", "/domain-groups", {"name": "Blocked sites", "sourceUrl": "", "sourceFormat": "plain", "refreshHours": 24, "domains": [{"domain": "blocked.example"}]})
@@ -568,12 +638,15 @@ class Run:
         check("screenshot", r["status"] == "done", r.get("result"))
         self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "start_live_share", "payload": {"control": True}})
         frame = wait(lambda: (lambda x: x[1] if x[0] == 200 else None)(self.s.raw("GET", f"/devices/{self.dev}/live")), 40, 1)
+        said = wait(lambda: [x for x in self.lasting() if "A parent can see and tap this screen" in x], 20, 1)
+        check("the one lasting notification says so", said and len(self.lasting()) == 1, self.lasting())
         check("live view sends pictures", frame and frame[:2] == b"\xff\xd8", f"{len(frame or b'') // 1024} KB")
         open_game()
         self.s.call("POST", f"/devices/{self.dev}/live/input", {"kind": "home"})
         check("remote control reaches the device", wait(lambda: "home sent" in app_log(), 20, 1))
         self.s.command(self.dev, "stop_live_share")
         check("live view stops", wait(lambda: "LiveShare: stopped" in app_log(), 20, 1))
+        check("and the notification is as before", wait(lambda: len(self.lasting()) == 1 and "A parent" not in self.lasting()[0], 20, 1), self.lasting())
 
     def calls(self):
         if "android.hardware.telephony" not in sh("pm list features"):
@@ -619,6 +692,7 @@ class Run:
         check("folder made on the device", wait(lambda: "e2e" in sh("ls /sdcard"), 30, 1))
         r = self.s.command(self.dev, "file_list", {"path": "/sdcard"})
         check("folder listed", "e2e" in json.dumps(r.get("result", {})))
+        check("the one lasting notification tells about the files", wait(lambda: len(self.lasting()) == 1 and "A parent can see, copy" in self.lasting()[0], 20, 1), self.lasting())
         self.s.command(self.dev, "file_delete", {"path": "/sdcard/e2e"})
 
     def fallback(self):
@@ -655,7 +729,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "sleep", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "sleep", "reboot", "offboard", "fallback"]
 
 
 def main():

@@ -67,6 +67,7 @@ type helper struct {
 
 	// Everything below belongs to the thread that owns the windows.
 	window  uintptr
+	note    string // what a parent is doing on this computer now
 	web     *edge.Chromium
 	making  bool
 	noWeb   bool
@@ -123,6 +124,12 @@ func (h *helper) handle(kind string, data json.RawMessage) (any, error) {
 			return nil, err
 		}
 		h.do(func() { h.tray(1, &n) })
+	case "status": // what the icon beside the clock says
+		var note string
+		if err := read(&note); err != nil {
+			return nil, err
+		}
+		h.do(func() { h.note = note; h.tray(1, nil) })
 	case "lock":
 		if u32("LockWorkStation") == 0 {
 			return nil, errors.New("Windows didn't lock")
@@ -602,7 +609,7 @@ type trayIcon struct {
 	balloonIcon uintptr
 }
 
-// tray adds (0), changes (1) or removes (2) the icon beside the clock; a change shows a notice.
+// tray adds (0), changes (1) or removes (2) the icon beside the clock; a change with a notice shows it.
 func (h *helper) tray(what uintptr, n *notice) {
 	t := trayIcon{hwnd: h.window, id: 1, flags: 7, message: wmTray, icon: u32("SendMessageW", h.window, 0x7f, 0, 0)}
 	t.size = uint32(unsafe.Sizeof(t))
@@ -616,7 +623,11 @@ func (h *helper) tray(what uintptr, n *notice) {
 		}
 		copy(to, u)
 	}
-	put(t.tip[:], Product)
+	tip := Product
+	if h.note != "" {
+		tip += "\n" + h.note
+	}
+	put(t.tip[:], tip)
 	if n != nil {
 		t.flags, t.infoFlags = 0x10, 1
 		title, body := n.Title, n.Body

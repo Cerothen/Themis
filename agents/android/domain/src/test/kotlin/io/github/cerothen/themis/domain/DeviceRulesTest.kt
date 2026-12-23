@@ -56,13 +56,19 @@ class DeviceRulesTest {
     }
 
     @Test
-    fun pinGuardLocksOut() {
-        val g = PinGuard(PinHash.create("2468"))
-        repeat(4) { assertIs<PinGuard.Result.Wrong>(g.check("0000", 0)) }
-        assertEquals(30_000, assertIs<PinGuard.Result.LockedOut>(g.check("0000", 0)).retryInMs)
-        assertIs<PinGuard.Result.LockedOut>(g.check("2468", 1_000))
-        assertEquals(PinGuard.Result.Ok, g.check("2468", 30_000))
-        assertEquals(0, g.failures)
+    fun fiveWrongTriesAMinute() {
+        val l = TryLimit()
+        repeat(4) { l.wrong(it * 1_000L) }
+        assertEquals(0, l.waitMs(4_000))
+        assertEquals(5, l.wrong(4_000))
+        assertEquals(56_000, l.waitMs(4_000))
+        assertEquals(0, l.waitMs(60_000)) // the first one is a minute old
+        l.wrong(60_000)
+        assertEquals(1_000, l.waitMs(60_000))
+        // A restart keeps them.
+        val again = TryLimit(5, 1_000)
+        assertEquals(60_000, again.waitMs(1_000))
+        assertEquals(0, again.waitMs(61_000))
     }
 
     @Test

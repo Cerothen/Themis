@@ -43,7 +43,7 @@ type state struct {
 	Answers   []rules.Answer       `json:"answers"` // each child's in their latest window
 	Revoked   []string             `json:"revoked"` // rounds the server doesn't know were clicked through
 	Saves     map[string]*gameSave `json:"saves"`   // "child|game"
-	Guards    map[string]*rules.Guard
+	Tries     rules.Tries
 	AppsHash  string    `json:"appsHash"`
 	Untrusted bool      `json:"untrusted"` // something answered in the server's place; parents don't know yet
 	Told      time.Time `json:"told"`
@@ -129,9 +129,6 @@ func (a *Agent) load() {
 	}
 	if a.s.Saves == nil {
 		a.s.Saves = map[string]*gameSave{}
-	}
-	if a.s.Guards == nil {
-		a.s.Guards = map[string]*rules.Guard{}
 	}
 }
 

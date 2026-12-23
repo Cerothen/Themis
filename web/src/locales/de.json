@@ -478,7 +478,9 @@
     "unset": "Nicht gesetzt",
     "unsetHint": "Hier nicht festgelegt. Wenn keine andere Richtlinie es festlegt: {{value}}.",
     "on": "Ein",
-    "off": "Aus"
+    "off": "Aus",
+    "onlyDevice": "Nur in Gerätrichtlinien. Eine Kinderrichtlinie hat diese Option nicht.",
+    "onlyChild": "Nur in Kinderrichtlinien. Eine Gerätrichtlinie hat diese Option nicht."
   },
   "start": {
     "intro": "Drei Schritte, um Themis einzurichten.",

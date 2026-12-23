@@ -123,6 +123,7 @@
     <string name="pin">PIN</string>
     <string name="password">Password</string>
     <string name="pattern_hint">Disegna il tuo segno passando per almeno 4 punti</string>
+    <string name="checking">Controllo…</string>
     <string name="wrong_try">Non è giusto. Riprova.</string>
     <string name="too_many">Troppi tentativi. Aspetta %1$d secondi.</string>
     <string name="sign_in_broken">Questo accesso non funziona più. Chiedi a un genitore di impostarne uno nuovo.</string>

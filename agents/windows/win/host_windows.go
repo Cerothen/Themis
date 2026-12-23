@@ -164,6 +164,7 @@ type attached struct {
 	last  report
 	at    time.Time
 	cover string // what it was told to cover the screen for
+	note  string // what its icon beside the clock was told to say
 	noWeb bool
 }
 
@@ -387,8 +388,13 @@ func (h *host) screen(p core.Plan) error {
 		at.mu.Lock()
 		was := at.cover
 		at.cover = want
+		note := at.note
+		at.note = p.Note
 		covered := at.last.Covered && time.Since(at.at) < 5*time.Second
 		at.mu.Unlock()
+		if note != p.Note {
+			_ = w.tell("status", p.Note)
+		}
 		switch {
 		case want != "" && was == "":
 			text := coverText[strings.ToLower(p.Seat.Lang + "  ")[:2]]

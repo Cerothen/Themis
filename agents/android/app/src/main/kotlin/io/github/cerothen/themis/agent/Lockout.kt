@@ -1,9 +1,12 @@
 package io.github.cerothen.themis.agent
 
 import android.os.SystemClock
+import io.github.cerothen.themis.domain.Mode
+import io.github.cerothen.themis.domain.Segment
 import org.apache.commons.net.ntp.NTPUDPClient
 import java.net.InetAddress
 import java.time.Duration
+import java.time.Instant
 
 /**
  * Anti-lockout: what happens when the server has been out of reach for the days a parent chose.
@@ -21,9 +24,16 @@ object Lockout {
         val config = store.rules?.device?.lockout ?: return State.NORMAL
         return when {
             !store.enrolled || !store.clock.expired(config) -> State.NORMAL
+            // A parent who knows the PIN paused the rules or gave time here: that holds until it ends.
+            config.wipeOnExpiry && openedHere(store) -> State.NORMAL
             config.wipeOnExpiry -> State.LOCKED
             else -> State.RELEASED
         }
+    }
+
+    private fun openedHere(store: Store): Boolean {
+        val now = Instant.now()
+        return now.toEpochMilli() < store.pausedUntil || store.localTemp.any { it.mode != Mode.NO_ACCESS && now >= Segment.parseInstant(it.startsAt) && now < Segment.parseInstant(it.endsAt) }
     }
 
     fun daysLeft(store: Store): Int? = store.rules?.device?.lockout?.let(store.clock::daysLeft)

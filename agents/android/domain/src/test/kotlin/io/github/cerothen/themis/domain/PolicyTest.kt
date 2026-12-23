@@ -64,6 +64,10 @@ class PolicyTest {
         val asks = b.copy(device = b.device.copy(loginMode = "ask"))
         assertNull(asks.current(null))
         assertEquals("b", asks.current("b")?.id)
+        // A policy can make every device ask, also one with a child of its own.
+        val must = b.copy(noChild = b.noChild.copy(settings = mapOf("device.no_child_access" to JsonPrimitive("must_sign_in"))))
+        assertNull(must.current(null))
+        assertEquals("b", must.current("b")?.id)
     }
 
     @Test

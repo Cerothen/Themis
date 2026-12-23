@@ -38,7 +38,6 @@ import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.Credential
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.EarningMix
-import io.github.cerothen.themis.domain.PinGuard
 import io.github.cerothen.themis.domain.PinHash
 import io.github.cerothen.themis.domain.Policy
 import io.github.cerothen.themis.domain.SecretRules
@@ -343,6 +342,7 @@ fun MainActivity.SignInPage() {
                     // The rules with the new sign-in arrive in a moment; use it at once.
                     app.store.rules = app.store.rules?.let { r -> r.copy(children = r.children.map { if (it.id == child.id) it.copy(credential = Credential(kind, hash)) else it }) }
                     if (kind == Credential.SYMBOL) app.store.symbols += hash to secret
+                    if (hash.isNotEmpty()) QuickCheck.keep(app.store, hash, secret)
                     go(Page.HOME)
                 }
                 .onFailure { note = getString(R.string.needs_server); first = null; round++ }
@@ -360,10 +360,10 @@ fun MainActivity.SignInPage() {
             SecretInput(current, pictures, round, !busy) { secret ->
                 busy = true
                 scope.launch {
-                    when (val r = SignIn.check(child, secret)) {
-                        PinGuard.Result.Ok, null -> { proven = true; note = null }
-                        is PinGuard.Result.Wrong -> note = getString(R.string.wrong_try)
-                        is PinGuard.Result.LockedOut -> note = getString(R.string.too_many, (r.retryInMs + 999) / 1000)
+                    when (val r = SignIn.check(app, child, secret)) {
+                        SignIn.Result.Ok, null -> { proven = true; note = null }
+                        SignIn.Result.Wrong -> note = getString(R.string.wrong_try)
+                        is SignIn.Result.Wait -> note = getString(R.string.too_many, (r.ms + 999) / 1000)
                     }
                     round++
                     busy = false

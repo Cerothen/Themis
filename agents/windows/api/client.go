@@ -600,6 +600,15 @@ func (c *Client) PutCredential(ctx context.Context, child, kind, hash string) er
 	return c.json(ctx, http.MethodPut, "/children/"+url.PathEscape(child)+"/credential", map[string]string{"kind": kind, "hash": hash}, nil)
 }
 
+// CheckSecret asks whether a child's sign-in, or the device PIN with no child, is right by what the server knows now.
+func (c *Client) CheckSecret(ctx context.Context, child, secret string) (bool, error) {
+	var out struct {
+		OK bool `json:"ok"`
+	}
+	err := c.json(ctx, http.MethodPost, "/sign-in/check", map[string]string{"childId": child, "secret": secret}, &out)
+	return out.OK && err == nil, err
+}
+
 func (c *Client) Avatar(ctx context.Context, child string) ([]byte, error) {
 	return c.call(ctx, http.MethodGet, "/children/"+url.PathEscape(child)+"/avatar", nil, "", nil)
 }

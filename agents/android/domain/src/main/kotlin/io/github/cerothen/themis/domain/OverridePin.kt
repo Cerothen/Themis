@@ -39,40 +39,27 @@ class PinHash(val iterations: Int, private val salt: ByteArray, private val hash
 }
 
 /**
- * Checks PIN entries. Every 5th failure locks entry for a time that doubles each round
- * (30 s, 60 s, 2 min, ... capped at 1 h). Times come from the monotonic clock. Persist
- * [failures] so a restart doesn't reset the count.
+ * Limits guessing: 5 wrong tries a minute on the whole device, whoever's sign-in or PIN they were
+ * for. A right one doesn't clear them, or a child could guess on after signing in as themselves.
+ * Times come from the monotonic clock. [before] are wrong tries from before a restart; they count
+ * from [start], so restarting doesn't help either.
  */
-class PinGuard(private var hash: PinHash, failures: Int = 0) {
-    var failures: Int = failures
-        private set
-    private var lockedUntilMs = 0L
+class TryLimit(before: Int = 0, start: Long = 0) {
+    private val wrong = ArrayDeque(List(before.coerceIn(0, MOST)) { start })
 
-    sealed interface Result {
-        data object Ok : Result
-        data class Wrong(val attemptsBeforeLock: Int) : Result
-        data class LockedOut(val retryInMs: Long) : Result
+    /** How long until the next try, 0 when it may be now. */
+    @Synchronized
+    fun waitMs(now: Long): Long {
+        while (wrong.isNotEmpty() && now - wrong.first() >= MINUTE) wrong.removeFirst()
+        return if (wrong.size < MOST) 0 else MINUTE - (now - wrong.first())
     }
 
-    fun replace(newHash: PinHash) {
-        hash = newHash
-        failures = 0
-        lockedUntilMs = 0
-    }
+    /** Notes a wrong try; returns how many count now. */
+    @Synchronized
+    fun wrong(now: Long): Int { waitMs(now); wrong.addLast(now); return wrong.size }
 
-    fun check(pin: String, elapsedMs: Long): Result {
-        if (elapsedMs < lockedUntilMs) return Result.LockedOut(lockedUntilMs - elapsedMs)
-        if (hash.matches(pin)) {
-            failures = 0
-            return Result.Ok
-        }
-        failures++
-        if (failures % 5 == 0) {
-            val round = (failures / 5 - 1).coerceAtMost(7)
-            val wait = (30_000L shl round).coerceAtMost(3_600_000L)
-            lockedUntilMs = elapsedMs + wait
-            return Result.LockedOut(wait)
-        }
-        return Result.Wrong(5 - failures % 5)
+    companion object {
+        const val MOST = 5
+        private const val MINUTE = 60_000L
     }
 }

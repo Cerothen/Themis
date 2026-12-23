@@ -6,6 +6,8 @@ What each setting of a policy does, tab by tab as in the policy editor. A settin
 
 The badge beside a setting in the editor shows what it needs on a device. **Needs** names the same feature; [What works where](what-works-where.md) says which devices have it.
 
+Nearly every setting is in child policies and in device policies alike. The few that only one of them has carry a small symbol beside their name in the editor, and a remark here.
+
 ## Time and schedules
 
 Schedules are linked on this tab. See [Schedules and holidays](schedules.md).
@@ -268,11 +270,13 @@ Installs the default version from Settings, Agents at the next check-in. Silent 
 
 ### With no child signed in
 
-Applies on shared devices while nobody is signed in.
+Applies while nobody is signed in. Must sign in: every device asks for a child each time it is unlocked, also one that belongs to a single child, and until then shows nothing but the sign-in page and emergency calls. A parent opens it with the device PIN. Android hides the home screen and quick settings as well (needs Device Owner to be complete); an iPhone or iPad can only close the apps.
+
+*Only in device policies.*
 
 | Under | Choices | Default | Systems | Needs |
 | --- | --- | --- | --- | --- |
-| Sign-in | Only sign-in, Home and emergency calls, Device policies only | Only sign-in, Home and emergency calls | Android, Windows | Nothing special |
+| Sign-in | Must sign in: no Home screen, no quick settings, Only sign-in, Home and emergency calls, Device policies only | Only sign-in, Home and emergency calls | Android, iPhone and iPad, Windows | Nothing special |
 
 ### Children can change their own sign-in
 

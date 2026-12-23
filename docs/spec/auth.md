@@ -46,7 +46,7 @@ The app and server exchange versions at every session. The server refuses apps o
 
 ## Override PIN
 
-A random 6-digit PIN per device, sealed on the server so people with `devices.pin` can show it, with a new one on request. The device holds a salted hash, so it works offline. Debug builds also accept `123456`; release builds never do.
+A random 6-digit PIN per device, sealed on the server so people with `devices.pin` can show it, with a new one on request. The device holds a salted hash, so it works offline and never expires. Debug builds also accept `123456`; release builds never do.
 
 ## Outbound requests
 

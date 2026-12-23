@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -44,6 +46,40 @@ type SharedUsage struct {
 	Package  string `json:"package"`
 	Seconds  int64  `json:"seconds"`
 	DeviceID string `json:"deviceId"`
+}
+
+// SecretAnswer says whether a secret was right.
+type SecretAnswer struct {
+	OK bool `json:"ok"`
+}
+
+// tries limits guessing to 5 wrong secrets a minute per device, as the devices do themselves.
+type tries struct {
+	mu sync.Mutex
+	at map[string][]time.Time
+}
+
+func newTries() *tries { return &tries{at: map[string][]time.Time{}} }
+
+// take counts a try, before it is looked at so that many at once don't slip through.
+func (t *tries) take(dev string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.at[dev] = slices.DeleteFunc(t.at[dev], func(x time.Time) bool { return time.Since(x) >= time.Minute })
+	if len(t.at[dev]) >= 5 {
+		return false
+	}
+	t.at[dev] = append(t.at[dev], time.Now())
+	return true
+}
+
+// right takes the last try back: only wrong ones count.
+func (t *tries) right(dev string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if n := len(t.at[dev]); n > 0 {
+		t.at[dev] = t.at[dev][:n-1]
+	}
 }
 
 // ChoreStatus is a ticked chore.
@@ -379,6 +415,36 @@ func registerAgent(api huma.API, d *Deps, tags []string) {
 				d.Changed(ctx, "child", "")
 			}
 			return nil, nil
+		})
+
+	tries := newTries()
+	huma.Register(api, op("device-check-secret", http.MethodPost, "/sign-in/check", "Whether a child's sign-in or the device PIN is right now, for a device whose copy may be old"),
+		func(ctx context.Context, in *struct {
+			Body struct {
+				ChildID string `json:"childId,omitempty" doc:"Empty: the device PIN"`
+				Secret  string `json:"secret" minLength:"1" maxLength:"128"`
+			}
+		}) (*struct{ Body SecretAnswer }, error) {
+			var dev, hash string
+			var err error
+			if in.Body.ChildID != "" {
+				if dev, err = ownChild(ctx, d, in.Body.ChildID); err == nil {
+					err = d.DB.QueryRowContext(ctx, `SELECT secret_hash FROM child_credential WHERE child_id = ? AND kind <> 'none'`, in.Body.ChildID).Scan(&hash)
+				}
+			} else if dev, err = need(ctx); err == nil {
+				err = d.DB.QueryRowContext(ctx, `SELECT pin_hash FROM device_override_pin WHERE device_id = (SELECT coalesce(parent_id, id) FROM device WHERE id = ?)`, dev).Scan(&hash)
+			}
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return nil, err
+			}
+			if !tries.take(dev) {
+				return nil, huma.Error429TooManyRequests("too many wrong tries, wait a minute")
+			}
+			ok := hash != "" && v1.CheckCredential(hash, in.Body.Secret)
+			if ok {
+				tries.right(dev)
+			}
+			return &struct{ Body SecretAnswer }{SecretAnswer{ok}}, nil
 		})
 
 	huma.Register(api, op("device-child-credential", http.MethodPut, "/children/{id}/credential", "A child changes their own sign-in (only the salted hash is sent)"),

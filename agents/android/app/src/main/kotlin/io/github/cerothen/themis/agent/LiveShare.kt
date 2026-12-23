@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Sends about one frame a second until the server says nobody is watching, a stop command
- * arrives, or [MAX_MS] passes. The child sees an ongoing notice the whole time.
+ * arrives, or [MAX_MS] passes. The permanent notice says so the whole time.
  */
 class LiveShare(private val ctx: Context, private val scope: CoroutineScope, private val notices: Notices) {
     private val app = AgentApp.from(ctx)

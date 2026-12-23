@@ -123,6 +123,7 @@
     <string name="pin">Code PIN</string>
     <string name="password">Mot de passe</string>
     <string name="pattern_hint">Trace ton motif sur au moins 4 points</string>
+    <string name="checking">Vérification…</string>
     <string name="wrong_try">Ce n’est pas ça. Réessaie.</string>
     <string name="too_many">Trop d’essais. Attends %1$d secondes.</string>
     <string name="sign_in_broken">Cette connexion ne fonctionne plus. Demande à un parent d’en créer une autre.</string>

@@ -123,6 +123,7 @@
     <string name="pin">PIN</string>
     <string name="password">Password</string>
     <string name="pattern_hint">Draw your pattern through at least 4 dots</string>
+    <string name="checking">Checking…</string>
     <string name="wrong_try">That’s not right. Try again.</string>
     <string name="too_many">Too many tries. Wait %1$d seconds.</string>
     <string name="sign_in_broken">This sign-in doesn’t work any more. Ask a parent to set a new one.</string>

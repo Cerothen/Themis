@@ -15,6 +15,8 @@
 #   os        Platforms the setting applies to. Child policies show every
 #             setting; device policies only those of their OS. During
 #             resolution a setting is ignored on other platforms.
+#   kinds     Kinds of policy that offer the setting: child, device. Left out
+#             means both. The editors mark a setting that only one kind has.
 #   default   Value in the Default Device Policy: one value for every OS,
 #             or a map per OS. Every OS listed in `os` needs one.
 #   feature   Capability matrix feature id, for support badges.
@@ -457,12 +459,14 @@ settings:
     tab: device
     section: Sign-in
     name: With no child signed in
-    help: Applies on shared devices while nobody is signed in.
+    help: "Applies while nobody is signed in. Must sign in: every device asks for a child each time it is unlocked, also one that belongs to a single child, and until then shows nothing but the sign-in page and emergency calls. A parent opens it with the device PIN. Android hides the home screen and quick settings as well (needs Device Owner to be complete); an iPhone or iPad can only close the apps."
     type: enum
     options:
+      - { value: must_sign_in, name: "Must sign in: no Home screen, no quick settings" }
       - { value: sign_in_only, name: "Only sign-in, Home and emergency calls" }
       - { value: unrestricted, name: Device policies only }
-    os: [android, windows]
+    os: [android, ios, windows]
+    kinds: [device]
     default: sign_in_only
 
   - key: device.show_block_reason

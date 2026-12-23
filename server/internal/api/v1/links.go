@@ -5,6 +5,7 @@ import (
 	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -100,6 +102,25 @@ func HashCredential(secret string) (string, error) {
 	}
 	enc := base64.RawStdEncoding.EncodeToString
 	return "pbkdf2-sha256$" + strconv.Itoa(iter) + "$" + enc(salt) + "$" + enc(k), nil
+}
+
+// CheckCredential reports whether a secret made this hash.
+func CheckCredential(hash, secret string) bool {
+	p := strings.Split(hash, "$")
+	if len(p) != 4 || p[0] != "pbkdf2-sha256" {
+		return false
+	}
+	iter, err := strconv.Atoi(p[1])
+	if err != nil || iter < 1 || iter > 1_000_000 { // devices send hashes too
+		return false
+	}
+	salt, err1 := base64.RawStdEncoding.DecodeString(p[2])
+	want, err2 := base64.RawStdEncoding.DecodeString(p[3])
+	if err1 != nil || err2 != nil || len(want) == 0 || len(want) > 64 {
+		return false
+	}
+	k, err := pbkdf2.Key(sha256.New, secret, salt, iter, len(want))
+	return err == nil && subtle.ConstantTimeCompare(k, want) == 1
 }
 
 func (d *Deps) readLinks(ctx context.Context, col, id string) (*struct{ Body PolicyLinks }, error) {

@@ -398,6 +398,14 @@ class ServerClient(private val store: Store, private val appVersion: String) {
 
     suspend fun putCredential(childId: String, kind: String, hash: String) { send("PUT", "/children/${enc(childId)}/credential", CredentialBody(kind, hash)) }
 
+    @Serializable
+    private data class SecretBody(val childId: String, val secret: String)
+    @Serializable
+    private data class SecretAnswer(val ok: Boolean = false)
+
+    /** Whether a child's sign-in, or with an empty [childId] the device PIN, is right by what the server knows now. */
+    suspend fun checkSecret(childId: String, secret: String): Boolean = json.decodeFromString<SecretAnswer>(send("POST", "/sign-in/check", SecretBody(childId, secret))).ok
+
     suspend fun avatar(childId: String): ByteArray? = orNull { call("GET", "/children/${enc(childId)}/avatar").bytes }
 
     suspend fun logo(): ByteArray? = orNull { call("GET", "/logo").bytes }

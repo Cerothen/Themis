@@ -42,23 +42,35 @@ func CheckSecret(hash, secret string) bool {
 	return err == nil && len(want) >= 16 && subtle.ConstantTimeCompare(h, want) == 1
 }
 
-// Guard slows guessing: every 5th failure locks entry for a time that doubles, up to an hour.
-type Guard struct {
-	Failures int       `json:"failures"`
-	until    time.Time // has a monotonic reading, so setting the clock doesn't help
+// Tries limits guessing: 5 wrong secrets a minute on the whole device, whoever they were for. A
+// right one doesn't clear them, or a child could guess on after signing in as themselves.
+type Tries struct {
+	N  int         `json:"n"` // kept, so that a restart doesn't clear them
+	at []time.Time // with monotonic readings, so setting the clock doesn't help
 }
 
-// Wait is how long entry stays locked.
-func (g *Guard) Wait() time.Duration { return max(time.Until(g.until), 0) }
+const mostTries = 5
 
-// Note records an attempt.
-func (g *Guard) Note(ok bool) {
-	if ok {
-		g.Failures = 0
-		return
+// Wait is how long until the next try, 0 when it may be now.
+func (t *Tries) Wait() time.Duration {
+	for len(t.at) < min(t.N, mostTries) { // from before a restart
+		t.at = append(t.at, time.Now())
 	}
-	if g.Failures++; g.Failures%5 == 0 {
-		g.until = time.Now().Add(min(30*time.Second<<min(g.Failures/5-1, 7), time.Hour))
+	t.at = slices.DeleteFunc(t.at, func(x time.Time) bool { return time.Since(x) >= time.Minute })
+	t.N = len(t.at)
+	if t.N < mostTries {
+		return 0
+	}
+	return max(time.Minute-time.Since(t.at[0]), time.Millisecond)
+}
+
+// Take counts a try before it is looked at, so that several at once don't slip through.
+func (t *Tries) Take() { t.at, t.N = append(t.at, time.Now()), t.N+1 }
+
+// Right takes the last try back: only wrong ones count.
+func (t *Tries) Right() {
+	if n := len(t.at); n > 0 {
+		t.at, t.N = t.at[:n-1], n-1
 	}
 }
 

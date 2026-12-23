@@ -160,6 +160,10 @@ class PagesTest {
         app.store.rules = rules(lockout = LockoutConfig(wipeOnExpiry = true))
         assertEquals(Lockout.State.LOCKED, Lockout.state(app.store))
         open<MainActivity>("lockout-locked")
+        // A parent with the PIN can still pause the rules.
+        app.store.pausedUntil = System.currentTimeMillis() + 60_000
+        assertEquals(Lockout.State.NORMAL, Lockout.state(app.store))
+        app.store.pausedUntil = 0
         app.store.clock = long.contact(System.currentTimeMillis(), System.currentTimeMillis(), 1)
         assertEquals(Lockout.State.NORMAL, Lockout.state(app.store))
     }

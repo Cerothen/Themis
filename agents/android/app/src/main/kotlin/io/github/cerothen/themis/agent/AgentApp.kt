@@ -34,6 +34,7 @@ class AgentApp : Application() {
     fun begin() {
         if (begun || !unlocked) return
         begun = true
+        registerActivityLifecycleCallbacks(SignInHold)
         DebugLog.init(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(

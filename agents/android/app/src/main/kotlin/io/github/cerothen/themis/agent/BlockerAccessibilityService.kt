@@ -35,10 +35,18 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (rules?.flag("web.history", true) == true) BROWSER_BARS[pkg]?.let { readAddressBar(pkg, it) }
         if (rules?.flag("android.settings_guard", true) == true) guardSettings(pkg)
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (pkg == "com.android.systemui" && SignInHold.held) closeShade()
         if (pkg == currentPackage) return
         currentPackage = pkg
         DebugLog.d(TAG) { "in front: $pkg" }
         AgentService.poke(this)
+    }
+
+    /** Notifications and quick settings stay shut while the device waits for a sign-in; with full control they don't open at all. */
+    private fun closeShade() {
+        if (getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) return
+        if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+        else @Suppress("DEPRECATION") sendBroadcast(android.content.Intent(android.content.Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
     }
 
     /** Records the page a browser shows, unless the child is typing in the address bar. */

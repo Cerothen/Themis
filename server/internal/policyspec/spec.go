@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"slices"
 
 	"gopkg.in/yaml.v3"
 )
@@ -37,10 +38,14 @@ type Setting struct {
 	Max     *int     `yaml:"max,omitempty" json:"max,omitempty"`
 	Unit    string   `yaml:"unit,omitempty" json:"unit,omitempty"`
 	OS      []string `yaml:"os" json:"os"`
+	Kinds   []string `yaml:"kinds,omitempty" json:"kinds,omitempty" doc:"The only kinds of policy that offer it: child or device; both when left out"`
 	Default any      `yaml:"default" json:"default"` // one value, or a map per OS
 	Feature string   `yaml:"feature,omitempty" json:"feature,omitempty"`
 	Planned bool     `yaml:"planned,omitempty" json:"planned,omitempty"`
 }
+
+// In reports whether a kind of policy (child or device) offers the setting.
+func (s Setting) In(kind string) bool { return len(s.Kinds) == 0 || slices.Contains(s.Kinds, kind) }
 
 // DefaultFor is the value in the Default Device Policy of os.
 func (s Setting) DefaultFor(os string) (any, bool) {

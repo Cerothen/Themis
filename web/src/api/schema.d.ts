@@ -448,6 +448,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/sign-in/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Whether a child's sign-in or the device PIN is right now, for a device whose copy may be old */
+        post: operations["device-check-secret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/temp-windows": {
         parameters: {
             query?: never;
@@ -4003,6 +4020,17 @@ export interface components {
             readonly $schema?: string;
             apps: components["schemas"]["DevicesInstalledApp"][] | null;
         };
+        "Device-check-secretRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Device-check-secretRequest.json
+             */
+            readonly $schema?: string;
+            /** @description Empty: the device PIN */
+            childId?: string;
+            secret: string;
+        };
         "Device-child-credentialRequest": {
             /**
              * Format: uri
@@ -5772,6 +5800,8 @@ export interface components {
             feature?: string;
             help?: string;
             key: string;
+            /** @description The only kinds of policy that offer it: child or device; both when left out */
+            kinds?: string[] | null;
             /** Format: int64 */
             max?: number;
             /** Format: int64 */
@@ -5970,6 +6000,15 @@ export interface components {
             readonly usedBy?: components["schemas"]["UsedBy"];
             /** @description Higher windows win where they overlap */
             windows: components["schemas"]["Window"][] | null;
+        };
+        SecretAnswer: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/SecretAnswer.json
+             */
+            readonly $schema?: string;
+            ok: boolean;
         };
         ServerSettings: {
             /**
@@ -7446,6 +7485,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SharedState"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-check-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Device-check-secretRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretAnswer"];
                 };
             };
             /** @description Error */

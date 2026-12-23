@@ -262,6 +262,11 @@ func (b *Bundle) Account(key string) Account {
 	return Account{Key: key}
 }
 
+// MustSignIn: nothing but the sign-in page until a child signs in or a parent opens the device.
+func (b *Bundle) MustSignIn() bool {
+	return b.NoChild.Text("device.no_child_access", "") == "must_sign_in"
+}
+
 // Current is who uses an account: who signed in, else the account's child, else the device's
 // default one; nil when somebody has to say who they are.
 func (b *Bundle) Current(a Account, signedIn string) *Child {
@@ -271,7 +276,7 @@ func (b *Bundle) Current(a Account, signedIn string) *Child {
 	if c := b.Child(a.ChildID); c != nil {
 		return c
 	}
-	if b.Device.LoginMode == "ask" {
+	if b.Device.LoginMode == "ask" || b.MustSignIn() {
 		return nil
 	}
 	if c := b.Child(b.Device.DefaultChildID); c != nil {

@@ -60,6 +60,8 @@ type Plan struct {
 	Block func(rules.App) bool
 	// Cover is why the full-screen page is up; empty when it isn't.
 	Cover string
+	// Note is what a parent is doing on the device now, told for as long as it lasts.
+	Note string
 	// Playing: a game that earns time is on that page, which keeps covering the screen.
 	Playing bool
 	// Filter: DNS goes through this agent.

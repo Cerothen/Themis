@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import io.github.cerothen.themis.domain.BlockReason
 import io.github.cerothen.themis.domain.Policy
@@ -22,7 +23,10 @@ class Notices(private val ctx: Context) {
 
     private fun open(code: Int, intent: Intent) = PendingIntent.getActivity(ctx, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    /** The permanent managed-device notice. */
+    /**
+     * The permanent managed-device notice. Everything that lasts is told here, such as a parent
+     * watching the screen; other notifications are about something that happened and can be dismissed.
+     */
     fun status(policy: Policy?): Notification {
         val e = app.enforcer
         val child = policy?.child
@@ -42,7 +46,9 @@ class Notices(private val ctx: Context) {
             else -> ctx.getString(R.string.no_limit_now)
         }
         val short = child != null && !paused && (policy.blockReason != null || (left ?: Long.MAX_VALUE) < 15 * 60)
-        return builder(AgentApp.CH_STATUS, ctx.getString(R.string.notice_title), if (child != null) "${child.name} · $detail" else detail)
+        val usual = if (child != null) "${child.name} · $detail" else detail
+        val watched = watched()
+        return builder(AgentApp.CH_STATUS, ctx.getString(R.string.notice_title), if (watched == null) usual else "$watched\n$usual")
             .apply {
                 if (policy?.earning != null) addAction(0, ctx.getString(R.string.earn_time), open(1, EarningActivity.intent(ctx)))
                 if (short && e.offersBank(policy, 15 * 60)) addAction(0, ctx.getString(R.string.use_bank), open(2, MainActivity.intent(ctx, Page.BANK)))
@@ -65,29 +71,27 @@ class Notices(private val ctx: Context) {
 
     fun offerBank() = tell(ctx.getString(R.string.use_bank_q), ctx.getString(R.string.use_bank_tap), BANK_ID, MainActivity.intent(ctx, Page.BANK))
 
-    /** Stays while a parent sees or controls the screen. */
-    fun live(control: Boolean?) {
-        if (control == null) return nm.cancel(LIVE_ID)
-        nm.notify(
-            LIVE_ID,
-            builder(AgentApp.CH_ALERTS, ctx.getString(if (control) R.string.live_control else R.string.live_view), ctx.getString(if (control) R.string.live_control_text else R.string.live_view_text))
-                .setOngoing(true).setOnlyAlertOnce(!control).build(),
-        )
-    }
+    /** A parent sees ([control] false) or controls the screen, or has stopped (null). The permanent notice says so. */
+    fun live(control: Boolean?) { liveNow = control; AgentService.poke(ctx) }
 
-    /** Stays while a parent looks through files; it ends by itself two minutes after the last request. */
-    fun files() = nm.notify(
-        FILES_ID,
-        builder(AgentApp.CH_ALERTS, ctx.getString(R.string.files_title), ctx.getString(R.string.files_text)).setOngoing(true).setOnlyAlertOnce(true).setTimeoutAfter(120_000).build(),
-    )
+    /** A parent looks through files; that ends by itself two minutes after the last request. */
+    fun files() { filesUntil = SystemClock.elapsedRealtime() + FILES_MS; AgentService.poke(ctx) }
+
+    /** What a parent is doing on this device right now. */
+    private fun watched(): String? = listOfNotNull(
+        liveNow?.let { ctx.getString(if (it) R.string.live_control_text else R.string.live_view_text) },
+        ctx.getString(R.string.files_text).takeIf { SystemClock.elapsedRealtime() < filesUntil },
+    ).joinToString(" ").ifEmpty { null }
 
     companion object {
+        /** The only notification that can't be dismissed; [ScreenProjection] shares it. */
         const val STATUS_ID = 1
+        private const val FILES_MS = 120_000L
+        @Volatile private var liveNow: Boolean? = null
+        @Volatile private var filesUntil = 0L
         private const val WARN_ID = 2
         const val TELL_ID = 3
         private const val BANK_ID = 4
-        private const val LIVE_ID = 5
-        private const val FILES_ID = 7
         const val UNTRUSTED_ID = 8
         const val INSTALL_ID = 9
         const val LOCKOUT_ID = 11

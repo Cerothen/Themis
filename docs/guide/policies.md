@@ -22,6 +22,7 @@ Every tab holds one kind of rule; tabs that don't fit the policy's system aren't
 
 - **Set** gives it a value in this policy. **Unset** hands the question to the next policy; the text underneath says what the default policy would answer.
 - The badge says what the setting needs on a device, for example *Device Owner* on Android. A device that lacks it skips the setting, and **Reports › Policy** says so.
+- A small purple symbol (a device, or a person) marks a setting that only device policies, or only child policies, have. Point at it to read which. All others are in both.
 - **(i)** explains it. [Every policy setting](settings-reference.md) lists all of them with defaults.
 
 Linked groups are read from top to bottom. Drag them into order, and choose **Allow**, **Deny** or **Limit** in the row.
