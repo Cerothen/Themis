@@ -1,6 +1,6 @@
 import { expect, test } from './app';
 
-const pages = ['dashboard', 'children', 'children/chores', 'children/requests', 'devices', 'devices/windows', 'devices/macos', 'devices/ios', 'policies', 'policies/device', 'policies/defaults', 'groups', 'groups/hardware', 'groups/wifi', 'groups/domains', 'groups/phones', 'groups/schedules', 'groups/holidays', 'groups/places', 'learning', 'learning/customGames', 'learning/gameGroups', 'learning/earning', 'reports', 'reports/activity', 'reports/learning', 'reports/policy', 'reports/location', 'settings', 'settings/updates', 'settings/users', 'settings/sign-in', 'settings/notifications', 'settings/agents', 'settings/audit'];
+const pages = ['dashboard', 'children', 'children/chores', 'children/requests', 'devices', 'devices/windows', 'devices/macos', 'devices/ios', 'policies', 'policies/device', 'policies/defaults', 'groups', 'groups/hardware', 'groups/wifi', 'groups/domains', 'groups/phones', 'groups/schedules', 'groups/holidays', 'groups/places', 'learning', 'learning/customGames', 'learning/gameGroups', 'learning/earning', 'reports', 'reports/activity', 'reports/learning', 'reports/policy', 'reports/location', 'settings', 'settings/branding', 'settings/updates', 'settings/users', 'settings/sign-in', 'settings/notifications', 'settings/agents', 'settings/audit'];
 
 test('every page has a help link that opens its document', async ({ app: { page } }) => {
   for (const p of pages) {

@@ -247,7 +247,7 @@ function Windows(p: FormProps) {
                   ))}
                 </Group>
                 {at('daysMask') && <Text size="xs" c="red">{at('daysMask')}</Text>}
-                <Group gap="xs" align="flex-end">
+                <Group gap="xs" align="flex-start" className="kt-row">
                   <TextInput type="time" error={at('start')} {...info('windowTimes', t('f.start'))} value={String(r.start ?? '')} onChange={(e) => set('start', e.currentTarget.value)} disabled={p.ro} w={120} />
                   <TextInput type="time" error={at('end')} label={t('f.end')} value={r.end === '24:00' ? '00:00' : String(r.end ?? '')} onChange={(e) => set('end', e.currentTarget.value)} disabled={p.ro} w={120} />
                   <Group gap={2} wrap="nowrap"><SegmentedControl size="xs" disabled={p.ro} value={mode} onChange={(v) => set('mode', v)} data={[{ value: 'unlimited', label: t('f.unlimited') }, { value: 'time_limited', label: t('f.timeLimited') }, { value: 'no_access', label: t('f.noAccess') }]} /><Info id="windowMode" /></Group>

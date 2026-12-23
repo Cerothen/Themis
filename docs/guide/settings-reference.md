@@ -108,7 +108,7 @@ DNS filter blocks domains from linked domain groups. WireGuard sends traffic thr
 
 ### Block traffic outside the filter (lockdown)
 
-Without this a child who turns the filter off is online unfiltered. With it nothing gets through while the filter is down, so a mistake in its setup cuts the device off.
+On Windows nothing gets through while the filter is down, and with a WireGuard tunnel on Android while the tunnel is down, so a mistake in the setup cuts the device off. Android's DNS filter can't be combined with it: there the child can't turn the filter off, and Android starts it again by itself.
 
 | Under | Choices | Default | Systems | Needs |
 | --- | --- | --- | --- | --- |

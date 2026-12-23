@@ -518,7 +518,8 @@
     "location": "Posizione",
     "customGames": "Giochi personalizzati",
     "signIn": "Accesso",
-    "updates": "Aggiornamenti"
+    "updates": "Aggiornamenti",
+    "branding": "Aspetto"
   },
   "n": {
     "add": "Aggiungi destinazione",
@@ -1368,6 +1369,24 @@
     "seed": "Il numero da cui nasce il rompicapo. Stesso numero, livello e impostazioni danno lo stesso rompicapo. Sullo schermo del bambino è in basso a sinistra.",
     "approveMinutes": "I minuti che il bambino riceve ora. Puoi dare più o meno di quanto chiesto.",
     "newFolder": "Creata nella cartella che stai guardando.",
-    "checkEvery": "Ogni quanto il server controlla la pagina delle versioni. Non viene inviato nulla sulla tua famiglia."
+    "checkEvery": "Ogni quanto il server controlla la pagina delle versioni. Non viene inviato nulla sulla tua famiglia.",
+    "brandName": "Compare nella pagina di accesso, nel menu, nel titolo del browser e nell'app sui dispositivi.",
+    "brandShort": "Sotto l'icona quando qualcuno installa l'app web su un telefono o un computer. Se vuoto vale il nome.",
+    "brandLogin": "Può leggerlo chiunque apra l'indirizzo, anche senza accesso. Utile per dire a chi chiedere un account.",
+    "brandColor": "Vale per pulsanti e link in ogni tema, qualunque sia quello scelto. Se vuoto ogni tema mantiene il suo colore."
+  },
+  "brand": {
+    "intro": "Dia all'app un nome e un aspetto suoi. Un campo vuoto mantiene ciò che offre {{name}}.",
+    "names": "Nome e testo",
+    "short": "Nome breve",
+    "loginText": "Testo nella pagina di accesso",
+    "look": "Logo e colore",
+    "logo": "Logo",
+    "upload": "Carica un logo",
+    "removeLogo": "Rimuovi il logo",
+    "logoHint": "PNG, JPEG, GIF o WebP fino a 8 MB. L'ideale è un'immagine quadrata con sfondo trasparente. Viene usata subito.",
+    "themeColor": "Quello del tema",
+    "pages": "Nomi nel menu",
+    "pagesHint": "Dia un altro nome a una pagina, per tutti e in ogni lingua. La guida mantiene i nomi originali."
   }
 }

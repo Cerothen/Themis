@@ -1,5 +1,5 @@
 import { ActionIcon, AppShell, Avatar, Breadcrumbs, Burger, Group, Menu, NavLink, ScrollArea, Text, Anchor } from '@mantine/core';
-import { useDisclosure, useDocumentTitle } from '@mantine/hooks';
+import { useDisclosure } from '@mantine/hooks';
 import { IconLogout, IconSearch, IconUserCog } from '@tabler/icons-react';
 import { Outlet, useLocation, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useCan, useLogout, useMe } from '../api/hooks';
 import { KtEditorStack, useEditor } from '../kit/KtEditorStack';
 import { appTree, pageById } from '../tree/appTree';
+import { logoUrl, useBranding, usePageName, useTitle } from './branding';
 import { useLiveEvents } from './live';
 import { PersonalSettings } from './PersonalSettings';
 import { SearchPalette } from './SearchPalette';
@@ -25,10 +26,12 @@ export function Shell() {
   const at = inHelp ? 'help' : (params.page ?? 'dashboard');
   const page = pageById(at);
   useLiveEvents();
+  const brand = useBranding();
+  const pageName = usePageName();
 
-  const crumbs = [page && t(page.labelKey), params.tab && page?.tabs?.find((x) => x.id === params.tab) && t(page!.tabs!.find((x) => x.id === params.tab)!.labelKey)].filter(Boolean);
+  const crumbs = [page && pageName(page), params.tab && page?.tabs?.find((x) => x.id === params.tab) && t(page!.tabs!.find((x) => x.id === params.tab)!.labelKey)].filter(Boolean);
   // The help names the document itself.
-  useDocumentTitle(inHelp ? '' : [...crumbs].reverse().join(' · '));
+  useTitle(...(inHelp ? [t('nav.help')] : [...crumbs].reverse()));
 
   return (
     <AppShell header={{ height: 52 }} navbar={{ width: 230, breakpoint: 'sm', collapsed: { mobile: !open } }} padding="md" styles={{ main: { background: 'var(--themis-page)' } }}>
@@ -36,6 +39,14 @@ export function Shell() {
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
             <Burger opened={open} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t('common.menu')} />
+            {brand && (
+              <Anchor component="button" type="button" underline="never" c="inherit" visibleFrom="sm" w={206} onClick={() => void nav({ to: '/' })}>
+                <Group gap="xs" wrap="nowrap">
+                  <img src={logoUrl(brand)} alt="" width={28} height={28} style={{ objectFit: 'contain' }} />
+                  <Text fw={700} truncate>{brand.name}</Text>
+                </Group>
+              </Anchor>
+            )}
             <Breadcrumbs>
               {crumbs.map((c, i) => (i < crumbs.length - 1 ? <Anchor key={i} component="button" type="button" onClick={() => void nav({ to: '/$page', params: { page: page!.id } })} size="sm">{c}</Anchor> : <Text key={i} size="sm" fw={600}>{c}</Text>))}
             </Breadcrumbs>
@@ -70,7 +81,7 @@ export function Shell() {
                 {pages.map((p) => (
                   <NavLink
                     key={p.id}
-                    label={t(p.labelKey)}
+                    label={pageName(p)}
                     leftSection={<p.icon size={18} />}
                     active={at === p.id}
                     onClick={() => {

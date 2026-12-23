@@ -63,12 +63,14 @@ trustedProxies: [127.0.0.1]
 
 `updates.releasesUrl`: the list of releases that [Updates](updates.md) reads. GitHub, Gitea and Forgejo work. Empty turns updates from the web app off.
 
+`branding.name` (`Themis`): the product's name wherever [Branding](branding.md) sets no other.
+
 ## Waking devices
 
 A push makes a sleeping device connect at once ([why](add-a-device.md#4-let-the-server-wake-it)). It carries nothing about children or rules.
 
-- `wake.unifiedPush` (`true`): use a push app on the device, such as ntfy.
-- `wake.fcm.*`: your own Firebase project. In Firebase, add an Android app with the package name of the agent, and download `google-services.json` and a service account key (Project settings, Service accounts):
+- `wake.unifiedPush` (`true`): use a push app on the device, such as ntfy, where Firebase isn't set up or doesn't work.
+- `wake.fcm.*`: your own Firebase project. Once every field is set, devices with Google Play services use it instead of a push app. In Firebase, add an Android app with the package name of the agent, and download `google-services.json` and a service account key (Project settings, Service accounts):
 
 | Key | From |
 | --- | --- |

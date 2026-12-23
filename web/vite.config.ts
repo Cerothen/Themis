@@ -7,18 +7,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      // Branding comes from the server at runtime; the manifest stays neutral.
-      manifest: {
-        name: 'Family devices',
-        short_name: 'Devices',
-        theme_color: '#1a1b1e',
-        background_color: '#1a1b1e',
-        display: 'standalone',
-        start_url: '/',
-        icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
-      },
+      // The server answers with one that has its own name and logo (docs/spec/web-ui.md).
+      manifest: false,
       workbox: {
-        navigateFallbackDenylist: [/^\/api\//, /^\/app(\/|$)/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/app-icon$/, /^\/app(\/|$)/],
         importScripts: ['/push-sw.js'],
         runtimeCaching: [],
         // The help is fetched when somebody reads it.
@@ -35,7 +27,7 @@ export default defineConfig({
   },
   server: {
     fs: { allow: ['..'] },
-    proxy: { '/api': { target: process.env.API_TARGET ?? 'http://localhost:8080', changeOrigin: false } },
+    proxy: Object.fromEntries(['/api', '/app-icon', '/manifest.webmanifest'].map((p) => [p, { target: process.env.API_TARGET ?? 'http://localhost:8080', changeOrigin: false }])),
   },
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
 });

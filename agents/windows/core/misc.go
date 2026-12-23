@@ -93,24 +93,31 @@ func (a *Agent) list(hash string) []string {
 	return out
 }
 
+// syncAvatars keeps the children's pictures and the server's logo, each named by its hash.
 func (a *Agent) syncAvatars(ctx context.Context, r *rules.Bundle) error {
 	want := map[string]bool{}
 	var errs []error
-	for _, c := range r.Children {
-		if !hex64(c.Avatar) {
-			continue
+	keep := func(hash string, get func() ([]byte, error)) {
+		if !hex64(hash) {
+			return
 		}
-		want[c.Avatar] = true
-		if _, err := os.Stat(a.path("avatars", c.Avatar)); err == nil {
-			continue
+		want[hash] = true
+		if _, err := os.Stat(a.path("avatars", hash)); err == nil {
+			return
 		}
-		png, err := a.Client.Avatar(ctx, c.ID)
+		png, err := get()
 		if err == nil {
-			err = writeFile(a.path("avatars", c.Avatar), png)
+			err = writeFile(a.path("avatars", hash), png)
 		}
 		if err != nil && !api.IsCode(err, 404) {
 			errs = append(errs, err)
 		}
+	}
+	for _, c := range r.Children {
+		keep(c.Avatar, func() ([]byte, error) { return a.Client.Avatar(ctx, c.ID) })
+	}
+	if b := r.Device.Branding; b != nil {
+		keep(b.Logo, func() ([]byte, error) { return a.Client.Logo(ctx) })
 	}
 	a.sweep("avatars", want)
 	return errors.Join(errs...)
@@ -171,6 +178,9 @@ func cut(s string, n int) string {
 
 var updating sync.Mutex
 
+// bare is a version without its letter: builds from before Windows had one of its own start with a d.
+func bare(v string) string { return strings.TrimLeft(v, "dwim") }
+
 // update installs the version the server offers when it is newer, or with force also when a parent
 // asked for exactly this one.
 func (a *Agent) update(ctx context.Context, force bool) (string, error) {
@@ -188,7 +198,7 @@ func (a *Agent) update(ctx context.Context, force bool) (string, error) {
 		}
 		return "", nil
 	}
-	if r.Version == Version || !force && r.Version < Version {
+	if r.Version == Version || !force && bare(r.Version) < bare(Version) {
 		return "Already up to date (" + Version + ")", nil
 	}
 	path := a.path("update.exe")

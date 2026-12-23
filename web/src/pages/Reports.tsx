@@ -31,7 +31,7 @@ function Ranged({ children }: { children: (q: Query) => ReactNode }) {
   const child = childId ?? kids[0]?.value;
   return (
     <Stack>
-      <Group align="flex-end">
+      <Group align="flex-start" className="kt-row">
         <Select label={t('rep.child')} data={kids} value={child ?? null} onChange={setChild} allowDeselect={false} />
         <TextInput type="date" label={t('n.from')} value={from} onChange={(e) => setFrom(e.currentTarget.value)} />
         <TextInput type="date" label={t('n.to')} value={to} onChange={(e) => setTo(e.currentTarget.value)} />
@@ -179,12 +179,12 @@ export function PolicyReport() {
   });
   return (
     <Stack>
-      <Group align="flex-end">
+      <Group align="flex-start" className="kt-row">
         <Select label={t('rep.device')} data={devices} value={f.deviceId || null} onChange={(v) => set('deviceId')(v ?? '')} />
         <Select label={t('rep.child')} data={kids} value={f.childId || null} onChange={(v) => set('childId')(v ?? '')} clearable />
         <TextInput type="datetime-local" {...info('testAt', t('rep.at'))} value={f.at} onChange={(e) => set('at')(e.currentTarget.value)} />
       </Group>
-      <Group align="flex-end">
+      <Group align="flex-start" className="kt-row">
         <TextInput {...info('testApp', t('rep.app'))} value={f.app} onChange={(e) => set('app')(e.currentTarget.value)} />
         <KtTextInput rule={rules.domain} {...info('domain', t('rep.domain'))} value={f.domain} onChange={(e) => set('domain')(e.currentTarget.value)} />
         <KtTextInput rule={rules.phone} {...info('phone', t('rep.number'))} value={f.number} onChange={(e) => set('number')(e.currentTarget.value)} />

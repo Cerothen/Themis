@@ -24,10 +24,12 @@ import java.util.concurrent.Executors
 /**
  * The DNS filter: a local VPN that carries only DNS. The system sends every lookup to the
  * filter's address; blocked names get 0.0.0.0 (or NXDOMAIN), the rest go to the network's own DNS
- * servers. This app is left out of the VPN, so its server connection never passes through it.
+ * servers. This app is left out of the VPN, so its server connection never passes through it, and so
+ * is the push app that wakes the device ([NetworkControl.leftOut]).
  */
 class DnsFilterService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
+    private var leftOut: String? = null
     private var reader: Thread? = null
     private val pool = Executors.newFixedThreadPool(4)
     @Volatile private var cached: Triple<ChildRules, Int, DomainFilter>? = null
@@ -45,6 +47,7 @@ class DnsFilterService : VpnService() {
             return START_NOT_STICKY
         }
         DebugLog.d(TAG) { "start (${intent?.action ?: "always-on"}), open already: ${tun != null}" }
+        if (tun != null && leftOut != NetworkControl.leftOut(this)) close() // open again without the push app
         if (tun == null) runCatching { open() }.onFailure { DebugLog.w(TAG, "could not start the DNS filter", it) }
         return START_STICKY
     }
@@ -70,6 +73,8 @@ class DnsFilterService : VpnService() {
             .setBlocking(true)
         runCatching { b.addAddress(CLIENT_V6, 128).addRoute(FILTER_V6, 128).addDnsServer(FILTER_V6) }
         b.addDisallowedApplication(packageName)
+        leftOut = NetworkControl.leftOut(this)
+        leftOut?.let { p -> runCatching { b.addDisallowedApplication(p) }.onFailure { DebugLog.w(TAG, "$p stays in the filter", it) } }
         if (Build.VERSION.SDK_INT >= 29) b.setMetered(false)
         val fd = b.establish() ?: run { DebugLog.w(TAG, "VPN not prepared"); return }
         tun = fd

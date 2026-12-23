@@ -97,7 +97,7 @@ export function DeviceFiles({ id }: { id: string }) {
         </Table>
       )}
       {write && (
-        <Group align="flex-end">
+        <Group align="flex-start" className="kt-row">
           <FileButton onChange={(f) => f && upload.mutate(f)}>{(props) => <Button {...props} variant="light" loading={upload.isPending}>{t('files.upload')}</Button>}</FileButton>
           <KtTextInput rule={rules.folder} {...info('newFolder', t('files.newFolder'))} value={folder} onChange={(e) => setFolder(e.currentTarget.value)} />
           <Button variant="default" disabled={!folder.trim() || !!rules.folder(folder)} onClick={() => change.mutate({ kind: 'file_mkdir', path: join(dir, folder.trim()) })}>{t('files.create')}</Button>

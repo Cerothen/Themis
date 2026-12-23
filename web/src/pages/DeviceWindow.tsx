@@ -206,7 +206,7 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
         <>
           <Group gap="xs">{quick.map((k) => <Button key={k} variant="light" size="compact-md" onClick={() => send.mutate({ kind: k })}>{t(`dev.cmd.${k}`)}</Button>)}</Group>
           <KtFieldset legend={t('dev.pause')}>
-            <Group align="flex-end">
+            <Group align="flex-start" className="kt-row">
               <Select {...info('pauseFor', t('dev.pauseFor'))} data={['5', '15', '30', '60', '90'].map((m) => ({ value: m, label: fmt.duration(Number(m) * 60) }))} value={minutes} onChange={(v) => v && setMinutes(v)} allowDeselect={false} />
               <Button onClick={() => send.mutate({ kind: 'pause_restrictions', payload: { minutes: Number(minutes) } })}>{t('dev.pause')}</Button>
               <Button variant="default" onClick={() => send.mutate({ kind: 'resume_restrictions' })}>{t('dev.resume')}</Button>
@@ -225,7 +225,7 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
           {admin && (
             <KtFieldset legend={t('dev.lockPassword')}>
               <Text size="xs" c="dimmed">{t('dev.lockPasswordHint')}</Text>
-              <Group align="flex-end">
+              <Group align="flex-start" className="kt-row">
                 <PasswordInput label={t('f.password')} value={password} autoComplete="new-password" onChange={(e) => setPassword(e.currentTarget.value)} style={{ flex: 1 }} />
                 <Button variant={password ? 'filled' : 'light'} onClick={async () => { if (password || (await confirm({ title: t('dev.clearPassword'), body: name, confirmLabel: t('dev.clearPassword'), danger: true }))) send.mutate({ kind: 'set_lock_password', payload: { password } }, { onSuccess: () => setPassword('') }); }}>{t(password ? 'dev.setPassword' : 'dev.clearPassword')}</Button>
               </Group>

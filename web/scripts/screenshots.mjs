@@ -28,7 +28,7 @@ function reported() {
   const id = (table, name) => db.prepare(`SELECT id FROM ${table} WHERE name = ?`).get(name).id;
   const tablet = id('device', 'Kitchen tablet'), pc = id('device', 'Study computer'), alex = id('child', 'Alex'), sam = id('child', 'Sam');
   run(`UPDATE device SET manufacturer = 'Samsung', model = 'Galaxy Tab A9+', os_version = '15', sdk = 35, agent_version = 'd26.12.230326', web_engine = 131, control_tier = 'device_owner', timezone = 'America/Toronto', battery = 76, last_rules_at = ?, last_upload_at = ? WHERE id = ?`, iso(-3), iso(-1), tablet);
-  run(`UPDATE device SET manufacturer = 'Lenovo', model = 'ThinkCentre', os_version = '11', agent_version = 'd26.12.220942', control_tier = 'device_owner', timezone = 'America/Toronto' WHERE id = ?`, pc);
+  run(`UPDATE device SET manufacturer = 'Lenovo', model = 'ThinkCentre', os_version = '11', agent_version = 'w26.12.220942', control_tier = 'device_owner', timezone = 'America/Toronto' WHERE id = ?`, pc);
   const apps = [['org.example.video', 'Clip Theater', 0], ['org.example.draw', 'Paint Box', 0], ['org.example.blocks', 'Block Builder', 0], ['org.example.browser', 'Browser', 0], ['org.example.reader', 'Story Reader', 0], ['org.example.camera', 'Camera', 1], ['org.example.music', 'Music', 0]];
   for (const [p, label, system] of apps) {
     run('INSERT OR REPLACE INTO app (package_name, label, is_system) VALUES (?, ?, ?)', p, label, system);
@@ -41,7 +41,7 @@ function reported() {
   for (const url of ['https://school.example.org/homework/week-51', 'https://videos.example.com/watch/how-volcanoes-work', 'https://games.example.com/chess']) run('INSERT INTO web_visit (id, child_id, device_id, device_seq, url, host, browser, visited_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', `visit${n}`, alex, tablet, 9000 + n, url, new URL(url).host, 'Browser', iso(-37 * ++n));
   for (const [number, direction, seconds] of [['555-0142', 'incoming', 312], ['555-0187', 'blocked', 0], ['555-0110', 'outgoing', 95]]) run('INSERT INTO call_log (id, device_id, device_call_id, child_id, number, direction, started_at, duration_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', `call${n}`, tablet, n, alex, number, direction, iso(-61 * ++n), seconds);
   run(`INSERT INTO time_ledger (id, child_id, device_id, kind, seconds, occurred_at, device_seq) VALUES ('l1', ?, ?, 'used', 5400, ?, 9001), ('l2', ?, ?, 'bank_spent', 600, ?, 9002)`, alex, tablet, iso(-90), alex, tablet, iso(-80));
-  for (const [i, os, version, on] of [[4, 'android', 'd26.12.230326', 0], [3, 'windows', 'd26.12.220942', 1], [2, 'android', 'd26.12.221347', 1], [1, 'android', 'd26.12.200915', 0]]) run(`INSERT INTO agent_package (id, name, created_at, os, version, version_code, min_sdk, sha256, size, is_default) VALUES (?, ?, ?, ?, ?, ?, 26, ?, 34567890, ?)`, `pkg${i}`, version, iso(-1440 * (5 - i)), os, version, i, String(i).repeat(64), on);
+  for (const [i, os, version, on] of [[4, 'android', 'd26.12.230326', 0], [3, 'windows', 'w26.12.220942', 1], [2, 'android', 'd26.12.221347', 1], [1, 'android', 'd26.12.200915', 0]]) run(`INSERT INTO agent_package (id, name, created_at, os, version, version_code, min_sdk, sha256, size, is_default) VALUES (?, ?, ?, ?, ?, ?, 26, ?, 34567890, ?)`, `pkg${i}`, version, iso(-1440 * (5 - i)), os, version, i, String(i).repeat(64), on);
   db.close();
 }
 reported();
@@ -157,6 +157,7 @@ try {
   await plain('users', '/settings/users');
   await shot('group', then(open('/settings/users', 'Grandparents'), () => tab('Rules')));
   await plain('sign-in-settings', '/settings/sign-in');
+  await plain('branding', '/settings/branding');
   await plain('notifications', '/settings/notifications');
   await shot('notify-target', then(at('/settings/notifications'), () => button('Add target').click()));
   await plain('agents', '/settings/agents');

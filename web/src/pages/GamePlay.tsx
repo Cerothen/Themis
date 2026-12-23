@@ -41,7 +41,7 @@ function Try({ v, chosen, permissions }: { v: Version; chosen: Record<string, un
   const config: GameConfig = { seed, grade, settings, replayMode: false, replayState: null };
   return (
     <Stack>
-      <Group align="flex-end">
+      <Group align="flex-start" className="kt-row">
         <Select label={t('f.grade')} data={v.manifest.supportedGrades ?? []} value={grade} allowDeselect={false} onChange={(g) => g && setGrade(g)} w={100} />
         <TextInput {...info('seed', t('cg.seed'))} value={seed} onChange={(e) => setSeed(e.currentTarget.value.replace(/\D/g, '').slice(0, 20))} />
         <Button variant="default" onClick={() => setSeed(randomSeed())}>{t('cg.newSeed')}</Button>

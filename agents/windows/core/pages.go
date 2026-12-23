@@ -340,36 +340,37 @@ type named struct {
 }
 
 type view struct {
-	Version  string   `json:"version"`
-	OS       string   `json:"os"`
-	Debug    bool     `json:"debug"`
-	Lang     string   `json:"lang"`
-	Account  string   `json:"account"`
-	Away     bool     `json:"away"`
-	Enrolled bool     `json:"enrolled"`
-	Link     string   `json:"link"`
-	Rules    bool     `json:"rules"`
-	Cover    string   `json:"cover"`
-	Exempt   bool     `json:"exempt"`
-	Lockout  string   `json:"lockout"`
-	Children []kid    `json:"children"`
-	Asks     bool     `json:"asks"`
-	Child    *kid     `json:"child"`
-	Change   bool     `json:"canChangeSignIn"`
-	Day      *day     `json:"day"`
-	Ask      *asking  `json:"ask"`
-	Chores   []chore  `json:"chores"`
-	Games    []arcade `json:"games"`
-	Earn     bool     `json:"earn"`
-	Bank     *banking `json:"bank"`
-	Open     []named  `json:"open"` // what may be used although time is up
-	Play     *playing `json:"play"`
-	Message  *message `json:"message"`
-	Blocked  *blocked `json:"blocked"`
-	AskApps  bool     `json:"askApps"`
-	Sharing  string   `json:"sharing"`
-	Privacy  *privacy `json:"privacy"`
-	Admin    *admin   `json:"admin"`
+	Version  string          `json:"version"`
+	OS       string          `json:"os"`
+	Debug    bool            `json:"debug"`
+	Lang     string          `json:"lang"`
+	Account  string          `json:"account"`
+	Brand    *rules.Branding `json:"brand"` // the server's own name and logo
+	Away     bool            `json:"away"`
+	Enrolled bool            `json:"enrolled"`
+	Link     string          `json:"link"`
+	Rules    bool            `json:"rules"`
+	Cover    string          `json:"cover"`
+	Exempt   bool            `json:"exempt"`
+	Lockout  string          `json:"lockout"`
+	Children []kid           `json:"children"`
+	Asks     bool            `json:"asks"`
+	Child    *kid            `json:"child"`
+	Change   bool            `json:"canChangeSignIn"`
+	Day      *day            `json:"day"`
+	Ask      *asking         `json:"ask"`
+	Chores   []chore         `json:"chores"`
+	Games    []arcade        `json:"games"`
+	Earn     bool            `json:"earn"`
+	Bank     *banking        `json:"bank"`
+	Open     []named         `json:"open"` // what may be used although time is up
+	Play     *playing        `json:"play"`
+	Message  *message        `json:"message"`
+	Blocked  *blocked        `json:"blocked"`
+	AskApps  bool            `json:"askApps"`
+	Sharing  string          `json:"sharing"`
+	Privacy  *privacy        `json:"privacy"`
+	Admin    *admin          `json:"admin"`
 }
 
 type day struct {
@@ -466,6 +467,13 @@ func (p *pages) view(session uint32, key string) *view {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	v := &view{Version: Version, OS: a.system(), Debug: Debug, Lang: a.seat.Lang, Account: a.seat.Name, Enrolled: a.s.Link.Cert != "", Link: a.link, Rules: a.rules != nil, Cover: a.cover, Lockout: a.lockout()}
+	if a.rules != nil && a.rules.Device.Branding != nil {
+		b := *a.rules.Device.Branding
+		if _, err := os.Stat(a.path("avatars", b.Logo)); b.Logo == "" || err != nil {
+			b.Logo = ""
+		}
+		v.Brand = &b
+	}
 	if a.seat.Session != session || !a.seat.Active() {
 		v.Away = true
 		return v

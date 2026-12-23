@@ -563,7 +563,8 @@ features:
       mechanisms:
         - tier: notify
           minSdk: 26
-          api: UnifiedPush (any distributor app, e.g. ntfy; Web Push encrypted) or Firebase Cloud Messaging high-priority data message (server's own Firebase project, needs Google Play services); the tablet then checks in. Check-ins (after 20, 40, 80, then every 160 minutes asleep; every 30 when no push is set up) stay the fallback
+          api: Firebase Cloud Messaging high-priority data message (server's own Firebase project, needs Google Play services), else UnifiedPush (any distributor app, e.g. ntfy; Web Push encrypted); the tablet then checks in. Check-ins (after 20, 40, 80, then every 160 minutes asleep; every 30 when no push is set up) stay the fallback
+          notes: Rules never suspend a UnifiedPush app in use or cut it off; with Device Owner the child can't uninstall it.
     ios:
       support: none
       notes: 'The system decides when the app may run in the background, often a few times a day.'

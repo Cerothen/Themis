@@ -18,8 +18,10 @@ const VERSIONED = ['android', 'windows'];
 const OSES = ['android', 'windows', 'macos', 'ios'] as const;
 
 type Package = Schemas['AgentsPackage'];
+/** A version without its letter: older Windows apps start with a d, not a w. */
+const bare = (p: Package) => p.version.replace(/^[a-z]/, '');
 /** Which of two packages of a system is newer: by version, and by upload when that is the same. */
-const newer = (a: Package, b: Package) => (a.version.localeCompare(b.version, undefined, { numeric: true }) || a.createdAt.localeCompare(b.createdAt)) > 0;
+const newer = (a: Package, b: Package) => (bare(a).localeCompare(bare(b), undefined, { numeric: true }) || a.createdAt.localeCompare(b.createdAt)) > 0;
 
 /** The key every app is signed with: the server's own, or one a parent provides. */
 function SigningCard() {
@@ -60,7 +62,7 @@ function SigningCard() {
       </Group>
       <Text size="xs" c="dimmed">{t('ops.fingerprint')} <Code style={{ wordBreak: 'break-all' }}>{k.fingerprint}</Code></Text>
       {k.others > 0 && <Alert color="orange">{t('ops.otherKey', { count: k.others })}</Alert>}
-      <Group align="flex-end">
+      <Group align="flex-start" className="kt-row">
         <FileInput label={t('ops.ownKey')} description={t('ops.ownKeyHint')} value={file} onChange={setFile} style={{ flex: 1, minWidth: 220 }} />
         <PasswordInput {...info('keyPassword', t('ops.keyPassword'))} autoComplete="off" value={password} onChange={(e) => setPassword(e.currentTarget.value)} style={{ minWidth: 180 }} />
         <Button disabled={!file} loading={change.isPending} onClick={() => void ask(true)}>{t('ops.ownKey')}</Button>
@@ -113,7 +115,7 @@ export function Agents() {
   return (
     <Stack>
       <KtFieldset legend={t('ops.upload')}>
-        <Group align="flex-end">
+        <Group align="flex-start" className="kt-row">
           <Select label={t('ops.system')} allowDeselect={false} data={OSES.map((o) => ({ value: o, label: t(`os.${o}`) }))} value={os} onChange={(v) => v && setOs(v)} />
           {!VERSIONED.includes(os) && <KtTextInput rule={rules.version} {...info('agentVersion', t('ops.version'))} value={version} onChange={(e) => setVersion(e.currentTarget.value)} />}
           <FileInput {...info('agentFile', t('ops.file'))} value={file} onChange={setFile} style={{ flex: 1, minWidth: 200 }} />

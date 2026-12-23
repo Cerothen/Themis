@@ -25,7 +25,7 @@ export function PlaceMap(p: FormProps) {
   return (
     <Stack gap="xs">
       {!p.ro && (
-        <Group align="flex-end">
+        <Group align="flex-start" className="kt-row">
           <TextInput label={t('loc.search')} value={q} onChange={(e) => setQ(e.currentTarget.value)} style={{ flex: 1 }}
             onKeyDown={(e) => { if (e.key === 'Enter' && q.trim().length >= 3) { e.preventDefault(); search.mutate(); } }} />
           <Button variant="light" disabled={q.trim().length < 3} loading={search.isPending} onClick={() => search.mutate()}>{t('loc.find')}</Button>

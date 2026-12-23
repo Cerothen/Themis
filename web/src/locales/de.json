@@ -518,7 +518,8 @@
     "location": "Standort",
     "customGames": "Eigene Spiele",
     "signIn": "Anmeldung",
-    "updates": "Updates"
+    "updates": "Updates",
+    "branding": "Erscheinungsbild"
   },
   "n": {
     "add": "Ziel hinzufügen",
@@ -1368,6 +1369,24 @@
     "seed": "Die Zahl, aus der eine Aufgabe entsteht. Gleicher Startwert, gleiche Klassenstufe und Einstellungen ergeben dieselbe Aufgabe. Auf dem Bildschirm des Kindes steht sie unten links.",
     "approveMinutes": "Die Minuten, die das Kind jetzt bekommt. Sie können mehr oder weniger geben als erbeten.",
     "newFolder": "Wird in dem Ordner angelegt, den Sie gerade sehen.",
-    "checkEvery": "Wie oft der Server die Veröffentlichungsseite prüft. Dabei wird nichts über Ihren Haushalt gesendet."
+    "checkEvery": "Wie oft der Server die Veröffentlichungsseite prüft. Dabei wird nichts über Ihren Haushalt gesendet.",
+    "brandName": "Erscheint auf der Anmeldeseite, im Menü, im Titel des Browsers und in der App auf den Geräten.",
+    "brandShort": "Steht unter dem Symbol, wenn jemand die Web-App auf einem Telefon oder Computer installiert. Leer gilt der Name.",
+    "brandLogin": "Das kann jeder lesen, der die Adresse öffnet, angemeldet oder nicht. Gut für einen Hinweis, wer Konten vergibt.",
+    "brandColor": "Gilt für Schaltflächen und Links in jedem Design, egal welches jemand wählt. Leer behält jedes Design seine eigene Farbe."
+  },
+  "brand": {
+    "intro": "Geben Sie der App Ihren eigenen Namen und Ihr eigenes Aussehen. Leere Felder behalten, was {{name}} mitbringt.",
+    "names": "Name und Text",
+    "short": "Kurzer Name",
+    "loginText": "Text auf der Anmeldeseite",
+    "look": "Logo und Farbe",
+    "logo": "Logo",
+    "upload": "Logo hochladen",
+    "removeLogo": "Logo entfernen",
+    "logoHint": "PNG, JPEG, GIF oder WebP bis 8 MB. Am besten wirkt ein quadratisches Bild mit durchsichtigem Hintergrund. Es gilt sofort.",
+    "themeColor": "Die des Designs",
+    "pages": "Namen im Menü",
+    "pagesHint": "Geben Sie einer Seite einen anderen Namen, für alle und in jeder Sprache. Die Hilfe behält die ursprünglichen Namen."
   }
 }

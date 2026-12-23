@@ -110,7 +110,7 @@ export function ChildTempWindows({ id }: { id: string }) {
             <CloseButton size="sm" aria-label={t('kid.endNow')} onClick={() => end.mutate(w.id)} />
           </Group>
         ))}
-        <Group align="flex-end">
+        <Group align="flex-start" className="kt-row">
           <Select {...info('windowMode', t('kid.modeLabel'))} data={MODES.map((m) => ({ value: m, label: t(`kid.mode.${m}`) }))} value={mode} allowDeselect={false} onChange={(v) => v && setMode(v as typeof mode)} />
           <NumberInput {...info('tempLasts', t('kid.lasts'))} min={5} max={1440} step={15} value={minutes} onChange={(v) => setMinutes(Number(v) || 60)} w={130} />
           {mode === 'time_limited' && <NumberInput label={t('f.limitMinutes')} min={1} max={1440} step={15} value={limit} onChange={(v) => setLimit(Number(v) || 30)} w={130} />}
@@ -145,7 +145,7 @@ export function ChildTime({ id }: { id: string }) {
           <Text size="sm">{t('kid.usedToday', { time: fmt.duration(q.data?.todaySeconds ?? 0) })}</Text>
           <Text size="sm">{t('kid.bank', { time: fmt.duration(q.data?.bankSeconds ?? 0) })}</Text>
         </Group>
-        <Group align="flex-end">
+        <Group align="flex-start" className="kt-row">
           <NumberInput {...info('giveMinutes', t('req.minutes'))} min={1} max={600} step={STEP} value={minutes} onChange={(v) => setMinutes(Number(v) || STEP)} w={110} />
           {(['now', 'bank'] as const).map((target) => (
             <Button.Group key={target}>

@@ -11,6 +11,7 @@ import { searchIndex } from '../help/docs';
 import { HelpLink, useHelp } from '../help/help';
 import { WINDOW_HELP } from '../help/topics';
 import { useEditor } from '../kit/KtEditorStack';
+import { usePageName } from './branding';
 import { appTree } from '../tree/appTree';
 
 export interface SearchHit {
@@ -24,6 +25,7 @@ export interface SearchHit {
 export function SearchPalette({ opened, setOpened }: { opened: boolean; setOpened: (v: boolean) => void }) {
   const { t } = useTranslation();
   const can = useCan();
+  const pageName = usePageName();
   const nav = useNavigate();
   const ed = useEditor();
   const { show } = useHelp();
@@ -42,8 +44,8 @@ export function SearchPalette({ opened, setOpened }: { opened: boolean; setOpene
     for (const g of appTree)
       for (const p of g.pages) {
         if (!can(p.perm)) continue;
-        all.push({ id: p.id, label: t(p.labelKey), open: go(p.id) });
-        for (const tb of p.tabs ?? []) if (can(tb.perm)) all.push({ id: `${p.id}/${tb.id}`, label: t(tb.labelKey), hint: t(p.labelKey), open: go(p.id, tb.id) });
+        all.push({ id: p.id, label: pageName(p), open: go(p.id) });
+        for (const tb of p.tabs ?? []) if (can(tb.perm)) all.push({ id: `${p.id}/${tb.id}`, label: t(tb.labelKey), hint: pageName(p), open: go(p.id, tb.id) });
       }
     const n = text.toLowerCase();
     if (!n) return all.slice(0, 12);

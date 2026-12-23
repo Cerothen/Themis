@@ -24,7 +24,7 @@ import io.github.cerothen.themis.domain.Verdict
 /**
  * Shown over a blocked app on devices without Device Owner (the accessibility service sent the
  * child home and opens this). Device Owner devices show the system's own dialog instead, whose
- * button leads to Home.
+ * button leads to Home, except for the push app that wakes the device: that one is never suspended.
  */
 class BlockedActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

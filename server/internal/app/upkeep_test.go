@@ -207,7 +207,7 @@ func TestAgentPackages(t *testing.T) {
 	}
 	upload(t, c, "android", "", []byte("not an apk"), 422)
 	first := upload(t, c, "android", "", apk, 201)
-	win := upload(t, c, "macos", "d26.12.210000", []byte("MZ installer"), 201)
+	win := upload(t, c, "macos", "m26.12.210000", []byte("MZ installer"), 201)
 	if first["packageName"] != "com.example.game" || first["isDefault"] != true || win["isDefault"] != true {
 		t.Fatalf("read from the package: %v", first)
 	}
@@ -225,7 +225,7 @@ func TestAgentPackages(t *testing.T) {
 		}
 	}
 	// A second one waits until it is made the default; the default can't go while others exist.
-	second := upload(t, c, "macos", "d26.12.220000", []byte("MZ newer"), 201)
+	second := upload(t, c, "macos", "m26.12.220000", []byte("MZ newer"), 201)
 	if second["isDefault"] == true && win["id"] != second["id"] {
 		c.do("PUT", "/api/v1/agents/"+win["id"].(string)+"/default", nil, 204, nil)
 	}

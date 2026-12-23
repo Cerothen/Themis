@@ -10,7 +10,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(msg.title, {
       body: msg.body,
       tag: msg.tag,
-      icon: '/icon.svg',
+      icon: '/app-icon',
       data: { url: msg.url || '/', actions: msg.actions || [] },
       // Buttons that answer right here; the browser shows at most two.
       actions: (msg.actions || []).map((a, i) => ({ action: String(i), title: a.title })),
@@ -36,7 +36,7 @@ async function answer(n, action) {
     ...(action.body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action.body) } : {}),
   }).catch(() => null);
   if (!r?.ok) return openPage(n.data.url);
-  return self.registration.showNotification(action.done || action.title, { body: n.title, tag: n.tag, icon: '/icon.svg', silent: true, data: { url: n.data.url } });
+  return self.registration.showNotification(action.done || action.title, { body: n.title, tag: n.tag, icon: '/app-icon', silent: true, data: { url: n.data.url } });
 }
 
 function openPage(path) {

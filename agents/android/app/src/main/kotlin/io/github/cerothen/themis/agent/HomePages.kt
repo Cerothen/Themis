@@ -4,10 +4,12 @@ import android.content.Context
 import android.provider.Settings
 import android.content.Intent
 import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -30,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.cerothen.themis.domain.ArcadeGame
+import io.github.cerothen.themis.domain.Branding
 import io.github.cerothen.themis.domain.Chore
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.Credential
@@ -87,12 +90,24 @@ private fun MainActivity.freeGames(child: ChildRules?): List<ArcadeGame> {
     return freeTimeGames(this, app, child).filter { g -> packages[g.key]?.let { CustomGameFiles.ready(this, it) } ?: !g.key.startsWith(CustomPackage.PREFIX) }
 }
 
+/** The server's own name and logo, when it has any. */
+@Composable
+private fun MainActivity.BrandLine(brand: Branding?) {
+    if (brand == null) return
+    val logo = remember(brand, rememberTick()) { Avatars.logo(this, brand) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (logo != null) Image(logo, contentDescription = null, modifier = Modifier.size(32.dp))
+        if (brand.name.isNotEmpty()) Text(brand.name, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
 @Composable
 fun MainActivity.HomePage() {
     val tick = rememberTick()
     val e = app.enforcer
     val p = remember(tick) { e.policy() }
     val child = p?.child
+    BrandLine(app.store.rules?.device?.branding)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = { go(Page.PIN) }) { Text(stringResource(R.string.admin)) }
         if (child != null) {

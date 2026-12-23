@@ -22,7 +22,7 @@ export function ResetPassword({ id }: { id: string }) {
   });
   return (
     <KtFieldset legend={t('sec.resetPassword')}>
-      <Group align="flex-end">
+      <Group align="flex-start" className="kt-row">
         <PasswordInput label={t('sec.newPassword')} description={t('sec.resetHint', { n: MIN_PASSWORD })} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete="new-password" style={{ flex: 1 }} />
         <Button variant="light" disabled={password.length < MIN_PASSWORD} loading={save.isPending} onClick={() => save.mutate()}>{t('sec.resetPassword')}</Button>
       </Group>

@@ -59,7 +59,7 @@ type Agent struct {
 	looked time.Time
 }
 
-// New makes an agent that keeps its files in dir. The version looks like d26.12.221530.
+// New makes an agent that keeps its files in dir. The version looks like i26.12.221530.
 func New(dir, version string, host Host) (*Agent, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err

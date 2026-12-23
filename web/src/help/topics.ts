@@ -32,6 +32,7 @@ export const PAGE_HELP: Record<string, string> = {
   'reports/policy': 'reports.md#policy',
   'reports/location': 'reports.md#location',
   'settings/server': 'server-settings.md',
+  'settings/branding': 'branding.md',
   'settings/updates': 'updates.md',
   'settings/users': 'users.md',
   'settings/sign-in': 'sign-in.md',

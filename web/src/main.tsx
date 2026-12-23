@@ -7,9 +7,10 @@ import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
-import { StrictMode, useEffect } from 'react';
+import { StrictMode, useEffect, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useMe } from './api/hooks';
+import { useBranding, useTabIcon } from './app/branding';
 import { router } from './app/router';
 import { ABOVE_WINDOWS, applyThemeVars, mantineTheme, themeById, usePreviewedTheme } from './app/themes';
 import { HelpProvider } from './help/help';
@@ -21,9 +22,12 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10
 function Themed() {
   const saved = useMe().data?.theme;
   const th = themeById(usePreviewedTheme() ?? saved);
+  const color = useBranding()?.color;
+  const theme = useMemo(() => mantineTheme(th, color), [th, color]);
+  useTabIcon();
   useEffect(() => applyThemeVars(th), [th]);
   return (
-    <MantineProvider theme={mantineTheme(th)} forceColorScheme={th.scheme}>
+    <MantineProvider theme={theme} forceColorScheme={th.scheme}>
       <Notifications position="top-right" zIndex={ABOVE_WINDOWS + 100} />
       <ConfirmProvider>
         <HelpProvider>

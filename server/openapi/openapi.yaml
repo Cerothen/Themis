@@ -396,6 +396,81 @@ components:
         - overdue
         - runs
       type: object
+    Branding:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Branding.json
+          format: uri
+          readOnly: true
+          type: string
+        color:
+          type: string
+        loginText:
+          type: string
+        logo:
+          description: sha256 of the logo; empty without one
+          type: string
+        name:
+          description: The name in use, never empty
+          type: string
+        ownName:
+          description: The product's name, used when none is set
+          type: string
+        pages:
+          additionalProperties:
+            type: string
+          type: object
+        shortName:
+          type: string
+      required:
+        - name
+        - shortName
+        - color
+        - loginText
+        - pages
+        - logo
+        - ownName
+      type: object
+    BrandingSettings:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/BrandingSettings.json
+          format: uri
+          readOnly: true
+          type: string
+        color:
+          description: "#rrggbb: buttons and links, in every theme"
+          maxLength: 7
+          type: string
+        loginText:
+          description: Shown on the sign-in page, to anybody who opens it
+          maxLength: 500
+          type: string
+        name:
+          maxLength: 60
+          type: string
+        pages:
+          additionalProperties:
+            type: string
+          description: Other names for pages of the menu, by page id
+          type: object
+        shortName:
+          description: Under the icon of the installed web app
+          maxLength: 20
+          type: string
+      required:
+        - name
+        - shortName
+        - color
+        - loginText
+        - pages
+      type: object
     BulkError:
       additionalProperties: false
       properties:
@@ -4460,6 +4535,17 @@ components:
         - gradeMin
         - gradeMax
       type: object
+    PolicyBranding:
+      additionalProperties: false
+      properties:
+        logo:
+          type: string
+        name:
+          type: string
+      required:
+        - name
+        - logo
+      type: object
     PolicyBundle:
       additionalProperties: false
       properties:
@@ -4641,6 +4727,8 @@ components:
             - "null"
         allowUntrustedCerts:
           type: boolean
+        branding:
+          $ref: "#/components/schemas/PolicyBranding"
         defaultChildId:
           type: string
         id:
@@ -7637,6 +7725,30 @@ paths:
       summary: Send one live-screen frame; stop when keepSharing is false
       tags:
         - Device API
+  /api/device/v1/logo:
+    get:
+      operationId: device-logo
+      responses:
+        "200":
+          content:
+            image/png: {}
+          description: The file
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: The logo this server shows in place of the product's own
+      tags:
+        - Device API
   /api/device/v1/logs:
     post:
       operationId: device-logs
@@ -8428,6 +8540,117 @@ paths:
       summary: Download a backup file
       tags:
         - Server
+  /api/v1/branding:
+    get:
+      operationId: get-branding
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: The name, colour and texts of this server (no sign-in needed)
+      tags:
+        - Settings
+    put:
+      operationId: update-branding
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandingSettings"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Change the name, colour and texts; empty goes back to the product's own
+      tags:
+        - Settings
+  /api/v1/branding/logo:
+    delete:
+      operationId: delete-branding-logo
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Go back to the product's own icon
+      tags:
+        - Settings
+    get:
+      operationId: get-branding-logo
+      responses:
+        "200":
+          content:
+            image/png: {}
+          description: The image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: The logo of this server (512 x 512 PNG, no sign-in needed)
+      tags:
+        - Settings
+    put:
+      operationId: set-branding-logo
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Set the logo (PNG, JPEG, GIF or WebP; fitted into a transparent square)
+      tags:
+        - Settings
   /api/v1/ca:
     get:
       operationId: get-ca

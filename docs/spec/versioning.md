@@ -4,13 +4,19 @@ Every component is versioned by its build time, in UTC, with a leading letter fo
 
 | Component | Letter | Example |
 | --- | --- | --- |
-| Device apps (Android, Windows) | `d` | `d26.12.142002` |
-| Server | `s` | `s26.12.142002` |
-| Web UI | `w` | `w26.12.142002` |
+| Server, with the web UI inside | `s` | `s26.12.142002` |
+| Android app ("device") | `d` | `d26.12.142002` |
+| Windows app | `w` | `w26.12.142002` |
+| iPhone and iPad app | `i` | `i26.12.142002` |
+| macOS app (planned) | `m` | `m26.12.142002` |
 
 Format: `<letter>YY.MM.DDHHmm`. `26.12.142002` is 2026-12-14 20:02 UTC.
 
-Components are versioned independently. The server reports its own version and the web UI version it embeds through `GET /api/v1/health`, and each device reports its app version when it checks in.
+Components are versioned independently. The web UI is part of the server and has no version of its own. The server reports its version through `GET /api/v1/health`, and each device reports its app version when it checks in.
+
+Versions are compared by their numbers, never by the letter. Windows apps built before 2026-12-23 start with `d`; they update to a `w` version like to any newer one, and the server accepts uploads of both. A server from before that date refuses a `w` program, so update the server first.
+
+The user guide explains versions in `docs/guide/versions.md`.
 
 ## Where the format can't be used as-is
 

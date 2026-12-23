@@ -518,7 +518,8 @@
     "location": "Position",
     "customGames": "Jeux personnalisés",
     "signIn": "Connexion",
-    "updates": "Mises à jour"
+    "updates": "Mises à jour",
+    "branding": "Identité visuelle"
   },
   "n": {
     "add": "Ajouter une destination",
@@ -1368,6 +1369,24 @@
     "seed": "Le nombre dont l’énigme est tirée. Même nombre, même niveau et mêmes réglages donnent la même énigme. Il s’affiche en bas à gauche chez l’enfant.",
     "approveMinutes": "Les minutes accordées maintenant. Vous pouvez donner plus ou moins que demandé.",
     "newFolder": "Créé dans le dossier affiché.",
-    "checkEvery": "À quelle fréquence le serveur consulte la page des versions. Rien sur votre foyer n’est envoyé."
+    "checkEvery": "À quelle fréquence le serveur consulte la page des versions. Rien sur votre foyer n’est envoyé.",
+    "brandName": "Affiché sur la page de connexion, dans le menu, dans le titre du navigateur et dans l'application des appareils.",
+    "brandShort": "Sous l'icône quand quelqu'un installe l'application web sur un téléphone ou un ordinateur. Vide : le nom.",
+    "brandLogin": "Toute personne qui ouvre l'adresse peut le lire, connectée ou non. Utile pour dire à qui demander un compte.",
+    "brandColor": "Pour les boutons et les liens dans tous les thèmes, quel que soit le choix de chacun. Vide : chaque thème garde sa couleur."
+  },
+  "brand": {
+    "intro": "Donnez à l'application votre nom et votre apparence. Un champ vide garde ce que {{name}} propose.",
+    "names": "Nom et texte",
+    "short": "Nom court",
+    "loginText": "Texte de la page de connexion",
+    "look": "Logo et couleur",
+    "logo": "Logo",
+    "upload": "Importer un logo",
+    "removeLogo": "Retirer le logo",
+    "logoHint": "PNG, JPEG, GIF ou WebP jusqu'à 8 Mo. Une image carrée à fond transparent rend le mieux. Elle est utilisée tout de suite.",
+    "themeColor": "Celle du thème",
+    "pages": "Noms dans le menu",
+    "pagesHint": "Donnez un autre nom à une page, pour tout le monde et dans toutes les langues. L'aide garde les noms d'origine."
   }
 }

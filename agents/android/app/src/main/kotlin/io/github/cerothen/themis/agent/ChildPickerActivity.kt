@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
 import io.github.cerothen.themis.domain.ChildRules
@@ -64,19 +66,21 @@ class ChildPickerActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalLayoutApi::class) // fillMaxRowHeight
     @Composable
     private fun People(children: List<ChildRules>, onPick: (ChildRules) -> Unit) {
         Text(stringResource(R.string.who_uses), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-        // Picture cards that wrap: one column on a small phone, a row on a tablet.
+        // Picture cards that wrap: one column on a small phone, a row on a tablet. Those in a row are as high as the
+        // one with the longest name.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             children.forEach { child ->
                 Column(
-                    Modifier.width(150.dp).clip(RoundedCornerShape(20.dp)).clickable { onPick(child) }.background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp),
+                    Modifier.width(150.dp).fillMaxRowHeight().clip(RoundedCornerShape(20.dp)).clickable { onPick(child) }.background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     ChildAvatar(child, 110.dp)
-                    Text(child.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 2)
+                    Text(child.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

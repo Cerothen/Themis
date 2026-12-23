@@ -1,5 +1,4 @@
-import { Alert, Button, Card, Center, Group, PasswordInput, Stack, TextInput, Title } from '@mantine/core';
-import { useDocumentTitle } from '@mantine/hooks';
+import { Alert, Button, Card, Center, Group, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +10,7 @@ import { KtTextInput } from '../kit/KtInput';
 import { rules } from '../lib/validate';
 import { MIN_PASSWORD } from '../lib/password';
 import { useAuthConfig } from '../api/hooks';
+import { logoUrl, useBranding, useTitle } from './branding';
 
 /** Sign-in, and the first-run form that creates the first administrator. */
 export function LoginPage() {
@@ -29,7 +29,8 @@ export function LoginPage() {
   const first = cfg.data?.firstRun;
 
   const title = first ? t('login.firstRunTitle') : t('login.title');
-  useDocumentTitle(title);
+  useTitle(title);
+  const brand = useBranding();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -51,6 +52,13 @@ export function LoginPage() {
       <Card withBorder w={380} maw="100%" padding="lg">
         <form onSubmit={submit}>
           <Stack>
+            {brand && (
+              <Stack align="center" gap={6}>
+                <img src={logoUrl(brand)} alt="" width={72} height={72} style={{ objectFit: 'contain' }} />
+                <Text fw={700} size="xl" ta="center">{brand.name}</Text>
+                {brand.loginText && <Text size="sm" c="dimmed" ta="center" style={{ whiteSpace: 'pre-line' }}>{brand.loginText}</Text>}
+              </Stack>
+            )}
             <Group justify="space-between" wrap="nowrap"><Title order={3}>{title}</Title><HelpLink to={WINDOW_HELP.login} icon /></Group>
             {err && <Alert color="red">{err}</Alert>}
             {cfg.data?.oidc && !first && (

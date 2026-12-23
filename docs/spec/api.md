@@ -70,6 +70,7 @@ Every request carries `X-Request-Nonce`. Every answer carries `X-Themis-Time`, `
 | `PUT /now` | Who uses it, time left, app in front |
 | `PUT /temp-windows`, `DELETE /temp-windows/{id}` | Temporary windows started on the device |
 | `PUT /children/{id}/credential`, `GET /children/{id}/avatar` | A child's own new sign-in (hash only); their picture |
+| `GET /logo` | The server's own logo; the bundle's `device.branding` has its name and the logo's hash |
 | `PUT /apps`, `PUT /apps/{package}/icon` | Installed apps |
 | `POST /logs` | Log lines of a debug build while somebody reads them |
 | `POST /screenshots`, `POST/DELETE /live/frame`, `GET/PUT /transfers/{id}` | Screen and files |

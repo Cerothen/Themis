@@ -57,6 +57,8 @@ type BundleDevice struct {
 	// OnlyApps are the only apps allowed in the user account this device is, whoever uses it; the
 	// system's own are always allowed. Absent without such a list.
 	OnlyApps *OnlyApps `json:"onlyApps,omitempty"`
+	// Branding is the name and logo the app shows in place of its own; absent without any.
+	Branding *Branding `json:"branding,omitempty"`
 	// Accounts are the user accounts of a device whose app controls all of them (Windows).
 	Accounts        []BundleAccount `json:"accounts,omitempty"`
 	OverridePinHash string          `json:"overridePinHash,omitempty"`
@@ -85,6 +87,12 @@ type OnlyApps struct {
 	ID       string   `json:"id"`
 	Name     string   `json:"name"`
 	Packages []string `json:"packages"`
+}
+
+// Branding is a household's or organization's own name and logo.
+type Branding struct {
+	Name string `json:"name"`
+	Logo string `json:"logo"` // sha256 of the picture; fetch with GET /logo
 }
 
 // Lockout is the anti-lockout configuration (server settings).
@@ -175,6 +183,7 @@ type BundleInput struct {
 	Retention       map[string]int
 	WireGuard       string
 	OnlyApps        *SoftwareGroup
+	Branding        *Branding
 	Accounts        []BundleAccount
 	AllowUntrusted  bool
 	CustomGames     []CustomGame // every uploaded package; only the ones in use are sent
@@ -186,7 +195,7 @@ const BasicGame = "arithmetic"
 // BuildBundle resolves every allowed child, and nobody, on the device.
 func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (Bundle, error) {
 	b := Bundle{Version: BundleVersion, Revision: bi.Revision, GeneratedAt: bi.Base.Now.UTC(),
-		Device: BundleDevice{ID: bi.Base.Device.ID, OS: bi.Base.Device.OS, Timezone: bi.Base.Device.Timezone, LoginMode: bi.LoginMode, Accounts: bi.Accounts,
+		Device: BundleDevice{ID: bi.Base.Device.ID, OS: bi.Base.Device.OS, Timezone: bi.Base.Device.Timezone, LoginMode: bi.LoginMode, Accounts: bi.Accounts, Branding: bi.Branding,
 			DefaultChildID: bi.DefaultChildID, OverridePinHash: bi.OverridePinHash, Lockout: bi.Lockout, Retention: bi.Retention, WireGuard: bi.WireGuard, AllowUntrustedCerts: bi.AllowUntrusted},
 		Children: []BundleChild{}, CustomGames: []CustomGame{}}
 	if b.Device.Retention == nil {

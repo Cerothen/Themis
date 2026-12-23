@@ -1,10 +1,11 @@
 import { Anchor, Box, Button, Group, NavLink, Paper, ScrollArea, Stack, Text, TextInput } from '@mantine/core';
-import { useDebouncedValue, useDocumentTitle } from '@mantine/hooks';
+import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { IconArrowLeft, IconList, IconSearch } from '@tabler/icons-react';
 import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useTitle } from '../app/branding';
 import { helpHref, HOME, loadDoc, resolve, searchIndex, sections, type Target } from './docs';
 import { HelpDoc, plainClick } from './HelpDoc';
 
@@ -31,7 +32,7 @@ export function HelpPage() {
   const hits = useQuery({ queryKey: ['help-search', wanted], enabled: wanted.length > 1, queryFn: async () => (await searchIndex()).find(wanted) }).data;
   const list = useMemo(() => (home ? contents(home) : []), [home]);
   const heads = useMemo(() => (doc ? sections(path, doc) : []), [doc, path]);
-  useDocumentTitle([heads[0]?.heading, t('nav.help')].filter(Boolean).join(' · '));
+  useTitle(heads[0]?.heading, t('nav.help'));
   const open = (to: Target) => { setQ(''); void nav({ href: helpHref(to) }); };
   const link = (to: Target) => ({ href: helpHref(to), onClick: (e: React.MouseEvent) => { if (plainClick(e)) { e.preventDefault(); open(to); } } });
   return (

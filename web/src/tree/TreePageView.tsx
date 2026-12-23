@@ -2,6 +2,7 @@ import { Group, Stack, Tabs, Title } from '@mantine/core';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '../api/hooks';
+import { usePageName } from '../app/branding';
 import { HelpLink, HelpTopic } from '../help/help';
 import { pageHelp } from '../help/topics';
 import { pageById } from './appTree';
@@ -19,6 +20,7 @@ function Head({ label, help }: { label: string; help: string }) {
 export function TreePageView({ pageId, tabId }: { pageId: string; tabId?: string }) {
   const { t } = useTranslation();
   const can = useCan();
+  const pageName = usePageName();
   const nav = useNavigate();
   const page = pageById(pageId);
   if (!page || !can(page.perm)) return <Title order={3}>{t('common.notFound')}</Title>;
@@ -27,7 +29,7 @@ export function TreePageView({ pageId, tabId }: { pageId: string; tabId?: string
     const Body = page.render;
     return (
       <Stack>
-        <Head label={t(page.labelKey)} help={pageHelp(page.id)} />
+        <Head label={pageName(page)} help={pageHelp(page.id)} />
         <HelpTopic value={pageHelp(page.id)}>{Body && <Body />}</HelpTopic>
       </Stack>
     );
@@ -35,7 +37,7 @@ export function TreePageView({ pageId, tabId }: { pageId: string; tabId?: string
   const active = tabs.find((x) => x.id === tabId) ?? tabs[0];
   return (
     <Stack>
-      <Head label={t(page.labelKey)} help={pageHelp(page.id, active.id)} />
+      <Head label={pageName(page)} help={pageHelp(page.id, active.id)} />
       <Tabs value={active.id} onChange={(v) => v && nav({ to: '/$page/$tab', params: { page: page.id, tab: v } })} keepMounted={false}>
         <Tabs.List style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
           {tabs.map((x) => (

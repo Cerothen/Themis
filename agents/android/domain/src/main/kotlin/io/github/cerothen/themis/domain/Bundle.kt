@@ -201,6 +201,10 @@ data class LockoutConfig(
 @Serializable
 data class OnlyApps(val id: String = "", val name: String = "", val packages: List<String> = emptyList())
 
+/** The name and the logo's hash the server shows in place of the product's own. */
+@Serializable
+data class Branding(val name: String = "", val logo: String = "")
+
 @Serializable
 data class BundleDevice(
     val id: String = "",
@@ -211,6 +215,7 @@ data class BundleDevice(
     val defaultChildId: String = "",
     /** The only apps allowed in this user account of the device, whoever uses it; null without such a list. */
     val onlyApps: OnlyApps? = null,
+    val branding: Branding? = null,
     val overridePinHash: String = "",
     val lockout: LockoutConfig = LockoutConfig(),
     /** Kind of collected data to days kept; 0 = until a parent deletes it. */

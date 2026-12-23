@@ -16,6 +16,7 @@ For a child on a device the server walks: the child's policies top to bottom, th
 - **Groups that are rules** (software, hardware, Wi-Fi, domains, phone numbers): the links of all policies form one ordered list and the first match decides (Allow, Block, or a daily limit for software). What nothing matches follows the `*.unmatched` setting.
 - **Lists that aren't rules** (schedules): the first policy with any link supplies the whole list.
 - **Never blockable:** emergency numbers, the launcher, the dialer and the agent itself.
+- **Never suspended (Android):** the UnifiedPush app the device is registered with, or would register with when the server offers UnifiedPush (`WakePush.keep`). None while the device uses FCM: a push app is then an app like any other. Every reason to block leaves it running: schedules, used-up time, groups, account app lists, a parent's Suspend and the lock after a lost server. The verdict doesn't change, so when it is blocked and in front, the child is sent home. As Device Owner the app also blocks its uninstall and (Android 11+) force stop, clearing data and disabling; `uninstall_app` lifts that first. The DNS filter leaves it out. In a WireGuard tunnel it stays inside, and lockdown exempts it (Android 10+).
 
 `POST /api/v1/preview` answers what applies to a child on a device at a moment, with the source of each value, tests for an app, domain, number or network, and what the device can't enforce (`os_version`, `control_tier`, `agent_version`, `os_unsupported`, `hardware_missing`, `permission_missing`, `not_reported`). Reports › Policy shows it.
 
@@ -103,7 +104,7 @@ Off by default for each direction. When on, a call is decided by the phone numbe
 - **DNS filter:** a local `VpnService` that carries only DNS. Blocked names get 0.0.0.0 or ::. `web.safe_search` and `web.youtube` answer with the providers' restricted addresses. The agent's own traffic never goes through it.
 - **WireGuard:** the tunnel pasted for that device, sealed on the server, brought up by the WireGuard library with the agent left out.
 
-`web.lockdown` blocks traffic while the VPN is down (Device Owner). As Device Owner the app also turns off Private DNS and the browsers' own secure DNS. Domain groups can follow a public list, fetched by the server every few hours and sent only when it changes.
+`web.lockdown` blocks traffic while the WireGuard tunnel is down (Device Owner). It does nothing with Android's DNS filter: that VPN carries only DNS, and Android's lockdown drops whatever doesn't go through a VPN, so apps lost all their traffic (Android 14). Always-on keeps the filter running instead. As Device Owner the app also turns off Private DNS and the browsers' own secure DNS. Domain groups can follow a public list, fetched by the server every few hours and sent only when it changes.
 
 ## Places
 

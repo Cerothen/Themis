@@ -35,6 +35,6 @@ Themis is self-hosted parental control for Android tablets and phones: a Go serv
 | Device identity | The server's own certificate authority; both sides check each other above TLS |
 | Languages | English, French, German, Italian |
 | Retention | Set per kind of data |
-| Branding | Product name Themis; all branding configurable |
+| Branding | Product name Themis; name, logo, color, sign-in text and menu names can be changed in Settings › Branding |
 | Platforms | Android first and primary. Windows built, iOS written but untried, macOS planned (platforms.md), tracked in the capability matrix |
 | Packaging | Linux and Windows binaries, .deb, Docker image, curl \| bash installer, hardened systemd unit |

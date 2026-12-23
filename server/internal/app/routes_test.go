@@ -210,7 +210,7 @@ func writeFile(t *testing.T, path string) {
 
 // Routes that must answer without a sign-in.
 var public = []string{
-	"first-run", "get-auth-config", "login",
+	"first-run", "get-auth-config", "get-branding", "get-branding-logo", "login",
 	"oidc-callback", "oidc-start",
 }
 

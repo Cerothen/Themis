@@ -67,7 +67,7 @@ The column **Android** names the lowest level and version that has a feature. A 
 
 | Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
 | --- | --- | --- | --- | --- | --- |
-| Wake a sleeping tablet for a command | Notify, Android 8+ | In part | No | Yes | iPhone and iPad: The system decides when the app may run in the background, often a few times a day. Windows: A live connection while the computer is awake; a sleeping computer isn't woken. |
+| Wake a sleeping tablet for a command | Notify, Android 8+ | In part | No | Yes | Rules never suspend a UnifiedPush app in use or cut it off; with Device Owner the child can't uninstall it. iPhone and iPad: The system decides when the app may run in the background, often a few times a day. Windows: A live connection while the computer is awake; a sleeping computer isn't woken. |
 | Ring a missing tablet | Notify, Android 8+ | Yes | In part | Yes | iPhone and iPad: Only while the app is open. |
 | Last known location | Notify, Android 8+ | No | No | In part | iPhone and iPad: Find My does this. |
 | Messages from a guardian | Notify, Android 8+ | Yes | In part | Yes | iPhone and iPad: Arrive when the app next runs. |

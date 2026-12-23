@@ -6,7 +6,7 @@ It can only be built on a Mac, and **nobody has built or tried it yet**: it was 
 
 1. An Apple developer account in the paid program. A free one may not use Family Controls. For your own devices, connected to the Mac or registered with the team, the development permission is enough; Xcode sets it up. For TestFlight or the App Store ask Apple for [Family Controls (distribution)](https://developer.apple.com/contact/request/family-controls-distribution), once for the app and once for each of its three extensions.
 2. A Mac with Xcode 26.5 or newer, Go, Node, and XcodeGen (`brew install xcodegen`).
-3. `TEAM_ID=ABCDE12345 BUNDLE_ID=org.example.family APP_NAME="Family" ./build.sh d26.12.220900 project`, then open `Agent.xcodeproj`, choose the device and run. Without `project` it makes an archive for Xcode's Organizer.
+3. `TEAM_ID=ABCDE12345 BUNDLE_ID=org.example.family APP_NAME="Family" ./build.sh i26.12.220900 project`, then open `Agent.xcodeproj`, choose the device and run. Without `project` it makes an archive for Xcode's Organizer.
 
 A build for registered devices runs for a year, then it has to be installed again.
 

@@ -25,6 +25,8 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
     private var captureOff: Boolean? = null
     private var autoTime: Boolean? = null
     private var wifi: Any? = null
+    /** A push app a parent is removing: not protected again meanwhile. */
+    private var leaving: String? = null
 
     /** Sets a restriction whose constant is newer than some supported Android versions. */
     private class Limit(val key: String, val minSdk: Int = 26)
@@ -63,9 +65,12 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
     /**
      * Applies [rules]. [paused] lifts the hardware blocks but not the lockdowns; [inCall] frees the
      * microphone, so an emergency call is always heard; [holdInstalls] refuses new apps until a parent
-     * approves one. [full] sets everything again instead of only what changed.
+     * approves one. [wakeApp] is the push app to protect. [full] sets everything again instead of
+     * only what changed.
      */
-    fun apply(rules: ChildRules, paused: Boolean, inCall: Boolean, holdInstalls: Boolean, full: Boolean) {
+    fun apply(rules: ChildRules, paused: Boolean, inCall: Boolean, holdInstalls: Boolean, wakeApp: String?, full: Boolean) {
+        if (full) leaving = null
+        guard(wakeApp.takeIf { it != leaving }, full)
         if (full) { restrictions = null; cameraOff = null; captureOff = null; autoTime = null; wifi = null }
         fun blocked(feature: String) = !paused && rules.hardwareBlocked(feature)
         val want = buildSet {
@@ -94,6 +99,27 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
         if (nets != wifi) { attempt("Wi-Fi") { applyWifi(if (paused) emptyList() else rules.wifi, !paused && nets.second == "block", rules.wifi) }; wifi = nets }
     }
 
+    /**
+     * Keeps the child from uninstalling the push app that wakes this device and, on Android 11 and
+     * later, from force-stopping it, clearing its data or turning it off.
+     */
+    private fun guard(pkg: String?, full: Boolean) {
+        val before = store.wakeGuarded
+        if (pkg == before && !(full && pkg != null)) return
+        if (before != null && before != pkg) attempt("uninstalling $before") { dpm.setUninstallBlocked(admin, before, false) }
+        if (pkg != null) attempt("uninstalling $pkg") { dpm.setUninstallBlocked(admin, pkg, true) }
+        if (Build.VERSION.SDK_INT >= 30) attempt("stopping the push app") { dpm.setUserControlDisabledPackages(admin, listOfNotNull(pkg)) }
+        if (pkg != before) DebugLog.i(TAG, "protected push app: ${pkg ?: "none"} (was ${before ?: "none"})")
+        store.wakeGuarded = pkg
+    }
+
+    /** A parent removes [pkg]: Android must let it go. */
+    fun letGo(pkg: String) {
+        if (store.wakeGuarded != pkg) return
+        leaving = pkg
+        guard(null, false)
+    }
+
     /** Runs [block] with screen capture allowed, for a screenshot a parent asked for. */
     suspend fun <T> capturing(block: suspend () -> T): T {
         val off = captureOff == true
@@ -116,6 +142,7 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
 
     /** Lifts everything this class can set. */
     fun lift() {
+        guard(null, false)
         for (key in managed) attempt(key) { dpm.clearUserRestriction(admin, key) }
         attempt("camera") { dpm.setCameraDisabled(admin, false) }
         attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, false) }

@@ -391,6 +391,9 @@ func LoadBundleInput(ctx context.Context, q entity.Querier, s *seal.Sealer, devi
 			bi.Lockout.NTPServer = *lk.NTPServer
 		}
 	}
+	if bi.Branding, err = bundleBranding(ctx, q); err != nil {
+		return bi, err
+	}
 	if bi.Retention, err = retentionDays(ctx, q); err != nil {
 		return bi, err
 	}

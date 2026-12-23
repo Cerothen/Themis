@@ -28,8 +28,8 @@ func TestSign(t *testing.T) {
 	der, _ := x509.CreateCertificate(rand.Reader, tpl, tpl, key.Public(), key)
 	cert, _ := x509.ParseCertificate(der)
 
-	exe := exetest.Program("d26.12.220900")
-	if v, err := Version(exe); v != "d26.12.220900" || err != nil {
+	exe := exetest.Program("w26.12.220900")
+	if v, err := Version(exe); v != "w26.12.220900" || err != nil {
 		t.Fatalf("version %q, %v", v, err)
 	}
 	if _, err := Version([]byte("MZ something")); err != ErrNotAgent {

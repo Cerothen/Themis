@@ -103,10 +103,10 @@ test('a ticked row still shows its name', async ({ app, page }) => {
 });
 
 test('the browser tab is named after the page', async ({ app, page }) => {
-  await expect(page).toHaveTitle('Dashboard');
+  await expect(page).toHaveTitle('Dashboard · Themis');
   await page.goto('/groups/schedules');
-  await expect(page).toHaveTitle('Schedules · Policy groups');
+  await expect(page).toHaveTitle('Schedules · Policy groups · Themis');
   await page.getByRole('navigation').getByText('Reports', { exact: true }).click();
-  await expect(page).toHaveTitle(/Reports$/);
+  await expect(page).toHaveTitle(/Reports · Themis$/);
   expect(app.page).toBe(page);
 });

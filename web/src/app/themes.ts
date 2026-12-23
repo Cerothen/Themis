@@ -1,4 +1,5 @@
-import { createTheme, Popover, Tooltip, type MantineColorScheme } from '@mantine/core';
+import { createTheme, InputWrapper, Popover, Tooltip, type MantineColorScheme } from '@mantine/core';
+import { generateColors } from '@mantine/colors-generator';
 import { useSyncExternalStore } from 'react';
 
 export interface ThemeDef {
@@ -33,13 +34,15 @@ export const themeById = (id: string | undefined): ThemeDef => THEMES.find((t) =
 /** Windows go up to 1000 (KtConfirm). Lists, menus and hints open from them, so they lie above. */
 export const ABOVE_WINDOWS = 1100;
 
-/** Mantine theme for a ThemeDef. Colours the app draws itself use the CSS variables below. */
-export const mantineTheme = (t: ThemeDef) =>
+/** Mantine theme for a ThemeDef, with the server's own colour (#rrggbb) for buttons and links if it has one. Colours the app draws itself use the CSS variables below. */
+export const mantineTheme = (t: ThemeDef, brand = '') =>
   createTheme({
-    primaryColor: t.primary,
+    ...(brand ? { colors: { brand: generateColors(brand) }, primaryColor: 'brand', autoContrast: true } : { primaryColor: t.primary }),
     defaultRadius: 'md',
     fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
     components: {
+      // A hint stands below its field: above it, it would push the field out of line with the ones beside it.
+      InputWrapper: InputWrapper.extend({ defaultProps: { inputWrapperOrder: ['label', 'input', 'description', 'error'] } }),
       Popover: Popover.extend({ defaultProps: { zIndex: ABOVE_WINDOWS } }), // selects, menus and date pickers too
       Tooltip: Tooltip.extend({ defaultProps: { zIndex: ABOVE_WINDOWS } }),
     },

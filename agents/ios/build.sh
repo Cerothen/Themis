@@ -4,13 +4,13 @@
 # "project" stops at build's Xcode project, to run it on a device from Xcode. README.md has the rest.
 set -eu
 version=$1 what=${2:-archive}
-echo "$version" | grep -Eqx 'd[0-9]{2}\.[0-9]{2}\.[0-9]{6}' || { echo "the version must look like d26.12.220900" >&2; exit 2; }
+echo "$version" | grep -Eqx 'i[0-9]{2}\.[0-9]{2}\.[0-9]{6}' || { echo "the version must look like i26.12.220900" >&2; exit 2; }
 : "${TEAM_ID:?the ten letters of your Apple developer team}" "${BUNDLE_ID:?an id of your own, such as org.example.family}"
 [ "$(uname)" = Darwin ] || { echo "Apple's tools only run on a Mac" >&2; exit 2; }
 cd "$(dirname "$0")"
 export TEAM_ID BUNDLE_ID APP_NAME="${APP_NAME:-Themis}" AGENT_VERSION="$version"
-export MARKETING_VERSION="$(echo "$version" | sed -E 's/^d(..)\.0?([0-9]+)\.0?([0-9]+)(....)$/\1.\2.\3/')"
-export BUILD_NUMBER="$(echo "$version" | tr -d d.)"
+export MARKETING_VERSION="$(echo "$version" | sed -E 's/^i(..)\.0?([0-9]+)\.0?([0-9]+)(....)$/\1.\2.\3/')"
+export BUILD_NUMBER="$(echo "$version" | tr -d i.)"
 mkdir -p build/bin
 
 # The child's pages and the agent, both shared with the Windows app.

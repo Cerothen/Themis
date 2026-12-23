@@ -228,6 +228,8 @@ func Router(d *v1.Deps) http.Handler {
 			d.Hub.ServeGuardian(w, r, sees)
 		})
 	}
+	r.Get("/manifest.webmanifest", d.WebManifest)
+	r.Get("/app-icon", d.AppIcon)
 	r.Handle("/*", webui.Handler())
 	return r
 }

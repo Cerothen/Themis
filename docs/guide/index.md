@@ -42,6 +42,7 @@ New here? Read [Getting started](getting-started.md) and [How rules work](how-ru
 ## Settings
 
 - [Server settings and backups](server-settings.md)
+- [Branding](branding.md)
 - [Updates](updates.md)
 - [Users and permission groups](users.md)
 - [Sign-in](sign-in.md)
@@ -63,5 +64,6 @@ New here? Read [Getting started](getting-started.md) and [How rules work](how-ru
 - [What works where](what-works-where.md)
 - [Notification services](notification-services.md)
 - [Every permission](permissions.md)
+- [Versions](versions.md)
 - [Troubleshooting](troubleshooting.md)
 - [Alpha notes](alpha-notes.md)

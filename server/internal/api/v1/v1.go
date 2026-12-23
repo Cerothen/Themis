@@ -78,6 +78,7 @@ func Register(api huma.API, d *Deps) {
 	}
 	registerEntities(api, d)
 	registerLogs(api, d)
+	registerBranding(api, d)
 	registerAuth(api, d)
 	registerSignIn(api, d)
 	registerUpdates(api, d)

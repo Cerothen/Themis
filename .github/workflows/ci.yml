@@ -197,8 +197,8 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           export version="${VERSION:-s$(TZ=UTC git log -1 --date=format-local:%y.%m.%d%H%M --format=%cd)}"
-          agents/windows/build.sh "d${version#s}" dist/windows/app-setup.exe
-          test -n "$VERSION" || agents/windows/build.sh "d${version#s}" dist/windows/app-setup-debug.exe debug
+          agents/windows/build.sh "w${version#s}" dist/windows/app-setup.exe
+          test -n "$VERSION" || agents/windows/build.sh "w${version#s}" dist/windows/app-setup-debug.exe debug
       - uses: actions/upload-artifact@v4
         with:
           name: windows-app

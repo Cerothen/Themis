@@ -99,7 +99,7 @@ Android refuses to uninstall an active device admin, and a plain app needs a per
 
 Debug builds write what they do to a log of up to 1 MB on the device: every blocking decision, check-in, command, call decision, VPN change, screen and power event, setup step and crash, why Android ended the app before, and a snapshot of everything that keeps it alive (battery exemption, standby bucket, permissions). It never holds PINs, passwords, tokens or phone numbers. Read it in the device window's **Logs** tab (live, with scroll-back, filter, copy and download) or in the app's admin pages. Release builds write none of it.
 
-`agents/android/e2e/emulator.py` (`make test-emulator`) runs the app on an Android emulator against a real server: setup with the guide's own commands, blocking, time limits, lockdowns, DNS filter, calls, live view, files, logs, a killed process, deep sleep, a lost server, a second user, a restart, offboarding, and the level without Device Owner. It works without hardware acceleration, slowly.
+`agents/android/e2e/emulator.py` (`make test-emulator`) runs the app on an Android emulator against a real server: setup with the guide's own commands, blocking, time limits, lockdowns, DNS filter, a stand-in push app, calls, live view, files, logs, a killed process, deep sleep, a lost server, a second user, a restart, offboarding, and the level without Device Owner. It works without hardware acceleration, slowly.
 
 ## Screen lock PIN or password
 

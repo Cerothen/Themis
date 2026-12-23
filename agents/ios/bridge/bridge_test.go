@@ -55,7 +55,7 @@ func TestLive(t *testing.T) {
 	}
 	defer s.Close()
 	host, dir := &app{}, t.TempDir()
-	a, err := New(dir, "d26.12.221530", host)
+	a, err := New(dir, "i26.12.221530", host)
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -191,7 +191,7 @@ func TestLive(t *testing.T) {
 
 	// It knows who was signed in after a restart.
 	a.Stop()
-	a, err = New(dir, "d26.12.221530", host)
+	a, err = New(dir, "i26.12.221530", host)
 	must(err)
 	a.Start()
 	a.Front(true, "en-CA")

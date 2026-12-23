@@ -329,6 +329,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The logo this server shows in place of the product's own */
+        get: operations["device-logo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/logs": {
         parameters: {
             query?: never;
@@ -786,6 +803,43 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The name, colour and texts of this server (no sign-in needed) */
+        get: operations["get-branding"];
+        /** Change the name, colour and texts; empty goes back to the product's own */
+        put: operations["update-branding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branding/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The logo of this server (512 x 512 PNG, no sign-in needed) */
+        get: operations["get-branding-logo"];
+        /** Set the logo (PNG, JPEG, GIF or WebP; fitted into a transparent square) */
+        put: operations["set-branding-logo"];
+        post?: never;
+        /** Go back to the product's own icon */
+        delete: operations["delete-branding-logo"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3491,6 +3545,45 @@ export interface components {
             runs: components["schemas"]["BackupRun"][] | null;
             settings: components["schemas"]["BackupSettings"];
         };
+        Branding: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Branding.json
+             */
+            readonly $schema?: string;
+            color: string;
+            loginText: string;
+            /** @description sha256 of the logo; empty without one */
+            logo: string;
+            /** @description The name in use, never empty */
+            name: string;
+            /** @description The product's name, used when none is set */
+            ownName: string;
+            pages: {
+                [key: string]: string;
+            };
+            shortName: string;
+        };
+        BrandingSettings: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/BrandingSettings.json
+             */
+            readonly $schema?: string;
+            /** @description #rrggbb: buttons and links, in every theme */
+            color: string;
+            /** @description Shown on the sign-in page, to anybody who opens it */
+            loginText: string;
+            name: string;
+            /** @description Other names for pages of the menu, by page id */
+            pages: {
+                [key: string]: string;
+            };
+            /** @description Under the icon of the installed web app */
+            shortName: string;
+        };
         BulkError: {
             id: string;
             message: string;
@@ -5314,6 +5407,10 @@ export interface components {
             key: string;
             name: string;
         };
+        PolicyBranding: {
+            logo: string;
+            name: string;
+        };
         PolicyBundle: {
             /**
              * Format: uri
@@ -5374,6 +5471,7 @@ export interface components {
         PolicyBundleDevice: {
             accounts?: components["schemas"]["PolicyBundleAccount"][] | null;
             allowUntrustedCerts?: boolean;
+            branding?: components["schemas"]["PolicyBranding"];
             defaultChildId?: string;
             id: string;
             lockout: components["schemas"]["PolicyLockout"];
@@ -7138,6 +7236,37 @@ export interface operations {
             };
         };
     };
+    "device-logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "device-logs": {
         parameters: {
             query?: never;
@@ -8069,6 +8198,161 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandingSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-branding-logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-branding-logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-branding-logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
             };
             /** @description Error */
             default: {

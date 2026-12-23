@@ -14,10 +14,10 @@ import (
 	"github.com/Cerothen/themis/agents/windows/rules"
 )
 
-// Marker holds the version ("dYY.MM.DDHHmm") in the form a server looks for in the program
+// Marker holds the version ("wYY.MM.DDHHmm") in the form a server looks for in the program
 // (server/internal/exestamp). MinServer is the oldest server it can use. Both are set at build time.
 var (
-	Marker    = "themis-agent-version:d0;"
+	Marker    = "themis-agent-version:w0;"
 	Version   string
 	MinServer = ""
 )

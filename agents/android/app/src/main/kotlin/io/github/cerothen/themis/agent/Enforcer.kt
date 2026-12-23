@@ -231,9 +231,12 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         val locked = lockout == Lockout.State.LOCKED
         val blocked = foreground != null &&
             (if (locked) foreground !in essentialPackages() else foreground in manual || policy?.verdict(foreground) is Verdict.Block)
+        // The push app that wakes this device is never suspended, or the server couldn't reach the
+        // device until its next check-in. It runs on in the background; the rules hold on the screen.
+        val wakeApp = WakePush.keep(ctx)
         if (ownsUser) {
             val launchable = launchablePackages()
-            val want = if (locked) launchable - essentialPackages() else (policy?.suspendSet(launchable) ?: emptySet()) + manual
+            val want = (if (locked) launchable - essentialPackages() else (policy?.suspendSet(launchable) ?: emptySet()) + manual) - setOfNotNull(wakeApp)
             val now = SystemClock.elapsedRealtime()
             val prev = lastSuspended
             // After a restart, and every 10 minutes, set every app's state outright instead of
@@ -253,11 +256,16 @@ class Enforcer(private val ctx: Context, private val store: Store) {
                 DebugLog.i(TAG, "status bar ${if (lockBar) "locked" else "open"}, accepted: ${statusBar(lockBar)}")
                 lastStatusBarLocked = lockBar
             }
-            if (full) dpm.setShortSupportMessage(admin, ctx.getString(R.string.support_message, ctx.getString(R.string.app_name)))
+            if (full) dpm.setShortSupportMessage(admin, ctx.getString(R.string.support_message, brandName(ctx)))
             policy?.let {
                 // Installs are held only while someone could tap Install, so apps still update overnight.
                 val hold = screenOn && !it.paused && it.rules.flag("software.install_requests") && !installsOpen(it.childId)
-                device.apply(it.rules, it.paused && !locked, callActive(), hold, full)
+                device.apply(it.rules, it.paused && !locked, callActive(), hold, wakeApp, full)
+            }
+            if (blocked && foreground == wakeApp) {
+                ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                if (locked) MainActivity.open(ctx)
+                else BlockedActivity.show(ctx, policy?.verdict(foreground) as? Verdict.Block, appLabel(foreground))
             }
         } else if (blocked && foreground != null) {
             if (locked) { BlockerAccessibilityService.goHome(); MainActivity.open(ctx) }

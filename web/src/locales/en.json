@@ -518,7 +518,8 @@
     "location": "Location",
     "customGames": "Custom games",
     "signIn": "Sign-in",
-    "updates": "Updates"
+    "updates": "Updates",
+    "branding": "Branding"
   },
   "n": {
     "add": "Add target",
@@ -1368,6 +1369,24 @@
     "seed": "The number a puzzle is made from. The same seed, grade and settings give the same puzzle again, on any device. The child’s screen shows it in the bottom-left corner.",
     "approveMinutes": "The minutes the child gets now. You can give more or less than they asked for.",
     "newFolder": "Made inside the folder you are looking at.",
-    "checkEvery": "How often the server looks at the release page. Checking sends nothing about your household."
+    "checkEvery": "How often the server looks at the release page. Checking sends nothing about your household.",
+    "brandName": "Shown on the sign-in page, in the menu, in the browser's title and in the app on the devices.",
+    "brandShort": "Under the icon when somebody installs the web app on a phone or computer. Empty uses the name.",
+    "brandLogin": "Anybody who opens the address can read this, signed in or not. Good for saying whom to ask for an account.",
+    "brandColor": "Used for buttons and links in every theme, whichever one a person picks. Empty keeps each theme's own color."
+  },
+  "brand": {
+    "intro": "Give the app your own name and look. An empty field keeps what {{name}} brings.",
+    "names": "Name and text",
+    "short": "Short name",
+    "loginText": "Text on the sign-in page",
+    "look": "Logo and color",
+    "logo": "Logo",
+    "upload": "Upload a logo",
+    "removeLogo": "Remove the logo",
+    "logoHint": "PNG, JPEG, GIF or WebP up to 8 MB. A square picture with a transparent background looks best. It is used at once.",
+    "themeColor": "The theme's own",
+    "pages": "Names in the menu",
+    "pagesHint": "Call a page something else, for everybody and in every language. The help keeps the original names."
   }
 }

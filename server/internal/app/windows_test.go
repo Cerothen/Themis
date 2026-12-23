@@ -15,10 +15,10 @@ func TestWindows(t *testing.T) {
 	sam, ana := newChild(c, "Sam"), newChild(c, "Ana")
 	c.do("POST", "/api/v1/enrollments/app", obj{"os": "windows"}, 404, nil)
 	upload(t, c, "windows", "", []byte("MZ something else"), 422)
-	app := upload(t, c, "windows", "", exetest.Program("d26.12.220900"), 201)
+	app := upload(t, c, "windows", "", exetest.Program("w26.12.220900"), 201)
 	var key obj
 	c.do("GET", "/api/v1/signing-key", nil, 200, &key)
-	if app["version"] != "d26.12.220900" || app["signedBy"] != key["fingerprint"] {
+	if app["version"] != "w26.12.220900" || app["signedBy"] != key["fingerprint"] {
 		t.Fatalf("package: %v", app)
 	}
 	in, _ := json.Marshal(obj{"os": "windows"})

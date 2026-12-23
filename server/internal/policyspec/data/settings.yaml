@@ -72,6 +72,7 @@ settings:
     tab: time
     section: No access
     name: Lock status bar and Quick Settings in No access
+    help: "Keeps the child from reading notifications or changing quick settings while there is no access."
     type: bool
     os: [android]
     default: false
@@ -81,6 +82,7 @@ settings:
     tab: time
     section: Asking for time
     name: Child can ask for more time
+    help: "Shows a button with which the child asks for more minutes and gives a reason. A parent decides."
     type: bool
     os: [android, ios, windows, macos]
     default: true
@@ -89,6 +91,7 @@ settings:
     tab: time
     section: Chores
     name: Show chores on the device
+    help: "The child sees their chores and ticks them on the device. The time comes once a parent approves."
     type: bool
     os: [android, ios, windows, macos]
     default: true
@@ -112,6 +115,7 @@ settings:
     tab: software
     section: Reporting
     name: Report time per app
+    help: "Needed for Reports, Usage and for limits on single apps to show how much is used."
     type: bool
     os: [android, ios, windows, macos]
     default: true
@@ -136,6 +140,7 @@ settings:
     tab: web
     section: Filtering
     name: Block traffic outside the filter (lockdown)
+    help: "On Windows nothing gets through while the filter is down, and with a WireGuard tunnel on Android while the tunnel is down, so a mistake in the setup cuts the device off. Android's DNS filter can't be combined with it: there the child can't turn the filter off, and Android starts it again by itself."
     type: bool
     os: [android, windows]
     default: false
@@ -145,6 +150,7 @@ settings:
     tab: web
     section: Domains in no group
     name: Domains not in any linked domain group
+    help: "Allowed: only the domains you block are closed. Blocked: only the domains you allow open, which suits young children but takes work to keep up."
     type: enum
     options:
       - { value: allow, name: Allowed }
@@ -157,6 +163,7 @@ settings:
     tab: web
     section: Reporting
     name: Record web history from browser address bars
+    help: "Lists the pages opened in Chrome, Firefox, Edge, Samsung Internet and Brave under Reports, Activity. The child sees that this is collected."
     type: bool
     os: [android, windows]
     default: true
@@ -187,6 +194,7 @@ settings:
     tab: calling
     section: Rules
     name: Block all calls
+    help: "For numbers that no linked phone group mentions. Works only for the directions that are restricted above."
     type: enum
     options: &directions
       - { value: none, name: None }
@@ -201,6 +209,7 @@ settings:
     tab: calling
     section: Rules
     name: Block unknown numbers (not in contacts, or hidden)
+    help: "Stops callers who hide their number or aren’t in the device’s contacts. A number in a linked phone group is decided there first."
     type: enum
     options: *directions
     os: [android]
@@ -211,6 +220,7 @@ settings:
     tab: calling
     section: Reporting
     name: Upload the call log
+    help: "Lists number, direction and length of calls under Reports, Activity. What was said is never recorded."
     type: bool
     os: [android]
     default: true
@@ -230,6 +240,7 @@ settings:
     tab: games
     section: Learning
     name: Read questions aloud
+    help: "Uses the voice of the device and lights up each word as it is said."
     type: enum
     options:
       - { value: auto, name: By grade (JK to 2) }
@@ -267,6 +278,7 @@ settings:
     tab: device
     section: Connection
     name: Check-in interval with the screen on
+    help: "How often the device sends activity and looks for changes in use, besides its live connection."
     type: int
     min: 1
     max: 60
@@ -278,6 +290,7 @@ settings:
     tab: device
     section: Location
     name: Report location
+    help: "Shows the last known position in the device window. Needed for places and for the location history."
     type: bool
     os: [android]
     default: true
@@ -287,6 +300,7 @@ settings:
     tab: device
     section: Agent
     name: Install agent updates automatically
+    help: "Installs the default version from Settings, Agents at the next check-in. Silent with full control; otherwise somebody taps Update."
     type: bool
     os: [android, windows, macos]
     default: true
@@ -297,6 +311,7 @@ settings:
     tab: android
     section: Tamper protection
     name: Back out of Settings screens that could remove the agent
+    help: "Leaves the screen when the child opens the page for removing the app or its permissions. A pause, or the PIN for 10 minutes, lifts it."
     type: bool
     os: [android]
     default: true
@@ -306,6 +321,7 @@ settings:
     tab: android
     section: Tamper protection
     name: Block safe mode
+    help: "Safe mode starts Android without added apps, this one included."
     type: bool
     os: [android]
     default: true
@@ -315,6 +331,7 @@ settings:
     tab: android
     section: Tamper protection
     name: Block factory reset from Settings
+    help: "A reset from the recovery menu with the device’s buttons can’t be blocked on any Android device."
     type: bool
     os: [android]
     default: true
@@ -324,6 +341,7 @@ settings:
     tab: android
     section: Accounts and users
     name: Block adding users
+    help: "A new user would start without rules. Add users from the device window instead."
     type: bool
     os: [android]
     default: true
@@ -333,6 +351,7 @@ settings:
     tab: android
     section: Accounts and users
     name: Block adding or removing accounts
+    help: "Turn this on after you have added the accounts the device needs, such as Google."
     type: bool
     os: [android]
     default: false
@@ -342,6 +361,7 @@ settings:
     tab: android
     section: Clock
     name: Force automatic date, time and time zone
+    help: "Schedules follow the device’s clock, so the child shouldn’t be able to change it."
     type: bool
     os: [android]
     default: true
@@ -365,6 +385,7 @@ settings:
     tab: time
     section: Asking for time
     name: Request slider step
+    help: "With 5 the child can ask for 5, 10, 15 minutes and so on."
     type: int
     min: 1
     max: 30
@@ -448,6 +469,7 @@ settings:
     tab: device
     section: Block reason
     name: Show why something is blocked
+    help: "Tells the child which rule closed an app, for example the schedule or a daily limit."
     type: bool
     os: [android, windows]
     default: true
@@ -456,6 +478,7 @@ settings:
     tab: device
     section: Location
     name: Location check interval
+    help: "Shorter notices arrivals sooner and uses more battery."
     type: int
     min: 1
     max: 120
@@ -487,6 +510,7 @@ settings:
     tab: android
     section: Installs
     name: Block installing from unknown sources
+    help: "Apps can then only come from a store. Updates of this app still work with full control."
     type: bool
     os: [android]
     default: false
@@ -507,6 +531,7 @@ settings:
     tab: ios
     section: Tamper protection
     name: Block deleting apps
+    help: "The child can’t delete any app from the device, this one included."
     type: bool
     os: [ios]
     default: true
@@ -516,6 +541,7 @@ settings:
     tab: windows
     section: Tamper protection
     name: Block Task Manager for the child account
+    help: "Task Manager can end programs. A standard account can’t end this app with it, but other programs you rely on."
     type: bool
     os: [windows]
     default: true
@@ -545,6 +571,7 @@ settings:
     tab: macos
     section: Tamper protection
     name: Block System Settings for the child account
+    help: "Keeps the child from changing network, time and account settings."
     type: bool
     os: [macos]
     default: true

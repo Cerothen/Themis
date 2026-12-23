@@ -20,6 +20,7 @@ object AppRemover {
         if (pkg == ctx.packageName) throw IllegalArgumentException("use offboard to remove this app")
         val label = runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }
             .getOrElse { throw IllegalStateException("$pkg isn't installed") }
+        AgentApp.from(ctx).enforcer.device.letGo(pkg)
         ctx.packageManager.packageInstaller.uninstall(pkg, result(ctx, pkg.hashCode(), label))
         return if (AgentApp.from(ctx).enforcer.ownsUser) "Removing $label" else "Asked the child to confirm removing $label"
     }

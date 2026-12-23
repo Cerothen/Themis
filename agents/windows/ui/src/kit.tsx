@@ -17,7 +17,7 @@ export interface Admin {
   problems: { feature: string; reason?: string }[] | null; filter: string;
 }
 export interface View {
-  version: string; os: string; debug: boolean; lang: string; account: string; away: boolean; enrolled: boolean; link: string; rules: boolean; cover: string; exempt: boolean; lockout: string;
+  version: string; os: string; debug: boolean; lang: string; account: string; brand?: { name: string; logo: string } | null; away: boolean; enrolled: boolean; link: string; rules: boolean; cover: string; exempt: boolean; lockout: string;
   children: Kid[] | null; asks: boolean; child: Kid | null; canChangeSignIn: boolean; day: Day | null; ask: { max: number; step: number; pending: number } | null;
   chores: { id: string; name: string; reward: number; status: string }[] | null; games: { key: string; name: string; grades: string[]; own: string }[] | null; earn: boolean;
   bank: { seconds: number; usable: boolean; planned: number } | null; open: Named[] | null; play: Playing | null; message: { title: string; body: string } | null;

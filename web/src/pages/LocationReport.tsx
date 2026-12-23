@@ -29,7 +29,7 @@ export function LocationReport() {
   const points = q.data?.points ?? [];
   return (
     <Stack>
-      <Group align="flex-end">
+      <Group align="flex-start" className="kt-row">
         <Select label={t('rep.device')} data={devices} value={id ?? null} onChange={setDevice} allowDeselect={false} />
         <TextInput type="datetime-local" label={t('n.from')} value={from} onChange={(e) => setFrom(e.currentTarget.value)} />
         <TextInput type="datetime-local" label={t('n.to')} value={to} onChange={(e) => setTo(e.currentTarget.value)} />

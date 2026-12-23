@@ -95,6 +95,50 @@ class EnforcementTest {
     }
 
     @Test
+    fun `the push app that wakes the device is never suspended, by any rule`() {
+        install(PUSH)
+        app.store.wakeRegistered = "unifiedpush:$PUSH"
+        fun kept(why: String) { apply(); assertTrue(why, suspended(GAME)); assertFalse(why, suspended(PUSH)) }
+        app.store.rules = rules(mode = Mode.NO_ACCESS)
+        kept("no access")
+        assertTrue(dpm.isUninstallBlocked(app.enforcer.admin, PUSH))
+        app.store.rules = rules("software.unmatched" to "deny")
+        kept("in no group")
+        app.store.rules = rules()
+        app.store.manualSuspended = setOf(GAME, PUSH)
+        kept("blocked by a parent")
+
+        // The rules still hold on the screen.
+        while (shadowOf(app).nextStartedActivity != null) Unit
+        assertTrue(app.enforcer.apply(app.enforcer.policy(), PUSH, screenOn = true))
+        val opened = generateSequence { shadowOf(app).nextStartedActivity }.toList()
+        assertTrue("sent home", opened.any { it.hasCategory(Intent.CATEGORY_HOME) })
+        assertTrue("and told why", opened.any { it.component?.className == BlockedActivity::class.java.name })
+
+        // A parent can remove it, and it isn't protected again meanwhile.
+        app.enforcer.device.letGo(PUSH)
+        apply()
+        assertFalse(dpm.isUninstallBlocked(app.enforcer.admin, PUSH))
+
+        app.store.wakeRegistered = "fcm:project:app"
+        apply()
+        assertTrue("an ordinary app once Firebase wakes the device", suspended(PUSH))
+        assertNull(app.store.wakeGuarded)
+    }
+
+    @Test
+    fun `lifting stops protecting the push app`() {
+        install(PUSH)
+        app.store.wakeRegistered = "unifiedpush:$PUSH"
+        app.store.rules = rules()
+        apply()
+        assertTrue(dpm.isUninstallBlocked(app.enforcer.admin, PUSH))
+        app.enforcer.liftAll()
+        assertFalse(dpm.isUninstallBlocked(app.enforcer.admin, PUSH))
+        assertNull(app.store.wakeGuarded)
+    }
+
+    @Test
     fun `a pause lifts blocking for its time only`() {
         app.store.rules = rules(mode = Mode.NO_ACCESS)
         app.store.pausedUntil = System.currentTimeMillis() + 60_000
@@ -202,5 +246,8 @@ class EnforcementTest {
         }
     }
 
-    private companion object { const val GAME = "com.example.game" }
+    private companion object {
+        const val GAME = "com.example.game"
+        const val PUSH = "io.heckel.ntfy"
+    }
 }

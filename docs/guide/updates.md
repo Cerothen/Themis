@@ -4,6 +4,7 @@
 
 ![Updates](images/updates.webp)
 
+- [Versions](versions.md) explains the numbers.
 - **Check now** looks at once. **Install** makes a backup, installs the release, and restarts the server; the web app is away for a moment and the page reloads by itself. Devices keep their rules meanwhile.
 - If the backup fails, nothing is installed. The download is checked against the release's checksums first.
 - **New versions** chooses what happens by itself:

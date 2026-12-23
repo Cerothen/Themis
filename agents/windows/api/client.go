@@ -604,6 +604,11 @@ func (c *Client) Avatar(ctx context.Context, child string) ([]byte, error) {
 	return c.call(ctx, http.MethodGet, "/children/"+url.PathEscape(child)+"/avatar", nil, "", nil)
 }
 
+// Logo is the server's own logo.
+func (c *Client) Logo(ctx context.Context) ([]byte, error) {
+	return c.call(ctx, http.MethodGet, "/logo", nil, "", nil)
+}
+
 // PutApps sends the list of apps and returns those whose icon the server still needs.
 func (c *Client) PutApps(ctx context.Context, apps []InstalledApp) ([]string, error) {
 	var r struct{ MissingIcons []string }

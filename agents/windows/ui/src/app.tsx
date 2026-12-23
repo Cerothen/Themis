@@ -60,7 +60,7 @@ function App() {
   }, []);
   // A sheet that was open belongs to the page before the screen was covered, not to the cover.
   useEffect(() => { if (!!v?.cover !== covered) { setCovered(!!v?.cover); if (v?.cover) setPage('home'); } }, [v?.cover]);
-  useEffect(() => { document.title = v?.child ? t('hi', v.child.name) : ' '; }, [v?.child?.name, v?.lang]);
+  useEffect(() => { document.title = v?.child ? t('hi', v.child.name) : v?.brand?.name || ' '; }, [v?.child?.name, v?.brand?.name, v?.lang]);
   if (!v || v.away) return <main class="narrow center"><p class="big">{t('one_moment')}</p></main>;
   const home = () => setPage('home');
   if (!v.enrolled) return <Setup v={v} />;
@@ -91,6 +91,7 @@ function App() {
     <div class={v.cover ? 'covered' : ''}>
       <header class="top">
         <button class="quiet" onClick={() => setPage('admin')}>{t('admin')}</button>
+        {v.brand && <span class="brand">{v.brand.logo && <img src={`/api/avatar/${v.brand.logo}?k=${key}`} alt="" />}{v.brand.name}</span>}
         <span class="space" />
         {v.child && <><b>{t('hi', v.child.name)}</b><Avatar kid={v.child} size={40} /></>}
         {v.cover && leave}

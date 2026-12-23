@@ -20,6 +20,12 @@ A React single-page app (Vite, TypeScript, Mantine), embedded in the server bina
 
 Personal settings (language, theme, time zone, sessions, tokens, password, notifications) are under the account menu. The app wears a theme while it is pointed at in the list. Ctrl+K searches pages, items and the help.
 
+## Branding
+
+Settings › Branding (`settings.server`) sets the name, short name, sign-in text, color, logo and other names for pages of the menu (`PUT /branding`, `PUT/DELETE /branding/logo`; `GET` needs no sign-in, because the sign-in page shows it). Stored under `branding` and `branding.logo` in `setting`; the logo is a 512 x 512 PNG. Without a name `branding.name` of the configuration is used. The server answers `/manifest.webmanifest` and `/app-icon` (tab and notification icon) itself, so an installed web app has the name and logo too. Devices get name and logo hash in the bundle and show them in the app; the app's own label and icon belong to its package.
+
+Signing out loads the page again, so nothing of the person who left stays in memory.
+
 ## Help
 
 The user guide in `docs/guide` (and the spec it links to) is built into the app as it is, so the help always fits the version. Documents and pictures are fetched when somebody reads them and aren't in the PWA's cache. They are in English only, and the page says so in other languages.

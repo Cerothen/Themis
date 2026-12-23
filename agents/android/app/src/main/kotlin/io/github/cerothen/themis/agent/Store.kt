@@ -108,6 +108,10 @@ class Store(private val context: Context) {
     var lockResetToken: String? by text()
     /** What wake method was last registered with the server ("fcm:<project>", "unifiedpush:<distributor>"), or null. */
     var wakeRegistered: String? by text()
+    /** The server takes UnifiedPush addresses, so a push app that isn't registered yet is worth keeping too. */
+    var wakeOffered: Boolean by flag()
+    /** The push app this device protects from being uninstalled or stopped, as Device Owner. */
+    var wakeGuarded: String? by text()
     /** The Firebase app values from the server (JSON), so FCM can start before the first check-in. */
     var wakeFcm: String? by text()
     /** Highest app versionCode already downloaded and offered for install. */

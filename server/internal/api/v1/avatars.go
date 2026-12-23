@@ -40,9 +40,8 @@ func imageResponse(types ...string) map[string]*huma.Response {
 	return map[string]*huma.Response{"200": {Description: "The image", Content: c}}
 }
 
-// avatarPNG crops an uploaded picture to its middle square and re-encodes it,
-// which also drops metadata such as GPS tags.
-func avatarPNG(upload []byte) ([]byte, error) {
+// decodePicture reads an upload of a sensible size.
+func decodePicture(upload []byte) (image.Image, error) {
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(upload))
 	if err != nil {
 		return nil, unprocessable("not a PNG, JPEG, GIF or WebP image")
@@ -53,6 +52,16 @@ func avatarPNG(upload []byte) ([]byte, error) {
 	src, _, err := image.Decode(bytes.NewReader(upload))
 	if err != nil {
 		return nil, unprocessable("not a PNG, JPEG, GIF or WebP image")
+	}
+	return src, nil
+}
+
+// avatarPNG crops an uploaded picture to its middle square and re-encodes it,
+// which also drops metadata such as GPS tags.
+func avatarPNG(upload []byte) ([]byte, error) {
+	src, err := decodePicture(upload)
+	if err != nil {
+		return nil, err
 	}
 	b := src.Bounds()
 	side := min(b.Dx(), b.Dy())

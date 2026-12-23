@@ -7,3 +7,11 @@
 /* A row that stands out, such as the latest version. */
 .kt-coloured { background: var(--kt-row); }
 .mantine-datatable tr.kt-coloured td { background: linear-gradient(var(--kt-row), var(--kt-row)), var(--mantine-color-body); }
+
+/*
+ * Fields and buttons in one row: every box starts at the same height, whatever stands above or
+ * below it. What has no label starts as far down as the label of the fields beside it is high.
+ */
+.kt-row { --kt-label: calc(var(--mantine-font-size-md) * var(--mantine-line-height)); }
+.kt-row:has(.mantine-InputWrapper-label) > :not(:has(.mantine-InputWrapper-label)) { margin-top: var(--kt-label); }
+.kt-row > .mantine-ActionIcon-root:not([data-size="lg"]) { align-self: flex-start; transform: translateY(4px); }

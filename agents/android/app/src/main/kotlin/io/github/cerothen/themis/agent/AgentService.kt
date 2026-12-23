@@ -309,8 +309,9 @@ class AgentService : Service(), Commands.Host {
         if (policy != null && !policy.paused && e.bankStep(policy)) policy = e.policy()
         // The child, the rules or the lockout state changed: the VPN and location may too.
         val now = Triple(s.rules, e.childId(), Lockout.state(s))
-        if (now != lastScope) {
-            lastScope = now
+        val scopeNow = now to WakePush.keep(this) // the VPN leaves the push app out
+        if (scopeNow != lastScope) {
+            lastScope = scopeNow
             scope.launch(Dispatchers.IO) { runCatching { NetworkControl.reapply(this@AgentService) }.onFailure { DebugLog.w(TAG, "network", it) } }
             withContext(Dispatchers.Main) { location.follow(e.rulesNow()) }
             if (now.third != Lockout.State.NORMAL) notices.tell(getString(R.string.lockout_title), getString(if (now.third == Lockout.State.LOCKED) R.string.notice_lockout else R.string.notice_released), Notices.LOCKOUT_ID, MainActivity.intent(this, Page.HOME))
@@ -539,7 +540,7 @@ class AgentService : Service(), Commands.Host {
     private suspend fun downloads() {
         val b = app.store.rules ?: return
         step(R.string.step_lists) { if (DomainLists.sync(this, app.client, b)) DnsFilterService.listsVersion++ }
-        step(R.string.step_pictures) { Avatars.sync(this, app.client, b.children) }
+        step(R.string.step_pictures) { Avatars.sync(this, app.client, b) }
         step(R.string.step_custom_games) { CustomGameFiles.sync(this, app.client, b.customGames) }
     }
 

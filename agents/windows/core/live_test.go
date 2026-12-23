@@ -70,7 +70,7 @@ func TestLive(t *testing.T) {
 	if bin == "" {
 		t.Skip("THEMIS_SERVER isn't set")
 	}
-	core.DNSAddr, core.DNSAddr6, core.Version = "127.0.0.1:15353", "", "d26.12.220900"
+	core.DNSAddr, core.DNSAddr6, core.Version = "127.0.0.1:15353", "", "w26.12.220900"
 	s, err := fake.StartServer(bin)
 	if err != nil {
 		t.Fatal(err)

@@ -175,6 +175,12 @@ type Account struct {
 	OnlyApps *OnlyApps `json:"onlyApps"`
 }
 
+// Branding is the name and the logo's hash the server shows in place of the product's own.
+type Branding struct {
+	Name string `json:"name"`
+	Logo string `json:"logo"`
+}
+
 // Device holds the values that belong to the device.
 type Device struct {
 	ID                  string         `json:"id"`
@@ -183,6 +189,7 @@ type Device struct {
 	LoginMode           string         `json:"loginMode"` // default_child, or ask
 	DefaultChildID      string         `json:"defaultChildId"`
 	OnlyApps            *OnlyApps      `json:"onlyApps"`
+	Branding            *Branding      `json:"branding"`
 	Accounts            []Account      `json:"accounts"`
 	OverridePinHash     string         `json:"overridePinHash"`
 	Lockout             Lockout        `json:"lockout"`

@@ -53,8 +53,8 @@ export function RowList({ rows, onChange, render, blank, addLabel, ro, ordered }
     <Stack gap="xs">
       {rows.map((r, i) => (
         <Paper key={i} withBorder p="xs">
-          <Group align="flex-end" wrap="nowrap" gap="xs">
-            <Group align="flex-end" gap="xs" style={{ flex: 1 }}>
+          <Group align="flex-start" className="kt-row" wrap="nowrap" gap="xs">
+            <Group align="flex-start" className="kt-row" gap="xs" style={{ flex: 1 }}>
               {render(r, (k, v) => onChange(rows.map((x, j) => (j === i ? { ...x, [k]: v } : x))), i)}
             </Group>
             {ordered && (
@@ -130,8 +130,8 @@ export function PickLink({ label, explain, value, onChange, options, kind, ro, .
   const can = useCan();
   const def = entityDefs.get(kind);
   return (
-    <Group gap="xs" align="flex-end" wrap="nowrap">
-      <Select {...(explain && label ? info(explain, label) : { label })} searchable data={options.map((o) => ({ value: o.value, label: o.hint ? `${o.label} (${o.hint})` : o.label }))} value={value ?? null} onChange={(v) => onChange(v ?? undefined)} disabled={ro} style={{ flex: 1 }} {...rest} inputWrapperOrder={['label', 'description', 'input', 'error']} />
+    <Group gap="xs" align="flex-start" className="kt-row" wrap="nowrap">
+      <Select {...(explain && label ? info(explain, label) : { label })} searchable data={options.map((o) => ({ value: o.value, label: o.hint ? `${o.label} (${o.hint})` : o.label }))} value={value ?? null} onChange={(v) => onChange(v ?? undefined)} disabled={ro} style={{ flex: 1 }} {...rest} />
       {value && <ActionIcon variant="default" size="lg" aria-label={t('links.open')} title={t('links.open')} onClick={() => ed.open(kind, value)}><IconPencil size={16} /></ActionIcon>}
       {!ro && def && can(def.editPerm) && <Button variant="light" leftSection={<IconPlus size={14} />} onClick={() => ed.open(kind, null, (id) => onChange(id))}>{t('links.new')}</Button>}
     </Group>

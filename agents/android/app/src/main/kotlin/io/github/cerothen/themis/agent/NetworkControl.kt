@@ -60,7 +60,7 @@ object NetworkControl {
 
     /**
      * Applies the cached rules for whoever uses the device now. As Device Owner: always-on
-     * (optional lockdown) while a VPN is wanted, and for the DNS filter Private DNS forced to
+     * (for WireGuard with optional lockdown) while a VPN is wanted, and for the DNS filter Private DNS forced to
      * automatic and Chrome's secure DNS off. Call it from a background thread only.
      */
     @Synchronized
@@ -73,6 +73,9 @@ object NetworkControl {
     /** Ends any VPN of this app. */
     @Synchronized
     fun stop(ctx: Context) = apply(ctx, Mode.NONE, false, "")
+
+    /** The push app that wakes this device: left out of the DNS filter, so that no blocked name cuts it off. */
+    fun leftOut(ctx: Context): String? = WakePush.keep(ctx)
 
     private fun apply(ctx: Context, mode: Mode, lockdown: Boolean, wireguard: String) {
         val consent = needsConsent(ctx)
@@ -116,7 +119,9 @@ object NetworkControl {
         val admin = ComponentName(ctx, AdminReceiver::class.java)
         runCatching {
             val mine = dpm.getAlwaysOnVpnPackage(admin) == ctx.packageName
-            if (mode != Mode.NONE) dpm.setAlwaysOnVpnPackage(admin, ctx.packageName, lockdown)
+            // The filter's VPN carries DNS only. Android's lockdown would drop everything else, and even the
+            // lookups (seen on Android 14), so with the filter always-on alone has to do.
+            if (mode != Mode.NONE) alwaysOn(ctx, dpm, admin, lockdown && mode == Mode.WIREGUARD)
             else if (mine) dpm.setAlwaysOnVpnPackage(admin, null, false)
             val dns = mode == Mode.DNS
             if (Build.VERSION.SDK_INT >= 29 && dpm.isDeviceOwnerApp(ctx.packageName)) {
@@ -132,6 +137,16 @@ object NetworkControl {
                 dpm.setApplicationRestrictions(admin, browser, if (dns) Bundle().apply { putString("DnsOverHttpsMode", "off") } else Bundle())
             }
         }.onFailure { DebugLog.w(TAG, "network policy", it) }
+    }
+
+    /** Always-on VPN; the push app keeps its network in lockdown, also while the VPN is down. */
+    private fun alwaysOn(ctx: Context, dpm: DevicePolicyManager, admin: ComponentName, lockdown: Boolean) {
+        val push = WakePush.keep(ctx)
+        if (lockdown && push != null && Build.VERSION.SDK_INT >= 29) {
+            runCatching { dpm.setAlwaysOnVpnPackage(admin, ctx.packageName, true, setOf(push)) }.onSuccess { return }
+                .onFailure { DebugLog.w(TAG, "$push gets no exception from the lockdown", it) }
+        }
+        dpm.setAlwaysOnVpnPackage(admin, ctx.packageName, lockdown)
     }
 
     /** For Android's VPN consent screen. */

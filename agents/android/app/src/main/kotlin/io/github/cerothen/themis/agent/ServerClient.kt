@@ -400,6 +400,8 @@ class ServerClient(private val store: Store, private val appVersion: String) {
 
     suspend fun avatar(childId: String): ByteArray? = orNull { call("GET", "/children/${enc(childId)}/avatar").bytes }
 
+    suspend fun logo(): ByteArray? = orNull { call("GET", "/logo").bytes }
+
     // --- Apps and what is on screen ---------------------------------------------------------------
 
     @Serializable

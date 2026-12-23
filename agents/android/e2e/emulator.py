@@ -14,6 +14,7 @@ import urllib.error, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = "io.github.cerothen.themis"
 GAME = "com.example.game"
+PUSH = "com.example.push"
 PORT = int(os.environ.get("THEMIS_E2E_PORT", 18991))  # with ANDROID_SERIAL, for runs side by side
 SDK = os.environ.get("ANDROID_HOME", "/opt/android-sdk")
 results = []
@@ -71,9 +72,9 @@ def pid():
     return sh(f"pidof {PKG}").split(" ")[0]
 
 
-def suspended():
+def suspended(app=GAME):
     """None while Android gives no answer, as it does for a while after a start."""
-    m = re.search(r"User 0:.*suspended=(\w+)", sh(f"dumpsys -t 60 package {GAME}"))
+    m = re.search(r"User 0:.*suspended=(\w+)", sh(f"dumpsys -t 60 package {app}"))
     return m[1] == "true" if m else None
 
 
@@ -87,8 +88,8 @@ def awake():
     sh("input keyevent 224; wm dismiss-keyguard")
 
 
-def open_game(host=None):
-    sh(f"am force-stop {GAME}; am start -W -n {GAME}/.Main" + (f" --es host {host}" if host else ""))
+def open_game(host=None, app=GAME):
+    sh(f"am force-stop {app}; am start -W -n {app}/com.example.game.Main" + (f" --es host {host}" if host else ""))
 
 
 def booted():
@@ -290,6 +291,40 @@ class Run:
         check("and the block is in the log", "blocked www.blocked.example" in app_log())
         self.policy("Open", {"time.outside_windows": "unlimited"})
         check("the filter stops again", wait(lambda: "DNS filter off" in app_log(), 40, 2))
+
+    def push(self):
+        """The app that wakes the device keeps running and connected, whatever the rules say."""
+        with tempfile.TemporaryDirectory() as d:
+            adb("install", "-r", build_app(d, "PushManifest.xml"))
+        check("a push app is found and protected", wait(lambda: f"protected push app: {PUSH}" in app_log(), 60, 2))
+        end = self.window("no_access")
+        check("a no-access window blocks other apps", wait(suspended, 30))
+        check("but not the push app", suspended(PUSH) is False)
+        open_game(app=PUSH)
+        check("the child is still sent home from it", wait(lambda: front() != PUSH, 20), front())
+        end()
+        wait(lambda: not suspended())
+        self.s.command(self.dev, "suspend_app", {"package": PUSH})
+        time.sleep(5)
+        check("a parent's Suspend leaves it running too", suspended(PUSH) is False)
+        self.s.command(self.dev, "unsuspend_app", {"package": PUSH})
+        sh(f"am force-stop {PUSH}")
+        check("the child can't uninstall it", "Success" not in sh(f"pm uninstall --user 0 {PUSH}"))
+        g = self.s.call("POST", "/domain-groups", {"name": "Blocked for push", "sourceUrl": "", "sourceFormat": "plain", "refreshHours": 24, "domains": [{"domain": "nopush.example"}]})
+        self.policy("DNS with lockdown", {"time.outside_windows": "unlimited", "web.network_mode": "dns_filter", "web.lockdown": True}, [{"kind": "domain", "domainGroupId": g["id"], "action": "deny", "limitMinutes": 0}])
+        blocked = lambda: app_log().count("blocked www.nopush.example")
+        wait(lambda: app_log().rfind("DNS filter on") > app_log().rfind("DNS filter off"), 40, 2)
+        open_game("www.nopush.example")
+        before = wait(blocked, 40, 2)
+        check("the filter sees what other apps look up", before)
+        sh("logcat -c")
+        open_game("www.nopush.example", PUSH)
+        # Outside the filter the network's own DNS answers, or nobody does.
+        asked = wait(lambda: re.search(r"nopush\.example=(\S+)", sh("logcat -d -s TESTDNS")), 90, 2)
+        check("but not what the push app looks up", front() == PUSH and blocked() == before, asked and asked[1])
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+        r = self.s.command(self.dev, "uninstall_app", {"package": PUSH})
+        check("a parent can remove it", wait(lambda: "package:" not in sh(f"pm path {PUSH}"), 30, 2), r.get("result"))
 
     def games(self):
         """The server's games and the sandbox probe in the device's own WebView, and a round that earns."""
@@ -607,20 +642,20 @@ class Run:
         check("and gives up Device Owner", wait(lambda: PKG not in sh("dpm list-owners 2>/dev/null; dumpsys device_policy | grep -A3 'Device Owner:'"), 30, 1))
 
 
-def build_game(out):
-    """Compiles the small app that gets blocked."""
+def build_app(out, manifest="AndroidManifest.xml"):
+    """Compiles a small app: the one that gets blocked, or with the other manifest a push app."""
     tools, platform = sorted(glob.glob(f"{SDK}/build-tools/*"))[-1], sorted(glob.glob(f"{SDK}/platforms/*"))[-1] + "/android.jar"
     src, quiet = HERE + "/target", {"check": True, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-    subprocess.run(["javac", "-source", "11", "-target", "11", "-cp", platform, "-d", out, src + "/src/com/example/game/Main.java"], **quiet)
-    subprocess.run([f"{tools}/d8", "--lib", platform, "--min-api", "26", "--output", out, *glob.glob(out + "/com/example/game/*.class")], **quiet)
-    subprocess.run([f"{tools}/aapt2", "link", "-I", platform, "--manifest", src + "/AndroidManifest.xml", "-o", out + "/a.apk"], **quiet)
+    subprocess.run(["javac", "-source", "11", "-target", "11", "-cp", platform, "-d", out, *glob.glob(src + "/src/com/example/*/*.java")], **quiet)
+    subprocess.run([f"{tools}/d8", "--lib", platform, "--min-api", "26", "--output", out, *glob.glob(out + "/com/example/*/*.class")], **quiet)
+    subprocess.run([f"{tools}/aapt2", "link", "-I", platform, "--manifest", f"{src}/{manifest}", "-o", out + "/a.apk"], **quiet)
     subprocess.run(["zip", "-qj", out + "/a.apk", out + "/classes.dex"], **quiet)
     subprocess.run([f"{tools}/zipalign", "-f", "4", out + "/a.apk", out + "/game.apk"], **quiet)
     subprocess.run([f"{tools}/apksigner", "sign", "--ks", HERE + "/../app/debug.keystore", "--ks-pass", "pass:android", out + "/game.apk"], **quiet)
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "sleep", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "sleep", "reboot", "offboard", "fallback"]
 
 
 def main():
@@ -633,7 +668,7 @@ def main():
     booted()
     reset()
     with tempfile.TemporaryDirectory() as d:
-        adb("install", "-r", build_game(d))
+        adb("install", "-r", build_app(d))
     run = Run(a)
     try:
         for step in ["enroll", *(x for x in a.only.split(",") if x != "enroll")] if a.only else STEPS:

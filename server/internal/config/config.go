@@ -42,9 +42,15 @@ type Config struct {
 	Transfers      Transfers `koanf:"transfers"`
 	Maps           Maps      `koanf:"maps"`
 	Updates        Updates   `koanf:"updates"`
+	Branding       Branding  `koanf:"branding"`
 	// Locked says which sign-in settings came from the file, environment or flags;
 	// the web app shows those but can't change them.
 	Locked Locked `koanf:"-"`
+}
+
+// Branding is the product's own name, for as long as nobody sets another in the web app.
+type Branding struct {
+	Name string `koanf:"name"`
 }
 
 // Locked marks settings the web app may not change.
@@ -230,6 +236,7 @@ func Defaults() Config {
 		Transfers: Transfers{MaxMB: 500},
 		Maps:      Maps{TileURL: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", SearchURL: "https://nominatim.openstreetmap.org/search"},
 		Updates:   Updates{ReleasesURL: "https://api.github.com/repos/Cerothen/themis/releases?per_page=30"},
+		Branding:  Branding{Name: "Themis"},
 	}
 }
 
