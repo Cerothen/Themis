@@ -715,6 +715,31 @@ class Run:
         check("the one lasting notification tells about the files", wait(lambda: len(self.lasting()) == 1 and "A parent can see, copy" in self.lasting()[0], 20, 1), self.lasting())
         self.s.command(self.dev, "file_delete", {"path": "/sdcard/e2e"})
 
+    def installs(self):
+        """A parent puts an app on the device, sees that it is suspended there, and opens a shell."""
+        tool = "com.example.tool"
+        with tempfile.TemporaryDirectory() as d, open(build_app(d, "InstallManifest.xml"), "rb") as f:
+            line = b"--e2eboundary"
+            body = line + b'\r\nContent-Disposition: form-data; name="file"; filename="tool.apk"\r\nContent-Type: application/octet-stream\r\n\r\n' + f.read() + b"\r\n" + line + b"--\r\n"
+            file = self.s.call("POST", "/app-files", body, "multipart/form-data; boundary=e2eboundary")
+        r = self.s.command(self.dev, "install_app", {"source": "file", "id": file["id"]}, 120)
+        check("an uploaded app is installed", r["status"] == "done" and "package:" in sh(f"pm path {tool}"), r)
+        state = lambda: next((a.get("state", "") for a in self.s.items(f"/devices/{self.dev}/apps") if a["package"] == tool), None)
+        check("the server lists it", wait(lambda: state() is not None, 60, 2))
+        self.s.command(self.dev, "suspend_app", {"package": tool})
+        check("its status says suspended", wait(lambda: state() == "suspended", 60, 2), state())
+        self.s.command(self.dev, "unsuspend_app", {"package": tool})
+        check("and no longer once it is let go", wait(lambda: state() != "suspended", 60, 2), state())
+
+        shell = self.s.call("POST", f"/devices/{self.dev}/terminal", {"cols": 80, "rows": 24})["id"]
+        shown = lambda: base64.b64decode(self.s.call("GET", f"/terminals/{shell}/output?after=0").get("data") or "").decode("utf-8", "replace")
+        self.s.call("POST", f"/terminals/{shell}/input", {"data": base64.b64encode(b"echo shell-$((40+2))\n").decode()})
+        check("a shell answers", wait(lambda: "shell-42" in shown(), 40, 1), shown())
+        check("the one lasting notification tells about the shell", len(self.lasting()) == 1, self.lasting())
+        self.s.raw("DELETE", f"/terminals/{shell}")
+        r = self.s.command(self.dev, "uninstall_app", {"package": tool})
+        check("and the app can be taken off again", wait(lambda: "package:" not in sh(f"pm path {tool}"), 30, 1), r)
+
     def fallback(self):
         """The level below Device Owner: the accessibility service sends the child home."""
         self.enroll(owner=False)
@@ -749,7 +774,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "sleep", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "installs", "sleep", "reboot", "offboard", "fallback"]
 
 
 def main():

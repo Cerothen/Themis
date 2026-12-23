@@ -79,7 +79,7 @@ test('every game can be tried', async ({ app, page }) => {
 
 test('a played round is replayed as the child had it', async ({ app, page }) => {
   await page.goto('/reports/learning');
-  const row = page.getByRole('row', { name: /Arithmetic.*Wrong/ }).first();
+  const row = page.getByRole('row', { name: /Arithmetic.*Wrong/ }).filter({ has: page.getByRole('button', { name: 'Replay' }) }).first();
   await row.getByRole('button', { name: 'Replay' }).click();
   const facts = app.dialog().getByRole('table').first();
   const fact = (name: string) => facts.getByRole('row', { name }).getByRole('cell').textContent();
@@ -101,7 +101,7 @@ test('a game that is random in play says what a replay can show', async ({ app, 
   });
   const open = async () => {
     await page.goto('/reports/learning');
-    await page.getByRole('row', { name: /Arithmetic.*Wrong/ }).first().getByRole('button', { name: 'Replay' }).click();
+    await page.getByRole('row', { name: /Arithmetic.*Wrong/ }).filter({ has: page.getByRole('button', { name: 'Replay' }) }).first().getByRole('button', { name: 'Replay' }).click();
   };
   await open();
   await expect(app.dialog().getByText('What happened during play isn’t repeated')).toBeVisible();
@@ -129,7 +129,7 @@ test('deleting an old version warns about replays, which then open another versi
   await page.route('**/api/v1/custom-games/*/versions/*?played=true', (route) => { deleted = true; asked = route.request().method(); return route.fulfill({ status: 204 }); });
   const replay = async () => {
     await page.goto('/reports/learning');
-    await page.getByRole('row', { name: /Arithmetic.*Wrong/ }).first().getByRole('button', { name: 'Replay' }).click();
+    await page.getByRole('row', { name: /Arithmetic.*Wrong/ }).filter({ has: page.getByRole('button', { name: 'Replay' }) }).first().getByRole('button', { name: 'Replay' }).click();
     await expect(app.dialog().locator('iframe')).toBeVisible();
   };
   await replay();

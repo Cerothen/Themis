@@ -65,8 +65,8 @@ func demoCmd() *cobra.Command {
 				name, grade, color string
 				asked              [6][2]string
 			}{
-				{"Alex", "3", "#2f9e44", [6][2]string{{"8 ÷ 2 = ?", "4"}, {"20 ÷ 4 = ?", "5"}, {"612 + 311 = ?", "923"}, {"244 + 422 = ?", "666"}, {"980 + 8 = ?", "988"}, {"584 − 1 = ?", "583"}}},
-				{"Sam", "6", "#1971c2", [6][2]string{{"27 ÷ 3 = ?", "9"}, {"110 ÷ 10 = ?", "11"}, {"61173 + 31112 = ?", "92285"}, {"24473 + 42107 = ?", "66580"}, {"97929 + 875 = ?", "98804"}, {"58328 − 142 = ?", "58186"}}},
+				{"Alex", "3", "#2f9e44", [6][2]string{{"4 × 5 = ?", "20"}, {"190 + 169 + 160 = ?", "519"}, {"2 ÷ 2 = ?", "1"}, {"Half of 120 = ?", "60"}, {"924 − 143 = ?", "781"}, {"274 + 1 − 68 = ?", "207"}}},
+				{"Sam", "6", "#1971c2", [6][2]string{{"8 × 11 = ?", "88"}, {"(8 + 12) × 7 = ?", "140"}, {"10% of 160 = ?", "16"}, {"72 ÷ 8 = ?", "9"}, {"36 ÷ 3 + 8 = ?", "20"}, {"9 × 20 = ?", "180"}}},
 			} {
 				child := ids.New()
 				exec(`INSERT INTO child (id, name, grade, color) VALUES (?, ?, ?, ?)`, child, c.name, c.grade, c.color)
@@ -95,7 +95,7 @@ func demoCmd() *cobra.Command {
 						state, _ := json.Marshal(map[string]string{"prompt": task[0], "answer": task[1], "given": given, "state": given})
 						exec(`INSERT INTO custom_game_session (id, child_id, device_id, game_id, version, package_hash, grade, seed, settings_json, replay_state_json, passed, awarded_seconds, played_at, received_at)
 							SELECT ?, ?, ?, game_id, version, package_hash, ?, ?, '{}', ?, ?, ?, ?, ? FROM custom_game_version WHERE game_id = ?`,
-							ids.New(), child, device, "G"+c.grade, strconv.Itoa([]int{2, 3, 8, 9, 10, 11}[q]), string(state), outcome == "correct", credit, entity.Timestamp(at.Add(-time.Duration(q)*time.Minute)), entity.Timestamp(at), arithmetic)
+							ids.New(), child, device, "G"+c.grade, strconv.Itoa([]int{2, 3, 5, 6, 8, 9}[q]), string(state), outcome == "correct", credit, entity.Timestamp(at.Add(-time.Duration(q)*time.Minute)), entity.Timestamp(at), arithmetic)
 					}
 					seq++
 					exec(`INSERT INTO time_ledger (id, child_id, device_id, kind, seconds, occurred_at, device_seq) VALUES (?, ?, ?, 'earned', 240, ?, ?)`, ids.New(), child, device, entity.Timestamp(at), seq)
