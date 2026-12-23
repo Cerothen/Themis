@@ -27,12 +27,13 @@ type TimeChange struct {
 	Target  string `json:"target" enum:"now,bank" doc:"now: the current window (outside a limited window, apps unlock for that long); bank: the child's bank"`
 }
 
-// BankSeconds is a child's bank: earned and banked time and chore rewards, less what was spent.
+// BankSeconds is a child's bank: earned and banked time and chore rewards, less what was spent
+// or revoked.
 // Balances never go below zero.
 func BankSeconds(ctx context.Context, q entity.Querier, childID string) (int64, error) {
 	var n int64
 	err := q.QueryRowContext(ctx, `SELECT coalesce(sum(CASE WHEN kind IN ('earned', 'banked', 'chore') THEN seconds
-		WHEN kind IN ('bank_spent', 'expired') THEN -seconds ELSE 0 END), 0) FROM time_ledger WHERE child_id = ?`, childID).Scan(&n)
+		WHEN kind IN ('bank_spent', 'expired', 'revoked') THEN -seconds ELSE 0 END), 0) FROM time_ledger WHERE child_id = ?`, childID).Scan(&n)
 	return max(n, 0), err
 }
 

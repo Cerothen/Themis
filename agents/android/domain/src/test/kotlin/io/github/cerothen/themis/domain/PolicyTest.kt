@@ -161,6 +161,27 @@ class PolicyTest {
     }
 
     @Test
+    fun clickingThroughTakesTheTimeBackAndEndsEarning() {
+        val e = EarningProfile("e", maxMinutesPerWindow = 30)
+        val slot = policy(bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 10, earn = "e")), earnings = listOf(e)), at(16)).slot!!
+        val earned = listOf(entry(LedgerKind.EARNED, 90))
+        // No more than the bank still has, and nothing is owed afterwards.
+        assertEquals(LedgerKind.REVOKED to 90L, TimeAccount.revoked(slot, e, 90, 200, earned))
+        assertEquals(LedgerKind.REVOKED to 40L, TimeAccount.revoked(slot, e, 90, 40, earned))
+        assertEquals(110, TimeAccount.bank(listOf(entry(LedgerKind.REVOKED, 90)), 200, 0))
+        // Even nothing taken back ends earning, but only in this window.
+        assertEquals(0, TimeAccount.earnable(slot, e, earned + entry(LedgerKind.REVOKED, 0)))
+        assertEquals(1710, TimeAccount.earnable(slot, e, earned + entry(LedgerKind.REVOKED, 90, "s/1/$day")))
+        // Time that went straight into the window comes out of the window.
+        val lost = e.copy(bankable = false)
+        val now = TimeAccount.earned(slot, lost, 90).map { (k, s) -> entry(k, s) }
+        val back = TimeAccount.revoked(slot, lost, 90, 0, now)
+        assertEquals(LedgerKind.REVOKED_WINDOW to 90L, back)
+        assertEquals(600, TimeAccount.remaining(slot, now + entry(back.first, back.second)))
+        assertEquals(LedgerKind.REVOKED_WINDOW to 20L, TimeAccount.revoked(slot, lost, 90, 0, now + entry(LedgerKind.USED, 670)))
+    }
+
+    @Test
     fun mixUsesOffsetsAndWeights() {
         val e = EarningProfile("e", games = listOf(WeightedGame("math", 3, 1), WeightedGame("custom:x", 1), WeightedGame("off", 0)))
         val games = EarningMix.games(e, "3") { key, grade -> key != "math" || grade == "4" }

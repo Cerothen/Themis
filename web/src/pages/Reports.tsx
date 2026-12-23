@@ -140,8 +140,8 @@ function Learning({ query }: { query: Query }) {
           { key: 'prompt', title: t('cg.task'), card: 'kv', filter: 'text', value: (r) => r.prompt ?? '' },
           { key: 'given', title: t('cg.given'), card: 'kv', value: (r) => r.given ?? '' },
           { key: 'answer', title: t('cg.answer'), card: 'kv', value: (r) => r.answer ?? '' },
-          { key: 'result', title: t('cg.result'), card: 'badge', filter: 'select', value: (r) => (r.skipped && r.telemetry?.crash ? t('rep.crashed') : t(r.skipped ? 'rep.skipped' : r.passed ? 'rep.correct' : 'rep.wrong')) },
-          { key: 'awarded', title: t('rep.earned'), card: 'kv', value: (r) => r.awardedSeconds ?? 0, render: (r) => (r.arcade ? t('rep.freeTime') : fmt.duration(r.awardedSeconds ?? 0)) },
+          { key: 'result', title: t('cg.result'), card: 'badge', filter: 'select', value: (r) => (r.revoked ? t('rep.revoked') : r.skipped && r.telemetry?.crash ? t('rep.crashed') : t(r.skipped ? 'rep.skipped' : r.passed ? 'rep.correct' : 'rep.wrong')) },
+          { key: 'awarded', title: t('rep.earned'), card: 'kv', value: (r) => (r.revoked ? 0 : r.awardedSeconds ?? 0), render: (r) => (r.arcade ? t('rep.freeTime') : fmt.duration(r.revoked ? 0 : r.awardedSeconds ?? 0)) },
         ]} />
       </Block>
       <ReplayModal round={replay} onClose={() => setReplay(null)} />

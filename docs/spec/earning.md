@@ -81,6 +81,20 @@ Ranges follow the strands of the Ontario curriculum: Mathematics 2020, Language 
 - The earning screen belongs to the agent, which is always allowed, so its time is never counted.
 - While the games are still downloading after setup, the screen says so and starts by itself.
 
+## Clicking through
+
+A child who only clicks to get to the next question earns nothing by it. Every agent keeps the answers of the current earning window and looks at the last ones after each answer:
+
+- **What counts:** 10 answers in a row that took less than 5 seconds each on average, at least 65 % of them wrong. The time runs from when the game was ready until the answer. Skips, free-time games and games that broke down don't count.
+- **How far back:** quick answers just before those 10 go with them as long as the whole run still fits the rule. Slow answers before them were real tries and are kept, with their time.
+- **What happens:** the time those answers earned is taken back, the answers are marked as revoked, earning is off for the rest of that window on all the child's devices, the child is told why, and parents get a notice (`earning.revoked`). The next window starts afresh.
+
+The time goes back as a ledger entry `revoked` out of the bank, or `revoked_window` out of the window when the profile's time can't be kept. It is never more than what is left of it, so a child who already used it owes nothing later. An entry of either kind for a window is also what ends earning there, so it is written even when it is 0 seconds.
+
+Revoked rounds stay in Reports › Learning with the result **Revoked** and can be replayed. They count in no summary: not in the totals by day and game, not in time earned, not in the weekly summary.
+
+`shared/fixtures/clicked-through.json` has the cases every agent is tested with.
+
 ## Reports
 
 Every round, played or skipped, goes up as a session ([custom-games.md](custom-games.md)) and feeds Reports › Learning: totals by day and game, and the rounds themselves with task, the child's answer and the right answer. **Replay** opens a round in the browser exactly as the child had it, which settles "but I did it right". The game's version, grade and seed are also in the bottom-left corner of the child's screen.

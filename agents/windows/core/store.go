@@ -40,7 +40,9 @@ type state struct {
 	Overuse   string               `json:"overuse"`
 	Skips     map[string][]string  `json:"skips"` // child to times
 	Sessions  []api.Session        `json:"sessions"`
-	Saves     map[string]*gameSave `json:"saves"` // "child|game"
+	Answers   []rules.Answer       `json:"answers"` // each child's in their latest window
+	Revoked   []string             `json:"revoked"` // rounds the server doesn't know were clicked through
+	Saves     map[string]*gameSave `json:"saves"`   // "child|game"
 	Guards    map[string]*rules.Guard
 	AppsHash  string    `json:"appsHash"`
 	Untrusted bool      `json:"untrusted"` // something answered in the server's place; parents don't know yet

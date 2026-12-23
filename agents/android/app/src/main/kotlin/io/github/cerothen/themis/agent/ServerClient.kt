@@ -474,9 +474,10 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     suspend fun downloadCustomGame(id: String, version: String, dest: File) { call("GET", "/custom-games/${enc(id)}/versions/${enc(version)}/package", sink = dest) }
 
     @Serializable
-    private data class Sessions(val sessions: List<CustomSession>)
+    private data class Sessions(val sessions: List<CustomSession>, val revoked: List<String>? = null)
 
-    suspend fun uploadCustomSessions(items: List<CustomSession>) { send("POST", "/custom-games/sessions", Sessions(items)) }
+    /** Sends played rounds, and the ids of rounds sent now or before that were [revoked]. */
+    suspend fun uploadCustomSessions(items: List<CustomSession>, revoked: List<String> = emptyList()) { send("POST", "/custom-games/sessions", Sessions(items, revoked.ifEmpty { null })) }
 
     @Serializable
     data class GameState(val state: String, val updatedAt: String)

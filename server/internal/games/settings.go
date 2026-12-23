@@ -95,6 +95,7 @@ type Session struct {
 	Passed          bool           `json:"passed"`
 	Skipped         bool           `json:"skipped,omitempty" required:"false" doc:"The child asked for another puzzle instead"`
 	Arcade          bool           `json:"arcade,omitempty" required:"false" doc:"Played in free time, for fun"`
+	Revoked         bool           `json:"revoked,omitempty" readOnly:"true" doc:"The child only clicked through: the time was taken back and no summary counts the round"`
 	AwardedSeconds  int            `json:"awardedSeconds" minimum:"0" maximum:"3600"`
 	PlayedAt        string         `json:"playedAt" format:"date-time"`
 	// Graded results, reported by the game; never used for the reward.
@@ -106,13 +107,13 @@ type Session struct {
 }
 
 const sessionCols = `id, coalesce(child_id, ''), coalesce(device_id, ''), game_id, version, package_hash, grade, seed, settings_json,
-		replay_state_json, passed, awarded_seconds, played_at, score, max_score, stars, duration_ms, telemetry_json, skipped, arcade`
+		replay_state_json, passed, awarded_seconds, played_at, score, max_score, stars, duration_ms, telemetry_json, skipped, arcade, revoked`
 
 func scanSession(r interface{ Scan(...any) error }) (Session, error) {
 	var x Session
 	var sj, tj string
 	err := r.Scan(&x.ID, &x.ChildID, &x.DeviceID, &x.GameID, &x.Version, &x.PackageHash, &x.Grade, &x.Seed, &sj, &x.ReplayStateJSON,
-		&x.Passed, &x.AwardedSeconds, &x.PlayedAt, &x.Score, &x.MaxScore, &x.Stars, &x.DurationMs, &tj, &x.Skipped, &x.Arcade)
+		&x.Passed, &x.AwardedSeconds, &x.PlayedAt, &x.Score, &x.MaxScore, &x.Stars, &x.DurationMs, &tj, &x.Skipped, &x.Arcade, &x.Revoked)
 	if err == nil {
 		_ = json.Unmarshal([]byte(sj), &x.Settings)
 		if tj != "" {
@@ -155,6 +156,13 @@ func (s *Store) Record(ctx context.Context, deviceID string, items []Session) (s
 		}
 	}
 	return stored, nil
+}
+
+// Revoke marks rounds a device played as clicked through. Unknown ids are ignored.
+func (s *Store) Revoke(ctx context.Context, deviceID string, ids []string) error {
+	list, _ := json.Marshal(ids)
+	_, err := s.DB.ExecContext(ctx, `UPDATE custom_game_session SET revoked = 1 WHERE device_id = ? AND id IN (SELECT value FROM json_each(?))`, deviceID, string(list))
+	return err
 }
 
 // Sessions lists sessions, newest first, optionally for one child and game.

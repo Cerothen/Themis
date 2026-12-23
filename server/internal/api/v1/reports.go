@@ -209,6 +209,12 @@ func registerReports(api huma.API, d *Deps) {
 			for _, k := range kinds {
 				r.Ledger[k.K] = k.S
 			}
+			// Time that was taken back wasn't earned.
+			if back := r.Ledger["revoked"] + r.Ledger["revoked_window"]; back > 0 {
+				r.Ledger["earned"] = max(r.Ledger["earned"]-back, 0)
+				r.Ledger["revoked"] = back
+			}
+			delete(r.Ledger, "revoked_window")
 			return &struct{ Body UsageReport }{r}, nil
 		})
 
@@ -249,7 +255,7 @@ func registerReports(api huma.API, d *Deps) {
 				Credited    int64
 			}
 			list, err := query(ctx, d, func(v *attempt) []any { return []any{&v.At, &v.Outcome, &v.Credited} },
-				`SELECT played_at, `+outcome+`, awarded_seconds FROM custom_game_session WHERE child_id = ? AND played_at >= ? AND played_at < ? ORDER BY played_at`, in.ChildID, span.Since, span.Before)
+				`SELECT played_at, `+outcome+`, awarded_seconds FROM custom_game_session WHERE child_id = ? AND NOT revoked AND played_at >= ? AND played_at < ? ORDER BY played_at`, in.ChildID, span.Since, span.Before)
 			if err != nil {
 				return nil, err
 			}
@@ -276,7 +282,7 @@ func registerReports(api huma.API, d *Deps) {
 			}
 			if r.Types, err = query(ctx, d, func(v *LearningType) []any { return []any{&v.Type, &v.Correct, &v.Wrong, &v.Skipped} },
 				`SELECT game_id, sum(passed), sum(NOT passed AND NOT skipped), sum(skipped) FROM custom_game_session
-				WHERE child_id = ? AND played_at >= ? AND played_at < ? GROUP BY game_id ORDER BY game_id`, in.ChildID, span.Since, span.Before); err != nil {
+				WHERE child_id = ? AND NOT revoked AND played_at >= ? AND played_at < ? GROUP BY game_id ORDER BY game_id`, in.ChildID, span.Since, span.Before); err != nil {
 				return nil, err
 			}
 			for i := range r.Types {
@@ -310,7 +316,7 @@ func (d *Deps) WeeklySummary(ctx context.Context) error {
 	children, err := query(ctx, d, func(v *row) []any { return []any{&v.ID, &v.Name, &v.Seconds, &v.Earned} },
 		`SELECT c.id, c.name,
 			(SELECT coalesce(sum(seconds), 0) FROM usage_daily WHERE child_id = c.id AND day >= ?),
-			(SELECT coalesce(sum(seconds), 0) FROM time_ledger WHERE child_id = c.id AND kind = 'earned' AND occurred_at >= ?)
+			(SELECT coalesce(sum(iif(kind = 'earned', seconds, -seconds)), 0) FROM time_ledger WHERE child_id = c.id AND kind IN ('earned', 'revoked', 'revoked_window') AND occurred_at >= ?)
 		FROM child c`, week1.From, week1.Since)
 	if err != nil {
 		return err

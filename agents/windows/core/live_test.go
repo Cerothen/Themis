@@ -236,6 +236,79 @@ func TestLive(t *testing.T) {
 	wait("ten more minutes", func() bool { return pc.Plan().Cover == "" })
 	must(end())
 
+	// Clicking through a game: the time for it goes, and earning ends for the window.
+	var all any
+	must(s.Call("GET", "/games", nil, &all))
+	sums := ""
+	for _, g := range fake.Items(all) {
+		if g["key"] == "arithmetic" {
+			sums = g["id"].(string)
+		}
+	}
+	earning, err := s.Create("/earnings", obj{"name": "Sums", "secondsPerCorrect": 120, "maxMinutesPerWindow": 30, "skips": 1, "skipWindowMinutes": 60, "minSeconds": 0, "bankable": true, "timeMultiplierPct": 100,
+		"arcadeToLearning": false, "items": []obj{{"gameId": sums, "weight": 1, "gradeOffset": 0}}})
+	must(err)
+	var me obj
+	must(s.Call("GET", "/children/"+kid, nil, &me))
+	for _, k := range []string{"$schema", "id", "createdAt", "updatedAt", "createdBy", "updatedBy", "usedBy"} {
+		delete(me, k)
+	}
+	me["earningOverrideId"] = earning
+	must(s.Edit("child", kid, "/children/"+kid, me))
+	pc.Show(core.Self)
+	end, err = s.Window(kid, "time_limited", 30, obj{"earningAllowed": true})
+	must(err)
+	bank := func() float64 {
+		var b struct{ BankSeconds float64 }
+		must(s.Call("GET", "/children/"+kid+"/time", nil, &b))
+		return b.BankSeconds
+	}
+	before := bank()
+	playing := func() obj { v, _ := p.view()["play"].(obj); return v }
+	wait("a game to earn with", func() bool {
+		id, _ := playing()["id"].(string)
+		if id == "" {
+			p.do("play", obj{})
+		}
+		return id != ""
+	})
+	for i := range 10 {
+		v := playing()
+		p.do("game", obj{"id": v["id"], "game": obj{"type": "ready"}})
+		p.do("game", obj{"id": v["id"], "game": obj{"type": "submit", "passed": i < 3, "result": "{}"}})
+		if i == 8 {
+			_, err := s.Command(dev, "sync", nil)
+			must(err) // some rounds are on the server already
+			if n := bank(); n != before+360 {
+				t.Errorf("earned %v s, want 360", n-before)
+			}
+		}
+		f, _ := playing()["feedback"].(obj)
+		if stopped := f["text"] == "earn_revoked"; stopped != (i == 9) {
+			t.Fatalf("answer %d: %v", i+1, f)
+		}
+		p.do("next", obj{"id": v["id"]})
+	}
+	if v := playing(); v["closed"] != "earn_revoked" {
+		t.Errorf("earning goes on: %v", v)
+	}
+	p.do("quit", nil)
+	wait("the rounds are marked and the time is gone", func() bool {
+		var r struct {
+			Days, Types []obj
+			Rounds      []struct{ Revoked bool }
+		}
+		must(s.Call("GET", "/reports/learning?childId="+kid, nil, &r))
+		n := 0
+		for _, x := range r.Rounds {
+			if x.Revoked {
+				n++
+			}
+		}
+		return n == 10 && bank() == before
+	})
+	must(end())
+
 	// Apps, the web filter and commands.
 	group, err := s.Create("/software-groups", obj{"name": "PC games", "os": "windows", "packages": []obj{{"packageName": "minecraft.exe"}}})
 	must(err)

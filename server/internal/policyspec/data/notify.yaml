@@ -117,6 +117,7 @@ events:
   - { id: device.quiet, name: Device went quiet }
   - { id: device.tier_drop, name: Control tier dropped }
   - { id: time.overuse, name: Overuse warning }
+  - { id: earning.revoked, name: Clicked through learning games }
   - { id: chore.ticked, name: Chore ticked }
   - { id: window.started, name: Temporary window started }
   - { id: app.requested, name: App install request }

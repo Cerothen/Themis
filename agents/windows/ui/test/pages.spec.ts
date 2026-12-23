@@ -209,6 +209,25 @@ test('playing for time and in free time', async ({ page, pc }) => {
   await expect(page.getByText('This game ran into a problem.')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByRole('heading', { name: '2 min' })).toBeVisible();
+  // Clicking through ends earning, and the page says why.
+  await pc.order('window', { mode: 'time_limited', minutes: 5, more: { earningAllowed: true } });
+  await expect(page.getByRole('heading', { name: '5 min' })).toBeVisible();
+  await page.getByRole('button', { name: 'Earn time' }).click();
+  for (let i = 0; i < 10; i++) {
+    await ready();
+    await submit(false, {});
+    if (i === 9) break;
+    const src = await page.locator('iframe').getAttribute('src');
+    await page.getByRole('button', { name: 'Another one' }).click();
+    await expect(page.locator('iframe')).not.toHaveAttribute('src', src!);
+  }
+  await expect(page.getByText('You answered too fast')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Try again/ })).toHaveCount(0);
+  await shot(page, 'clicked-through');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Earn time' }).click();
+  await expect(page.getByText('You answered too fast')).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
   // In free time "Another one" always brings a new puzzle.
   await pc.order('edit', { kind: 'child', path: pc.kids[0], method: `/children/${pc.kids[0]}`, body: { ...kid, earningOverrideId: earning.id, arcade: [{ gameId: sums.id }] } });
   await pc.order('window', { mode: 'unlimited' });

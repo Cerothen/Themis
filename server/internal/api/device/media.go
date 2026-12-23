@@ -164,6 +164,7 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 		func(ctx context.Context, in *struct {
 			Body struct {
 				Sessions []games.Session `json:"sessions" maxItems:"500"`
+				Revoked  []string        `json:"revoked,omitempty" maxItems:"1000" doc:"Rounds, in this upload or an earlier one, that the child only clicked through"`
 			}
 		}) (*struct{ Body EventsResult }, error) {
 			dev, err := need(ctx)
@@ -182,6 +183,9 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 				}
 			}
 			n, err := d.Games.Record(ctx, dev, keep)
+			if err == nil && len(in.Body.Revoked) > 0 {
+				err = d.Games.Revoke(ctx, dev, in.Body.Revoked)
+			}
 			return &struct{ Body EventsResult }{EventsResult{Accepted: n, Rejected: total - n}}, err
 		})
 	type stateIn struct {

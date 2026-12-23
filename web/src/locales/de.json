@@ -554,6 +554,7 @@
       "device_quiet": "Gerät meldet sich nicht",
       "device_tier_drop": "Kontrollstufe gesunken",
       "time_overuse": "Zeitüberschreitung",
+      "earning_revoked": "Durch Lernspiele geklickt",
       "chore_ticked": "Aufgabe abgehakt",
       "window_started": "Temporäres Zeitfenster gestartet",
       "app_requested": "Installationsanfrage",
@@ -632,6 +633,7 @@
     "otherKeyDevice": "Die App auf diesem Gerät ist mit einem anderen Schlüssel signiert als dem dieses Servers. Sie kann erst aktualisiert werden, wenn das Gerät neu eingerichtet wird."
   },
   "rep": {
+    "revoked": "Zurückgenommen",
     "crashed": "Spiel abgestürzt",
     "child": "Kind",
     "device": "Gerät",
@@ -650,7 +652,8 @@
       "granted": "Gewährt",
       "expired": "Verfallen",
       "taken": "Abgezogen",
-      "chore": "Aus Aufgaben"
+      "chore": "Aus Aufgaben",
+      "revoked": "Zurückgenommen (durchgeklickt)"
     },
     "websites": "Websites",
     "domain": "Domain",

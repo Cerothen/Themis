@@ -11,6 +11,9 @@ import io.github.cerothen.themis.domain.BundleDevice
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.Chore
 import io.github.cerothen.themis.domain.Credential
+import io.github.cerothen.themis.domain.Answer
+import io.github.cerothen.themis.domain.DeviceEvent
+import io.github.cerothen.themis.domain.TimeAccount
 import io.github.cerothen.themis.domain.EarningProfile
 import io.github.cerothen.themis.domain.LockoutConfig
 import io.github.cerothen.themis.domain.Mode
@@ -101,6 +104,22 @@ class PagesTest {
                 if (p.admin) { a.unlock(); a.go(p) }
             }
         }
+    }
+
+    @Test
+    fun clickingThroughEndsEarning() {
+        val p = app.enforcer.policy()!!
+        val slot = p.slot!!
+        app.enforcer.earn("c1", slot, p.earning!!, 60)
+        for (i in 1..10) {
+            val answer = Answer("r$i", "c1", slot.ref, passed = i == 1, ms = 2000, earned = if (i == 1) 60 else 0)
+            assertEquals("answer $i", i == 10, app.enforcer.clickedThrough(slot, p.earning!!, answer))
+        }
+        assertEquals(1500, app.enforcer.bankBalance("c1"))
+        assertEquals((1..10).map { "r$it" }, app.store.revokedSessions)
+        assertEquals(0, TimeAccount.earnable(slot, p.earning, app.enforcer.entriesFor("c1")))
+        assertEquals(DeviceEvent.EARNING_REVOKED, app.store.events.single().type)
+        open<EarningActivity>("earning-revoked")
     }
 
     /** One test for all languages: Compose only redraws after a change in the first test of a run. */

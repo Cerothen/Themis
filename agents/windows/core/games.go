@@ -293,6 +293,10 @@ func (a *Agent) next() {
 			st.closed = "earn_closed"
 			return
 		}
+		if rules.EarningRevoked(p.Slot, a.entries(p.Child.ID)) {
+			st.closed = "earn_revoked"
+			return
+		}
 		if rules.Earnable(p.Slot, e, a.entries(p.Child.ID)) <= 0 {
 			st.closed = "earn_full"
 			return
@@ -514,6 +518,43 @@ func (a *Agent) submit(r *round, passed bool, result string) {
 		s.Telemetry = g.Telemetry
 	}
 	a.logSession(s)
+	if !a.playing.free && !r.shown.IsZero() && r.trouble == "" && a.clickedThrough(r.child, rules.Answer{ID: s.ID, Passed: passed, Ms: open.Milliseconds(), Earned: fb.Earned}) {
+		r.feedback = &feedback{Text: "earn_revoked"}
+	}
+}
+
+// clickedThrough notes an answer. When the child has only been clicking through, it takes the time
+// that brought back, ends earning for this window and tells parents.
+func (a *Agent) clickedThrough(child string, last rules.Answer) bool {
+	p := a.policy()
+	if p == nil || p.Child == nil || p.Child.ID != child || p.Earning() == nil {
+		return false
+	}
+	last.ChildID, last.Ref = child, p.Slot.Ref
+	a.s.Answers = append(slices.DeleteFunc(a.s.Answers, func(x rules.Answer) bool { return x.ChildID == child && x.Ref != last.Ref }), last)
+	a.dirty = true
+	var mine []rules.Answer
+	for _, x := range a.s.Answers {
+		if x.ChildID == child {
+			mine = append(mine, x)
+		}
+	}
+	bad := rules.ClickedThrough(mine)
+	if bad == nil {
+		return false
+	}
+	gained := int64(0)
+	for _, x := range bad {
+		gained += x.Earned
+		a.s.Revoked = append(a.s.Revoked, x.ID)
+	}
+	kind, n := rules.Revoke(p.Slot, p.Earning(), gained, a.bank(child), a.entries(child))
+	a.record(child, kind, n, p.Slot.Ref)
+	a.event(api.Event{Type: "earning_revoked", ChildID: child, Seconds: n, Questions: len(bad)})
+	a.log.Info("clicked through games", "answers", len(bad), "revoked", n)
+	a.s.Answers = slices.DeleteFunc(a.s.Answers, func(x rules.Answer) bool { return x.ChildID == child })
+	poke(a.due) // the rounds go up with a check-in
+	return true
 }
 
 // pay records what a right answer earns now.
@@ -587,7 +628,7 @@ func (a *Agent) skip() {
 // before still makes skipping it free.
 func (a *Agent) retry() {
 	r, p := a.play, a.policy()
-	if r == nil || p == nil || p.Child == nil || p.Child.ID != r.child || r.feedback != nil && r.feedback.Passed || r.feedback == nil && r.failed == "" {
+	if r == nil || p == nil || p.Child == nil || p.Child.ID != r.child || r.feedback != nil && r.feedback.Text == "earn_revoked" || r.feedback != nil && r.feedback.Passed || r.feedback == nil && r.failed == "" {
 		return
 	}
 	n := r.retries
@@ -603,11 +644,15 @@ func (a *Agent) uploadGames(ctx context.Context) error {
 	for {
 		a.mu.Lock()
 		part := append([]api.Session{}, a.s.Sessions[:min(len(a.s.Sessions), 500)]...)
+		var revoked []string
+		if len(part) == len(a.s.Sessions) { // the server must have the rounds to mark them
+			revoked = append(revoked, a.s.Revoked[:min(len(a.s.Revoked), 1000)]...)
+		}
 		a.mu.Unlock()
-		if len(part) == 0 {
+		if len(part) == 0 && len(revoked) == 0 {
 			break
 		}
-		if err := a.Client.PutSessions(ctx, part); err != nil {
+		if err := a.Client.PutSessions(ctx, part, revoked); err != nil {
 			return err
 		}
 		sent := map[string]bool{}
@@ -615,6 +660,7 @@ func (a *Agent) uploadGames(ctx context.Context) error {
 			sent[s.ID] = true
 		}
 		a.mu.Lock()
+		a.s.Revoked = append([]string{}, a.s.Revoked[len(revoked):]...)
 		a.s.Sessions = slices.DeleteFunc(append([]api.Session{}, a.s.Sessions...), func(s api.Session) bool { return sent[s.ID] })
 		a.dirty = true
 		a.mu.Unlock()

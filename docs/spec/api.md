@@ -66,7 +66,7 @@ Every request carries `X-Request-Nonce`. Every answer carries `X-Themis-Time`, `
 | `GET /commands`, `POST /commands/{id}/result` | Commands. The WebSocket only hints that some are waiting |
 | `POST /users/ticket` | An enrolment ticket for the app in another account of this device |
 | `POST /ledger`, `GET /shared` | Time entries up, the child's totals over all devices down |
-| `POST /events` | Batches of `usage`, `dns`, `web`, `call`, `time_request`, `chore_done`, `app_request`, `location` (`history` adds it to the trail), `place`, `overuse` and `server_untrusted`. Repeats are ignored |
+| `POST /events` | Batches of `usage`, `dns`, `web`, `call`, `time_request`, `chore_done`, `app_request`, `location` (`history` adds it to the trail), `place`, `overuse`, `earning_revoked` and `server_untrusted`. Repeats are ignored |
 | `PUT /now` | Who uses it, time left, app in front |
 | `PUT /temp-windows`, `DELETE /temp-windows/{id}` | Temporary windows started on the device |
 | `PUT /children/{id}/credential`, `GET /children/{id}/avatar` | A child's own new sign-in (hash only); their picture |

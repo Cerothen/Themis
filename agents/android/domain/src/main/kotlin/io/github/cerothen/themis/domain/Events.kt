@@ -20,6 +20,7 @@ data class DeviceEvent(
     val app: String? = null,
     val queries: Long? = null,
     val blocked: Long? = null,
+    val questions: Int? = null,
     val url: String? = null,
     val browser: String? = null,
     val number: String? = null,
@@ -45,6 +46,7 @@ data class DeviceEvent(
         const val CHORE_DONE = "chore_done"
         const val APP_REQUEST = "app_request"
         const val OVERUSE = "overuse"
+        const val EARNING_REVOKED = "earning_revoked"
         const val LOCATION = "location"
         const val PLACE = "place"
         const val SERVER_UNTRUSTED = "server_untrusted"

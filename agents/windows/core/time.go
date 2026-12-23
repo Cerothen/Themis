@@ -12,7 +12,7 @@ import (
 
 // record adds time to the ledger. Entries stay 10 days here; the server holds the history.
 func (a *Agent) record(child, kind string, seconds int64, ref string) {
-	if seconds <= 0 {
+	if seconds <= 0 && kind != rules.Revoked && kind != rules.RevokedWindow {
 		return
 	}
 	now := a.Now().UTC().Truncate(time.Second)

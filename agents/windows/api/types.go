@@ -71,23 +71,24 @@ type Now struct {
 
 // Event is something that happened on the computer. Which fields matter depends on Type.
 type Event struct {
-	Type    string `json:"type"`
-	ChildID string `json:"childId,omitempty"`
-	At      string `json:"at,omitempty"`
-	Day     string `json:"day,omitempty"`
-	Seq     int64  `json:"seq,omitempty"`
-	Package string `json:"package,omitempty"`
-	Label   string `json:"label,omitempty"`
-	Seconds int64  `json:"seconds,omitempty"`
-	Domain  string `json:"domain,omitempty"`
-	App     string `json:"app,omitempty"`
-	Queries int64  `json:"queries,omitempty"`
-	Blocked int64  `json:"blocked,omitempty"`
-	URL     string `json:"url,omitempty"`
-	Browser string `json:"browser,omitempty"`
-	Minutes int    `json:"minutes,omitempty"`
-	Reason  string `json:"reason,omitempty"`
-	ChoreID string `json:"choreId,omitempty"`
+	Type      string `json:"type"`
+	ChildID   string `json:"childId,omitempty"`
+	At        string `json:"at,omitempty"`
+	Day       string `json:"day,omitempty"`
+	Seq       int64  `json:"seq,omitempty"`
+	Package   string `json:"package,omitempty"`
+	Label     string `json:"label,omitempty"`
+	Seconds   int64  `json:"seconds,omitempty"`
+	Domain    string `json:"domain,omitempty"`
+	App       string `json:"app,omitempty"`
+	Queries   int64  `json:"queries,omitempty"`
+	Blocked   int64  `json:"blocked,omitempty"`
+	Questions int    `json:"questions,omitempty"`
+	URL       string `json:"url,omitempty"`
+	Browser   string `json:"browser,omitempty"`
+	Minutes   int    `json:"minutes,omitempty"`
+	Reason    string `json:"reason,omitempty"`
+	ChoreID   string `json:"choreId,omitempty"`
 }
 
 // Shared is what the server knows about the children from all their devices; limits and the bank

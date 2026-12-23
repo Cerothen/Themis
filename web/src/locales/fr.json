@@ -554,6 +554,7 @@
       "device_quiet": "Appareil silencieux",
       "device_tier_drop": "Niveau de contrôle réduit",
       "time_overuse": "Dépassement de temps",
+      "earning_revoked": "Réponses au hasard dans les jeux éducatifs",
       "chore_ticked": "Tâche cochée",
       "window_started": "Plage temporaire commencée",
       "app_requested": "Demande d'installation",
@@ -632,6 +633,7 @@
     "otherKeyDevice": "L’app de cet appareil est signée avec une autre clé que celle de ce serveur. Elle ne peut pas être mise à jour avant une nouvelle configuration de l’appareil."
   },
   "rep": {
+    "revoked": "Annulé",
     "crashed": "Jeu planté",
     "child": "Enfant",
     "device": "Appareil",
@@ -650,7 +652,8 @@
       "granted": "Accordé",
       "expired": "Expiré",
       "taken": "Retiré",
-      "chore": "Des tâches"
+      "chore": "Des tâches",
+      "revoked": "Repris (clics au hasard)"
     },
     "websites": "Sites web",
     "domain": "Domaine",

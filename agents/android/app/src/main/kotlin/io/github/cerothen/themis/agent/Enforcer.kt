@@ -16,6 +16,8 @@ import android.telecom.TelecomManager
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.EarningProfile
+import io.github.cerothen.themis.domain.Answer
+import io.github.cerothen.themis.domain.ClickingThrough
 import io.github.cerothen.themis.domain.LedgerEntry
 import io.github.cerothen.themis.domain.LedgerKind
 import io.github.cerothen.themis.domain.Policy
@@ -319,7 +321,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     /** Records [amounts] for [child]. Entries are kept 10 days here; the server holds the history. */
     @Synchronized
     fun record(child: String, amounts: List<Pair<LedgerKind, Long>>, ref: String?) {
-        val todo = amounts.filter { it.second > 0 }
+        val todo = amounts.filter { it.second > 0 || it.first == LedgerKind.REVOKED || it.first == LedgerKind.REVOKED_WINDOW }
         if (todo.isEmpty()) return
         val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
         val cutoff = now.minus(10, ChronoUnit.DAYS).toString()
@@ -354,6 +356,25 @@ class Enforcer(private val ctx: Context, private val store: Store) {
 
     /** Credits [seconds] a child earned in the current window. */
     fun earn(child: String, slot: Slot, profile: EarningProfile, seconds: Long) = record(child, TimeAccount.earned(slot, profile, seconds), slot.ref)
+
+    /**
+     * Notes an answer in the current window. When the child has only been clicking through, takes
+     * back the time that brought, ends earning for this window and tells parents.
+     */
+    @Synchronized
+    fun clickedThrough(slot: Slot, profile: EarningProfile, answer: Answer): Boolean {
+        val child = answer.childId
+        store.answers = store.answers.filter { it.childId != child || it.ref == answer.ref } + answer
+        val bad = ClickingThrough.find(store.answers.filter { it.childId == child })
+        if (bad.isEmpty()) return false
+        val change = TimeAccount.revoked(slot, profile, bad.sumOf { it.earned }, bankBalance(child), entriesFor(child))
+        record(child, listOf(change), slot.ref)
+        store.revokeSessions(bad.map { it.id })
+        store.answers = store.answers.filter { it.childId != child }
+        store.addEvent(DeviceEvent(DeviceEvent.EARNING_REVOKED, child, Instant.now().toString(), seconds = change.second, questions = bad.size))
+        DebugLog.i("Earning", "clicked through ${bad.size} answers, ${change.second} s revoked")
+        return true
+    }
 
     /**
      * Tells parents once per window when a child went past a limit because devices that were
