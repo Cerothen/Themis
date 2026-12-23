@@ -345,6 +345,8 @@
     "notRefreshed": "Pas encore téléchargée",
     "refreshNow": "Télécharger maintenant",
     "lockedBy": "En cours de modification par",
+    "autoAdd": "Ajouter automatiquement les nouveaux jeux",
+    "autoAddHint": "Un jeu envoyé ou apporté par une mise à jour du serveur rejoint ce groupe. Une nouvelle version d’un jeu déjà présent ne change rien.",
     "freeSkips": "Passages gratuits",
     "freeSkipsHint": "Passer ce jeu n’utilise aucun passage et marche même s’il n’en reste plus. Pratique quand un mot est difficile à comprendre.",
     "whoUsesHint": "Enfants autorisés à utiliser l’appareil. On peut passer à un autre depuis la page d’accueil de l’app, même si l’appareil a un enfant par défaut.",
@@ -368,6 +370,8 @@
     "packagesHintIos": "Un parent choisit les apps de ce groupe sur l’appareil même, dans l’app sous Administration, car iOS ne dit à aucune app ce qui est installé. Les entrées ici sont facultatives : une app désignée par son identifiant de bundle, comme com.example.game, disparaît de l’écran d’accueil tant que le groupe est bloqué."
   },
   "links": {
+    "addAll": "Tout ajouter",
+    "removeAll": "Tout retirer",
     "createNew": "Créer...",
     "down": "Descendre",
     "drag": "Glisser pour réordonner",

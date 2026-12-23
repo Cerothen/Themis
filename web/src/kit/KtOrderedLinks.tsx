@@ -1,7 +1,7 @@
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ActionIcon, Badge, Group, Menu, NumberInput, Paper, SegmentedControl, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Badge, Button, Group, Menu, NumberInput, Paper, SegmentedControl, Text, TextInput } from '@mantine/core';
 import { IconArrowDown, IconArrowUp, IconChevronDown, IconGripVertical, IconPlus, IconX } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,7 +32,8 @@ export interface LinkOption {
  * An ordered list of linked items: drag (mouse, touch or keyboard) or use the arrows,
  * a position badge shows the order, and first match wins. Optional per-item action
  * (Allow / Deny / Limit) and a "Link ▾" menu with "Create new...". With `sorted` the order means
- * nothing: the list is alphabetical and has no drag handles, numbers or arrows.
+ * nothing: the list is alphabetical and has no drag handles, numbers or arrows. `bulk` adds buttons
+ * that link everything or nothing.
  */
 export function KtOrderedLinks({
   items,
@@ -43,6 +44,7 @@ export function KtOrderedLinks({
   onOpen,
   disabled,
   sorted,
+  bulk,
   extra,
 }: {
   items: LinkItem[];
@@ -54,6 +56,7 @@ export function KtOrderedLinks({
   onOpen?: (key: string) => void;
   disabled?: boolean;
   sorted?: boolean;
+  bulk?: boolean;
   /** More fields in a row, before its buttons. */
   extra?: (key: string) => ReactNode;
 }) {
@@ -63,6 +66,7 @@ export function KtOrderedLinks({
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+  const linked = (o: LinkOption): LinkItem => ({ key: o.value, label: o.label, color: o.color, hint: o.hint, action: actions?.[0]?.value });
   const move = (from: number, to: number) => to >= 0 && to < items.length && onChange(arrayMove(items, from, to));
   const patch = (i: number, p: Partial<LinkItem>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const onDragEnd = (e: DragEndEvent) => {
@@ -75,6 +79,12 @@ export function KtOrderedLinks({
   const shown = sorted ? [...items].sort((a, b) => byName(a.label, b.label)) : items;
   return (
     <div>
+      {bulk && !disabled && (
+        <Group gap="xs" mb="xs">
+          <Button size="compact-sm" variant="light" disabled={free.length === 0} onClick={() => onChange([...items, ...free.map(linked)])}>{t('links.addAll')}</Button>
+          <Button size="compact-sm" variant="light" color="red" disabled={items.length === 0} onClick={() => onChange([])}>{t('links.removeAll')}</Button>
+        </Group>
+      )}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={shown.map((x) => x.key)} strategy={verticalListSortingStrategy} disabled={disabled || sorted}>
           {shown.map((it, i) => (
@@ -105,7 +115,7 @@ export function KtOrderedLinks({
           <Menu.Dropdown mah={320} style={{ overflowY: 'auto' }}>
             {free.length > 8 && <TextInput size="xs" m={4} placeholder={t('links.find')} aria-label={t('links.find')} value={find} onChange={(e) => setFind(e.currentTarget.value)} />}
             {found.map((o) => (
-              <Menu.Item key={o.value} leftSection={<KtColorDot color={o.color} />} rightSection={o.hint && <Text size="xs" c="dimmed">{o.hint}</Text>} onClick={() => onChange([...items, { key: o.value, label: o.label, color: o.color, hint: o.hint, action: actions?.[0]?.value }])}>
+              <Menu.Item key={o.value} leftSection={<KtColorDot color={o.color} />} rightSection={o.hint && <Text size="xs" c="dimmed">{o.hint}</Text>} onClick={() => onChange([...items, linked(o)])}>
                 {o.label}
               </Menu.Item>
             ))}

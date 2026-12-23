@@ -102,7 +102,7 @@ export const game = defineEntity({
 });
 export const gameGroup = defineEntity({
   kind: 'game-group', path: '/game-groups', one: tk('e.gameGroup.one'), many: tk('e.gameGroup.many'), viewPerm: 'policies.view', editPerm: 'learning.edit',
-  columns: (t) => [{ key: 'games', title: t('f.games'), card: 'kv', value: count('games') }], blank: () => ({ name: '', games: [] }), useTabs: useGameGroupTabs,
+  columns: (t) => [{ key: 'games', title: t('f.games'), card: 'kv', value: count('games') }], blank: () => ({ name: '', autoAdd: false, games: [] }), useTabs: useGameGroupTabs,
 });
 export const earning = defineEntity({
   kind: 'earning', path: '/earnings', one: tk('e.earning.one'), many: tk('e.earning.many'), viewPerm: 'policies.view', editPerm: 'learning.edit',

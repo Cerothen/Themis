@@ -194,3 +194,21 @@ test('lists open in front of an editor inside an editor', async ({ app, page }) 
   await app.pick('Grade', '2');
   await expect(app.dialog().getByRole('combobox', { name: 'Grade' })).toHaveValue('G2');
 });
+
+test('a game group takes all games, none, and new ones by itself', async ({ app }) => {
+  const all = ((await app.api('GET', '/games')) as object[]).length;
+  await app.create('/learning/gameGroups', 'game group', 'Everything', async () => {
+    await app.tab('Games');
+    const rows = app.dialog().getByRole('button', { name: 'Remove', exact: true });
+    await app.button('Add all').click();
+    await expect(rows).toHaveCount(all);
+    await expect(app.button('Add all')).toBeDisabled();
+    await app.button('Remove all').click();
+    await expect(rows).toHaveCount(0);
+    await app.button('Add all').click();
+    await app.dialog().getByLabel('Add new games automatically').check();
+  });
+  const groups = (await app.api('GET', '/game-groups')) as { name: string; autoAdd: boolean; games: object[] }[];
+  const made = groups.find((g) => g.name === 'Everything')!;
+  expect([made.autoAdd, made.games.length]).toEqual([true, all]);
+});

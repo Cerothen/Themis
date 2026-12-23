@@ -345,6 +345,8 @@
     "notRefreshed": "Noch nicht abgerufen",
     "refreshNow": "Jetzt abrufen",
     "lockedBy": "Wird bearbeitet von",
+    "autoAdd": "Neue Spiele automatisch hinzufügen",
+    "autoAddHint": "Ein Spiel, das hochgeladen wird oder mit einem Server-Update kommt, wird in diese Gruppe aufgenommen. Eine neue Version eines vorhandenen Spiels ändert nichts.",
     "freeSkips": "Freies Überspringen",
     "freeSkipsHint": "Dieses Spiel zu überspringen verbraucht nichts und geht auch, wenn nichts mehr übrig ist. Praktisch, wenn ein Wort schwer zu verstehen ist.",
     "whoUsesHint": "Kinder, die das Gerät benutzen dürfen. Auf der Startseite der App kann jederzeit zu einem anderen gewechselt werden, auch wenn das Gerät ein Standardkind hat.",
@@ -368,6 +370,8 @@
     "packagesHintIos": "Welche Apps zu dieser Gruppe gehören, wählen Eltern direkt auf dem Gerät, in der App im Elternbereich, denn iOS verrät keiner App, was installiert ist. Einträge hier sind freiwillig: Eine App mit ihrer Bundle-ID, etwa com.example.game, verschwindet vom Home-Bildschirm, solange die Gruppe gesperrt ist."
   },
   "links": {
+    "addAll": "Alle hinzufügen",
+    "removeAll": "Alle entfernen",
     "createNew": "Neu erstellen ...",
     "down": "Nach unten",
     "drag": "Zum Sortieren ziehen",

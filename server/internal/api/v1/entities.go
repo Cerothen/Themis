@@ -233,8 +233,9 @@ type Game struct {
 type GameGroup struct {
 	ID string `json:"id" db:"id" readOnly:"true"`
 	entity.Meta
-	Games  []GameMember `json:"games" child:"game_group_member,group_id,order=position"`
-	UsedBy *crud.UsedBy `json:"usedBy,omitempty" readOnly:"true"`
+	AutoAdd bool         `json:"autoAdd" db:"auto_add" required:"false" doc:"Games that are new to the server join the group; new versions of a game change nothing"`
+	Games   []GameMember `json:"games" child:"game_group_member,group_id,order=position"`
+	UsedBy  *crud.UsedBy `json:"usedBy,omitempty" readOnly:"true"`
 }
 
 // GameMember is one game of a group.

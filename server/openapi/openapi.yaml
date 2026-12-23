@@ -2558,6 +2558,9 @@ components:
           format: uri
           readOnly: true
           type: string
+        autoAdd:
+          description: Games that are new to the server join the group; new versions of a game change nothing
+          type: boolean
         color:
           pattern: ^(#[0-9a-fA-F]{6})?$
           type: string
