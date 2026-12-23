@@ -122,6 +122,7 @@ class AgentService : Service(), Commands.Host {
         }
         scope.launch { enforceLoop() }
         scope.launch { socketLoop() }
+        scope.launch { for (env in inputs) act(env) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -692,7 +693,7 @@ class AgentService : Service(), Commands.Host {
             try {
                 socket = app.client.openSocket(object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) { backoff = 5_000L; SyncStatus.socketConnected = true; DebugLog.i(TAG, "socket open") }
-                    override fun onMessage(webSocket: WebSocket, text: String) { scope.launch { onSocketMessage(text) } }
+                    override fun onMessage(webSocket: WebSocket, text: String) { onSocketMessage(text) }
                     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { DebugLog.i(TAG, "socket closed: $code $reason"); closed.trySend(Unit) }
                     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { DebugLog.w(TAG, "socket lost: ${t.message ?: t.javaClass.simpleName}${response?.let { " (HTTP ${it.code})" } ?: ""}"); closed.trySend(Unit) }
                 })
@@ -711,8 +712,15 @@ class AgentService : Service(), Commands.Host {
     }
 
     /** Messages are hints only: what they announce is fetched with a signed answer. */
-    private suspend fun onSocketMessage(text: String) {
+    private fun onSocketMessage(text: String) {
         val env = runCatching { app.client.json.decodeFromString(Envelope.serializer(), text) }.getOrNull() ?: return
+        // Keys and taps are played one after the other, in the order they came.
+        if (env.type == "live_input") inputs.trySend(env) else scope.launch { act(env) }
+    }
+
+    private val inputs = Channel<Envelope>(Channel.UNLIMITED)
+
+    private suspend fun act(env: Envelope) {
         if (env.type != "ping" && env.type != "live_input") DebugLog.d(TAG) { "server says ${env.type}" }
         try {
             when (env.type) {

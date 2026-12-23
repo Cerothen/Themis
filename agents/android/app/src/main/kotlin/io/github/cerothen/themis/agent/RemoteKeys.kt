@@ -61,7 +61,8 @@ internal object RemoteKeys {
         return s.performGlobalAction(action)
     }
 
-    private fun field(s: AccessibilityService): AccessibilityNodeInfo? = s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }
+    /** The text field with the cursor, as it is now: Android remembers what it was a moment ago. */
+    private fun field(s: AccessibilityService): AccessibilityNodeInfo? = s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.refresh() && it.isEditable }
 
     private fun enter(s: AccessibilityService): Boolean {
         val f = field(s) ?: return false
@@ -84,6 +85,7 @@ internal object RemoteKeys {
         }
         val next = change(now)
         if (next.text != now.text) {
+            DebugLog.d("RemoteKeys") { "no keyboard connection, the field's text is replaced" }
             val ok = f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, next.text) })
             if (!ok) return false
             if (f.isPassword) secret = next.text

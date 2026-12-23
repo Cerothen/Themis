@@ -2,6 +2,8 @@ package com.example.game;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -16,7 +18,14 @@ public class Main extends Activity {
         TextView text = type ? new EditText(this) : new TextView(this);
         if (!type) text.setText("GAME RUNNING");
         setContentView(text);
-        if (type) text.requestFocus();
+        if (type) {
+            text.requestFocus();
+            text.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+                @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+                @Override public void afterTextChanged(Editable s) { Log.i("TESTTYPE", "=" + s); }
+            });
+        }
         String host = getIntent().getStringExtra("host");
         if (host == null) return;
         new Thread(() -> {

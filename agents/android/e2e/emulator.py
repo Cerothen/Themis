@@ -347,26 +347,29 @@ class Run:
         wait(lambda: "disabled" in sh("cmd wifi status"), 20, 1)
         clock = json.loads(sh(f"run-as {PKG} cat files/silent_clock.json"))
         clock["silentMs"] = 25 * 3600_000
-        # Before the app is stopped, because Android starts it again at once.
+        # Android starts the app again at once, and never force-stops a device owner.
         put = [f"echo '{json.dumps(c)}' | run-as {PKG} sh -c 'cat > files/{n}.json'" for n, c in (("silent_clock", clock), ("wifi_help", {"usedMs": 31 * 60_000, "lastSilent": 25 * 3600_000 - 1}))]
-        adb("shell", "; ".join([*put, f"am force-stop {PKG}"]))
+        adb("shell", "; ".join([*put, f"run-as {PKG} kill -9 $(pidof {PKG})"]))
         sh(f"am start -n {PKG}/.agent.MainActivity")
         check("Wi-Fi comes on after a day without contact", wait(lambda: "Wi-Fi on: no contact for 25 hours, accepted: true" in app_log() and "enabled" in sh("cmd wifi status").splitlines()[0], 60, 2))
+        sh("svc data enable")  # the emulated Wi-Fi leads nowhere
         check("and goes off once everything is synced", wait(lambda: "Wi-Fi off again, accepted: true" in app_log(), 240, 3) and wait(lambda: "disabled" in sh("cmd wifi status").splitlines()[0], 20, 1))
         sh("svc wifi enable; svc data enable")
         check("then the device is back", wait(lambda: self.status()["online"], 120, 2))
 
     def dns(self):
+        # Another step may have used the filter before.
+        on, off = app_log().count("DNS filter on"), app_log().count("DNS filter off")
         g = self.s.call("POST", "/domain-groups", {"name": "Blocked sites", "sourceUrl": "", "sourceFormat": "plain", "refreshHours": 24, "domains": [{"domain": "blocked.example"}]})
         self.policy("DNS", {"time.outside_windows": "unlimited", "web.network_mode": "dns_filter"}, [{"kind": "domain", "domainGroupId": g["id"], "action": "deny", "limitMinutes": 0}])
-        check("the DNS filter starts without a tap", wait(lambda: "DNS filter on" in app_log(), 40, 2))
+        check("the DNS filter starts without a tap", wait(lambda: app_log().count("DNS filter on") > on, 60, 2))
         sh("logcat -c")
         open_game("www.blocked.example")
         got = wait(lambda: re.search(r"blocked\.example=(\S+)", sh("logcat -d -s TESTDNS")), 40, 2)
         check("a blocked site gets no address", got and got[1] in ("0.0.0.0", "::", "none"), got and got[1])
         check("and the block is in the log", "blocked www.blocked.example" in app_log())
         self.policy("Open", {"time.outside_windows": "unlimited"})
-        check("the filter stops again", wait(lambda: "DNS filter off" in app_log(), 40, 2))
+        check("the filter stops again", wait(lambda: app_log().count("DNS filter off") > off, 60, 2))
 
     def push(self):
         """The app that wakes the device keeps running and connected, whatever the rules say."""
@@ -667,15 +670,13 @@ class Run:
         self.s.command(self.dev, "pause_restrictions", {"minutes": 5})
         time.sleep(3)
         sh(f"am force-stop {GAME}; am start -W -n {GAME}/com.example.game.Main --es type 1")
-        box = lambda: (re.findall(r'text="([^"]*)"[^>]*class="android.widget.(?:EditText|AutoCompleteTextView)"', sh("uiautomator dump /sdcard/w.xml >/dev/null; cat /sdcard/w.xml")) or [None])[0]
-        if not wait(lambda: box() is not None, 60, 2):
-            return check("a text box to type in", False)
-        # The view ends when nobody fetches pictures, as here while the box came up.
+        # From the log, because "uiautomator dump" stops the app's accessibility service.
+        box = lambda: (re.findall(r"TESTTYPE: =(.*)", sh("logcat -d -s TESTTYPE")) or [None])[-1]
         self.s.command(self.dev, "start_live_share", {"control": True})
         wait(lambda: self.s.raw("GET", f"/devices/{self.dev}/live")[0] == 200, 40, 1)
         for i in ({"kind": "text", "text": "wifx"}, {"kind": "key", "key": "backspace"}, {"kind": "text", "text": "i"}):
             self.s.call("POST", f"/devices/{self.dev}/live/input", i)
-        check("typing by remote control", wait(lambda: box() == "wifi", 30, 2), box())
+        check("typing by remote control", wait(lambda: box() == "wifi", 30, 2), repr(box()))
         self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "resume_restrictions"})
 
     def calls(self):
