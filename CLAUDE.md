@@ -4,7 +4,7 @@ Self-hosted parental controls: Go server (`server/`), React PWA admin UI (`web/`
 
 ## Rules
 
-- Branches: develop on `dev`; `main` receives full releases only.
+- Branches: commit straight to `dev`, without feature branches or pull requests unless asked; `main` receives full releases only. `dev` and `main` are the only branches.
 - Versions: `<letter>YY.MM.DDHHmm` in UTC, letter `d` device, `s` server, `w` web. See `docs/spec/versioning.md` for Android versionCode and .deb exceptions.
 - The capability matrix `shared/capabilities/capabilities.yaml` is the single source of truth for what each feature supports per tier and Android version. Add or change a feature there first; it must validate against `capabilities.schema.json`.
 - Onboarding guide text and command templates live in `shared/guides/` and are used by both the web UI and the app. Do not duplicate them.

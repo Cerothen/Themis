@@ -179,6 +179,12 @@ test('playing for time and in free time', async ({ page, pc }) => {
   await page.getByRole('button', { name: 'Earn time' }).click();
   const frame = async () => (await (await page.locator('iframe').elementHandle())!.contentFrame())!;
   const ready = async () => expect(async () => expect(await (await frame()).evaluate(() => document.body.innerText.length)).toBeGreaterThan(3)).toPass();
+  /** Presses a button that brings a new round, and waits until the old one is gone. */
+  const round = async (button: string) => {
+    const src = await page.locator('iframe').getAttribute('src');
+    await page.getByRole('button', { name: button }).click();
+    await expect(page.locator('iframe')).not.toHaveAttribute('src', src!);
+  };
   const submit = async (passed: boolean, result: object) => (await frame()).evaluate(([p, r]) => (window as any).MDMBridge.submitAnswer(p, r), [passed, result] as const);
   await ready();
   await expect(page.getByRole('button', { name: 'Skip (1 left)' })).toBeVisible();
@@ -186,12 +192,12 @@ test('playing for time and in free time', async ({ page, pc }) => {
   await shot(page, 'play');
   await submit(false, { answer: '12' });
   await expect(page.getByText('Not quite. The answer is 12.')).toBeVisible();
-  await page.getByRole('button', { name: 'Try again (half time)' }).click();
+  await round('Try again (half time)');
   await ready();
   await submit(true, { stars: 3 });
   await expect(page.getByText('+1 min')).toBeVisible();
   await shot(page, 'solved');
-  await page.getByRole('button', { name: 'Next' }).click();
+  await round('Next');
   await ready();
   // A crash makes skipping free; the one skip is still there afterwards.
   await (await frame()).evaluate(() => { setTimeout(() => { throw new Error('broken'); }, 0); });
