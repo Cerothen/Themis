@@ -1,6 +1,6 @@
 # Web UI
 
-A React single-page app (Vite, TypeScript, Mantine), embedded in the server binary. It uses only the documented API and installs as a PWA. It is built for a phone first: tables turn into cards and editors fill the screen below 48em.
+A React single-page app (Vite, TypeScript, Mantine), embedded in the server binary. It uses only the documented API and installs as a PWA, from the browser or with "Install app" in the account menu (`web/src/lib/install.ts`), which explains the way through the browser's own menu where the browser offers nothing. The manifest is fetched with cookies, so that it also works behind a proxy with its own sign-in. It is built for a phone first: tables turn into cards and editors fill the screen below 48em.
 
 ## Pages
 

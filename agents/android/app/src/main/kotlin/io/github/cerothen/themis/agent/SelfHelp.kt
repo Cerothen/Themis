@@ -1,9 +1,18 @@
 package io.github.cerothen.themis.agent
 
+import android.Manifest
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.PowerManager
 import android.os.UserManager
 import android.provider.Settings
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Permissions that only adb can give. Where the device's own wireless debugging trusts this app
@@ -20,6 +29,36 @@ object SelfHelp {
         // In deep sleep Android cuts off a push app that isn't exempt from battery saving.
         if (push != null && !ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(push)) add("dumpsys deviceidle whitelist +$push")
     }
+
+    /**
+     * Android sometimes leaves an accessibility service that is switched on without running it, for
+     * example after an update. Switching it off and on starts it again. One that a person switched
+     * off stays off. Whether it runs now.
+     */
+    suspend fun accessibility(ctx: Context): Boolean {
+        fun runs() = BlockerAccessibilityService.service() != null
+        if (runs()) return true
+        if (!AgentApp.from(ctx).enforcer.hasAccessibility || ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return false
+        return reviving.withLock {
+            if (runs()) return true
+            val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            val all = Settings.Secure.getString(ctx.contentResolver, key)?.split(':').orEmpty()
+            val others = all.filter { ComponentName.unflattenFromString(it)?.packageName != ctx.packageName }
+            DebugLog.i(TAG, "the accessibility service is on but not running, starting it again")
+            withContext(NonCancellable) {
+                runCatching {
+                    Settings.Secure.putString(ctx.contentResolver, key, others.joinToString(":"))
+                    delay(500)
+                }.onFailure { DebugLog.w(TAG, "could not restart the accessibility service", it) }
+                Settings.Secure.putString(ctx.contentResolver, key, all.joinToString(":"))
+                Settings.Secure.putInt(ctx.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+            }
+            withTimeoutOrNull(5_000) { while (!runs()) delay(100) }
+            runs()
+        }
+    }
+
+    private val reviving = Mutex()
 
     /** At most twice a day. Wireless debugging is on for a few seconds and then as it was. */
     @Synchronized

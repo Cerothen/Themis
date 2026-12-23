@@ -30,7 +30,13 @@ class LiveShare(private val ctx: Context, private val scope: CoroutineScope, pri
         private set
     val active get() = job?.isActive == true
 
-    fun start(control: Boolean) {
+    /** The newest command to start or stop. Ids sort by time, and commands sent together can arrive in any order. */
+    private var newest = ""
+
+    @Synchronized
+    fun start(control: Boolean, command: String) {
+        if (command < newest) return
+        newest = command
         this.control = control
         notices.live(control)
         if (active) return
@@ -56,7 +62,12 @@ class LiveShare(private val ctx: Context, private val scope: CoroutineScope, pri
         }
     }
 
-    fun stop() { job?.cancel() }
+    @Synchronized
+    fun stop(command: String) {
+        if (command < newest) return
+        newest = command
+        job?.cancel()
+    }
 
     private class Sent(val keep: Boolean, val ms: Long)
 

@@ -312,6 +312,8 @@ class AgentService : Service(), Commands.Host {
     private var lastRef: String? = null
     private var lastScope: Any? = null
 
+    private var accessibilityGoneAt = SystemClock.elapsedRealtime()
+
     private suspend fun tick() {
         val e = app.enforcer
         val s = app.store
@@ -322,6 +324,12 @@ class AgentService : Service(), Commands.Host {
         if (lastTier != null && tier < lastTier!!) nextCheckinAt = 0
         if (tier != lastTier) DebugLog.i(TAG, "control level: ${lastTier ?: "unknown"} to $tier")
         lastTier = tier
+        // Android had time enough to start it by itself; one try in 10 minutes.
+        if (BlockerAccessibilityService.service() != null || !e.hasAccessibility) accessibilityGoneAt = SystemClock.elapsedRealtime()
+        else if (SystemClock.elapsedRealtime() - accessibilityGoneAt > 60_000) {
+            accessibilityGoneAt = SystemClock.elapsedRealtime() + 540_000
+            scope.launch(Dispatchers.IO) { runCatching { SelfHelp.accessibility(this@AgentService) }.onFailure { DebugLog.w(TAG, "accessibility", it) } }
+        }
         var policy = e.policy()
         if (policy != null && !policy.paused && e.bankStep(policy)) policy = e.policy()
         // The child, the rules or the lockout state changed: the VPN and location may too.

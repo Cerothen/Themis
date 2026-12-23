@@ -15,7 +15,7 @@
 
 How each type blocks: Device Owner suspends apps (the system shows its own "app paused" dialog). Standard sends the child home from a blocked app and opens a "Locked" screen with the reason and buttons to earn time or ask for more. Light cannot block; the app says so in its notification and status screen instead of claiming apps are locked.
 
-If the tier drops (for example the child turns accessibility off), the device checks in at once and parents get the `device.tier_drop` notification.
+If the tier drops (for example the child turns accessibility off), the device checks in at once and parents get the `device.tier_drop` notification. Android sometimes leaves the service switched on without running it, for example after an update. With `WRITE_SECURE_SETTINGS` the app then switches it off and on again: after a minute, and at once when a guardian starts live control. A service that a person switched off stays off.
 
 The device reports the tier it actually reached and its capability snapshot; the web UI shows each feature as supported, supported but not active in the current tier, or unsupported on this Android version.
 

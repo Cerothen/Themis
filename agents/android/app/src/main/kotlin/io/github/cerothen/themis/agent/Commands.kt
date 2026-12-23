@@ -144,11 +144,10 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
                 else AlertActivity.notify(ctx, text("title"), text("body"))
             }
             "start_live_share" -> {
-                val control = flag("control") && RemoteControl.available()
-                host.live.start(control)
-                if (flag("control") && !control) return message("View only: control needs the accessibility service on")
+                host.live.start(flag("control"), cmd.id)
+                if (flag("control") && !SelfHelp.accessibility(ctx)) return message("View only until the accessibility service is on")
             }
-            "stop_live_share" -> host.live.stop()
+            "stop_live_share" -> host.live.stop(cmd.id)
             "start_logs" -> if (!host.logs.start()) throw IllegalStateException("Only debug builds keep a log")
             "screenshot" -> {
                 val jpeg = try {
