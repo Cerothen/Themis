@@ -53,14 +53,15 @@ object SignInHold : Application.ActivityLifecycleCallbacks {
         if (show) ChildPickerActivity.show(app)
     }
 
-    /** Lifts the hold at once, before the page that did it closes. */
+    /** Lifts the hold at once: Android doesn't let the page that did it close before that. */
     fun leave(ctx: Context) {
         held = false
-        main.post {
+        val lift = Runnable {
             front?.let { if (locked(it)) runCatching { it.stopLockTask() }.onFailure { e -> DebugLog.w(TAG, "still held", e) } }
             // Last, because taking an app off the list closes its pages.
             if (AgentApp.from(ctx).enforcer.ownsUser) allow(ctx, emptySet())
         }
+        if (Looper.myLooper() == Looper.getMainLooper()) lift.run() else main.post(lift)
     }
 
     private fun allow(ctx: Context, apps: Set<String>) {

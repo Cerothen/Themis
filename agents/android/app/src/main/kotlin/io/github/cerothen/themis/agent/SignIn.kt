@@ -99,16 +99,16 @@ object SignIn {
         tries.waitMs(SystemClock.elapsedRealtime()).let { if (it > 0) Result.Wait(it) else Result.Wrong }
     }
 
-    /** The hash takes seconds on a slow device, so the server is asked meanwhile: the first yes counts. */
+    /** The hash takes seconds on a slow device, so the server is asked meanwhile. Its answer is final, and so is a yes from here. */
     private suspend fun slowly(app: AgentApp, childId: String, hash: String, secret: String): Boolean {
         val here = scope.async { (PinHash.decodeOrNull(hash)?.matches(secret) == true).also { if (it) QuickCheck.keep(app.store, hash, secret) } }
-        val there = scope.async { runCatching { app.client.checkSecret(childId, secret) }.onFailure { DebugLog.i(TAG, "server not asked: ${it.message}") }.getOrDefault(false) }
-        val server = scope.async { withTimeoutOrNull(SERVER_MS) { there.await() } == true }
-        val (first, other) = select { here.onAwait { it to server }; server.onAwait { it to here } }
-        if (first) return true
-        val ok = other.await()
+        val there = scope.async { runCatching { app.client.checkSecret(childId, secret) }.onFailure { DebugLog.i(TAG, "server not asked: ${it.message}") }.getOrNull() }
+        val server = scope.async { withTimeoutOrNull(SERVER_MS) { there.await() } }
+        val hereFirst = select { here.onAwait { it }; server.onAwait { null } }
+        if (hereFirst == true) return true
+        val ok = server.await() ?: return here.await()
         // Right only by the server's word: the rules here are old.
-        if (ok && here.isCompleted && !here.await()) AgentService.checkinNow(app)
+        if (ok && hereFirst == false) AgentService.checkinNow(app)
         return ok
     }
 
