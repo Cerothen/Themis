@@ -35,10 +35,16 @@ function GameOptions(p: FormProps) {
 
 export function useGameGroupTabs(p: FormProps): FormTab[] {
   const { t } = useTranslation();
+  const b = useBind(p);
   const games = useOptions('/games');
   return [{
-    id: 'games', label: t('f.games'), fields: ['games'],
-    content: () => <LinkRows sorted ro={p.ro} field="gameId" kind="game" options={games} rows={rowsOf(p.d, 'games')} onChange={(r) => p.set('games', r.map((x) => ({ gameId: x.gameId })))} />,
+    id: 'games', label: t('f.games'), fields: ['autoAdd', 'games'],
+    content: () => (
+      <Stack>
+        {b.check('autoAdd', t('f.autoAdd'), t('f.autoAddHint'))}
+        <LinkRows sorted bulk ro={p.ro} field="gameId" kind="game" options={games} rows={rowsOf(p.d, 'games')} onChange={(r) => p.set('games', r.map((x) => ({ gameId: x.gameId })))} />
+      </Stack>
+    ),
   }];
 }
 

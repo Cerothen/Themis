@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"slices"
 	"strings"
 	"testing"
@@ -108,5 +109,46 @@ func TestCustomGameSettings(t *testing.T) {
 	b = slices.DeleteFunc(b, func(g policy.CustomGame) bool { return !strings.HasPrefix(g.Key, games.KeyPrefix) })
 	if err != nil || len(b) != 1 || !b[0].FreeSkips || b[0].Settings["hops"] != 5.0 || b[0].Settings["tries"] != "3" {
 		t.Fatalf("bundle: %+v %v", b, err)
+	}
+}
+
+// A group that takes new games gets each once, on its first upload, and not again with a new version.
+func TestGameGroupAutoAdd(t *testing.T) {
+	a, c := startWithAdmin(t)
+	create := func(body obj) string {
+		var out obj
+		c.do("POST", "/api/v1/game-groups", body, 201, &out)
+		return out["id"].(string)
+	}
+	var list []obj
+	c.do("GET", "/api/v1/games", nil, 200, &list)
+	auto := create(obj{"name": "All", "autoAdd": true, "games": []obj{{"gameId": list[0]["id"]}}})
+	plain := create(obj{"name": "Some", "games": []obj{}})
+	count := func(id string) int {
+		var g struct{ Games []obj }
+		c.do("GET", "/api/v1/game-groups/"+id, nil, 200, &g)
+		return len(g.Games)
+	}
+	if n := count(auto); n != 1 {
+		t.Fatalf("games there before the group joined it: %d", n)
+	}
+	pkg := tarDir(t, "../../../docs/examples/custom-game/hop")
+	m, err := a.Deps.Games.Add(t.Context(), pkg, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, p := count(auto), count(plain); n != 2 || p != 0 {
+		t.Fatalf("after an upload: %d and %d games, want 2 and 0", n, p)
+	}
+
+	// Taken out by a parent, it stays out when its next version arrives.
+	c.do("POST", "/api/v1/locks", obj{"kind": "game-group", "id": auto}, 200, nil)
+	c.do("PUT", "/api/v1/game-groups/"+auto, obj{"name": "All", "autoAdd": true, "games": []obj{}}, 200, nil)
+	next := bytes.ReplaceAll(pkg, []byte(`"version": "`+m.Version+`"`), []byte(`"version": "`+strings.Repeat("9", len(m.Version))+`"`))
+	if v, err := a.Deps.Games.Add(t.Context(), next, ""); err != nil || v.Version == m.Version {
+		t.Fatalf("next version: %+v %v", v, err)
+	}
+	if n := count(auto); n != 0 {
+		t.Fatalf("a new version came back into the group: %d", n)
 	}
 }

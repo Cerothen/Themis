@@ -4501,6 +4501,8 @@ export interface components {
              * @example https://example.com/api/schemas/GameGroup.json
              */
             readonly $schema?: string;
+            /** @description Games that are new to the server join the group; new versions of a game change nothing */
+            autoAdd?: boolean;
             color?: string;
             readonly createdAt?: string;
             readonly createdBy?: string;

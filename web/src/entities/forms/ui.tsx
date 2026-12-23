@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, NumberInput, Paper, Select, Stack, Switch, TextInput, type SelectProps } from '@mantine/core';
+import { ActionIcon, Button, Checkbox, Group, NumberInput, Paper, Select, Stack, Switch, TextInput, type SelectProps } from '@mantine/core';
 import { IconArrowDown, IconArrowUp, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +23,7 @@ export function useBind({ d, set, ro }: FormProps, prefix = '') {
       <NumberInput label={label} value={optional && d[k] == null ? '' : Number(d[k] ?? 0)} onChange={(v) => set(k, typeof v === 'number' ? v : optional ? undefined : 0)} disabled={ro} error={error(k)} allowDecimal={false} {...o} />
     ),
     bool: (k: string, label: string, description?: string) => <Switch label={label} description={description} checked={!!d[k]} onChange={(e) => set(k, e.currentTarget.checked)} disabled={ro} error={error(k)} />,
+    check: (k: string, label: string, description?: string) => <Checkbox label={label} description={description} checked={!!d[k]} onChange={(e) => set(k, e.currentTarget.checked)} disabled={ro} error={error(k)} />,
     pick: (k: string, label: string, data: SelectProps['data'], o: { clearable?: boolean } = {}) => (
       <Select label={label} data={data} value={(d[k] as string | null | undefined) ?? (o.clearable ? null : '')} onChange={(v) => set(k, v ?? (o.clearable ? undefined : ''))} disabled={ro} error={error(k)} allowDeselect={!!o.clearable} clearable={o.clearable} searchable />
     ),
@@ -72,9 +73,9 @@ export function RowList({ rows, onChange, render, blank, addLabel, ro, ordered }
  * and makes a new one; for mixed lists `kindOf` splits a value into its kind and id, and `made`
  * turns a new item's id into a value.
  */
-export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, actions, ro, sorted, extra, at }: {
+export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, actions, ro, sorted, bulk, extra, at }: {
   rows: Row[]; onChange: (r: Row[]) => void; field: string; options: Option[]; kind?: string; kindOf?: (v: string) => [string, string]; made?: (id: string) => string;
-  actions?: { value: string; label: string }[]; ro: boolean; sorted?: boolean; extra?: (r: Row, set: (k: string, v: unknown) => void) => ReactNode;
+  actions?: { value: string; label: string }[]; ro: boolean; sorted?: boolean; bulk?: boolean; extra?: (r: Row, set: (k: string, v: unknown) => void) => ReactNode;
   /** A row's path in the form, for its error text. */
   at?: (r: Row, i: number) => string;
 }) {
@@ -99,6 +100,7 @@ export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, a
       options={options}
       actions={actions}
       sorted={sorted}
+      bulk={bulk}
       extra={extra && ((key) => {
         const row = rows.find((r) => String(r[field]) === key);
         return row && extra(row, (k, v) => onChange(rows.map((r) => (r === row ? { ...r, [k]: v } : r))));

@@ -345,6 +345,8 @@
     "notRefreshed": "Not fetched yet",
     "refreshNow": "Fetch now",
     "lockedBy": "Being edited by",
+    "autoAdd": "Add new games automatically",
+    "autoAddHint": "A game that is uploaded or comes with a server update joins this group. A new version of a game you already have changes nothing.",
     "freeSkips": "Free skips",
     "freeSkipsHint": "Skipping this game never uses up a skip and works with none left. Handy when a word can be hard to make out.",
     "whoUsesHint": "Children who may use the device. Anyone can switch to another of them on the device’s home page, also when it has a default child.",
@@ -368,6 +370,8 @@
     "packagesHintIos": "A parent picks the apps of this group on the device itself, in the app under Admin, because iOS tells no app what is installed. Entries here are optional: an app named by its bundle ID, such as com.example.game, disappears from the Home Screen while the group is blocked."
   },
   "links": {
+    "addAll": "Add all",
+    "removeAll": "Remove all",
     "createNew": "Create new...",
     "down": "Move down",
     "drag": "Drag to reorder",
