@@ -57,3 +57,14 @@ The dashboard shows these steps until they are done.
 - **?** beside a title opens the help for that page, window or tab at the side. The page stays usable.
 - **(i)** beside a field explains that field.
 - **Help** in the menu has all of it, with search.
+
+## Install it like an app
+
+Open the menu with your initial at the top right and choose **Install app**. Themis then has its own icon and window. If your browser shows no question of its own:
+
+- **Chrome or Edge on a computer:** the small install icon at the end of the address bar, or the browser's menu, *Install*.
+- **Android:** the browser's menu, *Add to home screen* or *Install app*.
+- **iPhone and iPad:** in Safari, *Share*, *Add to Home Screen*.
+- **Firefox on a computer** has little support for installed web apps.
+
+Browsers offer this only for an `https` address whose certificate they trust.

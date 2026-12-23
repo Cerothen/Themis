@@ -4,8 +4,9 @@
     <meta charset="UTF-8" />
     <!-- The server fills these in with its own name and logo. -->
     <link rel="icon" href="/app-icon" />
-    <link rel="apple-touch-icon" href="/app-icon" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/app-icon?png" />
+    <!-- With credentials, or a sign-in in front of the server would keep browsers from installing the app. -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark light" />
     <title>Family devices</title>

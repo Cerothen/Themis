@@ -23,6 +23,7 @@ const liveWait = 10 * time.Second
 
 // LiveFrame is a picture with its number.
 type LiveFrame struct {
+	Status       int
 	ContentType  string `header:"Content-Type"`
 	CacheControl string `header:"Cache-Control"`
 	Frame        string `header:"X-Frame"`
@@ -119,7 +120,7 @@ func registerMedia(api huma.API, d *Deps) {
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "get-live-frame", Method: http.MethodGet, Path: Prefix + "/devices/{id}/live", Tags: tags,
-		Summary: "The newest live-screen frame, its number in the header X-Frame. Fetching keeps the share going; the device stops 30 s after the last fetch. 404 before the first frame, or when no newer one came in time", Responses: imageResponse("image/jpeg")},
+		Summary: "The newest live-screen frame, its number in the header X-Frame. Fetching keeps the share going; the device stops 30 s after the last fetch. 404 before the first frame; when waiting, 204 if none came in time", Responses: imageResponse("image/jpeg")},
 		func(ctx context.Context, in *struct {
 			ID    string `path:"id"`
 			After int64  `query:"after" minimum:"0" doc:"The number of the last frame you have; 0 for none"`
@@ -137,14 +138,16 @@ func registerMedia(api huma.API, d *Deps) {
 			if in.Wait {
 				ctx, cancel := context.WithTimeout(ctx, liveWait)
 				defer cancel()
-				img, seq = d.Live.Next(ctx, use, in.After, d.Now)
+				if img, seq = d.Live.Next(ctx, use, in.After, d.Now); img == nil {
+					return &LiveFrame{Status: http.StatusNoContent, CacheControl: "no-store"}, nil
+				}
 			} else {
 				img, seq = d.Live.View(use, d.Now())
 			}
 			if img == nil {
 				return nil, huma.Error404NotFound("no frame yet")
 			}
-			return &LiveFrame{ContentType: "image/jpeg", CacheControl: "no-store", Frame: strconv.FormatInt(seq, 10), Body: img}, nil
+			return &LiveFrame{Status: http.StatusOK, ContentType: "image/jpeg", CacheControl: "no-store", Frame: strconv.FormatInt(seq, 10), Body: img}, nil
 		})
 	huma.Register(api, huma.Operation{OperationID: "live-input", Method: http.MethodPost, Path: Prefix + "/devices/{id}/live/input", Tags: tags,
 		Summary: "Tap, swipe, type or press a key while the screen is shared with control on (sent live, never queued)", DefaultStatus: http.StatusNoContent},

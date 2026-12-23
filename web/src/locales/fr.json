@@ -1558,5 +1558,9 @@
     "maps": "Cartes",
     "productivity": "Productivité",
     "accessibility": "Accessibilité"
+  },
+  "install": {
+    "title": "Installer l’application",
+    "how": "Votre navigateur ne le propose pas de lui-même. Cherchez Installer ou Ajouter à l’écran d’accueil dans son menu ; sur iPhone ou iPad, touchez Partager dans Safari. L’adresse doit être en https avec un certificat reconnu par le navigateur."
   }
 }

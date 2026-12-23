@@ -1558,5 +1558,9 @@
     "maps": "Mappe",
     "productivity": "Produttività",
     "accessibility": "Accessibilità"
+  },
+  "install": {
+    "title": "Installa l’app",
+    "how": "Il browser non lo propone da solo. Cerca Installa o Aggiungi a schermata Home nel suo menu; su iPhone o iPad tocca Condividi in Safari. L’indirizzo deve essere https con un certificato di cui il browser si fida."
   }
 }

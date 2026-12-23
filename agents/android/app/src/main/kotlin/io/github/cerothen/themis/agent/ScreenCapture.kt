@@ -28,6 +28,8 @@ object ScreenCapture {
     /** MediaProjection failed or was stopped during this live view: go on without it. */
     @Volatile private var projectionOut = false
     @Volatile private var began = false
+    private var seen = false
+    private var startedAt = 0L
     private var secret = false
     private var lookedAt = 0L
     private var shotAt = 0L
@@ -42,13 +44,19 @@ object ScreenCapture {
     /** The next picture of a live view, or null when the screen didn't change or it is too early for another. */
     suspend fun live(ctx: Context, maxSide: Int, quality: Int): ByteArray? {
         val quiet = viaAccessibility()
-        if (began && !ScreenProjection.running) { began = false; projectionOut = quiet }
+        if (began && !projectionOut && !ScreenProjection.running) { began = false; projectionOut = quiet }
         if (!quiet || !projectionOut && projectionAllowed(ctx) && !hidden()) {
             try {
                 if (!ScreenProjection.running) ScreenProjection.start(ctx, if (quiet) 8_000 else 90_000)
-                began = true
+                val now = SystemClock.elapsedRealtime()
+                if (!began) { began = true; seen = false; startedAt = now }
                 using("screen projection")
-                return ScreenProjection.next(maxSide, quality)
+                val shot = ScreenProjection.next(maxSide, quality)
+                if (shot != null) seen = true
+                if (shot != null || seen || !quiet || now - startedAt < FIRST_MS) return shot
+                DebugLog.w(TAG, "screen projection sends nothing")
+                projectionOut = true
+                ScreenProjection.stop(ctx)
             } catch (e: CancellationException) {
                 if (e !is kotlinx.coroutines.TimeoutCancellationException) throw e
                 if (!quiet) throw IllegalStateException("Nobody allowed screen capture on the device")
@@ -88,4 +96,6 @@ object ScreenCapture {
     }
 
     private const val INTERVAL_MS = 340L
+    /** A projection whose first picture takes longer won't send any. */
+    private const val FIRST_MS = 3_000L
 }

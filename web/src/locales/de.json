@@ -1558,5 +1558,9 @@
     "maps": "Karten",
     "productivity": "Produktivität",
     "accessibility": "Bedienungshilfen"
+  },
+  "install": {
+    "title": "App installieren",
+    "how": "Ihr Browser bietet es nicht von selbst an. Suchen Sie in seinem Menü nach Installieren oder Zum Startbildschirm hinzufügen; auf iPhone oder iPad tippen Sie in Safari auf Teilen. Die Adresse muss https sein, mit einem Zertifikat, dem der Browser vertraut."
   }
 }

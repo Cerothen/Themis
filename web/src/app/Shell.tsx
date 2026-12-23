@@ -1,10 +1,12 @@
 import { ActionIcon, AppShell, Avatar, Breadcrumbs, Burger, Group, Menu, NavLink, ScrollArea, Text, Anchor } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconLogout, IconSearch, IconUserCog } from '@tabler/icons-react';
+import { notifications } from '@mantine/notifications';
+import { IconDownload, IconLogout, IconSearch, IconUserCog } from '@tabler/icons-react';
 import { Outlet, useLocation, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan, useLogout, useMe } from '../api/hooks';
+import { runsAsApp, useInstall } from '../lib/install';
 import { KtEditorStack, useEditor } from '../kit/KtEditorStack';
 import { appTree, pageById } from '../tree/appTree';
 import { logoUrl, useBranding, usePageName, useTitle } from './branding';
@@ -20,6 +22,7 @@ export function Shell() {
   const can = useCan();
   const me = useMe().data;
   const logout = useLogout();
+  const install = useInstall();
   const nav = useNavigate();
   const params = useParams({ strict: false }) as { page?: string; tab?: string };
   const inHelp = /^\/help(\/|$)/.test(useLocation().pathname);
@@ -64,6 +67,7 @@ export function Shell() {
               <Menu.Dropdown>
                 <Menu.Label>{me?.name}</Menu.Label>
                 <Menu.Item leftSection={<IconUserCog size={14} />} onClick={() => setPersonal(true)}>{t('personal.title')}</Menu.Item>
+                {!runsAsApp() && <Menu.Item leftSection={<IconDownload size={14} />} onClick={install ?? (() => notifications.show({ title: t('install.title'), message: t('install.how'), autoClose: 20_000 }))}>{t('install.title')}</Menu.Item>}
                 <Menu.Item leftSection={<IconLogout size={14} />} onClick={() => logout.mutate()}>{t('common.signOut')}</Menu.Item>
               </Menu.Dropdown>
             </Menu>

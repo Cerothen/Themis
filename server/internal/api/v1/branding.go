@@ -139,14 +139,19 @@ func (d *Deps) WebManifest(w http.ResponseWriter, r *http.Request) {
 	if short == "" {
 		short = b.Name
 	}
-	icon := map[string]string{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+	icons := []map[string]string{
+		{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+		{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+		{"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+		{"src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+	}
 	if b.Logo != "" {
-		icon = map[string]string{"src": Prefix + "/branding/logo?v=" + b.Logo[:12], "sizes": "512x512", "type": "image/png", "purpose": "any"}
+		icons = []map[string]string{{"src": Prefix + "/branding/logo?v=" + b.Logo[:12], "sizes": "512x512", "type": "image/png", "purpose": "any"}}
 	}
 	w.Header().Set("Content-Type", "application/manifest+json")
 	w.Header().Set("Cache-Control", "no-cache")
 	_ = json.NewEncoder(w).Encode(map[string]any{"id": "/", "name": b.Name, "short_name": short, "theme_color": "#1a1b1e", "background_color": "#1a1b1e",
-		"display": "standalone", "start_url": "/", "scope": "/", "icons": []any{icon}})
+		"display": "standalone", "start_url": "/", "scope": "/", "icons": icons})
 }
 
 // AppIcon is the logo, or the product's own icon: for tabs and notifications,
@@ -154,7 +159,11 @@ func (d *Deps) WebManifest(w http.ResponseWriter, r *http.Request) {
 func (d *Deps) AppIcon(w http.ResponseWriter, r *http.Request) {
 	l, err := d.Logo(r.Context())
 	if err != nil {
-		http.Redirect(w, r, "/icon.svg", http.StatusFound)
+		own := "/icon.svg"
+		if r.URL.Query().Has("png") { // iPhone and iPad take no SVG
+			own = "/icon-512.png"
+		}
+		http.Redirect(w, r, own, http.StatusFound)
 		return
 	}
 	w.Header().Set("Content-Type", l.ContentType)

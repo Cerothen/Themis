@@ -3,6 +3,7 @@ import '@mantine/notifications/styles.css';
 import 'mantine-datatable/styles.css';
 import './kit/table.css';
 import './i18n';
+import './lib/install';
 import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

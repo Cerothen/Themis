@@ -25,7 +25,7 @@ test('live control: one steady session, keyboard, special keys and text', async 
   await page.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
   await page.route('**/api/v1/devices/*/live?*', async (route) => {
     const after = new URL(route.request().url()).searchParams.get('after');
-    if (gone) return route.fulfill({ status: 404, json: {} });
+    if (gone) return route.fulfill({ status: 204 });
     if (!broken) expect(after).toBe(String(good));
     await new Promise((r) => { setTimeout(r, 100); });
     frames++;

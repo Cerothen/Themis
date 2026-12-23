@@ -1520,7 +1520,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The newest live-screen frame, its number in the header X-Frame. Fetching keeps the share going; the device stops 30 s after the last fetch. 404 before the first frame, or when no newer one came in time */
+        /** The newest live-screen frame, its number in the header X-Frame. Fetching keeps the share going; the device stops 30 s after the last fetch. 404 before the first frame; when waiting, 204 if none came in time */
         get: operations["get-live-frame"];
         put?: never;
         post?: never;

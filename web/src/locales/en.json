@@ -1558,5 +1558,9 @@
     "maps": "Maps",
     "productivity": "Productivity",
     "accessibility": "Accessibility"
+  },
+  "install": {
+    "title": "Install app",
+    "how": "Your browser doesn’t offer it by itself. Look for Install or Add to home screen in its menu; on an iPhone or iPad, tap Share in Safari. The address must be https with a certificate the browser trusts."
   }
 }

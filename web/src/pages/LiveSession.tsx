@@ -105,7 +105,7 @@ function useLive(id: string, control: boolean, onClose: () => void) {
         if (stopped) return;
         try {
           const r = await fetch(`/api/v1/devices/${id}/live?wait=true&after=${frame}`, { cache: 'no-store', signal: abort.signal });
-          if (!r.ok) throw new Error(String(r.status));
+          if (r.status !== 200) throw new Error(String(r.status));
           const n = r.headers.get('X-Frame') ?? '0';
           await show(await r.blob());
           frame = n;
