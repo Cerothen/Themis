@@ -1208,7 +1208,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a version (409 while played rounds refer to it) */
+        /** Delete a version other than the one the installed server brings. Its rounds stay in the reports and are replayed with the active version */
         delete: operations["delete-custom-game-version"];
         options?: never;
         head?: never;
@@ -4669,15 +4669,17 @@ export interface components {
             files: number;
             gameId: string;
             manifest: components["schemas"]["GamesManifest"];
-            /** @description Came with the server; can't be deleted */
+            /** @description Came with a server release, not uploaded */
             own: boolean;
             /** @description SHA-256 of the .tar bytes as stored */
             packageHash: string;
             /**
              * Format: int64
-             * @description Sessions that refer to it; a version with any can't be deleted
+             * @description Played rounds that refer to it. Deleting it means they are replayed with the active version
              */
             sessions: number;
+            /** @description The one the installed server brings; can't be deleted */
+            shipped: boolean;
             /** Format: int64 */
             size: number;
             /** Format: int64 */
@@ -9331,7 +9333,10 @@ export interface operations {
     };
     "delete-custom-game-version": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Delete it even though rounds were played with it; without this the answer is then 409 */
+                played?: boolean;
+            };
             header?: never;
             path: {
                 id: string;

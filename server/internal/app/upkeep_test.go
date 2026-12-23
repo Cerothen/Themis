@@ -9,6 +9,7 @@ import (
 	"net/http/cookiejar"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -245,7 +246,8 @@ func TestCustomGameRounds(t *testing.T) {
 	c.raw("POST", "/api/v1/custom-games", "application/octet-stream", tarDir(t, "../../../docs/examples/custom-game/hop"), 201)
 	var list []obj
 	c.do("GET", "/api/v1/custom-games", nil, 200, &list)
-	game, v := list[0]["id"].(string), list[0]["versions"].([]any)[0].(obj)
+	mine := list[slices.IndexFunc(list, func(g obj) bool { return g["builtin"] == false })]
+	game, v := mine["id"].(string), mine["versions"].([]any)[0].(obj)
 	round := func(id, child, hash string) obj {
 		return obj{"id": id, "childId": child, "gameId": game, "version": v["version"], "packageHash": hash, "grade": "G1", "seed": "18446744073709551615",
 			"settings": obj{"speed": 1}, "replayStateJson": "{}", "passed": true, "awardedSeconds": 60, "playedAt": "2026-12-21T10:00:00Z", "telemetry": obj{"jumps": 3}}
@@ -273,6 +275,30 @@ func TestCustomGameRounds(t *testing.T) {
 	d.do("PUT", "/api/device/v1/custom-games/"+game+"/state?childId="+other, obj{"state": `{}`, "updatedAt": "2026-12-21T10:00:00Z"}, 404, nil)
 	c.do("DELETE", "/api/v1/children/"+sam+"/custom-games/"+game+"/state", nil, 204, nil)
 	d.do("GET", "/api/device/v1/custom-games/"+game+"/state?childId="+sam, nil, 404, nil)
+
+	// The version that was played goes only when asked for with its rounds, and not as the last one.
+	at := "/api/v1/custom-games/" + game + "/versions/" + v["version"].(string)
+	c.do("DELETE", at+"?played=true", nil, 409, nil)
+	next := t.TempDir()
+	if err := os.CopyFS(next, os.DirFS("../../../docs/examples/custom-game/hop")); err != nil {
+		t.Fatal(err)
+	}
+	m, err := os.ReadFile(filepath.Join(next, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = bytes.Replace(m, []byte(`"version": "`+v["version"].(string)+`"`), []byte(`"version": "next"`), 1)
+	if err := os.WriteFile(filepath.Join(next, "manifest.json"), m, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.raw("POST", "/api/v1/custom-games", "application/octet-stream", tarDir(t, next), 201)
+	c.do("DELETE", at, nil, 409, nil)
+	c.do("DELETE", at+"?played=true", nil, 204, nil)
+	c.do("POST", at+"/replay-url", nil, 404, nil)
+	d.do("POST", "/api/device/v1/custom-games/sessions", obj{"sessions": []obj{round("late", sam, hash)}}, 200, &res)
+	if c.do("GET", "/api/v1/custom-games/sessions", nil, 200, &got); len(got) != 2 {
+		t.Errorf("rounds after deleting their version: %v", got)
+	}
 }
 
 // Files both ways: what the device reports ends up on the transfer.

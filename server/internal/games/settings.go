@@ -128,8 +128,10 @@ func (s *Store) Record(ctx context.Context, deviceID string, items []Session) (s
 		if _, err := strconv.ParseUint(x.Seed, 10, 64); err != nil {
 			continue
 		}
-		v, err := s.Version(ctx, x.GameID, x.Version)
-		if errors.Is(err, ErrNotFound) || (err == nil && v.PackageHash != x.PackageHash) {
+		// A deleted version counts: a device that was offline may have played it.
+		var hash string
+		err := s.DB.QueryRowContext(ctx, `SELECT package_hash FROM custom_game_version WHERE game_id = ? AND version = ?`, x.GameID, x.Version).Scan(&hash)
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && hash != x.PackageHash) {
 			continue
 		}
 		if err != nil {

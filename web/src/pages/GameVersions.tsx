@@ -13,6 +13,9 @@ import { TryModal, useGamePackages } from './GamePlay';
 
 type Version = Schemas['GamesVersion'];
 
+/** The only version left of a game with played rounds stays: nothing else could replay them. */
+export const isLast = (game: Schemas['GamesGame'] | undefined, v: Version) => v.sessions > 0 && game?.versions?.length === 1;
+
 /** Choosing and deleting stored versions of a game. */
 export function useVersions() {
   const { t } = useTranslation();
@@ -26,8 +29,9 @@ export function useVersions() {
     onError: failed,
   });
   const remove = async (v: Version) => {
-    if (!(await confirm({ title: t('cg.delete'), body: `${v.manifest.name} ${v.version}`, confirmLabel: t('common.delete'), danger: true }))) return;
-    await unwrap(api.DELETE('/api/v1/custom-games/{id}/versions/{version}', { params: { path: { id: v.gameId, version: v.version } } })).then(reload, failed);
+    const body = <>{v.manifest.name} {v.version}. {v.sessions > 0 ? t('cg.deletePlayed', { count: v.sessions }) : t('cg.deleteUnplayed')}</>;
+    if (!(await confirm({ title: t('cg.delete'), body, confirmLabel: t('common.delete'), danger: true }))) return;
+    await unwrap(api.DELETE('/api/v1/custom-games/{id}/versions/{version}', { params: { path: { id: v.gameId, version: v.version }, query: { played: v.sessions > 0 } } })).then(reload, failed);
   };
   return { use, remove };
 }
@@ -50,7 +54,7 @@ export function GameVersions({ gameKey, ro }: { gameKey: string; ro: boolean }) 
             <Group gap="xs">
               <Text fw={600}>{v.version}</Text>
               {v.active && <Badge color="green">{t('cg.active')}</Badge>}
-              {v.own && <Badge variant="light">{t('cg.own')}</Badge>}
+              {v.own && <Badge variant="light">{t(v.shipped ? 'cg.own' : 'cg.ownEarlier')}</Badge>}
             </Group>
             <Text size="xs" c="dimmed">{fmt.dateTime(v.uploadedAt)} · {t('cg.played', { count: v.sessions })}</Text>
           </div>
@@ -58,7 +62,7 @@ export function GameVersions({ gameKey, ro }: { gameKey: string; ro: boolean }) 
             {edit && !v.active && <Button size="xs" loading={use.isPending} onClick={() => use.mutate(v)}>{t('cg.use')}</Button>}
             <Button size="xs" variant="light" onClick={() => setTrying(v)}>{t('cg.try')}</Button>
             <Button size="xs" variant="default" onClick={() => downloadGame(v)}>{t('cg.download')}</Button>
-            {edit && !v.own && <Button size="xs" variant="subtle" color="red" disabled={v.sessions > 0} title={v.sessions > 0 ? t('cg.keptForReplay') : undefined} onClick={() => void remove(v)}>{t('common.delete')}</Button>}
+            {edit && !v.shipped && <Button size="xs" variant="subtle" color="red" disabled={isLast(game, v)} title={isLast(game, v) ? t('cg.keptForReplay') : undefined} onClick={() => void remove(v)}>{t('common.delete')}</Button>}
           </Group>
         </Group>
       ))}

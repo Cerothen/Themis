@@ -21,7 +21,7 @@ func GameErr(err error) error {
 		return huma.Error422UnprocessableEntity(inv.Msg)
 	case errors.Is(err, games.ErrNotFound):
 		return huma.Error404NotFound(err.Error())
-	case errors.Is(err, games.ErrReferenced), errors.Is(err, games.ErrConflict), errors.Is(err, games.ErrBuiltin):
+	case errors.Is(err, games.ErrReferenced), errors.Is(err, games.ErrLast), errors.Is(err, games.ErrConflict), errors.Is(err, games.ErrBuiltin):
 		return huma.Error409Conflict(err.Error())
 	}
 	return err
@@ -129,12 +129,15 @@ func registerCustomGames(api huma.API, d *Deps) {
 			}{"application/zip", `attachment; filename="` + name + `"`, b}, nil
 		})
 	huma.Register(api, huma.Operation{OperationID: "delete-custom-game-version", Method: http.MethodDelete, Path: Prefix + "/custom-games/{id}/versions/{version}", Tags: tags,
-		Summary: "Delete a version (409 while played rounds refer to it)", DefaultStatus: http.StatusNoContent},
-		func(ctx context.Context, in *GameVersionPath) (*struct{}, error) {
+		Summary: "Delete a version other than the one the installed server brings. Its rounds stay in the reports and are replayed with the active version", DefaultStatus: http.StatusNoContent},
+		func(ctx context.Context, in *struct {
+			GameVersionPath
+			Played bool `query:"played" doc:"Delete it even though rounds were played with it; without this the answer is then 409"`
+		}) (*struct{}, error) {
 			if err := auth.Require(auth.FromContext(ctx), "learning.edit"); err != nil {
 				return nil, crud.Err(err)
 			}
-			if err := d.Games.Delete(ctx, in.ID, in.Version); err != nil {
+			if err := d.Games.Delete(ctx, in.ID, in.Version, in.Played); err != nil {
 				return nil, GameErr(err)
 			}
 			d.Audit(ctx, "custom_game.deleted", "custom-game/"+in.ID, map[string]string{"version": in.Version})
