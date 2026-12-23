@@ -1366,6 +1366,14 @@ components:
           format: uri
           readOnly: true
           type: string
+        revoked:
+          description: Rounds, in this upload or an earlier one, that the child only clicked through
+          items:
+            type: string
+          maxItems: 1000
+          type:
+            - array
+            - "null"
         sessions:
           items:
             $ref: "#/components/schemas/GamesSession"
@@ -2343,11 +2351,16 @@ components:
           format: int64
           minimum: 0
           type: integer
+        questions:
+          description: "earning_revoked: how many answers were revoked"
+          format: int64
+          minimum: 0
+          type: integer
         reason:
           maxLength: 500
           type: string
         seconds:
-          description: "usage: total for the day; overuse: seconds over"
+          description: "usage: total for the day; overuse: seconds over; earning_revoked: seconds taken back"
           format: int64
           minimum: 0
           type: integer
@@ -2371,6 +2384,7 @@ components:
             - chore_done
             - app_request
             - overuse
+            - earning_revoked
             - location
             - place
             - server_untrusted
@@ -2875,6 +2889,10 @@ components:
         replayStateJson:
           maxLength: 65536
           type: string
+        revoked:
+          description: "The child only clicked through: the time was taken back and no summary counts the round"
+          readOnly: true
+          type: boolean
         score:
           format: double
           type: number
@@ -3465,6 +3483,8 @@ components:
             - granted
             - expired
             - taken
+            - revoked
+            - revoked_window
           type: string
         ref:
           description: The window the time belongs to

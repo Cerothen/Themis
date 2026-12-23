@@ -27,6 +27,11 @@ texts:
     fr: { title: "{child} a dépassé le temps autorisé", body: "{time} de trop, hors ligne." }
     de: { title: "{child} hat mehr Zeit genutzt als erlaubt", body: "{time} zu viel, während das Gerät offline war." }
     it: { title: "{child} ha usato più tempo del consentito", body: "{time} in più, mentre era offline." }
+  earning.revoked:
+    en: { title: "{child} clicked through learning games", body: "{questions} answered very fast and mostly wrong. Time taken back: {time}. Earning is off until this schedule window ends." }
+    fr: { title: "{child} a cliqué au hasard dans les jeux éducatifs", body: "{questions}, réponses très rapides et surtout fausses. Temps repris : {time}. Impossible de gagner du temps jusqu'à la fin de cette plage." }
+    de: { title: "{child} hat sich durch Lernspiele geklickt", body: "{questions} sehr schnell und meist falsch beantwortet. Zurückgenommene Zeit: {time}. Bis zum Ende dieses Zeitfensters kann keine Zeit verdient werden." }
+    it: { title: "{child} ha cliccato a caso nei giochi educativi", body: "{questions}, risposte molto veloci e quasi tutte sbagliate. Tempo ripreso: {time}. Non si può guadagnare tempo fino alla fine di questa finestra." }
   call.emergency:
     en: { title: "{child} made an emergency call", body: "Number {number}." }
     fr: { title: "{child} a passé un appel d'urgence", body: "Numéro {number}." }
@@ -138,6 +143,11 @@ words:
   waking: { en: Wake-up sent, fr: Réveil envoyé, de: Wecksignal gesendet, it: Segnale inviato }
 
 counts:
+  questions:
+    en: { one: "{n} question", other: "{n} questions" }
+    fr: { one: "{n} question", other: "{n} questions" }
+    de: { one: "{n} Frage", other: "{n} Fragen" }
+    it: { one: "{n} domanda", other: "{n} domande" }
   minutes:
     en: { one: "{n} minute", other: "{n} minutes" }
     fr: { one: "{n} minute", other: "{n} minutes" }

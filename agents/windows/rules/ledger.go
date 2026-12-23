@@ -1,6 +1,9 @@
 package rules
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Ledger kinds. Amounts are seconds and never negative.
 const (
@@ -11,6 +14,11 @@ const (
 	Granted   = "granted"
 	Expired   = "expired"
 	Taken     = "taken"
+
+	// Time a child got by only clicking through games. An entry of either kind also ends earning in
+	// its window, on every device, so one of 0 seconds has a meaning too.
+	Revoked       = "revoked"        // back out of the bank
+	RevokedWindow = "revoked_window" // back out of the window it was put straight into
 )
 
 // Entry is one change to a child's time. Seq numbers this device's own entries, so the server can
@@ -34,7 +42,7 @@ func sum(es []Entry, kind, ref string) (n int64) {
 }
 
 func left(s *Slot, es []Entry) int64 {
-	return int64(s.LimitMinutes)*60 + sum(es, Granted, s.Ref) + sum(es, BankSpent, s.Ref) - sum(es, Taken, s.Ref) - sum(es, Used, s.Ref)
+	return int64(s.LimitMinutes)*60 + sum(es, Granted, s.Ref) + sum(es, BankSpent, s.Ref) - sum(es, Taken, s.Ref) - sum(es, RevokedWindow, s.Ref) - sum(es, Used, s.Ref)
 }
 
 // Remaining is the seconds left in a slot, or nil when it has no limit.
@@ -85,7 +93,7 @@ func Bank(own []Entry, server, uploaded int64) int64 {
 		switch e.Kind {
 		case Earned, Banked:
 			server += e.Seconds
-		case BankSpent, Expired:
+		case BankSpent, Expired, Revoked:
 			server -= e.Seconds
 		}
 	}
@@ -134,9 +142,27 @@ func Settled(s *Slot, es []Entry) bool {
 	return false
 }
 
+// EarningRevoked reports whether earning ended early in a slot because the child clicked through.
+func EarningRevoked(s *Slot, es []Entry) bool {
+	return slices.ContainsFunc(es, func(e Entry) bool { return e.Ref == s.Ref && (e.Kind == Revoked || e.Kind == RevokedWindow) })
+}
+
+// Revoke is the ledger change that takes back seconds earned in a slot, never more than is left
+// of them in the bank, or in the window for a profile whose time can't be kept.
+func Revoke(s *Slot, p *EarningProfile, seconds, bank int64, es []Entry) (kind string, n int64) {
+	if p.Bankable {
+		return Revoked, max(min(seconds, bank), 0)
+	}
+	r := Remaining(s, es)
+	if r == nil {
+		return RevokedWindow, 0
+	}
+	return RevokedWindow, max(min(seconds, *r), 0)
+}
+
 // Earnable is what the child can still earn in a slot before the profile's cap.
 func Earnable(s *Slot, p *EarningProfile, es []Entry) int64 {
-	if s == nil || p == nil || !s.EarningAllowed {
+	if s == nil || p == nil || !s.EarningAllowed || EarningRevoked(s, es) {
 		return 0
 	}
 	return max(p.MaxMinutesPerWindow*60-sum(es, Earned, s.Ref), 0)

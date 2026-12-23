@@ -23,7 +23,7 @@ import (
 type LedgerEntry struct {
 	Seq     int64  `json:"seq" minimum:"1" doc:"The device's own number; a repeated upload is ignored"`
 	ChildID string `json:"childId"`
-	Kind    string `json:"kind" enum:"used,earned,banked,bank_spent,granted,expired,taken"`
+	Kind    string `json:"kind" enum:"used,earned,banked,bank_spent,granted,expired,taken,revoked,revoked_window"`
 	Seconds int    `json:"seconds" minimum:"0" maximum:"86400"`
 	Ref     string `json:"ref,omitempty" maxLength:"200" doc:"The window the time belongs to"`
 	At      string `json:"at" format:"date-time"`

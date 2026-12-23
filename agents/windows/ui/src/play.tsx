@@ -118,8 +118,8 @@ export function Play({ play }: { play: Playing }) {
             {!!f.stars && <span> {'⭐'.repeat(f.stars)}</span>}
             {f.score != null && <span> {t('score', f.maxScore != null ? `${f.score}/${f.maxScore}` : f.score)}</span>}
           </span>
-          {!f.passed && <button onClick={() => go('retry')}>{play.free ? t('try_again') : play.retries === 0 ? t('try_again_half') : t('try_again_none')}</button>}
-          <button class="main" autoFocus onClick={() => go('next')}>{f.passed ? t('next_question') : t('other_question')}</button>
+          {!f.passed && f.text !== 'earn_revoked' && <button onClick={() => go('retry')}>{play.free ? t('try_again') : play.retries === 0 ? t('try_again_half') : t('try_again_none')}</button>}
+          <button class="main" autoFocus onClick={() => go(f.text === 'earn_revoked' ? 'quit' : 'next')}>{f.text === 'earn_revoked' ? t('close') : f.passed ? t('next_question') : t('other_question')}</button>
         </div>
       )}
       {play.marker && <small class="marker">{play.marker}</small>}

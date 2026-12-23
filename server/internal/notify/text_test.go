@@ -83,6 +83,7 @@ func TestRender(t *testing.T) {
 		{Message{Event: "time.requested", Args: Args{"child": "Sam", "time": Count{1, "minutes"}, "reason": ""}}, "de", "Sam bittet um mehr Zeit", "1 Minute."},
 		{Message{Event: "call.emergency", Args: Args{"child": NameOr("", "someone"), "number": "911"}}, "fr", "Quelqu'un a passé un appel d'urgence", "Numéro 911."},
 		{Message{Event: "device.tier_drop", Args: Args{"device": "Tab", "from": Word("tier.device_owner"), "to": Word("tier.notify")}}, "it", "Tab: livello di controllo ridotto", "Da «Proprietario del dispositivo» a «Solo notifiche»."},
+		{Message{Event: "earning.revoked", Args: Args{"child": "Sam", "questions": Count{N: 10, Unit: "questions"}, "time": Span(0)}}, "en", "Sam clicked through learning games", "10 questions answered very fast and mostly wrong. Time taken back: 0 minutes. Earning is off until this schedule window ends."},
 		{Message{Event: "summary.weekly", Text: "summary.weekly_earned", Args: Args{"child": "Sam", "used": Span(125 * time.Minute), "earned": Span(time.Hour)}}, "de", "Diese Woche: Sam", "Bildschirmzeit: 2 Stunden 5 Minuten\nDurch Lernen verdient: 1 Stunde"},
 		{Message{Event: "summary.weekly", Args: Args{"child": "Sam", "used": Span(0)}}, "fr", "Cette semaine : Sam", "Temps d'écran : 0 minute"},
 		{Message{Event: "test"}, "xx", "Test notification", "If you can read this, the target works."},

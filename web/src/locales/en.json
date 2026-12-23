@@ -554,6 +554,7 @@
       "device_quiet": "Device went quiet",
       "device_tier_drop": "Control level dropped",
       "time_overuse": "Overuse warning",
+      "earning_revoked": "Clicked through learning games",
       "chore_ticked": "Chore ticked",
       "window_started": "Temporary window started",
       "app_requested": "App install request",
@@ -632,6 +633,7 @@
     "otherKeyDevice": "The app on this device is signed with another key than this server's. It can't be updated until the device is set up again."
   },
   "rep": {
+    "revoked": "Revoked",
     "crashed": "Game crashed",
     "child": "Child",
     "device": "Device",
@@ -650,7 +652,8 @@
       "granted": "Given",
       "expired": "Expired",
       "taken": "Taken away",
-      "chore": "From chores"
+      "chore": "From chores",
+      "revoked": "Taken back (clicked through)"
     },
     "websites": "Websites",
     "domain": "Domain",

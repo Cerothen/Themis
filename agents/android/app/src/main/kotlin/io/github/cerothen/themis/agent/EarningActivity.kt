@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import io.github.cerothen.themis.domain.Answer
 import io.github.cerothen.themis.domain.EarningMix
 import io.github.cerothen.themis.domain.EarningProfile
 import io.github.cerothen.themis.domain.EarningRules
@@ -215,7 +216,11 @@ class EarningActivity : ComponentActivity() {
         earnable = TimeAccount.earnable(slot, profile, app.enforcer.entriesFor(child))
         windowCap = profile.maxMinutesPerWindow * 60L
         skipsLeft = EarningRules.skipsLeft(profile, skips(child), Instant.now())
-        closedReason = if (earnable <= 0) getString(R.string.earn_full) else null
+        closedReason = when {
+            TimeAccount.earningRevoked(slot, app.enforcer.entriesFor(child)) -> getString(R.string.earn_revoked)
+            earnable <= 0 -> getString(R.string.earn_full)
+            else -> null
+        }
     }
 
     private fun skips(child: String) = app.store.skips.mapNotNull { s -> s.split('|').takeIf { it.size == 2 && it[0] == child }?.let { runCatching { Instant.parse(it[1]) }.getOrNull() } }
@@ -316,29 +321,38 @@ class EarningActivity : ComponentActivity() {
         val graded = CustomResult.parse(state)
         val now = Instant.now()
         val credit = if (single == null && CustomReward.eligible(passed, round.loadedAt, now, round.pkg.minSeconds, leftScreen)) pay(true, round.loadedAt, now) else 0L
-        log(round, passed, state, credit, graded)
+        val id = log(round, passed, state, credit, graded)
         val score = if (single == null) null else listOfNotNull(
             graded.score?.let { s -> getString(R.string.score, s.toLong().toString() + (graded.maxScore?.let { " / ${it.toLong()}" } ?: "")) },
             graded.stars?.let { "★".repeat(it.coerceIn(0, 10)) },
         ).joinToString("  ").ifEmpty { null }
         val miss = graded.answer?.let { getString(R.string.wrong_answer, it) } ?: getString(R.string.not_this_time)
         feedback = passed to listOfNotNull(if (passed) praise(credit) else miss, score).joinToString("\n")
+        if (id != null && single == null && !round.pane.loading && round.pane.trouble == null) earning()?.let { (child, slot, profile) ->
+            val ms = java.time.Duration.between(round.loadedAt, now).toMillis().coerceAtLeast(0)
+            if (app.enforcer.clickedThrough(slot, profile, Answer(id, child, slot.ref, passed, ms, credit))) {
+                feedback = false to "" // the reason earning closed says it all
+                AgentService.checkinNow(this)
+            }
+        }
         refresh()
     }
 
-    /** Queues a round for the learning report, with what it takes to replay it. */
-    private fun log(round: CustomRound, passed: Boolean, state: String, credit: Long, graded: CustomResult, skipped: Boolean = false) {
-        val child = app.enforcer.childId() ?: return
-        if (lab) return
+    /** Queues a round for the learning report, with what it takes to replay it, and returns its id. */
+    private fun log(round: CustomRound, passed: Boolean, state: String, credit: Long, graded: CustomResult, skipped: Boolean = false): String? {
+        val child = app.enforcer.childId() ?: return null
+        if (lab) return null
+        val id = java.util.UUID.randomUUID().toString()
         app.store.addCustomSession(
             CustomSession(
-                id = java.util.UUID.randomUUID().toString(), childId = child, gameId = round.pkg.gameId, version = round.pkg.version,
+                id = id, childId = child, gameId = round.pkg.gameId, version = round.pkg.version,
                 packageHash = round.pkg.packageHash, grade = round.grade, seed = round.seed, settings = round.pkg.settings,
                 replayStateJson = state, passed = passed, awardedSeconds = credit, playedAt = Instant.now().toString(),
                 score = graded.score, maxScore = graded.maxScore, stars = graded.stars, durationMs = graded.durationMs, telemetry = graded.telemetry,
                 skipped = skipped, arcade = free,
             ),
         )
+        return id
     }
 
     /** Plays the same puzzle again after a miss: half credit the first time, none after that. */

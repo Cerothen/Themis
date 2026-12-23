@@ -40,7 +40,7 @@ data class TodaySummary(
                 usedSeconds = total,
                 topApps = p.usedToday.entries.filter { it.value >= 60 }.sortedByDescending { it.value }.take(5).map { it.key to it.value },
                 perDevice = listOf(thisDevice to (total - others.values.sum()).coerceAtLeast(0)) + others.map { (id, s) -> (shared.devices[id] ?: "?") to s },
-                earnedSeconds = sum(LedgerKind.EARNED),
+                earnedSeconds = (sum(LedgerKind.EARNED) - sum(LedgerKind.REVOKED) - sum(LedgerKind.REVOKED_WINDOW)).coerceAtLeast(0),
                 bonusSeconds = sum(LedgerKind.GRANTED) - sum(LedgerKind.TAKEN),
                 bankSeconds = bank,
             )

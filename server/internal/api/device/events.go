@@ -18,7 +18,7 @@ import (
 
 // Event is something that happened on a device. Which fields matter depends on Type.
 type Event struct {
-	Type    string `json:"type" enum:"usage,dns,web,call,time_request,chore_done,app_request,overuse,location,place,server_untrusted"`
+	Type    string `json:"type" enum:"usage,dns,web,call,time_request,chore_done,app_request,overuse,earning_revoked,location,place,server_untrusted"`
 	ChildID string `json:"childId,omitempty" doc:"Required except for call, location, place and server_untrusted"`
 	At      string `json:"at,omitempty" format:"date-time" doc:"Default: now"`
 	Day     string `json:"day,omitempty" format:"date" doc:"usage, dns, chore_done: the device's local day"`
@@ -26,7 +26,7 @@ type Event struct {
 
 	Package string `json:"package,omitempty" maxLength:"255"`
 	Label   string `json:"label,omitempty" maxLength:"200"`
-	Seconds int    `json:"seconds,omitempty" minimum:"0" doc:"usage: total for the day; overuse: seconds over"`
+	Seconds int    `json:"seconds,omitempty" minimum:"0" doc:"usage: total for the day; overuse: seconds over; earning_revoked: seconds taken back"`
 
 	Domain  string `json:"domain,omitempty" maxLength:"253"`
 	App     string `json:"app,omitempty" maxLength:"255"`
@@ -40,6 +40,8 @@ type Event struct {
 	Direction string `json:"direction,omitempty" enum:",incoming,outgoing,missed,rejected,blocked"`
 	Duration  int    `json:"durationS,omitempty" minimum:"0"`
 	Emergency bool   `json:"emergency,omitempty"`
+
+	Questions int `json:"questions,omitempty" minimum:"0" doc:"earning_revoked: how many answers were revoked"`
 
 	Minutes int    `json:"minutes,omitempty" minimum:"0" maximum:"240"`
 	Reason  string `json:"reason,omitempty" maxLength:"500"`
@@ -311,6 +313,9 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 			return nil, err
 		}
 		return &notify.Message{Event: "device.server_untrusted", DeviceID: dev, Urgency: "high", Args: notify.Args{"device": deviceName(ctx, tx, dev)}, URL: "/devices?open=device:" + dev}, nil
+	case "earning_revoked":
+		return &notify.Message{Event: "earning.revoked", ChildID: e.ChildID, URL: "/reports/learning?child=" + e.ChildID,
+			Args: notify.Args{"child": child, "questions": notify.Count{N: e.Questions, Unit: "questions"}, "time": notify.Span(time.Duration(e.Seconds) * time.Second)}}, nil
 	case "overuse":
 		return &notify.Message{Event: "time.overuse", ChildID: e.ChildID, Args: notify.Args{"child": child, "time": notify.Count{N: e.Seconds / 60, Unit: "minutes"}}, URL: "/children?open=child:" + e.ChildID}, nil
 	}

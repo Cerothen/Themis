@@ -42,7 +42,7 @@ When windows overlap, the schedule higher in the list wins, then the earlier win
 - **Belongs to the child**, not the device: window time, daily limits and the bank are shared by all their devices.
 - Measured with the monotonic clock, in the device's time zone. `android.auto_time` keeps the child from changing either.
 - Allowed-during-no-access apps, essential apps and the earning screen don't count. Free-time games count as the app `arcade:<key>`.
-- Kept as a ledger: `used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`, `taken`, each with a device sequence number. Balances are sums and never go below 0.
+- Kept as a ledger: `used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`, `taken`, `revoked`, `revoked_window` ([earning.md](earning.md#clicking-through)), each with a device sequence number. Balances are sums and never go below 0.
 - Devices upload at once when something changes, every minute while a limited child uses them, and fetch the shared totals (`GET /shared`) when the screen comes on, at check-in and when told.
 - Two devices that were offline can go past a limit together. The device reports it and parents get an overuse notice.
 

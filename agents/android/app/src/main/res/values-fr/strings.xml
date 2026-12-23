@@ -74,6 +74,7 @@
     <string name="games_off">Ce jeu est désactivé.</string>
     <string name="earn_closed">Tu ne peux pas gagner de temps en ce moment.</string>
     <string name="earn_full">Tu as gagné tout le temps possible pour l’instant.</string>
+    <string name="earn_revoked">Tu as répondu trop vite pour vraiment essayer, et la plupart des réponses étaient fausses. Le temps gagné ainsi est perdu, et tu ne peux plus en gagner jusqu’à ta prochaine plage horaire.</string>
     <string name="earn_no_games">Aucun jeu n’est prêt pour ton niveau. Demande à un parent.</string>
     <string name="games_loading">Les jeux se préparent. Un petit instant.</string>
     <string name="earned_of">%1$s sur %2$s gagnées</string>

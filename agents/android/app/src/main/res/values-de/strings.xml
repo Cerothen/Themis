@@ -74,6 +74,7 @@
     <string name="games_off">Dieses Spiel ist ausgeschaltet.</string>
     <string name="earn_closed">Du kannst gerade keine Zeit verdienen.</string>
     <string name="earn_full">Du hast für jetzt alle mögliche Zeit verdient.</string>
+    <string name="earn_revoked">Du hast zu schnell geantwortet, um es wirklich zu versuchen, und das meiste war falsch. Die Zeit dafür ist weg, und bis zu deinem nächsten Zeitfenster kannst du keine mehr verdienen.</string>
     <string name="earn_no_games">Für deine Klasse ist kein Spiel bereit. Frag einen Elternteil.</string>
     <string name="games_loading">Die Spiele werden vorbereitet. Das dauert einen Moment.</string>
     <string name="earned_of">%1$s von %2$s verdient</string>

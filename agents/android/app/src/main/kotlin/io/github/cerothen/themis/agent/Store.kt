@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import io.github.cerothen.themis.domain.AppUsageDay
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.DnsDay
+import io.github.cerothen.themis.domain.Answer
 import io.github.cerothen.themis.domain.LedgerEntry
 import io.github.cerothen.themis.domain.LocalTempWindow
 import io.github.cerothen.themis.domain.RulesBundle
@@ -152,6 +153,9 @@ class Store(private val context: Context) {
     /** When the child skipped earning questions ("child|time"), for the skip budget. */
     var skips: List<String> by list("skips.json", String.serializer())
 
+    /** Each child's answers in their latest earning window. */
+    var answers: List<Answer> by list("answers.json", Answer.serializer())
+
     // --- Waiting to upload ----------------------------------------------------------------
 
     /** Foreground time per app, child and day for the last few days (absolute totals). */
@@ -161,6 +165,8 @@ class Store(private val context: Context) {
     /** Everything else that happened, oldest first. */
     var events: List<DeviceEvent> by list("events.json", DeviceEvent.serializer())
     var customSessions: List<CustomSession> by list("custom_sessions.json", CustomSession.serializer())
+    /** Ids of rounds that were clicked through, until the server knows. */
+    var revokedSessions: List<String> by list("revoked_sessions.json", String.serializer())
     /** The newest call-log id uploaded; -1 before the first look. */
     var uploadedCallId: Long by long(-1)
     /** When this device last placed an emergency call (call rules stay off 2 hours). */
@@ -182,6 +188,12 @@ class Store(private val context: Context) {
 
     @Synchronized
     fun dropCustomSessions(ids: Set<String>) { customSessions = customSessions.filterNot { it.id in ids } }
+
+    @Synchronized
+    fun revokeSessions(ids: List<String>) { revokedSessions = revokedSessions + ids }
+
+    @Synchronized
+    fun dropRevoked(sent: Set<String>) { revokedSessions = revokedSessions.filterNot { it in sent } }
 
     @Synchronized
     fun addLocalTemp(w: LocalTempWindow) {

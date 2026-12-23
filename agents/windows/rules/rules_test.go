@@ -195,3 +195,49 @@ func TestMore(t *testing.T) {
 		t.Error(w)
 	}
 }
+
+// The same answers every agent is held to.
+func TestClickedThrough(t *testing.T) {
+	b, err := os.ReadFile("../../../shared/fixtures/clicked-through.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Cases []struct {
+			Name    string
+			Answers []Answer
+			Revoked int
+		}
+	}
+	if err := json.Unmarshal(b, &f); err != nil || len(f.Cases) == 0 {
+		t.Fatal(err)
+	}
+	for _, c := range f.Cases {
+		if got := len(ClickedThrough(c.Answers)); got != c.Revoked {
+			t.Errorf("%s: %d revoked, want %d", c.Name, got, c.Revoked)
+		}
+	}
+}
+
+func TestRevoke(t *testing.T) {
+	s := &Slot{Ref: "w", Segment: Segment{Mode: TimeLimited, LimitMinutes: 10, EarningAllowed: true}}
+	bankable, lost := &EarningProfile{MaxMinutesPerWindow: 30, Bankable: true}, &EarningProfile{MaxMinutesPerWindow: 30}
+	es := []Entry{{Seq: 1, Kind: Earned, Seconds: 90, Ref: "w"}}
+	if k, n := Revoke(s, bankable, 90, 40, es); k != Revoked || n != 40 {
+		t.Errorf("more than the bank has: %s %d", k, n)
+	}
+	if n := Bank([]Entry{{Seq: 1, Kind: Revoked, Seconds: 90}}, 200, 0); n != 110 {
+		t.Errorf("bank %d", n)
+	}
+	if n := Earnable(s, bankable, append(es, Entry{Kind: Revoked, Ref: "w"})); n != 0 {
+		t.Errorf("earning goes on: %d", n)
+	}
+	if n := Earnable(s, bankable, append(es, Entry{Kind: Revoked, Ref: "other"})); n != 1710 {
+		t.Errorf("another window's: %d", n)
+	}
+	es = append(es, Entry{Seq: 2, Kind: BankSpent, Seconds: 90, Ref: "w"})
+	k, n := Revoke(s, lost, 90, 0, es)
+	if r := Remaining(s, append(es, Entry{Kind: k, Seconds: n, Ref: "w"})); k != RevokedWindow || *r != 600 {
+		t.Errorf("window: %s %d, %d left", k, n, *r)
+	}
+}

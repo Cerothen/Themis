@@ -560,12 +560,15 @@ func (p *pages) view(session uint32, key string) *view {
 		switch e.Kind {
 		case rules.Earned:
 			t.Earned += e.Seconds
+		case rules.Revoked, rules.RevokedWindow:
+			t.Earned -= e.Seconds
 		case rules.Granted:
 			t.Bonus += e.Seconds
 		case rules.Taken:
 			t.Bonus -= e.Seconds
 		}
 	}
+	t.Earned = max(t.Earned, 0)
 	v.Earn = d.Earning() != nil
 	v.Bank = &banking{Seconds: a.bank(c.ID)}
 	if d.Slot != nil {
@@ -660,6 +663,9 @@ func (a *Agent) showPlay(d *rules.Policy) *playing {
 	if e := d.Earning(); e != nil && !v.Free {
 		v.Cap, v.Earnable = e.MaxMinutesPerWindow*60, rules.Earnable(d.Slot, e, a.entries(d.Child.ID))
 		v.SkipsLeft = a.skipsLeft(d.Child.ID, e)
+		if rules.EarningRevoked(d.Slot, a.entries(d.Child.ID)) {
+			v.Cap = 0
+		}
 	}
 	r := a.play
 	if r == nil {

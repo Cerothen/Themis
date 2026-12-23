@@ -284,6 +284,50 @@ func Pick(games []WeightedGame, last string) *WeightedGame {
 	return nil
 }
 
+// Answer is one answered puzzle of an earning window.
+type Answer struct {
+	ID      string `json:"id"`
+	ChildID string `json:"childId"`
+	Ref     string `json:"ref"` // the window
+	Passed  bool   `json:"passed"`
+	Ms      int64  `json:"ms"`     // from when the game was ready
+	Earned  int64  `json:"earned"` // seconds
+}
+
+// What counts as only clicking through, the same in every agent: this many answers in a row that
+// took less than guessMs each on average, and at least this percentage of them wrong.
+const (
+	guessAnswers  = 10
+	guessMs       = 5000
+	guessWrongPct = 65
+)
+
+// ClickedThrough returns the last answers, oldest first, that a child only clicked through, or
+// nil. Quick answers just before the ones that gave it away belong to them; slow ones don't.
+func ClickedThrough(as []Answer) []Answer {
+	guessed := func(as []Answer) bool {
+		ms, wrong := int64(0), 0
+		for _, a := range as {
+			ms += a.Ms
+			if !a.Passed {
+				wrong++
+			}
+		}
+		return ms < guessMs*int64(len(as)) && wrong*100 >= guessWrongPct*len(as)
+	}
+	from := len(as) - guessAnswers
+	if from < 0 || !guessed(as[from:]) {
+		return nil
+	}
+	for from > 0 && as[from-1].Ms < guessMs && guessed(as[from-1:]) {
+		from--
+	}
+	for as[from].Ms >= guessMs {
+		from++
+	}
+	return as[from:]
+}
+
 // --- Time without the server -------------------------------------------------------------------
 
 // SilentClock counts how long the server has been out of reach so that changing the clock gains

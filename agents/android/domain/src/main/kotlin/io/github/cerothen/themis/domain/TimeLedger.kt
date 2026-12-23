@@ -21,6 +21,13 @@ enum class LedgerKind {
     @SerialName("expired") EXPIRED,
     /** Time a parent took away in one window. */
     @SerialName("taken") TAKEN,
+    /**
+     * Earned by only clicking through games, and taken back out of the bank. This and
+     * [REVOKED_WINDOW] also end earning in their window, on every device, even with 0 seconds.
+     */
+    @SerialName("revoked") REVOKED,
+    /** The same for time that was put straight into the window. */
+    @SerialName("revoked_window") REVOKED_WINDOW,
 }
 
 /**
@@ -55,7 +62,7 @@ object TimeAccount {
     private fun raw(slot: Slot, entries: Iterable<LedgerEntry>): Long? =
         if (slot.mode != Mode.TIME_LIMITED) null
         else slot.segment.limitMinutes * 60L + entries.sum(LedgerKind.GRANTED, slot.ref) + entries.sum(LedgerKind.BANK_SPENT, slot.ref) -
-            entries.sum(LedgerKind.TAKEN, slot.ref) - entries.sum(LedgerKind.USED, slot.ref)
+            entries.sum(LedgerKind.TAKEN, slot.ref) - entries.sum(LedgerKind.REVOKED_WINDOW, slot.ref) - entries.sum(LedgerKind.USED, slot.ref)
 
     /** The day an entry counts towards: its window's, or for a temporary window the day it happened. */
     private fun dayOf(e: LedgerEntry, zone: ZoneId): LocalDate? =
@@ -77,7 +84,8 @@ object TimeAccount {
      */
     fun bank(own: Iterable<LedgerEntry>, serverSeconds: Long, uploadedSeq: Long): Long {
         val newer = own.filter { it.seq > uploadedSeq }
-        return (serverSeconds + newer.sum(LedgerKind.EARNED) + newer.sum(LedgerKind.BANKED) - newer.sum(LedgerKind.BANK_SPENT) - newer.sum(LedgerKind.EXPIRED))
+        return (serverSeconds + newer.sum(LedgerKind.EARNED) + newer.sum(LedgerKind.BANKED) - newer.sum(LedgerKind.BANK_SPENT) - newer.sum(LedgerKind.EXPIRED) -
+            newer.sum(LedgerKind.REVOKED))
             .coerceAtLeast(0)
     }
 
@@ -111,9 +119,21 @@ object TimeAccount {
     /** Whether [slot]'s unused time was already returned (a `banked` entry carries its ref). */
     fun settled(slot: Slot, entries: Iterable<LedgerEntry>): Boolean = entries.any { it.kind == LedgerKind.BANKED && it.ref == slot.ref }
 
+    /** Whether earning ended early in [slot] because the child clicked through. */
+    fun earningRevoked(slot: Slot, entries: Iterable<LedgerEntry>): Boolean =
+        entries.any { it.ref == slot.ref && (it.kind == LedgerKind.REVOKED || it.kind == LedgerKind.REVOKED_WINDOW) }
+
+    /**
+     * The ledger change that takes back [seconds] earned in [slot]: never more than is left of
+     * them in the bank, or in the window for a profile whose time cannot be kept.
+     */
+    fun revoked(slot: Slot, profile: EarningProfile, seconds: Long, bank: Long, entries: Iterable<LedgerEntry>): Pair<LedgerKind, Long> =
+        if (profile.bankable) LedgerKind.REVOKED to minOf(seconds, bank).coerceAtLeast(0)
+        else LedgerKind.REVOKED_WINDOW to minOf(seconds, remaining(slot, entries) ?: 0).coerceAtLeast(0)
+
     /** Seconds the child can still earn in [slot] before the profile's cap. */
     fun earnable(slot: Slot?, profile: EarningProfile?, entries: Iterable<LedgerEntry>): Long {
-        if (slot == null || profile == null || !slot.segment.earningAllowed) return 0
+        if (slot == null || profile == null || !slot.segment.earningAllowed || earningRevoked(slot, entries)) return 0
         return (profile.maxMinutesPerWindow * 60L - entries.sum(LedgerKind.EARNED, slot.ref)).coerceAtLeast(0)
     }
 

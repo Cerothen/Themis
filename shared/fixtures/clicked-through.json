@@ -1,0 +1,583 @@
+{
+ "description": "Answers in one earning window, oldest first, and how many of the last ones a child only clicked through (docs/spec/earning.md). Every agent is held to these.",
+ "cases": [
+  {
+   "name": "nine quick wrong answers are too few",
+   "answers": [
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    }
+   ],
+   "revoked": 0
+  },
+  {
+   "name": "ten quick wrong answers",
+   "answers": [
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    }
+   ],
+   "revoked": 10
+  },
+  {
+   "name": "seven of ten wrong",
+   "answers": [
+    {
+     "passed": true,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": true,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": true,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    }
+   ],
+   "revoked": 10
+  },
+  {
+   "name": "six of ten wrong is a hard game",
+   "answers": [
+    {
+     "passed": true,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": true,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": true,
+     "ms": 1500
+    },
+    {
+     "passed": true,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    }
+   ],
+   "revoked": 0
+  },
+  {
+   "name": "wrong but slow answers are real tries",
+   "answers": [
+    {
+     "passed": false,
+     "ms": 6000
+    },
+    {
+     "passed": false,
+     "ms": 6000
+    },
+    {
+     "passed": false,
+     "ms": 6000
+    },
+    {
+     "passed": false,
+     "ms": 6000
+    },
+    {
+     "passed": false,
+     "ms": 6000
+    },
+    {
+     "passed": false,
+     "ms": 6000
+    },
+    {
+     "passed": false,
+     "ms": 6000
+    },
+    {
+     "passed": false,
+     "ms": 6000
+    },
+    {
+     "passed": false,
+     "ms": 6000
+    },
+    {
+     "passed": false,
+     "ms": 6000
+    },
+    {
+     "passed": false,
+     "ms": 6000
+    },
+    {
+     "passed": false,
+     "ms": 6000
+    }
+   ],
+   "revoked": 0
+  },
+  {
+   "name": "five seconds each is not too quick",
+   "answers": [
+    {
+     "passed": false,
+     "ms": 5000
+    },
+    {
+     "passed": false,
+     "ms": 5000
+    },
+    {
+     "passed": false,
+     "ms": 5000
+    },
+    {
+     "passed": false,
+     "ms": 5000
+    },
+    {
+     "passed": false,
+     "ms": 5000
+    },
+    {
+     "passed": false,
+     "ms": 5000
+    },
+    {
+     "passed": false,
+     "ms": 5000
+    },
+    {
+     "passed": false,
+     "ms": 5000
+    },
+    {
+     "passed": false,
+     "ms": 5000
+    },
+    {
+     "passed": false,
+     "ms": 5000
+    }
+   ],
+   "revoked": 0
+  },
+  {
+   "name": "quick right answers are a quick child",
+   "answers": [
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    },
+    {
+     "passed": true,
+     "ms": 2000
+    }
+   ],
+   "revoked": 0
+  },
+  {
+   "name": "one pause doesn't hide it",
+   "answers": [
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 20000
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    }
+   ],
+   "revoked": 10
+  },
+  {
+   "name": "a slow answer at the start was a real try",
+   "answers": [
+    {
+     "passed": true,
+     "ms": 20000
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    }
+   ],
+   "revoked": 9
+  },
+  {
+   "name": "slow right answers before it are kept",
+   "answers": [
+    {
+     "passed": true,
+     "ms": 20000
+    },
+    {
+     "passed": true,
+     "ms": 20000
+    },
+    {
+     "passed": true,
+     "ms": 20000
+    },
+    {
+     "passed": true,
+     "ms": 20000
+    },
+    {
+     "passed": true,
+     "ms": 20000
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    }
+   ],
+   "revoked": 10
+  },
+  {
+   "name": "lucky quick answers just before it go too",
+   "answers": [
+    {
+     "passed": true,
+     "ms": 1500
+    },
+    {
+     "passed": true,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": true,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    },
+    {
+     "passed": false,
+     "ms": 1500
+    }
+   ],
+   "revoked": 12
+  }
+ ]
+}

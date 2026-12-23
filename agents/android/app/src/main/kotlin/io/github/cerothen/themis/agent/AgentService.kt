@@ -441,9 +441,16 @@ class AgentService : Service(), Commands.Host {
             step(R.string.step_upload) { upload() }
             step(R.string.step_shared) { syncShared() }
             step(R.string.step_games) {
-                s.customSessions.take(500).takeIf { it.isNotEmpty() }?.let { list ->
-                    app.client.uploadCustomSessions(list)
+                while (true) {
+                    // Read before the rounds: a round is always stored before its id is revoked.
+                    val ids = s.revokedSessions.take(1000)
+                    val all = s.customSessions
+                    val list = all.take(500)
+                    val revoked = if (list.size == all.size) ids else emptyList() // the server must have the rounds to mark them
+                    if (list.isEmpty() && revoked.isEmpty()) break
+                    app.client.uploadCustomSessions(list, revoked)
                     s.dropCustomSessions(list.mapTo(mutableSetOf()) { it.id })
+                    s.dropRevoked(revoked.toSet())
                 }
                 GameStates.uploadPending(this, app.client)
             }

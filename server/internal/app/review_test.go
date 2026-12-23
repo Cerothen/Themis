@@ -66,6 +66,41 @@ func reviewed(t *testing.T, a *App, c, dc *client, child, devID string) {
 		}
 	}
 
+	// A round a child clicked through stays in the list, marked, and counts nowhere else.
+	const ledger = "/api/device/v1/ledger"
+	var usage struct{ Ledger map[string]int64 }
+	time2 := time.Now().UTC().Format(time.RFC3339)
+	dc.do("POST", ledger, obj{"entries": []obj{{"seq": 9001, "childId": child, "kind": "earned", "seconds": 300, "ref": "w/9", "at": time2}}}, 200, nil)
+	bank := func() int64 {
+		var ct struct{ BankSeconds int64 }
+		c.do("GET", "/api/v1/children/"+child+"/time", nil, 200, &ct)
+		return ct.BankSeconds
+	}
+	report := func() map[string]int64 {
+		usage.Ledger = nil
+		c.do("GET", "/api/v1/reports/usage?childId="+child, nil, 200, &usage)
+		return usage.Ledger
+	}
+	had, earned := bank(), report()["earned"]
+	dc.do("POST", ledger, obj{"entries": []obj{{"seq": 9002, "childId": child, "kind": "revoked", "seconds": 120, "ref": "w/9", "at": time2},
+		{"seq": 9003, "childId": child, "kind": "revoked_window", "seconds": 60, "ref": "w/8", "at": time2}}}, 200, nil)
+	if n := bank(); n != had-120 {
+		t.Errorf("bank after revoking 120 s: %d, was %d", n, had)
+	}
+	if l := report(); l["earned"] != earned-180 || l["revoked"] != 180 || l["revoked_window"] != 0 {
+		t.Errorf("time totals after revoking: %v, earned was %d", l, earned)
+	}
+	dc.do("POST", "/api/device/v1/custom-games/sessions", obj{"sessions": []obj{}, "revoked": []string{"tz", "unknown"}}, 200, nil)
+	var learned struct {
+		Days, Types []obj
+		Rounds      []struct{ Revoked bool }
+	}
+	c.do("GET", "/api/v1/reports/learning?childId="+child+"&from=2026-03-11&to=2026-03-11&tz=UTC", nil, 200, &learned)
+	if len(learned.Days) != 0 || len(learned.Types) != 0 || len(learned.Rounds) != 1 || !learned.Rounds[0].Revoked {
+		t.Errorf("learning with a revoked round: %+v", learned)
+	}
+	dc.do("POST", "/api/device/v1/events", obj{"events": []obj{{"type": "earning_revoked", "childId": child, "seconds": 120, "questions": 10}}}, 200, nil)
+
 	if _, err := a.DB.Exec(`DELETE FROM custom_game_session; DELETE FROM custom_game WHERE id = 'adding'`); err != nil {
 		t.Fatal(err)
 	}

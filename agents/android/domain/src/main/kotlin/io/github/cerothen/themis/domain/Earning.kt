@@ -1,5 +1,6 @@
 package io.github.cerothen.themis.domain
 
+import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
 import kotlin.random.Random
@@ -20,6 +21,33 @@ object EarningRules {
     fun skipsLeft(profile: EarningProfile, skips: List<Instant>, now: Instant): Int {
         val since = now.minus(Duration.ofMinutes(profile.skipWindowMinutes.toLong()))
         return (profile.skips - skips.count { it.isAfter(since) }).coerceAtLeast(0)
+    }
+}
+
+/** One answered puzzle in the earning window [ref]; [ms] counts from when the game was ready. */
+@Serializable
+data class Answer(val id: String, val childId: String, val ref: String, val passed: Boolean, val ms: Long, val earned: Long)
+
+/**
+ * Notices a child who only clicks through: [ANSWERS] answers in a row that took less than [MS]
+ * each on average, with at least [WRONG_PCT] percent of them wrong. The same in every agent.
+ */
+object ClickingThrough {
+    private const val ANSWERS = 10
+    private const val MS = 5000L
+    private const val WRONG_PCT = 65
+
+    private fun guessed(a: List<Answer>) = a.sumOf { it.ms } < MS * a.size && a.count { !it.passed } * 100 >= WRONG_PCT * a.size
+
+    /**
+     * The last of [answers] (oldest first) that were only clicked through, or none. Quick answers
+     * just before the ones that gave it away belong to them; slow ones don't.
+     */
+    fun find(answers: List<Answer>): List<Answer> {
+        var from = answers.size - ANSWERS
+        if (from < 0 || !guessed(answers.drop(from))) return emptyList()
+        while (from > 0 && answers[from - 1].ms < MS && guessed(answers.drop(from - 1))) from--
+        return answers.drop(from).dropWhile { it.ms >= MS }
     }
 }
 

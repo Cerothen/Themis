@@ -695,8 +695,13 @@ func (c *Client) Game(ctx context.Context, id, version string) ([]byte, error) {
 	return c.call(ctx, http.MethodGet, "/custom-games/"+url.PathEscape(id)+"/versions/"+url.PathEscape(version)+"/package", nil, "", nil)
 }
 
-func (c *Client) PutSessions(ctx context.Context, s []Session) error {
-	return c.json(ctx, http.MethodPost, "/custom-games/sessions", map[string]any{"sessions": s}, nil)
+// PutSessions sends played rounds, and the ids of rounds sent now or before that were revoked.
+func (c *Client) PutSessions(ctx context.Context, s []Session, revoked []string) error {
+	in := map[string]any{"sessions": s}
+	if len(revoked) > 0 {
+		in["revoked"] = revoked
+	}
+	return c.json(ctx, http.MethodPost, "/custom-games/sessions", in, nil)
 }
 
 // GameState is a child's saved progress, or nil when there is none.

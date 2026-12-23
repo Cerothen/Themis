@@ -74,6 +74,7 @@
     <string name="games_off">This game is turned off.</string>
     <string name="earn_closed">You can’t earn time right now.</string>
     <string name="earn_full">You’ve earned all the time you can for now.</string>
+    <string name="earn_revoked">You answered too fast to be really trying, and most answers were wrong. The time you got for them is gone, and you can’t earn more until your next block of time.</string>
     <string name="earn_no_games">No games are ready for your grade. Ask a parent.</string>
     <string name="games_loading">Getting the games ready. This takes a moment.</string>
     <string name="earned_of">%1$s of %2$s earned</string>

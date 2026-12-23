@@ -3928,6 +3928,8 @@ export interface components {
              * @example https://example.com/api/schemas/Device-custom-game-sessionsRequest.json
              */
             readonly $schema?: string;
+            /** @description Rounds, in this upload or an earlier one, that the child only clicked through */
+            revoked?: string[] | null;
             sessions: components["schemas"]["GamesSession"][] | null;
         };
         "Device-eventsRequest": {
@@ -4404,10 +4406,15 @@ export interface components {
             placeId?: string;
             /** Format: int64 */
             queries?: number;
+            /**
+             * Format: int64
+             * @description earning_revoked: how many answers were revoked
+             */
+            questions?: number;
             reason?: string;
             /**
              * Format: int64
-             * @description usage: total for the day; overuse: seconds over
+             * @description usage: total for the day; overuse: seconds over; earning_revoked: seconds taken back
              */
             seconds?: number;
             /**
@@ -4418,7 +4425,7 @@ export interface components {
             /** @enum {string} */
             transition?: "" | "arrive" | "leave";
             /** @enum {string} */
-            type: "usage" | "dns" | "web" | "call" | "time_request" | "chore_done" | "app_request" | "overuse" | "location" | "place" | "server_untrusted";
+            type: "usage" | "dns" | "web" | "call" | "time_request" | "chore_done" | "app_request" | "overuse" | "earning_revoked" | "location" | "place" | "server_untrusted";
             url?: string;
         };
         EventsResult: {
@@ -4625,6 +4632,8 @@ export interface components {
             /** Format: date-time */
             playedAt: string;
             replayStateJson: string;
+            /** @description The child only clicked through: the time was taken back and no summary counts the round */
+            readonly revoked?: boolean;
             /** Format: double */
             score?: number;
             /** @description Full 64-bit seed as an unsigned decimal string */
@@ -4883,7 +4892,7 @@ export interface components {
             at: string;
             childId: string;
             /** @enum {string} */
-            kind: "used" | "earned" | "banked" | "bank_spent" | "granted" | "expired" | "taken";
+            kind: "used" | "earned" | "banked" | "bank_spent" | "granted" | "expired" | "taken" | "revoked" | "revoked_window";
             /** @description The window the time belongs to */
             ref?: string;
             /** Format: int64 */

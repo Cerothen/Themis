@@ -52,6 +52,24 @@ class FixturesTest {
         }
     }
 
+    @Serializable
+    private data class Quick(val passed: Boolean, val ms: Long)
+
+    @Serializable
+    private data class QuickCase(val name: String, val answers: List<Quick>, val revoked: Int)
+
+    @Serializable
+    private data class QuickCases(val description: String, val cases: List<QuickCase>)
+
+    @Test
+    fun clickingThroughIsNoticedAsInEveryAgent() {
+        val all = RulesBundle.json.decodeFromString(QuickCases.serializer(), File(dir, "clicked-through.json").readText()).cases
+        for (c in all) {
+            val answers = c.answers.mapIndexed { i, a -> Answer("$i", "kid", "w", a.passed, a.ms, 0) }
+            assertEquals(answers.takeLast(c.revoked), ClickingThrough.find(answers), c.name)
+        }
+    }
+
     @Test
     fun offlineLongerThanTheBundleRepeatsThePlainWeek() {
         val x = RulesBundle.json.decodeFromString(Fixture.serializer(), File(dir, "bundle-v2/layering.json").readText())

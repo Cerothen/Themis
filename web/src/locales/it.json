@@ -554,6 +554,7 @@
       "device_quiet": "Dispositivo non risponde",
       "device_tier_drop": "Livello di controllo ridotto",
       "time_overuse": "Avviso di uso eccessivo",
+      "earning_revoked": "Clic a caso nei giochi educativi",
       "chore_ticked": "Faccenda completata",
       "window_started": "Finestra temporanea avviata",
       "app_requested": "Richiesta di installazione",
@@ -632,6 +633,7 @@
     "otherKeyDevice": "L’app su questo dispositivo è firmata con una chiave diversa da quella di questo server. Non si può aggiornare finché il dispositivo non viene configurato di nuovo."
   },
   "rep": {
+    "revoked": "Annullato",
     "crashed": "Gioco bloccato",
     "child": "Bambino",
     "device": "Dispositivo",
@@ -650,7 +652,8 @@
       "granted": "Concesso",
       "expired": "Scaduto",
       "taken": "Tolto",
-      "chore": "Dalle faccende"
+      "chore": "Dalle faccende",
+      "revoked": "Ripreso (clic a caso)"
     },
     "websites": "Siti web",
     "domain": "Dominio",

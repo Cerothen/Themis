@@ -74,6 +74,7 @@
     <string name="games_off">Questo gioco è disattivato.</string>
     <string name="earn_closed">In questo momento non puoi guadagnare tempo.</string>
     <string name="earn_full">Per ora hai guadagnato tutto il tempo possibile.</string>
+    <string name="earn_revoked">Hai risposto troppo in fretta per provarci davvero, e quasi tutte le risposte erano sbagliate. Il tempo ottenuto così è perso e non puoi guadagnarne altro fino alla tua prossima fascia oraria.</string>
     <string name="earn_no_games">Nessun gioco è pronto per la tua classe. Chiedi a un genitore.</string>
     <string name="games_loading">Stiamo preparando i giochi. Ci vuole un momento.</string>
     <string name="earned_of">%1$s di %2$s guadagnati</string>
