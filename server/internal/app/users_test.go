@@ -224,4 +224,9 @@ func TestOwnApp(t *testing.T) {
 		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": kind, "payload": obj{"package": "org.game"}}, 201, nil)
 	}
 	c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "unsuspend_app", "payload": obj{"package": agent}}, 201, nil)
+	// A Windows computer lists the program by its folder.
+	for id, code := range map[string]int{`C:\Program Files\Themis\*`: 409, `C:\Program Files\Themis Park\*`: 201, "themis": 409, "chrome.exe": 201} {
+		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "suspend_app", "payload": obj{"package": id}}, code, nil)
+	}
+	c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "package_uninstall", "payload": obj{"manager": "winget", "id": `ARP\Machine\X64\ThemisAgent`}}, 409, nil)
 }

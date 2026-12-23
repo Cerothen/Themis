@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -377,12 +378,13 @@ func registerDevices(api huma.API, d *Deps) {
 				}
 			}
 			// Without its own app the device would be out of control; leaving is offboard.
-			if in.Body.Kind == "suspend_app" || in.Body.Kind == "uninstall_app" {
+			if in.Body.Kind == "suspend_app" || in.Body.Kind == "uninstall_app" || in.Body.Kind == "package_uninstall" {
 				var a struct {
 					Package string `json:"package"`
+					ID      string `json:"id"`
 				}
 				_ = json.Unmarshal(in.Body.Payload, &a)
-				if own, err := d.Devices.IsOwnApp(ctx, a.Package); err != nil {
+				if own, err := d.Devices.IsOwnApp(ctx, cmp.Or(a.Package, a.ID)); err != nil {
 					return nil, err
 				} else if own {
 					return nil, huma.Error409Conflict("own_app")

@@ -7,8 +7,13 @@ import (
 // defaultAgent is the Android app's id unless it is built with another one (themisApplicationId).
 const defaultAgent = "io.github.cerothen.themis"
 
-// ownApps selects the ids of the app that manages devices: the built-in one and uploaded builds.
-const ownApps = `(SELECT '` + defaultAgent + `' UNION SELECT package_name FROM agent_package WHERE package_name <> '')`
+// isOwn is the condition that an app id is the app that manages devices: the Android app, built in
+// or uploaded, and on Windows its program, its folder (older versions list that) or its entry
+// under Installed apps (names: agents/windows/win/brand.go).
+func isOwn(id string) string {
+	return `(` + id + ` IN (SELECT '` + defaultAgent + `' UNION SELECT package_name FROM agent_package WHERE package_name <> '')
+		OR lower(` + id + `) IN ('themis', 'themis-agent.exe', 'themisagent') OR ` + id + ` LIKE '%\themis\*' OR ` + id + ` LIKE '%\themis-agent.exe' OR ` + id + ` LIKE '%\themisagent')`
+}
 
 // InstalledApp is one app a device reports.
 type InstalledApp struct {
@@ -56,7 +61,7 @@ func (s *Service) SetApps(ctx context.Context, deviceID string, apps []Installed
 
 // Apps lists what a device has installed, launchable apps first.
 func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, d.launchable, d.state, d.package_name IN `+ownApps+`
+	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, d.launchable, d.state, `+isOwn("d.package_name")+`
 		FROM device_app d JOIN app a ON a.package_name = d.package_name
 		WHERE d.device_id = ? ORDER BY d.launchable DESC, lower(a.label), d.package_name`, deviceID)
 	if err != nil {
@@ -76,7 +81,7 @@ func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, er
 
 // IsOwnApp reports whether pkg is the app that manages devices.
 func (s *Service) IsOwnApp(ctx context.Context, pkg string) (own bool, err error) {
-	err = s.DB.QueryRowContext(ctx, `SELECT ? IN `+ownApps, pkg).Scan(&own)
+	err = s.DB.QueryRowContext(ctx, `SELECT `+isOwn("?1"), pkg).Scan(&own)
 	return own, err
 }
 
