@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, unwrap } from './client';
 import { ApiError } from './errors';
 
@@ -34,17 +34,10 @@ export function useCan() {
 }
 
 export function useLogout() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: () => unwrap(api.POST('/api/v1/auth/logout')),
-    onSuccess: (r) => {
-      const to = (r as { redirect?: string } | undefined)?.redirect;
-      if (to) location.href = to;
-      else {
-        qc.clear();
-        void qc.invalidateQueries();
-      }
-    },
+    // A fresh page: nothing of the person who left stays in memory.
+    onSuccess: (r) => location.assign((r as { redirect?: string } | undefined)?.redirect || '/login'),
   });
 }
 

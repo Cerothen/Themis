@@ -80,3 +80,16 @@ test.describe('notifications', () => {
     await expect(page.locator('tr', { hasText: 'Phone' })).toBeVisible();
   });
 });
+
+test('signing out shows the sign-in page', async ({ app, page }) => {
+  await page.goto('/devices');
+  await app.button('Account').click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page.getByLabel('Username')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Account' })).toHaveCount(0);
+  await page.getByLabel('Username').fill('demo');
+  await page.locator('input[type=password]').fill('demo-demo-demo');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Devices' }).or(page.getByText('Devices').first())).toBeVisible();
+  await expect(app.button('Account')).toBeVisible();
+});
