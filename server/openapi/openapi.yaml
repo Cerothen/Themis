@@ -2992,15 +2992,18 @@ components:
         manifest:
           $ref: "#/components/schemas/GamesManifest"
         own:
-          description: Came with the server; can't be deleted
+          description: Came with a server release, not uploaded
           type: boolean
         packageHash:
           description: SHA-256 of the .tar bytes as stored
           type: string
         sessions:
-          description: Sessions that refer to it; a version with any can't be deleted
+          description: Played rounds that refer to it. Deleting it means they are replayed with the active version
           format: int64
           type: integer
+        shipped:
+          description: The one the installed server brings; can't be deleted
+          type: boolean
         size:
           format: int64
           type: integer
@@ -3022,6 +3025,7 @@ components:
         - uploadedAt
         - active
         - own
+        - shipped
         - sessions
         - manifest
       type: object
@@ -9556,6 +9560,13 @@ paths:
           schema:
             maxLength: 32
             type: string
+        - description: Delete it even though rounds were played with it; without this the answer is then 409
+          explode: false
+          in: query
+          name: played
+          schema:
+            description: Delete it even though rounds were played with it; without this the answer is then 409
+            type: boolean
       responses:
         "204":
           description: No Content
@@ -9565,7 +9576,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Delete a version (409 while played rounds refer to it)
+      summary: Delete a version other than the one the installed server brings. Its rounds stay in the reports and are replayed with the active version
       tags:
         - Custom games
   /api/v1/custom-games/{id}/versions/{version}/package:

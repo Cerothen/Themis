@@ -113,6 +113,42 @@ test('a game that is random in play says what a replay can show', async ({ app, 
   await expect(app.dialog().locator('iframe')).toHaveCount(0);
 });
 
+test('deleting an old version warns about replays, which then open another version', async ({ app, page }) => {
+  // The sample rounds were played with the shipped version; here they come from an earlier server.
+  let deleted = false, asked = '';
+  await page.route('**/api/v1/custom-games', async (route) => {
+    const r = await route.fetch();
+    type V = { version: string; shipped: boolean; active: boolean; sessions: number };
+    const games = (await r.json()) as { key: string; versions: V[] }[];
+    const g = games.find((x) => x.key === 'arithmetic')!;
+    const now = g.versions[0]!;
+    g.versions = [{ ...now, version: 'newer', sessions: 0 }, ...(deleted ? [] : [{ ...now, shipped: false, active: false }])];
+    await route.fulfill({ response: r, json: games });
+  });
+  await page.route('**/versions/newer/replay-url', (route) => route.fulfill({ json: { url: '/healthz', expiresAt: new Date(Date.now() + 6e5).toISOString() } }));
+  await page.route('**/api/v1/custom-games/*/versions/*?played=true', (route) => { deleted = true; asked = route.request().method(); return route.fulfill({ status: 204 }); });
+  const replay = async () => {
+    await page.goto('/reports/learning');
+    await page.getByRole('row', { name: /Arithmetic.*Wrong/ }).first().getByRole('button', { name: 'Replay' }).click();
+    await expect(app.dialog().locator('iframe')).toBeVisible();
+  };
+  await replay();
+  await expect(app.dialog().getByText('was deleted')).toHaveCount(0);
+
+  await page.goto('/learning/games');
+  await page.getByRole('row', { name: /Arithmetic/ }).getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('tab', { name: 'Versions' }).click();
+  await expect(page.getByText('Earlier built-in')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText(/rounds in the learning report were played with this version/)).toBeVisible();
+  await page.getByRole('dialog', { name: 'Delete this version?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('Earlier built-in')).toHaveCount(0);
+  expect(asked).toBe('DELETE');
+
+  await replay();
+  await expect(app.dialog().getByText('This is version newer')).toBeVisible();
+});
+
 test('free skips are a choice per game', async ({ app, page }) => {
   await page.goto('/learning/games');
   await page.getByRole('row', { name: /^.*Spelling/ }).getByRole('button', { name: 'Edit' }).click();

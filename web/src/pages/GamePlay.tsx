@@ -75,21 +75,26 @@ export function reported(s: Session): { state: unknown; prompt?: string; answer?
   }
 }
 
-/** A played round exactly as the child had it: the same version, seed, grade and settings. */
+/**
+ * A played round exactly as the child had it: the same version, seed, grade and settings. When that
+ * version was deleted, the active one stands in for it and the window says so.
+ */
 export function ReplayModal({ round, onClose }: { round: Session | null; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const fmt = useFormat();
   const packages = useGamePackages();
   const listed = useList<Ent>('/games').data;
   const game = packages.data?.find((g) => g.id === round?.gameId);
-  const version = game?.versions?.find((v) => v.version === round?.version);
+  const played = game?.versions?.find((v) => v.version === round?.version);
+  const version = played ?? game?.versions?.[0];
   const said = round ? reported(round) : undefined;
-  const facts = round && said ? ([['cg.task', said.prompt], ['cg.given', said.given], ['cg.answer', said.answer], ['f.grade', round.grade], ['cg.seed', round.seed], ['f.when', fmt.dateTime(round.playedAt)]] as const).filter(([, v]) => v) : [];
+  const facts = round && said ? ([['cg.task', said.prompt], ['cg.given', said.given], ['cg.answer', said.answer], ['f.grade', round.grade], ['cg.seed', round.seed], ['ops.version', round.version], ['f.when', fmt.dateTime(round.playedAt)]] as const).filter(([, v]) => v) : [];
   return (
     <Modal opened={!!round} onClose={onClose} title={listed?.find((g) => g.key === game?.key)?.name ?? game?.name ?? ''} size="xl">
       {round && said && (
         <Stack>
           <Table variant="vertical" layout="fixed"><Table.Tbody>{facts.map(([k, v]) => <Table.Tr key={k}><Table.Th w={130}>{t(k)}</Table.Th><Table.Td>{v}</Table.Td></Table.Tr>)}</Table.Tbody></Table>
+          {version && !played && <Alert color="yellow" variant="light">{t('cg.otherVersion', { version: version.version })}</Alert>}
           {version && version.manifest.replay !== 'EXACT' && <Alert variant="light">{t(version.manifest.replay === 'START' ? 'cg.sameStart' : 'cg.noReplay')}</Alert>}
           {version ? version.manifest.replay !== 'NONE' && <GameViewer gameId={round.gameId} version={round.version} permissions={granted(game, version)} lang={spokenIn(version, i18n.language)} config={{ seed: round.seed, grade: round.grade, settings: round.settings ?? {}, replayMode: true, replayState: said.state }} />
             : packages.isLoading ? <Loader size="sm" /> : <Text>{t('cg.missing')}</Text>}

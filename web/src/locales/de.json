@@ -1012,12 +1012,17 @@
     "versionsHint": "Geräte erhalten die aktive Version. Laden Sie eine herunter, ändern Sie sie (mit neuer Versionsangabe in manifest.json) und laden Sie sie unter „Eigene Spiele“ hoch, um dieses Spiel zu ersetzen. Alle früheren Versionen bleiben hier und lassen sich wieder wählen.",
     "active": "Aktiv",
     "own": "Mitgeliefert",
+    "ownEarlier": "Früher mitgeliefert",
     "use": "Aktivieren",
     "nowActive": "Geräte erhalten jetzt Version {{version}}.",
     "download": "Herunterladen",
     "played_one": "{{count}} Runde gespielt",
     "played_other": "{{count}} Runden gespielt",
-    "keptForReplay": "Bleibt erhalten, weil damit gespielte Runden wiederholt werden können",
+    "keptForReplay": "Bleibt erhalten, weil dies die einzige Version des Spiels ist und gespielte Runden damit wiederholt werden können",
+    "deletePlayed_one": "{{count}} Runde im Lernbericht wurde mit dieser Version gespielt. Nach dem Löschen öffnet eine Wiederholung stattdessen die aktive Version des Spiels, die etwas anderes fragen oder die Antwort anders bewerten kann. Das lässt sich nicht rückgängig machen.",
+    "deletePlayed_other": "{{count}} Runden im Lernbericht wurden mit dieser Version gespielt. Nach dem Löschen öffnet eine Wiederholung stattdessen die aktive Version des Spiels, die etwas anderes fragen oder die Antwort anders bewerten kann. Das lässt sich nicht rückgängig machen.",
+    "deleteUnplayed": "Keine Runde im Lernbericht wurde mit dieser Version gespielt.",
+    "otherVersion": "Die Version, mit der diese Runde gespielt wurde, wurde gelöscht. Dies ist Version {{version}}, die etwas anderes fragen oder die Antwort anders bewerten kann.",
     "noVoice": "Dieser Browser hat keine Stimme, die dieses Spiel vorlesen kann. Fügen Sie in den Spracheinstellungen des Systems eine englische Stimme hinzu oder nehmen Sie einen anderen Browser."
   },
   "add": {

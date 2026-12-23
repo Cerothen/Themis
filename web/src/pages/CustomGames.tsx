@@ -11,7 +11,7 @@ import { KtDataTable } from '../kit/KtDataTable';
 import { downloadGame, saveText } from '../lib/download';
 import { useFormat } from '../lib/format';
 import { asks, granted, isAllowed, TryModal, useGamePackages } from './GamePlay';
-import { useVersions } from './GameVersions';
+import { isLast, useVersions } from './GameVersions';
 
 type Version = Schemas['GamesVersion'];
 type Game = Schemas['GamesGame'];
@@ -99,7 +99,7 @@ export function CustomGames() {
         columns={[
           { key: 'name', title: t('f.name'), card: 'title', filter: 'text', value: (v) => v.manifest.name },
           { key: 'version', title: t('ops.version'), card: 'kv', value: (v) => v.version },
-          { key: 'active', title: t('cg.active'), card: 'badge', filter: 'select', value: (v) => (v.active ? t('cg.active') : ''), render: (v) => <Group gap={4}>{v.active && <Badge color="green">{t('cg.active')}</Badge>}{v.own && <Badge variant="light">{t('cg.own')}</Badge>}</Group> },
+          { key: 'active', title: t('cg.active'), card: 'badge', filter: 'select', value: (v) => (v.active ? t('cg.active') : ''), render: (v) => <Group gap={4}>{v.active && <Badge color="green">{t('cg.active')}</Badge>}{v.own && <Badge variant="light">{t(v.shipped ? 'cg.own' : 'cg.ownEarlier')}</Badge>}</Group> },
           { key: 'grades', title: t('f.grades'), card: 'kv', value: (v) => gradeSpan(v.manifest.supportedGrades ?? []) },
           { key: 'ecma', title: t('cg.needs'), card: 'kv', value: (v) => v.manifest.ecmaVersion, render: (v) => <Text size="sm" title={t('cg.minChrome', { version: v.manifest.minChrome || '64' })}>{`ES${v.manifest.ecmaVersion}`}</Text> },
           { key: 'size', title: t('ops.size'), card: 'kv', value: (v) => v.size, render: (v) => fmt.number(v.size) },
@@ -108,7 +108,7 @@ export function CustomGames() {
             render: (v) => v.active && (game(v.gameId)?.undecided ?? []).length > 0 ? <Badge color="yellow">{t('cg.perm.waiting')}</Badge> : <Text size="sm">{t('cg.perm.count', { on: granted(game(v.gameId), v).length, all: new Set(asks(v).map((a) => a.name)).size })}</Text> },
           { key: 'uploadedAt', title: t('f.when'), card: 'kv', value: (v) => v.uploadedAt, render: (v) => fmt.dateTime(v.uploadedAt) },
         ]}
-        actions={[{ label: t('cg.try'), button: true, onClick: setTrying }, { label: t('cg.use'), button: true, hidden: (v) => v.active, onClick: (v) => use.mutate(v) }, { label: t('cg.settings'), hidden: (v) => !entity(v.gameId), onClick: (v) => ed.open('game', entity(v.gameId)!.id) }, { label: t('cg.perm.title'), hidden: (v) => !v.active, onClick: setDeciding }, { label: t('cg.download'), onClick: downloadGame }, { label: t('common.delete'), color: 'red', hidden: (v) => v.own, onClick: (v) => void remove(v) }]}
+        actions={[{ label: t('cg.try'), button: true, onClick: setTrying }, { label: t('cg.use'), button: true, hidden: (v) => v.active, onClick: (v) => use.mutate(v) }, { label: t('cg.settings'), hidden: (v) => !entity(v.gameId), onClick: (v) => ed.open('game', entity(v.gameId)!.id) }, { label: t('cg.perm.title'), hidden: (v) => !v.active, onClick: setDeciding }, { label: t('cg.download'), onClick: downloadGame }, { label: t('common.delete'), color: 'red', hidden: (v) => v.shipped || isLast(game(v.gameId), v), onClick: (v) => void remove(v) }]}
       />
       <Modal opened={!!deciding && !!game(deciding.gameId)} onClose={() => setDeciding(null)} title={deciding ? t('cg.perm.of', { name: deciding.manifest.name }) : ''}>
         {deciding && game(deciding.gameId) && <Permissions key={deciding.gameId + deciding.version} game={game(deciding.gameId)!} version={deciding} onClose={() => setDeciding(null)} />}

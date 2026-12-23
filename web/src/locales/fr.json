@@ -1012,12 +1012,17 @@
     "versionsHint": "Les appareils reçoivent la version active. Téléchargez-en une, modifiez-la (avec un nouveau numéro de version dans manifest.json) et importez-la sous Jeux personnalisés pour remplacer ce jeu ; toutes les versions précédentes restent ici.",
     "active": "Active",
     "own": "Intégrée",
+    "ownEarlier": "Intégrée auparavant",
     "use": "Activer",
     "nowActive": "Les appareils reçoivent maintenant la version {{version}}.",
     "download": "Télécharger",
     "played_one": "{{count}} partie jouée",
     "played_other": "{{count}} parties jouées",
-    "keptForReplay": "Conservée, car des parties jouées avec elle peuvent être rejouées",
+    "keptForReplay": "Conservée, car c’est la seule version du jeu et les parties jouées peuvent être rejouées avec elle",
+    "deletePlayed_one": "{{count}} partie du rapport d’apprentissage a été jouée avec cette version. Après sa suppression, la relecture ouvre la version active du jeu, qui peut poser une autre question ou juger la réponse autrement. Cette action est irréversible.",
+    "deletePlayed_other": "{{count}} parties du rapport d’apprentissage ont été jouées avec cette version. Après sa suppression, la relecture ouvre la version active du jeu, qui peut poser une autre question ou juger la réponse autrement. Cette action est irréversible.",
+    "deleteUnplayed": "Aucune partie du rapport d’apprentissage n’a été jouée avec cette version.",
+    "otherVersion": "La version avec laquelle cette partie a été jouée a été supprimée. Voici la version {{version}}, qui peut poser une autre question ou juger la réponse autrement.",
     "noVoice": "Ce navigateur n’a pas de voix capable de lire ce jeu. Ajoutez une voix anglaise dans les réglages vocaux du système ou essayez un autre navigateur."
   },
   "add": {

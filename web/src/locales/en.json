@@ -1012,12 +1012,17 @@
     "versionsHint": "Devices get the active version. Download one, change it (give it a new version in manifest.json) and upload it under Custom games to replace this game; every earlier version stays here to go back to.",
     "active": "Active",
     "own": "Built in",
+    "ownEarlier": "Earlier built-in",
     "use": "Make active",
     "nowActive": "Devices now get version {{version}}.",
     "download": "Download",
     "played_one": "{{count}} round played",
     "played_other": "{{count}} rounds played",
-    "keptForReplay": "Kept, because rounds were played with it and can be replayed",
+    "keptForReplay": "Kept, because this is the game’s only version and played rounds can be replayed with it",
+    "deletePlayed_one": "{{count}} round in the learning report was played with this version. After deleting it, a replay opens the game’s active version instead, which may ask something else or judge the answer differently. This can’t be undone.",
+    "deletePlayed_other": "{{count}} rounds in the learning report were played with this version. After deleting it, a replay opens the game’s active version instead, which may ask something else or judge the answer differently. This can’t be undone.",
+    "deleteUnplayed": "No round in the learning report was played with this version.",
+    "otherVersion": "The version this round was played with was deleted. This is version {{version}}, which may ask something else or judge the answer differently.",
     "noVoice": "This browser has no voice that can read this game aloud. Add an English voice in the system’s speech settings, or try another browser."
   },
   "add": {

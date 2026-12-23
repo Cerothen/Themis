@@ -32,8 +32,9 @@ const (
 
 var (
 	ErrNotFound   = errors.New("no such game or version")
-	ErrReferenced = errors.New("sessions refer to this version; it is kept so they can be replayed")
-	ErrBuiltin    = errors.New("this version comes with the server and stays; leave the game out of the earnings and game lists instead")
+	ErrReferenced = errors.New("rounds were played with this version; deleting it means they are replayed with the active one, which has to be confirmed")
+	ErrLast       = errors.New("this is the last version of a game with played rounds; it is kept so they can be replayed")
+	ErrBuiltin    = errors.New("this version comes with the installed server and stays; leave the game out of the earnings and game lists instead")
 	ErrConflict   = errors.New("this game id and version were already uploaded with different content; raise the version")
 )
 
@@ -154,8 +155,9 @@ type Version struct {
 	Files        int      `json:"files"`
 	UploadedAt   string   `json:"uploadedAt" format:"date-time"`
 	Active       bool     `json:"active" doc:"The one devices get"`
-	Own          bool     `json:"own" doc:"Came with the server; can't be deleted"`
-	Sessions     int      `json:"sessions" doc:"Sessions that refer to it; a version with any can't be deleted"`
+	Own          bool     `json:"own" doc:"Came with a server release, not uploaded"`
+	Shipped      bool     `json:"shipped" doc:"The one the installed server brings; can't be deleted"`
+	Sessions     int      `json:"sessions" doc:"Played rounds that refer to it. Deleting it means they are replayed with the active version"`
 	Manifest     Manifest `json:"manifest"`
 }
 
@@ -327,7 +329,7 @@ func (s *Store) add(ctx context.Context, b []byte, guardianID string, own bool) 
 		return nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO custom_game_version (game_id, version, package_hash, size, unpacked_size, files, manifest_json, uploaded_at, uploaded_by, own)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, m.ID, m.Version, hash, len(b), unpacked, len(files), string(mj), now(), by, own); err != nil {
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (game_id, version) DO UPDATE SET deleted_at = ''`, m.ID, m.Version, hash, len(b), unpacked, len(files), string(mj), now(), by, own); err != nil {
 		return nil, err
 	}
 	// The learning pages list it like any other game. One that must be heard starts with free
@@ -382,12 +384,12 @@ func writeFile(p string, b []byte) error {
 }
 
 const versionCols = `v.game_id, v.version, v.package_hash, v.size, v.unpacked_size, v.files, v.uploaded_at, v.manifest_json,
-	(SELECT count(*) FROM custom_game_session x WHERE x.game_id = v.game_id AND x.version = v.version), v.own,
-	v.version = CASE WHEN EXISTS (SELECT 1 FROM custom_game_version a WHERE a.game_id = c.id AND a.version = c.active_version) THEN c.active_version
-		ELSE (SELECT a.version FROM custom_game_version a WHERE a.game_id = c.id ORDER BY a.own DESC, a.uploaded_at DESC, a.rowid DESC LIMIT 1) END AS active`
+	(SELECT count(*) FROM custom_game_session x WHERE x.game_id = v.game_id AND x.version = v.version), v.own, v.shipped,
+	v.version = CASE WHEN EXISTS (SELECT 1 FROM custom_game_version a WHERE a.game_id = c.id AND a.version = c.active_version AND a.deleted_at = '') THEN c.active_version
+		ELSE (SELECT a.version FROM custom_game_version a WHERE a.game_id = c.id AND a.deleted_at = '' ORDER BY a.shipped DESC, a.own DESC, a.uploaded_at DESC, a.rowid DESC LIMIT 1) END AS active`
 
 const (
-	versionFrom = ` FROM custom_game_version v JOIN custom_game c ON c.id = v.game_id`
+	versionFrom = ` FROM custom_game_version v JOIN custom_game c ON c.id = v.game_id AND v.deleted_at = ''`
 	// The active version first. Without a chosen one that is the server's own, or the newest.
 	versionOrder = ` ORDER BY v.game_id, active DESC, v.uploaded_at DESC, v.rowid DESC`
 )
@@ -395,7 +397,7 @@ const (
 func scanVersion(r interface{ Scan(...any) error }) (Version, error) {
 	var v Version
 	var mj string
-	err := r.Scan(&v.GameID, &v.Version, &v.PackageHash, &v.Size, &v.UnpackedSize, &v.Files, &v.UploadedAt, &mj, &v.Sessions, &v.Own, &v.Active)
+	err := r.Scan(&v.GameID, &v.Version, &v.PackageHash, &v.Size, &v.UnpackedSize, &v.Files, &v.UploadedAt, &mj, &v.Sessions, &v.Own, &v.Shipped, &v.Active)
 	if err == nil {
 		err = json.Unmarshal([]byte(mj), &v.Manifest)
 		v.Manifest.MinChrome = MinChrome(v.Manifest.EcmaVersion)
@@ -403,7 +405,7 @@ func scanVersion(r interface{ Scan(...any) error }) (Version, error) {
 	return v, err
 }
 
-// Version returns one stored version.
+// Version returns one stored version that wasn't deleted.
 func (s *Store) Version(ctx context.Context, id, version string) (*Version, error) {
 	v, err := scanVersion(s.DB.QueryRowContext(ctx, `SELECT `+versionCols+versionFrom+` WHERE v.game_id = ? AND v.version = ?`, id, version))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -479,37 +481,45 @@ func (s *Store) Allow(ctx context.Context, id string, decided Allowed) error {
 	return nil
 }
 
-// Delete removes a version no session refers to; the game goes with its last version.
-func (s *Store) Delete(ctx context.Context, id, version string) error {
-	if v, err := s.Version(ctx, id, version); err != nil {
-		return err
-	} else if v.Own {
-		return ErrBuiltin
-	}
-	return s.remove(ctx, id, version)
-}
-
-func (s *Store) remove(ctx context.Context, id, version string) error {
+// Delete removes a version. One with played rounds needs played: its row stays for them, without
+// its files, and they are replayed with the active version. The last version of a game stays while
+// the game has rounds; otherwise the game goes with it.
+func (s *Store) Delete(ctx context.Context, id, version string, played bool) error {
 	v, err := s.Version(ctx, id, version)
 	if err != nil {
 		return err
 	}
-	if v.Sessions > 0 {
-		return ErrReferenced
+	if v.Shipped {
+		return ErrBuiltin
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM custom_game_version WHERE game_id = ? AND version = ?`, id, version); err != nil {
-		return ErrReferenced // the foreign key refused: a session arrived meanwhile
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM custom_game WHERE id = ? AND NOT EXISTS (SELECT 1 FROM custom_game_version WHERE game_id = ?)`, id, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE custom_game_version SET deleted_at = ? WHERE game_id = ? AND version = ?`, now(), id, version); err != nil {
 		return err
 	}
-	var sameHash int
-	_ = tx.QueryRowContext(ctx, `SELECT count(*) FROM custom_game_version WHERE package_hash = ?`, v.PackageHash).Scan(&sameHash)
+	// Counted inside the transaction: a round may have arrived meanwhile.
+	var rounds, gameRounds, left, sameHash int
+	if err := tx.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM custom_game_session WHERE game_id = ?1 AND version = ?2), (SELECT count(*) FROM custom_game_session WHERE game_id = ?1),
+		(SELECT count(*) FROM custom_game_version WHERE game_id = ?1 AND deleted_at = ''), (SELECT count(*) FROM custom_game_version WHERE package_hash = ?3 AND deleted_at = '')`,
+		id, version, v.PackageHash).Scan(&rounds, &gameRounds, &left, &sameHash); err != nil {
+		return err
+	}
+	switch {
+	case left == 0 && gameRounds > 0:
+		return ErrLast
+	case rounds > 0 && !played:
+		return ErrReferenced
+	case left == 0:
+		_, err = tx.ExecContext(ctx, `DELETE FROM custom_game WHERE id = ?`, id)
+	case rounds == 0:
+		_, err = tx.ExecContext(ctx, `DELETE FROM custom_game_version WHERE game_id = ? AND version = ?`, id, version)
+	}
+	if err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
