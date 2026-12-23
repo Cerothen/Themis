@@ -1,4 +1,5 @@
 import { game, type ViewProps } from '../../kit/game';
+import { groups } from '../../kit/rng';
 import { Svg } from '../../kit/ui';
 
 /** Colour a part of a cake that is cut into more slices than the fraction has parts. */
@@ -20,7 +21,7 @@ function View({ p, s, set, live }: ViewProps<Puzzle, number[]>) {
 
 export default game<Puzzle, number[]>({
   make(r, g) {
-    const bottom = r.int(2, Math.min(g.fracDen, 6)), top = r.int(1, bottom - 1), most = Math.floor(12 / bottom);
+    const [top, bottom] = r.deal(groups(Array.from({ length: Math.min(g.fracDen + 1, 6) }, (_, i) => i + 1), 2)), most = Math.floor(12 / bottom);
     return { top, bottom, slices: bottom * r.int(g.n >= 3 ? 2 : 1, Math.min(most, g.n <= 3 ? 2 : 4)) };
   },
   begin: () => [],

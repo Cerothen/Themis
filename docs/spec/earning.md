@@ -39,6 +39,8 @@ Built-in games are ordinary game packages (3.0, [game-packages.md](game-packages
 A game is one object (`games/src/kit/game.ts`):
 
 - `make(random, grade)` makes the puzzle. It depends on nothing but the seed and the grade, so both make the same puzzle again on any device.
+- `random.deal(list)` takes the next one of a list like a card from a shuffled deck. Devices give a child's rounds of a game seeds that count up (from a random start), so everything in a list comes once before anything comes back, and two times lie at least two thirds of the list apart. Kinds of question are dealt first, then the words or numbers of that kind, each kind with a deck of its own. Use it for everything a child would recognise: words, sentences, stories, kinds of question, small ranges of numbers.
+- Words, sentences and food chains are in JSON files, at least 140 words and 50 sentences for each grade; `variety.test.ts` keeps it that way.
 - `begin`, `check` and `solve` give the starting state, say whether a state is right, and give a right one. A state is plain JSON and goes into the report.
 - `prompt`, `say`, `answer` and `given` are the texts for the screen, the voice and the report. `say` is one text or several, each as it stands on the screen.
 - A game can be of several kinds of puzzle (`kit/mix.tsx`): Measurement asks questions, puts things in order and sets clocks.

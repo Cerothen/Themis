@@ -336,9 +336,27 @@ func (a *Agent) next() {
 		return
 	}
 	st.last = key
-	var b [8]byte
-	_, _ = crand.Read(b[:])
-	a.begin(p, g, rules.PackageGrade(grade), strconv.FormatUint(binary.LittleEndian.Uint64(b[:]), 10))
+	a.begin(p, g, rules.PackageGrade(grade), strconv.FormatUint(a.nextSeed(p, g), 10))
+}
+
+// nextSeed is the seed of a child's next round of a game. It starts anywhere and then counts up: games
+// deal their words and questions by it, so that none comes back before its list was used.
+func (a *Agent) nextSeed(p *rules.Policy, g *rules.Game) uint64 {
+	key := "|" + g.ID
+	if p != nil && p.Child != nil {
+		key = p.Child.ID + key
+	}
+	seed, known := a.s.Seeds[key]
+	if !known {
+		var b [8]byte
+		_, _ = crand.Read(b[:])
+		seed = binary.LittleEndian.Uint64(b[:])
+	}
+	if a.s.Seeds == nil {
+		a.s.Seeds = map[string]uint64{}
+	}
+	a.s.Seeds[key], a.dirty = seed+1, true
+	return seed + 1
 }
 
 func (a *Agent) begin(p *rules.Policy, g *rules.Game, grade, seed string) {

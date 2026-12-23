@@ -10,8 +10,8 @@ interface Puzzle { performers: Performer[]; clues: Clue[]; hats: boolean; answer
 /** The performer on each podium, from the left. */
 type State = (number | null)[];
 
-const FACES: Record<string, string> = { penguin: '🐧', lion: '🦁', elephant: '🐘', bear: '🐻', monkey: '🐵' };
-const HATS: Record<string, string> = { red: '#ff5c5c', blue: '#5c9cff', yellow: '#ffd24d', green: '#5fd068', purple: '#b07cff' };
+const FACES: Record<string, string> = { penguin: '🐧', lion: '🦁', elephant: '🐘', bear: '🐻', monkey: '🐵', tiger: '🐯', panda: '🐼', koala: '🐨', frog: '🐸', pig: '🐷', rabbit: '🐰', fox: '🦊' };
+const HATS: Record<string, string> = { red: '#ff5c5c', blue: '#5c9cff', yellow: '#ffd24d', green: '#5fd068', purple: '#b07cff', orange: '#ff9f43', white: '#f5f7fa' };
 /** The place each podium stands for: 1st in the middle, 2nd to its left, 3rd to its right. */
 const places = (n: number) => (n === 3 ? [2, 1, 3] : n === 4 ? [4, 2, 1, 3] : [4, 2, 1, 3, 5]);
 const nth = (k: number) => ['1st', '2nd', '3rd', '4th', '5th'][k - 1];
@@ -29,7 +29,7 @@ function holds(p: Pick<Puzzle, 'performers'>, c: Clue, line: number[]): boolean 
   }
 }
 
-function text(p: Puzzle, c: Clue): string {
+function text(p: Pick<Puzzle, 'performers' | 'hats'>, c: Clue): string {
   const n = p.performers.length, who = (i: number) => (p.hats ? `the one in the ${p.performers[i].hat} hat` : `the ${p.performers[i].kind}`), place = (i: number) => `${nth(places(n)[i])} place`;
   const t = (() => {
     switch (c.is) {
@@ -94,6 +94,8 @@ export default game<Puzzle, State>({
       if (fits(clues).length !== 1) continue;
       // Leave out what isn't needed.
       for (const c of [...clues]) { const rest = clues.filter((k) => k !== c); if (rest.length && fits(rest).length === 1) clues = rest; }
+      // On a phone the clues have to fit beside the podiums.
+      if (clues.map((c) => text({ performers, hats: g.n >= 7 }, c)).join('').length > 190) continue;
       return { performers, clues, hats: g.n >= 7, answer: line };
     }
   },

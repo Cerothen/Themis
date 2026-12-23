@@ -109,8 +109,16 @@ function View({ p, s, set, finish, live }: ViewProps<Puzzle, State>) {
   );
 }
 
+/** Two, three, four and five of the seven pieces, for the grades to 4. */
+const SETS = [
+  [[LARGE, LARGE], [LARGE, MEDIUM], [LARGE, SQUARE], [LARGE, SLANTED], [MEDIUM, SQUARE], [MEDIUM, SLANTED], [LARGE, SMALL], [MEDIUM, SMALL]],
+  [[LARGE, LARGE, MEDIUM], [LARGE, LARGE, SQUARE], [LARGE, LARGE, SLANTED], [LARGE, MEDIUM, SQUARE], [LARGE, MEDIUM, SMALL], [LARGE, SQUARE, SMALL], [MEDIUM, SMALL, SMALL], [LARGE, SLANTED, SMALL]],
+  [[LARGE, SQUARE, SMALL, SMALL], [LARGE, LARGE, MEDIUM, SQUARE], [LARGE, LARGE, SMALL, SMALL], [LARGE, MEDIUM, SMALL, SMALL], [LARGE, SLANTED, SMALL, SMALL], [LARGE, LARGE, SQUARE, SLANTED], [LARGE, MEDIUM, SQUARE, SLANTED]],
+  [[LARGE, LARGE, MEDIUM, SQUARE, SLANTED], [LARGE, LARGE, MEDIUM, SMALL, SMALL], [LARGE, LARGE, SQUARE, SMALL, SMALL], [LARGE, LARGE, SLANTED, SMALL, SMALL], [LARGE, MEDIUM, SQUARE, SMALL, SMALL], [LARGE, MEDIUM, SLANTED, SMALL, SMALL], [LARGE, SQUARE, SLANTED, SMALL, SMALL]],
+];
+
 function make(r: Rng, n: number): Puzzle | null {
-  const pieces = n < 0 ? [LARGE, LARGE] : n === 0 ? [LARGE, LARGE, MEDIUM] : n <= 2 ? [LARGE, SQUARE, SMALL, SMALL] : n <= 4 ? [LARGE, LARGE, MEDIUM, SQUARE, SLANTED] : [LARGE, LARGE, MEDIUM, SMALL, SMALL, SQUARE, SLANTED];
+  const pieces = n <= 4 ? r.deal(SETS[n < 0 ? 0 : n === 0 ? 1 : n <= 2 ? 2 : 3]) : [LARGE, LARGE, MEDIUM, SMALL, SMALL, SQUARE, SLANTED];
   const out: Placed[] = [], covered = new Set<number>();
   for (const piece of pieces) {
     let best: Placed | null = out.length ? null : { turns: r.int(0, 3), x: 0, y: 0 }, least = Infinity;

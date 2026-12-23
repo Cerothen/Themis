@@ -1,4 +1,5 @@
 import { game, type ViewProps } from '../../kit/game';
+import { groups } from '../../kit/rng';
 import { Button, Split, Svg } from '../../kit/ui';
 
 type Op = 'turn' | 'flip' | 'tip';
@@ -56,11 +57,13 @@ export default game<Puzzle, Op[]>({
     const [size, ops, least, max, few, many]: [number, Op[], number, number, number, number] =
       n <= 1 ? [3, ['flip'], 1, 1, 2, 4] : n <= 3 ? [3, ['turn', 'flip'], 1, 2, 3, 4] : n <= 6 ? [3, ['turn', 'flip', 'tip'], 2, 2, 3, 5] : [4, ['turn', 'flip', 'tip'], 2, 2, 4, 7];
     const all = Array.from({ length: size * size }, (_, c) => c);
+    // Every turn and flip must look different, so that there is one way to see it.
+    const plain = (start: number[]) => (['turn', 'flip', 'tip'] as Op[]).map((op) => apply(size, op, start)).concat([apply(size, 'turn', apply(size, 'turn', start))]).every((c) => String(c) !== String(start));
+    // On the small board each pattern comes once before one comes back.
+    const small = size === 3 && r.deal(Array.from({ length: many - few + 1 }, (_, k) => groups(all, few + k)).flat().filter(plain));
     for (;;) {
-      const start = r.shuffle(all).slice(0, r.int(few, many)).sort((a, b) => a - b);
-      // Every turn and flip must look different, so that there is one way to see it.
-      const twins = (['turn', 'flip', 'tip'] as Op[]).map((op) => apply(size, op, start)).concat([apply(size, 'turn', apply(size, 'turn', start))]);
-      if (twins.some((c) => String(c) === String(start))) continue;
+      const start = small || r.shuffle(all).slice(0, r.int(few, many)).sort((a, b) => a - b);
+      if (!small && !plain(start)) continue;
       let target = start;
       for (let i = r.int(least, max + 1); i > 0; i--) target = apply(size, r.pick(ops), target);
       const way = shortest(size, start, target, ops);

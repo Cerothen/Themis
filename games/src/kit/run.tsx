@@ -14,7 +14,7 @@ interface Report<S> { prompt: string; answer: string; given: string; durationMs:
 
 /** What a seed and a grade make; the host's generator makes it the same everywhere. */
 export function puzzle<P, S>(g: Game<P, S>, config: Pick<Config, 'seed' | 'grade'>, random: (seed: string) => () => number): P {
-  return g.make(new Rng(random(config.seed)), gradeOf(config.grade));
+  return g.make(new Rng(random(config.seed), config.seed), gradeOf(config.grade));
 }
 
 function Round<P, S>({ g, config, p }: { g: Game<P, S>; config: Config; p: P }) {

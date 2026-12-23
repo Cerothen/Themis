@@ -88,13 +88,27 @@ const LINES: Record<string, P2[]> = {
   zigzag: [[0, 1], [0.35, 0], [0.7, 1], [1.05, 0], [1.4, 1]],
   wave: Array.from({ length: 25 }, (_, i): P2 => [i * 0.07, 0.5 + 0.35 * Math.sin((i * Math.PI) / 6)]),
   circle: arc(0.5, 0.5, 0.5, 0.5, -90, -450),
+  'steep hill': [[0, 1], [1, 0]],
+  mountain: [[0, 1], [0.6, 0], [1.2, 1]],
+  valley: [[0, 0], [0.6, 1], [1.2, 0]],
+  triangle: [[0.5, 0], [1, 1], [0, 1], [0.5, 0]],
+  square: [[0, 0], [0, 1], [1, 1], [1, 0], [0, 0]],
+  diamond: [[0.5, 0], [0, 0.5], [0.5, 1], [1, 0.5], [0.5, 0]],
+  rectangle: [[0, 0.15], [0, 0.85], [1.4, 0.85], [1.4, 0.15], [0, 0.15]],
+  stairs: [[0, 1], [0, 0.66], [0.45, 0.66], [0.45, 0.33], [0.9, 0.33], [0.9, 0], [1.35, 0]],
+  rainbow: arc(0.7, 0.9, 0.7, 0.8, -180, 0),
+  'big smile': arc(0.7, 0.1, 0.7, 0.8, 180, 0),
+  egg: arc(0.5, 0.5, 0.38, 0.5, -90, -450),
+  river: Array.from({ length: 25 }, (_, i): P2 => [0.5 + 0.3 * Math.sin((i * Math.PI) / 6), i / 24]),
+  snail: Array.from({ length: 41 }, (_, i): P2 => { const t = (i * Math.PI) / 10, far = 0.1 + i * 0.01; return [0.5 + far * Math.cos(t), 0.5 + far * Math.sin(t)]; }),
+  arrow: [[0, 0.5], [1.2, 0.5], [0.8, 0.15], [1.2, 0.5], [0.8, 0.85]],
 };
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz';
 
 function make(r: Rng, n: number, grade: GradeKey): Puzzle {
-  if (n < 0) { const text = r.pick(Object.keys(LINES)); return { text, kind: 'line', cursive: false, strokes: [LINES[text]], near: 0.2 }; }
-  const word = (g: GradeKey, max: number) => r.pick([...words.grades[g], ...words.grades.SK, ...words.grades.JK].filter((w) => w.length <= max && /^[a-z]{2,}$/.test(w)));
-  const text = n === 0 ? r.pick([...ALPHABET.toUpperCase()]) : n === 2 || (n === 1 && r.bool()) ? r.pick([...ALPHABET]) : n <= 3 ? word(grade, n === 1 ? 3 : 4) : n <= 5 ? word(grade, 6) : `${word(grade, 5)} ${word('G3', 4)}`;
+  if (n < 0) { const text = r.deal(Object.keys(LINES)); return { text, kind: 'line', cursive: false, strokes: [LINES[text]], near: 0.2 }; }
+  const word = (g: GradeKey, max: number) => r.deal([...words.grades[g], ...words.grades.SK, ...words.grades.JK].filter((w) => w.length <= max && /^[a-z]{2,}$/.test(w)));
+  const text = n === 0 ? r.deal([...ALPHABET.toUpperCase()]) : n <= 2 && r.deal([true, false]) ? r.deal([...ALPHABET]) : n <= 3 ? word(grade, n <= 2 ? 3 : 4) : n <= 5 ? word(grade, 6) : `${word(grade, 5)} ${word('G3', 4)}`;
   const cursive = n >= 2;
   return { text, kind: text.length === 1 ? 'letter' : 'word', cursive, strokes: write(text, cursive), near: n <= 0 ? 0.17 : n <= 2 ? 0.15 : 0.14 };
 }

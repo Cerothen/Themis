@@ -3,8 +3,15 @@ import { game, type ViewProps } from '../../kit/game';
 import { Drag } from '../../kit/ui';
 
 /** Canadian money in cents. For making change there is a price and what was paid. */
-interface Puzzle { target: number; money: number[]; price?: number; paid?: number; most?: number }
+interface Puzzle { target: number; money: number[]; price?: number; paid?: number; most?: number; /** What is paid for. */ thing?: string }
 
+/** What costs up to a dollar, up to three, up to a hundred, and more. */
+const SHOP: [number, string[]][] = [
+  [100, ['an apple 🍎', 'a banana 🍌', 'a cookie 🍪', 'a pencil ✏️', 'a balloon 🎈', 'a candy 🍬', 'a sticker ⭐', 'a carrot 🥕', 'a lollipop 🍭', 'an egg 🥚', 'a flower 🌼', 'a marble 🔵']],
+  [300, ['an ice cream 🍦', 'a donut 🍩', 'a juice 🍹', 'a hot dog 🌭', 'a card 💌', 'a muffin 🍰', 'a bus ride 🚌', 'a notebook 📓', 'a bag of popcorn 🍿', 'a loaf of bread 🍞', 'a paint brush 🖌️', 'a slice of pizza 🍕']],
+  [10000, ['a book 📕', 'a ball ⚽', 'a T-shirt 👕', 'a hat 🎩', 'a puzzle 🎲', 'a movie ticket 🎬', 'a lamp 💡', 'a teddy bear 🐻', 'a backpack 🎒', 'a cake 🎂', 'an umbrella ☂️', 'a plant 🌵', 'a pair of socks 👟', 'a board game 🎯', 'a kite 🎏']],
+  [Infinity, ['a bicycle 🚲', 'a guitar 🎸', 'a jacket 🧥', 'a camera 📷', 'a tent ⛺', 'a watch ⌚', 'a skateboard 🏂', 'a pair of skates ⛸️', 'a drum 🥁', 'a chair 💺', 'a radio 📻', 'a train ticket 🚆']],
+];
 const COINS = [5, 10, 25, 100, 200], ALL = [...COINS, 500, 1000, 2000];
 const MAX = 30;
 const cents = (c: number) => (c < 100 ? `${c}¢` : `$${(c / 100).toFixed(2)}`);
@@ -46,19 +53,23 @@ function View({ p, s, set, live }: ViewProps<Puzzle, number[]>) {
   );
 }
 
+function make(r: Rng, n: number): Puzzle {
+  if (n <= 1) return { target: r.dealt(1, n === 1 ? 20 : n === 0 ? 12 : 8) * 5, money: n === 1 ? [5, 10, 25] : [5, 10] };
+  if (n <= 3) return n === 3 && r.bool() ? change(r, 50, 495, COINS) : { target: r.dealt(5, 60) * 5, money: COINS };
+  if (n <= 6) return r.bool() ? change(r, 100, 4995, ALL) : { target: r.int(40, 2000) * 5, money: ALL };
+  const target = r.int(100, 4000) * 5;
+  return { target, money: ALL, most: fewest(target, ALL).length };
+}
+
 export default game<Puzzle, number[]>({
   make(r, g) {
-    const n = g.n;
-    if (n <= 1) return { target: r.int(2, n === 1 ? 10 : 8) * 5, money: n === 1 ? [5, 10, 25] : [5, 10] };
-    if (n <= 3) return n === 3 && r.bool() ? change(r, 50, 495, COINS) : { target: r.int(5, 60) * 5, money: COINS };
-    if (n <= 6) return r.bool() ? change(r, 100, 4995, ALL) : { target: r.int(40, 2000) * 5, money: ALL };
-    const target = r.int(100, 4000) * 5;
-    return { target, money: ALL, most: fewest(target, ALL).length };
+    const p = make(r, g.n), thing = r.deal(SHOP.find(([up]) => (p.price ?? p.target) <= up)![1]);
+    return p.price || r.int(1, 4) > 1 ? { ...p, thing } : p;
   },
   begin: () => [],
   check: (p, s) => total(s) === p.target && (!p.most || s.length <= p.most),
   solve: (p) => fewest(p.target, p.money),
-  prompt: (p) => (p.price ? `Something costs ${cents(p.price)}. You get ${cents(p.paid!)}. Give the change.` : `Put ${cents(p.target)} in the vault${p.most ? ` with at most ${p.most} pieces` : ''}`),
+  prompt: (p) => (p.price ? `You sell ${p.thing} for ${cents(p.price)} and get ${cents(p.paid!)}. Give the change.` : p.thing ? `Pay ${cents(p.target)} for ${p.thing}${p.most ? ` with at most ${p.most} pieces` : ''}` : `Put ${cents(p.target)} in the vault${p.most ? ` with at most ${p.most} pieces` : ''}`),
   answer: (p) => `${cents(p.target)}: ${fewest(p.target, p.money).map(cents).join(' + ')}`,
   given: (_, s) => `${cents(total(s))} in ${s.length} ${s.length === 1 ? 'piece' : 'pieces'}`,
   ready: (_, s) => s.length > 0,

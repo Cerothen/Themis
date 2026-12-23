@@ -10,6 +10,8 @@ interface Puzzle { habitat: string; chain: Organism[]; tray: Organism[]; roles: 
 type State = (string | null)[];
 
 const { $comment: _, ...HABITATS } = file as unknown as Record<string, Organism[][]>;
+/** Habitats with much of the same life: what lives in one could belong in the other. */
+const ALIKE = [['forest', 'meadow', 'farm'], ['ocean', 'Arctic'], ['savanna', 'desert']];
 const EATERS = ['primary', 'secondary', 'tertiary'];
 const role = (p: Puzzle, i: number) => (i === 0 ? 'producer' : i === p.chain.length - 1 ? 'top consumer' : `${EATERS[i - 1]} consumer`);
 const names = (p: Puzzle) => p.chain.map(([, name]) => name);
@@ -42,10 +44,11 @@ function View({ p, s, set, live }: ViewProps<Puzzle, State>) {
 export default game<Puzzle, State>({
   make(r, g) {
     const [length, others] = g.n < 0 ? [2, 0] : g.n === 0 ? [2, 1] : g.n <= 2 ? [3, 1] : g.n === 3 ? [3, 2] : g.n <= 5 ? [4, 2] : [5, 2];
-    const [habitat, full] = r.pick(Object.entries(HABITATS).flatMap(([h, all]) => all.filter((c) => c.length >= length).map((c) => [h, c] as const)));
+    const [habitat, full] = r.deal(Object.entries(HABITATS).flatMap(([h, all]) => all.filter((c) => c.length >= length).map((c) => [h, c] as const)));
     // The first links of a chain are a chain too.
     const chain = full.slice(0, length), here = HABITATS[habitat].flat(), seen = new Set(here.map(([, n]) => n)), pictures = new Set(chain.map(([i]) => i));
-    const strangers = r.shuffle(Object.values(HABITATS).flat().flat()).filter(([icon, name]) => !seen.has(name) && !pictures.has(icon) && !!seen.add(name) && !!pictures.add(icon)).slice(0, others);
+    const alike = ALIKE.find((a) => a.includes(habitat)) ?? [];
+    const strangers = r.shuffle(Object.entries(HABITATS).filter(([h]) => !alike.includes(h)).flatMap(([, all]) => all.flat())).filter(([icon, name]) => !seen.has(name) && !pictures.has(icon) && !!seen.add(name) && !!pictures.add(icon)).slice(0, others);
     return { habitat, chain, tray: r.shuffle([...chain, ...strangers]), roles: g.n >= 6 };
   },
   begin: (p) => p.chain.map(() => null),

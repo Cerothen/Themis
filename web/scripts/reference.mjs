@@ -172,7 +172,7 @@ function games() {
   return `${note('shared/games/registry.yaml')}
 # Built-in games
 
-${all.length} games come with the server. All of them can earn time and can be put on a child's free-time list, work without internet, and follow the child's grade from JK (about 4 years) to grade 8, along the Ontario curriculum. Press **Try** under **Learning › Games** to play any of them in the browser.
+${all.length} games come with the server. All of them can earn time and can be put on a child's free-time list, work without internet, and follow the child's grade from JK (about 4 years) to grade 8, along the Ontario curriculum. Press **Try** under **Learning › Games** to play any of them in the browser. Words, sentences and questions are dealt like cards from a shuffled deck: a child sees everything in a list once before any of it comes back.
 
 ${Object.entries(kinds).map(([k, name]) => `## ${name}\n\n${table(['Game', 'Grades', 'What the child does'], all.filter((g) => g.category === k).sort((a, b) => a.name.localeCompare(b.name)).map((g) => [`**${g.name}**${g.freeSkips ? ' (free skips)' : ''}`, `${grade(g.gradeMin)} to ${grade(g.gradeMax)}`, GAMES[g.key]]))}${all.filter((g) => g.category === k && SHOTS.includes(g.key)).map((g) => `\n\n![${g.name}](images/game-${g.key}.webp)`).join('')}`).join('\n\n')}
 

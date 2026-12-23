@@ -11,6 +11,16 @@ const TOPICS: [string, [string, string][]][] = [
   ['Class pets', [['🐶', 'Dogs'], ['🐱', 'Cats'], ['🐟', 'Fish'], ['🐰', 'Rabbits'], ['🐦', 'Birds']]],
   ['Weather this month', [['☀️', 'Sunny'], ['🌧️', 'Rainy'], ['☁️', 'Cloudy'], ['❄️', 'Snowy'], ['🌬️', 'Windy']]],
   ['Favourite sport', [['⚽', 'Soccer'], ['🏒', 'Hockey'], ['🏀', 'Basketball'], ['⚾', 'Baseball'], ['🏊', 'Swimming']]],
+  ['How we get to school', [['🚌', 'Bus'], ['🚗', 'Car'], ['🚲', 'Bike'], ['🚶', 'Walk'], ['🛴', 'Scooter']]],
+  ['Instruments we play', [['🎸', 'Guitar'], ['🎹', 'Piano'], ['🥁', 'Drums'], ['🎻', 'Violin'], ['🎺', 'Trumpet']]],
+  ['Books we borrowed', [['🚀', 'Space'], ['🐉', 'Dragons'], ['🐴', 'Horses'], ['🔬', 'Science'], ['🏰', 'Castles']]],
+  ['Birds we saw', [['🦆', 'Ducks'], ['🦉', 'Owls'], ['🐦', 'Jays'], ['🦅', 'Hawks'], ['🦃', 'Turkeys']]],
+  ['Lunches sold', [['🍕', 'Pizza'], ['🌭', 'Hot dogs'], ['🍲', 'Soup'], ['🍔', 'Burgers'], ['🌮', 'Tacos']]],
+  ['Trash from the beach', [['🥄', 'Spoons'], ['🍾', 'Bottles'], ['📰', 'Paper'], ['🎈', 'Balloons'], ['👟', 'Shoes']]],
+  ['Vegetables we grew', [['🥕', 'Carrots'], ['🌽', 'Corn'], ['🥔', 'Potatoes'], ['🥒', 'Cukes'], ['🍅', 'Tomatoes']]],
+  ['Pets at the vet', [['🐢', 'Turtles'], ['🐹', 'Hamsters'], ['🐍', 'Snakes'], ['🐴', 'Horses'], ['🐱', 'Cats']]],
+  ['Bugs we counted', [['🐜', 'Ants'], ['🐝', 'Bees'], ['🐞', 'Ladybugs'], ['🦋', 'Butterflies'], ['🐌', 'Snails']]],
+  ['Rocks collected', [['⚪', 'White'], ['⚫', 'Black'], ['🔴', 'Red'], ['🔵', 'Blue'], ['💎', 'Crystals']]],
 ];
 const free = (p: Puzzle, i: number) => p.goal === 'match' || i === p.values.length - 1;
 const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
@@ -53,7 +63,7 @@ function View({ p, s, set, live }: ViewProps<Puzzle, number[]>) {
 }
 
 function make(r: Rng, n: number): Puzzle {
-  const [topic, all] = r.pick(TOPICS), items = (k: number) => r.shuffle(all).slice(0, k), value = (max: number, step: number) => step * r.int(1, max / step);
+  const [topic, all] = r.deal(TOPICS), items = (k: number) => r.shuffle(all).slice(0, k), value = (max: number, step: number) => step * r.int(1, max / step);
   const match = (k: number, step: number, max: number): Puzzle => ({ goal: 'match', topic, items: items(k), values: Array.from({ length: k }, () => value(max, step)), step, max, wanted: 0, pictures: n <= 0 });
   const mean = (k: number, step: number, max: number): Puzzle => {
     const values = r.until(() => Array.from({ length: k }, () => value(max, step)), (v) => sum(v) % k === 0);

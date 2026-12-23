@@ -18,8 +18,8 @@ type Puzzle =
 /** What is picked (things, closed switches), which one (floor, weight) and how much (push, mark). */
 interface State { picks: number[]; which: number; much: number }
 
-const FLOAT: Thing[] = ([['🍃', 'leaf'], ['🦆', 'toy duck'], ['🍎', 'apple'], ['🍼', 'empty bottle'], ['🏐', 'ball'], ['🎃', 'pumpkin'], ['🍊', 'orange'], ['⛵', 'toy boat']] as const).map(([i, n]) => [i, n, true]);
-const SINK: Thing[] = ([['🔑', 'key'], ['💍', 'ring'], ['🥄', 'spoon'], ['🔨', 'hammer'], ['✂️', 'scissors'], ['🔩', 'bolt'], ['💎', 'gem'], ['⚓', 'anchor']] as const).map(([i, n]) => [i, n, false]);
+const FLOAT: Thing[] = ([['🍃', 'leaf'], ['🦆', 'toy duck'], ['🍎', 'apple'], ['🍼', 'empty bottle'], ['🏐', 'ball'], ['🎃', 'pumpkin'], ['🍊', 'orange'], ['⛵', 'toy boat'], ['🍋', 'lemon'], ['🎈', 'balloon'], ['✏️', 'pencil'], ['🏀', 'basketball'], ['🥒', 'cucumber'], ['🌰', 'acorn'], ['🍉', 'watermelon'], ['🎾', 'tennis ball']] as const).map(([i, n]) => [i, n, true]);
+const SINK: Thing[] = ([['🔑', 'key'], ['💍', 'ring'], ['🥄', 'spoon'], ['🔨', 'hammer'], ['✂️', 'scissors'], ['🔩', 'bolt'], ['💎', 'gem'], ['⚓', 'anchor'], ['🔧', 'wrench'], ['🔔', 'bell'], ['🍴', 'fork'], ['🎳', 'bowling ball'], ['🏺', 'clay pot'], ['📎', 'paper clip'], ['🐚', 'shell'], ['⛓️', 'chain']] as const).map(([i, n]) => [i, n, false]);
 const FLOORS = [{ name: 'ice', grip: 0.5, color: '#bfe6ff' }, { name: 'wood', grip: 1, color: '#b98b5e' }, { name: 'carpet', grip: 2, color: '#a55a6f' }];
 const BULBS = [{ name: 'red', color: '#ff5c5c' }, { name: 'green', color: '#5fd068' }, { name: 'blue', color: '#5c9cff' }];
 const MARKS = 6;
@@ -131,29 +131,45 @@ function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, State>) {
   );
 }
 
-function make(r: Rng, n: number): Puzzle {
-  if (n <= 1) {
-    const count = n + 3, f = r.int(1, count - 1);
-    return { kind: 'float', things: r.shuffle([...r.shuffle(FLOAT).slice(0, f), ...r.shuffle(SINK).slice(0, count - f)]) };
-  }
-  if (n <= 3) {
-    const solution = { ...nothing, which: r.int(0, 2), much: r.int(2, 10) }, d = slide(solution);
-    return { kind: 'friction', fixed: n === 2 ? solution.which : null, from: d - 0.5, to: d + 0.5, solution };
-  }
-  if (n === 4 || n === 6) {
-    const switches = n === 4 ? 3 : 5, all = Array.from({ length: switches }, (_, i) => i);
-    const bulbs = BULBS.map(() => r.shuffle(all).slice(0, n === 4 ? 1 : 2).sort());
-    // What some switches light, so that it can be done.
-    const picks = r.until(() => all.filter(() => r.bool()), (c) => glowing({ bulbs }, c).length > 0);
-    return { kind: 'circuit', switches, bulbs, lit: glowing({ bulbs }, picks), solution: { ...nothing, picks } };
-  }
-  if (n === 8) return r.until(() => {
-    const much = r.int(1, 4), push = r.int(1, 9) * 50;
-    return { kind: 'fulcrum' as const, load: (push * (10 - much)) / much, push, bar: 10, solution: { ...nothing, much } };
-  }, (p) => p.load <= 2000 && Number.isInteger(p.load));
-  const weights = r.shuffle([1, 2, 3, 4, 5, 6]).slice(0, n === 5 ? 1 : 3).sort();
+const float = (r: Rng, count: number): Puzzle => {
+  const f = r.int(1, count - 1);
+  return { kind: 'float', things: r.shuffle([...r.shuffle(FLOAT).slice(0, f), ...r.shuffle(SINK).slice(0, count - f)]) };
+};
+function friction(r: Rng, free: boolean): Puzzle {
+  const solution = { ...nothing, which: r.dealt(0, 2), much: r.dealt(2, 10) }, d = slide(solution);
+  return { kind: 'friction', fixed: free ? null : solution.which, from: d - 0.5, to: d + 0.5, solution };
+}
+function circuit(r: Rng, switches: number, each: number): Puzzle {
+  const all = Array.from({ length: switches }, (_, i) => i);
+  const bulbs = BULBS.map(() => r.shuffle(all).slice(0, each).sort());
+  // What some switches light, so that it can be done.
+  const picks = r.until(() => all.filter(() => r.bool()), (c) => glowing({ bulbs }, c).length > 0);
+  return { kind: 'circuit', switches, bulbs, lit: glowing({ bulbs }, picks), solution: { ...nothing, picks } };
+}
+function lever(r: Rng, count: number): Puzzle {
+  const weights = r.shuffle([1, 2, 3, 4, 5, 6]).slice(0, count).sort();
   const [load, at, which, much] = r.until(() => { const w = r.int(0, weights.length - 1), m = r.int(1, MARKS), a = r.int(1, 5); return [(weights[w] * m) / a, a, w, m]; }, ([l]) => Number.isInteger(l) && l < 10);
   return { kind: 'lever', load, at, weights, solution: { ...nothing, which, much } };
+}
+const fulcrum = (r: Rng): Puzzle => r.until(() => {
+  const bar = r.pick([6, 8, 9, 10]), much = r.int(1, Math.floor(bar / 2) - 1), push = r.int(1, 18) * 25;
+  return { kind: 'fulcrum' as const, load: (push * (bar - much)) / much, push, bar, solution: { ...nothing, much } };
+}, (p) => p.load <= 2000 && Number.isInteger(p.load));
+
+/** Every grade has more than one experiment, the newest of them most often. */
+function make(r: Rng, n: number): Puzzle {
+  const pushed = () => friction(r, n > 2), wires = () => circuit(r, 5, 2), three = () => lever(r, 3), support = () => fulcrum(r);
+  // The same function twice comes twice as often.
+  const kinds: Record<number, (() => Puzzle)[]> = {
+    2: [pushed, pushed, () => float(r, 4), () => float(r, 5)],
+    3: [pushed, pushed, () => circuit(r, 3, 1), () => float(r, 5)],
+    4: [() => circuit(r, 4, 1), () => circuit(r, 4, 2), pushed, () => lever(r, 1)],
+    5: [() => lever(r, 1), () => lever(r, 2), () => circuit(r, 4, 2), pushed],
+    6: [wires, wires, () => lever(r, 2), () => lever(r, 3)],
+    7: [three, three, wires, support],
+    8: [support, support, three, wires],
+  };
+  return n <= 1 ? float(r, n + 3) : r.deal(kinds[n])();
 }
 
 const list = (names: string[]) => names.join(' and ') || 'nothing';

@@ -1,4 +1,5 @@
 import { game, type ViewProps } from '../../kit/game';
+import { groups } from '../../kit/rng';
 import { Svg } from '../../kit/ui';
 
 type Line = 'vertical' | 'horizontal' | 'diagonal' | 'both';
@@ -51,6 +52,8 @@ export default game<Puzzle, number[]>({
       : r.bool() ? [8, 'both', r.int(3, 5)] : [8, 'diagonal', r.int(6, 9)];
     const blank = { size, line, pattern: [] };
     const cells = Array.from({ length: size * size }, (_, c) => c).filter((c) => source(blank, c));
+    // Few squares make few patterns: each of them once, before one comes back.
+    if (n <= 1) return { size, line, pattern: r.deal((n < 0 ? [2, 3] : [2, 3, 4]).flatMap((k) => groups(cells, k))) };
     return { size, line, pattern: r.shuffle(cells).slice(0, count).sort((a, b) => a - b) };
   },
   begin: () => [],

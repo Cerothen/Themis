@@ -38,6 +38,21 @@ import kotlinx.serialization.json.JsonObject
 import java.io.File
 import java.time.Instant
 
+object GameSeeds {
+    /**
+     * The seed of a child's next round of a game. It starts anywhere and then counts up: games deal
+     * their words and questions by it, so that none comes back before its list was used.
+     */
+    @Synchronized
+    fun next(ctx: Context, child: String, game: String): Long {
+        val prefs = ctx.getSharedPreferences("game_seeds", Context.MODE_PRIVATE)
+        val key = "$child|$game"
+        val seed = if (prefs.contains(key)) prefs.getLong(key, 0) + 1 else java.security.SecureRandom().nextLong()
+        prefs.edit().putLong(key, seed).apply()
+        return seed
+    }
+}
+
 /**
  * Saved game state (spec 2.0 saveState) per child and game, kept on the device and on the server so
  * all of the child's devices share it; the newest save wins.

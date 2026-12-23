@@ -44,8 +44,8 @@ interface Level { angles: number[]; powers: number; unit?: number; far: Point; h
 const from = (a: number, b: number, step: number) => Array.from({ length: (b - a) / step + 1 }, (_, i) => a + i * step);
 /** By grade, from JK: up to grade 2 the power is the number the ball lands on. */
 const LEVELS: Level[] = [
-  { angles: [45], powers: 5, unit: 2, far: [1, 5], half: 0.8 },
-  { angles: [45], powers: 7, unit: 2, far: [2, 7], half: 0.8 },
+  { angles: [45], powers: 8, unit: 2, far: [1, 8], half: 0.8 },
+  { angles: [45], powers: 10, unit: 1, far: [2, 10], half: 0.4 },
   { angles: [45], powers: 10, unit: 1, far: [3, 10], half: 0.4 },
   { angles: [45], powers: 12, unit: 2, far: [2, 12], half: 0.6 },
   { angles: [30, 45, 60], powers: 12, far: [8, 16], high: [1, 2], half: 0.6 },
@@ -98,8 +98,8 @@ export default game<Puzzle, State>({
   make(r, g) {
     const lv = LEVELS[g.n + 1], round = (v: number) => Math.round(v * 2) / 2;
     for (;;) {
-      const n = r.int(...lv.far), hx = lv.unit ? n * lv.unit : n, hy = lv.high ? r.int(...lv.high) : 0;
-      const launch: Point = lv.coordinates ? [-r.int(2, 5), r.int(0, 2)] : [0, 0], hoop: Point = [launch[0] + hx, hy];
+      const n = lv.unit ? r.dealt(...lv.far) : r.int(...lv.far), from0 = lv.unit && g.n >= 0 ? r.dealt(0, g.n === 0 ? 3 : 9) * lv.unit : 0, hx = lv.unit ? n * lv.unit : n, hy = lv.high ? r.int(...lv.high) : 0;
+      const launch: Point = lv.coordinates ? [-r.int(2, 5), r.int(0, 2)] : [from0, 0], hoop: Point = [launch[0] + hx, hy];
       const wall: Point | null = lv.high ? [round(launch[0] + (hx * r.int(35, 65)) / 100), round(hy + r.int(10, 35) / 10)] : null;
       const p: Puzzle = { launch, hoop, half: lv.half, angles: lv.angles, powers: lv.powers, unit: lv.unit ?? 0, wall, wind: lv.wind ? (r.int(-2, 2) * lv.wind) / 2 : 0, coordinates: !!lv.coordinates, solution: { angle: 0, power: 0 } };
       const wins = lv.angles.flatMap((angle) => from(1, lv.powers, 1).map((power) => ({ angle, power }))).filter((s) => fly(p, s).end === 'scored');
@@ -114,7 +114,7 @@ export default game<Puzzle, State>({
   check: (p, s) => fly(p, s).end === 'scored',
   solve: (p) => p.solution,
   prompt: (p) => p.coordinates ? `Launch from (${num(p.launch[0])}, ${p.launch[1]}) into the hoop at (${num(p.hoop[0])}, ${p.hoop[1]})${wind(p)}`
-    : p.unit ? `The basket is at ${p.hoop[0] / p.unit} on the number line. Pick the power that lands there.`
+    : p.unit ? p.launch[0] ? `The cannon is at ${p.launch[0] / p.unit} and the basket at ${p.hoop[0] / p.unit}. How much power does it take?` : `The basket is at ${p.hoop[0] / p.unit} on the number line. Pick the power that lands there.`
     : `The hoop is ${p.hoop[0]} metres away and ${p.hoop[1]} metres up, over the wall${wind(p)}`,
   answer: (p) => `${p.angles.length > 1 ? `${p.solution.angle}°, ` : ''}power ${p.solution.power}`,
   given: (p, s) => `${p.angles.length > 1 ? `${s.angle}°, ` : ''}power ${s.power}`,

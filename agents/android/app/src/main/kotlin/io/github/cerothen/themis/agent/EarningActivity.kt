@@ -270,8 +270,8 @@ class EarningActivity : ComponentActivity() {
         val pkg = packageFor(key)
         if (pkg == null || !CustomGameFiles.ready(this, pkg)) return close(R.string.game_not_ready, pkg != null)
         downloading = false
-        custom = newRound(pkg, grade, one?.seed ?: random.nextLong())
-        one?.seed = null // later rounds get new seeds
+        custom = newRound(pkg, grade, one?.seed ?: GameSeeds.next(this, app.enforcer.policy()?.child?.id.orEmpty(), key))
+        one?.seed = null // later rounds count on
     }
 
     private fun newRound(pkg: CustomPackage, grade: String, seedValue: Long): CustomRound {

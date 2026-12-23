@@ -6,6 +6,8 @@ interface Puzzle { word: string; tiles: string[] }
 /** For each letter of the word, the tile put there. */
 type State = (number | null)[];
 
+/** Longer words have too many tiles for a phone. */
+const LONGEST = 11;
 /** Vowels and common consonants, easy to take for one another. */
 const DECOYS = [...'aeioulnrstdmcbhp'];
 const built = (p: Puzzle, s: State) => s.map((t) => (t === null ? '_' : p.tiles[t])).join('');
@@ -29,7 +31,7 @@ function View({ p, s, set, live }: ViewProps<Puzzle, State>) {
 /** Hear a word and build it from letter tiles. */
 export default game<Puzzle, State>({
   make(r, g) {
-    const word = r.pick(words.grades[g.key]).toLowerCase(), n = g.n;
+    const word = r.deal(words.grades[g.key].filter((w) => w.length <= LONGEST)).toLowerCase(), n = g.n;
     const extra = Array.from({ length: n <= 0 ? 0 : n === 1 ? 1 : n <= 6 ? 2 : 3 }, () => r.pick(DECOYS));
     return { word, tiles: r.mix([...word, ...extra]) };
   },

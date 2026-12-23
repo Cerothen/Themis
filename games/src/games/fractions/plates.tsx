@@ -1,4 +1,5 @@
 import { game, type ViewProps } from '../../kit/game';
+import { groups } from '../../kit/rng';
 import { Drag, Svg } from '../../kit/ui';
 
 /** Which of two plates has more, or fewer. */
@@ -26,8 +27,9 @@ function View({ p, s, finish, live }: ViewProps<Puzzle, number | null>) {
 
 export default game<Puzzle, number | null>({
   make(r, g) {
-    const max = g.n < 0 ? 5 : 10, a = r.int(1, max), b = r.until(() => r.int(1, max), (v) => v !== a);
-    const [icon, name] = r.pick([['🍪', 'cookies'], ['🍎', 'apples'], ['🍓', 'strawberries'], ['🍌', 'bananas'], ['🐟', 'fish']]);
+    const max = g.n < 0 ? 5 : 10;
+    const [icon, name] = r.deal([['🍪', 'cookies'], ['🍎', 'apples'], ['🍓', 'strawberries'], ['🍌', 'bananas'], ['🐟', 'fish'], ['🍊', 'oranges'], ['🥕', 'carrots'], ['🍩', 'donuts'], ['🌰', 'nuts'], ['🍒', 'cherries'], ['🥚', 'eggs'], ['🧀', 'pieces of cheese'], ['🍬', 'candies']]);
+    const [a, b] = r.shuffle(r.deal(groups(Array.from({ length: max }, (_, i) => i + 1), 2)));
     return { icon, name, plates: [a, b], more: g.n < 0 || r.int(1, 3) > 1 };
   },
   begin: () => null,

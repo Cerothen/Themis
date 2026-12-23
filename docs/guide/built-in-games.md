@@ -2,7 +2,7 @@
 
 # Built-in games
 
-29 games come with the server. All of them can earn time and can be put on a child's free-time list, work without internet, and follow the child's grade from JK (about 4 years) to grade 8, along the Ontario curriculum. Press **Try** under **Learning › Games** to play any of them in the browser.
+29 games come with the server. All of them can earn time and can be put on a child's free-time list, work without internet, and follow the child's grade from JK (about 4 years) to grade 8, along the Ontario curriculum. Press **Try** under **Learning › Games** to play any of them in the browser. Words, sentences and questions are dealt like cards from a shuffled deck: a child sees everything in a list once before any of it comes back.
 
 ## Mathematics
 

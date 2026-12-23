@@ -18,7 +18,7 @@ function View({ p, s, finish, live }: ViewProps<Puzzle, string>) {
 /** Hear a word and pick its right spelling. */
 export default game<Puzzle, string>({
   make(r, g) {
-    const word = r.pick(words.grades[g.key]);
+    const word = r.deal(words.grades[g.key]);
     return { word, choices: r.shuffle([word, ...misspellings(word, 3, r)]) };
   },
   begin: () => '',

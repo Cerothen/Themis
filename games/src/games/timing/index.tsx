@@ -61,13 +61,13 @@ function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, number>) {
 }
 
 function draw(r: Rng, n: number): Puzzle {
-  if (n <= 0) return n < 0 ? { style: 'beat', lights: [{ at: 0, every: 0, first: r.int(1, 5) }], last: 6 } : { style: 'beat', lights: [{ at: 0, every: 0, first: r.int(3, 10) }], last: 12 };
-  if (n === 1) return { style: 'skip', lights: [{ at: r.int(1, 4), every: r.pick([4, 5]), first: 0 }], last: 20 };
-  if (n === 2) return { style: 'skip', lights: [{ at: r.int(1, 9), every: r.pick([5, 10]), first: 0 }], last: 30 };
+  if (n <= 0) return n < 0 ? { style: 'beat', lights: [{ at: 0, every: 0, first: r.dealt(1, 8) }], last: 9 } : { style: 'beat', lights: [{ at: 0, every: 0, first: r.dealt(3, 14) }], last: 15 };
+  if (n === 1) return { style: 'skip', lights: [{ at: r.int(1, 6), every: r.pick([3, 4, 5, 6]), first: 0 }], last: 20 };
+  if (n === 2) return { style: 'skip', lights: [{ at: r.int(1, 9), every: r.pick([4, 5, 6, 8, 10]), first: 0 }], last: 30 };
   if (n === 3) return { style: 'clock', lights: [{ at: r.int(1, 7), every: r.pick([3, 4, 6]), first: r.int(0, 2) }], last: 12, clock: r.int(7, 16) * 60 + r.int(0, 11) * 5 };
   const count = n === 5 || n === 8 ? 3 : 2;
-  const ats = [n <= 5 ? 2 : r.int(2, 4)];
-  while (ats.length < count) ats.push(ats[ats.length - 1] + r.int(2, 5));
+  const ats = [r.int(1, 5)];
+  while (ats.length < count) ats.push(ats[ats.length - 1] + r.int(1, 7));
   if (n <= 5) { const every = r.shuffle([2, 3, 4, 5, 6]); return { style: 'cycles', lights: ats.map((at, i) => ({ at, every: every[i], first: 0 })), last: n === 4 ? 30 : 60 }; }
   const speed = r.pick(n === 6 ? [2, 3, 4, 5] : n === 7 ? [1.5, 2.5, 3.5, 4.5] : [2.5, 4, 7.5]);
   return { style: 'rate', speed, lights: ats.map((at) => ({ at, every: r.int(3, 6), first: n === 8 ? r.int(0, 3) : 0, metres: at * speed })), last: n === 6 ? 40 : n === 7 ? 50 : 60 };

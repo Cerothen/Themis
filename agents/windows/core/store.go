@@ -43,6 +43,7 @@ type state struct {
 	Answers   []rules.Answer       `json:"answers"` // each child's in their latest window
 	Revoked   []string             `json:"revoked"` // rounds the server doesn't know were clicked through
 	Saves     map[string]*gameSave `json:"saves"`   // "child|game"
+	Seeds     map[string]uint64    `json:"seeds"`   // "child|game" to the seed of the latest round
 	Tries     rules.Tries
 	AppsHash  string    `json:"appsHash"`
 	Untrusted bool      `json:"untrusted"` // something answered in the server's place; parents don't know yet

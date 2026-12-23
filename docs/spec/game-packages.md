@@ -204,7 +204,7 @@ Every field has `key` (a letter, then letters, digits or `_`; at most 40 charact
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `seed` | string | A whole number from 0 to 2^64 − 1, in decimal. It doesn't fit a JavaScript number: pass the text to `MDMBridge.random`. An arcade game can ignore it |
+| `seed` | string | A whole number from 0 to 2^64 − 1, in decimal. It doesn't fit a JavaScript number: pass the text to `MDMBridge.random`. An arcade game can ignore it. A child's rounds of a game on one device have seeds that count up by one from a random start, so a game with a list of N questions can use `Number(seed.slice(-15)) % N` to show every question once before one comes back; **Try** and replays may give any seed |
 | `grade` | string | One of the grades. In **Try** a parent can pick any of yours |
 | `settings` | object | Every key of your `settingsSchema` |
 | `locale` | string | The device's language tag, such as `fr-CA`. Compare the part before the dash with your languages, and use your first one when none fits |

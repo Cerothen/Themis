@@ -7,8 +7,9 @@ import { Button, cx, Drag, Split, Svg } from '../../kit/ui';
 type Style = 'cups' | 'halves' | 'quarters' | 'ml' | 'fractions' | 'litres' | 'ratio' | 'percent' | 'units';
 interface Beaker { parts: number; liquid: 0 | 1; unit?: string }
 /** Amounts are whole parts of size: millilitres, or how many parts make one. */
-interface Puzzle { style: Style; size: number; capacity: number; target: number; beakers: Beaker[]; ratio?: [number, number]; most?: number; pours: number[]; /** The flask fills while the child adds, instead of only at the end. */ see?: boolean }
+interface Puzzle { style: Style; size: number; capacity: number; target: number; beakers: Beaker[]; ratio?: [number, number]; most?: number; /** What is brewed. */ name: string; pours: number[]; /** The flask fills while the child adds, instead of only at the end. */ see?: boolean }
 
+const BREWS = ['a giggle', 'a jumping', 'a rainbow', 'an invisible', 'a flying', 'a sleepy', 'a dragon', 'a unicorn', 'a super speed', 'a bubble', 'a thunder', 'a moonlight', 'a pirate', 'a slime', 'a snowball', 'a tickle', 'a robot', 'a dinosaur', 'a growing', 'a shrinking', 'a glowing', 'a mermaid', 'a rocket', 'a hiccup', 'a singing', 'a wizard', 'a monster', 'a volcano', 'a sparkle', 'a time travel'];
 const INK = ['#c04a6b', '#4a7fd0'];
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 function fraction(n: number, d: number): string {
@@ -76,31 +77,32 @@ function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, number[]>) {
 const of = (...parts: number[]): Beaker[] => parts.map((n) => ({ parts: n, liquid: 0 }));
 const mix = (a: number[], b: number[]): Beaker[] => [...a.map((n): Beaker => ({ parts: n, liquid: 0 })), ...b.map((n): Beaker => ({ parts: n, liquid: 1 }))];
 
-function make(r: Rng, n: number): Omit<Puzzle, 'pours'> {
-  if (n === -1) return { see: true, style: 'cups', size: 1, capacity: 7, target: r.int(1, 6), beakers: of(1, 2) };
-  if (n === 0) return { see: true, style: 'halves', size: 2, capacity: 8, target: r.int(1, 7), beakers: of(1, 2) };
-  if (n === 1) return { style: 'cups', size: 1, capacity: 12, target: r.int(3, 10), beakers: of(1, 2, 5), most: 0 };
-  if (n === 2) return { style: 'quarters', size: 4, capacity: 14, target: r.int(3, 12), beakers: of(2, 1), most: 0 };
-  if (n === 3) return { style: 'ml', size: 50, capacity: 44, target: r.int(6, 40), beakers: of(2, 5, 10), most: 0 };
+function make(r: Rng, n: number): Omit<Puzzle, 'pours' | 'name'> {
+  if (n === -1) return { see: true, style: 'cups', size: 1, capacity: 7, target: r.dealt(1, 6), beakers: of(1, 2) };
+  if (n === 0) return { see: true, style: 'halves', size: 2, capacity: 8, target: r.dealt(1, 7), beakers: of(1, 2) };
+  if (n === 1) return { style: 'cups', size: 1, capacity: 12, target: r.dealt(3, 11), beakers: of(1, 2, 5), most: 0 };
+  if (n === 2) return { style: 'quarters', size: 4, capacity: 14, target: r.dealt(3, 13), beakers: of(2, 1), most: 0 };
+  if (n === 3) return { style: 'ml', size: 50, capacity: 44, target: r.dealt(6, 40), beakers: of(2, 5, 10), most: 0 };
   if (n === 4) {
     const sizes = r.shuffle([12, 8, 6, 4, 3]).slice(0, 3).sort((a, b) => b - a);
     return { style: 'fractions', size: 24, capacity: 30, target: r.until(() => Array.from({ length: r.int(2, 3) }, () => r.pick(sizes)).reduce((a, b) => a + b, 0), (t) => t <= 24), beakers: of(...sizes) };
   }
-  if (n === 5) return { style: 'litres', size: 20, capacity: 66, target: r.int(4, 60), beakers: of(2, 5, 10), most: 0 };
+  if (n === 5) return { style: 'litres', size: 20, capacity: 66, target: r.dealt(4, 60), beakers: of(2, 5, 10), most: 0 };
   if (n === 6) {
-    const [a, b] = r.pick([[1, 2], [2, 1], [2, 3], [3, 2], [1, 3], [3, 1]] as [number, number][]), k = r.int(1, Math.floor(12 / (a + b)));
+    const [a, b] = r.pick([[1, 2], [2, 1], [2, 3], [3, 2], [1, 3], [3, 1], [1, 4], [4, 1], [3, 4], [4, 3], [1, 5], [5, 1], [2, 5], [5, 2]] as [number, number][]), k = r.int(1, Math.floor(12 / (a + b)));
     return { style: 'ratio', size: 1, capacity: 14, target: k * (a + b), beakers: mix([1, 2], [1, 2]), ratio: [a, b] };
   }
   if (n === 7) {
-    const [total, pct] = r.pick([[500, 10], [500, 20], [500, 40], [1000, 25], [1000, 15], [1000, 35], [1000, 50], [500, 30]]), parts = total / 50, juice = (parts * pct) / 100;
+    const [total, pct] = r.pick([250, 500, 750, 1000].flatMap((ml) => [10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 75, 80].map((of) => [ml, of])).filter(([ml, of]) => (ml * of) % 5000 === 0)), parts = total / 50, juice = (parts * pct) / 100;
     return { style: 'percent', size: 50, capacity: parts + 4, target: parts, beakers: mix([1, 2], [2, 5]), ratio: [juice, parts - juice] };
   }
-  return { style: 'units', size: 10, capacity: 150, target: r.int(6, 24) * 5, beakers: [[25, 'L'], [5, 'cL'], [15, 'mL'], [10, 'L']].map(([parts, unit]) => ({ parts, liquid: 0, unit }) as Beaker), most: 0 };
+  return { style: 'units', size: 10, capacity: 150, target: r.dealt(6, 29) * 5, beakers: [[25, 'L'], [5, 'cL'], [15, 'mL'], [10, 'L']].map(([parts, unit]) => ({ parts, liquid: 0, unit }) as Beaker), most: 0 };
 }
 
 /** Pour beakers so that the flask is filled exactly to the line. */
 export default game<Puzzle, number[]>({
   make(r, g) {
+    const name = r.deal(BREWS);
     for (;;) {
       const p = make(r, g.n), sizes = p.beakers.map((b) => b.parts);
       let pours: number[] | null;
@@ -109,7 +111,7 @@ export default game<Puzzle, number[]>({
         const a = one(0, k * p.ratio[0]), b = one(1, k * p.ratio[1]);
         pours = a && b && [...a, ...b];
       } else pours = fewest(p.target, sizes);
-      if (pours) return { ...p, pours, most: p.most === undefined ? undefined : pours.length + 1 };
+      if (pours) return { ...p, name, pours, most: p.most === undefined ? undefined : pours.length + 1 };
     }
   },
   begin: () => [],
@@ -117,12 +119,12 @@ export default game<Puzzle, number[]>({
   solve: (p) => p.pours,
   prompt(p) {
     const t = label(p, p.target), most = p.most ? ` in at most ${p.most} pours` : '';
-    if (p.style === 'ratio') return `Make ${t} of purple: ${p.ratio![0]} red for every ${p.ratio![1]} blue`;
-    if (p.style === 'percent') return `Make ${t} of drink that is ${(p.ratio![0] * 100) / p.target}% juice (red) and the rest water (blue)`;
-    if (p.style === 'halves') return `Fill the flask to ${t} ${p.target <= 2 ? 'cup' : 'cups'}`;
-    if (p.style === 'fractions') return `Fill the flask to ${t} of a litre`;
-    if (p.style === 'quarters') return `Pour exactly ${t} ${p.target <= 4 ? 'cup' : 'cups'}${most}`;
-    return `Pour exactly ${t}${most}`;
+    if (p.style === 'ratio') return `Brew ${t} of ${p.name} potion: ${p.ratio![0]} red for every ${p.ratio![1]} blue`;
+    if (p.style === 'percent') return `Make ${t} of ${p.name} drink that is ${(p.ratio![0] * 100) / p.target}% juice (red) and the rest water (blue)`;
+    if (p.style === 'halves') return `Fill the flask to ${t} ${p.target <= 2 ? 'cup' : 'cups'} for ${p.name} potion`;
+    if (p.style === 'fractions') return `Fill the flask to ${t} of a litre for ${p.name} potion`;
+    if (p.style === 'quarters') return `Pour exactly ${t} ${p.target <= 4 ? 'cup' : 'cups'} for ${p.name} potion${most}`;
+    return `Pour exactly ${t} for ${p.name} potion${most}`;
   },
   answer: (p) => p.pours.map((i) => label(p, p.beakers[i].parts, p.beakers[i].unit)).join(' + '),
   given: (p, s) => s.map((i) => label(p, p.beakers[i].parts, p.beakers[i].unit)).join(' + ') || '–',

@@ -49,7 +49,7 @@ export default game<Puzzle, State>({
   make(r, g) {
     const { skill, sentences } = bank.grades[g.key];
     // "I [see|sea] a dog": text, choices, text, …
-    const parts = r.pick(sentences).split(/\[([^\]]+)\]/).map((t, i) => {
+    const parts = r.deal(sentences).split(/\[([^\]]+)\]/).map((t, i) => {
       if (i % 2 === 0) return t;
       const all = t.split('|'), choices = r.shuffle(all);
       return { choices, right: choices.indexOf(all[0]) };

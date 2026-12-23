@@ -36,7 +36,7 @@ function View({ p, s, set, live }: ViewProps<Puzzle, Point[]>) {
 function draw(r: Rng, n: number): Puzzle {
   const at = (lo: number, hi: number): Point => [r.int(lo, hi), r.int(lo, hi)];
   if (n <= 0) {
-    const star = at(1, 3), [word, dx, dy] = r.pick([['above', 0, 1], ['below', 0, -1], ['left of', -1, 0], ['right of', 1, 0]] as [string, number, number][]);
+    const star: Point = [r.dealt(1, 3), r.dealt(1, 3)], [word, dx, dy] = r.deal([['above', 0, 1], ['below', 0, -1], ['left of', -1, 0], ['right of', 1, 0]] as [string, number, number][]);
     return { min: 0, max: 4, numbers: false, marks: [['★', star]], clues: [{ text: `Put a bolt ${word} the star`, at: [star[0] + dx, star[1] + dy] }] };
   }
   const steps = (dx: number, dy: number) => [dx && `${Math.abs(dx)} ${dx > 0 ? 'right' : 'left'}`, dy && `${Math.abs(dy)} ${dy > 0 ? 'up' : 'down'}`].filter(Boolean).join(' and ');

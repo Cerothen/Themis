@@ -1,6 +1,8 @@
 import type { Rng } from './rng';
 
 const VOWELS = 'aeiou';
+/** Misspellings that are words, said the same as the right one: hearing it, nobody could tell. */
+const SOUND_ALIKE = ['be', 'inn', 'ad', 'bred', 'red', 'led', 'by', 'bye', 'buy', 'fore', 'too', 'two', 'plum', 'past', 'fir', 'site', 'cell', 'baron', 'aline', 'bore', 'bin', 'lam', 'mussel', 'curser', 'prise', 'yoke', 'wont', 'damn'];
 const CONFUSED = [['ie', 'ei'], ['ei', 'ie'], ['our', 'or'], ['ph', 'f'], ['c', 'k']];
 
 function misspell(w: string, r: Rng): string {
@@ -41,7 +43,7 @@ export function misspellings(word: string, count: number, r: Rng): string[] {
   const out = new Set<string>();
   for (let i = 0; i < 200 && out.size < count; i++) {
     const w = misspell(word, r);
-    if (w.toLowerCase() !== word.toLowerCase()) out.add(w);
+    if (w.toLowerCase() !== word.toLowerCase() && !SOUND_ALIKE.includes(w)) out.add(w);
   }
   for (let i = 1; out.size < count; i++) out.add(word + word.slice(-1).repeat(i));
   return [...out];

@@ -3,31 +3,113 @@
   "forest": [
     [["🌰", "Acorn"], ["🐿️", "Squirrel"], ["🦊", "Fox"]],
     [["🌿", "Leaves"], ["🐛", "Caterpillar"], ["🐦", "Songbird"], ["🦅", "Hawk"]],
-    [["🌱", "Seedlings"], ["🐌", "Snail"], ["🐸", "Toad"], ["🐍", "Snake"], ["🦉", "Owl"]]
+    [["🌱", "Seedlings"], ["🐌", "Snail"], ["🐸", "Toad"], ["🐍", "Snake"], ["🦉", "Owl"]],
+    [["🌰", "Beechnut"], ["🐗", "Wild boar"], ["🐺", "Wolf"]],
+    [["🍁", "Maple leaves"], ["🐛", "Caterpillar"], ["🕷️", "Spider"], ["🐦", "Songbird"], ["🦅", "Hawk"]],
+    [["🍄", "Mushroom"], ["🐌", "Snail"], ["🐸", "Toad"], ["🦉", "Owl"]],
+    [["🍓", "Wild berries"], ["🐿️", "Chipmunk"], ["🦉", "Owl"]],
+    [["🌿", "Ferns"], ["🐌", "Snail"], ["🐿️", "Chipmunk"], ["🐍", "Snake"], ["🦅", "Hawk"]],
+    [["🌳", "Aspen"], ["🐛", "Caterpillar"], ["🦇", "Bat"], ["🦉", "Owl"]],
+    [["🌱", "Seedlings"], ["🦌", "Deer"], ["🐺", "Wolf"]],
+    [["🌰", "Acorn"], ["🐁", "Deer mouse"], ["🐍", "Snake"], ["🦅", "Hawk"]],
+    [["🌸", "Blossoms"], ["🦋", "Butterfly"], ["🕷️", "Spider"], ["🐸", "Toad"], ["🐍", "Snake"]]
   ],
   "pond": [
     [["🌱", "Algae"], ["🐟", "Minnow"], ["🦆", "Duck"]],
     [["🌿", "Water plants"], ["🐌", "Pond snail"], ["🐸", "Frog"], ["🐢", "Snapping turtle"]],
-    [["🌱", "Algae"], ["🦐", "Water flea"], ["🐟", "Minnow"], ["🐠", "Bass"], ["🦅", "Osprey"]]
+    [["🌱", "Algae"], ["🦐", "Water flea"], ["🐟", "Minnow"], ["🐠", "Bass"], ["🦅", "Osprey"]],
+    [["🌿", "Water plants"], ["🐟", "Carp"], ["🐻", "Bear"]],
+    [["🌱", "Algae"], ["🐌", "Pond snail"], ["🦆", "Duck"], ["🦊", "Fox"]],
+    [["🌱", "Algae"], ["🦐", "Water flea"], ["🐟", "Minnow"], ["🐸", "Bullfrog"], ["🐍", "Water snake"]],
+    [["🌿", "Water plants"], ["🦌", "Moose"], ["🐺", "Wolf"]],
+    [["🌱", "Algae"], ["🐸", "Tadpole"], ["🐠", "Bass"], ["🦅", "Osprey"]],
+    [["🌿", "Water plants"], ["🐛", "Mayfly larva"], ["🐟", "Trout"], ["🐻", "Bear"]],
+    [["🍂", "Dead leaves"], ["🦐", "Crayfish"], ["🐟", "Trout"], ["🦅", "Osprey"]],
+    [["🌱", "Algae"], ["🦐", "Water flea"], ["🐸", "Tadpole"], ["🐟", "Trout"], ["🐻", "Bear"]]
   ],
   "ocean": [
     [["🌱", "Plankton"], ["🦐", "Krill"], ["🐋", "Blue whale"]],
     [["🌱", "Plankton"], ["🐟", "Herring"], ["🐬", "Dolphin"], ["🦈", "Shark"]],
-    [["🌿", "Kelp"], ["🐌", "Sea snail"], ["🦀", "Crab"], ["🐙", "Octopus"]]
+    [["🌿", "Kelp"], ["🐌", "Sea snail"], ["🦀", "Crab"], ["🐙", "Octopus"]],
+    [["🌿", "Kelp"], ["🐚", "Sea urchin"], ["🦀", "Crab"], ["🦑", "Squid"], ["🦈", "Shark"]],
+    [["🌱", "Plankton"], ["🦐", "Krill"], ["🐧", "Penguin"], ["🐳", "Killer whale"]],
+    [["🌱", "Plankton"], ["🐟", "Herring"], ["🦑", "Squid"], ["🐬", "Dolphin"], ["🦈", "Shark"]],
+    [["🌿", "Seagrass"], ["🐢", "Sea turtle"], ["🦈", "Shark"]],
+    [["🌱", "Plankton"], ["🐚", "Mussel"], ["🦀", "Crab"], ["🐙", "Octopus"], ["🦈", "Shark"]],
+    [["🌱", "Plankton"], ["🦐", "Shrimp"], ["🐠", "Mackerel"], ["🐟", "Tuna"], ["🦈", "Shark"]],
+    [["🌿", "Seaweed"], ["🐚", "Sea urchin"], ["🐡", "Pufferfish"], ["🦈", "Shark"]],
+    [["🌱", "Plankton"], ["🐟", "Herring"], ["🐧", "Penguin"], ["🦈", "Shark"]]
   ],
   "Arctic": [
     [["🍃", "Lichen"], ["🦌", "Caribou"], ["🐺", "Wolf"]],
     [["🌾", "Grass"], ["🐹", "Lemming"], ["🦊", "Arctic fox"], ["🐻", "Polar bear"]],
-    [["🍃", "Willow"], ["🐰", "Arctic hare"], ["🦉", "Snowy owl"]]
+    [["🍃", "Willow"], ["🐰", "Arctic hare"], ["🦉", "Snowy owl"]],
+    [["🌱", "Algae"], ["🦐", "Shrimp"], ["🐟", "Cod"], ["🐧", "Puffin"], ["🦊", "Arctic fox"]],
+    [["🍃", "Moss"], ["🐹", "Lemming"], ["🦉", "Snowy owl"]],
+    [["🌿", "Tundra shrubs"], ["🐃", "Muskox"], ["🐺", "Arctic wolf"]],
+    [["🌱", "Algae"], ["🦐", "Shrimp"], ["🐟", "Cod"], ["🐋", "Narwhal"]],
+    [["🍃", "Willow"], ["🐰", "Arctic hare"], ["🦊", "Arctic fox"], ["🐻", "Polar bear"]],
+    [["🍓", "Cloudberries"], ["🐹", "Lemming"], ["🦅", "Falcon"]]
   ],
   "meadow": [
     [["🥕", "Carrot"], ["🐇", "Rabbit"], ["🦊", "Fox"]],
     [["🌻", "Sunflower"], ["🐝", "Bee"], ["🐦", "Swallow"], ["🦅", "Hawk"]],
-    [["🌾", "Grass"], ["🦗", "Grasshopper"], ["🐸", "Frog"], ["🐍", "Garter snake"], ["🦅", "Hawk"]]
+    [["🌾", "Grass"], ["🦗", "Grasshopper"], ["🐸", "Frog"], ["🐍", "Garter snake"], ["🦅", "Hawk"]],
+    [["🍀", "Clover"], ["🐁", "Field mouse"], ["🦉", "Owl"]],
+    [["🌾", "Grass"], ["🐛", "Caterpillar"], ["🐦", "Swallow"], ["🐱", "Cat"]],
+    [["🌻", "Sunflower"], ["🐝", "Bee"], ["🐸", "Frog"], ["🐍", "Garter snake"], ["🦅", "Hawk"]],
+    [["🍀", "Clover"], ["🐌", "Snail"], ["🐦", "Swallow"], ["🦊", "Fox"]],
+    [["🌼", "Daisy"], ["🦋", "Butterfly"], ["🕷️", "Spider"], ["🐦", "Swallow"], ["🦅", "Hawk"]],
+    [["🌾", "Grass"], ["🐜", "Ant"], ["🐸", "Frog"], ["🐍", "Garter snake"]],
+    [["🥕", "Carrot"], ["🐇", "Rabbit"], ["🦅", "Hawk"]],
+    [["🍀", "Clover"], ["🐝", "Bee"], ["🕷️", "Spider"], ["🐸", "Frog"], ["🦊", "Fox"]]
   ],
   "savanna": [
     [["🌾", "Grass"], ["🦓", "Zebra"], ["🦁", "Lion"]],
     [["🌳", "Acacia"], ["🦒", "Giraffe"], ["🦁", "Lion"]],
-    [["🌾", "Grass"], ["🦗", "Locust"], ["🦎", "Lizard"], ["🐍", "Snake"], ["🦅", "Eagle"]]
+    [["🌾", "Grass"], ["🦗", "Locust"], ["🦎", "Lizard"], ["🐍", "Snake"], ["🦅", "Eagle"]],
+    [["🌾", "Grass"], ["🐃", "Buffalo"], ["🦁", "Lion"]],
+    [["🌳", "Acacia"], ["🐘", "Elephant"]],
+    [["🌾", "Grass"], ["🦌", "Gazelle"], ["🐆", "Cheetah"]],
+    [["🌾", "Grass"], ["🐜", "Termite"], ["🦎", "Lizard"], ["🦅", "Eagle"]],
+    [["🌳", "Acacia"], ["🐜", "Termite"], ["🐒", "Baboon"], ["🐆", "Leopard"]],
+    [["🌿", "Savanna shrubs"], ["🐗", "Warthog"], ["🦁", "Lion"]],
+    [["🌾", "Grass"], ["🐃", "Buffalo"], ["🐊", "Crocodile"]],
+    [["🌾", "Grass"], ["🐀", "Grass rat"], ["🐍", "Cobra"], ["🦅", "Eagle"]]
+  ],
+  "desert": [
+    [["🌵", "Cactus"], ["🐪", "Camel"]],
+    [["🌵", "Cactus"], ["🐀", "Pack rat"], ["🦊", "Desert fox"]],
+    [["🌱", "Seeds"], ["🐜", "Ant"], ["🦎", "Horned lizard"], ["🐍", "Rattlesnake"], ["🦅", "Hawk"]],
+    [["🌵", "Cactus"], ["🦗", "Cricket"], ["🦂", "Scorpion"], ["🦉", "Elf owl"]],
+    [["🌿", "Desert shrubs"], ["🐛", "Caterpillar"], ["🕷️", "Tarantula"], ["🦎", "Horned lizard"], ["🐍", "Rattlesnake"]],
+    [["🌵", "Cactus"], ["🐢", "Desert tortoise"], ["🐆", "Cougar"]],
+    [["🌱", "Seeds"], ["🐀", "Pack rat"], ["🦉", "Elf owl"]],
+    [["🌱", "Seeds"], ["🐀", "Pack rat"], ["🐍", "Rattlesnake"], ["🦅", "Hawk"]],
+    [["🌸", "Desert flowers"], ["🦋", "Moth"], ["🦇", "Desert bat"], ["🦉", "Elf owl"]],
+    [["🌱", "Seeds"], ["🐜", "Ant"], ["🕷️", "Tarantula"], ["🦂", "Scorpion"], ["🐍", "Rattlesnake"]]
+  ],
+  "rainforest": [
+    [["🍌", "Bananas"], ["🐒", "Monkey"], ["🐆", "Jaguar"]],
+    [["🍃", "Leaves"], ["🐜", "Leafcutter ant"], ["🐸", "Tree frog"], ["🐍", "Boa"], ["🦅", "Harpy eagle"]],
+    [["🍒", "Fruit"], ["🦇", "Fruit bat"], ["🐍", "Boa"]],
+    [["🌺", "Hibiscus"], ["🦋", "Butterfly"], ["🕷️", "Jungle spider"], ["🐦", "Hummingbird"], ["🐍", "Boa"]],
+    [["🍃", "Leaves"], ["🐛", "Caterpillar"], ["🦎", "Gecko"], ["🐍", "Boa"]],
+    [["🍃", "Leaves"], ["🦗", "Katydid"], ["🐸", "Tree frog"], ["🐍", "Boa"], ["🐆", "Jaguar"]],
+    [["🌰", "Brazil nut"], ["🐀", "Agouti"], ["🐍", "Boa"], ["🐆", "Jaguar"]],
+    [["🍌", "Bananas"], ["🐒", "Monkey"], ["🦅", "Harpy eagle"]],
+    [["🍃", "Leaves"], ["🐜", "Leafcutter ant"], ["🦎", "Gecko"], ["🐍", "Boa"], ["🦅", "Harpy eagle"]]
+  ],
+  "farm": [
+    [["🌽", "Corn"], ["🐔", "Chicken"], ["🦊", "Red fox"]],
+    [["🌾", "Wheat"], ["🐁", "Barn mouse"], ["🐱", "Barn cat"]],
+    [["🍃", "Lettuce"], ["🐌", "Slug"], ["🐔", "Chicken"], ["🦊", "Red fox"]],
+    [["🌾", "Wheat"], ["🦗", "Grasshopper"], ["🐸", "Toad"], ["🐍", "Milk snake"], ["🦉", "Barn owl"]],
+    [["🍎", "Apple"], ["🐛", "Worm"], ["🐦", "Robin"], ["🐱", "Barn cat"]],
+    [["🥔", "Potato"], ["🐛", "Worm"], ["🐔", "Chicken"], ["🦊", "Red fox"]],
+    [["🌽", "Corn"], ["🐁", "Barn mouse"], ["🦉", "Barn owl"]],
+    [["🍓", "Strawberry"], ["🐌", "Slug"], ["🐸", "Toad"], ["🐍", "Milk snake"]],
+    [["🌻", "Garden flowers"], ["🐝", "Honeybee"], ["🕷️", "Garden spider"], ["🐦", "Robin"], ["🐱", "Barn cat"]],
+    [["🍎", "Apple"], ["🐛", "Worm"], ["🐸", "Toad"], ["🦉", "Barn owl"]]
   ]
 }

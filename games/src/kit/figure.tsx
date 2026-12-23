@@ -8,7 +8,7 @@ export interface FigureSpec { shape: string; a?: number; b?: number; c?: number 
 
 const FILL = { fill: '#3a5a8c', stroke: '#8fb8ff', 'stroke-width': 4, 'stroke-linejoin': 'round' } as const;
 const LABEL = { fill: '#ffc857', 'font-size': 20, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central' } as const;
-const SIDES: Record<string, number> = { triangle: 3, square: 4, pentagon: 5, hexagon: 6, octagon: 8 };
+const SIDES: Record<string, number> = { triangle: 3, square: 4, pentagon: 5, hexagon: 6, heptagon: 7, octagon: 8, decagon: 10 };
 
 export function Figure({ f }: { f: FigureSpec }) {
   const { shape, a = 1, b = 1, c = 1 } = f;
@@ -63,11 +63,11 @@ function Ruler({ length }: { length: number }) {
   );
 }
 
-/** Fractions as cakes cut in equal parts. */
+/** One or two fractions as cakes cut in equal parts. */
 export function Pies({ pies }: { pies: [number, number][] }) {
   return (
     <div class="pies">
-      <Svg w={400} h={180} label={pies.map(([n, d]) => `${n} of ${d} parts`).join(' and ')}>
+      <Svg w={200 * pies.length} h={180} label={pies.map(([n, d]) => `${n} of ${d} parts`).join(' and ')}>
         {pies.map(([n, d], k) => Array.from({ length: d }, (_, i) => {
           const at = (j: number) => { const t = (j * 2 * Math.PI) / d - Math.PI / 2; return `${100 + k * 200 + Math.cos(t) * 80},${90 + Math.sin(t) * 80}`; };
           return <path key={`${k}.${i}`} d={`M${100 + k * 200},90 L${at(i)} A80,80 0 ${d === 1 ? 1 : 0} 1 ${at(i + 1)} Z`} {...FILL} fill={i < n ? '#ffc857' : '#1b2430'} />;
