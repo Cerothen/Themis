@@ -28,7 +28,7 @@ const (
 )
 
 // Command kinds a guardian can queue.
-var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "start_logs", "suspend_app", "unsuspend_app", "uninstall_app", "update_app", "rotate_pin", "unlock_screen", "offboard", "wipe", "answer_time_request", "set_lock_password", "adjust_time", "ring", "stop_ring", "locate", "message", "allow_install", "create_user", "remove_user", "file_list", "file_get", "file_put", "file_delete", "file_mkdir",
+var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "start_logs", "suspend_app", "unsuspend_app", "uninstall_app", "update_app", "rotate_pin", "unlock_screen", "offboard", "wipe", "answer_time_request", "set_lock_password", "adjust_time", "ring", "stop_ring", "locate", "message", "allow_install", "create_user", "remove_user", "switch_user", "file_list", "file_get", "file_put", "file_delete", "file_mkdir",
 	"install_app", "package_list", "package_search", "package_update", "package_uninstall", "install_manager", "start_terminal"}
 
 // Errors returned to callers.
@@ -316,35 +316,36 @@ func (s *Service) Uploaded(ctx context.Context, deviceID string) {
 
 // Device is the guardian-facing view of a device.
 type Device struct {
-	ID           string       `json:"id"`
-	Name         string       `json:"name"`
-	OS           string       `json:"os"`
-	ParentID     string       `json:"parentId,omitempty" doc:"Set for a user account of another device"`
-	Model        string       `json:"model"`
-	Manufacturer string       `json:"manufacturer"`
-	OSVersion    string       `json:"osVersion"`
-	SDK          int          `json:"sdk"`
-	AgentVersion string       `json:"agentVersion"`
-	DebugBuild   bool         `json:"debugBuild" doc:"The app is a debug build, which keeps a log (GET /devices/{id}/logs)"`
-	SignedBy     string       `json:"signedBy,omitempty" doc:"Certificate (hex SHA-256) the installed app is signed with. It only accepts updates signed with the same one: compare with GET /signing-key"`
-	WebEngine    int          `json:"webEngine,omitempty" doc:"Chrome version (major) of the web view that runs games. Games whose minChrome is higher aren't offered"`
-	ControlTier  string       `json:"controlTier"`
-	Timezone     string       `json:"timezone"`
-	Battery      *int         `json:"battery,omitempty"`
-	PhoneNumber  string       `json:"phoneNumber,omitempty" doc:"The device's own number, if known"`
-	LastSeenAt   *string      `json:"lastSeenAt,omitempty" format:"date-time"`
-	NextCheckin  *string      `json:"nextCheckinAt,omitempty" format:"date-time" doc:"When the device plans to check in again, unless it is woken or used before"`
-	EnrolledAt   string       `json:"enrolledAt" format:"date-time"`
-	LastRulesAt  *string      `json:"lastRulesAt,omitempty" format:"date-time" doc:"Last time the device fetched its rules"`
-	RulesRev     *int64       `json:"rulesRevision,omitempty" doc:"Rules revision the device holds"`
-	LastUploadAt *string      `json:"lastUploadAt,omitempty" format:"date-time" doc:"Last time the device uploaded time, usage or history"`
-	SilentSince  *string      `json:"silentSince,omitempty" format:"date-time" doc:"Set when admins were told the tablet went quiet; cleared when it is heard from"`
-	Location     *Location    `json:"location,omitempty" doc:"Latest location the tablet reported"`
-	Online       bool         `json:"online" doc:"Has an open live connection right now"`
-	Connection   string       `json:"connection" enum:"online,asleep,offline" doc:"online: live connection; asleep: no connection, but its next check-in is not long overdue (normal when the screen is off); offline: longer"`
-	Wake         string       `json:"wake,omitempty" enum:"fcm,unifiedpush" doc:"How the server can wake it between check-ins, if at all"`
-	Capabilities []Capability `json:"capabilities,omitempty"`
-	Now          *DeviceNow   `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
+	ID           string        `json:"id"`
+	Name         string        `json:"name"`
+	OS           string        `json:"os"`
+	ParentID     string        `json:"parentId,omitempty" doc:"Set for a user account of another device"`
+	Model        string        `json:"model"`
+	Manufacturer string        `json:"manufacturer"`
+	OSVersion    string        `json:"osVersion"`
+	SDK          int           `json:"sdk"`
+	AgentVersion string        `json:"agentVersion"`
+	DebugBuild   bool          `json:"debugBuild" doc:"The app is a debug build, which keeps a log (GET /devices/{id}/logs)"`
+	SignedBy     string        `json:"signedBy,omitempty" doc:"Certificate (hex SHA-256) the installed app is signed with. It only accepts updates signed with the same one: compare with GET /signing-key"`
+	WebEngine    int           `json:"webEngine,omitempty" doc:"Chrome version (major) of the web view that runs games. Games whose minChrome is higher aren't offered"`
+	ControlTier  string        `json:"controlTier"`
+	Timezone     string        `json:"timezone"`
+	Battery      *int          `json:"battery,omitempty"`
+	PhoneNumber  string        `json:"phoneNumber,omitempty" doc:"The device's own number, if known"`
+	LastSeenAt   *string       `json:"lastSeenAt,omitempty" format:"date-time"`
+	NextCheckin  *string       `json:"nextCheckinAt,omitempty" format:"date-time" doc:"When the device plans to check in again, unless it is woken or used before"`
+	EnrolledAt   string        `json:"enrolledAt" format:"date-time"`
+	LastRulesAt  *string       `json:"lastRulesAt,omitempty" format:"date-time" doc:"Last time the device fetched its rules"`
+	RulesRev     *int64        `json:"rulesRevision,omitempty" doc:"Rules revision the device holds"`
+	LastUploadAt *string       `json:"lastUploadAt,omitempty" format:"date-time" doc:"Last time the device uploaded time, usage or history"`
+	SilentSince  *string       `json:"silentSince,omitempty" format:"date-time" doc:"Set when admins were told the tablet went quiet; cleared when it is heard from"`
+	Location     *Location     `json:"location,omitempty" doc:"Latest location the tablet reported"`
+	Online       bool          `json:"online" doc:"Has an open live connection right now"`
+	Connection   string        `json:"connection" enum:"online,asleep,offline" doc:"online: live connection; asleep: no connection, but its next check-in is not long overdue (normal when the screen is off); offline: longer"`
+	Wake         string        `json:"wake,omitempty" enum:"fcm,unifiedpush" doc:"How the server can wake it between check-ins, if at all"`
+	Capabilities []Capability  `json:"capabilities,omitempty"`
+	Now          *DeviceNow    `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
+	InUse        *AccountInUse `json:"inUse,omitempty" doc:"On a device with several user accounts that each run the app: the one on its screen, or that was last. Who uses it, the battery and what it can do are that account's"`
 }
 
 const deviceCols = `id, name, os, coalesce(parent_id, ''), model, manufacturer, os_version, sdk, agent_version, debug_build, signed_by, web_engine, control_tier, timezone, battery, phone_number, last_seen_at, next_checkin_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,

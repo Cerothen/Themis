@@ -318,4 +318,10 @@
     <string name="terminal_text">Un genitore sta lavorando in un terminale su questo dispositivo.</string>
     <string name="installing_app">Un genitore installa %1$s</string>
     <string name="installing_app_tap">Tocca per installarla</string>
+    <string name="control_account_text">Android le chiede di nuovo per ogni utente. L’utente principale può attivarle con il debug wireless, se è stato configurato lì una volta. Altrimenti usa un computer con questi comandi, oppure attivale una per una qui sotto.</string>
+    <string name="control_by_main">Consenti tramite l’utente principale</string>
+    <string name="main_unreachable">L’app nell’utente principale non ha risposto. Passa all’utente principale e prova lì.</string>
+    <string name="grant_failed">Non ha funzionato. Associa una volta il debug wireless nell’utente principale o usa uno degli altri modi.</string>
+    <string name="usage_parent">Le regole bloccano ora le impostazioni di Android. Un genitore le apre con il PIN del dispositivo.</string>
+    <string name="no_phone">Qui non c’è un’app per telefonare.</string>
 </resources>

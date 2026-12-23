@@ -111,14 +111,19 @@ func registerFiles(api huma.API, d *Deps) {
 	}
 	// start records a transfer and tells the device about it.
 	start := func(ctx context.Context, p *auth.Principal, t Transfer) (Transfer, error) {
+		kind := map[string]string{"download": "file_get", "upload": "file_put"}[t.Direction]
+		var err error
+		if t.DeviceID, err = d.target(ctx, t.DeviceID, kind, nil); err != nil {
+			return t, err
+		}
 		now := d.Now()
 		if _, err := d.DB.ExecContext(ctx, `INSERT INTO file_transfer (id, device_id, direction, path, size, sha256, requested_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			t.ID, t.DeviceID, t.Direction, t.Path, t.Size, t.SHA256, p.UserID, entity.Timestamp(now), entity.Timestamp(now.Add(TransferTTL))); err != nil {
 			return t, err
 		}
-		kind, payload := "file_get", map[string]any{"transferId": t.ID, "path": t.Path}
+		payload := map[string]any{"transferId": t.ID, "path": t.Path}
 		if t.Direction == "upload" {
-			kind, payload = "file_put", map[string]any{"transferId": t.ID, "path": t.Path, "size": t.Size, "sha256": t.SHA256}
+			payload = map[string]any{"transferId": t.ID, "path": t.Path, "size": t.Size, "sha256": t.SHA256}
 		}
 		if _, err := d.send(ctx, t.DeviceID, kind, payload, p.UserID); err != nil {
 			_, _ = d.DB.ExecContext(ctx, `DELETE FROM file_transfer WHERE id = ?`, t.ID)
@@ -141,7 +146,7 @@ func registerFiles(api huma.API, d *Deps) {
 				return nil, err
 			}
 			c, err := d.Devices.Command(ctx, in.Command)
-			if err != nil || c.DeviceID != in.ID {
+			if err != nil || !d.Devices.SameDevice(ctx, in.ID, c.DeviceID) {
 				return nil, huma.Error404NotFound("not found")
 			}
 			// Folder listings show file names.
@@ -159,7 +164,7 @@ func registerFiles(api huma.API, d *Deps) {
 			if _, err := allowed(ctx, "devices.files", in.ID); err != nil {
 				return nil, err
 			}
-			l, err := query(ctx, d, ScanTransfer, `SELECT `+TransferCols+` FROM file_transfer WHERE device_id = ? ORDER BY created_at DESC LIMIT 50`, in.ID)
+			l, err := query(ctx, d, ScanTransfer, `SELECT `+TransferCols+` FROM file_transfer WHERE device_id IN (SELECT id FROM device WHERE ?1 IN (id, parent_id)) ORDER BY created_at DESC LIMIT 50`, in.ID)
 			return &struct{ Body []Transfer }{l}, err
 		})
 

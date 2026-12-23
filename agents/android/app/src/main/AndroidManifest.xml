@@ -159,6 +159,10 @@
         <!-- Wake-ups between check-ins: FCM (own Firebase project, set up at runtime) or UnifiedPush. -->
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
         <meta-data android:name="firebase_analytics_collection_deactivated" android:value="true" />
+        <!-- Only copies of this app in other users of the device bind to it. -->
+        <service
+            android:name=".MainUserService"
+            android:exported="false" />
         <service
             android:name=".FcmWakeService"
             android:exported="false">

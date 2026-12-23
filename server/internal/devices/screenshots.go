@@ -63,7 +63,7 @@ func nullStr(s string) any {
 // Screenshots lists the newest screenshots, of one device when deviceID is set.
 func (s *Service) Screenshots(ctx context.Context, deviceID string, limit int) ([]Screenshot, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT id, device_id, coalesce(command_id, ''), coalesce(requested_by, ''), taken_at, content_type, size
-		FROM screenshot WHERE ? = '' OR device_id = ? ORDER BY taken_at DESC LIMIT ?`, deviceID, deviceID, limit)
+		FROM screenshot WHERE ?1 = '' OR device_id IN `+family+` ORDER BY taken_at DESC LIMIT ?2`, deviceID, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -117,13 +117,16 @@ fun MainActivity.HomePage() {
     if (app.store.handshake == "update_agent") Section(stringResource(R.string.update_needed)) {
         val scope = rememberCoroutineScope()
         Text(stringResource(R.string.update_needed_text))
-        Button(onClick = { scope.launch { runCatching { Updater.check(this@HomePage, force = true) }.onFailure { message = it.message } } }) { Text(stringResource(R.string.update_now)) }
+        Button(onClick = { inMainUser(MainUser.UPDATE) { scope.launch { runCatching { Updater.check(this@HomePage, force = true) }.onFailure { message = it.message } } } }) { Text(stringResource(R.string.update_now)) }
     }
     if (p == null) { Text(stringResource(R.string.waiting_for_rules)); return }
     if (!e.canBlock) Text(stringResource(R.string.notice_cannot_block), color = MaterialTheme.colorScheme.error)
     if (!e.hasUsageAccess && !e.hasAccessibility) Section(stringResource(R.string.usage_title)) {
         Text(stringResource(R.string.usage_text))
-        Button(onClick = { runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } }) { Text(stringResource(R.string.allow)) }
+        // The rules block Android's settings for a child: then a parent opens them with the device PIN.
+        val open = remember(tick) { e.settingsOpen }
+        if (!open) Text(stringResource(R.string.usage_parent))
+        Button(onClick = { if (open) runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } else go(Page.CONTROL) }) { Text(stringResource(R.string.allow)) }
     }
     if (NetworkControl.modeNow(this) != NetworkControl.Mode.NONE && NetworkControl.needsConsent(this)) Section(stringResource(R.string.vpn_title)) {
         Text(stringResource(R.string.vpn_text))
@@ -435,5 +438,5 @@ fun MainActivity.PrivacyPage() {
     Section(stringResource(R.string.privacy_live)) {
         Text(stringResource(R.string.privacy_live_text))
     }
-    if (Build.VERSION.SDK_INT >= 26 && phone) OutlinedButton(onClick = { startActivity(Intent(Intent.ACTION_DIAL)) }) { Text(stringResource(R.string.emergency_call)) }
+    if (Build.VERSION.SDK_INT >= 26 && phone) OutlinedButton(onClick = { dial() }) { Text(stringResource(R.string.emergency_call)) }
 }

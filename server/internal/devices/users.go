@@ -1,8 +1,10 @@
 package devices
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/Cerothen/themis/server/internal/ids"
@@ -151,4 +153,57 @@ func (s *Service) UserDevices(ctx context.Context, parent string) ([]string, err
 		out = append(out, id)
 	}
 	return out, rows.Err()
+}
+
+// family are the ids of a device and of the accounts on it; the device's id is its parameter.
+const family = `(SELECT id FROM device WHERE ?1 IN (id, parent_id))`
+
+// AccountInUse is the user account that is on a device's screen, or was last.
+type AccountInUse struct {
+	DeviceID string `json:"deviceId" doc:"The account's own device"`
+	Name     string `json:"name"`
+	Main     bool   `json:"main" doc:"The account the app was set up in, which does what belongs to the whole device"`
+}
+
+// InUse returns the device of the account that is on the screen of a device, or was last. That
+// is the device itself when it has no other accounts, and for an account the account.
+func (s *Service) InUse(ctx context.Context, deviceID string) (string, error) {
+	var id string
+	err := s.DB.QueryRowContext(ctx, `SELECT d.id FROM device d LEFT JOIN device_now n ON n.device_id = d.id WHERE d.id IN `+family+`
+		ORDER BY coalesce(n.away, 1), coalesce(n.state, 'screen_off') = 'screen_off', n.reported_at DESC, d.parent_id IS NOT NULL LIMIT 1`, deviceID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
+}
+
+// SameDevice reports whether id is the device or an account on it.
+func (s *Service) SameDevice(ctx context.Context, deviceID, id string) bool {
+	var ok bool
+	_ = s.DB.QueryRowContext(ctx, `SELECT ?2 IN `+family, deviceID, id).Scan(&ok)
+	return ok
+}
+
+// AccountName is what the user account of a device is called on it; empty for the main one.
+func (s *Service) AccountName(ctx context.Context, id string) (string, error) {
+	var name string
+	err := s.DB.QueryRowContext(ctx, `SELECT coalesce((SELECT coalesce(nullif(u.name, ''), u.key) FROM device_user u WHERE u.device_id = d.parent_id AND u.key = d.user_key), '') FROM device d WHERE d.id = ?`, id).Scan(&name)
+	return name, err
+}
+
+// Merge shows a device with several accounts as the one thing it is: what belongs to the whole
+// device comes from d, what depends on who is using it from u, the account in use.
+func (d *Device) Merge(u *Device) {
+	d.Now, d.Capabilities = u.Now, u.Capabilities
+	d.Battery = cmp.Or(u.Battery, d.Battery)
+	d.Wake = cmp.Or(d.Wake, u.Wake)
+	if u.Location != nil && (d.Location == nil || u.Location.At > d.Location.At) {
+		d.Location = u.Location
+	}
+	if u.LastSeenAt != nil && (d.LastSeenAt == nil || *u.LastSeenAt > *d.LastSeenAt) {
+		d.LastSeenAt, d.NextCheckin = u.LastSeenAt, u.NextCheckin
+	}
+	if rank := map[string]int{"online": 2, "asleep": 1}; rank[u.Connection] > rank[d.Connection] {
+		d.Connection, d.Online = u.Connection, u.Online
+	}
 }

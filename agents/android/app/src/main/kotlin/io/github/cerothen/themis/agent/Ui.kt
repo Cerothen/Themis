@@ -122,3 +122,9 @@ fun Context.appLabel(pkg: String): String {
     if (pkg.startsWith(EarningActivity.ARCADE_PREFIX)) return GameNames.title(AgentApp.from(this), pkg.removePrefix(EarningActivity.ARCADE_PREFIX))
     return runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
 }
+
+/** Opens the phone app for a call; some devices have none, or none for this user account. */
+fun android.app.Activity.dial() {
+    runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL)) }
+        .onFailure { android.widget.Toast.makeText(this, getString(R.string.no_phone), android.widget.Toast.LENGTH_LONG).show() }
+}

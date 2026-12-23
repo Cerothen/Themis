@@ -95,7 +95,7 @@ class ChildPickerActivity : ComponentActivity() {
         }
         // A parent can still reach Admin info, and anyone the phone app.
         TextButton(onClick = { startActivity(MainActivity.intent(this, Page.PIN)); finish() }) { Text(stringResource(R.string.admin)) }
-        TextButton(onClick = { startActivity(Intent(Intent.ACTION_DIAL)) }) { Text(stringResource(R.string.emergency_call)) }
+        TextButton(onClick = { dial() }) { Text(stringResource(R.string.emergency_call)) }
     }
 
     @Composable

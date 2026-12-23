@@ -144,7 +144,8 @@
     "older_release": "Eine ältere Version kann diese Datenbank nicht lesen. Stellen Sie mit ihr stattdessen eine Sicherung wieder her.",
     "update_running": "Es wird bereits ein Update installiert.",
     "update_by_hand": "Dieser Server kann sich nicht selbst aktualisieren. Unter Einstellungen, Updates steht, warum.",
-    "updates_off": "Updates über die Web-App sind in der Konfigurationsdatei ausgeschaltet."
+    "updates_off": "Updates über die Web-App sind in der Konfigurationsdatei ausgeschaltet.",
+    "switch_user": "Der Benutzer am Bildschirm des Geräts lässt das nicht zu. Wechseln Sie am Gerät zum Hauptbenutzer und versuchen Sie es erneut."
   },
   "f": {
     "accessibility": "Barrierefreiheit",
@@ -901,7 +902,6 @@
     "users": "Benutzer auf diesem Gerät",
     "usersHint": "Die Benutzerkonten des Systems. Sie gehören zu diesem Gerät und folgen seinen Regeln. Ein mit einem Kind verknüpftes Konto beginnt mit diesem Kind; für jedes andere gilt die Einstellung oben. Das Kind lässt sich jederzeit wechseln; nach der nächsten Bildschirmsperre gilt wieder der Standard.",
     "sameAsDevice": "Wie beim Gerät",
-    "account": "Benutzerkonto",
     "mainUser": "Hauptkonto",
     "userNo": "Benutzer {{n}}",
     "userNotManaged": "Nicht kontrolliert",
@@ -974,7 +974,11 @@
       "oldHint": "Geräte dieses Systems sollten {{version}} haben.",
       "other": "Andere Version",
       "otherHint": "Sie ist neuer als die Standardversion {{version}}. Geräte gehen nie auf eine ältere zurück."
-    }
+    },
+    "activeMain": "Der Hauptbenutzer ist am Bildschirm.",
+    "activeUser": "{{name}} ist am Bildschirm. Alles hier betrifft diesen Benutzer.",
+    "switchMain": "Zum Hauptbenutzer wechseln",
+    "switchTo": "Auf dem Gerät öffnen"
   },
   "kid": {
     "picture": "Bild hochladen",

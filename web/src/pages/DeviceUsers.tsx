@@ -42,11 +42,16 @@ export function DeviceUsers({ id, os, users, ro, onChange }: { id?: string; os: 
                 {u.kind === 'admin' && <Badge color="orange" variant="light">{t('dev.adminUser')}</Badge>}
                 {!pc && u.managed && u.kind !== 'main' && !u.deviceId && <Badge color="gray" variant="light">{t('dev.userNotStarted')}</Badge>}
               </Group>
+              <Group gap="xs">
+              {!pc && u.managed && (u.kind === 'main' || u.deviceId) && users.length > 1 && id && can('devices.command') && (
+                <Button size="compact-sm" variant="subtle" onClick={() => send.mutate({ kind: 'switch_user', payload: u.kind === 'main' ? {} : { key: u.key } })}>{t('dev.switchTo')}</Button>
+              )}
               {u.kind !== 'main' && u.kind !== 'admin' && !ro && can('devices.remove') && (
                 <Button size="compact-sm" variant="subtle" color="red" onClick={async () => { if (await confirm({ title: t('dev.removeUser'), body: t('dev.removeUserBody', { name: title(u) }), confirmLabel: t('dev.removeUser'), danger: true })) send.mutate({ kind: 'remove_user', payload: { key: u.key } }); }}>
                   {t('dev.removeUser')}
                 </Button>
               )}
+              </Group>
             </Group>
             {pc && <Switch mb="xs" label={t('dev.noRules')} description={t('dev.noRulesHint')} checked={!!u.exempt} disabled={ro} onChange={(e) => set(u, { exempt: e.currentTarget.checked })} />}
             {u.kind === 'admin' && !u.exempt && <Alert color="orange" mb="xs">{t('dev.adminUserHint')}</Alert>}
@@ -70,13 +75,20 @@ export function DeviceUsers({ id, os, users, ro, onChange }: { id?: string; os: 
   );
 }
 
-/** Which user account a tab of the device window is about; nothing on a device with one. */
-export function AccountPicker({ id, users, value, onChange }: { id: string; users: DeviceUser[]; value: string; onChange: (id: string) => void }) {
+/** Which user is on the screen of a device with several; everything sent to it goes there by itself. */
+export function ActiveUser({ id, active }: { id: string; active?: Schemas['DevicesAccountInUse'] }) {
   const { t } = useTranslation();
-  const own = users.filter((u) => u.kind !== 'main' && u.deviceId);
-  if (!own.length) return null;
-  const data = [{ value: id, label: t('dev.mainUser') }, ...own.map((u) => ({ value: u.deviceId!, label: u.name || t('dev.userNo', { n: u.key }) }))];
-  return <Select label={t('dev.account')} data={data} value={value} onChange={(v) => v && onChange(v)} allowDeselect={false} mb="md" maw={320} />;
+  const can = useCan();
+  const send = useSend(id);
+  if (!active) return null;
+  return (
+    <Alert color="blue" mb="md" data-testid="active-user">
+      <Group justify="space-between">
+        <Text size="sm">{active.main ? t('dev.activeMain') : t('dev.activeUser', { name: active.name })}</Text>
+        {!active.main && can('devices.command') && <Button size="compact-sm" variant="light" loading={send.isPending} onClick={() => send.mutate({ kind: 'switch_user' })}>{t('dev.switchMain')}</Button>}
+      </Group>
+    </Alert>
+  );
 }
 
 /** Shown instead of the rules of a user account that is listed as a device of its own. */

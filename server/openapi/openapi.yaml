@@ -1695,6 +1695,9 @@ components:
           type: string
         id:
           type: string
+        inUse:
+          $ref: "#/components/schemas/DevicesAccountInUse"
+          description: "On a device with several user accounts that each run the app: the one on its screen, or that was last. Who uses it, the battery and what it can do are that account's"
         lastRulesAt:
           description: Last time the device fetched its rules
           format: date-time
@@ -1861,6 +1864,22 @@ components:
       required:
         - key
       type: object
+    DevicesAccountInUse:
+      additionalProperties: false
+      properties:
+        deviceId:
+          description: The account's own device
+          type: string
+        main:
+          description: The account the app was set up in, which does what belongs to the whole device
+          type: boolean
+        name:
+          type: string
+      required:
+        - deviceId
+        - name
+        - main
+      type: object
     DevicesCatalogApp:
       additionalProperties: false
       properties:
@@ -1922,6 +1941,9 @@ components:
       properties:
         appLabel:
           type: string
+        away:
+          description: Another user account of the device is on its screen
+          type: boolean
         childId:
           type: string
         package:
@@ -2010,6 +2032,9 @@ components:
           format: uri
           readOnly: true
           type: string
+        away:
+          description: Another user account of the device is on its screen
+          type: boolean
         childId:
           description: Who is using the tablet; empty when no one is
           type: string
@@ -10640,7 +10665,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Apps installed on a device
+      summary: Apps installed on a device, for the user account on its screen
       tags:
         - Devices
   /api/v1/devices/{id}/assignment:
@@ -10724,7 +10749,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Recent commands for a device
+      summary: Recent commands for a device and the user accounts on it
       tags:
         - Devices
     post:
@@ -10754,7 +10779,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Queue a command (delivered live, or the device is woken)
+      summary: Queue a command (delivered live, or the device is woken). On a device with several user accounts it goes to the one on the screen, to the main one or to all, whichever can carry it out; 409 switch_user when only the main one could and it is not on the screen
       tags:
         - Devices
   /api/v1/devices/{id}/commands/{command}:

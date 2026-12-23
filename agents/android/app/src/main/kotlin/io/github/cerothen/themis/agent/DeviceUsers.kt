@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -44,6 +45,9 @@ object DeviceUsers {
     )
 
     val supported: Boolean get() = UserManager.supportsMultipleUsers()
+
+    /** The number Android's own commands name this account by; there is no public way to read it. */
+    val myId: Int get() = Process.myUserHandle().hashCode()
 
     private fun users(ctx: Context) = ctx.getSystemService(UserManager::class.java)
     private fun dpm(ctx: Context) = ctx.getSystemService(DevicePolicyManager::class.java)
@@ -93,12 +97,25 @@ object DeviceUsers {
             if (ready) "" else " Usage access has to be allowed once in the new user: its home page asks for it."
     }
 
+    /** Brings the account with [key] to the screen, or the main one without a key. */
+    suspend fun switchTo(ctx: Context, key: String): String = withContext(Dispatchers.IO) {
+        check(AgentApp.from(ctx).enforcer.isDeviceOwner) { "Switching users needs Device Owner in the device's main user" }
+        val user = if (key.isEmpty()) Process.myUserHandle() else key.toLongOrNull()?.let(users(ctx)::getUserForSerialNumber) ?: throw IllegalArgumentException("There is no such user")
+        val main = user == Process.myUserHandle()
+        check(dpm(ctx).switchUser(admin(ctx), user.takeUnless { main })) { "Android refused to switch users" }
+        // Android answers before it is done.
+        repeat(60) { if (inFront(ctx) == main) return@withContext "Switched"; delay(500) }
+        throw IllegalStateException("The device did not switch within 30 seconds")
+    }
+
     /** Removes an account and everything in it. */
-    fun remove(ctx: Context, key: String): String {
+    suspend fun remove(ctx: Context, key: String): String {
         val app = AgentApp.from(ctx)
         check(app.enforcer.isDeviceOwner) { "Removing users needs Device Owner in the device's main user" }
         val user = key.toLongOrNull()?.let(users(ctx)::getUserForSerialNumber) ?: throw IllegalArgumentException("There is no such user")
         check(user != Process.myUserHandle()) { "The main user can't be removed" }
+        // Android keeps the user that is on the screen.
+        if (!inFront(ctx)) switchTo(ctx, "")
         check(dpm(ctx).removeUser(admin(ctx), user)) { "Android refused to remove the user" }
         app.store.accounts -= key
         return "Removed the user"
@@ -206,19 +223,14 @@ object DeviceUsers {
      * Allows usage access, accessibility and the rest in [user] over the device's own wireless
      * debugging, when this app may turn it on. Returns whether it worked.
      */
-    private fun grant(ctx: Context, user: UserHandle): Boolean {
+    fun grant(ctx: Context, user: UserHandle): Boolean {
         if (!Offboarding.canRemoveSilently(ctx)) return false
         val id = user.hashCode() // the user's id; there is no public way to read it
-        val setting = Regex("^(appops set|pm grant|settings put|cmd role add-role-holder) ")
         return try {
             Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 1)
             LocalAdb(ctx).use { adb ->
                 if (!adb.connectTls(ctx, 20_000)) return false
-                for (c in SelfPromotion.commands(ctx)) {
-                    val m = setting.find(c.command) ?: continue
-                    val out = adb.shell(m.groupValues[1] + " --user $id " + c.command.removePrefix(m.value))
-                    DebugLog.i(TAG, "${c.command} for user $id: ${out.ifEmpty { "ok" }}")
-                }
+                for (c in SelfPromotion.commands(ctx, id)) DebugLog.i(TAG, "$c: ${adb.shell(c).ifEmpty { "ok" }}")
                 true
             }
         } catch (e: Exception) {

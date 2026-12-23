@@ -318,4 +318,10 @@
     <string name="terminal_text">A parent is working in a terminal on this device.</string>
     <string name="installing_app">A parent installs %1$s</string>
     <string name="installing_app_tap">Tap to install it</string>
+    <string name="control_account_text">Android asks for these again in every user. The main user can turn them on over Wireless debugging if that was set up there once. Otherwise use a computer with these commands, or turn them on one by one below.</string>
+    <string name="control_by_main">Allow through the main user</string>
+    <string name="main_unreachable">The app in the main user did not answer. Switch to the main user and try there.</string>
+    <string name="grant_failed">That did not work. Pair Wireless debugging once in the main user, or use one of the other ways.</string>
+    <string name="usage_parent">The rules block Android’s settings now. A parent opens them with the device PIN.</string>
+    <string name="no_phone">There is no phone app here.</string>
 </resources>

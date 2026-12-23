@@ -78,7 +78,7 @@ The column **Android** names the lowest level and version that has a feature. A 
 | Set, change or remove the screen lock PIN or password | Device Owner, Android 8+ | In part | No | No | When the tablet already has a screen lock, Android activates the reset token only after the next unlock with it. Patterns can be replaced or removed, not set. Windows: Local account password reset by the agent service. |
 | Block adding or removing accounts | Device Owner, Android 8+ | In part | No | In part | Windows: A standard account can't add Windows accounts. |
 | Block adding users | Device Owner, Android 8+ | In part | No | In part | Windows: Standard accounts cannot add users. |
-| Create and remove users | Device Owner, Android 8+ | Yes | No | In part | Windows: Local standard accounts. |
+| Create, remove and switch users | Device Owner, Android 8+ | Yes | No | In part | Windows: Local standard accounts; Windows has no way to switch to one from outside. |
 | An app list for each user of the device | Device Owner, Android 8+; Accessibility, Android 8+ | Yes | No | In part | Device Owner: The app runs in every user it created. Core system apps always work. Windows: The service closes every other program in that account; Windows itself always works. |
 | Block safe mode | Device Owner, Android 8+ | No | No | No |  |
 | Block factory reset from Settings | Device Owner, Android 8+ | In part | No | In part | Reset from the recovery menu cannot be blocked. Windows: Reset needs an admin account. |

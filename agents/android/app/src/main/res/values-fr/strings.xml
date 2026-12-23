@@ -318,4 +318,10 @@
     <string name="terminal_text">Un parent travaille dans un terminal sur cet appareil.</string>
     <string name="installing_app">Un parent installe %1$s</string>
     <string name="installing_app_tap">Touche pour l’installer</string>
+    <string name="control_account_text">Android les redemande pour chaque utilisateur. L’utilisateur principal peut les activer par le débogage sans fil s’il y a été configuré une fois. Sinon, utilise un ordinateur avec ces commandes, ou active-les une par une ci-dessous.</string>
+    <string name="control_by_main">Autoriser via l’utilisateur principal</string>
+    <string name="main_unreachable">L’application de l’utilisateur principal n’a pas répondu. Passe à l’utilisateur principal et essaie là-bas.</string>
+    <string name="grant_failed">Cela n’a pas marché. Associe une fois le débogage sans fil dans l’utilisateur principal, ou choisis un autre moyen.</string>
+    <string name="usage_parent">Les règles bloquent les paramètres d’Android en ce moment. Un parent les ouvre avec le code PIN de l’appareil.</string>
+    <string name="no_phone">Il n’y a pas d’application de téléphone ici.</string>
 </resources>

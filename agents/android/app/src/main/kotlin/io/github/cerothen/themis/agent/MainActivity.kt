@@ -30,6 +30,8 @@ class MainActivity : ComponentActivity() {
     val app get() = AgentApp.from(this)
     private var page by mutableStateOf(Page.HOME)
     private var unlockedUntil = 0L
+    /** The admin page that asked for the PIN. */
+    private var next: Page? = null
     var ticket by mutableStateOf<EnrollmentTicket?>(null)
     var message by mutableStateOf<String?>(null)
 
@@ -98,7 +100,9 @@ class MainActivity : ComponentActivity() {
 
     fun go(to: Page) {
         message = null
-        page = if (to.admin && SystemClock.elapsedRealtime() > unlockedUntil) Page.PIN else to
+        val ask = to.admin && !unlocked
+        next = to.takeIf { ask }
+        page = if (ask) Page.PIN else to
     }
 
     fun back() = go(if (page.admin && page != Page.ADMIN || page == Page.RECONNECT && unlocked) Page.ADMIN else Page.HOME)
@@ -109,7 +113,9 @@ class MainActivity : ComponentActivity() {
         unlockedUntil = SystemClock.elapsedRealtime() + ADMIN_MS
         BlockerAccessibilityService.adminGrace()
         SignInHold.openForAdmin(this)
-        go(Page.ADMIN)
+        app.enforcer.openForAdmin(ADMIN_MS)
+        AgentService.poke(this)
+        go(next ?: Page.ADMIN)
     }
 
     /** Opening the app syncs at once when it is set up. */

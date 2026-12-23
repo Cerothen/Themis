@@ -21,6 +21,7 @@ import io.github.cerothen.themis.domain.ClickingThrough
 import io.github.cerothen.themis.domain.LedgerEntry
 import io.github.cerothen.themis.domain.LedgerKind
 import io.github.cerothen.themis.domain.Policy
+import io.github.cerothen.themis.domain.SettingsGuard
 import io.github.cerothen.themis.domain.Slot
 import io.github.cerothen.themis.domain.SuspendPlan
 import io.github.cerothen.themis.domain.TimeAccount
@@ -151,6 +152,22 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
     }.getOrNull()
 
+    /** Until when (elapsed time) a parent who gave the device PIN may use Android's settings here. */
+    @Volatile private var adminUntil = 0L
+
+    /** A parent entered the device PIN: Android's settings open although the rules block them, for what Admin info sends them to. */
+    fun openForAdmin(ms: Long) { adminUntil = SystemClock.elapsedRealtime() + ms }
+    fun closeForAdmin() { adminUntil = 0 }
+
+    /** Android's own pages that Admin info leads to, while a parent has it open. */
+    private fun adminApps(): Set<String> = if (SystemClock.elapsedRealtime() >= adminUntil) emptySet() else SettingsGuard.PACKAGES + SYSTEM_PAGES + settingsApp
+
+    /** The app with Android's settings; some brands have their own. */
+    private val settingsApp: String get() = pm.resolveActivity(Intent(Settings.ACTION_SETTINGS), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName ?: "com.android.settings"
+
+    /** Whether Android's settings open for whoever uses the device now. */
+    val settingsOpen: Boolean get() = settingsApp !in held(setOf(settingsApp))
+
     /** Packages the agent never blocks: itself, the launcher, the phone app and emergency apps, the system UI. */
     fun essentialPackages(): Set<String> {
         val out = mutableSetOf(ctx.packageName, "com.android.systemui", "android")
@@ -223,7 +240,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             paused = System.currentTimeMillis() < store.pausedUntil,
             usedToday = if (child == null) emptyMap() else usedOn(child, now.atZone(zone).toLocalDate().toString()),
             localTemp = store.localTemp,
-            extraAllowed = if (installsOpen(child)) setOf(PLAY_STORE) else emptySet(),
+            extraAllowed = adminApps() + if (installsOpen(child)) setOf(PLAY_STORE) else emptySet(),
         )
     }
 
@@ -236,8 +253,8 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     /** The apps among [launchable] that nobody can use right now, by the rules, the lockout or a parent's command. */
     private fun held(launchable: Set<String>, policy: Policy? = policy()): Set<String> = when {
         Lockout.state(store) == Lockout.State.RELEASED || !canBlock -> emptySet()
-        Lockout.state(store) == Lockout.State.LOCKED -> launchable - essentialPackages()
-        else -> policy?.suspendSet(launchable).orEmpty() + (store.manualSuspended - essentialPackages())
+        Lockout.state(store) == Lockout.State.LOCKED -> launchable - essentialPackages() - adminApps()
+        else -> policy?.suspendSet(launchable).orEmpty() + (store.manualSuspended - essentialPackages() - adminApps())
     } - setOfNotNull(if (ownsUser) WakePush.keep(ctx) else null)
 
     /** Apps were blocked or opened since the list of apps was last reported. */
@@ -247,10 +264,11 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     fun apply(policy: Policy?, foreground: String?, screenOn: Boolean): Boolean {
         val lockout = Lockout.state(store)
         if (lockout == Lockout.State.RELEASED) { liftAll(); return false }
-        val manual = store.manualSuspended - essentialPackages()
+        val open = essentialPackages() + adminApps()
+        val manual = store.manualSuspended - open
         val locked = lockout == Lockout.State.LOCKED
         val blocked = foreground != null &&
-            (if (locked) foreground !in essentialPackages() else foreground in manual || policy?.verdict(foreground) is Verdict.Block)
+            (if (locked) foreground !in open else foreground in manual || policy?.verdict(foreground) is Verdict.Block)
         // The push app that wakes this device is never suspended, or the server couldn't reach the
         // device until its next check-in. It runs on in the background; the rules hold on the screen.
         val wakeApp = WakePush.keep(ctx)
@@ -469,6 +487,9 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     companion object {
         private const val TAG = "Enforcer"
         const val PLAY_STORE = "com.android.vending"
+
+        /** Pages Android shows for a question asked from its settings or by this app. */
+        private val SYSTEM_PAGES = setOf("com.android.permissioncontroller", "com.google.android.permissioncontroller", "com.android.vpndialogs")
 
         /** Matrix features that only need Device Owner, with their first Android version. */
         private val OWNER_ONLY = mapOf(

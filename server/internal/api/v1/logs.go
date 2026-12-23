@@ -23,7 +23,11 @@ func registerLogs(api huma.API, d *Deps) {
 			if err := d.debugBuild(ctx, in.ID); err != nil {
 				return nil, err
 			}
-			return &struct{ Body devlog.Page }{d.Logs.View(in.ID, in.Epoch, in.After, d.Now())}, nil
+			use, err := d.Devices.InUse(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body devlog.Page }{d.Logs.View(use, in.Epoch, in.After, d.Now())}, nil
 		})
 }
 

@@ -1,7 +1,6 @@
 package v1
 
 import (
-	"cmp"
 	"context"
 	"net/http"
 	"slices"
@@ -87,53 +86,30 @@ func registerDashboard(api huma.API, d *Deps) {
 				if err != nil {
 					return nil, err
 				}
-				at := map[string]int{} // by device: its place in the output
-				var accounts []devices.Device
-				add := func(v devices.Device) {
-					of := cmp.Or(v.ParentID, v.ID)
-					i, ok := at[of]
-					if !ok {
-						at[of] = len(out.Devices)
-						out.Devices = append(out.Devices, DeviceLive{v.ID, v.Name, v.Connection, v.LastSeenAt, v.Battery, v.Now})
-						return
-					}
-					// One device with several user accounts: what the account in use says.
-					o, n := &out.Devices[i], DeviceLive{out.Devices[i].ID, out.Devices[i].Name, v.Connection, v.LastSeenAt, v.Battery, v.Now}
-					if n.inUse() > o.inUse() {
-						*o = n
-					}
-				}
+				byID := map[string]devices.Device{}
 				for _, v := range list {
-					if !slices.Contains(visible, v.ID) {
-						continue
-					}
 					v.SetConnection(d.Hub != nil && d.Hub.Online(v.ID), d.Now())
 					// A shared device may be used by a child the caller does not look after.
 					if v.Now != nil && v.Now.ChildID != "" && !p.CanSeeChild(v.Now.ChildID) {
 						v.Now = nil
 					}
-					if v.ParentID != "" {
-						accounts = append(accounts, v)
+					byID[v.ID] = v
+				}
+				for _, v := range list {
+					if v.ParentID != "" || !slices.Contains(visible, v.ID) {
 						continue
 					}
-					add(v)
-				}
-				for _, v := range accounts {
-					if _, ok := at[v.ParentID]; ok {
-						add(v)
+					v = byID[v.ID]
+					use, err := d.Devices.InUse(ctx, v.ID)
+					if err != nil {
+						return nil, err
 					}
+					if u, ok := byID[use]; ok && use != v.ID {
+						v.Merge(&u)
+					}
+					out.Devices = append(out.Devices, DeviceLive{v.ID, v.Name, v.Connection, v.LastSeenAt, v.Battery, v.Now})
 				}
 			}
 			return &struct{ Body Live }{out}, nil
 		})
-}
-
-// inUse sorts the accounts of a device: connected ones last, then by when they were heard from.
-// Only the account on the screen stays connected.
-func (l DeviceLive) inUse() string {
-	heard := deref(l.LastSeenAt)
-	if l.Now != nil {
-		heard = max(heard, l.Now.ReportedAt)
-	}
-	return cmp.Or(map[string]string{"online": "2", "asleep": "1"}[l.Connection], "0") + heard
 }

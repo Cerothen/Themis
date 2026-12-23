@@ -109,7 +109,11 @@ func registerMedia(api huma.API, d *Deps) {
 			if _, err := d.device(ctx, "devices.screen", in.ID); err != nil {
 				return nil, err
 			}
-			img := d.Live.View(in.ID, d.Now())
+			use, err := d.Devices.InUse(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			img := d.Live.View(use, d.Now())
 			if img == nil {
 				return nil, huma.Error404NotFound("no frame yet")
 			}
@@ -124,21 +128,29 @@ func registerMedia(api huma.API, d *Deps) {
 			if _, err := d.device(ctx, "devices.control", in.ID); err != nil {
 				return nil, err
 			}
-			if !d.Live.Sharing(in.ID, d.Now()) {
+			use, err := d.Devices.InUse(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			if !d.Live.Sharing(use, d.Now()) {
 				return nil, huma.Error409Conflict("the device is not sharing its screen")
 			}
-			if err := d.Hub.SendDevice(ctx, in.ID, "live_input", in.Body); err != nil {
+			if err := d.Hub.SendDevice(ctx, use, "live_input", in.Body); err != nil {
 				return nil, huma.Error409Conflict(err.Error())
 			}
 			return nil, nil
 		})
 
-	huma.Register(api, huma.Operation{OperationID: "list-device-apps", Method: http.MethodGet, Path: Prefix + "/devices/{id}/apps", Tags: tags, Summary: "Apps installed on a device"},
+	huma.Register(api, huma.Operation{OperationID: "list-device-apps", Method: http.MethodGet, Path: Prefix + "/devices/{id}/apps", Tags: tags, Summary: "Apps installed on a device, for the user account on its screen"},
 		func(ctx context.Context, in *idPath) (*struct{ Body []devices.InstalledApp }, error) {
 			if _, err := d.device(ctx, "devices.view", in.ID); err != nil {
 				return nil, err
 			}
-			l, err := d.Devices.Apps(ctx, in.ID)
+			use, err := d.Devices.InUse(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			l, err := d.Devices.Apps(ctx, use)
 			return &struct{ Body []devices.InstalledApp }{l}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "list-apps", Method: http.MethodGet, Path: Prefix + "/apps", Tags: tags, Summary: "Every app seen on any device, for pickers"},

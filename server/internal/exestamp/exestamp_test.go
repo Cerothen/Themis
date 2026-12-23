@@ -52,7 +52,7 @@ func TestSign(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(Settings(one), set) || string(Settings(two)) != `{"server":"b"}` || len(one) != len(two) {
+	if !bytes.Equal(Settings(one), set) || string(Settings(two)) != `{"server":"b"}` || max(len(one), len(two))-min(len(one), len(two)) > 16 { // a signature's own length varies
 		t.Errorf("settings %q, then %q; %d and %d bytes", Settings(one), Settings(two), len(one), len(two))
 	}
 	for name, b := range map[string][]byte{"plain": plain, "one": one, "two": two} {

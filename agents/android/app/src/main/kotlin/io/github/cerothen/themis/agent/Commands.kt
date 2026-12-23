@@ -73,6 +73,9 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
         runCatching { app.client.commandResult(cmd.id, r.ok, r.body) }.onFailure { DebugLog.w(TAG, "result of ${cmd.kind} not sent yet", it) }
     }
 
+    /** The same for a parent at the device, in another user of it. */
+    suspend fun local(kind: String, payload: JsonObject): String? = (run(Command(id = "", kind = kind, payload = payload))["message"] as? JsonPrimitive)?.contentOrNull
+
     private fun message(text: String?) = buildJsonObject { text?.let { put("message", it) } }
 
     private suspend fun run(cmd: Command): JsonObject {
@@ -131,6 +134,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
             )
             "create_user" -> return message(DeviceUsers.create(ctx, need("name").take(60)).also { host.checkin() })
             "remove_user" -> return message(DeviceUsers.remove(ctx, need("key")).also { host.checkin() })
+            "switch_user" -> return message(DeviceUsers.switchTo(ctx, text("key")))
             "message" -> {
                 if (flag("fullScreen")) AlertActivity.show(ctx, AlertActivity.Kind.MESSAGE, text("title"), text("body"))
                 else AlertActivity.notify(ctx, text("title"), text("body"))

@@ -285,6 +285,11 @@ class Run:
         self.policy("Open", {"time.outside_windows": "unlimited"})
         check("and are lifted again", wait(lambda: not held("no_modify_accounts"), 90))
 
+    def enter(self, secret):
+        wait(lambda: any("PIN" in x for x in texts()), 30, 1)
+        tap("PIN") or sh("input keyevent 61")
+        sh(f"input text {secret}; input keyevent 66")
+
     def sign_in(self):
         """A device policy that wants everybody to sign in: nothing but that page until then."""
         s = self.s
@@ -305,10 +310,7 @@ class Run:
         time.sleep(3)
         check("no Home, no app, no quick settings", front() == PKG and not any("Internet" in x or "Bluetooth" in x for x in texts()), front())
 
-        def enter(secret):
-            wait(lambda: any("PIN" in x for x in texts()), 30, 1)
-            tap("PIN") or sh("input keyevent 61")
-            sh(f"input text {secret}; input keyevent 66")
+        enter = self.enter
 
         def right(what, before):
             m = wait(lambda: (lambda l: l[-1] if len(l) > before else None)(re.findall(what + r" right after (\d+) ms", app_log())), 60, 1)
@@ -561,10 +563,49 @@ class Run:
         link(apps["id"])
         check("only the apps of its list open in it", wait(lambda: state(id) == "true", 90, 2))
         check("the main user keeps its own rules", state(0) == "false")
-        sh("am switch-user 0")
-        time.sleep(5)
+        blocked = lambda: "suspended=true" in re.search(rf"User {id}:.*", sh("dumpsys -t 60 package com.android.settings"))[0]
+        check("nor do Android's settings", wait(blocked, 60, 2))
+        awake()
+        # To parents it stays one device: they send to it, and the right user's copy answers.
+        now = lambda: s.call("GET", f"/devices/{self.dev}/status")
+        check("the server knows who is on the screen", wait(lambda: (now().get("inUse") or {}).get("name") == "Second", 90, 2), now().get("inUse"))
+        r = s.command(self.dev, "ring", {}, 90)
+        check("the user on the screen answers", r["status"] == "done" and r.get("deviceId") == u["deviceId"], r)
+        s.command(self.dev, "stop_ring", {}, 60)
+        r = s.command(self.dev, "locate", {}, 90)
+        check("also when it is asked for the place", r.get("deviceId") == u["deviceId"], r.get("result"))
+        r = s.command(self.dev, "switch_user", {}, 120)
+        check("the main user's copy brings its user to the screen", r["status"] == "done" and sh("am get-current-user").strip() == "0", r.get("result"))
+        check("and is then the one in use", wait(lambda: now()["inUse"]["main"], 90, 2), now()["inUse"])
+        r = s.command(self.dev, "switch_user", {"key": u["key"]}, 120)
+        check("and the other way round", r["status"] == "done" and sh("am get-current-user").strip() == str(id), r.get("result"))
+        awake()
+        sh(f"am start --user {id} -n {PKG}/{PKG}.agent.MainActivity")
+        if wait(lambda: tap("Admin"), 60, 2):
+            self.enter(s.call("GET", f"/devices/{self.dev}/pin")["pin"])
+            wait(lambda: tap("Set up control"), 60, 2)
+            time.sleep(3)
+            seen = texts()
+            check("setup there names this user and no Wireless debugging", any(f"--user {id}" in t for t in seen) and not any("Wireless" in t for t in seen), seen)
+            for _ in range(6):
+                if tap("Usage access"):
+                    break
+                sh("input swipe 300 900 300 400")
+            check("the device PIN opens Android's settings", wait(lambda: front() == "com.android.settings", 40, 2), front())
+            check("which are open for a parent only", not blocked())
+            sh(f"am start --user {id} -n {PKG}/{PKG}.agent.MainActivity")
+            for _ in range(6):
+                if tap("Allow through the main user"):
+                    break
+                sh("input swipe 300 400 300 900")
+            check("the main user's copy is reached from here", wait(lambda: any("Pair Wireless debugging" in x for x in texts()), 60, 2), texts())
+            sh("input keyevent 223")
+            check("and closed again after the screen was off", wait(blocked, 60, 2))
+            awake()
+        else:
+            check("the app opens in the new user", False, texts())
         r = s.command(self.dev, "remove_user", {"key": u["key"]}, 120)
-        check("Themis removes the user", r["status"] == "done" and f"{{{id}:" not in sh("pm list users"), r.get("result") or r["status"])
+        check("Themis removes the user while it is on the screen", r["status"] == "done" and f"{{{id}:" not in sh("pm list users"), r.get("result") or r["status"])
         check("and the server forgets it", wait(lambda: second() is None, 90, 3))
 
     def alive(self):

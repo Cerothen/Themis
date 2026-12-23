@@ -144,7 +144,8 @@
     "older_release": "An older version can’t read this database. Restore a backup with it instead.",
     "update_running": "An update is already being installed.",
     "update_by_hand": "This server can’t update itself. Settings, Updates says why.",
-    "updates_off": "Updates from the web app are turned off in the configuration file."
+    "updates_off": "Updates from the web app are turned off in the configuration file.",
+    "switch_user": "The user who is on the device’s screen does not allow this. Switch the device to the main user and try again."
   },
   "f": {
     "accessibility": "Accessibility",
@@ -901,7 +902,6 @@
     "users": "Users on this device",
     "usersHint": "The system’s own user accounts. They are part of this device and follow its rules. An account linked to a child starts with that child; any other uses what is set above. The child can be switched at any time and is back to the default after the next screen lock.",
     "sameAsDevice": "Same as the device",
-    "account": "User account",
     "mainUser": "Main user",
     "userNo": "User {{n}}",
     "userNotManaged": "Not controlled",
@@ -974,7 +974,11 @@
       "oldHint": "Devices of this system should have {{version}}.",
       "other": "Other version",
       "otherHint": "This is newer than the default, {{version}}. Devices never go back to an older version."
-    }
+    },
+    "activeMain": "The main user is on the screen.",
+    "activeUser": "{{name}} is on the screen. Everything here is about this user.",
+    "switchMain": "Switch to the main user",
+    "switchTo": "Open on the device"
   },
   "kid": {
     "picture": "Upload a picture",

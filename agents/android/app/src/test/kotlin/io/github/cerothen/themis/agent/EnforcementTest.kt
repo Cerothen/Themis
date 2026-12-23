@@ -8,6 +8,7 @@ import android.content.pm.PackageInfo
 import io.github.cerothen.themis.domain.BundleDevice
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.Mode
+import io.github.cerothen.themis.domain.OnlyApps
 import io.github.cerothen.themis.domain.RulesBundle
 import io.github.cerothen.themis.domain.Segment
 import io.github.cerothen.themis.domain.Source
@@ -81,6 +82,25 @@ class EnforcementTest {
         app.store.rules = rules()
         assertFalse(apply())
         assertFalse(suspended(GAME))
+    }
+
+    @Test
+    fun `the device PIN opens Android's settings for a parent although the rules block them`() {
+        install(SETTINGS)
+        for (rules in listOf(rules(mode = Mode.NO_ACCESS), rules().let { it.copy(device = it.device.copy(onlyApps = OnlyApps("g", "List", listOf(GAME)))) })) {
+            app.store.rules = rules
+            app.enforcer.closeForAdmin()
+            apply()
+            assertTrue(suspended(SETTINGS))
+            assertFalse(app.enforcer.settingsOpen)
+            app.enforcer.openForAdmin(60_000)
+            apply()
+            assertFalse(suspended(SETTINGS))
+            assertTrue(app.enforcer.settingsOpen)
+            app.enforcer.closeForAdmin()
+            apply()
+            assertTrue("and no longer", suspended(SETTINGS))
+        }
     }
 
     @Test
@@ -265,6 +285,7 @@ class EnforcementTest {
     }
 
     private companion object {
+        const val SETTINGS = "com.android.settings"
         const val GAME = "com.example.game"
         const val PUSH = "io.heckel.ntfy"
     }

@@ -318,4 +318,10 @@
     <string name="terminal_text">Ein Elternteil arbeitet in einem Terminal auf diesem Gerät.</string>
     <string name="installing_app">Ein Elternteil installiert %1$s</string>
     <string name="installing_app_tap">Tippe, um es zu installieren</string>
+    <string name="control_account_text">Android fragt danach in jedem Benutzer neu. Der Hauptbenutzer kann es über Debugging über WLAN erledigen, wenn das dort einmal eingerichtet wurde. Sonst geht es an einem Computer mit diesen Befehlen oder einzeln unten.</string>
+    <string name="control_by_main">Über den Hauptbenutzer erlauben</string>
+    <string name="main_unreachable">Die App im Hauptbenutzer hat nicht geantwortet. Wechsle zum Hauptbenutzer und versuche es dort.</string>
+    <string name="grant_failed">Das hat nicht geklappt. Kopple Debugging über WLAN einmal im Hauptbenutzer oder nimm einen der anderen Wege.</string>
+    <string name="usage_parent">Die Regeln sperren gerade die Android-Einstellungen. Ein Elternteil öffnet sie mit der Geräte-PIN.</string>
+    <string name="no_phone">Hier gibt es keine Telefon-App.</string>
 </resources>

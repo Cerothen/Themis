@@ -30,7 +30,7 @@ var commandPermission = map[string]string{
 	"message": "devices.command", "uninstall_app": "devices.command", "update_app": "devices.command",
 	"suspend_app": "devices.command", "unsuspend_app": "devices.command", "set_lock_password": "devices.command",
 	"screenshot": "devices.screen", "start_live_share": "devices.screen", "stop_live_share": "devices.screen",
-	"start_logs": "devices.logs", "create_user": "devices.enroll", "remove_user": "devices.remove",
+	"start_logs": "devices.logs", "create_user": "devices.enroll", "switch_user": "devices.command", "remove_user": "devices.remove",
 	"rotate_pin": "devices.pin", "offboard": "devices.remove", "wipe": "devices.erase",
 	"file_list": "devices.files", "file_delete": "devices.files.write", "file_mkdir": "devices.files.write",
 	"install_app": "devices.install", "package_list": "devices.view", "package_search": "devices.install", "package_update": "devices.install",
@@ -41,7 +41,89 @@ var commandPermission = map[string]string{
 var adminOnlyCommands = map[string]bool{"set_lock_password": true}
 
 // everyAccount are the commands for a whole device that each user account has to carry out itself.
-var everyAccount = []string{"sync", "pause_restrictions", "resume_restrictions", "message", "suspend_app", "unsuspend_app", "uninstall_app"}
+var everyAccount = []string{"sync", "stop_ring", "stop_live_share", "pause_restrictions", "resume_restrictions", "message", "suspend_app", "unsuspend_app", "uninstall_app"}
+
+// mainAccount are the commands that only the account the app was set up in can carry out. It can
+// do so while another one is on the screen. All others go to the account on the screen.
+var mainAccount = []string{"create_user", "remove_user", "switch_user", "update_app", "offboard", "wipe", "rotate_pin", "start_terminal"}
+
+// needs is what an account must be able to do for a command, by the names in the capability matrix.
+var needs = map[string]string{
+	"live_control": "screen.remote_control", "lock": "blocking.lock_now", "locate": "device.location",
+	"file_list": "files.browse", "file_get": "files.transfer", "file_put": "files.transfer", "file_delete": "files.delete", "file_mkdir": "files.browse",
+}
+
+// target picks the account of a device that a command goes to. It refuses with switch_user when
+// the account on the screen can't do it and the main one could.
+func (d *Deps) target(ctx context.Context, device, kind string, payload json.RawMessage) (string, error) {
+	need := kind
+	if kind == "start_live_share" {
+		// Watching works everywhere, if need be after a tap on the device.
+		var v struct{ Control bool }
+		if _ = json.Unmarshal(payload, &v); v.Control {
+			need = "live_control"
+		}
+	}
+	if slices.Contains(everyAccount, kind) || slices.Contains(mainAccount, kind) {
+		return device, nil
+	}
+	id, err := d.Devices.InUse(ctx, device)
+	if errors.Is(err, devices.ErrNotFound) {
+		return "", huma.Error404NotFound("not found")
+	}
+	if err != nil || id == device || needs[need] == "" {
+		return id, err
+	}
+	can := map[string]bool{}
+	for _, x := range []string{device, id} {
+		dev, err := d.Devices.Get(ctx, x)
+		if err != nil {
+			return "", err
+		}
+		i := slices.IndexFunc(dev.Capabilities, func(c devices.Capability) bool { return c.Feature == needs[need] })
+		can[x] = i < 0 || dev.Capabilities[i].Available
+	}
+	if !can[id] && can[device] {
+		return "", huma.Error409Conflict("switch_user")
+	}
+	return id, nil
+}
+
+// status is a device as parents see it: one thing, whichever of its user accounts is in use.
+func (d *Deps) status(ctx context.Context, id string) (*devices.Device, error) {
+	get := func(id string) (*devices.Device, error) {
+		dev, err := d.Devices.Get(ctx, id)
+		if err == nil {
+			dev.SetConnection(d.Hub != nil && d.Hub.Online(id), d.Now())
+		}
+		return dev, err
+	}
+	dev, err := get(id)
+	if err != nil {
+		return nil, err
+	}
+	accounts, err := d.Devices.UserDevices(ctx, id)
+	if err != nil || len(accounts) == 0 {
+		return dev, err
+	}
+	in, err := d.Devices.InUse(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	dev.InUse = &devices.AccountInUse{DeviceID: in, Main: in == id}
+	if in == id {
+		return dev, nil
+	}
+	if dev.InUse.Name, err = d.Devices.AccountName(ctx, in); err != nil {
+		return nil, err
+	}
+	u, err := get(in)
+	if err != nil {
+		return nil, err
+	}
+	dev.Merge(u)
+	return dev, nil
+}
 
 // tellAccounts passes a command for a device on to the user accounts on it.
 func (d *Deps) tellAccounts(ctx context.Context, device string, c CommandRequest, by string) error {
@@ -241,22 +323,17 @@ func registerDevices(api huma.API, d *Deps) {
 			if d.Devices == nil {
 				return nil, huma.Error503ServiceUnavailable("unavailable")
 			}
-			dev, err := d.Devices.Get(ctx, in.ID)
+			dev, err := d.status(ctx, in.ID)
 			if errors.Is(err, devices.ErrNotFound) {
 				return nil, huma.Error404NotFound("not found")
 			}
 			if err != nil {
 				return nil, err
 			}
-			online := false
-			if d.Hub != nil {
-				online = d.Hub.Online(in.ID)
-			}
-			dev.SetConnection(online, d.Now())
 			return &struct{ Body *devices.Device }{dev}, nil
 		})
 
-	huma.Register(api, huma.Operation{OperationID: "list-device-commands", Method: http.MethodGet, Path: Prefix + "/devices/{id}/commands", Tags: tags, Summary: "Recent commands for a device"},
+	huma.Register(api, huma.Operation{OperationID: "list-device-commands", Method: http.MethodGet, Path: Prefix + "/devices/{id}/commands", Tags: tags, Summary: "Recent commands for a device and the user accounts on it"},
 		func(ctx context.Context, in *idPath) (*struct{ Body []devices.Command }, error) {
 			p := auth.FromContext(ctx)
 			if err := auth.Require(p, "devices.view"); err != nil {
@@ -265,13 +342,13 @@ func registerDevices(api huma.API, d *Deps) {
 			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
-			list, err := d.Devices.Commands(ctx, in.ID, false, 100)
+			list, err := d.Devices.DeviceCommands(ctx, in.ID, 100)
 			for i := range list {
 				list[i] = devices.Redacted(list[i])
 			}
 			return &struct{ Body []devices.Command }{list}, err
 		})
-	huma.Register(api, huma.Operation{OperationID: "send-device-command", Method: http.MethodPost, Path: Prefix + "/devices/{id}/commands", Tags: tags, Summary: "Queue a command (delivered live, or the device is woken)", DefaultStatus: http.StatusCreated},
+	huma.Register(api, huma.Operation{OperationID: "send-device-command", Method: http.MethodPost, Path: Prefix + "/devices/{id}/commands", Tags: tags, Summary: "Queue a command (delivered live, or the device is woken). On a device with several user accounts it goes to the one on the screen, to the main one or to all, whichever can carry it out; 409 switch_user when only the main one could and it is not on the screen", DefaultStatus: http.StatusCreated},
 		func(ctx context.Context, in *struct {
 			ID   string `path:"id"`
 			Body CommandRequest
@@ -307,7 +384,11 @@ func registerDevices(api huma.API, d *Deps) {
 					return nil, err
 				}
 			}
-			cmd, err := d.Devices.Enqueue(ctx, in.ID, in.Body.Kind, in.Body.Payload, p.UserID)
+			to, err := d.target(ctx, in.ID, in.Body.Kind, in.Body.Payload)
+			if err != nil {
+				return nil, err
+			}
+			cmd, err := d.Devices.Enqueue(ctx, to, in.Body.Kind, in.Body.Payload, p.UserID)
 			if errors.Is(err, devices.ErrNotFound) {
 				return nil, huma.Error404NotFound("not found")
 			}
@@ -346,13 +427,23 @@ func registerDevices(api huma.API, d *Deps) {
 			}
 			out := &wakeOut{}
 			out.Body.Result = "sent"
-			if d.Hub != nil && d.Hub.Online(in.ID) {
+			use, err := d.Devices.InUse(ctx, in.ID)
+			if err != nil {
+				return nil, err
+			}
+			if d.Hub != nil && d.Hub.Online(use) {
 				out.Body.Result = "online"
 				return out, nil
 			}
-			err := wake.ErrNoTarget
+			err = wake.ErrNoTarget
 			if d.Wake != nil {
-				err = d.Wake.WakeNow(ctx, in.ID)
+				err = d.Wake.WakeNow(ctx, use)
+				// The other half of the device can be the one that a push reaches.
+				if use != in.ID && (d.Hub == nil || !d.Hub.Online(in.ID)) {
+					if e := d.Wake.WakeNow(ctx, in.ID); err != nil {
+						err = e
+					}
+				}
 			}
 			switch {
 			case errors.Is(err, wake.ErrNoTarget):

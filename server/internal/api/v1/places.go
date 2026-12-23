@@ -166,11 +166,11 @@ func registerPlaces(api huma.API, d *Deps) {
 			var out LocationHistory
 			var err error
 			if out.Points, err = query(ctx, d, func(v *LocationPoint) []any { return []any{&v.Lat, &v.Lon, &v.AccuracyM, &v.At} },
-				`SELECT lat, lon, accuracy_m, at FROM (SELECT * FROM location_point WHERE device_id = ? AND at >= ? AND at <= ? ORDER BY at DESC LIMIT 5000) ORDER BY at`, in.ID, a, b); err != nil {
+				`SELECT lat, lon, accuracy_m, at FROM (SELECT * FROM location_point WHERE device_id IN (SELECT id FROM device WHERE ?1 IN (id, parent_id)) AND at >= ?2 AND at <= ?3 ORDER BY at DESC LIMIT 5000) ORDER BY at`, in.ID, a, b); err != nil {
 				return nil, err
 			}
 			if out.Events, err = query(ctx, d, func(v *PlaceVisit) []any { return []any{&v.Place, &v.Kind, &v.At} },
-				`SELECT p.name, e.kind, e.at FROM place_event e JOIN place p ON p.id = e.place_id WHERE e.device_id = ? AND e.at >= ? AND e.at <= ? ORDER BY e.at DESC LIMIT 500`, in.ID, a, b); err != nil {
+				`SELECT p.name, e.kind, e.at FROM place_event e JOIN place p ON p.id = e.place_id WHERE e.device_id IN (SELECT id FROM device WHERE ?1 IN (id, parent_id)) AND e.at >= ?2 AND e.at <= ?3 ORDER BY e.at DESC LIMIT 500`, in.ID, a, b); err != nil {
 				return nil, err
 			}
 			return &struct{ Body LocationHistory }{out}, nil

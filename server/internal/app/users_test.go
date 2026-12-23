@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -89,19 +90,79 @@ func TestDeviceUsers(t *testing.T) {
 		t.Errorf("dashboard: %v", live.Devices)
 	}
 
-	// A pause and a message reach every account; a screenshot is one account's.
-	for _, kind := range []string{"pause_restrictions", "message", "screenshot"} {
-		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": kind, "payload": obj{"minutes": 15}}, 201, nil)
+	// Whoever is on the screen, parents see one device and send to it. A pause and a message reach
+	// every account; a screenshot is for the one on the screen, and adding a user for the main one.
+	now := func(x *tablet, body obj) {
+		t.Helper()
+		x.do("PUT", "/api/device/v1/now", body, 204, nil)
 	}
-	var cmds []obj
-	u.do("GET", "/api/device/v1/commands", nil, 200, &cmds)
-	if len(cmds) != 2 {
-		t.Errorf("commands for the account: %v", cmds)
-	}
-	for _, x := range cmds {
-		if p, _ := x["payload"].(obj); x["kind"] == "pause_restrictions" && p["until"] == nil {
-			t.Errorf("a pause without an end: %v", x)
+	kinds := func(x *tablet) string {
+		t.Helper()
+		var cmds []obj
+		x.do("GET", "/api/device/v1/commands", nil, 200, &cmds)
+		var out []string
+		for _, c := range cmds {
+			if p, _ := c["payload"].(obj); c["kind"] == "pause_restrictions" && x == u && p["until"] == nil {
+				t.Errorf("a pause without an end: %v", c)
+			}
+			out = append(out, c["kind"].(string))
+			x.do("POST", "/api/device/v1/commands/"+c["id"].(string)+"/result", obj{"ok": true, "result": obj{}}, 204, nil)
 		}
+		slices.Sort(out)
+		return strings.Join(out, " ")
+	}
+	send := func(kind string, status int) (cmd obj) {
+		t.Helper()
+		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": kind, "payload": obj{"minutes": 15, "control": true}}, status, &cmd)
+		return cmd
+	}
+	status := func() obj {
+		t.Helper()
+		var s obj
+		c.do("GET", "/api/v1/devices/"+d.id+"/status", nil, 200, &s)
+		return s
+	}
+	now(d, obj{"state": "screen_off", "away": true})
+	var shot obj
+	for _, kind := range []string{"pause_restrictions", "message", "create_user", "switch_user", "screenshot"} {
+		shot = send(kind, 201)
+	}
+	if got := kinds(u); got != "message pause_restrictions screenshot" {
+		t.Errorf("commands for the account on the screen: %s", got)
+	}
+	if got := kinds(d); got != "create_user message pause_restrictions switch_user" {
+		t.Errorf("commands for the main account: %s", got)
+	}
+	c.do("GET", "/api/v1/devices/"+d.id+"/commands/"+shot["id"].(string), nil, 200, &shot)
+	if shot["status"] != "done" {
+		t.Errorf("the answer of the account on the screen: %v", shot)
+	}
+	var sent []obj
+	c.do("GET", "/api/v1/devices/"+d.id+"/commands", nil, 200, &sent)
+	if len(sent) != 7 {
+		t.Errorf("commands of the device: %v", sent)
+	}
+	in, _ := status()["inUse"].(obj)
+	if in["name"] != "Sam" || in["main"] != false || in["deviceId"] != u.id || status()["now"].(obj)["childId"] != sam {
+		t.Errorf("the account on the screen: %v", status())
+	}
+	// What only the main account allows is refused with the way out.
+	able := func(ok bool) []obj { return []obj{{"feature": "screen.remote_control", "available": ok}} }
+	d.do("POST", "/api/device/v1/checkin", obj{"controlTier": "device_owner", "capabilities": able(true)}, 200, nil)
+	u.do("POST", "/api/device/v1/checkin", obj{"controlTier": "device_owner", "capabilities": able(false)}, 200, nil)
+	if e := send("start_live_share", 409); e["detail"] != "switch_user" {
+		t.Errorf("control the account doesn't allow: %v", e)
+	}
+	now(u, obj{"childId": sam, "state": "screen_off", "away": true})
+	now(d, obj{"state": "unlimited"})
+	send("screenshot", 201)
+	if got := kinds(u) + kinds(d); got != "screenshot" || status()["inUse"].(obj)["main"] != true {
+		t.Errorf("back in the main account: %s, %v", got, status()["inUse"])
+	}
+	// With the screen off it stays the one that was last.
+	now(d, obj{"state": "screen_off"})
+	if status()["inUse"].(obj)["main"] != true {
+		t.Errorf("with the screen off: %v", status()["inUse"])
 	}
 	c.do("POST", "/api/v1/locks", obj{"kind": "device", "id": u.id}, 200, nil)
 	c.do("PUT", "/api/v1/devices/"+u.id+"/assignment", assignment, 422, nil)

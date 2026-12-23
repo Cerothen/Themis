@@ -1450,7 +1450,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Apps installed on a device */
+        /** Apps installed on a device, for the user account on its screen */
         get: operations["list-device-apps"];
         put?: never;
         post?: never;
@@ -1485,10 +1485,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Recent commands for a device */
+        /** Recent commands for a device and the user accounts on it */
         get: operations["list-device-commands"];
         put?: never;
-        /** Queue a command (delivered live, or the device is woken) */
+        /** Queue a command (delivered live, or the device is woken). On a device with several user accounts it goes to the one on the screen, to the main one or to all, whichever can carry it out; 409 switch_user when only the main one could and it is not on the screen */
         post: operations["send-device-command"];
         delete?: never;
         options?: never;
@@ -4318,6 +4318,8 @@ export interface components {
             /** Format: date-time */
             enrolledAt: string;
             id: string;
+            /** @description On a device with several user accounts that each run the app: the one on its screen, or that was last. Who uses it, the battery and what it can do are that account's */
+            inUse?: components["schemas"]["DevicesAccountInUse"];
             /**
              * Format: date-time
              * @description Last time the device fetched its rules
@@ -4416,6 +4418,13 @@ export interface components {
             /** @description Only the apps of this software group (and the system's own) are allowed in this account */
             softwareGroupId?: string;
         };
+        DevicesAccountInUse: {
+            /** @description The account's own device */
+            deviceId: string;
+            /** @description The account the app was set up in, which does what belongs to the whole device */
+            main: boolean;
+            name: string;
+        };
         DevicesCatalogApp: {
             /**
              * Format: int64
@@ -4445,6 +4454,8 @@ export interface components {
         };
         DevicesDeviceNow: {
             appLabel?: string;
+            /** @description Another user account of the device is on its screen */
+            away?: boolean;
             childId?: string;
             package?: string;
             /** Format: int64 */
@@ -4492,6 +4503,8 @@ export interface components {
              * @example https://example.com/api/schemas/DevicesNowReport.json
              */
             readonly $schema?: string;
+            /** @description Another user account of the device is on its screen */
+            away?: boolean;
             /** @description Who is using the tablet; empty when no one is */
             childId?: string;
             /** @description App in front */

@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import io.github.cerothen.themis.domain.Credential
 import io.github.cerothen.themis.domain.LocalTempWindow
 import io.github.cerothen.themis.domain.Mode
@@ -65,7 +66,18 @@ private fun ConfirmButton(label: String, question: String, onYes: () -> Unit) {
     )
 }
 
-private fun MainActivity.offboard() { Thread { Offboarding.offboard(applicationContext) }.start(); finish() }
+/** Lets go of the device: from any of its users, all of it. */
+private fun MainActivity.offboard() = inMainUser(MainUser.OFFBOARD) { Thread { Offboarding.offboard(applicationContext) }.start(); finish() }
+
+private fun MainActivity.erase() = inMainUser(MainUser.WIPE) {
+    if (app.store.accountOf == null) message = Offboarding.wipe(this)?.let { getString(R.string.erase_failed) }
+}
+
+/** Has the copy in the main user do [what] first when this is another user, and goes on with [then] if it could. */
+fun MainActivity.inMainUser(what: String, then: () -> Unit) {
+    if (app.store.accountOf == null) return then()
+    lifecycleScope.launch { runCatching { MainUser.ask(this@inMainUser, what) }.onSuccess { if (it.isNotEmpty()) message = it; then() }.onFailure { message = it.message } }
+}
 
 // --- Setup ----------------------------------------------------------------------------------------
 
@@ -316,16 +328,20 @@ fun MainActivity.ControlPage() {
     if (!e.ownsUser || !e.hasAccessibility || !background || !screening || !redirection || !files) {
         val adb by SelfPromotion.state.collectAsState()
         Section(stringResource(if (e.ownsUser) R.string.control_finish else R.string.control_full)) {
-            Text(stringResource(if (e.ownsUser) R.string.control_finish_text else R.string.control_full_text))
-            if (Build.VERSION.SDK_INT >= 30) {
+            val account = app.store.accountOf != null
+            Text(stringResource(if (account) R.string.control_account_text else if (e.ownsUser) R.string.control_finish_text else R.string.control_full_text))
+            // Android keeps Wireless debugging to the main user, whose copy can use it for this one.
+            if (account) Button(onClick = { inMainUser(MainUser.GRANT) {} }) { Text(stringResource(R.string.control_by_main)) }
+            if (Build.VERSION.SDK_INT >= 30 && !account) {
                 Button(onClick = {
                     SelfPromotion.start(this@ControlPage)
-                    startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                    runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }.onFailure { message = it.message }
                 }) { Text(stringResource(R.string.control_wireless)) }
                 Text(adb.step)
             }
             val cmds = remember(e.ownsUser) {
-                SelfPromotion.commands(this@ControlPage).filter { !e.ownsUser || !it.command.startsWith("dpm set-device-owner") }.joinToString("\n") { "adb shell ${it.command}" }
+                (if (account) SelfPromotion.commands(this@ControlPage, DeviceUsers.myId)
+                else SelfPromotion.commands(this@ControlPage).map { it.command }.filter { !e.ownsUser || !it.startsWith("dpm set-device-owner") }).joinToString("\n") { "adb shell $it" }
             }
             Text(cmds, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("commands", cmds)) }) { Text(stringResource(R.string.copy)) }
@@ -374,14 +390,12 @@ fun MainActivity.LockoutPage(state: Lockout.State) {
         ConfirmButton(stringResource(R.string.offboard), stringResource(R.string.offboard_q)) { offboard() }
     } else {
         Text(stringResource(R.string.lockout_locked))
-        ConfirmButton(stringResource(R.string.erase), stringResource(R.string.erase_q)) {
-            message = Offboarding.wipe(this)?.let { getString(R.string.erase_failed) }
-        }
+        ConfirmButton(stringResource(R.string.erase), stringResource(R.string.erase_q)) { erase() }
     }
     Button(onClick = { go(Page.RECONNECT) }) { Text(stringResource(R.string.reconnect)) }
     // The PIN is kept on the device, so it works however long the server has been away.
     OutlinedButton(onClick = { go(Page.PIN) }) { Text(stringResource(R.string.admin)) }
-    OutlinedButton(onClick = { startActivity(Intent(Intent.ACTION_DIAL)) }) { Text(stringResource(R.string.emergency_call)) }
+    OutlinedButton(onClick = { dial() }) { Text(stringResource(R.string.emergency_call)) }
 }
 
 /** The same server at another address. It has to prove itself, so no PIN is needed. */

@@ -73,14 +73,23 @@ func (s *Service) Command(ctx context.Context, id string) (*Command, error) {
 	return &c, err
 }
 
-// Commands lists a device's commands, newest first.
+// DeviceCommands lists the newest commands of a device and the user accounts on it.
+func (s *Service) DeviceCommands(ctx context.Context, deviceID string, limit int) ([]Command, error) {
+	return s.commands(ctx, `SELECT `+cmdCols+` FROM device_command WHERE device_id IN `+family+` ORDER BY id DESC LIMIT ?2`, deviceID, limit)
+}
+
+// Commands lists the commands for one agent, newest first.
 func (s *Service) Commands(ctx context.Context, deviceID string, pendingOnly bool, limit int) ([]Command, error) {
 	q := `SELECT ` + cmdCols + ` FROM device_command WHERE device_id = ?`
 	if pendingOnly {
 		q += ` AND status IN ('queued', 'delivered')`
 	}
 	q += ` ORDER BY id DESC LIMIT ?`
-	rows, err := s.DB.QueryContext(ctx, q, deviceID, limit)
+	return s.commands(ctx, q, deviceID, limit)
+}
+
+func (s *Service) commands(ctx context.Context, q string, args ...any) ([]Command, error) {
+	rows, err := s.DB.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}

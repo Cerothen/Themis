@@ -89,6 +89,8 @@ data class NowReport(
     val state: String,
     val remainingSeconds: Long? = null,
     val `package`: String? = null,
+    /** Another user account of the device is on its screen. */
+    val away: Boolean? = null,
 )
 
 @Serializable

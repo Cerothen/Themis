@@ -55,6 +55,13 @@ object SelfPromotion {
         }
     }
 
+    private val PER_USER = Regex("^(appops set|pm grant|settings put|cmd role add-role-holder) ")
+
+    /** Those that also exist for another user account of the device, for the account with this [id]. */
+    fun commands(ctx: Context, id: Int): List<String> = commands(ctx).mapNotNull { c ->
+        PER_USER.find(c.command)?.let { "${it.groupValues[1]} --user $id ${c.command.removePrefix(it.value)}" }
+    }
+
     private var listeners = mutableListOf<NsdManager.DiscoveryListener>()
 
     /** Starts watching for the wireless debugging ports. Call [stop] when setup leaves this step. */

@@ -144,7 +144,8 @@
     "older_release": "Una versione più vecchia non può leggere questo database. Ripristini invece un backup con quella versione.",
     "update_running": "È già in corso l’installazione di un aggiornamento.",
     "update_by_hand": "Questo server non può aggiornarsi da solo. Il motivo è in Impostazioni, Aggiornamenti.",
-    "updates_off": "Gli aggiornamenti dall’app web sono disattivati nel file di configurazione."
+    "updates_off": "Gli aggiornamenti dall’app web sono disattivati nel file di configurazione.",
+    "switch_user": "L’utente sullo schermo del dispositivo non lo consente. Passi all’utente principale sul dispositivo e riprovi."
   },
   "f": {
     "accessibility": "Accessibilità",
@@ -901,7 +902,6 @@
     "users": "Utenti di questo dispositivo",
     "usersHint": "Gli account utente del sistema. Fanno parte di questo dispositivo e ne seguono le regole. Un account collegato a un bambino parte con quel bambino; per gli altri vale l’impostazione qui sopra. Si può cambiare bambino in qualsiasi momento; al successivo blocco dello schermo torna quello predefinito.",
     "sameAsDevice": "Come il dispositivo",
-    "account": "Account utente",
     "mainUser": "Utente principale",
     "userNo": "Utente {{n}}",
     "userNotManaged": "Non controllato",
@@ -974,7 +974,11 @@
       "oldHint": "I dispositivi di questo sistema dovrebbero avere {{version}}.",
       "other": "Altra versione",
       "otherHint": "È più recente di quella predefinita, {{version}}. I dispositivi non tornano mai a una versione precedente."
-    }
+    },
+    "activeMain": "L’utente principale è sullo schermo.",
+    "activeUser": "{{name}} è sullo schermo. Tutto qui riguarda questo utente.",
+    "switchMain": "Passa all’utente principale",
+    "switchTo": "Apri sul dispositivo"
   },
   "kid": {
     "picture": "Carica una foto",

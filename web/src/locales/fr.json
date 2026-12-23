@@ -144,7 +144,8 @@
     "older_release": "Une version plus ancienne ne peut pas lire cette base de données. Restaurez plutôt une sauvegarde avec elle.",
     "update_running": "Une mise à jour est déjà en cours d’installation.",
     "update_by_hand": "Ce serveur ne peut pas se mettre à jour lui-même. La raison se trouve sous Paramètres, Mises à jour.",
-    "updates_off": "Les mises à jour depuis l’application web sont désactivées dans le fichier de configuration."
+    "updates_off": "Les mises à jour depuis l’application web sont désactivées dans le fichier de configuration.",
+    "switch_user": "L’utilisateur à l’écran de l’appareil ne le permet pas. Passez l’appareil à l’utilisateur principal et réessayez."
   },
   "f": {
     "accessibility": "Accessibilité",
@@ -901,7 +902,6 @@
     "users": "Utilisateurs de cet appareil",
     "usersHint": "Les comptes utilisateurs du système. Ils font partie de cet appareil et suivent ses règles. Un compte associé à un enfant démarre avec cet enfant ; pour les autres, le réglage ci-dessus s’applique. On peut changer d’enfant à tout moment ; le choix par défaut revient au prochain verrouillage de l’écran.",
     "sameAsDevice": "Comme l’appareil",
-    "account": "Compte utilisateur",
     "mainUser": "Utilisateur principal",
     "userNo": "Utilisateur {{n}}",
     "userNotManaged": "Non contrôlé",
@@ -974,7 +974,11 @@
       "oldHint": "Les appareils de ce système devraient avoir {{version}}.",
       "other": "Autre version",
       "otherHint": "Elle est plus récente que la version par défaut, {{version}}. Les appareils ne reviennent jamais en arrière."
-    }
+    },
+    "activeMain": "L’utilisateur principal est à l’écran.",
+    "activeUser": "{{name}} est à l’écran. Tout ici concerne cet utilisateur.",
+    "switchMain": "Passer à l’utilisateur principal",
+    "switchTo": "Ouvrir sur l’appareil"
   },
   "kid": {
     "picture": "Importer une photo",

@@ -38,6 +38,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -61,7 +62,7 @@ class AgentService : Service(), Commands.Host {
     private val socketWake = Channel<Unit>(Channel.CONFLATED)
     /** Keep the socket open until this time (elapsedRealtime) even with the screen off. */
     @Volatile private var socketUntil = 0L
-    private val socketWanted get() = screenOn || live.active || logs.active || SystemClock.elapsedRealtime() < socketUntil
+    private val socketWanted get() = screenOn || awakeForOthers || live.active || logs.active || SystemClock.elapsedRealtime() < socketUntil
     private val app get() = AgentApp.from(this)
     private val meter = UsageMeter()
     private val appUsage = AppUsageMeter()
@@ -107,6 +108,8 @@ class AgentService : Service(), Commands.Host {
         scope.launch {
             LocationReporter.selfGrant(app.enforcer)
             CallControl.selfGrant(app.enforcer)
+            // An account that no computer set up has nobody else to allow it.
+            if (Build.VERSION.SDK_INT >= 33 && app.enforcer.ownsUser) runCatching { app.enforcer.grantSelf(android.Manifest.permission.POST_NOTIFICATIONS) }
         }
         registerReceiver(appsReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -165,6 +168,9 @@ class AgentService : Service(), Commands.Host {
         wake.trySend(Unit)
     }
 
+    /** Does something for another user of the device: see [MainUser]. */
+    suspend fun forAccount(kind: String, payload: JsonObject): String? = commands.local(kind, payload)
+
     override fun poke() { wake.trySend(Unit) }
 
     /** Check-ins since the screen went off, and whether the last one failed. */
@@ -195,6 +201,9 @@ class AgentService : Service(), Commands.Host {
 
     /** This user account is on the screen and the screen is on. */
     private val screenOn get() = getSystemService(PowerManager::class.java).isInteractive && DeviceUsers.inFront(this)
+
+    /** The main user's copy does what belongs to the whole device, so it is within reach while another user is on the screen. */
+    private val awakeForOthers get() = app.store.accountOf == null && app.store.accounts.isNotEmpty() && getSystemService(PowerManager::class.java).isInteractive
 
     /**
      * An app came, went or was turned off: report the list, and see whether a push can still (or
@@ -244,6 +253,7 @@ class AgentService : Service(), Commands.Host {
                     // Whoever was switched to is gone; a device with its own child is that child's again.
                     app.store.sessionChildId = null
                     SignInHold.screenOff()
+                    app.enforcer.closeForAdmin()
                     asleepDone = 0
                     scheduleCheckin(checkinWait(0))
                 }
@@ -288,6 +298,7 @@ class AgentService : Service(), Commands.Host {
             // nothing counts down, so wake only for the next check-in or a lingering socket.
             val wait = when {
                 screenOn -> 15_000L
+                awakeForOthers -> 60_000L
                 socket != null -> (socketUntil - SystemClock.elapsedRealtime()).coerceIn(1_000L, 60_000L)
                 else -> (nextCheckinAt - SystemClock.elapsedRealtime()).coerceIn(15_000L, 5 * 60_000L)
             }
@@ -395,7 +406,7 @@ class AgentService : Service(), Commands.Host {
             else -> "unlimited"
         }
         val remaining = policy?.remainingSeconds?.takeIf { state == "limited" }?.coerceAtLeast(0)
-        val now = NowReport(child, state, remaining, fg?.takeIf { it != packageName })
+        val now = NowReport(child, state, remaining, fg?.takeIf { it != packageName }, true.takeIf { !DeviceUsers.inFront(this) })
         val last = lastNow
         val elapsed = SystemClock.elapsedRealtime() - lastNowAt
         val changed = last == null || last.copy(remainingSeconds = null) != now.copy(remainingSeconds = null)
@@ -773,6 +784,7 @@ class AgentService : Service(), Commands.Host {
             if (r != null) r.wake.trySend(Unit) else if (AgentApp.from(ctx).store.enrolled) start(ctx)
         }
 
+        val current get() = running
         fun wakeChanged() { running?.wakeChanged() }
 
         fun checkinNow(ctx: Context) = ctx.startForegroundService(Intent(ctx, AgentService::class.java).setAction(ACTION_CHECKIN))

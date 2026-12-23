@@ -1,7 +1,7 @@
 import { Button, Checkbox, Group, Loader, SegmentedControl, Select, SimpleGrid, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../../api/client';
 import { useCan, usePermissions } from '../../api/hooks';
@@ -14,7 +14,7 @@ import { ChildAvatar, ChildSignIn, ChildTempWindows, ChildTime } from '../../pag
 import { DeviceFiles } from '../../pages/DeviceFiles';
 import { DeviceAppsPanel } from '../../pages/DeviceApps';
 import { DeviceLogsPanel } from '../../pages/DeviceLogs';
-import { AccountOfDevice, AccountPicker, DeviceUsers, type DeviceUser } from '../../pages/DeviceUsers';
+import { AccountOfDevice, ActiveUser, DeviceUsers, type DeviceUser } from '../../pages/DeviceUsers';
 import { ConnectFirst, DeviceActionsPanel, DeviceNetworkPanel, DeviceScreenPanel, DeviceStatusPanel, useDeviceStatus } from '../../pages/DeviceWindow';
 import type { FormProps, Related } from '../define';
 import { useOptions } from '../rest';
@@ -141,7 +141,6 @@ export function useDeviceTabs(p: FormProps): FormTab[] {
   const { t } = useTranslation();
   const status = useDeviceStatus(p.id);
   const can = useCan();
-  const [account, setAccount] = useState('');
   const children = useOptions('/children');
   const a = (p.d.assignment as Assignment | undefined) ?? { loginMode: 'default_child', childIds: [], users: [] };
   const setA = (k: string, v: unknown) => p.set('assignment', { ...a, [k]: v });
@@ -161,23 +160,24 @@ export function useDeviceTabs(p: FormProps): FormTab[] {
     </Stack>
   );
   const id = p.id ?? '';
-  // What each user account has for itself; the rest belongs to the whole device.
-  const own = ['status', 'screen', 'apps', 'files', 'logs'];
-  const who = a.users.some((u) => u.deviceId === account) ? account : id;
+  // These show the user on the device's screen, and start again when that changes.
+  const own = ['screen', 'apps', 'files', 'logs'];
+  const active = status.data?.inUse;
+  const who = active?.deviceId ?? id;
   const panels: [string, boolean, () => ReactNode][] = [
-    ['status', true, () => <DeviceStatusPanel id={who} />],
+    ['status', true, () => <><ActiveUser id={id} active={active} /><DeviceStatusPanel id={id} /></>],
     ['rules', true, () => rules],
     ['actions', true, () => <DeviceActionsPanel id={id} name={String(p.d.name ?? '')} />],
-    ['screen', can('devices.screen'), () => <DeviceScreenPanel key={who} id={who} />],
-    ['apps', true, () => <DeviceAppsPanel key={who} id={who} os={String(p.d.os ?? '')} />],
-    ['files', can('devices.files'), () => <ConnectFirst key={who} hint={t('files.connectHint')}>{() => <DeviceFiles id={who} />}</ConnectFirst>],
+    ['screen', can('devices.screen'), () => <DeviceScreenPanel key={who} id={id} />],
+    ['apps', true, () => <DeviceAppsPanel key={who} id={id} os={String(p.d.os ?? '')} />],
+    ['files', can('devices.files'), () => <ConnectFirst key={who} hint={t('files.connectHint')}>{() => <DeviceFiles id={id} />}</ConnectFirst>],
     ['terminal', ['android', 'windows'].includes(String(p.d.os)) && can('devices.terminal'), () => <ConnectFirst hint={t('term.hint')}>{() => <Suspense fallback={<Loader size="sm" />}><DeviceTerminal id={id} /></Suspense>}</ConnectFirst>],
     ['network', true, () => <DeviceNetworkPanel id={id} />],
-    ['logs', !!status.data?.debugBuild && can('devices.logs'), () => <ConnectFirst key={who} hint={t('dev.logs.connectHint')}>{() => <DeviceLogsPanel id={who} name={String(p.d.name ?? '')} />}</ConnectFirst>],
+    ['logs', !!status.data?.debugBuild && can('devices.logs'), () => <ConnectFirst key={who} hint={t('dev.logs.connectHint')}>{() => <DeviceLogsPanel id={id} name={String(p.d.name ?? '')} />}</ConnectFirst>],
   ];
   return panels.filter(([, ok]) => ok).map(([k, , body]) => ({
     id: k, label: t(`dev.tab.${k}`), fields: k === 'rules' ? ['assignment', 'policyIds'] : undefined,
-    content: () => <>{own.includes(k) && <AccountPicker id={id} users={a.users} value={who} onChange={setAccount} />}{body()}</>,
+    content: () => <>{own.includes(k) && active && !active.main && <ActiveUser id={id} active={active} />}{body()}</>,
   }));
 }
 

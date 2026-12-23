@@ -28,6 +28,8 @@ Everything the device last reported: model, system and app version, battery, tim
 - **Device policies**, in order. The default policy of the system always comes last.
 - **Users on this device.** Android tablets can have several users and Windows computers several accounts. Each can have a child of its own and a list of apps: then only those apps open there, whichever child uses it.
 
+You never choose a user to control a device: it is one device, whoever is on it. **Status** says which user is on the screen, and screenshots, live view, files, apps and actions work on that user. Updates, erasing and adding users work whichever user is on. If the user on the screen doesn't allow something, you are told so: press **Switch to the main user**, then try again. **Open on the device** beside a user brings that one to the screen.
+
 On Android, add users here with **Add user**, not in Android's settings: only then can the app control them. *Not controlled* marks one that was made elsewhere; remove it and add it again here. On Windows the accounts appear by themselves ([Windows computers](windows.md)).
 
 ![Rules of a device](images/device-rules.webp)
