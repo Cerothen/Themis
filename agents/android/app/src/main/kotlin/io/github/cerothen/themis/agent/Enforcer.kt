@@ -109,6 +109,8 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("files.browse", DeviceFiles.allowed(ctx), "needs access to all files (part of the USB setup, or one tap in Admin info)"),
             cap("files.transfer", DeviceFiles.allowed(ctx), "needs access to all files"),
             cap("files.delete", DeviceFiles.allowed(ctx), "needs access to all files"),
+            cap("apps.install_remote", true, ""),
+            cap("device.terminal", true, ""),
             cap("connectivity.safe_search", ownsUser || !NetworkControl.needsConsent(ctx), "needs the VPN permission"),
         ) + OWNER_ONLY.map { (id, minSdk) ->
             owned(id, minSdk)

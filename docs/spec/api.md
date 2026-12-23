@@ -39,12 +39,28 @@ Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets
 | `devices.screen` | `screenshot`, `start_live_share {control}`, `stop_live_share` |
 | `devices.logs` | `start_logs` (debug builds only) |
 | `devices.files`, `devices.files.write` | `file_list {path}`; `file_delete`, `file_mkdir` |
+| `devices.install` | `install_app {source, id, name}`, `package_search {manager, query}`, `package_update`, `package_uninstall {manager, id}`, `install_manager {manager}`; `package_list` needs only `devices.view` |
+| `devices.terminal` | `start_terminal`, sent by `POST /devices/{id}/terminal` |
 | `devices.enroll`, `devices.remove` | `create_user {name}`; `remove_user {key}` |
 | `devices.remove`, `devices.erase` | `offboard`; `wipe` |
 
 The server queues these itself: `rotate_pin`, `answer_time_request`, `adjust_time`, `allow_install`, `file_get`, `file_put`.
 
-There is no command to install an app: Android lets an agent install only what it can get as a file, and children ask for store apps instead.
+#### Installs
+
+`install_app {source, id, name}` checks `id` by its source: `file` (an uploaded `/app-files` entry of the device's system; the server adds its name, SHA-256 and arguments), `play` (a package id), `appstore` (a number), `winget`, `chocolatey`, `unigetui` (a package id that never starts with a dash, since it stands on a command line). The device fetches a file from its own signed `/app-files/{id}`, which only answers while such a command waits, and checks the SHA-256.
+
+`GET/POST/DELETE /app-files` keep installers (2 GiB each, in `apps/` of the data directory). The kind follows from the ending.
+
+`package_list` answers `{managers: [{id, installed, error}], packages: [{manager, id, name, version, available}]}` and `package_search` `{packages}`. A UniGetUI id is `manager/id`, such as `npm/typescript`.
+
+`GET /devices/{id}/apps` has a `state` for what can't be used at the moment: `suspended` (by a parent's command), `blocked` (by the rules), `disabled` (turned off on the device).
+
+#### Terminal
+
+`POST /devices/{id}/terminal {cols, rows}` opens a session and sends `start_terminal`. Both sides only call the server, which keeps the last MiB in memory: the web app reads `GET /terminals/{id}/output?after=` and writes `POST /terminals/{id}/input {data, size}`, the device mirrors this under its own prefix with signed answers. Each `GET` waits up to 20 s. Bytes are Base64, and positions make a repeated request harmless. The device's web socket isn't used, because what it brings isn't signed.
+
+Only the user who opened a session can use it. It ends when either side closes it, when nobody read its output for a minute, or when the device didn't start it within two. Opening and closing are in the activity log; what is typed is not. `line` says that the shell has no terminal of its own: the web app then edits and echoes whole lines.
 
 ### Device logs
 

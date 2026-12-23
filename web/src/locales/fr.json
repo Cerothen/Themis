@@ -788,7 +788,8 @@
       "files": "Fichiers",
       "network": "Réseau",
       "logs": "Journaux",
-      "general": "Général"
+      "general": "Général",
+      "terminal": "Terminal"
     },
     "sent": "Envoyé à l'appareil",
     "queued": "En attente de la connexion de l'appareil",
@@ -955,6 +956,11 @@
       "end": "Fin",
       "page_up": "Page préc.",
       "page_down": "Page suiv."
+    },
+    "appState": {
+      "suspended": "Suspendue par vous",
+      "blocked": "Bloquée par les règles",
+      "disabled": "Désactivée"
     }
   },
   "kid": {
@@ -1223,7 +1229,10 @@
     "username": "Un nom d’utilisateur ne peut pas contenir d’espace.",
     "windows_user": "Au plus 20 caractères, sans \" / \\ [ ] : ; , + * ? < > = @ ni barre verticale.",
     "folder": "Un nom de dossier ne peut pas contenir / \\ : * ? \" < > ni de barre verticale.",
-    "wireguard": "Ce fichier WireGuard est incomplet : il faut [Interface] avec PrivateKey et Address, et [Peer] avec PublicKey et un Endpoint avec port."
+    "wireguard": "Ce fichier WireGuard est incomplet : il faut [Interface] avec PrivateKey et Address, et [Peer] avec PublicKey et un Endpoint avec port.",
+    "play": "Un lien Google Play ou un identifiant comme org.example.app",
+    "app_store": "Un lien App Store ou le numéro qu’il contient",
+    "query": "2 à 100 caractères, sans tiret au début"
   },
   "sso": {
     "oidc": "Authentification unique (OIDC)",
@@ -1410,7 +1419,12 @@
     "brandShort": "Sous l'icône quand quelqu'un installe l'application web sur un téléphone ou un ordinateur. Vide : le nom.",
     "brandLogin": "Toute personne qui ouvre l'adresse peut le lire, connectée ou non. Utile pour dire à qui demander un compte.",
     "brandColor": "Pour les boutons et les liens dans tous les thèmes, quel que soit le choix de chacun. Vide : chaque thème garde sa couleur.",
-    "typeText": "Écrivez ou collez ici, puis appuyez sur Envoyer : le texte s’insère à l’endroit du curseur sur l’appareil. Touchez d’abord le champ là-bas. Il n’est pas conservé."
+    "typeText": "Écrivez ou collez ici, puis appuyez sur Envoyer : le texte s’insère à l’endroit du curseur sur l’appareil. Touchez d’abord le champ là-bas. Il n’est pas conservé.",
+    "installFile": "Android : .apk, .apks, .apkm ou .xapk. Windows : .exe, .msi, .msix ou .appx. Le fichier reste sur ce serveur et peut servir à d’autres appareils. N’utilisez que des fichiers d’un éditeur de confiance.",
+    "installArguments": "Ce qui permet à un .exe de s’installer sans question, car personne ne voit sa fenêtre. Souvent /S, /silent ou /quiet ; le site de l’éditeur le précise. Un .msi n’en a pas besoin.",
+    "playApp": "Copiez le lien avec Partager sur la page de l’appli dans Google Play, ou saisissez l’identifiant, par exemple org.example.app.",
+    "appStoreApp": "Copiez le lien avec Partager sur la page de l’appli dans l’App Store, ou saisissez le numéro qui suit « id ».",
+    "packageQuery": "L’ordinateur cherche lui-même : les résultats sont ce qu’il peut installer."
   },
   "brand": {
     "intro": "Donnez à l'application votre nom et votre apparence. Un champ vide garde ce que {{name}} propose.",
@@ -1425,5 +1439,69 @@
     "themeColor": "Celle du thème",
     "pages": "Noms dans le menu",
     "pagesHint": "Donnez un autre nom à une page, pour tout le monde et dans toutes les langues. L'aide garde les noms d'origine."
+  },
+  "inst": {
+    "title": "Installer un logiciel",
+    "from": {
+      "file": "Depuis un fichier",
+      "play": "Google Play",
+      "appstore": "App Store",
+      "managers": "Gestionnaires de paquets"
+    },
+    "file": "Installateur",
+    "arguments": "Arguments",
+    "uploadInstall": "Envoyer et installer",
+    "install": "Installer",
+    "update": "Mettre à jour",
+    "size": "Taille",
+    "mb": "{{n}} Mo",
+    "noFiles": "Aucun fichier envoyé",
+    "deleteFile": "Supprimer ce fichier du serveur ? Les appareils gardent l’appli.",
+    "link": "Lien ou identifiant",
+    "playHint": "La page de la boutique s’ouvre sur l’appareil et l’appli y appuie sur Installer. Il faut l’écran allumé et le service d’accessibilité ; sinon, l’appareil affiche une notification à toucher. Les applis payantes ne peuvent pas être achetées ainsi.",
+    "appstoreHint": "Apple ne permet qu’à une personne d’installer des applis. L’appareil reçoit une notification ; un toucher ouvre la page de l’appli dans l’App Store.",
+    "managersHint": "Demandez à l’ordinateur quels gestionnaires et paquets il contient.",
+    "list": "Obtenir la liste",
+    "listAgain": "Actualiser",
+    "listedAt": "État : {{when}}",
+    "managerThere": "Installé",
+    "managerMissing": "Non installé",
+    "addManager": "Installer {{name}}",
+    "searchIn": "Chercher dans",
+    "search": "Nom du logiciel",
+    "find": "Chercher",
+    "nothingFound": "Rien trouvé",
+    "installed": "Paquets installés",
+    "packageId": "Identifiant",
+    "available": "Nouvelle version",
+    "manager": "Gestionnaire",
+    "recent": "Installations et suppressions récentes",
+    "job": {
+      "install_app": "Installer {{name}}",
+      "package_update": "Mettre à jour {{name}}",
+      "package_uninstall": "Supprimer {{name}}",
+      "uninstall_app": "Supprimer {{name}}",
+      "install_manager": "Configurer {{name}}"
+    },
+    "status": {
+      "queued": "En attente de l’appareil",
+      "delivered": "En cours",
+      "done": "Terminé",
+      "failed": "Échec",
+      "cancelled": "Annulé"
+    }
+  },
+  "term": {
+    "hint": "Ouvre une ligne de commande sur l’appareil. La personne qui l’utilise en est informée tant qu’elle est ouverte.",
+    "told": "L’appareil indique qu’un terminal est ouvert. Ctrl+Maj+C copie, Ctrl+V colle.",
+    "again": "Se reconnecter",
+    "plain": "Un shell simple avec les seuls droits de l’appli. Avec le débogage sans fil approuvé, Android 11 et versions ultérieures en ouvre un avec les droits d’adb.",
+    "ended": "Le shell est terminé.",
+    "why": {
+      "no_answer": "L’appareil n’a pas répondu en deux minutes.",
+      "lost": "La connexion à l’appareil est perdue.",
+      "left": "Fermé parce que personne ne regardait.",
+      "closed": "Fermé."
+    }
   }
 }

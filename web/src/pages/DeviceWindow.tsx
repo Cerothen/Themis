@@ -10,7 +10,6 @@ import { info } from '../help/help';
 import { KtTextarea } from '../kit/KtInput';
 import { rules } from '../lib/validate';
 import { useConfirm } from '../kit/KtConfirm';
-import { KtDataTable } from '../kit/KtDataTable';
 import { useRegistryText } from '../lib/registryText';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useGamePackages } from './GamePlay';
@@ -21,7 +20,7 @@ import { useFormat } from '../lib/format';
 
 export const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
 export const sendCommand = (id: string, kind: string, payload?: unknown) => unwrap(api.POST('/api/v1/devices/{id}/commands', { params: { path: { id } }, body: { kind, payload } }));
-const ended = (s?: string) => s === 'done' || s === 'failed' || s === 'cancelled';
+export const ended = (s?: string) => s === 'done' || s === 'failed' || s === 'cancelled';
 
 /** Sends commands and says whether each one went out now or waits for the device. */
 export function useSend(id: string) {
@@ -328,41 +327,6 @@ export function DeviceScreenPanel({ id }: { id: string }) {
         )}
       </KtFieldset>
       <Screenshots id={id} />
-    </Stack>
-  );
-}
-
-/** Installed apps, which can be suspended or removed. */
-export function DeviceAppsPanel({ id }: { id: string }) {
-  const { t } = useTranslation();
-  const can = useCan();
-  const confirm = useConfirm();
-  const send = useSend(id);
-  const [all, setAll] = useState(false);
-  const q = useQuery({ queryKey: ['device-apps', id], queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/apps', { params: { path: { id } } })) });
-  const remove = async (a: Schemas['DevicesInstalledApp']) => {
-    if (await confirm({ title: t('dev.uninstall'), body: a.label || a.package, confirmLabel: t('dev.uninstall'), danger: true })) send.mutate({ kind: 'uninstall_app', payload: { package: a.package } });
-  };
-  const command = can('devices.command');
-  return (
-    <Stack>
-      <Switch label={t('dev.backgroundApps')} checked={all} onChange={(e) => setAll(e.currentTarget.checked)} />
-      <KtDataTable
-        rows={(q.data ?? []).filter((a) => all || a.launchable)}
-        id={(a) => a.package}
-        loading={q.isLoading}
-        columns={[
-          { key: 'label', title: t('f.name'), card: 'title', filter: 'text', value: (a) => a.label || a.package, render: (a) => <Group gap={6} wrap="nowrap"><Image src={`/api/v1/apps/${encodeURIComponent(a.package)}/icon`} alt="" loading="lazy" w={24} h={24} /><span>{a.label || a.package}</span></Group> },
-          { key: 'package', title: t('f.packageName'), card: 'kv', filter: 'text', value: (a) => a.package },
-          { key: 'version', title: t('ops.version'), card: 'kv', value: (a) => a.version ?? '' },
-          { key: 'system', title: t('dev.system'), card: 'badge', filter: 'select', value: (a) => (a.system ? t('dev.system') : '') },
-        ]}
-        actions={command ? [
-          { label: t('dev.suspend'), onClick: (a) => send.mutate({ kind: 'suspend_app', payload: { package: a.package } }) },
-          { label: t('dev.unsuspend'), onClick: (a) => send.mutate({ kind: 'unsuspend_app', payload: { package: a.package } }) },
-          { label: t('dev.uninstall'), color: 'red', onClick: (a) => void remove(a) },
-        ] : undefined}
-      />
     </Stack>
   );
 }

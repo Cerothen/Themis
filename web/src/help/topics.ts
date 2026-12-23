@@ -57,6 +57,7 @@ export const EDITOR_HELP: Record<string, string> = {
   'device/screen': 'devices.md#screen',
   'device/apps': 'devices.md#apps',
   'device/files': 'devices.md#files',
+  'device/terminal': 'devices.md#terminal',
   'device/network': 'devices.md#network',
   'device/logs': 'devices.md#logs',
   policy: 'policies.md',

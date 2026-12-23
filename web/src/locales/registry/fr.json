@@ -286,5 +286,10 @@
   "The child can’t delete any app from the device, this one included.": "L’enfant ne peut supprimer aucune application, celle-ci comprise.",
   "Task Manager can end programs. A standard account can’t end this app with it, but other programs you rely on.": "Le Gestionnaire des tâches peut arrêter des programmes : pas cette application depuis un compte standard, mais d’autres.",
   "Keeps the child from changing network, time and account settings.": "Empêche l’enfant de modifier les réglages de réseau, d’heure et de compte.",
-  "On Windows nothing gets through while the filter is down, and with a WireGuard tunnel on Android while the tunnel is down, so a mistake in the setup cuts the device off. Android's DNS filter can't be combined with it: there the child can't turn the filter off, and Android starts it again by itself.": "Sous Windows, rien ne passe tant que le filtre est arrêté ; sur Android avec un tunnel WireGuard, tant que le tunnel est coupé. Une erreur de configuration coupe donc l'appareil du réseau. Le filtre DNS d'Android ne peut pas être combiné avec ce réglage : l'enfant ne peut pas y arrêter le filtre, et Android le relance de lui-même."
+  "On Windows nothing gets through while the filter is down, and with a WireGuard tunnel on Android while the tunnel is down, so a mistake in the setup cuts the device off. Android's DNS filter can't be combined with it: there the child can't turn the filter off, and Android starts it again by itself.": "Sous Windows, rien ne passe tant que le filtre est arrêté ; sur Android avec un tunnel WireGuard, tant que le tunnel est coupé. Une erreur de configuration coupe donc l'appareil du réseau. Le filtre DNS d'Android ne peut pas être combiné avec ce réglage : l'enfant ne peut pas y arrêter le filtre, et Android le relance de lui-même.",
+  "Upload apps and install, update or remove software on devices": "Envoyer des applis et installer, mettre à jour ou supprimer des logiciels sur les appareils",
+  "Open a terminal on devices": "Ouvrir un terminal sur les appareils",
+  "Install an app remotely": "Installer une appli à distance",
+  "Package managers (winget, Chocolatey, UniGetUI)": "Gestionnaires de paquets (winget, Chocolatey, UniGetUI)",
+  "Terminal": "Terminal"
 }

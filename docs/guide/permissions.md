@@ -22,6 +22,8 @@ What the rules of a [permission group](users.md#permission-groups) can allow or 
 | Rename devices, assign children and link device policies | `devices.edit` |
 | Enroll new devices | `devices.enroll` |
 | Sync, lock, unlock, ring and update devices | `devices.command` |
+| Upload apps and install, update or remove software on devices | `devices.install` |
+| Open a terminal on devices | `devices.terminal` |
 | View and rotate override PINs | `devices.pin` |
 | Take screenshots and view the live screen | `devices.screen` |
 | Control the live screen remotely | `devices.control` |

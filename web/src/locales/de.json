@@ -788,7 +788,8 @@
       "files": "Dateien",
       "network": "Netzwerk",
       "logs": "Protokolle",
-      "general": "Allgemein"
+      "general": "Allgemein",
+      "terminal": "Terminal"
     },
     "sent": "An das Gerät gesendet",
     "queued": "Wartet, bis sich das Gerät verbindet",
@@ -955,6 +956,11 @@
       "end": "Ende",
       "page_up": "Bild auf",
       "page_down": "Bild ab"
+    },
+    "appState": {
+      "suspended": "Von Ihnen angehalten",
+      "blocked": "Zurzeit durch Regeln gesperrt",
+      "disabled": "Deaktiviert"
     }
   },
   "kid": {
@@ -1223,7 +1229,10 @@
     "username": "Ein Benutzername darf keine Leerzeichen enthalten.",
     "windows_user": "Höchstens 20 Zeichen, ohne \" / \\ [ ] : ; , + * ? < > = @ und den senkrechten Strich.",
     "folder": "Ein Ordnername darf / \\ : * ? \" < > und den senkrechten Strich nicht enthalten.",
-    "wireguard": "Das ist keine vollständige WireGuard-Datei: Nötig sind [Interface] mit PrivateKey und Address sowie [Peer] mit PublicKey und einem Endpoint mit Port."
+    "wireguard": "Das ist keine vollständige WireGuard-Datei: Nötig sind [Interface] mit PrivateKey und Address sowie [Peer] mit PublicKey und einem Endpoint mit Port.",
+    "play": "Ein Link zu Google Play oder eine Paket-ID wie org.example.app",
+    "app_store": "Ein Link zum App Store oder die Nummer darin",
+    "query": "2 bis 100 Zeichen, nicht mit einem Strich beginnend"
   },
   "sso": {
     "oidc": "Einmalige Anmeldung (OIDC)",
@@ -1410,7 +1419,12 @@
     "brandShort": "Steht unter dem Symbol, wenn jemand die Web-App auf einem Telefon oder Computer installiert. Leer gilt der Name.",
     "brandLogin": "Das kann jeder lesen, der die Adresse öffnet, angemeldet oder nicht. Gut für einen Hinweis, wer Konten vergibt.",
     "brandColor": "Gilt für Schaltflächen und Links in jedem Design, egal welches jemand wählt. Leer behält jedes Design seine eigene Farbe.",
-    "typeText": "Hier schreiben oder einfügen und auf Senden drücken: Der Text kommt dorthin, wo auf dem Gerät der Cursor steht. Tippen Sie das Feld dort zuerst an. Er wird nicht gespeichert."
+    "typeText": "Hier schreiben oder einfügen und auf Senden drücken: Der Text kommt dorthin, wo auf dem Gerät der Cursor steht. Tippen Sie das Feld dort zuerst an. Er wird nicht gespeichert.",
+    "installFile": "Android: .apk, .apks, .apkm oder .xapk. Windows: .exe, .msi, .msix oder .appx. Die Datei bleibt auf diesem Server und kann auch auf andere Geräte. Verwenden Sie nur Dateien von Anbietern, denen Sie vertrauen.",
+    "installArguments": "Damit installiert eine .exe ohne Rückfragen, denn ihr Fenster sieht niemand. Oft /S, /silent oder /quiet; die Website des Herstellers nennt es. Eine .msi braucht nichts.",
+    "playApp": "Kopieren Sie den Link mit „Teilen“ auf der Seite der App in Google Play, oder geben Sie die Paket-ID ein, etwa org.example.app.",
+    "appStoreApp": "Kopieren Sie den Link mit „Teilen“ auf der Seite der App im App Store, oder geben Sie die Nummer nach „id“ ein.",
+    "packageQuery": "Der Computer sucht selbst; die Treffer sind das, was er installieren kann."
   },
   "brand": {
     "intro": "Geben Sie der App Ihren eigenen Namen und Ihr eigenes Aussehen. Leere Felder behalten, was {{name}} mitbringt.",
@@ -1425,5 +1439,69 @@
     "themeColor": "Die des Designs",
     "pages": "Namen im Menü",
     "pagesHint": "Geben Sie einer Seite einen anderen Namen, für alle und in jeder Sprache. Die Hilfe behält die ursprünglichen Namen."
+  },
+  "inst": {
+    "title": "Software installieren",
+    "from": {
+      "file": "Aus einer Datei",
+      "play": "Google Play",
+      "appstore": "App Store",
+      "managers": "Paketmanager"
+    },
+    "file": "Installationsdatei",
+    "arguments": "Argumente",
+    "uploadInstall": "Hochladen und installieren",
+    "install": "Installieren",
+    "update": "Aktualisieren",
+    "size": "Größe",
+    "mb": "{{n}} MB",
+    "noFiles": "Noch keine Dateien hochgeladen",
+    "deleteFile": "Diese Datei vom Server löschen? Die Geräte behalten die App.",
+    "link": "Link oder ID",
+    "playHint": "Auf dem Gerät öffnet sich die Seite im Store, und die App drückt dort auf „Installieren“. Dafür müssen der Bildschirm und die Bedienungshilfe eingeschaltet sein; sonst erscheint auf dem Gerät eine Benachrichtigung zum Antippen. Kostenpflichtige Apps lassen sich so nicht kaufen.",
+    "appstoreHint": "Apple lässt nur Menschen Apps installieren. Das Gerät erhält eine Benachrichtigung; ein Tipp öffnet die Seite der App im App Store.",
+    "managersHint": "Fragen Sie den Computer, welche Paketmanager und Pakete er hat.",
+    "list": "Liste abrufen",
+    "listAgain": "Neu abrufen",
+    "listedAt": "Stand: {{when}}",
+    "managerThere": "Installiert",
+    "managerMissing": "Nicht installiert",
+    "addManager": "{{name}} installieren",
+    "searchIn": "Suchen in",
+    "search": "Name der Software",
+    "find": "Suchen",
+    "nothingFound": "Nichts gefunden",
+    "installed": "Installierte Pakete",
+    "packageId": "Paket-ID",
+    "available": "Neue Version",
+    "manager": "Manager",
+    "recent": "Letzte Installationen und Entfernungen",
+    "job": {
+      "install_app": "{{name}} installieren",
+      "package_update": "{{name}} aktualisieren",
+      "package_uninstall": "{{name}} entfernen",
+      "uninstall_app": "{{name}} entfernen",
+      "install_manager": "{{name}} einrichten"
+    },
+    "status": {
+      "queued": "Wartet auf das Gerät",
+      "delivered": "In Arbeit",
+      "done": "Fertig",
+      "failed": "Fehlgeschlagen",
+      "cancelled": "Abgebrochen"
+    }
+  },
+  "term": {
+    "hint": "Öffnet eine Befehlszeile auf dem Gerät. Wer es benutzt, sieht einen Hinweis, solange sie offen ist.",
+    "told": "Das Gerät zeigt an, dass ein Terminal offen ist. Strg+Umschalt+C kopiert, Strg+V fügt ein.",
+    "again": "Neu verbinden",
+    "plain": "Eine einfache Shell mit den Rechten der App. Ist das Debugging über WLAN eingerichtet, öffnet Android ab Version 11 eine mit den Rechten von adb.",
+    "ended": "Die Shell wurde beendet.",
+    "why": {
+      "no_answer": "Das Gerät hat zwei Minuten lang nicht geantwortet.",
+      "lost": "Die Verbindung zum Gerät ist abgebrochen.",
+      "left": "Es wurde geschlossen, weil niemand zugesehen hat.",
+      "closed": "Es wurde geschlossen."
+    }
   }
 }

@@ -14,6 +14,7 @@ import isPort from 'validator/es/lib/isPort';
 import isTime from 'validator/es/lib/isTime';
 import isURL from 'validator/es/lib/isURL';
 import matches from 'validator/es/lib/matches';
+import { appStoreId, playId } from './stores';
 
 /**
  * Rules for text a person types. Each answers with an error code of the catalogues (err.*), or ''
@@ -48,6 +49,10 @@ export const rules = {
   androidApp: when((v) => v === 'android' || matches(v, /^[A-Za-z][\w]*(\.[\w]+)+$/), 'package'),
   bundleId: when((v) => matches(v, /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/), 'bundle'),
   windowsApp: when((v) => !matches(v, /["<>|?]/) && (!v.includes('*') || matches(v, /^[^*]*[\\/]\*$/)), 'program'),
+  /** A store's link or the app's id in it. */
+  playApp: when((v) => !!playId(v), 'play'),
+  appStoreApp: when((v) => !!appStoreId(v), 'app_store'),
+  packageQuery: when((v) => isLength(v, { min: 2, max: 100 }) && !v.startsWith('-'), 'query'),
   ssid: when((v) => isByteLength(v, { min: 1, max: 32 }), 'ssid'),
   wpaPassword: when((v) => matches(v, /^[\x20-\x7e]{8,63}$/) || matches(v, /^[0-9a-f]{64}$/i), 'wpa'),
   color: when((v) => isHexColor(v) && isLength(v, { min: 7, max: 7 }), 'color'),

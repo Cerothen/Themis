@@ -788,7 +788,8 @@
       "files": "Files",
       "network": "Network",
       "logs": "Logs",
-      "general": "General"
+      "general": "General",
+      "terminal": "Terminal"
     },
     "sent": "Sent to the device",
     "queued": "Waiting until the device connects",
@@ -955,6 +956,11 @@
       "end": "End",
       "page_up": "Page up",
       "page_down": "Page down"
+    },
+    "appState": {
+      "suspended": "Suspended by you",
+      "blocked": "Blocked by the rules now",
+      "disabled": "Turned off"
     }
   },
   "kid": {
@@ -1223,7 +1229,10 @@
     "username": "A username can’t have spaces.",
     "windows_user": "Use at most 20 characters, without \" / \\ [ ] : ; , + * ? < > = @ and the vertical bar.",
     "folder": "A folder name can’t have / \\ : * ? \" < > or a vertical bar.",
-    "wireguard": "This isn’t a complete WireGuard file: it needs [Interface] with PrivateKey and Address, and [Peer] with PublicKey and an Endpoint with a port."
+    "wireguard": "This isn’t a complete WireGuard file: it needs [Interface] with PrivateKey and Address, and [Peer] with PublicKey and an Endpoint with a port.",
+    "play": "A Google Play link or a package ID such as org.example.app",
+    "app_store": "An App Store link or the number in it",
+    "query": "2 to 100 characters, not starting with a dash"
   },
   "sso": {
     "oidc": "Single sign-on (OIDC)",
@@ -1410,7 +1419,12 @@
     "brandShort": "Under the icon when somebody installs the web app on a phone or computer. Empty uses the name.",
     "brandLogin": "Anybody who opens the address can read this, signed in or not. Good for saying whom to ask for an account.",
     "brandColor": "Used for buttons and links in every theme, whichever one a person picks. Empty keeps each theme's own color.",
-    "typeText": "Write or paste here, then press Send: the text goes in where the cursor is on the device, so tap the field there first. It is not kept."
+    "typeText": "Write or paste here, then press Send: the text goes in where the cursor is on the device, so tap the field there first. It is not kept.",
+    "installFile": "Android: .apk, .apks, .apkm or .xapk. Windows: .exe, .msi, .msix or .appx. The file stays on this server, so it can go on other devices too. Only use files from a maker you trust.",
+    "installArguments": "What makes an .exe install without questions, because nobody sees its window. Often /S, /silent or /quiet; the maker's site says which. An .msi needs none.",
+    "playApp": "Copy the link with Share on the app's page in Google Play, or type the package ID such as org.example.app.",
+    "appStoreApp": "Copy the link with Share on the app's page in the App Store, or type the number after \"id\" in it.",
+    "packageQuery": "The computer itself searches, so the results are what it can install."
   },
   "brand": {
     "intro": "Give the app your own name and look. An empty field keeps what {{name}} brings.",
@@ -1425,5 +1439,69 @@
     "themeColor": "The theme's own",
     "pages": "Names in the menu",
     "pagesHint": "Call a page something else, for everybody and in every language. The help keeps the original names."
+  },
+  "inst": {
+    "title": "Install software",
+    "from": {
+      "file": "From a file",
+      "play": "Google Play",
+      "appstore": "App Store",
+      "managers": "Package managers"
+    },
+    "file": "Installer",
+    "arguments": "Arguments",
+    "uploadInstall": "Upload and install",
+    "install": "Install",
+    "update": "Update",
+    "size": "Size",
+    "mb": "{{n}} MB",
+    "noFiles": "No files uploaded yet",
+    "deleteFile": "Delete this file from the server? Devices keep the app.",
+    "link": "Link or ID",
+    "playHint": "The store's page opens on the device and the app presses Install there. That needs the screen on and the accessibility service; otherwise whoever uses the device gets a notification to tap. Paid apps can't be bought this way.",
+    "appstoreHint": "Apple lets only a person install apps. The device gets a notification; a tap opens the app's page in the App Store.",
+    "managersHint": "Ask the computer which package managers and packages it has.",
+    "list": "Get the list",
+    "listAgain": "Get it again",
+    "listedAt": "As of {{when}}",
+    "managerThere": "Installed",
+    "managerMissing": "Not installed",
+    "addManager": "Install {{name}}",
+    "searchIn": "Search in",
+    "search": "Name of the software",
+    "find": "Search",
+    "nothingFound": "Nothing found",
+    "installed": "Installed packages",
+    "packageId": "Package ID",
+    "available": "New version",
+    "manager": "Manager",
+    "recent": "Recent installs and removals",
+    "job": {
+      "install_app": "Install {{name}}",
+      "package_update": "Update {{name}}",
+      "package_uninstall": "Remove {{name}}",
+      "uninstall_app": "Remove {{name}}",
+      "install_manager": "Set up {{name}}"
+    },
+    "status": {
+      "queued": "Waiting for the device",
+      "delivered": "Working",
+      "done": "Done",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    }
+  },
+  "term": {
+    "hint": "Opens a command line on the device. Whoever uses it is told while it is open.",
+    "told": "The device shows that a terminal is open. Ctrl+Shift+C or a selection copies, Ctrl+V pastes.",
+    "again": "Connect again",
+    "plain": "A plain shell with only the app's own rights. With wireless debugging trusted, Android 11 and later opens one that may do as much as adb.",
+    "ended": "The shell has ended.",
+    "why": {
+      "no_answer": "The device didn't answer within two minutes.",
+      "lost": "The connection to the device was lost.",
+      "left": "It was closed because nobody was looking.",
+      "closed": "It was closed."
+    }
   }
 }

@@ -12,7 +12,7 @@ One tab per system. A device appears here once its app is connected; **Add devic
 
 Click a device to open its window. The bar at the bottom has **Wake** (make it connect now), **Sync** (fetch rules and send everything) and **Ring** (a loud sound until somebody taps *Found it* or you press **Stop ringing**). A command for a sleeping device waits until it connects.
 
-> **Note:** The child always sees a notice when you look at the screen or at files, and a permanent one that the device is managed.
+> **Note:** The child always sees a notice when you look at the screen or at files or open a terminal, and a permanent one that the device is managed.
 
 ## Status
 
@@ -70,11 +70,35 @@ Android 11 and later with the accessibility service needs no confirmation. Older
 
 ## Apps
 
-The software on the device. **Suspend** greys an app out until you press **Allow again**; **Uninstall** removes it. *Show background apps* adds parts of the system. To block an app for good or in groups use a [software group](groups.md#software-groups) in a policy.
+### Install software
+
+Who may do this has the permission *Upload apps and install, update or remove software*. What came of it is under **Recent installs and removals**. A device that isn't connected starts when it next connects.
+
+| From | On | What happens |
+| --- | --- | --- |
+| A file | Android | `.apk`, or an app in parts as `.apks`, `.apkm` or `.xapk`. With full control it installs by itself, otherwise whoever uses the device confirms it |
+| Google Play | Android | Paste the link of the app or its package ID. The store's page opens on the device and the app presses **Install** there. That needs the screen on and unlocked and the accessibility service; otherwise a notification asks for a tap. Buying isn't possible this way |
+| App Store | iPhone and iPad | A notification opens the app's page. Apple lets only a person install it |
+| Package managers | Windows | Search winget, Chocolatey or UniGetUI, and install, update or remove packages. See [Windows computers](windows.md#install-software) |
+| A file | Windows | `.msi` and `.msix` install by themselves. An `.exe` needs the arguments that keep it from asking questions, often `/S`; the maker's site names them |
+
+Uploaded files stay on the server for other devices until you delete them there.
+
+### What is installed
+
+**Status** says what can't be used right now: *Suspended by you*, *Blocked by the rules now*, or *Turned off* on the device itself. **Suspend** greys an app out until you press **Allow again**; **Uninstall** removes it. *Show background apps* adds parts of the system. To block an app for good or in groups use a [software group](groups.md#software-groups) in a policy.
 
 ## Files
 
 Press **Connect**: that wakes the device and lists its files. Open folders, **Get** a file, send one, make a folder or delete. Files pass through the server and are removed there after 24 hours. On Android 11 and later the private folders of other apps stay hidden, and the app needs access to all files.
+
+## Terminal
+
+A command line on the device, for Android and Windows. It needs the permission *Open a terminal on devices*, which can do anything that you could do sitting at the device, so give it to few people. The device shows that a terminal is open. It closes when you leave the tab. The [activity log](activity-log.md) records who opened one, not what they typed.
+
+- **Windows:** PowerShell with the rights of the system.
+- **Android:** the same as `adb shell`, if the app was set up over wireless debugging (Android 11 and later) and the device is on Wi-Fi. Otherwise a plain shell that may do only what the app may.
+- **iPhone and iPad:** Apple allows none.
 
 ## Network
 

@@ -59,6 +59,8 @@ The column **Android** names the lowest level and version that has a feature. A 
 | --- | --- | --- | --- | --- | --- |
 | Installed apps list | Notify, Android 8+ | Yes | No | Yes | iPhone and iPad: iOS tells no app what is installed. Windows: Installed programs and Store packages. |
 | Uninstall an app remotely | Notify, Android 8+; Device Owner, Android 8+ | In part | No | In part | Notify: Child must confirm. Device Owner: Silent. Windows: Store apps, and programs that can be removed without questions. |
+| Install an app remotely | Notify, Android 8+; Device Owner, Android 8+ | Yes | In part | In part | Notify: Child must confirm a file. An app of Google Play installs by itself where the accessibility service is on and the screen is unlocked; else the child taps Install. Device Owner: Files are silent. Google Play as on the other tiers, because only the store may install from the store. iPhone and iPad: A notification opens the page in the App Store. Only a person can install there. Windows: .msi and .msix files, and .exe files whose maker offers a silent install. |
+| Package managers (winget, Chocolatey, UniGetUI) | No | Yes | No | In part | Windows: Lists, searches, installs, updates and removes. A missing manager is set up with one click. |
 | Update the Themis app from the server | Notify, Android 8+; Device Owner, Android 8+ | Yes | No | Yes | Notify: Child must tap Update. Device Owner: Silent. Must keep the same signing key and package ID or Device Owner is lost. iPhone and iPad: Through the App Store or TestFlight, or by hand. Windows: Service updates itself. |
 | Custom earning games from uploaded packages | Notify, Android 8+ | Yes | Yes | Yes | iPhone and iPad: In a web view inside the app. Windows: Needs the WebView2 runtime, which Windows 11 has and Windows 10 gets with Edge. |
 | App install requests | Device Owner, Android 8+ | In part | No | No | Windows: Asked from the page that says a program is blocked. |
@@ -67,6 +69,7 @@ The column **Android** names the lowest level and version that has a feature. A 
 
 | Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
 | --- | --- | --- | --- | --- | --- |
+| Terminal | Notify, Android 8+; Notify, Android 11+ | Yes | No | Yes | Notify: Only what the app itself may do. Notify: As much as adb shell, once wireless debugging was trusted during setup. Needs Wi-Fi. Windows: PowerShell as the system, from Windows 10 1809 on. |
 | Wake a sleeping tablet for a command | Notify, Android 8+ | In part | No | Yes | Rules never suspend a UnifiedPush app in use or cut it off; with Device Owner the child can't uninstall it. iPhone and iPad: The system decides when the app may run in the background, often a few times a day. Windows: A live connection while the computer is awake; a sleeping computer isn't woken. |
 | Ring a missing tablet | Notify, Android 8+ | Yes | In part | Yes | iPhone and iPad: Only while the app is open. |
 | Last known location | Notify, Android 8+ | No | No | In part | iPhone and iPad: Find My does this. |

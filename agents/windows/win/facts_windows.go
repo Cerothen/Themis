@@ -9,6 +9,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/UserExistsError/conpty"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
@@ -48,6 +49,7 @@ func (h *host) Facts() core.Facts {
 	}
 	cannot(f.WebEngine > 0, "apps.custom_games", "The WebView2 runtime isn't installed")
 	cannot(exists(wireguardExe()), "connectivity.wireguard", "WireGuard for Windows isn't installed")
+	cannot(conpty.IsConPtyAvailable(), "device.terminal", "Needs Windows 10 version 1809 or later")
 	err := error(nil)
 	if h.filterErr != nil {
 		err = h.filterErr()

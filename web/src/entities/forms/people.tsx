@@ -1,7 +1,7 @@
-import { Button, Checkbox, Group, SegmentedControl, Select, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Button, Checkbox, Group, Loader, SegmentedControl, Select, SimpleGrid, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../../api/client';
 import { useCan, usePermissions } from '../../api/hooks';
@@ -12,9 +12,10 @@ import { KtFieldset } from '../../kit/KtFieldset';
 import { info } from '../../help/help';
 import { ChildAvatar, ChildSignIn, ChildTempWindows, ChildTime } from '../../pages/ChildWindow';
 import { DeviceFiles } from '../../pages/DeviceFiles';
+import { DeviceAppsPanel } from '../../pages/DeviceApps';
 import { DeviceLogsPanel } from '../../pages/DeviceLogs';
 import { AccountOfDevice, AccountPicker, DeviceUsers, type DeviceUser } from '../../pages/DeviceUsers';
-import { ConnectFirst, DeviceActionsPanel, DeviceAppsPanel, DeviceNetworkPanel, DeviceScreenPanel, DeviceStatusPanel, useDeviceStatus } from '../../pages/DeviceWindow';
+import { ConnectFirst, DeviceActionsPanel, DeviceNetworkPanel, DeviceScreenPanel, DeviceStatusPanel, useDeviceStatus } from '../../pages/DeviceWindow';
 import type { FormProps, Related } from '../define';
 import { useOptions } from '../rest';
 import { errorText } from '../../api/errors';
@@ -22,6 +23,9 @@ import { permissionOptions, useRegistryText } from '../../lib/registryText';
 import { ResetPassword } from './resetPassword';
 import { LinkRows, PickLink, RowList, useBind, type Row } from './ui';
 import { useGameRefs } from './learning';
+
+/** The terminal is big and rarely needed, so it is only loaded when it is opened. */
+const DeviceTerminal = lazy(() => import('../../pages/DeviceTerminal'));
 
 const policyLinks = (path: string): Related => ({
   key: 'policyIds',
@@ -165,8 +169,9 @@ export function useDeviceTabs(p: FormProps): FormTab[] {
     ['rules', true, () => rules],
     ['actions', true, () => <DeviceActionsPanel id={id} name={String(p.d.name ?? '')} />],
     ['screen', can('devices.screen'), () => <DeviceScreenPanel key={who} id={who} />],
-    ['apps', true, () => <DeviceAppsPanel id={who} />],
+    ['apps', true, () => <DeviceAppsPanel key={who} id={who} os={String(p.d.os ?? '')} />],
     ['files', can('devices.files'), () => <ConnectFirst key={who} hint={t('files.connectHint')}>{() => <DeviceFiles id={who} />}</ConnectFirst>],
+    ['terminal', ['android', 'windows'].includes(String(p.d.os)) && can('devices.terminal'), () => <ConnectFirst hint={t('term.hint')}>{() => <Suspense fallback={<Loader size="sm" />}><DeviceTerminal id={id} /></Suspense>}</ConnectFirst>],
     ['network', true, () => <DeviceNetworkPanel id={id} />],
     ['logs', !!status.data?.debugBuild && can('devices.logs'), () => <ConnectFirst key={who} hint={t('dev.logs.connectHint')}>{() => <DeviceLogsPanel id={who} name={String(p.d.name ?? '')} />}</ConnectFirst>],
   ];

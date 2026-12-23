@@ -286,5 +286,10 @@
   "The child can’t delete any app from the device, this one included.": "Il bambino non può eliminare nessuna app, compresa questa.",
   "Task Manager can end programs. A standard account can’t end this app with it, but other programs you rely on.": "Gestione attività può chiudere programmi: non questa app da un account standard, ma altri sì.",
   "Keeps the child from changing network, time and account settings.": "Impedisce al bambino di cambiare le impostazioni di rete, ora e account.",
-  "On Windows nothing gets through while the filter is down, and with a WireGuard tunnel on Android while the tunnel is down, so a mistake in the setup cuts the device off. Android's DNS filter can't be combined with it: there the child can't turn the filter off, and Android starts it again by itself.": "Su Windows non passa nulla finché il filtro è spento, e su Android con un tunnel WireGuard finché il tunnel è spento: un errore di configurazione isola quindi il dispositivo. Il filtro DNS di Android non si può combinare con questa opzione: lì il bambino non può spegnere il filtro e Android lo riavvia da solo."
+  "On Windows nothing gets through while the filter is down, and with a WireGuard tunnel on Android while the tunnel is down, so a mistake in the setup cuts the device off. Android's DNS filter can't be combined with it: there the child can't turn the filter off, and Android starts it again by itself.": "Su Windows non passa nulla finché il filtro è spento, e su Android con un tunnel WireGuard finché il tunnel è spento: un errore di configurazione isola quindi il dispositivo. Il filtro DNS di Android non si può combinare con questa opzione: lì il bambino non può spegnere il filtro e Android lo riavvia da solo.",
+  "Upload apps and install, update or remove software on devices": "Caricare app e installare, aggiornare o rimuovere software sui dispositivi",
+  "Open a terminal on devices": "Aprire un terminale sui dispositivi",
+  "Install an app remotely": "Installare un’app da remoto",
+  "Package managers (winget, Chocolatey, UniGetUI)": "Gestori di pacchetti (winget, Chocolatey, UniGetUI)",
+  "Terminal": "Terminale"
 }

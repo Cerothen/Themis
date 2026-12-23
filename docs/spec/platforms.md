@@ -75,7 +75,16 @@ One service serves every account of the computer, unlike Android. It reports the
 - The computer isn't woken for a command; it gets it when it wakes. PCs with ARM processors run the program in emulation, which wasn't tried.
 - A child who knows an administrator's password can remove everything.
 
+### Installing software and the terminal
+
+- The service runs winget from its Store package's folder, with the C++ runtime's folder in front of `PATH`, because the system account has no `winget` of its own. A package that has only an installer for one account is installed again as the signed-in user.
+- Chocolatey and UniGetUI (`uniget.exe`, which needs its program running in the background) are used when they are there. One click sets each up: winget through `Repair-WinGetPackageManager`, Chocolatey with its own script, UniGetUI through winget or Chocolatey. Packages that winget or Chocolatey list themselves are left out of UniGetUI's list.
+- `.msi` runs quietly, `.msix` is provisioned for all accounts, `.exe` gets the arguments given at the upload. All of it is limited to an hour and one at a time.
+- The terminal is PowerShell in a pseudo console (ConPTY) as the system.
+
 ## macOS (planned)
+
+Software: the App Store through `mas`, which installs apps the signed-in Apple account already has, and Homebrew for the rest, behind the same commands as the Windows package managers; `.pkg` files with `installer`. The terminal is a login shell in a pty.
 
 The same Go program with another `Platform`: a launchd daemon as root, a LaunchAgent in each session, a notarised .pkg. `rules`, `api`, `core` and `ui` stay as they are. Safari history needs a Safari Web Extension signed with an Apple developer account. Screenshots need the Screen Recording permission, approved once by an administrator.
 

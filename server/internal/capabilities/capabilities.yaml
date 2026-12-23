@@ -514,6 +514,68 @@ features:
       support: partial
       notes: Daemon removes the app bundle
 
+  - id: apps.install_remote
+    category: apps
+    name: Install an app remotely
+    verify: true
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: PackageInstaller session; the store's page
+          notes: Child must confirm a file. An app of Google Play installs by itself where the accessibility service is on and the screen is unlocked; else the child taps Install.
+        - tier: device_owner
+          minSdk: 26
+          api: PackageInstaller session
+          notes: Files are silent. Google Play as on the other tiers, because only the store may install from the store.
+    ios:
+      support: partial
+      notes: 'A notification opens the page in the App Store. Only a person can install there.'
+    windows:
+      support: full
+      notes: ".msi and .msix files, and .exe files whose maker offers a silent install"
+    macos:
+      support: partial
+      notes: App Store through the mas command line for apps the Apple account already has, Homebrew for the rest
+
+  - id: apps.package_managers
+    category: apps
+    name: Package managers (winget, Chocolatey, UniGetUI)
+    verify: true
+    android:
+      mechanisms: []
+    ios:
+      support: none
+    windows:
+      support: full
+      notes: Lists, searches, installs, updates and removes. A missing manager is set up with one click
+    macos:
+      support: partial
+      notes: Homebrew and mas
+
+  - id: device.terminal
+    category: device
+    name: Terminal
+    verify: true
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: sh as this app
+          notes: Only what the app itself may do.
+        - tier: notify
+          minSdk: 30
+          api: Own wireless debugging (libadb-android)
+          notes: As much as adb shell, once wireless debugging was trusted during setup. Needs Wi-Fi.
+    ios:
+      support: none
+    windows:
+      support: full
+      notes: PowerShell as the system, from Windows 10 1809 on
+    macos:
+      support: full
+      notes: A login shell of the daemon
+
   - id: apps.self_update
     category: apps
     name: Update the Themis app from the server

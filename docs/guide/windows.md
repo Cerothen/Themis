@@ -30,6 +30,15 @@ Give each child an account of the type **Standard user**. An administrator can r
 
 Programs are named by file name, folder or publisher in a [software group](groups.md#software-groups). The **Apps** tab of the device shows what is installed.
 
+## Install software
+
+The device's **Apps** tab, **Package managers**. **Get the list** asks the computer what it has; a package with a new version has an **Update** button.
+
+- **winget** comes with Windows 11 and most of Windows 10.
+- **Chocolatey** and **UniGetUI** aren't part of Windows. **Install** beside their name sets each up in one go. UniGetUI also reaches npm, pip, Scoop, PowerShell and more; packages of winget and Chocolatey are only listed once.
+
+Everything installs for all accounts of the computer. A program whose maker allows only one account goes into the account that is signed in.
+
 ## Good to know
 
 - The computer isn't woken for a command; it gets it when it wakes up by itself.
