@@ -99,6 +99,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
             "resume_restrictions" -> s.pausedUntil = 0
             "suspend_app" -> {
                 require(need("package") != ctx.packageName) { "This app manages the device and can't be suspended" }
+                require(need("package") != WakePush.keep(ctx)) { "The server wakes this device through that app, so it can't be suspended" }
                 s.manualSuspended += need("package")
             }
             "unsuspend_app" -> s.manualSuspended -= need("package")

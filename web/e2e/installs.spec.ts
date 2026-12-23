@@ -37,6 +37,7 @@ test('an app from the store and a file go to a tablet, and the list says what is
     { package: 'org.example.two', label: 'Two', launchable: true, system: false, state: 'blocked' },
     { package: 'org.example.three', label: 'Three', launchable: true, system: false },
     { package: 'org.example.agent', label: 'Keeper', launchable: true, system: false, own: true },
+    { package: 'org.example.push', label: 'Pusher', launchable: true, system: false, wakes: true },
   ] }));
   await page.route('**/api/v1/apps/*/icon', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
   const files = [{ id: 'f1', name: 'Paint', os: 'android', fileName: 'paint.apk', version: '1.2', sha256: '', size: 2_500_000, createdAt: new Date().toISOString() }];
@@ -59,6 +60,13 @@ test('an app from the store and a file go to a tablet, and the list says what is
   // The app that manages the tablet can't be taken away by mistake.
   await expect(page.getByRole('row', { name: /Keeper/ }).getByText('Manages this device')).toBeVisible();
   await expect(page.getByRole('row', { name: /Keeper/ }).getByRole('button')).toHaveCount(0);
+  // The push app that wakes it can't be suspended, and is removed only after a warning.
+  await expect(page.getByRole('row', { name: /Pusher/ }).getByText('Wakes this device')).toBeVisible();
+  await page.getByRole('row', { name: /Pusher/ }).getByRole('button').click();
+  await expect(page.getByRole('menuitem', { name: 'Suspend' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Uninstall' }).click();
+  await expect(page.getByText('The server wakes this device through Pusher.', { exact: false })).toBeVisible();
+  await page.getByRole('dialog').filter({ hasText: 'through Pusher' }).getByRole('button', { name: 'Cancel' }).first().click();
 
   await page.locator('input[type=file]').setInputFiles({ name: 'paint.apk', mimeType: 'application/octet-stream', buffer: Buffer.from('PK') });
   await app.button('Upload and install').click();

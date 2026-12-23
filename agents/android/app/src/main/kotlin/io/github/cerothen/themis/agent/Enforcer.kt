@@ -195,6 +195,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         val launchable = launchablePackages()
         val manual = store.manualSuspended
         val held = held(launchable)
+        val wakeApp = WakePush.keep(ctx)
         return pm.getInstalledPackages(0).mapNotNull { p ->
             val ai = p.applicationInfo ?: return@mapNotNull null
             ServerClient.InstalledApp(
@@ -209,6 +210,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
                     !ai.enabled -> "disabled"
                     else -> null
                 },
+                wakes = true.takeIf { p.packageName == wakeApp },
             )
         }.sortedBy { it.`package` }
     }

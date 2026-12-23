@@ -4480,6 +4480,8 @@ export interface components {
             /** @description Preinstalled by the manufacturer */
             system?: boolean;
             version?: string;
+            /** @description The push app through which the server wakes the device, which can't be suspended */
+            wakes?: boolean;
         };
         DevicesLocation: {
             /**

@@ -23,6 +23,7 @@ type InstalledApp struct {
 	System     bool   `json:"system,omitempty" doc:"Preinstalled by the manufacturer"`
 	Launchable bool   `json:"launchable" doc:"Has a launcher icon, so a child can open it"`
 	Own        bool   `json:"own,omitempty" readOnly:"true" doc:"The app that manages the device, which can't be suspended or uninstalled; 'offboard' ends its control"`
+	Wakes      bool   `json:"wakes,omitempty" doc:"The push app through which the server wakes the device, which can't be suspended"`
 	State      string `json:"state,omitempty" enum:"suspended,blocked,disabled" doc:"Why it doesn't open there: a parent suspended it, the rules block it now, or it is switched off on the device"`
 }
 
@@ -51,8 +52,8 @@ func (s *Service) SetApps(ctx context.Context, deviceID string, apps []Installed
 			is_system = excluded.is_system, updated_at = excluded.updated_at`, a.Package, a.Label, a.System, now); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO device_app (device_id, package_name, version, launchable, state) VALUES (?, ?, ?, ?, ?)`,
-			deviceID, a.Package, a.Version, a.Launchable, a.State); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO device_app (device_id, package_name, version, launchable, state, wakes) VALUES (?, ?, ?, ?, ?, ?)`,
+			deviceID, a.Package, a.Version, a.Launchable, a.State, a.Wakes); err != nil {
 			return err
 		}
 	}
@@ -61,7 +62,7 @@ func (s *Service) SetApps(ctx context.Context, deviceID string, apps []Installed
 
 // Apps lists what a device has installed, launchable apps first.
 func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, d.launchable, d.state, `+isOwn("d.package_name")+`
+	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, d.launchable, d.state, d.wakes, `+isOwn("d.package_name")+`
 		FROM device_app d JOIN app a ON a.package_name = d.package_name
 		WHERE d.device_id = ? ORDER BY d.launchable DESC, lower(a.label), d.package_name`, deviceID)
 	if err != nil {
@@ -71,7 +72,7 @@ func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, er
 	out := []InstalledApp{}
 	for rows.Next() {
 		var a InstalledApp
-		if err := rows.Scan(&a.Package, &a.Label, &a.Version, &a.System, &a.Launchable, &a.State, &a.Own); err != nil {
+		if err := rows.Scan(&a.Package, &a.Label, &a.Version, &a.System, &a.Launchable, &a.State, &a.Wakes, &a.Own); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
@@ -83,6 +84,12 @@ func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, er
 func (s *Service) IsOwnApp(ctx context.Context, pkg string) (own bool, err error) {
 	err = s.DB.QueryRowContext(ctx, `SELECT `+isOwn("?1"), pkg).Scan(&own)
 	return own, err
+}
+
+// WakesDevice reports whether a device, in any of its accounts, is woken through the app pkg.
+func (s *Service) WakesDevice(ctx context.Context, deviceID, pkg string) (wakes bool, err error) {
+	err = s.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM device_app WHERE device_id IN `+family+` AND package_name = ?2 AND wakes)`, deviceID, pkg).Scan(&wakes)
+	return wakes, err
 }
 
 // Catalog lists every app seen on any device, or only on devices of one operating system.

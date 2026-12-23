@@ -389,6 +389,13 @@ func registerDevices(api huma.API, d *Deps) {
 				} else if own {
 					return nil, huma.Error409Conflict("own_app")
 				}
+				if in.Body.Kind == "suspend_app" {
+					if wakes, err := d.Devices.WakesDevice(ctx, in.ID, a.Package); err != nil {
+						return nil, err
+					} else if wakes {
+						return nil, huma.Error409Conflict("wake_app")
+					}
+				}
 			}
 			if err := d.checkInstall(ctx, &in.Body); err != nil {
 				return nil, err

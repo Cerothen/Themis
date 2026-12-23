@@ -35,7 +35,7 @@ Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets
 
 | Permission | Kinds |
 | --- | --- |
-| `devices.command` | `lock`, `unlock_screen`, `sync`, `pause_restrictions {minutes}`, `resume_restrictions`, `ring`, `stop_ring`, `locate`, `message {title, body, fullScreen}`, `suspend_app`, `unsuspend_app`, `uninstall_app {package}` (409 `own_app` for the app that manages the device), `update_app`, `set_lock_password {password}` (administrators) |
+| `devices.command` | `lock`, `unlock_screen`, `sync`, `pause_restrictions {minutes}`, `resume_restrictions`, `ring`, `stop_ring`, `locate`, `message {title, body, fullScreen}`, `suspend_app`, `unsuspend_app`, `uninstall_app {package}` (409 `own_app` for the app that manages the device; suspending the push app that wakes it is 409 `wake_app`), `update_app`, `set_lock_password {password}` (administrators) |
 | `devices.screen` | `screenshot`, `start_live_share {control}`, `stop_live_share` |
 | `devices.logs` | `start_logs` (debug builds only) |
 | `devices.files`, `devices.files.write` | `file_list {path}`; `file_delete`, `file_mkdir` |

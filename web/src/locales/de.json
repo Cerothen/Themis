@@ -146,7 +146,8 @@
     "update_by_hand": "Dieser Server kann sich nicht selbst aktualisieren. Unter Einstellungen, Updates steht, warum.",
     "updates_off": "Updates über die Web-App sind in der Konfigurationsdatei ausgeschaltet.",
     "switch_user": "Der Benutzer am Bildschirm des Geräts lässt das nicht zu. Wechseln Sie am Gerät zum Hauptbenutzer und versuchen Sie es erneut.",
-    "own_app": "Diese App verwaltet das Gerät und kann nicht angehalten oder deinstalliert werden. Um das Gerät freizugeben, nutzen Sie „Verwaltung beenden“."
+    "own_app": "Diese App verwaltet das Gerät und kann nicht angehalten oder deinstalliert werden. Um das Gerät freizugeben, nutzen Sie „Verwaltung beenden“.",
+    "wake_app": "Der Server weckt dieses Gerät über diese App, daher kann sie nicht angehalten werden."
   },
   "f": {
     "accessibility": "Barrierefreiheit",
@@ -980,7 +981,9 @@
     "activeUser": "{{name}} ist am Bildschirm. Alles hier betrifft diesen Benutzer.",
     "switchMain": "Zum Hauptbenutzer wechseln",
     "switchTo": "Auf dem Gerät öffnen",
-    "ownApp": "Verwaltet dieses Gerät"
+    "ownApp": "Verwaltet dieses Gerät",
+    "wakeApp": "Weckt dieses Gerät",
+    "wakeAppRemove": "Der Server weckt dieses Gerät über {{name}}. Ohne diese App kommen Befehle und Änderungen erst an, wenn sich das Gerät das nächste Mal selbst meldet."
   },
   "kid": {
     "picture": "Bild hochladen",

@@ -1992,6 +1992,9 @@ components:
         version:
           maxLength: 100
           type: string
+        wakes:
+          description: The push app through which the server wakes the device, which can't be suspended
+          type: boolean
       required:
         - package
         - label

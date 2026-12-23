@@ -145,6 +145,8 @@ class EnforcementTest {
         app.store.rules = rules()
         app.store.manualSuspended = setOf(GAME, PUSH)
         kept("blocked by a parent")
+        fun wakes() = app.enforcer.installedApps().filter { it.wakes == true }.map { it.`package` }
+        assertEquals(listOf(PUSH), wakes())
 
         // The rules still hold on the screen.
         while (shadowOf(app).nextStartedActivity != null) Unit
@@ -161,6 +163,7 @@ class EnforcementTest {
         app.store.wakeRegistered = "fcm:project:app"
         apply()
         assertTrue("an ordinary app once Firebase wakes the device", suspended(PUSH))
+        assertTrue(wakes().isEmpty())
         assertNull(app.store.wakeGuarded)
     }
 

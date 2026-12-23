@@ -146,7 +146,8 @@
     "update_by_hand": "Questo server non può aggiornarsi da solo. Il motivo è in Impostazioni, Aggiornamenti.",
     "updates_off": "Gli aggiornamenti dall’app web sono disattivati nel file di configurazione.",
     "switch_user": "L’utente sullo schermo del dispositivo non lo consente. Passi all’utente principale sul dispositivo e riprovi.",
-    "own_app": "Questa app gestisce il dispositivo e non può essere sospesa né disinstallata. Per liberare il dispositivo usa «Smetti di gestire»."
+    "own_app": "Questa app gestisce il dispositivo e non può essere sospesa né disinstallata. Per liberare il dispositivo usa «Smetti di gestire».",
+    "wake_app": "Il server risveglia questo dispositivo tramite questa app, quindi non può essere sospesa."
   },
   "f": {
     "accessibility": "Accessibilità",
@@ -980,7 +981,9 @@
     "activeUser": "{{name}} è sullo schermo. Tutto qui riguarda questo utente.",
     "switchMain": "Passa all’utente principale",
     "switchTo": "Apri sul dispositivo",
-    "ownApp": "Gestisce questo dispositivo"
+    "ownApp": "Gestisce questo dispositivo",
+    "wakeApp": "Risveglia questo dispositivo",
+    "wakeAppRemove": "Il server risveglia questo dispositivo tramite {{name}}. Senza questa app, comandi e modifiche arrivano solo quando il dispositivo si collega da solo."
   },
   "kid": {
     "picture": "Carica una foto",

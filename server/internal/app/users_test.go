@@ -224,6 +224,20 @@ func TestOwnApp(t *testing.T) {
 		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": kind, "payload": obj{"package": "org.game"}}, 201, nil)
 	}
 	c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "unsuspend_app", "payload": obj{"package": agent}}, 201, nil)
+	// Nor can the push app be suspended while the device is woken through it; a parent may still remove it.
+	push := func(wakes bool, code int) {
+		t.Helper()
+		d.do("PUT", "/api/device/v1/apps", obj{"apps": []obj{{"package": "io.push", "label": "Push", "launchable": true, "wakes": wakes}}}, 200, nil)
+		var apps []obj
+		c.do("GET", "/api/v1/devices/"+d.id+"/apps", nil, 200, &apps)
+		if len(apps) != 1 || (apps[0]["wakes"] == true) != wakes {
+			t.Errorf("push app: %v", apps)
+		}
+		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "suspend_app", "payload": obj{"package": "io.push"}}, code, nil)
+	}
+	push(true, 409)
+	c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "uninstall_app", "payload": obj{"package": "io.push"}}, 201, nil)
+	push(false, 201)
 	// A Windows computer lists the program by its folder.
 	for id, code := range map[string]int{`C:\Program Files\Themis\*`: 409, `C:\Program Files\Themis Park\*`: 201, "themis": 409, "chrome.exe": 201} {
 		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "suspend_app", "payload": obj{"package": id}}, code, nil)

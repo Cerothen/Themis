@@ -264,9 +264,9 @@ export function DeviceAppsPanel({ id, os }: { id: string; os: string }) {
   const [all, setAll] = useState(false);
   const q = useQuery({ queryKey: ['device-apps', id], queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/apps', { params: { path: { id } } })), refetchInterval: 15_000 });
   const remove = async (a: Schemas['DevicesInstalledApp']) => {
-    if (await confirm({ title: t('dev.uninstall'), body: a.label || a.package, confirmLabel: t('dev.uninstall'), danger: true })) send.mutate({ kind: 'uninstall_app', payload: { package: a.package } });
+    if (await confirm({ title: t('dev.uninstall'), body: a.wakes ? t('dev.wakeAppRemove', { name: a.label || a.package }) : a.label || a.package, confirmLabel: t('dev.uninstall'), danger: true })) send.mutate({ kind: 'uninstall_app', payload: { package: a.package } });
   };
-  const state = (a: Schemas['DevicesInstalledApp']) => (a.state ? t(`dev.appState.${a.state as 'blocked'}`) : a.own ? t('dev.ownApp') : '');
+  const state = (a: Schemas['DevicesInstalledApp']) => (a.state ? t(`dev.appState.${a.state as 'blocked'}`) : a.own ? t('dev.ownApp') : a.wakes ? t('dev.wakeApp') : '');
   return (
     <Stack>
       <InstallCard id={id} os={os} jobs={jobs} />
@@ -278,13 +278,13 @@ export function DeviceAppsPanel({ id, os }: { id: string; os: string }) {
         loading={q.isLoading}
         columns={[
           { key: 'label', title: t('f.name'), card: 'title', filter: 'text', search: (a) => `${a.label}\n${a.package}`, value: (a) => a.label || a.package, render: (a) => <Group gap={6} wrap="nowrap"><Image src={`/api/v1/apps/${encodeURIComponent(a.package)}/icon`} alt="" loading="lazy" w={24} h={24} /><span>{a.label || a.package}</span></Group> },
-          { key: 'state', title: t('dev.tab.status'), card: 'badge', filter: 'select', value: state, render: (a) => (a.state ? <Badge size="sm" variant="light" color={STATE_COLORS[a.state]}>{state(a)}</Badge> : a.own && <Badge size="sm" variant="light">{t('dev.ownApp')}</Badge>) },
+          { key: 'state', title: t('dev.tab.status'), card: 'badge', filter: 'select', value: state, render: (a) => (a.state ? <Badge size="sm" variant="light" color={STATE_COLORS[a.state]}>{state(a)}</Badge> : (a.own || a.wakes) && <Badge size="sm" variant="light">{state(a)}</Badge>) },
           { key: 'package', title: t('f.packageName'), card: 'kv', filter: 'text', value: (a) => a.package },
           { key: 'version', title: t('ops.version'), card: 'kv', value: (a) => a.version ?? '' },
           { key: 'system', title: t('dev.system'), card: 'badge', filter: 'select', value: (a) => (a.system ? t('dev.system') : '') },
         ]}
         actions={can('devices.command') ? [
-          { label: t('dev.suspend'), hidden: (a) => !!a.own || a.state === 'suspended', onClick: (a) => send.mutate({ kind: 'suspend_app', payload: { package: a.package } }) },
+          { label: t('dev.suspend'), hidden: (a) => !!a.own || !!a.wakes || a.state === 'suspended', onClick: (a) => send.mutate({ kind: 'suspend_app', payload: { package: a.package } }) },
           { label: t('dev.unsuspend'), hidden: (a) => !!a.own && a.state !== 'suspended', onClick: (a) => send.mutate({ kind: 'unsuspend_app', payload: { package: a.package } }) },
           { label: t('dev.uninstall'), color: 'red', hidden: (a) => !!a.own, onClick: (a) => void remove(a) },
         ] : undefined}
