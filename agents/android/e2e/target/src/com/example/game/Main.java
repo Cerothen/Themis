@@ -3,17 +3,20 @@ package com.example.game;
 import android.app.Activity;
 import android.os.Bundle;
 import android.util.Log;
+import android.widget.EditText;
 import android.widget.TextView;
 import java.net.InetAddress;
 
-/** Something to block: shows one line, and looks up the name in the extra "host" for the DNS filter test. */
+/** Something to block: shows one line (a text box with the extra "type"), and looks up the name in the extra "host" for the DNS filter test. */
 public class Main extends Activity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
-        TextView text = new TextView(this);
-        text.setText("GAME RUNNING");
+        boolean type = getIntent().hasExtra("type");
+        TextView text = type ? new EditText(this) : new TextView(this);
+        if (!type) text.setText("GAME RUNNING");
         setContentView(text);
+        if (type) text.requestFocus();
         String host = getIntent().getStringExtra("host");
         if (host == null) return;
         new Thread(() -> {

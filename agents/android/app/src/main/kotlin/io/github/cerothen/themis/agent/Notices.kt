@@ -55,6 +55,8 @@ class Notices(private val ctx: Context) {
                 if (short && policy!!.rules.flag("time.allow_requests", true)) addAction(0, ctx.getString(R.string.ask_time), open(3, MainActivity.intent(ctx, Page.ASK)))
             }
             .setOngoing(true)
+            // Of its own, or Android bundles it with the one-off notices, which then can't be swiped away together.
+            .setGroup("status")
             .setOnlyAlertOnce(true)
             .setContentIntent(open(0, MainActivity.intent(ctx, Page.HOME)))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)

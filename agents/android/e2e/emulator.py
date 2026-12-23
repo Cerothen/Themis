@@ -345,11 +345,11 @@ class Run:
         """Wi-Fi was turned off a day ago and the device was used since: it comes on until everything is synced."""
         sh("svc wifi disable; svc data disable")
         wait(lambda: "disabled" in sh("cmd wifi status"), 20, 1)
-        sh(f"am force-stop {PKG}")
         clock = json.loads(sh(f"run-as {PKG} cat files/silent_clock.json"))
         clock["silentMs"] = 25 * 3600_000
-        for name, content in (("silent_clock", clock), ("wifi_help", {"usedMs": 31 * 60_000, "lastSilent": 25 * 3600_000 - 1})):
-            adb("shell", f"echo '{json.dumps(content)}' | run-as {PKG} sh -c 'cat > files/{name}.json'")
+        # Before the app is stopped, because Android starts it again at once.
+        put = [f"echo '{json.dumps(c)}' | run-as {PKG} sh -c 'cat > files/{n}.json'" for n, c in (("silent_clock", clock), ("wifi_help", {"usedMs": 31 * 60_000, "lastSilent": 25 * 3600_000 - 1}))]
+        adb("shell", "; ".join([*put, f"am force-stop {PKG}"]))
         sh(f"am start -n {PKG}/.agent.MainActivity")
         check("Wi-Fi comes on after a day without contact", wait(lambda: "Wi-Fi on: no contact for 25 hours, accepted: true" in app_log() and "enabled" in sh("cmd wifi status").splitlines()[0], 60, 2))
         check("and goes off once everything is synced", wait(lambda: "Wi-Fi off again, accepted: true" in app_log(), 240, 3) and wait(lambda: "disabled" in sh("cmd wifi status").splitlines()[0], 20, 1))
@@ -663,12 +663,16 @@ class Run:
         check("and the notification is as before", wait(lambda: len(self.lasting()) == 1 and "A parent" not in self.lasting()[0], 20, 1), self.lasting())
 
     def typing(self):
-        """The settings' search box takes text and keys like from a keyboard."""
-        sh("am start -a android.settings.APP_SEARCH_SETTINGS")
-        self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "pause_restrictions", "payload": {"minutes": 5}})
+        """A text box takes text and keys like from a keyboard."""
+        self.s.command(self.dev, "pause_restrictions", {"minutes": 5})
+        time.sleep(3)
+        sh(f"am force-stop {GAME}; am start -W -n {GAME}/com.example.game.Main --es type 1")
         box = lambda: (re.findall(r'text="([^"]*)"[^>]*class="android.widget.(?:EditText|AutoCompleteTextView)"', sh("uiautomator dump /sdcard/w.xml >/dev/null; cat /sdcard/w.xml")) or [None])[0]
         if not wait(lambda: box() is not None, 60, 2):
             return check("a text box to type in", False)
+        # The view ends when nobody fetches pictures, as here while the box came up.
+        self.s.command(self.dev, "start_live_share", {"control": True})
+        wait(lambda: self.s.raw("GET", f"/devices/{self.dev}/live")[0] == 200, 40, 1)
         for i in ({"kind": "text", "text": "wifx"}, {"kind": "key", "key": "backspace"}, {"kind": "text", "text": "i"}):
             self.s.call("POST", f"/devices/{self.dev}/live/input", i)
         check("typing by remote control", wait(lambda: box() == "wifi", 30, 2), box())
