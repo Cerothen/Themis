@@ -27,7 +27,7 @@ Every tab holds one kind of rule; tabs that don't fit the policy's system aren't
 
 Linked groups are read from top to bottom. Drag them into order, and choose **Allow**, **Deny** or **Limit** in the row.
 
-A policy linked to nobody does nothing. **Used by** in the list shows who has it.
+A policy linked to nobody does nothing. Press the number under **Used by** in the list to see who has it.
 
 ## Export, import and templates
 

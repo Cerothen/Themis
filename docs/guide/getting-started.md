@@ -40,7 +40,7 @@ The dashboard shows these steps until they are done.
 - Click a column to sort by it. The search box looks through the whole list.
 - Tick rows to change several at once, for example to colour or delete them.
 - Lists where the order decides something can be dragged. All others sort by name.
-- **Used by** shows what an item is linked to. Deleting an item lists what it will be removed from first.
+- **Used by** shows how many items use this one. Press the number to see which, and one of them to open it. Deleting an item lists what it will be removed from first.
 
 ### Editors
 

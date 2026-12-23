@@ -370,7 +370,8 @@
     "level": "Livello",
     "levelSame": "Stesso livello",
     "bundleId": "ID bundle",
-    "packagesHintIos": "Un genitore sceglie le app di questo gruppo sul dispositivo stesso, nell’app in Amministrazione, perché iOS non dice a nessuna app che cosa è installato. Le voci qui sono facoltative: un’app indicata con il suo ID bundle, come com.example.game, sparisce dalla schermata Home finché il gruppo è bloccato."
+    "packagesHintIos": "Un genitore sceglie le app di questo gruppo sul dispositivo stesso, nell’app in Amministrazione, perché iOS non dice a nessuna app che cosa è installato. Le voci qui sono facoltative: un’app indicata con il suo ID bundle, come com.example.game, sparisce dalla schermata Home finché il gruppo è bloccato.",
+    "usedByShow": "Usato da {{count}}: {{name}}"
   },
   "links": {
     "addAll": "Aggiungi tutti",

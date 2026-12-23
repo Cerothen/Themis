@@ -1,6 +1,6 @@
 # Policy groups
 
-The building blocks of policies. A group does nothing by itself: a policy links it and says what to do with it. **Used by** shows where. You can also make a group while editing a policy, with **New** beside the list of links.
+The building blocks of policies. A group does nothing by itself: a policy links it and says what to do with it. Press the number under **Used by** to see where. You can also make a group while editing a policy, with **New** beside the list of links.
 
 Schedules, holidays and places have pages of their own: [Schedules and holidays](schedules.md), [Places](places.md).
 

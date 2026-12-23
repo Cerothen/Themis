@@ -370,7 +370,8 @@
     "level": "Level",
     "levelSame": "Same level",
     "bundleId": "Bundle ID",
-    "packagesHintIos": "A parent picks the apps of this group on the device itself, in the app under Admin, because iOS tells no app what is installed. Entries here are optional: an app named by its bundle ID, such as com.example.game, disappears from the Home Screen while the group is blocked."
+    "packagesHintIos": "A parent picks the apps of this group on the device itself, in the app under Admin, because iOS tells no app what is installed. Entries here are optional: an app named by its bundle ID, such as com.example.game, disappears from the Home Screen while the group is blocked.",
+    "usedByShow": "Used by {{count}}: {{name}}"
   },
   "links": {
     "addAll": "Add all",

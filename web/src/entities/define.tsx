@@ -1,4 +1,4 @@
-import { ColorInput, Group, Modal, SimpleGrid, Stack, Textarea, TextInput, Text, Button } from '@mantine/core';
+import { Badge, ColorInput, Group, Loader, Modal, Popover, ScrollArea, SimpleGrid, Stack, Textarea, TextInput, Text, Button } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconLock, IconPlus } from '@tabler/icons-react';
@@ -148,6 +148,45 @@ class Refused extends Error {
 export const entityDefs = new Map<string, EntityDef>();
 
 /** Builds the editor for an entity and registers it with the editor stack. Returns hooks for tables. */
+type Use = { kind: string; id: string; name: string };
+const usesOf = (path: string, id: string) => rest<Use[]>('GET', `${API}${path}/${id}/usage`);
+
+/** How many items use one, as a badge that lists them; each opens. */
+function UsedBy({ path, row }: { path: string; row: Ent }) {
+  const { t } = useTranslation();
+  const ed = useEditor();
+  const [open, setOpen] = useState(false);
+  const count = row.usedBy?.count ?? 0;
+  const q = useQuery({ queryKey: ['usage', path, row.id, row.usedBy], queryFn: () => usesOf(path, row.id), enabled: open });
+  if (!count) return <Text size="sm" c="dimmed" span>0</Text>;
+  const kinds = [...new Set((q.data ?? []).map((u) => u.kind))];
+  return (
+    <Popover opened={open} onChange={setOpen} position="bottom-start" withArrow shadow="md" withinPortal>
+      <Popover.Target>
+        <Badge component="button" type="button" variant="light" style={{ cursor: 'pointer' }} aria-label={t('f.usedByShow', { count, name: row.name })} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>{count}</Badge>
+      </Popover.Target>
+      <Popover.Dropdown p="xs" maw="min(360px, 90vw)" onClick={(e) => e.stopPropagation()}>
+        {q.isLoading ? <Loader size="sm" /> : q.isError ? <Text size="sm" c="red">{errorText(q.error)}</Text> : (
+          <ScrollArea.Autosize mah={300}>
+            {kinds.map((k) => {
+              const items = q.data!.filter((u) => u.kind === k);
+              const d = entityDefs.get(k);
+              return (
+                <Stack key={k} gap={2} mb={6}>
+                  <Text size="xs" c="dimmed">{d ? t(items.length === 1 ? d.one : d.many) : k}</Text>
+                  {items.map((u) => (
+                    <Button key={u.id} size="compact-sm" variant="subtle" justify="flex-start" disabled={!d} onClick={() => { setOpen(false); ed.open(u.kind, u.id); }}>{u.name}</Button>
+                  ))}
+                </Stack>
+              );
+            })}
+          </ScrollArea.Autosize>
+        )}
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
+
 export function defineEntity(def: EntityDef) {
   entityDefs.set(def.kind, def);
   const invalidate = (qc: ReturnType<typeof useQueryClient>) => qc.invalidateQueries({ queryKey: [def.path] });
@@ -283,7 +322,7 @@ export function defineEntity(def: EntityDef) {
           </Group>
         ),
       };
-      const used: KtColumn<Ent> = { key: 'usedBy', title: t('f.usedBy'), card: 'kv', value: (r) => r.usedBy?.count ?? 0 };
+      const used: KtColumn<Ent> = { key: 'usedBy', title: t('f.usedBy'), card: 'kv', value: (r) => r.usedBy?.count ?? 0, render: (r) => <UsedBy path={def.path} row={r} /> };
       const upd: KtColumn<Ent> = { key: 'updatedAt', title: t('f.updated'), card: false, value: (r) => r.updatedAt ?? '', render: (r) => fmt.dateTime(r.updatedAt) };
       const by = new Map((locks ?? []).map((l) => [l.entityId, l.userName]));
       const locked: KtColumn<Ent> = { key: 'lockedBy', title: t('f.lockedBy'), card: 'kv', value: (r) => by.get(r.id) ?? '', render: (r) => by.has(r.id) && <Group gap={4} wrap="nowrap"><IconLock size={14} />{by.get(r.id)}</Group> };
@@ -291,7 +330,7 @@ export function defineEntity(def: EntityDef) {
     }, [t, fmt, locks]);
 
     const remove = async (rows: Ent[]) => {
-      const uses = (await Promise.all(rows.map((r) => rest<{ kind: string; id: string; name: string }[]>('GET', `${API}${def.path}/${r.id}/usage`).catch(() => [])))).flat();
+      const uses = (await Promise.all(rows.map((r) => usesOf(def.path, r.id).catch(() => [])))).flat();
       const ok = await confirm({
         title: t('f.deleteTitle', { count: rows.length, what: t(rows.length === 1 ? def.one : def.many) }),
         body: rows.length === 1 ? rows[0].name : rows.map((r) => r.name).join(', '),

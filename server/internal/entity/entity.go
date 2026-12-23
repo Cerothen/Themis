@@ -183,7 +183,10 @@ func Usage(ctx context.Context, q Querier, kindID, id string) ([]Use, error) {
 		query := fmt.Sprintf(`SELECT DISTINCT o.id, o.name FROM %s l JOIN %s o ON o.id = l.%s WHERE l.%s = ?`,
 			r.Link, owner.Table, r.OwnerColumn, r.Column)
 		if r.Link == owner.Table { // a column on the owner itself (child.earning_override_id)
-			query = fmt.Sprintf(`SELECT id, name FROM %s WHERE %s = ?`, owner.Table, r.Column)
+			query = fmt.Sprintf(`SELECT o.id, o.name FROM %s o WHERE o.%s = ?`, owner.Table, r.Column)
+		}
+		if owner.ID == "device" { // its other user accounts have the same links
+			query += ` AND o.parent_id IS NULL`
 		}
 		rows, err := q.QueryContext(ctx, query, id)
 		if err != nil {

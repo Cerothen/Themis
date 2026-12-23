@@ -370,7 +370,8 @@
     "level": "Stufe",
     "levelSame": "Gleiche Stufe",
     "bundleId": "Bundle-ID",
-    "packagesHintIos": "Welche Apps zu dieser Gruppe gehören, wählen Eltern direkt auf dem Gerät, in der App im Elternbereich, denn iOS verrät keiner App, was installiert ist. Einträge hier sind freiwillig: Eine App mit ihrer Bundle-ID, etwa com.example.game, verschwindet vom Home-Bildschirm, solange die Gruppe gesperrt ist."
+    "packagesHintIos": "Welche Apps zu dieser Gruppe gehören, wählen Eltern direkt auf dem Gerät, in der App im Elternbereich, denn iOS verrät keiner App, was installiert ist. Einträge hier sind freiwillig: Eine App mit ihrer Bundle-ID, etwa com.example.game, verschwindet vom Home-Bildschirm, solange die Gruppe gesperrt ist.",
+    "usedByShow": "Verwendet von {{count}}: {{name}}"
   },
   "links": {
     "addAll": "Alle hinzufügen",

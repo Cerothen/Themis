@@ -66,6 +66,13 @@ func TestDeviceUsers(t *testing.T) {
 		t.Errorf("the account can't be switched to the other child: %v", all.Children)
 	}
 
+	// It counts as one device for the child.
+	var uses []obj
+	c.do("GET", "/api/v1/children/"+sam+"/usage", nil, 200, &uses)
+	if len(uses) != 1 || uses[0]["id"] != d.id {
+		t.Errorf("what uses the child: %v", uses)
+	}
+
 	// Without a link the account does what the device does.
 	assignment["users"] = []obj{{"key": "10"}}
 	c.do("PUT", "/api/v1/devices/"+d.id+"/assignment", assignment, 200, nil)
