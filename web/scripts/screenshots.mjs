@@ -30,9 +30,9 @@ function reported() {
   const tablet = id('device', 'Kitchen tablet'), pc = id('device', 'Study computer'), alex = id('child', 'Alex'), sam = id('child', 'Sam');
   run(`UPDATE device SET manufacturer = 'Samsung', model = 'Galaxy Tab A9+', os_version = '15', sdk = 35, agent_version = 'd26.12.230326', web_engine = 131, control_tier = 'device_owner', timezone = 'America/Toronto', battery = 76, last_rules_at = ?, last_upload_at = ? WHERE id = ?`, iso(-3), iso(-1), tablet);
   run(`UPDATE device SET manufacturer = 'Lenovo', model = 'ThinkCentre', os_version = '11', agent_version = 'w26.12.220942', control_tier = 'device_owner', timezone = 'America/Toronto' WHERE id = ?`, pc);
-  const apps = [['org.example.video', 'Clip Theater', 0], ['org.example.draw', 'Paint Box', 0], ['org.example.blocks', 'Block Builder', 0], ['org.example.browser', 'Browser', 0], ['org.example.reader', 'Story Reader', 0], ['org.example.camera', 'Camera', 1], ['org.example.music', 'Music', 0]];
-  for (const [p, label, system] of apps) {
-    run('INSERT OR REPLACE INTO app (package_name, label, is_system) VALUES (?, ?, ?)', p, label, system);
+  const apps = [['org.example.video', 'Clip Theater', 0, 'video'], ['org.example.draw', 'Paint Box', 0, 'image'], ['org.example.blocks', 'Block Builder', 0, 'game'], ['org.example.browser', 'Browser', 0, ''], ['org.example.reader', 'Story Reader', 0, 'news'], ['org.example.camera', 'Camera', 1, 'image'], ['org.example.music', 'Music', 0, 'audio']];
+  for (const [p, label, system, category] of apps) {
+    run('INSERT OR REPLACE INTO app (package_name, label, is_system, category) VALUES (?, ?, ?, ?)', p, label, system, category);
     run(`INSERT OR REPLACE INTO device_app (device_id, package_name, version) VALUES (?, ?, '4.2')`, tablet, p);
   }
   run(`INSERT INTO device_now (device_id, child_id, state, remaining_seconds, package_name, reported_at) VALUES (?, ?, 'limited', 2520, 'org.example.draw', ?)`, tablet, alex, iso());

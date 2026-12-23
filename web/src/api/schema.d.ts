@@ -3606,6 +3606,8 @@ export interface components {
             status: string;
         };
         AppSeconds: {
+            /** @enum {string} */
+            category?: "game" | "audio" | "video" | "image" | "social" | "news" | "maps" | "productivity" | "accessibility";
             label?: string;
             package: string;
             /** Format: int64 */
@@ -4466,6 +4468,11 @@ export interface components {
             state: string;
         };
         DevicesInstalledApp: {
+            /**
+             * @description What kind of app its maker says it is, where the system tells (Android)
+             * @enum {string}
+             */
+            category?: "game" | "audio" | "video" | "image" | "social" | "news" | "maps" | "productivity" | "accessibility";
             label: string;
             /** @description Has a launcher icon, so a child can open it */
             launchable: boolean;

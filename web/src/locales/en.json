@@ -1527,5 +1527,16 @@
       "left": "It was closed because nobody was looking.",
       "closed": "It was closed."
     }
+  },
+  "appCategory": {
+    "game": "Game",
+    "audio": "Music and audio",
+    "video": "Video",
+    "image": "Photos and images",
+    "social": "Social",
+    "news": "News",
+    "maps": "Maps",
+    "productivity": "Productivity",
+    "accessibility": "Accessibility"
   }
 }

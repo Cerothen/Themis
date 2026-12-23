@@ -105,6 +105,8 @@ class EnforcementTest {
 
     @Test
     fun `the list of apps says which ones can't be used, and why`() {
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(GAME).applicationInfo!!.category = android.content.pm.ApplicationInfo.CATEGORY_GAME
+        assertEquals(listOf("game"), app.enforcer.installedApps().filter { it.`package` == GAME }.map { it.category })
         fun state(pkg: String) = app.enforcer.installedApps().first { it.`package` == pkg }.state
         app.store.rules = rules()
         assertEquals(null, state(GAME))

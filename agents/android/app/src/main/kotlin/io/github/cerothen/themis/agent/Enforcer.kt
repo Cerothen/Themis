@@ -211,6 +211,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
                     else -> null
                 },
                 wakes = true.takeIf { p.packageName == wakeApp },
+                category = CATEGORIES[ai.category] ?: "game".takeIf { ai.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME != 0 },
             )
         }.sortedBy { it.`package` }
     }
@@ -489,6 +490,9 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     companion object {
         private const val TAG = "Enforcer"
         const val PLAY_STORE = "com.android.vending"
+
+        /** What the server calls Android's kinds of apps. */
+        private val CATEGORIES = listOf("game", "audio", "video", "image", "social", "news", "maps", "productivity", "accessibility").withIndex().associate { it.index to it.value }
 
         /** Pages Android shows for a question asked from its settings or by this app. */
         private val SYSTEM_PAGES = setOf("com.android.permissioncontroller", "com.google.android.permissioncontroller", "com.android.vpndialogs")

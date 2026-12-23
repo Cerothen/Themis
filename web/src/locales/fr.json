@@ -1527,5 +1527,16 @@
       "left": "Fermé parce que personne ne regardait.",
       "closed": "Fermé."
     }
+  },
+  "appCategory": {
+    "game": "Jeu",
+    "audio": "Musique et audio",
+    "video": "Vidéo",
+    "image": "Photos et images",
+    "social": "Réseaux sociaux",
+    "news": "Actualités",
+    "maps": "Cartes",
+    "productivity": "Productivité",
+    "accessibility": "Accessibilité"
   }
 }

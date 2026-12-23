@@ -23,6 +23,7 @@ type InstalledApp struct {
 	System     bool   `json:"system,omitempty" doc:"Preinstalled by the manufacturer"`
 	Launchable bool   `json:"launchable" doc:"Has a launcher icon, so a child can open it"`
 	Own        bool   `json:"own,omitempty" readOnly:"true" doc:"The app that manages the device, which can't be suspended or uninstalled; 'offboard' ends its control"`
+	Category   string `json:"category,omitempty" enum:"game,audio,video,image,social,news,maps,productivity,accessibility" doc:"What kind of app its maker says it is, where the system tells (Android)"`
 	Wakes      bool   `json:"wakes,omitempty" doc:"The push app through which the server wakes the device, which can't be suspended"`
 	State      string `json:"state,omitempty" enum:"suspended,blocked,disabled" doc:"Why it doesn't open there: a parent suspended it, the rules block it now, or it is switched off on the device"`
 }
@@ -47,9 +48,9 @@ func (s *Service) SetApps(ctx context.Context, deviceID string, apps []Installed
 	}
 	now := ts(s.now())
 	for _, a := range apps {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO app (package_name, label, is_system, updated_at) VALUES (?, ?, ?, ?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO app (package_name, label, is_system, category, updated_at) VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT (package_name) DO UPDATE SET label = CASE WHEN excluded.label <> '' THEN excluded.label ELSE app.label END,
-			is_system = excluded.is_system, updated_at = excluded.updated_at`, a.Package, a.Label, a.System, now); err != nil {
+			is_system = excluded.is_system, category = excluded.category, updated_at = excluded.updated_at`, a.Package, a.Label, a.System, a.Category, now); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO device_app (device_id, package_name, version, launchable, state, wakes) VALUES (?, ?, ?, ?, ?, ?)`,
@@ -62,7 +63,7 @@ func (s *Service) SetApps(ctx context.Context, deviceID string, apps []Installed
 
 // Apps lists what a device has installed, launchable apps first.
 func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, d.launchable, d.state, d.wakes, `+isOwn("d.package_name")+`
+	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, a.category, d.launchable, d.state, d.wakes, `+isOwn("d.package_name")+`
 		FROM device_app d JOIN app a ON a.package_name = d.package_name
 		WHERE d.device_id = ? ORDER BY d.launchable DESC, lower(a.label), d.package_name`, deviceID)
 	if err != nil {
@@ -72,7 +73,7 @@ func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, er
 	out := []InstalledApp{}
 	for rows.Next() {
 		var a InstalledApp
-		if err := rows.Scan(&a.Package, &a.Label, &a.Version, &a.System, &a.Launchable, &a.State, &a.Wakes, &a.Own); err != nil {
+		if err := rows.Scan(&a.Package, &a.Label, &a.Version, &a.System, &a.Category, &a.Launchable, &a.State, &a.Wakes, &a.Own); err != nil {
 			return nil, err
 		}
 		out = append(out, a)

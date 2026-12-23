@@ -1527,5 +1527,16 @@
       "left": "Es wurde geschlossen, weil niemand zugesehen hat.",
       "closed": "Es wurde geschlossen."
     }
+  },
+  "appCategory": {
+    "game": "Spiel",
+    "audio": "Musik und Audio",
+    "video": "Video",
+    "image": "Fotos und Bilder",
+    "social": "Soziales",
+    "news": "Nachrichten",
+    "maps": "Karten",
+    "productivity": "Produktivität",
+    "accessibility": "Bedienungshilfen"
   }
 }

@@ -25,9 +25,10 @@ type DaySeconds struct {
 
 // AppSeconds is screen time in one app over the range.
 type AppSeconds struct {
-	Package string `json:"package"`
-	Label   string `json:"label,omitempty"`
-	Seconds int64  `json:"seconds"`
+	Package  string `json:"package"`
+	Label    string `json:"label,omitempty"`
+	Category string `json:"category,omitempty" enum:"game,audio,video,image,social,news,maps,productivity,accessibility"`
+	Seconds  int64  `json:"seconds"`
 }
 
 // UsageReport is Reports > Usage.
@@ -193,8 +194,9 @@ func registerReports(api huma.API, d *Deps) {
 				`SELECT day, sum(seconds) FROM usage_daily WHERE child_id = ? AND day >= ? AND day < ? GROUP BY day ORDER BY day`, in.ChildID, span.From, span.End); err != nil {
 				return nil, err
 			}
-			if r.Apps, err = query(ctx, d, func(v *AppSeconds) []any { return []any{&v.Package, &v.Label, &v.Seconds} },
-				`SELECT package_name, coalesce((SELECT label FROM app a WHERE a.package_name = usage_daily.package_name), ''), sum(seconds) AS s FROM usage_daily WHERE child_id = ? AND day >= ? AND day < ? GROUP BY package_name ORDER BY s DESC`, in.ChildID, span.From, span.End); err != nil {
+			if r.Apps, err = query(ctx, d, func(v *AppSeconds) []any { return []any{&v.Package, &v.Label, &v.Category, &v.Seconds} },
+				`SELECT u.package_name, coalesce(a.label, ''), coalesce(a.category, ''), sum(u.seconds) AS s FROM usage_daily u LEFT JOIN app a ON a.package_name = u.package_name
+				 WHERE u.child_id = ? AND u.day >= ? AND u.day < ? GROUP BY u.package_name ORDER BY s DESC`, in.ChildID, span.From, span.End); err != nil {
 				return nil, err
 			}
 			type kind struct {

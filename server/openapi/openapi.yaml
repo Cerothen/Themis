@@ -148,6 +148,18 @@ components:
     AppSeconds:
       additionalProperties: false
       properties:
+        category:
+          enum:
+            - game
+            - audio
+            - video
+            - image
+            - social
+            - news
+            - maps
+            - productivity
+            - accessibility
+          type: string
         label:
           type: string
         package:
@@ -1965,6 +1977,19 @@ components:
     DevicesInstalledApp:
       additionalProperties: false
       properties:
+        category:
+          description: What kind of app its maker says it is, where the system tells (Android)
+          enum:
+            - game
+            - audio
+            - video
+            - image
+            - social
+            - news
+            - maps
+            - productivity
+            - accessibility
+          type: string
         label:
           maxLength: 200
           type: string

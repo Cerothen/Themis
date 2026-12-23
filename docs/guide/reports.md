@@ -10,6 +10,8 @@ Screen time by day and by app, and **Time totals**: used, earned, given, spent f
 
 ![Usage](images/report-usage.webp)
 
+The category is what the app's maker chose, and only Android tells it; many apps have none. Search the names, or show one category, with the filters in the table's header.
+
 Per app, the device needs *Usage access* on Android; on Windows it works by itself; iPhones and iPads give no names. The policy setting [Report time per app](settings-reference.md#software) turns it off.
 
 ## Activity

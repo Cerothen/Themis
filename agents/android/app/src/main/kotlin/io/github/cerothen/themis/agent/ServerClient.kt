@@ -415,7 +415,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     // --- Apps and what is on screen ---------------------------------------------------------------
 
     @Serializable
-    data class InstalledApp(val `package`: String, val label: String, val version: String? = null, val system: Boolean = false, val launchable: Boolean, val state: String? = null, /** The push app that wakes the device. */ val wakes: Boolean? = null)
+    data class InstalledApp(val `package`: String, val label: String, val version: String? = null, val system: Boolean = false, val launchable: Boolean, val state: String? = null, /** The push app that wakes the device. */ val wakes: Boolean? = null, val category: String? = null)
 
     @Serializable
     private data class Apps(val apps: List<InstalledApp>)

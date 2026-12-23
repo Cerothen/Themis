@@ -52,7 +52,8 @@ func opsAndReports(t *testing.T, c, dc *client, base, child string) {
 		t.Fatal("time request was not notified")
 	}
 
-	for path, want := range map[string]string{"usage": "com.example.game", "activity": "example.org", "learning": `"rounds":[]`} {
+	dc.do("PUT", "/api/device/v1/apps", obj{"apps": []obj{{"package": "com.example.game", "label": "Blocks", "launchable": true, "category": "game"}}}, 200, nil)
+	for path, want := range map[string]string{"usage": `{"package":"com.example.game","label":"Blocks","category":"game","seconds":120}`, "activity": "example.org", "learning": `"rounds":[]`} {
 		h = c.do("GET", "/api/v1/reports/"+path+"?childId="+child, nil, 200, nil)
 		if !strings.Contains(h.Get("X-Body"), want) {
 			t.Fatalf("%s report: %s", path, h.Get("X-Body"))

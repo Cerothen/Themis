@@ -13,6 +13,7 @@ import { info } from '../help/help';
 import { AppField, useKnownApps } from '../kit/AppField';
 import { KtTextInput } from '../kit/KtInput';
 import { rules } from '../lib/validate';
+import { AppName } from '../kit/AppName';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { KtShares } from '../kit/KtShares';
@@ -65,7 +66,8 @@ function Usage({ query }: { query: Query }) {
       </Block>
       <Block title={t('rep.byApp')}>
         <KtDataTable csvName="usage-by-app" loading={q.isLoading} rows={q.data?.apps ?? []} id={(r) => r.package} columns={[
-          { key: 'label', title: t('rep.app'), card: 'title', filter: 'text', search: (r) => `${r.label}\n${r.package}`, value: (r) => r.label || r.package },
+          { key: 'label', title: t('rep.app'), card: 'title', filter: 'text', search: (r) => `${r.label}\n${r.package}`, value: (r) => r.label || r.package, render: (r) => <AppName id={r.package} label={r.label} /> },
+          { key: 'category', title: t('f.category'), card: 'kv', filter: 'select', value: (r) => (r.category ? t(`appCategory.${r.category}`) : '') },
           { key: 'package', title: t('req.packageName'), card: 'kv', value: (r) => r.package },
           { key: 'seconds', title: t('rep.screenTime'), card: 'kv', value: (r) => r.seconds, render: (r) => fmt.duration(r.seconds) },
         ]} />

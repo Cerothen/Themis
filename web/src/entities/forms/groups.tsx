@@ -7,6 +7,7 @@ import { tk } from '../../i18n';
 import { useRegistryText } from '../../lib/registryText';
 import { Info, info } from '../../help/help';
 import { AppField, nameOf, useKnownApps, wholeFolder } from '../../kit/AppField';
+import { AppName } from '../../kit/AppName';
 import { KtDataTable } from '../../kit/KtDataTable';
 import { useProblem, type FormTab } from '../../kit/KtFormState';
 import { byName } from '../../kit/KtOrderedLinks';
@@ -180,7 +181,7 @@ function SoftwareList(p: FormProps) {
       <KtDataTable
         rows={rows} id={(r) => r.id}
         columns={[
-          { key: 'name', title: t('f.name'), card: 'title', filter: 'text', search: (r) => `${r.name}\n${r.id}`, value: (r) => r.name },
+          { key: 'name', title: t('f.name'), card: 'title', filter: 'text', search: (r) => `${r.name}\n${r.id}`, value: (r) => r.name, render: (r) => <AppName id={r.id} label={r.name} /> },
           { key: 'id', title: t(os === 'android' ? 'f.packageName' : apple ? 'f.bundleId' : 'f.programName'), card: 'kv', value: (r) => r.id, render: (r) => <><Text size="sm" style={{ wordBreak: 'break-all' }}>{r.id}</Text>{r.wrong && <Text size="xs" c="red">{r.wrong}</Text>}</> },
         ]}
         actions={p.ro ? undefined : [{ label: t('links.remove'), button: true, color: 'red', onClick: (r) => { picked.current = undefined; p.set('packages', rowsOf(p.d, 'packages').filter((x) => x.packageName !== r.id)); } }]}

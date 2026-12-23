@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, FileInput, Group, Image, Loader, SegmentedControl, Select, Stack, Switch, Table, Text } from '@mantine/core';
+import { Alert, Badge, Button, FileInput, Group, Loader, SegmentedControl, Select, Stack, Switch, Table, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -7,6 +7,7 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { useCan } from '../api/hooks';
 import { info } from '../help/help';
 import { useConfirm } from '../kit/KtConfirm';
+import { AppName } from '../kit/AppName';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { KtTextInput } from '../kit/KtInput';
@@ -277,10 +278,11 @@ export function DeviceAppsPanel({ id, os }: { id: string; os: string }) {
         id={(a) => a.package}
         loading={q.isLoading}
         columns={[
-          { key: 'label', title: t('f.name'), card: 'title', filter: 'text', search: (a) => `${a.label}\n${a.package}`, value: (a) => a.label || a.package, render: (a) => <Group gap={6} wrap="nowrap"><Image src={`/api/v1/apps/${encodeURIComponent(a.package)}/icon`} alt="" loading="lazy" w={24} h={24} /><span>{a.label || a.package}</span></Group> },
+          { key: 'label', title: t('f.name'), card: 'title', filter: 'text', search: (a) => `${a.label}\n${a.package}`, value: (a) => a.label || a.package, render: (a) => <AppName id={a.package} label={a.label} /> },
           { key: 'state', title: t('dev.tab.status'), card: 'badge', filter: 'select', value: state, render: (a) => (a.state ? <Badge size="sm" variant="light" color={STATE_COLORS[a.state]}>{state(a)}</Badge> : (a.own || a.wakes) && <Badge size="sm" variant="light">{state(a)}</Badge>) },
           { key: 'package', title: t('f.packageName'), card: 'kv', filter: 'text', value: (a) => a.package },
           { key: 'version', title: t('ops.version'), card: 'kv', value: (a) => a.version ?? '' },
+          { key: 'category', title: t('f.category'), card: 'kv', filter: 'select', value: (a) => (a.category ? t(`appCategory.${a.category}`) : '') },
           { key: 'system', title: t('dev.system'), card: 'badge', filter: 'select', value: (a) => (a.system ? t('dev.system') : '') },
         ]}
         actions={can('devices.command') ? [
