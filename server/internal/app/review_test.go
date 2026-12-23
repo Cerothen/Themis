@@ -66,6 +66,15 @@ func reviewed(t *testing.T, a *App, c, dc *client, child, devID string) {
 		}
 	}
 
+	// Free time is no learning, and can be left out.
+	for rounds, n := range map[string]int{"all": 1, "earning": 1, "free": 0} {
+		var r struct{ Days, Types, Rounds []obj }
+		c.do("GET", "/api/v1/reports/learning?childId="+child+"&from=2026-03-11&to=2026-03-11&tz=UTC&rounds="+rounds, nil, 200, &r)
+		if len(r.Days) != n || len(r.Types) != n || len(r.Rounds) != n {
+			t.Errorf("learning, only %s: %+v", rounds, r)
+		}
+	}
+
 	// A round a child clicked through stays in the list, marked, and counts nowhere else.
 	const ledger = "/api/device/v1/ledger"
 	var usage struct{ Ledger map[string]int64 }

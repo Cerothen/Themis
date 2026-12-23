@@ -14884,6 +14884,8 @@ export interface operations {
                 to?: string;
                 /** @description Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's */
                 tz?: string;
+                /** @description Only rounds that earn time, or only those played as free time */
+                rounds?: "all" | "earning" | "free";
             };
             header?: never;
             path?: never;

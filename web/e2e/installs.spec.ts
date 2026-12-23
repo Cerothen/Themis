@@ -1,0 +1,124 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './app';
+
+type Command = { id: string; kind: string; status: string; payload: Record<string, unknown>; result: unknown; createdAt: string; ackedAt: string };
+
+/** A device played by the test: it answers each command at once. */
+async function play(page: Page, answer: (c: Command) => unknown, os?: string) {
+  const commands: Command[] = [];
+  if (os) {
+    const change = (d: Record<string, unknown>) => ({ ...d, os });
+    await page.route(/\/api\/v1\/devices(\/[^/?]+)?(\?.*)?$/, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const r = await route.fetch(), body = (await r.json()) as Record<string, unknown> | Record<string, unknown>[];
+      await route.fulfill({ response: r, json: Array.isArray(body) ? body.map(change) : change(body) });
+    });
+  }
+  await page.route('**/api/v1/devices/*/commands', (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ json: [...commands].reverse() });
+    const now = new Date(Date.now() + commands.length).toISOString();
+    const c: Command = { id: `c${commands.length}`, payload: {}, ...(route.request().postDataJSON() as { kind: string }), status: 'done', result: {}, createdAt: now, ackedAt: now };
+    c.result = answer(c) ?? {};
+    commands.push(c);
+    return route.fulfill({ status: 201, json: { ...c, status: 'delivered' } });
+  });
+  await page.route('**/api/v1/devices/*/commands/c*', (route) => route.fulfill({ json: commands.find((c) => route.request().url().endsWith(`/${c.id}`)) }));
+  return commands;
+}
+const open = async (page: Page, os = 'android') => {
+  await page.goto(`/devices/${os}`);
+  await page.locator('tbody tr').first().getByRole('button', { name: /Open|Edit/ }).first().click();
+};
+
+test('an app from the store and a file go to a tablet, and the list says what is held back', async ({ app, page }) => {
+  const commands = await play(page, (c) => ({ message: c.payload.source === 'file' ? 'Installed Paint' : 'Installed org.example.paint' }));
+  await page.route('**/api/v1/devices/*/apps', (route) => route.fulfill({ json: [
+    { package: 'org.example.one', label: 'One', launchable: true, system: false, state: 'suspended' },
+    { package: 'org.example.two', label: 'Two', launchable: true, system: false, state: 'blocked' },
+    { package: 'org.example.three', label: 'Three', launchable: true, system: false },
+  ] }));
+  await page.route('**/api/v1/apps/*/icon', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
+  const files = [{ id: 'f1', name: 'Paint', os: 'android', fileName: 'paint.apk', version: '1.2', sha256: '', size: 2_500_000, createdAt: new Date().toISOString() }];
+  let uploads = 0;
+  await page.route('**/api/v1/app-files', (route) => {
+    if (route.request().method() === 'POST') { uploads++; return route.fulfill({ status: 201, json: files[0] }); }
+    return route.fulfill({ json: uploads ? files : [] });
+  });
+  await open(page);
+  await app.tab('Apps');
+  await expect(page.getByRole('row', { name: /One/ }).getByText('Suspended by you')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Two/ }).getByText('Blocked by the rules now')).toBeVisible();
+
+  await page.locator('input[type=file]').setInputFiles({ name: 'paint.apk', mimeType: 'application/octet-stream', buffer: Buffer.from('PK') });
+  await app.button('Upload and install').click();
+  await expect(page.getByRole('row', { name: /paint\.apk/ })).toBeVisible();
+  await expect(page.getByText('Installed Paint')).toBeVisible();
+
+  await page.getByText('Google Play', { exact: true }).click();
+  const link = page.getByLabel('Link or ID');
+  await link.fill('paint');
+  await link.blur();
+  await expect(page.getByText('A Google Play link or a package ID')).toBeVisible();
+  await link.fill('https://play.google.com/store/apps/details?id=org.example.paint&hl=en');
+  await app.button('Install').first().click();
+  await expect(page.getByText('Installed org.example.paint')).toBeVisible();
+  expect(commands.map((c) => c.payload)).toEqual([{ source: 'file', id: 'f1' }, { source: 'play', id: 'org.example.paint' }]);
+});
+
+test('package managers of a Windows computer', async ({ app, page }) => {
+  const git = { manager: 'winget', id: 'Git.Git', name: 'Git', version: '2.40', available: '2.47' };
+  const commands = await play(page, (c) => {
+    if (c.kind === 'package_list') return { managers: [{ id: 'winget', installed: true }, { id: 'chocolatey', installed: false }, { id: 'unigetui', installed: false }], packages: [git] };
+    if (c.kind === 'package_search') return { packages: [{ manager: 'winget', id: 'Mozilla.Firefox', name: 'Mozilla Firefox', version: '146.0' }] };
+    return { message: 'Fine' };
+  }, 'windows');
+  await open(page, 'windows');
+  await app.tab('Apps');
+  await app.button('Get the list').click();
+  await expect(page.getByRole('row', { name: /Git\.Git/ })).toBeVisible();
+  await app.button('Install Chocolatey').click();
+  await page.getByRole('row', { name: /Git\.Git/ }).getByRole('button', { name: 'Update' }).click();
+  await page.getByLabel('Name of the software').fill('firefox');
+  await page.keyboard.press('Enter');
+  await page.getByRole('row', { name: /Mozilla\.Firefox/ }).getByRole('button', { name: 'Install' }).click();
+  await expect(page.getByText('Install Mozilla Firefox')).toBeVisible();
+  expect(commands.map((c) => [c.kind, c.payload.manager ?? c.payload.source, c.payload.id ?? c.payload.query])).toEqual([
+    ['package_list', undefined, undefined], ['install_manager', 'chocolatey', undefined], ['package_update', 'winget', 'Git.Git'],
+    ['package_search', 'winget', 'firefox'], ['install_app', 'winget', 'Mozilla.Firefox'],
+  ]);
+});
+
+test('a terminal shows what the shell prints and sends what is typed', async ({ app, page }) => {
+  let shown = 'C:\\> ', typed = '', closed = 0, sized = false;
+  let ended = false;
+  await page.route('**/api/v1/devices/*/terminal', (route) => { sized = !!(route.request().postDataJSON() as { cols: number }).cols; return route.fulfill({ status: 201, json: { id: 't1' } }); });
+  await page.route('**/api/v1/terminals/t1/output*', async (route) => {
+    const after = Math.max(0, Number(new URL(route.request().url()).searchParams.get('after')));
+    if (after >= shown.length && !ended) await new Promise((r) => setTimeout(r, 200));
+    await route.fulfill({ json: { data: Buffer.from(shown.slice(after)).toString('base64'), next: shown.length, started: true, line: false, ended } });
+  });
+  await page.route('**/api/v1/terminals/t1/input', (route) => {
+    const text = Buffer.from((route.request().postDataJSON() as { data?: string }).data ?? '', 'base64').toString();
+    typed += text;
+    shown += text.replace('\r', '\r\nfile.txt\r\nC:\\> ');
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/api/v1/terminals/t1', (route) => { closed++; return route.fulfill({ status: 204 }); });
+  await open(page);
+  await app.tab('Terminal');
+  await app.button('Connect').click();
+  const term = page.getByRole('group', { name: 'Terminal' });
+  await expect(term.locator('.xterm-rows')).toContainText('C:\\>');
+  await page.keyboard.type('dir');
+  await page.keyboard.press('Enter');
+  await expect(term.locator('.xterm-rows')).toContainText('file.txt');
+  expect(typed).toBe('dir\r');
+  expect(sized).toBe(true);
+  ended = true;
+  await expect(page.getByText('The shell has ended.')).toBeVisible();
+  ended = false;
+  await app.button('Connect again').click();
+  await expect(term.locator('.xterm-rows')).toContainText('C:\\>');
+  await app.button('Disconnect').click();
+  await expect.poll(() => closed).toBe(1);
+});

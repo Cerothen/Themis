@@ -168,10 +168,10 @@ func (s *Store) Revoke(ctx context.Context, deviceID string, ids []string) error
 }
 
 // Sessions lists sessions, newest first, optionally for one child and game.
-func (s *Store) Sessions(ctx context.Context, childID, gameID, since, before string, limit int) ([]Session, error) {
+func (s *Store) Sessions(ctx context.Context, childID, gameID, rounds, since, before string, limit int) ([]Session, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT `+sessionCols+` FROM custom_game_session
-		WHERE (? = '' OR child_id = ?) AND (? = '' OR game_id = ?) AND played_at >= ? AND (? = '' OR played_at < ?)
-		ORDER BY played_at DESC LIMIT ?`, childID, childID, gameID, gameID, since, before, before, limit)
+		WHERE (? = '' OR child_id = ?) AND (? = '' OR game_id = ?) AND (? NOT IN ('earning', 'free') OR arcade = (? = 'free')) AND played_at >= ? AND (? = '' OR played_at < ?)
+		ORDER BY played_at DESC LIMIT ?`, childID, childID, gameID, gameID, rounds, rounds, since, before, before, limit)
 	if err != nil {
 		return nil, err
 	}

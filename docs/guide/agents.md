@@ -15,6 +15,8 @@ The **agent** is the app on the devices. **Settings › Agents** holds the app f
 
 A device looks for a new default version at every check-in when its policy has [Install agent updates automatically](settings-reference.md#device). **Update the app** in the device's [actions](devices.md#actions) does it now.
 
+The list of devices and a device's **Status** show its version. **Update needed** means it is older than the default; **Other version** means it is newer, for example because an older one was made the default again.
+
 - Android with full control and Windows install it without asking.
 - Android without full control shows a message to tap.
 

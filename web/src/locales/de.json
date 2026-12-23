@@ -721,7 +721,14 @@
       "not_reported": "Vom Gerät nicht gemeldet"
     },
     "rounds": "Gespielte Runden",
-    "freeTime": "Freizeit"
+    "freeTime": "Freizeit",
+    "show": "Anzeigen",
+    "showRounds": {
+      "all": "Alle Runden",
+      "earning": "Zeit verdienen",
+      "free": "Freizeit"
+    },
+    "shares": "Aufteilung"
   },
   "loc": {
     "search": "Adresse suchen",
@@ -961,6 +968,12 @@
       "suspended": "Von Ihnen angehalten",
       "blocked": "Zurzeit durch Regeln gesperrt",
       "disabled": "Deaktiviert"
+    },
+    "version": {
+      "old": "Update nötig",
+      "oldHint": "Geräte dieses Systems sollten {{version}} haben.",
+      "other": "Andere Version",
+      "otherHint": "Sie ist neuer als die Standardversion {{version}}. Geräte gehen nie auf eine ältere zurück."
     }
   },
   "kid": {

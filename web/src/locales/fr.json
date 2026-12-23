@@ -721,7 +721,14 @@
       "not_reported": "Non signalé par l'appareil"
     },
     "rounds": "Parties jouées",
-    "freeTime": "Temps libre"
+    "freeTime": "Temps libre",
+    "show": "Afficher",
+    "showRounds": {
+      "all": "Toutes les parties",
+      "earning": "Pour gagner du temps",
+      "free": "Temps libre"
+    },
+    "shares": "Répartition"
   },
   "loc": {
     "search": "Rechercher une adresse",
@@ -961,6 +968,12 @@
       "suspended": "Suspendue par vous",
       "blocked": "Bloquée par les règles",
       "disabled": "Désactivée"
+    },
+    "version": {
+      "old": "Mise à jour requise",
+      "oldHint": "Les appareils de ce système devraient avoir {{version}}.",
+      "other": "Autre version",
+      "otherHint": "Elle est plus récente que la version par défaut, {{version}}. Les appareils ne reviennent jamais en arrière."
     }
   },
   "kid": {

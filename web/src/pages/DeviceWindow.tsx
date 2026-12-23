@@ -11,6 +11,7 @@ import { KtTextarea } from '../kit/KtInput';
 import { rules } from '../lib/validate';
 import { useConfirm } from '../kit/KtConfirm';
 import { useRegistryText } from '../lib/registryText';
+import { KtAgentVersion } from '../kit/KtAgentVersion';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useGamePackages } from './GamePlay';
 import { LiveSession } from './LiveSession';
@@ -115,10 +116,10 @@ export function DeviceStatusPanel({ id }: { id: string }) {
   const tooNew = s.webEngine ? (packages.data ?? []).filter((g) => (g.versions?.[0]?.manifest.minChrome ?? 0) > s.webEngine!).map((g) => g.versions![0].manifest.name) : [];
   const names = new Map((caps.data?.features ?? []).map((f) => [f.id, f.name]));
   const place = s.location;
-  const rows: [string, string][] = [
+  const rows: [string, string, ReactNode?][] = [
     [t('f.model'), `${s.manufacturer} ${s.model}`],
     [t('f.os'), s.os === 'android' && s.sdk ? minAndroid(s.sdk) : `${t(`os.${s.os}`)} ${s.osVersion}`],
-    [t('f.agentVersion'), s.agentVersion],
+    [t('f.agentVersion'), s.agentVersion, <KtAgentVersion key="v" os={s.os} version={s.agentVersion} />],
     [t('dev.webEngine'), s.webEngine ? `Chrome ${s.webEngine}` : ''],
     [t('dev.battery'), s.battery === undefined ? '' : `${s.battery}%`],
     [t('dev.timezone'), s.timezone],
@@ -142,7 +143,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
       {s.signedBy && key.data && s.signedBy !== key.data.fingerprint && <Alert color="orange">{t('ops.otherKeyDevice')}</Alert>}
       {tooNew.length > 0 && <Alert color="yellow">{t('dev.gamesTooNew', { games: tooNew.join(', ') })}</Alert>}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        {rows.filter(([, v]) => v.trim()).map(([k, v]) => <Group key={k} gap={6}><Text size="sm" c="dimmed">{`${k}:`}</Text><Text size="sm">{v}</Text></Group>)}
+        {rows.filter(([, v]) => v.trim()).map(([k, v, shown]) => <Group key={k} gap={6}><Text size="sm" c="dimmed">{`${k}:`}</Text><Text size="sm" component="div">{shown ?? v}</Text></Group>)}
       </SimpleGrid>
       {place && (
         <Text size="sm">

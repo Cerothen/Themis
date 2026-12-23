@@ -721,7 +721,14 @@
       "not_reported": "The device has not reported it"
     },
     "rounds": "Rounds played",
-    "freeTime": "Free time"
+    "freeTime": "Free time",
+    "show": "Show",
+    "showRounds": {
+      "all": "All rounds",
+      "earning": "Earning time",
+      "free": "Free time"
+    },
+    "shares": "Breakdown"
   },
   "loc": {
     "search": "Search for an address",
@@ -961,6 +968,12 @@
       "suspended": "Suspended by you",
       "blocked": "Blocked by the rules now",
       "disabled": "Turned off"
+    },
+    "version": {
+      "old": "Update needed",
+      "oldHint": "Devices of this system should have {{version}}.",
+      "other": "Other version",
+      "otherHint": "This is newer than the default, {{version}}. Devices never go back to an older version."
     }
   },
   "kid": {

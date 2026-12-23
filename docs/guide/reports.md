@@ -26,6 +26,8 @@ Questions by day and type with right, wrong and skipped answers and the time ear
 
 ![Learning](images/report-learning.webp)
 
+Above the tables choose **All rounds**, only those that **earn time**, or only **free time**. The bar beside each question type shows the share of correct (green), wrong (red) and skipped (blue).
+
 Special results: **Revoked** (time taken back after [clicking through](learning.md#children-who-click-through)) and **Game crashed** (skipping was free).
 
 ### Replay

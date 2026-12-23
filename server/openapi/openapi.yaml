@@ -14639,6 +14639,18 @@ paths:
           schema:
             description: "Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's"
             type: string
+        - description: Only rounds that earn time, or only those played as free time
+          explode: false
+          in: query
+          name: rounds
+          schema:
+            default: all
+            description: Only rounds that earn time, or only those played as free time
+            enum:
+              - all
+              - earning
+              - free
+            type: string
       responses:
         "200":
           content:

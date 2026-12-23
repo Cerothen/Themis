@@ -1,4 +1,5 @@
 import { tk } from '../i18n';
+import { KtAgentVersion } from '../kit/KtAgentVersion';
 import { KtColorBadge } from '../kit/KtColorBadge';
 import { useFormat } from '../lib/format';
 import { rules } from '../lib/validate';
@@ -32,7 +33,7 @@ export const child = defineEntity({
 
 export const device = defineEntity({
   kind: 'device', path: '/devices', one: tk('e.device.one'), many: tk('e.device.many'), viewPerm: 'devices.view', editPerm: 'devices.edit', noCreate: true, noDelete: true,
-  columns: (t) => [osCol(t), { key: 'model', title: t('f.model'), card: 'kv', filter: 'text', value: (r) => `${str(r.manufacturer)} ${str(r.model)}`.trim() }, { key: 'lastSeenAt', title: t('f.lastSeen'), card: 'kv', value: (r) => str(r.lastSeenAt), render: (r) => <Ago at={str(r.lastSeenAt)} /> }],
+  columns: (t) => [osCol(t), { key: 'model', title: t('f.model'), card: 'kv', filter: 'text', value: (r) => `${str(r.manufacturer)} ${str(r.model)}`.trim() }, { key: 'agentVersion', title: t('f.agentVersion'), card: 'kv', filter: 'text', value: (r) => str(r.agentVersion), render: (r) => <KtAgentVersion os={str(r.os)} version={str(r.agentVersion)} /> }, { key: 'lastSeenAt', title: t('f.lastSeen'), card: 'kv', value: (r) => str(r.lastSeenAt), render: (r) => <Ago at={str(r.lastSeenAt)} /> }],
   blank: () => ({ name: '' }), useTabs: useDeviceTabs, Footer: DeviceFooter, related: [deviceAssignment, devicePolicyLinks],
   serverKeys: ['os', 'parentId', 'model', 'manufacturer', 'osVersion', 'sdk', 'agentVersion', 'controlTier', 'timezone', 'battery', 'phoneNumber', 'enrolledAt', 'lastSeenAt'],
 });

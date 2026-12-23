@@ -164,7 +164,7 @@ func registerCustomGames(api huma.API, d *Deps) {
 			if err := auth.Require(p, "reports.view"); err != nil {
 				return nil, crud.Err(err)
 			}
-			l, err := d.Games.Sessions(ctx, in.Child, in.Game, "", "", in.Limit)
+			l, err := d.Games.Sessions(ctx, in.Child, in.Game, "", "", "", in.Limit)
 			if err != nil {
 				return nil, err
 			}

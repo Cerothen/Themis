@@ -721,7 +721,14 @@
       "not_reported": "Non comunicato dal dispositivo"
     },
     "rounds": "Partite giocate",
-    "freeTime": "Tempo libero"
+    "freeTime": "Tempo libero",
+    "show": "Mostra",
+    "showRounds": {
+      "all": "Tutte le partite",
+      "earning": "Per guadagnare tempo",
+      "free": "Tempo libero"
+    },
+    "shares": "Ripartizione"
   },
   "loc": {
     "search": "Cerca un indirizzo",
@@ -961,6 +968,12 @@
       "suspended": "Sospesa da te",
       "blocked": "Bloccata ora dalle regole",
       "disabled": "Disattivata"
+    },
+    "version": {
+      "old": "Da aggiornare",
+      "oldHint": "I dispositivi di questo sistema dovrebbero avere {{version}}.",
+      "other": "Altra versione",
+      "otherHint": "È più recente di quella predefinita, {{version}}. I dispositivi non tornano mai a una versione precedente."
     }
   },
   "kid": {

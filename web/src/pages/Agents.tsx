@@ -12,16 +12,15 @@ import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useFormat } from '../lib/format';
+import { compareVersions } from '../lib/versions';
 
 /** These carry their version inside. */
 const VERSIONED = ['android', 'windows'];
 const OSES = ['android', 'windows', 'macos', 'ios'] as const;
 
 type Package = Schemas['AgentsPackage'];
-/** A version without its letter: older Windows apps start with a d, not a w. */
-const bare = (p: Package) => p.version.replace(/^[a-z]/, '');
 /** Which of two packages of a system is newer: by version, and by upload when that is the same. */
-const newer = (a: Package, b: Package) => (bare(a).localeCompare(bare(b), undefined, { numeric: true }) || a.createdAt.localeCompare(b.createdAt)) > 0;
+const newer = (a: Package, b: Package) => (compareVersions(a.version, b.version) || a.createdAt.localeCompare(b.createdAt)) > 0;
 
 /** The key every app is signed with: the server's own, or one a parent provides. */
 function SigningCard() {

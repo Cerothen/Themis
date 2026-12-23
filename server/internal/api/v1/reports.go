@@ -92,7 +92,7 @@ type LearningReport struct {
 	Rounds []games.Session `json:"rounds" doc:"Newest first, at most 500"`
 }
 
-type reportIn struct {
+type ReportIn struct {
 	ChildID string `query:"childId" required:"true"`
 	From    string `query:"from" format:"date" doc:"Default: six days before to"`
 	To      string `query:"to" format:"date" doc:"Default: today"`
@@ -114,7 +114,7 @@ func newSpan(from, end time.Time, loc *time.Location) daySpan {
 	return daySpan{from.Format(time.DateOnly), end.Format(time.DateOnly), at(from), at(end), loc}
 }
 
-func (in *reportIn) span(now time.Time, userTZ string) (daySpan, error) {
+func (in *ReportIn) span(now time.Time, userTZ string) (daySpan, error) {
 	loc := time.Local
 	if in.TZ != "" {
 		l, err := time.LoadLocation(in.TZ)
@@ -163,7 +163,7 @@ func query[T any](ctx context.Context, d *Deps, scan func(*T) []any, q string, a
 
 func registerReports(api huma.API, d *Deps) {
 	tags := []string{"Reports"}
-	check := func(ctx context.Context, in *reportIn) (daySpan, error) {
+	check := func(ctx context.Context, in *ReportIn) (daySpan, error) {
 		p, err := signedIn(ctx)
 		if err != nil {
 			return daySpan{}, err
@@ -182,7 +182,7 @@ func registerReports(api huma.API, d *Deps) {
 	}
 
 	huma.Register(api, huma.Operation{OperationID: "report-usage", Method: http.MethodGet, Path: Prefix + "/reports/usage", Tags: tags, Summary: "A child's screen time by day and app"},
-		func(ctx context.Context, in *reportIn) (*struct{ Body UsageReport }, error) {
+		func(ctx context.Context, in *ReportIn) (*struct{ Body UsageReport }, error) {
 			span, err := check(ctx, in)
 			if err != nil {
 				return nil, err
@@ -219,7 +219,7 @@ func registerReports(api huma.API, d *Deps) {
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "report-activity", Method: http.MethodGet, Path: Prefix + "/reports/activity", Tags: tags, Summary: "A child's domains, web pages and calls"},
-		func(ctx context.Context, in *reportIn) (*struct{ Body ActivityReport }, error) {
+		func(ctx context.Context, in *ReportIn) (*struct{ Body ActivityReport }, error) {
 			span, err := check(ctx, in)
 			if err != nil {
 				return nil, err
@@ -242,11 +242,15 @@ func registerReports(api huma.API, d *Deps) {
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "report-learning", Method: http.MethodGet, Path: Prefix + "/reports/learning", Tags: tags, Summary: "A child's questions by day and type"},
-		func(ctx context.Context, in *reportIn) (*struct{ Body LearningReport }, error) {
-			span, err := check(ctx, in)
+		func(ctx context.Context, in *struct {
+			ReportIn
+			Rounds string `query:"rounds" enum:"all,earning,free" default:"all" doc:"Only rounds that earn time, or only those played as free time"`
+		}) (*struct{ Body LearningReport }, error) {
+			span, err := check(ctx, &in.ReportIn)
 			if err != nil {
 				return nil, err
 			}
+			only := map[string]string{"earning": " AND NOT arcade", "free": " AND arcade"}[in.Rounds]
 			const outcome = `iif(skipped, 'skipped', iif(passed, 'correct', 'wrong'))`
 			var r LearningReport
 			// Grouped here because SQLite does not know time zones.
@@ -255,7 +259,7 @@ func registerReports(api huma.API, d *Deps) {
 				Credited    int64
 			}
 			list, err := query(ctx, d, func(v *attempt) []any { return []any{&v.At, &v.Outcome, &v.Credited} },
-				`SELECT played_at, `+outcome+`, awarded_seconds FROM custom_game_session WHERE child_id = ? AND NOT revoked AND played_at >= ? AND played_at < ? ORDER BY played_at`, in.ChildID, span.Since, span.Before)
+				`SELECT played_at, `+outcome+`, awarded_seconds FROM custom_game_session WHERE child_id = ? AND NOT revoked AND played_at >= ? AND played_at < ?`+only+` ORDER BY played_at`, in.ChildID, span.Since, span.Before)
 			if err != nil {
 				return nil, err
 			}
@@ -282,13 +286,13 @@ func registerReports(api huma.API, d *Deps) {
 			}
 			if r.Types, err = query(ctx, d, func(v *LearningType) []any { return []any{&v.Type, &v.Correct, &v.Wrong, &v.Skipped} },
 				`SELECT game_id, sum(passed), sum(NOT passed AND NOT skipped), sum(skipped) FROM custom_game_session
-				WHERE child_id = ? AND NOT revoked AND played_at >= ? AND played_at < ? GROUP BY game_id ORDER BY game_id`, in.ChildID, span.Since, span.Before); err != nil {
+				WHERE child_id = ? AND NOT revoked AND played_at >= ? AND played_at < ?`+only+` GROUP BY game_id ORDER BY game_id`, in.ChildID, span.Since, span.Before); err != nil {
 				return nil, err
 			}
 			for i := range r.Types {
 				r.Types[i].Type = games.KeyOf(r.Types[i].Type)
 			}
-			if r.Rounds, err = d.Games.Sessions(ctx, in.ChildID, "", span.Since, span.Before, 500); err != nil {
+			if r.Rounds, err = d.Games.Sessions(ctx, in.ChildID, "", in.Rounds, span.Since, span.Before, 500); err != nil {
 				return nil, err
 			}
 			return &struct{ Body LearningReport }{r}, nil

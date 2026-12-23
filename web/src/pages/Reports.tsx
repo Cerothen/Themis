@@ -1,4 +1,5 @@
-import { Button, Card, Group, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Card, Group, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core';
+import { useLocalStorage } from '@mantine/hooks';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +14,7 @@ import { KtTextInput } from '../kit/KtInput';
 import { rules } from '../lib/validate';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
+import { KtShares } from '../kit/KtShares';
 import { useFormat } from '../lib/format';
 import { linkParam } from '../lib/link';
 import { ReplayModal, reported, useGamePackages } from './GamePlay';
@@ -114,7 +116,8 @@ function Learning({ query }: { query: Query }) {
   const name = (key: string) => games.get(key) ?? key;
   const packages = useGamePackages().data;
   const keyOf = (id: string) => packages?.find((g) => g.id === id)?.key ?? id;
-  const q = useQuery({ queryKey: ['report-learning', query], queryFn: () => unwrap(api.GET('/api/v1/reports/learning', { params: { query } })) });
+  const [rounds, setRounds] = useLocalStorage<'all' | 'earning' | 'free'>({ key: 'report-learning-rounds', defaultValue: 'all' });
+  const q = useQuery({ queryKey: ['report-learning', query, rounds], queryFn: () => unwrap(api.GET('/api/v1/reports/learning', { params: { query: { ...query, rounds } } })) });
   const counts = <T extends { correct: number; wrong: number; skipped: number }>() => [
     { key: 'correct', title: t('rep.correct'), card: 'kv' as const, value: (r: T) => r.correct },
     { key: 'wrong', title: t('rep.wrong'), card: 'kv' as const, value: (r: T) => r.wrong },
@@ -122,6 +125,7 @@ function Learning({ query }: { query: Query }) {
   ];
   return (
     <>
+      <SegmentedControl aria-label={t('rep.show')} value={rounds} onChange={(v) => setRounds(v as typeof rounds)} data={(['all', 'earning', 'free'] as const).map((v) => ({ value: v, label: t(`rep.showRounds.${v}`) }))} style={{ alignSelf: 'flex-start' }} />
       <Block title={t('rep.byDay')}>
         <KtDataTable csvName="learning-by-day" loading={q.isLoading} rows={q.data?.days ?? []} id={(r) => r.day} columns={[
           { key: 'day', title: t('rep.day'), card: 'title', value: (r) => r.day },
@@ -133,6 +137,9 @@ function Learning({ query }: { query: Query }) {
         <KtDataTable csvName="learning-by-type" loading={q.isLoading} rows={q.data?.types ?? []} id={(r) => r.type} columns={[
           { key: 'type', title: t('rep.type'), card: 'title', filter: 'text', value: (r) => name(r.type) },
           ...counts(),
+          { key: 'shares', title: t('rep.shares'), card: 'kv', width: 260, value: (r) => Math.round((100 * r.correct) / Math.max(1, r.correct + r.wrong + r.skipped)), render: (r) => (
+            <KtShares parts={[{ label: t('rep.correct'), count: r.correct, color: 'var(--mantine-color-green-8)' }, { label: t('rep.wrong'), count: r.wrong, color: 'var(--mantine-color-red-8)' }, { label: t('rep.skipped'), count: r.skipped, color: 'var(--mantine-color-blue-7)' }]} />
+          ) },
         ]} />
       </Block>
       <Block title={t('rep.rounds')}>

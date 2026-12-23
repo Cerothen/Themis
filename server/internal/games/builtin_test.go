@@ -168,7 +168,7 @@ func TestUpdateBuiltin(t *testing.T) {
 		t.Errorf("activated a deleted version: %v", err)
 	}
 	round("b", one)
-	if l, err := s.Sessions(ctx, "", id, "", "", 10); err != nil || len(l) != 2 || l[0].Version != "1" {
+	if l, err := s.Sessions(ctx, "", id, "", "", "", 10); err != nil || len(l) != 2 || l[0].Version != "1" {
 		t.Errorf("rounds: %+v %v", l, err)
 	}
 	start("1") // back to the older server: its version is there again
