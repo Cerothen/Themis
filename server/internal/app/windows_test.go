@@ -1,6 +1,8 @@
 package app
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/json"
 	"testing"
 
@@ -16,6 +18,14 @@ func TestWindows(t *testing.T) {
 	c.do("POST", "/api/v1/enrollments/app", obj{"os": "windows"}, 404, nil)
 	upload(t, c, "windows", "", []byte("MZ something else"), 422)
 	app := upload(t, c, "windows", "", exetest.Program("w26.12.220900"), 201)
+	var zipped bytes.Buffer
+	z := zip.NewWriter(&zipped)
+	w, _ := z.Create("app-setup.exe")
+	_, _ = w.Write(exetest.Program("x26.12.220900"))
+	_ = z.Close()
+	if a := upload(t, c, "windows", "", zipped.Bytes(), 201); a["version"] != "x26.12.220900" || a["signedBy"] != app["signedBy"] {
+		t.Fatalf("package from a zip with a new letter: %v", a)
+	}
 	var key obj
 	c.do("GET", "/api/v1/signing-key", nil, 200, &key)
 	if app["version"] != "w26.12.220900" || app["signedBy"] != key["fingerprint"] {

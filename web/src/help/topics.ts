@@ -2,6 +2,8 @@
  * Where the help for each page, tab, editor and window is: a document of docs/guide and a heading.
  * A test checks that every page, tab and editor is here and that the documents and headings exist.
  */
+import games from './games.json';
+
 export const PAGE_HELP: Record<string, string> = {
   dashboard: 'dashboard.md',
   'children/children': 'children.md',
@@ -112,5 +114,7 @@ export const WINDOW_HELP = {
   search: 'getting-started.md#finding-your-way',
 } as const;
 
-export const editorHelp = (kind: string, tab?: string) => (tab && EDITOR_HELP[`${kind}/${tab}`]) || EDITOR_HELP[kind] || 'index.md';
+export const editorHelp = (kind: string, tab?: string, own?: string) => (tab && EDITOR_HELP[`${kind}/${tab}`]) || own || EDITOR_HELP[kind] || 'index.md';
+/** A window about one game: a built-in one has a section of its own. */
+export const gameHelp = (key: unknown) => { const at = (games as Record<string, string>)[String(key)]; return at && `built-in-games.md#${at}`; };
 export const pageHelp = (page: string, tab?: string) => PAGE_HELP[tab ? `${page}/${tab}` : page] ?? 'index.md';

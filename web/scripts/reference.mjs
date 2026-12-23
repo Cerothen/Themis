@@ -3,7 +3,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import GithubSlugger from 'github-slugger';
 import { parse } from 'yaml';
+import { GAMES } from './games-help.mjs';
 
 const here = fileURLToPath(import.meta.url);
 const root = join(dirname(here), '../..');
@@ -131,50 +133,47 @@ ${all.map((s) => `## ${s.name}\n\n${SERVICES[s.id]}${s.id === 'browser' ? '' : `
 }
 
 /** What the child does in each game. */
-const GAMES = {
-  arithmetic: 'Work out a sum. From grade 1 there are also number tiles to drag into a sum. It is what every device offers when nothing else can be played.',
-  missing_number: 'Find the number that is missing from a sum, later an unknown in an equation.',
-  patterns: 'See what repeats or how a row grows, and continue it.',
-  fractions: 'Compare, colour and build parts of a whole; first simply more and less.',
-  word_problems: 'Read or hear a short story and work out the answer.',
-  spelling: 'Hear a word and pick or build its right spelling.',
-  measurement: 'Compare lengths, put things in order, change units and set clocks.',
-  shapes: 'Put shapes in their holes, name them, and later find area, perimeter and volume.',
-  matching: 'Join pairs that belong together.',
-  word_search: 'Find words hidden in a square of letters.',
-  balance: 'Put weights on a scale until both sides are level.',
-  coding: 'Lay out steps, turns and repeats that lead a robot to its goal.',
-  money: 'Pay a price with coins and bills, or give the right change (Canadian money).',
-  symmetry: 'Complete a pattern on the other side of a mirror line.',
-  word_forge: 'Hear a word and build it from letter tiles.',
-  rotation: 'Turn and flip a pattern until it fits the lock.',
-  map_grid: 'Find a place on a map by its square or its coordinates.',
-  cannon: 'Choose numbers so that the shot lands in the hoop.',
-  potion: 'Fill a flask with exactly the right amount.',
-  timing: 'Send a car off at the moment that brings it through a green light.',
-  logic: 'Use clues to put the performers on the right podiums.',
-  bolts: 'Put bolts at the points the clues describe.',
-  sentences: 'Choose the words that make a sentence right.',
-  lab: 'Try things out: sink or float, push and grip.',
-  tracing: 'Trace letters and numbers, printed first and cursive later.',
-  data_bars: 'Read a bar chart and move its bars to match what is said.',
-  food_chain: 'Put living things in the order in which one eats the other.',
-  circuit: 'Turn tiles until the current reaches the lamp.',
-  tangram: 'Turn and place pieces until they fill the picture.',
-};
-const SHOTS = ['arithmetic', 'balance', 'coding', 'money', 'word_forge', 'tangram'];
+/** Rounded down, as the number is a lower limit: 740, 6k+, 2M+. */
+export const many = (n) => (n < 1000 ? String(n) : n < 1e6 ? `${Math.floor(n / 1e3)}k+` : n < 1e9 ? `${Math.floor(n / 1e6)}M+` : `${Math.floor(n / 1e9)}B+`);
+const slugs = (names) => { const slug = new GithubSlugger(); return names.map((n) => slug.slug(n)); };
+const builtIn = () => read('shared/games/registry.yaml').games;
+/** The heading of each built-in game in the help, by its key: its window's help opens there. */
+export const gameHeadings = () => { const all = builtIn(), ids = slugs(all.map((g) => g.name)); return Object.fromEntries(all.map((g, i) => [g.key, ids[i]])); };
+
 function games() {
-  const { games: all } = read('shared/games/registry.yaml');
-  const missing = all.filter((g) => !GAMES[g.key]);
-  if (missing.length) throw new Error(`no help for ${missing.map((g) => g.key)}`);
+  const all = builtIn(), variety = read('shared/games/variety.json'), at = gameHeadings();
+  const missing = all.filter((g) => !GAMES[g.key] || !variety[g.key]);
+  if (missing.length) throw new Error(`no help or number of questions for ${missing.map((g) => g.key)}`);
   const grade = (n) => (n === -1 ? 'JK' : n === 0 ? 'SK' : n);
   const kinds = { math: 'Mathematics', language: 'Language', coding: 'Coding', spatial: 'Seeing shapes', science: 'Science' };
-  return `${note('shared/games/registry.yaml')}
+  const of = (k) => all.filter((g) => g.category === k).sort((a, b) => a.name.localeCompare(b.name));
+  const { all: _, ...grades } = variety[all[0].key];
+  const section = (g) => { const h = GAMES[g.key], v = variety[g.key]; return `### ${g.name}
+
+${h.what}${g.freeSkips ? ' Skipping it is free from the start.' : ''}
+
+![${g.name} in grade 3](images/game-${g.key}.webp)
+
+- **By grade:** ${h.grades}
+- **What it draws from:** ${h.data}
+- **Fixed by the seed:** ${h.fixed}.
+- **Different questions:** ${many(v.all)} in all grades together.
+
+${table(Object.keys(grades).map((k) => k.replace('G', 'Grade ')), [Object.keys(grades).map((k) => many(v[k]))])}`; };
+  return `${note('web/scripts/games-help.mjs, shared/games/registry.yaml and variety.json')}
 # Built-in games
 
-${all.length} games come with the server. All of them can earn time and can be put on a child's free-time list, work without internet, and follow the child's grade from JK (about 4 years) to grade 8, along the Ontario curriculum. Press **Try** under **Learning › Games** to play any of them in the browser. Words, sentences and questions are dealt like cards from a shuffled deck: a child sees everything in a list once before any of it comes back.
+${all.length} games come with the server. All of them can earn time and can be put on a child's free-time list, work without internet, and follow the child's grade from JK (about 4 years) to grade 8, along the Ontario curriculum. Press **Try** under **Learning › Games** to play any of them in the browser.
 
-${Object.entries(kinds).map(([k, name]) => `## ${name}\n\n${table(['Game', 'Grades', 'What the child does'], all.filter((g) => g.category === k).sort((a, b) => a.name.localeCompare(b.name)).map((g) => [`**${g.name}**${g.freeSkips ? ' (free skips)' : ''}`, `${grade(g.gradeMin)} to ${grade(g.gradeMax)}`, GAMES[g.key]]))}${all.filter((g) => g.category === k && SHOTS.includes(g.key)).map((g) => `\n\n![${g.name}](images/game-${g.key}.webp)`).join('')}`).join('\n\n')}
+${table(['Game', 'Subject', 'Grades', 'Different questions'], Object.entries(kinds).flatMap(([k, name]) => of(k).map((g) => [`[${g.name}](#${at[g.key]})`, name, `${grade(g.gradeMin)} to ${grade(g.gradeMax)}`, many(variety[g.key].all)])))}
+
+## How rounds are made
+
+Every round comes from a **seed**, a number that decides everything the child has to solve. The same game version, seed, grade and settings always give the same question, the same answer and the same layout. That is how a [replay](reports.md#replay) shows exactly what the child saw, and why **Try** can show it again. The child's own moves are not decided by the seed; they are saved with the round. Only decoration, such as confetti, is left to chance.
+
+The seeds of a child count up for each game, and lists such as words, sentences and stories are dealt like cards from a shuffled deck: a child sees everything in a list once before any of it comes back.
+
+**Different questions** is an estimate. Many rounds of each grade are played by a program that sees how often the same question comes back. It is a lower limit, rounded down: 6k+ means at least 6,000 and 2M+ at least two million. Another order of the answers, other wrong answers, or another name in a story do not count as a different question. A low number for the youngest is on purpose: they learn by meeting the same few things again.
 
 ## How they behave
 
@@ -184,6 +183,8 @@ ${Object.entries(kinds).map(([k, name]) => `## ${name}\n\n${table(['Game', 'Grad
 - A calculator is offered where working something out is only a step on the way, never in drill games and not in JK and SK.
 - **Free skips** means that skipping costs nothing. It is on from the start for games that depend on hearing a word well. Change it in the game's settings ([Games](learning.md#games)).
 - Every built-in game can be downloaded, changed and uploaded again to replace the original ([Custom games](custom-games.md#change-a-built-in-game)).
+
+${Object.entries(kinds).map(([k, name]) => `## ${name}\n\n${of(k).map(section).join('\n\n')}`).join('\n\n')}
 `;
 }
 
@@ -195,4 +196,7 @@ export const documents = () => ({
   'docs/guide/built-in-games.md': games(),
 });
 
-if (process.argv[1] === here) for (const [p, text] of Object.entries(documents())) writeFileSync(join(root, p), text);
+if (process.argv[1] === here) {
+  for (const [p, text] of Object.entries(documents())) writeFileSync(join(root, p), text);
+  writeFileSync(join(root, 'web/src/help/games.json'), `${JSON.stringify(gameHeadings(), null, 2)}\n`);
+}

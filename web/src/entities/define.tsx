@@ -44,6 +44,8 @@ export interface Related {
 export interface EntityDef {
   /** Entity kind for locks and the editor registry, e.g. child. */
   kind: string;
+  /** The part of the help about one item, if there is one: file.md#heading. */
+  help?: (d: Record<string, unknown>) => string | undefined;
   /** API path under /api/v1, e.g. /children. */
   path: string;
   /** Translation keys (use tk). */
@@ -244,7 +246,7 @@ export function defineEntity(def: EntityDef) {
     const title = d?.name ? String(d.name) : id ? '…' : t('f.newItem', { what: t(def.one) });
     const problems = useMemo(() => (d ? stillWrong(d, marked.list) : []), [d, marked]);
     return (
-      <KtEditorShell kind={def.kind} id={id} title={title} dirty={dirty} saving={save.isPending} onSave={trySave} onClose={onClose} canSave={!!d && can(def.editPerm)}
+      <KtEditorShell kind={def.kind} id={id} help={d ? def.help?.(d) : undefined} title={title} dirty={dirty} saving={save.isPending} onSave={trySave} onClose={onClose} canSave={!!d && can(def.editPerm)}
         extraFooter={id && d && def.Footer && <def.Footer id={id} d={d} />}>
         {(lockRO) => {
           const ro = lockRO || !can(def.editPerm);

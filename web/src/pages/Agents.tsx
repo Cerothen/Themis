@@ -86,6 +86,12 @@ export function Agents() {
   const [os, setOs] = useState<string>('android');
   const [version, setVersion] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  /** Most file names say which system they are for. */
+  const choose = (f: File | null) => {
+    setFile(f);
+    const of = f && (/\.apk$/i.test(f.name) ? 'android' : /\.exe$|windows.*\.zip$/i.test(f.name) ? 'windows' : undefined);
+    if (of) setOs(of);
+  };
   const upload = useMutation({
     mutationFn: () => {
       const form = new FormData();
@@ -117,7 +123,7 @@ export function Agents() {
         <Group align="flex-start" className="kt-row">
           <Select label={t('ops.system')} allowDeselect={false} data={OSES.map((o) => ({ value: o, label: t(`os.${o}`) }))} value={os} onChange={(v) => v && setOs(v)} />
           {!VERSIONED.includes(os) && <KtTextInput rule={rules.version} {...info('agentVersion', t('ops.version'))} value={version} onChange={(e) => setVersion(e.currentTarget.value)} />}
-          <FileInput {...info('agentFile', t('ops.file'))} value={file} onChange={setFile} style={{ flex: 1, minWidth: 200 }} />
+          <FileInput {...info('agentFile', t('ops.file'))} value={file} onChange={choose} style={{ flex: 1, minWidth: 200 }} />
           <Button disabled={!file || (!VERSIONED.includes(os) && !!needed(rules.version)(version))} loading={upload.isPending} onClick={() => upload.mutate()}>{t('ops.upload')}</Button>
         </Group>
         <Text size="xs" c="dimmed">{t('ops.downloadAt')} <Anchor href="/app" size="xs">{`${location.origin}/app`}</Anchor></Text>

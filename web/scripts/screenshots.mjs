@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const only = process.argv.slice(2);
@@ -168,14 +169,16 @@ try {
   await shot('tokens', then(personal, () => tab('Access tokens')));
 
   // Games at the size of a small tablet, without the web app around them.
-  for (const key of ['arithmetic', 'balance', 'coding', 'money', 'word_forge', 'tangram']) {
+  for (const { key, name } of parse(readFileSync(join(root, 'shared/games/registry.yaml'), 'utf8')).games) {
     await shot(`game-${key}`, async () => {
       await page.goto('/learning');
-      const name = { arithmetic: 'Arithmetic', balance: 'Scale Balancer', coding: 'Bot Router', money: 'Market & Vault', word_forge: 'Word Forge', tangram: 'Tangram' }[key];
-      await page.locator('tr', { hasText: name }).first().getByRole('button', { name: 'Try' }).click();
+      await page.locator('tr', { has: page.getByText(name, { exact: true }) }).first().getByRole('button', { name: 'Try' }).click();
+      await dialog().getByRole('combobox', { name: 'Grade' }).click();
+      await page.getByRole('option', { name: 'G3', exact: true }).click();
+      await dialog().getByRole('textbox', { name: 'Seed' }).fill('7');
       const frame = dialog().locator('iframe');
       await frame.waitFor();
-      await page.waitForTimeout(2000);
+      await page.waitForTimeout(1500);
       return frame;
     });
   }

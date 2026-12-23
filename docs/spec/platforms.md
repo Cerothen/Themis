@@ -65,7 +65,7 @@ One service serves every account of the computer, unlike Android. It reports the
 
 ### Building and trying it
 
-- `agents/windows/build.sh <version> <file.exe> [debug]` builds it on any system. The version goes into the program as `themis-agent-version:<version>;`, where the server finds it.
+- `agents/windows/build.sh <version> <file.exe> [debug]` builds it on any system. The version goes into the program as `themis-agent-version:<version>;`, where the server finds it. An upload may be the program or a `.zip` with it; the server doesn't check the version's letter, so that a new one needs no new server.
 - `make test-windows` runs the engine, the agent against a real server on a computer that is only pretended, and the pages in a browser.
 - A build with the tag `wine` replaces the named pipes, which Wine can't do, by local connections. With it the service, the full-screen page (as text), closing programs, policies, screenshots, updates and removal run in Wine. DNS, the firewall, WebView2, Store apps and accounts need a real Windows.
 

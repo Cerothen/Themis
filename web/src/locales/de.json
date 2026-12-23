@@ -1402,7 +1402,7 @@
     "pauseFor": "So lange gelten keine Regeln, auch gesperrte Apps öffnen sich. Danach kommen sie von selbst zurück.",
     "fullScreen": "Bedeckt den Bildschirm, bis das Kind die Nachricht schließt. Sonst kommt sie als Benachrichtigung.",
     "wireguardConfig": "Die ganze .conf-Datei Ihres WireGuard-Servers für dieses Gerät, mit [Interface] und [Peer]. Jedes Gerät braucht eine eigene. Sie wird verschlüsselt gespeichert.",
-    "agentFile": "Die App-Datei der Veröffentlichung: .apk für Android, .exe für Windows. Der Server signiert sie mit seinem Schlüssel. Nehmen Sie die Release-Version; Debug-Versionen nehmen auch eine Test-PIN an.",
+    "agentFile": "Die App-Datei der Veröffentlichung: .apk für Android, .exe für Windows (oder deren .zip). Der Server signiert sie mit seinem Schlüssel. Nehmen Sie die Release-Version; Debug-Versionen nehmen auch eine Test-PIN an.",
     "agentVersion": "Dateien für dieses System nennen ihre Version nicht. Geben Sie sie hier ein; daran wird die neueste erkannt.",
     "keyPassword": "Das Passwort der Keystore-Datei. Bei einer PEM-Datei ohne Passwort leer lassen.",
     "editLockMinutes": "Während jemand etwas bearbeitet, können andere es nur lesen. Die Sperre endet nach dieser Zeit ohne Aktivität.",

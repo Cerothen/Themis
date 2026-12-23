@@ -1402,7 +1402,7 @@
     "pauseFor": "Nessuna regola per questo periodo, nemmeno per le app bloccate. Tornano da sole.",
     "fullScreen": "Copre lo schermo finché il bambino non lo chiude. Altrimenti è una notifica.",
     "wireguardConfig": "L’intero file .conf del tuo server WireGuard per questo dispositivo, con [Interface] e [Peer]. Uno per dispositivo. È salvato cifrato.",
-    "agentFile": "Il file dell’app: .apk per Android, .exe per Windows. Il server lo firma con la propria chiave. Usa la versione release; quelle di debug accettano anche un PIN di prova.",
+    "agentFile": "Il file dell’app: .apk per Android, .exe per Windows (o il suo .zip). Il server lo firma con la propria chiave. Usa la versione release; quelle di debug accettano anche un PIN di prova.",
     "agentVersion": "I file per questo sistema non indicano la versione: scrivila qui. Serve a capire quale è più recente.",
     "keyPassword": "La password del file keystore. Lascia vuoto per un file PEM senza password.",
     "editLockMinutes": "Mentre qualcuno modifica un elemento, gli altri possono solo leggerlo. Il blocco termina dopo questo tempo senza attività.",

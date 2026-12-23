@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { documents } from '../../scripts/reference.mjs';
+import { documents, gameHeadings } from '../../scripts/reference.mjs';
 import en from '../locales/en.json';
 import { appTree } from '../tree/appTree';
 import { docExists, loadDoc, resolve, sections, target } from './docs';
-import { EDITOR_HELP, PAGE_HELP, WINDOW_HELP } from './topics';
+import games from './games.json';
+import { EDITOR_HELP, gameHelp, PAGE_HELP, WINDOW_HELP } from './topics';
 
 const files = Object.keys(import.meta.glob('../../../docs/guide/*.md', { query: '?raw' })).map((f) => f.replace('../../../docs/', ''));
 const sources = import.meta.glob('../**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -19,6 +20,13 @@ describe('help', () => {
       if (!docExists(path) || (hash && !(await headings(path)).has(hash))) missing.push(to);
     }
     expect(missing).toEqual([]);
+  });
+
+  it('opens the section of a built-in game from its window (npm run docs)', async () => {
+    expect(games).toEqual(gameHeadings());
+    const at = await headings('guide/built-in-games.md');
+    expect(Object.keys(games).filter((key) => !at.has(target(gameHelp(key)!).hash))).toEqual([]);
+    expect(gameHelp('an-uploaded-one')).toBeUndefined();
   });
 
   it('has no dead link or picture in the guide', async () => {

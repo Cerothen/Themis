@@ -17,6 +17,8 @@ export interface EditorShellProps {
   /** null: new item, no lock needed. */
   id: string | null;
   title: string;
+  /** Help about this very item, where a tab has none of its own. */
+  help?: string;
   dirty: boolean;
   saving?: boolean;
   onSave: () => void;
@@ -37,7 +39,7 @@ export function KtEditorShell(p: EditorShellProps) {
   const lvl = useEditorLevel();
   const lock = useEditLock(p.kind, p.id, p.dirty);
   const [tab, setTab] = useState<string>();
-  const help = editorHelp(p.kind, tab);
+  const help = editorHelp(p.kind, tab, p.help);
   useEffect(() => lvl?.setTitle(p.title), [lvl, p.title]);
 
   const close = () => (lvl ? lvl.close() : p.onClose());

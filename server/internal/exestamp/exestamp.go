@@ -28,10 +28,13 @@ const (
 )
 
 // ErrNotAgent means that a file isn't the Windows agent.
-var ErrNotAgent = errors.New("this isn't the Windows app")
+var ErrNotAgent = errors.New("this isn't the Windows app: choose its .exe, or the .zip it came in")
 
-// Programs from before December 2026 have the letter d.
-var versionRe = regexp.MustCompile(`themis-agent-version:([dw]\d\d\.\d\d\.\d{4,6})[;\x00]`)
+// ErrNoVersion means that a Windows program names no version this server can read.
+var ErrNoVersion = errors.New("this Windows program has no agent version that this server can read; it is another program, or made for a newer server: update the server first")
+
+// The letter names the component. It isn't checked, because it changed before (d until December 2026).
+var versionRe = regexp.MustCompile(`themis-agent-version:([a-z]\d\d\.\d\d\.\d{4,6})[;\x00]`)
 
 // Version reads the version of an agent program.
 func Version(exe []byte) (string, error) {
@@ -42,7 +45,7 @@ func Version(exe []byte) (string, error) {
 	_ = f.Close()
 	m := versionRe.FindSubmatch(exe)
 	if m == nil {
-		return "", ErrNotAgent
+		return "", ErrNoVersion
 	}
 	return string(m[1]), nil
 }

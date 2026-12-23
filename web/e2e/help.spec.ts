@@ -12,6 +12,13 @@ test('every page has a help link that opens its document', async ({ app: { page 
   }
 });
 
+test('a built-in game has its own section behind the help of its window', async ({ app: { page } }) => {
+  await page.goto('/learning');
+  await page.locator('tr', { has: page.getByText('Tangram', { exact: true }) }).getByRole('button', { name: 'Try' }).click();
+  await page.getByRole('dialog', { name: 'Tangram' }).getByRole('link', { name: 'Help' }).click();
+  await expect(page.locator('#help-tangram')).toBeInViewport();
+});
+
 test('the help page: contents, links, pictures, search', async ({ app: { page } }) => {
   await page.goto('/dashboard');
   await page.getByRole('navigation').getByText('Help', { exact: true }).click();

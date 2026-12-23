@@ -3,6 +3,7 @@
 package agents
 
 import (
+	"archive/zip"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -13,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/Cerothen/themis/server/internal/apkstamp"
@@ -64,6 +66,48 @@ func (s *Store) File(id string) string { return filepath.Join(s.DataDir, "agents
 // Signed reports whether the server signs the packages of an OS, and reads their version itself.
 func Signed(osName string) bool { return osName == "android" || osName == "windows" }
 
+// unzip replaces a .zip around the Android or Windows app with the app in it. An .apk is a zip as
+// well, but has no other .apk beside its manifest.
+func unzip(path, osName string) error {
+	ext := map[string]string{"android": ".apk", "windows": ".exe"}[osName]
+	z, err := zip.OpenReader(path)
+	if ext == "" || err != nil {
+		if err == nil {
+			_ = z.Close()
+		}
+		return nil // not a zip: what it is gets checked later
+	}
+	defer z.Close()
+	var app *zip.File
+	for _, f := range z.File {
+		if f.Name == "AndroidManifest.xml" {
+			return nil
+		}
+		if strings.EqualFold(filepath.Ext(f.Name), ext) {
+			if app != nil {
+				return errors.Join(ErrInvalid, errors.New("the .zip holds more than one "+ext+" file"))
+			}
+			app = f
+		}
+	}
+	if app == nil {
+		return errors.Join(ErrInvalid, errors.New("there is no "+ext+" file in the .zip"))
+	}
+	r, err := app.Open()
+	if err != nil {
+		return errors.Join(ErrInvalid, err)
+	}
+	defer r.Close()
+	b, err := io.ReadAll(io.LimitReader(r, MaxSize+1))
+	if err != nil {
+		return errors.Join(ErrInvalid, err)
+	}
+	if len(b) > MaxSize {
+		return errors.Join(ErrInvalid, errors.New("the file is too large"))
+	}
+	return os.WriteFile(path, b, 0o600)
+}
+
 // Add stores an upload. The Android and Windows apps are inspected for their version; other
 // platforms need one typed in. The first package of an OS becomes its default.
 func (s *Store) Add(ctx context.Context, osName, name, version, user string, r io.Reader) (*Package, error) {
@@ -87,6 +131,9 @@ func (s *Store) Add(ctx context.Context, osName, name, version, user string, r i
 	}
 	if size == 0 || size > MaxSize {
 		return nil, errors.Join(ErrInvalid, errors.New("the file is empty or too large"))
+	}
+	if err := unzip(tmp, osName); err != nil {
+		return nil, err
 	}
 	p := Package{ID: id, OS: osName, Name: name, Version: version, SHA256: hex.EncodeToString(h.Sum(nil)), Size: size}
 	s.resign.Lock()

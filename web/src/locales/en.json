@@ -1402,7 +1402,7 @@
     "pauseFor": "No rules apply for this long, not even blocked apps. They come back by themselves.",
     "fullScreen": "Covers the screen until the child taps it away. Otherwise it is a notification.",
     "wireguardConfig": "The whole .conf file for this device from your WireGuard server, with [Interface] and [Peer]. Give each device its own. It is stored encrypted.",
-    "agentFile": "The app file from the release: the .apk for Android, the .exe for Windows. The server signs it with its own key. Use the release build; debug builds also accept a test PIN.",
+    "agentFile": "The app file from the release: the .apk for Android, the .exe for Windows (or its .zip). The server signs it with its own key. Use the release build; debug builds also accept a test PIN.",
     "agentVersion": "Files for this system don’t say their version, so type it here. It is used to tell which one is newer.",
     "keyPassword": "The password that protects the keystore file. Leave it empty for a PEM file without one.",
     "editLockMinutes": "While someone edits an item, others can only read it. The lock ends after this long without activity.",
