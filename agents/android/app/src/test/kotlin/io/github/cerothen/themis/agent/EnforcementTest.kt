@@ -84,6 +84,24 @@ class EnforcementTest {
     }
 
     @Test
+    fun `the list of apps says which ones can't be used, and why`() {
+        fun state(pkg: String) = app.enforcer.installedApps().first { it.`package` == pkg }.state
+        app.store.rules = rules()
+        assertEquals(null, state(GAME))
+        app.store.rules = rules(mode = Mode.NO_ACCESS)
+        assertEquals("blocked", state(GAME))
+        assertEquals(null, state("com.android.phone"))
+        app.store.manualSuspended = setOf(GAME)
+        assertEquals("suspended", state(GAME))
+        apply()
+        app.enforcer.appsChanged = false
+        app.store.manualSuspended = emptySet()
+        app.store.rules = rules()
+        apply()
+        assertTrue("the server hears about it soon", app.enforcer.appsChanged)
+    }
+
+    @Test
     fun `an app blocked by a parent stays blocked, and lifting frees everything`() {
         app.store.rules = rules()
         app.store.manualSuspended = setOf(GAME, "com.android.phone")

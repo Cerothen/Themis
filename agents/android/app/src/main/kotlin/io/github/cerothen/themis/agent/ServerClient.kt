@@ -413,7 +413,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     // --- Apps and what is on screen ---------------------------------------------------------------
 
     @Serializable
-    data class InstalledApp(val `package`: String, val label: String, val version: String? = null, val system: Boolean = false, val launchable: Boolean)
+    data class InstalledApp(val `package`: String, val label: String, val version: String? = null, val system: Boolean = false, val launchable: Boolean, val state: String? = null)
 
     @Serializable
     private data class Apps(val apps: List<InstalledApp>)
@@ -472,6 +472,24 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     suspend fun sendLogs(restart: Boolean, lines: List<String>): Boolean = json.decodeFromString<LogsAnswer>(send("POST", "/logs", LogLines(restart, lines))).keepSending
     suspend fun stopLive() { call("DELETE", "/live/frame") }
 
+    // --- Terminal ------------------------------------------------------------------------------------
+
+    @Serializable
+    data class TerminalInput(val data: String = "", val next: Long = 0, val cols: Int = 80, val rows: Int = 24, val ended: Boolean = false)
+
+    @Serializable
+    private data class TerminalOutput(val data: String, val line: Boolean, val ended: Boolean, val why: String? = null)
+
+    @Serializable
+    private data class TerminalAnswer(val keepOpen: Boolean)
+
+    /** What a parent typed after a position; the server waits up to 20 s for something new. */
+    suspend fun terminalInput(id: String, after: Long, cols: Int, rows: Int): TerminalInput = get("/terminals/${enc(id)}/input?after=$after&cols=$cols&rows=$rows")
+
+    /** Sends what the shell shows. False when the parent has left. */
+    suspend fun terminalOutput(id: String, data: ByteArray, line: Boolean, ended: Boolean = false, why: String? = null): Boolean =
+        json.decodeFromString<TerminalAnswer>(send("POST", "/terminals/${enc(id)}/output", TerminalOutput(Base64.encodeToString(data, Base64.NO_WRAP), line, ended, why?.take(500)))).keepOpen
+
     // --- App updates and games ----------------------------------------------------------------------
 
     @Serializable
@@ -481,6 +499,8 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     suspend fun latestApp(): LatestApp? = orNull { get("/app/latest") }
     suspend fun downloadApp(dest: File) { call("GET", "/app/package", sink = dest) }
 
+    /** An installer that an install_app command names. */
+    suspend fun downloadAppFile(id: String, dest: File) { call("GET", "/app-files/${enc(id)}", sink = dest) }
     suspend fun downloadCustomGame(id: String, version: String, dest: File) { call("GET", "/custom-games/${enc(id)}/versions/${enc(version)}/package", sink = dest) }
 
     @Serializable

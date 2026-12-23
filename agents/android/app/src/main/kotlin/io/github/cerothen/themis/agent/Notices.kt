@@ -77,10 +77,14 @@ class Notices(private val ctx: Context) {
     /** A parent looks through files; that ends by itself two minutes after the last request. */
     fun files() { filesUntil = SystemClock.elapsedRealtime() + FILES_MS; AgentService.poke(ctx) }
 
+    /** How many terminals parents have open. */
+    fun terminal(open: Int) { terminals = open; AgentService.poke(ctx) }
+
     /** What a parent is doing on this device right now. */
     private fun watched(): String? = listOfNotNull(
         liveNow?.let { ctx.getString(if (it) R.string.live_control_text else R.string.live_view_text) },
         ctx.getString(R.string.files_text).takeIf { SystemClock.elapsedRealtime() < filesUntil },
+        ctx.getString(R.string.terminal_text).takeIf { terminals > 0 },
     ).joinToString(" ").ifEmpty { null }
 
     companion object {
@@ -88,6 +92,7 @@ class Notices(private val ctx: Context) {
         const val STATUS_ID = 1
         private const val FILES_MS = 120_000L
         @Volatile private var liveNow: Boolean? = null
+        @Volatile private var terminals = 0
         @Volatile private var filesUntil = 0L
         private const val WARN_ID = 2
         const val TELL_ID = 3

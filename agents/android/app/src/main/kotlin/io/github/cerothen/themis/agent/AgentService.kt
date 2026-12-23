@@ -73,6 +73,7 @@ class AgentService : Service(), Commands.Host {
     private val rulesFetch = Mutex()
 
     override val logs by lazy { LogStream(this, app.client, scope) }
+    override val terminal by lazy { Terminal(this, scope, notices) }
     override val notices by lazy { Notices(this) }
     override val live by lazy { LiveShare(this, scope, notices) }
     override val location by lazy { LocationReporter(this, app) { uploadDue = true; wake.trySend(Unit) } }
@@ -277,6 +278,7 @@ class AgentService : Service(), Commands.Host {
                 else -> {
                     if (sharedDue) { sharedDue = false; runCatching { syncShared() }.onFailure { DebugLog.w(TAG, "shared time", it) } }
                     quickUpload()
+                    if (app.enforcer.appsChanged && (screenOn || socket != null)) runCatching { reportApps() }.onFailure { DebugLog.w(TAG, "list of apps", it) }
                 }
             }
             // Battery: a lingering socket closes once it is no longer wanted.
@@ -667,6 +669,7 @@ class AgentService : Service(), Commands.Host {
 
     /** Sends the installed-app list when it has changed since the last report. */
     private suspend fun reportApps() {
+        app.enforcer.appsChanged = false
         val apps = app.enforcer.installedApps()
         val hash = apps.hashCode()
         if (hash == app.store.appsHash) return

@@ -31,7 +31,7 @@ data class LastWindow(val childId: String, val ref: String, val segment: Segment
 
 /** The store page is open for one app until [until] (epoch ms) after a parent approved it. */
 @Serializable
-data class InstallWindow(val childId: String, val packageName: String, val until: Long)
+data class InstallWindow(val childId: String?, val packageName: String, val until: Long)
 
 /** Everything the agent keeps between runs: small values in preferences, the rest in files. */
 class Store(private val context: Context) {

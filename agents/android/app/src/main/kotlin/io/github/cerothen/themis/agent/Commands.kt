@@ -25,6 +25,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
     interface Host {
         val live: LiveShare
         val logs: LogStream
+        val terminal: Terminal
         val notices: Notices
         val location: LocationReporter
         /** Check in again now. */
@@ -100,6 +101,18 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
             "adjust_time" -> timeChanged(text("childId"), value("seconds")?.longOrNull ?: 0)
             "allow_install" -> allowInstall(need("childId"), need("package"), value("minutes")?.intOrNull ?: 30)
             "uninstall_app" -> return message(AppRemover.uninstall(ctx, need("package")))
+            "install_app" -> return message(
+                when (val source = need("source")) {
+                    "file" -> {
+                        val f = p["file"] as? JsonObject ?: throw IllegalArgumentException("file is missing")
+                        fun of(k: String) = (f[k] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                        AppInstaller.file(ctx, need("id"), of("name").ifEmpty { of("fileName") }, of("sha256"))
+                    }
+                    "play" -> AppInstaller.fromStore(ctx, need("id"), text("name").ifEmpty { text("id") })
+                    else -> throw IllegalArgumentException("Android can't install from $source")
+                },
+            )
+            "start_terminal" -> host.terminal.start(need("terminalId"))
             "set_lock_password" -> {
                 LockPassword.set(ctx, text("password"))?.let { throw IllegalStateException(it) }
                 return message(if (text("password").isEmpty()) "Screen lock removed" else "Screen lock set")

@@ -174,6 +174,8 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     @Suppress("DEPRECATION")
     fun installedApps(): List<ServerClient.InstalledApp> {
         val launchable = launchablePackages()
+        val manual = store.manualSuspended
+        val held = held(launchable)
         return pm.getInstalledPackages(0).mapNotNull { p ->
             val ai = p.applicationInfo ?: return@mapNotNull null
             ServerClient.InstalledApp(
@@ -182,6 +184,12 @@ class Enforcer(private val ctx: Context, private val store: Store) {
                 version = p.versionName?.take(100),
                 system = ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0,
                 launchable = p.packageName in launchable,
+                state = when {
+                    p.packageName in held -> if (p.packageName in manual) "suspended" else "blocked"
+                    ai.flags and android.content.pm.ApplicationInfo.FLAG_SUSPENDED != 0 -> "suspended"
+                    !ai.enabled -> "disabled"
+                    else -> null
+                },
             )
         }.sortedBy { it.`package` }
     }
@@ -223,6 +231,16 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     private fun callActive() = inCall ||
         ctx.getSystemService(android.media.AudioManager::class.java).mode.let { it == android.media.AudioManager.MODE_IN_CALL || it == android.media.AudioManager.MODE_IN_COMMUNICATION }
 
+    /** The apps among [launchable] that nobody can use right now, by the rules, the lockout or a parent's command. */
+    private fun held(launchable: Set<String>, policy: Policy? = policy()): Set<String> = when {
+        Lockout.state(store) == Lockout.State.RELEASED || !canBlock -> emptySet()
+        Lockout.state(store) == Lockout.State.LOCKED -> launchable - essentialPackages()
+        else -> policy?.suspendSet(launchable).orEmpty() + (store.manualSuspended - essentialPackages())
+    } - setOfNotNull(if (ownsUser) WakePush.keep(ctx) else null)
+
+    /** Apps were blocked or opened since the list of apps was last reported. */
+    @Volatile var appsChanged = false
+
     /** Applies [policy]; returns whether [foreground] was blocked. */
     fun apply(policy: Policy?, foreground: String?, screenOn: Boolean): Boolean {
         val lockout = Lockout.state(store)
@@ -236,7 +254,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         val wakeApp = WakePush.keep(ctx)
         if (ownsUser) {
             val launchable = launchablePackages()
-            val want = (if (locked) launchable - essentialPackages() else (policy?.suspendSet(launchable) ?: emptySet()) + manual) - setOfNotNull(wakeApp)
+            val want = held(launchable, policy)
             val now = SystemClock.elapsedRealtime()
             val prev = lastSuspended
             // After a restart, and every 10 minutes, set every app's state outright instead of
@@ -250,6 +268,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             if (plan.suspend.isNotEmpty()) dpm.setPackagesSuspended(admin, plan.suspend.toTypedArray(), true)
                 .takeIf { it.isNotEmpty() }?.let { DebugLog.w(TAG, "could not suspend: ${it.joinToString()}") }
             if (plan.unsuspend.isNotEmpty()) dpm.setPackagesSuspended(admin, plan.unsuspend.toTypedArray(), false)
+            if (prev != null && prev != want) appsChanged = true
             lastSuspended = want
             val lockBar = !locked && (policy?.lockStatusBar == true || SignInHold.wanted(AgentApp.from(ctx)))
             if (lockBar != lastStatusBarLocked) {
