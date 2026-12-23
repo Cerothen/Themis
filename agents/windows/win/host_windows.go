@@ -32,9 +32,13 @@ type host struct {
 	filterErr func() error
 	exit      func(code int) // ends the service
 
-	mu       sync.Mutex
-	plan     *core.Plan
-	helpers  map[uint32]*attached // by session
+	mu      sync.Mutex
+	plan    *core.Plan
+	helpers map[uint32]*attached // by session
+
+	secureMu sync.Mutex
+	secured  map[uint32]*secured // by session
+
 	users    map[uint32]account
 	covering time.Time // since when the cover is wanted but not seen
 }
@@ -514,10 +518,19 @@ func (h *host) Screenshot(s core.Seat) (b []byte, err error) {
 	if s.Locked {
 		return nil, errors.New("the screen is locked")
 	}
-	return b, h.ask(s, "shot", nil, &b)
+	return b, h.see(s, "shot", nil, &b)
 }
 
-func (h *host) Input(s core.Seat, event json.RawMessage) error { return h.ask(s, "input", event, nil) }
+func (h *host) Input(s core.Seat, event json.RawMessage) error {
+	var i input
+	if err := json.Unmarshal(event, &i); err != nil {
+		return err
+	}
+	if i.Kind == "key" && attention(i.Key, i.Mods) {
+		return sendAttention()
+	}
+	return h.see(s, "input", event, nil)
+}
 
 // Ring plays in every signed-in account, because it isn't known who hears it.
 func (h *host) Ring(on bool) {

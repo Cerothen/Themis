@@ -852,7 +852,7 @@
     "control": "Guarda e controlla",
     "disconnect": "Disconnetti",
     "liveQuiet": "Il dispositivo non invia più. Potrebbe essere in standby o offline.",
-    "controlHint": "Clicca per toccare, tieni premuto per una pressione lunga, trascina per scorrere. Il bambino vede che hai il controllo.",
+    "controlHint": "Clic per toccare, tieni premuto per una pressione lunga, trascina per scorrere. Dopo un clic sull’immagine la tua tastiera scrive sul dispositivo. Il bambino vede che hai il controllo.",
     "key": {
       "back": "Indietro",
       "home": "Home",
@@ -921,6 +921,40 @@
       "sent": "Segnale inviato. Il dispositivo dovrebbe connettersi tra poco.",
       "no_target": "Questo dispositivo non ha un servizio push e non può essere riattivato. Risponderà al prossimo controllo.",
       "failed": "Il segnale non è stato inviato."
+    },
+    "controlArea": "Schermo del dispositivo, riceve mouse e tastiera",
+    "specialKeys": "Tasti speciali",
+    "combinations": "Combinazioni",
+    "keys": "Tasti singoli",
+    "typeText": "Testo da scrivere",
+    "typeSend": "Invia",
+    "combo": {
+      "security": "Schermata di sicurezza",
+      "taskManager": "Gestione attività",
+      "switch": "Cambia programma",
+      "closeProgram": "Chiudi programma",
+      "run": "Esegui",
+      "copy": "Copia",
+      "paste": "Incolla"
+    },
+    "pressKey": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Maiusc",
+      "win": "Win",
+      "enter": "Invio",
+      "tab": "Tab",
+      "escape": "Esc",
+      "backspace": "Backspace",
+      "delete": "Canc",
+      "up": "↑",
+      "down": "↓",
+      "left": "←",
+      "right": "→",
+      "home": "Inizio",
+      "end": "Fine",
+      "page_up": "Pag su",
+      "page_down": "Pag giù"
     }
   },
   "kid": {
@@ -1375,7 +1409,8 @@
     "brandName": "Compare nella pagina di accesso, nel menu, nel titolo del browser e nell'app sui dispositivi.",
     "brandShort": "Sotto l'icona quando qualcuno installa l'app web su un telefono o un computer. Se vuoto vale il nome.",
     "brandLogin": "Può leggerlo chiunque apra l'indirizzo, anche senza accesso. Utile per dire a chi chiedere un account.",
-    "brandColor": "Vale per pulsanti e link in ogni tema, qualunque sia quello scelto. Se vuoto ogni tema mantiene il suo colore."
+    "brandColor": "Vale per pulsanti e link in ogni tema, qualunque sia quello scelto. Se vuoto ogni tema mantiene il suo colore.",
+    "typeText": "Scrivi o incolla qui, poi premi Invia: il testo va dove si trova il cursore sul dispositivo, quindi tocca prima il campo. Non viene conservato."
   },
   "brand": {
     "intro": "Dia all'app un nome e un aspetto suoi. Un campo vuoto mantiene ciò che offre {{name}}.",

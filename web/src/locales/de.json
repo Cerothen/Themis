@@ -852,7 +852,7 @@
     "control": "Ansehen und steuern",
     "disconnect": "Trennen",
     "liveQuiet": "Das Gerät sendet nicht mehr. Es ist vielleicht im Ruhezustand oder offline.",
-    "controlHint": "Klicken zum Tippen, halten für langes Drücken, ziehen zum Wischen. Das Kind sieht, dass Sie steuern.",
+    "controlHint": "Klicken tippt, Halten drückt lange, Ziehen wischt. Nach einem Klick auf das Bild schreibt Ihre Tastatur auf dem Gerät. Das Kind sieht, dass Sie steuern.",
     "key": {
       "back": "Zurück",
       "home": "Startbildschirm",
@@ -921,6 +921,40 @@
       "sent": "Wecksignal gesendet. Das Gerät sollte sich gleich verbinden.",
       "no_target": "Dieses Gerät hat keinen Push-Dienst und lässt sich nicht wecken. Es meldet sich beim nächsten Abgleich.",
       "failed": "Das Wecksignal konnte nicht gesendet werden."
+    },
+    "controlArea": "Bildschirm des Geräts, nimmt Maus und Tastatur an",
+    "specialKeys": "Sondertasten",
+    "combinations": "Kombinationen",
+    "keys": "Einzelne Tasten",
+    "typeText": "Text zum Schreiben",
+    "typeSend": "Senden",
+    "combo": {
+      "security": "Sicherheitsseite",
+      "taskManager": "Task-Manager",
+      "switch": "Programm wechseln",
+      "closeProgram": "Programm schließen",
+      "run": "Ausführen",
+      "copy": "Kopieren",
+      "paste": "Einfügen"
+    },
+    "pressKey": {
+      "ctrl": "Strg",
+      "alt": "Alt",
+      "shift": "Umschalt",
+      "win": "Win",
+      "enter": "Eingabe",
+      "tab": "Tab",
+      "escape": "Esc",
+      "backspace": "Rücktaste",
+      "delete": "Entf",
+      "up": "↑",
+      "down": "↓",
+      "left": "←",
+      "right": "→",
+      "home": "Pos1",
+      "end": "Ende",
+      "page_up": "Bild auf",
+      "page_down": "Bild ab"
     }
   },
   "kid": {
@@ -1375,7 +1409,8 @@
     "brandName": "Erscheint auf der Anmeldeseite, im Menü, im Titel des Browsers und in der App auf den Geräten.",
     "brandShort": "Steht unter dem Symbol, wenn jemand die Web-App auf einem Telefon oder Computer installiert. Leer gilt der Name.",
     "brandLogin": "Das kann jeder lesen, der die Adresse öffnet, angemeldet oder nicht. Gut für einen Hinweis, wer Konten vergibt.",
-    "brandColor": "Gilt für Schaltflächen und Links in jedem Design, egal welches jemand wählt. Leer behält jedes Design seine eigene Farbe."
+    "brandColor": "Gilt für Schaltflächen und Links in jedem Design, egal welches jemand wählt. Leer behält jedes Design seine eigene Farbe.",
+    "typeText": "Hier schreiben oder einfügen und auf Senden drücken: Der Text kommt dorthin, wo auf dem Gerät der Cursor steht. Tippen Sie das Feld dort zuerst an. Er wird nicht gespeichert."
   },
   "brand": {
     "intro": "Geben Sie der App Ihren eigenen Namen und Ihr eigenes Aussehen. Leere Felder behalten, was {{name}} mitbringt.",

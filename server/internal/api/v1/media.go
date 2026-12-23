@@ -17,12 +17,27 @@ import (
 
 // LiveInput is one remote-control action. Coordinates are fractions of the frame.
 type LiveInput struct {
-	Kind       string  `json:"kind" enum:"tap,long_press,swipe,back,home,recents,notifications"`
+	Kind       string  `json:"kind" enum:"tap,long_press,swipe,back,home,recents,notifications,text,key"`
 	X          float64 `json:"x,omitempty" minimum:"0" maximum:"1"`
 	Y          float64 `json:"y,omitempty" minimum:"0" maximum:"1"`
 	X2         float64 `json:"x2,omitempty" minimum:"0" maximum:"1"`
 	Y2         float64 `json:"y2,omitempty" minimum:"0" maximum:"1"`
 	DurationMs int     `json:"durationMs,omitempty" minimum:"0" maximum:"5000"`
+	// Text goes in where the cursor is.
+	Text string   `json:"text,omitempty" maxLength:"4000" doc:"With kind text: what to type where the cursor is"`
+	Key  string   `json:"key,omitempty" enum:"enter,tab,escape,backspace,delete,insert,up,down,left,right,home,end,page_up,page_down,space,win,f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,0,1,2,3,4,5,6,7,8,9" doc:"With kind key: the key to press"`
+	Mods []string `json:"mods,omitempty" maxItems:"4" enum:"ctrl,alt,shift,win" doc:"Keys held down meanwhile. Control, Alt and Delete together work on Windows"`
+}
+
+// Resolve refuses text without words and a key without a name.
+func (i *LiveInput) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	if i.Kind == "text" && i.Text == "" {
+		return []error{&huma.ErrorDetail{Location: prefix.With("text"), Message: "text is missing"}}
+	}
+	if i.Kind == "key" && i.Key == "" {
+		return []error{&huma.ErrorDetail{Location: prefix.With("key"), Message: "key is missing"}}
+	}
+	return nil
 }
 
 // WireGuard is a device's tunnel. The configuration holds a private key, so it
@@ -101,7 +116,7 @@ func registerMedia(api huma.API, d *Deps) {
 			return &Image{ContentType: "image/jpeg", CacheControl: "no-store", Body: img}, nil
 		})
 	huma.Register(api, huma.Operation{OperationID: "live-input", Method: http.MethodPost, Path: Prefix + "/devices/{id}/live/input", Tags: tags,
-		Summary: "Tap, swipe or press a button while the screen is shared with control on (sent live, never queued)", DefaultStatus: http.StatusNoContent},
+		Summary: "Tap, swipe, type or press a key while the screen is shared with control on (sent live, never queued)", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *struct {
 			ID   string `path:"id"`
 			Body LiveInput

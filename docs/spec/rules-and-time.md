@@ -94,7 +94,7 @@ Fixtures in `shared/fixtures/bundle-v2/` hold bundles with expected decisions. T
 
 - **Home** shows time left or why apps are locked, the bank, use per device, free-time games, chores and asking for time.
 - **What parents can see** lists what is collected and for how long.
-- One permanent notice says the device is managed, and it is the only one that can't be dismissed (on Windows the icon beside the clock). Its text also tells what lasts, such as a live view or somebody looking through files. Everything else is a notice about something that happened: warnings at 10, 5 and 1 minutes, a screenshot, a parent's answer.
+- One permanent notice says the device is managed, and it is the only one that can't be dismissed (on Windows the icon beside the clock). Its text also tells what lasts, such as a live view or somebody looking through files. Everything else is a notice about something that happened: warnings at 10, 5 and 1 minutes, a screenshot, a parent's answer. The question who is using the device opens as a page; the notification for it (only where Android may block that page) can be dismissed, goes away by itself after a minute, and is taken back once it is answered, never as a full-screen notification, which Android pins on top.
 - `device.show_block_reason` names the rule that blocked an app.
 - **Override PIN:** opens Admin info (server, sync, control, pause, temporary window, stop managing). Five wrong tries a minute, shared with the children's sign-ins. Temporary windows started there are logged.
 - **Settings guard** (`android.settings_guard`): with accessibility on, the app backs out of system screens that show its name. A pause, or 10 minutes after the PIN, lifts it.

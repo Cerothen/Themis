@@ -644,9 +644,29 @@ class Run:
         open_game()
         self.s.call("POST", f"/devices/{self.dev}/live/input", {"kind": "home"})
         check("remote control reaches the device", wait(lambda: "home sent" in app_log(), 20, 1))
+        self.typing()
+        # Stopping and starting at once must leave the new view alone, and in control.
+        self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "stop_live_share"})
+        self.s.command(self.dev, "start_live_share", {"control": True})
+        time.sleep(4)
+        n = app_log().count("back sent")
+        self.s.call("POST", f"/devices/{self.dev}/live/input", {"kind": "back"})
+        check("live view started again right after a stop keeps control", wait(lambda: app_log().count("back sent") > n, 20, 1))
         self.s.command(self.dev, "stop_live_share")
         check("live view stops", wait(lambda: "LiveShare: stopped" in app_log(), 20, 1))
         check("and the notification is as before", wait(lambda: len(self.lasting()) == 1 and "A parent" not in self.lasting()[0], 20, 1), self.lasting())
+
+    def typing(self):
+        """The settings' search box takes text and keys like from a keyboard."""
+        sh("am start -a android.settings.APP_SEARCH_SETTINGS")
+        self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "pause_restrictions", "payload": {"minutes": 5}})
+        box = lambda: (re.findall(r'text="([^"]*)"[^>]*class="android.widget.(?:EditText|AutoCompleteTextView)"', sh("uiautomator dump /sdcard/w.xml >/dev/null; cat /sdcard/w.xml")) or [None])[0]
+        if not wait(lambda: box() is not None, 60, 2):
+            return check("a text box to type in", False)
+        for i in ({"kind": "text", "text": "wifx"}, {"kind": "key", "key": "backspace"}, {"kind": "text", "text": "i"}):
+            self.s.call("POST", f"/devices/{self.dev}/live/input", i)
+        check("typing by remote control", wait(lambda: box() == "wifi", 30, 2), box())
+        self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "resume_restrictions"})
 
     def calls(self):
         if "android.hardware.telephony" not in sh("pm list features"):

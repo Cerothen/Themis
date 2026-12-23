@@ -63,6 +63,7 @@ Three ways to part with a device:
 
 - **Take a screenshot.** Kept as long as [retention](server-settings.md#retention) says.
 - **Watch** shows the screen live, about one picture a second. **Watch and control** also taps for you: click to tap, hold for a long press, drag to swipe, and use the buttons for back, home, recent apps and notifications.
+- **Typing.** After a click on the picture, your keyboard types on the device, and pasting works. For longer text use **Text to type** and **Send**; it goes in where the cursor is on the device. **Special keys** has the keys and combinations your browser keeps for itself. On Windows that includes Ctrl+Alt+Del. Tablets before Android 13 accept text, Enter (Android 11 and later), Backspace, Del and the arrows inside a text field, but no combinations.
 - Sharing ends when you leave the page.
 
 Android 11 and later with the accessibility service needs no confirmation. Older versions ask the child each time unless setup allowed it. Apps that protect their content, such as banks and some video apps, stay black.

@@ -852,7 +852,7 @@
     "control": "Watch and control",
     "disconnect": "Disconnect",
     "liveQuiet": "The device stopped sending. It may be asleep or offline.",
-    "controlHint": "Click to tap, hold for a long press, drag to swipe. The child sees that you are in control.",
+    "controlHint": "Click to tap, hold for a long press, drag to swipe. After a click on the picture your keyboard types on the device. The child sees that you are in control.",
     "key": {
       "back": "Back",
       "home": "Home",
@@ -921,6 +921,40 @@
       "sent": "Wake-up sent. The device should connect in a moment.",
       "no_target": "This device has no push service, so it can’t be woken. It answers at its next check-in.",
       "failed": "The wake-up could not be sent."
+    },
+    "controlArea": "Device screen, takes mouse and keyboard",
+    "specialKeys": "Special keys",
+    "combinations": "Combinations",
+    "keys": "Single keys",
+    "typeText": "Text to type",
+    "typeSend": "Send",
+    "combo": {
+      "security": "Security screen",
+      "taskManager": "Task Manager",
+      "switch": "Switch program",
+      "closeProgram": "Close program",
+      "run": "Run",
+      "copy": "Copy",
+      "paste": "Paste"
+    },
+    "pressKey": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "win": "Win",
+      "enter": "Enter",
+      "tab": "Tab",
+      "escape": "Esc",
+      "backspace": "Backspace",
+      "delete": "Del",
+      "up": "↑",
+      "down": "↓",
+      "left": "←",
+      "right": "→",
+      "home": "Home",
+      "end": "End",
+      "page_up": "Page up",
+      "page_down": "Page down"
     }
   },
   "kid": {
@@ -1375,7 +1409,8 @@
     "brandName": "Shown on the sign-in page, in the menu, in the browser's title and in the app on the devices.",
     "brandShort": "Under the icon when somebody installs the web app on a phone or computer. Empty uses the name.",
     "brandLogin": "Anybody who opens the address can read this, signed in or not. Good for saying whom to ask for an account.",
-    "brandColor": "Used for buttons and links in every theme, whichever one a person picks. Empty keeps each theme's own color."
+    "brandColor": "Used for buttons and links in every theme, whichever one a person picks. Empty keeps each theme's own color.",
+    "typeText": "Write or paste here, then press Send: the text goes in where the cursor is on the device, so tap the field there first. It is not kept."
   },
   "brand": {
     "intro": "Give the app your own name and look. An empty field keeps what {{name}} brings.",

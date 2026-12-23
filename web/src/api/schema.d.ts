@@ -1453,7 +1453,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Tap, swipe or press a button while the screen is shared with control on (sent live, never queued) */
+        /** Tap, swipe, type or press a key while the screen is shared with control on (sent live, never queued) */
         post: operations["live-input"];
         delete?: never;
         options?: never;
@@ -5056,8 +5056,17 @@ export interface components {
             readonly $schema?: string;
             /** Format: int64 */
             durationMs?: number;
+            /**
+             * @description With kind key: the key to press
+             * @enum {string}
+             */
+            key?: "enter" | "tab" | "escape" | "backspace" | "delete" | "insert" | "up" | "down" | "left" | "right" | "home" | "end" | "page_up" | "page_down" | "space" | "win" | "f1" | "f2" | "f3" | "f4" | "f5" | "f6" | "f7" | "f8" | "f9" | "f10" | "f11" | "f12" | "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z" | "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
             /** @enum {string} */
-            kind: "tap" | "long_press" | "swipe" | "back" | "home" | "recents" | "notifications";
+            kind: "tap" | "long_press" | "swipe" | "back" | "home" | "recents" | "notifications" | "text" | "key";
+            /** @description Keys held down meanwhile. Control, Alt and Delete together work on Windows */
+            mods?: ("ctrl" | "alt" | "shift" | "win")[] | null;
+            /** @description With kind text: what to type where the cursor is */
+            text?: string;
             /** Format: double */
             x?: number;
             /** Format: double */

@@ -71,7 +71,7 @@ The **policy editor** draws its fields from `GET /settings/registry`. Each setti
 | Network | The device's own WireGuard tunnel |
 | Logs | Only for a debug build of the app, after "Connect": its log, live, with scroll-back, filter, copy all and download |
 
-Its footer has Wake, Sync and Ring (Stop while it rings). Live view asks for a new frame about once a second and sharing stops 30 seconds after the last request, so a closed tab can't leave it running. With control on, a click taps, holding presses long and dragging swipes.
+Its footer has Wake, Sync and Ring (Stop while it rings). Live view asks for a new frame about once a second and sharing stops 30 seconds after the last request, so a closed tab can't leave it running. With control on, a click taps, holding presses long and dragging swipes. An unseen text box over the picture has the keyboard: text goes out as the browser composed it (`kind: text`), other keys and combinations as `kind: key`, one request after another so that letters keep their order. Special keys has what a browser can't pass on, such as Ctrl+Alt+Del, and a text box sends longer text at once. A picture replaces the last one only when it is decoded. `live.*` events on the web socket refresh nothing: there is one for every picture.
 
 ## Kit
 

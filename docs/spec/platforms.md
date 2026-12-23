@@ -104,3 +104,7 @@ What follows from that:
 ## Next
 
 The macOS agent, from the same Go code as Windows.
+
+## Live control on Windows
+
+The helper in the account plays mouse and keyboard with `mouse_event`, `keybd_event` and `SendInput` (Unicode, whatever the keyboard's language). `Ctrl+Alt+Del` comes from the service with `SendSAS`; Windows accepts that only while the policy value `SoftwareSASGeneration` allows it, so the service sets it for that moment and puts it back. What Windows shows on its protected desktop (the page behind `Ctrl+Alt+Del`, the question before a program gets administrator rights) no program of an account can see. The service then starts a second helper as the system on that desktop. It knows only pictures and input, takes orders from the service alone, and ends a minute after it was last needed. The lock screen stays out of reach.

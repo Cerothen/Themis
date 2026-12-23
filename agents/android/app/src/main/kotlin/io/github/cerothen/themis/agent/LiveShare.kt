@@ -25,7 +25,12 @@ class LiveShare(private val ctx: Context, private val scope: CoroutineScope, pri
         notices.live(control)
         if (active) return
         DebugLog.i(TAG, "started, control: $control")
+        val before = job
         job = scope.launch {
+            // One that was only just stopped still tidies up, which must not end this one.
+            before?.join()
+            this@LiveShare.control = control
+            notices.live(control)
             val until = SystemClock.elapsedRealtime() + MAX_MS
             try {
                 var failures = 0

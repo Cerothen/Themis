@@ -3665,6 +3665,74 @@ components:
           maximum: 5000
           minimum: 0
           type: integer
+        key:
+          description: "With kind key: the key to press"
+          enum:
+            - enter
+            - tab
+            - escape
+            - backspace
+            - delete
+            - insert
+            - up
+            - down
+            - left
+            - right
+            - home
+            - end
+            - page_up
+            - page_down
+            - space
+            - win
+            - f1
+            - f2
+            - f3
+            - f4
+            - f5
+            - f6
+            - f7
+            - f8
+            - f9
+            - f10
+            - f11
+            - f12
+            - a
+            - b
+            - c
+            - d
+            - e
+            - f
+            - g
+            - h
+            - i
+            - j
+            - k
+            - l
+            - m
+            - "n"
+            - o
+            - p
+            - q
+            - r
+            - s
+            - t
+            - u
+            - v
+            - w
+            - x
+            - "y"
+            - z
+            - "0"
+            - "1"
+            - "2"
+            - "3"
+            - "4"
+            - "5"
+            - "6"
+            - "7"
+            - "8"
+            - "9"
+          type: string
         kind:
           enum:
             - tap
@@ -3674,6 +3742,25 @@ components:
             - home
             - recents
             - notifications
+            - text
+            - key
+          type: string
+        mods:
+          description: Keys held down meanwhile. Control, Alt and Delete together work on Windows
+          items:
+            enum:
+              - ctrl
+              - alt
+              - shift
+              - win
+            type: string
+          maxItems: 4
+          type:
+            - array
+            - "null"
+        text:
+          description: "With kind text: what to type where the cursor is"
+          maxLength: 4000
           type: string
         x:
           format: double
@@ -10345,7 +10432,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Tap, swipe or press a button while the screen is shared with control on (sent live, never queued)
+      summary: Tap, swipe, type or press a key while the screen is shared with control on (sent live, never queued)
       tags:
         - Devices
   /api/v1/devices/{id}/locations:

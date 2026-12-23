@@ -273,7 +273,10 @@ func (a *Agent) share(control bool) {
 	a.mu.Lock()
 	already, same := a.sharing, a.sharing && a.live == control
 	a.sharing, a.live = true, control
-	seat := a.seat
+	if !already {
+		a.shares++
+	}
+	mine, seat := a.shares, a.seat
 	a.mu.Unlock()
 	switch {
 	case same:
@@ -290,7 +293,7 @@ func (a *Agent) share(control bool) {
 		failed := 0
 		for failed < 10 {
 			a.mu.Lock()
-			on, seat := a.sharing && a.seat.Active(), a.seat
+			on, seat := a.sharing && a.shares == mine && a.seat.Active(), a.seat
 			a.mu.Unlock()
 			if !on {
 				break
@@ -315,8 +318,14 @@ func (a *Agent) share(control bool) {
 			time.Sleep(300 * time.Millisecond)
 		}
 		a.mu.Lock()
-		a.sharing, a.live = false, false
+		newer := a.shares != mine // stopped and started again at once
+		if !newer {
+			a.sharing, a.live = false, false
+		}
 		a.mu.Unlock()
+		if newer {
+			return
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		_ = a.Client.EndFrames(ctx)

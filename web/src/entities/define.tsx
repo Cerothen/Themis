@@ -248,7 +248,8 @@ export function defineEntity(def: EntityDef) {
         extraFooter={id && d && def.Footer && <def.Footer id={id} d={d} />}>
         {(lockRO) => {
           const ro = lockRO || !can(def.editPerm);
-          if (loaded.error) return <Text c="red">{errorText(loaded.error)}</Text>;
+          // What is open stays open when a later refresh fails.
+          if (loaded.error && !d) return <Text c="red">{errorText(loaded.error)}</Text>;
           if (!d) return null;
           const p: FormProps = { d, set, ro, id };
           return <KtFormState value={{ d, start, problems, refused: marked.refused }}><div onBlur={ro ? undefined : look}>{def.useTabs ? <TabbedForm def={def} p={p} /> : <PlainForm def={def} p={p} />}</div></KtFormState>;

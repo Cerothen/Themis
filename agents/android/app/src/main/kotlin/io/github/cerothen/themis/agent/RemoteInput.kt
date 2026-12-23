@@ -17,6 +17,9 @@ data class RemoteInput(
     val x2: Double = 0.0,
     val y2: Double = 0.0,
     val durationMs: Int = 0,
+    val text: String = "",
+    val key: String = "",
+    val mods: List<String> = emptyList(),
 )
 
 /** Plays guardian input through the accessibility service: no prompt, works unattended. */
@@ -51,6 +54,8 @@ object RemoteControl {
                 }
                 s.dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, dur)).build(), null, null)
             }
+            "text" -> RemoteKeys.text(s, i.text)
+            "key" -> RemoteKeys.key(s, i.key, i.mods)
             else -> false
         }
         DebugLog.d("RemoteControl") { "${i.kind} ${if (done) "sent" else "refused by Android"}" }

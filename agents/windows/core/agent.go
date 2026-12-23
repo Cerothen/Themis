@@ -67,6 +67,7 @@ type Agent struct {
 	play          *round // the game on the screen
 	playing       playState
 	live, sharing bool // a parent controls, or sees, the screen
+	shares        int  // counts the live views, so that one that ends leaves a newer one alone
 	pages         *pages
 	quick         time.Time // last upload between check-ins
 	nextCheckin   time.Time

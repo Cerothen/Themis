@@ -51,7 +51,7 @@ The column **Android** names the lowest level and version that has a feature. A 
 | --- | --- | --- | --- | --- | --- |
 | On-demand screenshot | Notify, Android 8+; Accessibility, Android 11+ | Yes | No | In part | Notify: Asks the child each time unless setup ran `appops set <package> PROJECT_MEDIA allow`. Shows a cast icon while capturing. Accessibility: Rate limited by the system. The child sees a notification. |
 | Live screen sharing | Notify, Android 8+; Accessibility, Android 11+ | Yes | No | In part | Notify: Consent prompt on the tablet for each session, Device Owner included, unless setup ran `appops set <package> PROJECT_MEDIA allow`. Accessibility: No prompt, low frame rate. |
-| Remote control during live view (tap, swipe, back, home) | Accessibility, Android 8+ | Yes | No | In part | Unattended, no prompt; only while a guardian is connected with "View and control" (needs the devices.control permission). The child sees a notice the whole time. Without the accessibility service the session is view only. iPhone and iPad: Not possible for third-party apps. |
+| Remote control during live view (tap, swipe, type, special keys) | Accessibility, Android 8+ | Yes | No | In part | Unattended, no prompt; only while a guardian is connected with "View and control" (needs the devices.control permission). The child sees a notice the whole time. Without the accessibility service the session is view only. Before Android 13 typing works in text fields only, with few special keys. iPhone and iPad: Not possible for third-party apps. Windows: Any key combination, Ctrl+Alt+Del included, and the protected screens for security and administrator questions. |
 
 ## App management
 

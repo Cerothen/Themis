@@ -1,7 +1,7 @@
 import { Alert, Badge, Button, Group, Image, Loader, PasswordInput, Select, SimpleGrid, Stack, Switch, Table, Text, Textarea, TextInput, UnstyledButton } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
@@ -14,12 +14,13 @@ import { KtDataTable } from '../kit/KtDataTable';
 import { useRegistryText } from '../lib/registryText';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useGamePackages } from './GamePlay';
+import { LiveSession } from './LiveSession';
 import { KtTierBadge } from '../kit/KtTierBadge';
 import { minAndroid } from '../kit/support';
 import { useFormat } from '../lib/format';
 
-const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
-const sendCommand = (id: string, kind: string, payload?: unknown) => unwrap(api.POST('/api/v1/devices/{id}/commands', { params: { path: { id } }, body: { kind, payload } }));
+export const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
+export const sendCommand = (id: string, kind: string, payload?: unknown) => unwrap(api.POST('/api/v1/devices/{id}/commands', { params: { path: { id } }, body: { kind, payload } }));
 const ended = (s?: string) => s === 'done' || s === 'failed' || s === 'cancelled';
 
 /** Sends commands and says whether each one went out now or waits for the device. */
@@ -33,7 +34,7 @@ export function useSend(id: string) {
 }
 
 /** Follows one command until the device has answered it. */
-function useAnswer(id: string, command: string | null) {
+export function useAnswer(id: string, command: string | null) {
   return useQuery({
     queryKey: ['device-command', id, command],
     enabled: !!command,
@@ -309,80 +310,6 @@ function Screenshots({ id }: { id: string }) {
         )}
       </Stack>
     </KtFieldset>
-  );
-}
-
-/** Watches the screen about once a second. Sharing starts on connect and stops when this closes. */
-function LiveSession({ id, control, onClose }: { id: string; control: boolean; onClose: () => void }) {
-  const { t } = useTranslation();
-  const [command, setCommand] = useState<string | null>(null);
-  const [src, setSrc] = useState<string | null>(null);
-  const [quiet, setQuiet] = useState(0);
-  const answer = useAnswer(id, src ? null : command).data;
-  const refused = answer?.status === 'failed' ? ((answer.result as { error?: string } | undefined)?.error ?? t('files.failed')) : null;
-  useEffect(() => {
-    let stopped = false;
-    let url: string | null = null;
-    let timer: ReturnType<typeof setTimeout>;
-    const stop = () => void sendCommand(id, 'stop_live_share').catch(() => {});
-    sendCommand(id, 'start_live_share', { control }).then((c) => (stopped ? stop() : setCommand(c.id))).catch((e) => { if (!stopped) { failed(e); onClose(); } });
-    const next = async () => {
-      try {
-        const r = await fetch(`/api/v1/devices/${id}/live`, { cache: 'no-store' });
-        if (stopped) return;
-        if (r.ok) {
-          const fresh = URL.createObjectURL(await r.blob());
-          if (url) URL.revokeObjectURL(url);
-          url = fresh;
-          setSrc(fresh);
-          setQuiet(0);
-        } else setQuiet((n) => n + 1);
-      } catch {
-        setQuiet((n) => n + 1);
-      }
-      if (!stopped) timer = setTimeout(() => void next(), 1000);
-    };
-    void next();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      if (url) URL.revokeObjectURL(url);
-      stop();
-    };
-    // onClose is a new function on every draw; the session must not restart for it.
-  }, [id, control]);
-
-  const input = (v: Schemas['LiveInput']) => void unwrap(api.POST('/api/v1/devices/{id}/live/input', { params: { path: { id } }, body: v })).catch(failed);
-  const down = useRef<{ x: number; y: number; at: number } | null>(null);
-  const at = (e: PointerEvent<HTMLImageElement>) => {
-    const b = e.currentTarget.getBoundingClientRect();
-    const part = (v: number) => Math.min(1, Math.max(0, v));
-    return { x: part((e.clientX - b.left) / b.width), y: part((e.clientY - b.top) / b.height) };
-  };
-  const up = (e: PointerEvent<HTMLImageElement>) => {
-    const d = down.current;
-    down.current = null;
-    if (!d) return;
-    const p = at(e);
-    const ms = Date.now() - d.at;
-    if (Math.hypot(p.x - d.x, p.y - d.y) > 0.02) input({ kind: 'swipe', x: d.x, y: d.y, x2: p.x, y2: p.y, durationMs: Math.min(3000, Math.max(100, ms)) });
-    else input({ kind: ms > 500 ? 'long_press' : 'tap', x: d.x, y: d.y });
-  };
-  return (
-    <Stack align="center">
-      {refused && <Alert color="red" w="100%">{refused}</Alert>}
-      {!src && !refused && <Group gap="xs"><Loader size="sm" /><Text size="sm" c="dimmed">{t('files.waiting')}</Text></Group>}
-      {src && (
-        <img src={src} alt={t('dev.live')} draggable={false} style={{ maxHeight: 600, maxWidth: '100%', borderRadius: 4, userSelect: 'none', touchAction: control ? 'none' : 'auto', cursor: control ? 'pointer' : 'default' }}
-          onPointerDown={control ? (e) => { e.preventDefault(); down.current = { ...at(e), at: Date.now() }; } : undefined} onPointerUp={control ? up : undefined} />
-      )}
-      {src && quiet > 10 && <Text size="xs" c="orange">{t('dev.liveQuiet')}</Text>}
-      <Group gap="xs">
-        {control && src && (['back', 'home', 'recents', 'notifications'] as const).map((k) => <Button key={k} size="xs" variant="default" onClick={() => input({ kind: k })}>{t(`dev.key.${k}`)}</Button>)}
-        <Button size="xs" color="red" variant="light" onClick={onClose}>{t('dev.disconnect')}</Button>
-      </Group>
-      <Text size="xs" c="dimmed">{t(control ? 'dev.controlHint' : 'dev.childSees')}</Text>
-    </Stack>
   );
 }
 

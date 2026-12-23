@@ -45,6 +45,11 @@ class MainActivity : ComponentActivity() {
     }
     fun scan() = scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false).setOrientationLocked(false))
 
+    override fun onStart() {
+        super.onStart()
+        ChildPickerActivity.hush(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app.begin()

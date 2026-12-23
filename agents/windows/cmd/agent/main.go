@@ -39,6 +39,11 @@ func main() {
 		err := win.Helper(os.Args[2])
 		win.Note(err)
 		fail(err)
+	case "secure":
+		if len(os.Args) < 3 {
+			os.Exit(2)
+		}
+		fail(win.Secure(os.Args[2]))
 	case "check": // an update is tried this way before it takes over
 		fmt.Println(core.Version)
 	case "install":

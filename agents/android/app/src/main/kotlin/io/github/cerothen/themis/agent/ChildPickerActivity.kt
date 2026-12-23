@@ -50,7 +50,6 @@ class ChildPickerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        getSystemService(NotificationManager::class.java).cancel(NOTIFY_ID)
         val children = app.store.rules?.children.orEmpty()
         setContent {
             Themed {
@@ -63,6 +62,17 @@ class ChildPickerActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        inFront = true
+        hush(this)
+    }
+
+    override fun onStop() {
+        inFront = false
+        super.onStop()
     }
 
     @OptIn(ExperimentalLayoutApi::class) // fillMaxRowHeight
@@ -129,24 +139,31 @@ class ChildPickerActivity : ComponentActivity() {
     companion object {
         private const val NOTIFY_ID = 20
 
+        /** Whether the question is on the screen now, where a notification would only ask it again. */
+        @Volatile private var inFront = false
+
+        /** Takes the notification away once it is answered or asks for nothing any more. */
+        fun hush(ctx: Context) = ctx.getSystemService(NotificationManager::class.java).cancel(NOTIFY_ID)
+
         /**
          * Opens the picker. A Device Owner or an accessibility service may start activities from the
-         * background; without either Android may block that, so a notification opens it as well.
+         * background; without either Android may block that, so a notification opens it as well. It never uses a
+         * full-screen intent: Android pins such a notification over the apps until it is answered.
          */
         fun show(ctx: Context) {
             val intent = Intent(ctx, ChildPickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             runCatching { ctx.startActivity(intent) }
-            if (AgentApp.from(ctx).enforcer.canBlock) return
+            if (inFront || AgentApp.from(ctx).enforcer.canBlock) return hush(ctx)
             val pi = PendingIntent.getActivity(ctx, 3, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(ctx, AgentApp.CH_ALERTS)
                 .setSmallIcon(R.drawable.ic_shield)
                 .setContentTitle(ctx.getString(R.string.who_uses))
                 .setContentText(ctx.getString(R.string.tap_name))
                 .setContentIntent(pi)
-                .setFullScreenIntent(pi, true)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
+                .setTimeoutAfter(60_000)
                 .build()
             ctx.getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, n)
         }

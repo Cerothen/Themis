@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sync"
 	"time"
+	"unicode/utf16"
 	"unsafe"
 
 	"github.com/wailsapp/go-webview2/pkg/edge"
@@ -154,11 +155,17 @@ func (h *helper) handle(kind string, data json.RawMessage) (any, error) {
 		}
 		return n, nil
 	case "shot":
+		if onSecure() {
+			return nil, errSecure
+		}
 		return screenshot()
 	case "input":
 		var i input
 		if err := read(&i); err != nil {
 			return nil, err
+		}
+		if onSecure() {
+			return nil, errSecure
 		}
 		i.play()
 	case "ring":
@@ -797,6 +804,9 @@ type input struct {
 	X, Y       float64
 	X2, Y2     float64
 	DurationMs int
+	Text       string
+	Key        string
+	Mods       []string
 }
 
 func (i input) play() {
@@ -805,13 +815,19 @@ func (i input) play() {
 		c := func(f float64) uintptr { return uintptr(min(max(f, 0), 1) * 65535) }
 		u32("mouse_event", move|absolute, c(x), c(y), 0, 0)
 	}
-	press := func(keys ...uintptr) {
-		for _, k := range keys {
-			u32("keybd_event", k, 0, 0, 0)
+	press := func(keys ...uint16) {
+		send := func(k uint16, flags uintptr) {
+			code := uintptr(k &^ extended)
+			if k&extended != 0 {
+				flags |= 1
+			}
+			u32("keybd_event", code, u32("MapVirtualKeyW", code, 0), flags, 0)
 		}
-		slices.Reverse(keys)
 		for _, k := range keys {
-			u32("keybd_event", k, 0, 2, 0)
+			send(k, 0)
+		}
+		for _, k := range slices.Backward(keys) {
+			send(k, 2)
 		}
 	}
 	switch i.Kind {
@@ -834,13 +850,44 @@ func (i input) play() {
 		}
 		u32("mouse_event", leftUp, 0, 0, 0, 0)
 	case "back":
-		press(0x12, 0x25) // Alt and left
+		press(chord("left", []string{"alt"})...)
 	case "home":
-		press(0x5b, 'D')
+		press(chord("d", []string{"win"})...)
 	case "recents":
-		press(0x5b, 0x09)
+		press(chord("tab", []string{"win"})...)
 	case "notifications":
-		press(0x5b, 'N')
+		press(chord("n", []string{"win"})...)
+	case "key":
+		press(chord(i.Key, i.Mods)...)
+	case "text":
+		for _, r := range i.Text {
+			switch r {
+			case '\r':
+			case '\n':
+				press(keyCodes["enter"])
+			case '\t':
+				press(keyCodes["tab"])
+			default:
+				typeRune(r)
+			}
+		}
+	}
+}
+
+// typeRune types a character whatever the keyboard's language is.
+func typeRune(r rune) {
+	type keyInput struct { // INPUT with a KEYBDINPUT, which is as long as the longest kind
+		kind        uint32
+		_           uint32
+		code, scan  uint16
+		flags, time uint32
+		extra       uintptr
+		_           [8]byte
+	}
+	const unicode, up = 0x4, 0x2
+	for _, u := range utf16.AppendRune(nil, r) {
+		in := [2]keyInput{{kind: 1, scan: u, flags: unicode}, {kind: 1, scan: u, flags: unicode | up}}
+		u32("SendInput", 2, uintptr(unsafe.Pointer(&in)), unsafe.Sizeof(in[0]))
 	}
 }
 

@@ -852,7 +852,7 @@
     "control": "Regarder et contrôler",
     "disconnect": "Déconnecter",
     "liveQuiet": "L'appareil n'envoie plus rien. Il est peut-être en veille ou hors ligne.",
-    "controlHint": "Cliquez pour toucher, maintenez pour un appui long, faites glisser pour balayer. L'enfant voit que vous avez le contrôle.",
+    "controlHint": "Cliquez pour toucher, maintenez pour un appui long, faites glisser pour balayer. Après un clic sur l’image, votre clavier écrit sur l’appareil. L’enfant voit que vous avez le contrôle.",
     "key": {
       "back": "Retour",
       "home": "Accueil",
@@ -921,6 +921,40 @@
       "sent": "Réveil envoyé. L’appareil devrait se connecter dans un instant.",
       "no_target": "Cet appareil n’a pas de service push et ne peut pas être réveillé. Il répondra à sa prochaine vérification.",
       "failed": "Le réveil n’a pas pu être envoyé."
+    },
+    "controlArea": "Écran de l’appareil, reçoit la souris et le clavier",
+    "specialKeys": "Touches spéciales",
+    "combinations": "Combinaisons",
+    "keys": "Touches seules",
+    "typeText": "Texte à saisir",
+    "typeSend": "Envoyer",
+    "combo": {
+      "security": "Écran de sécurité",
+      "taskManager": "Gestionnaire des tâches",
+      "switch": "Changer de programme",
+      "closeProgram": "Fermer le programme",
+      "run": "Exécuter",
+      "copy": "Copier",
+      "paste": "Coller"
+    },
+    "pressKey": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Maj",
+      "win": "Win",
+      "enter": "Entrée",
+      "tab": "Tab",
+      "escape": "Échap",
+      "backspace": "Retour arrière",
+      "delete": "Suppr",
+      "up": "↑",
+      "down": "↓",
+      "left": "←",
+      "right": "→",
+      "home": "Début",
+      "end": "Fin",
+      "page_up": "Page préc.",
+      "page_down": "Page suiv."
     }
   },
   "kid": {
@@ -1375,7 +1409,8 @@
     "brandName": "Affiché sur la page de connexion, dans le menu, dans le titre du navigateur et dans l'application des appareils.",
     "brandShort": "Sous l'icône quand quelqu'un installe l'application web sur un téléphone ou un ordinateur. Vide : le nom.",
     "brandLogin": "Toute personne qui ouvre l'adresse peut le lire, connectée ou non. Utile pour dire à qui demander un compte.",
-    "brandColor": "Pour les boutons et les liens dans tous les thèmes, quel que soit le choix de chacun. Vide : chaque thème garde sa couleur."
+    "brandColor": "Pour les boutons et les liens dans tous les thèmes, quel que soit le choix de chacun. Vide : chaque thème garde sa couleur.",
+    "typeText": "Écrivez ou collez ici, puis appuyez sur Envoyer : le texte s’insère à l’endroit du curseur sur l’appareil. Touchez d’abord le champ là-bas. Il n’est pas conservé."
   },
   "brand": {
     "intro": "Donnez à l'application votre nom et votre apparence. Un champ vide garde ce que {{name}} propose.",
