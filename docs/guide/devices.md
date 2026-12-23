@@ -30,7 +30,7 @@ Everything the device last reported: model, system and app version, battery, tim
 
 You never choose a user to control a device: it is one device, whoever is on it. **Status** says which user is on the screen, and screenshots, live view, files, apps and actions work on that user. Updates, erasing and adding users work whichever user is on. If the user on the screen doesn't allow something, you are told so: press **Switch to the main user**, then try again. **Open on the device** beside a user brings that one to the screen.
 
-On Android, add users here with **Add user**, not in Android's settings: only then can the app control them. *Not controlled* marks one that was made elsewhere; remove it and add it again here. On Windows the accounts appear by themselves ([Windows computers](windows.md)).
+On Android, add users here with **Add user**, not in Android's settings: only then can the app control them. *Not controlled* marks one that was made elsewhere; remove it and add it again here. A user that is removed on the device itself disappears here at the next sync, usually at once. What the child did in it stays in the reports, and time that was used stays used. On Windows the accounts appear by themselves ([Windows computers](windows.md)).
 
 ![Rules of a device](images/device-rules.webp)
 

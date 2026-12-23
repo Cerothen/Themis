@@ -345,6 +345,7 @@ func Register(api huma.API, d *Deps) {
 				return nil, err
 			}
 			for _, account := range gone {
+				audit(ctx, d, id, "device.user_removed", map[string]any{"user": deviceName(ctx, d.DB, account)})
 				if err := forget(ctx, d, account, "account_removed"); err != nil {
 					return nil, err
 				}

@@ -4,12 +4,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // User accounts of a device: reported at check-in, linked to a child and an app list, and with
 // the app in another account enrolled below its device.
 func TestDeviceUsers(t *testing.T) {
-	_, c := startWithAdmin(t)
+	s, c := startWithAdmin(t)
 	sam, ana := newChild(c, "Sam"), newChild(c, "Ana")
 	apps := createdID(c, "/api/v1/software-groups", obj{"name": "School", "os": "android", "packages": []obj{{"packageName": "org.school"}}})
 	main := obj{"key": "0", "name": "Main", "kind": "main", "managed": true}
@@ -167,10 +168,38 @@ func TestDeviceUsers(t *testing.T) {
 	c.do("POST", "/api/v1/locks", obj{"kind": "device", "id": u.id}, 200, nil)
 	c.do("PUT", "/api/v1/devices/"+u.id+"/assignment", assignment, 422, nil)
 
-	// An account that is gone takes its device with it.
+	// An account that is gone takes its device with it, but not what the child did there.
+	day := time.Now().UTC().Format(time.DateOnly)
+	for _, x := range []*tablet{d, u} {
+		x.do("POST", "/api/device/v1/events", obj{"events": []obj{
+			{"type": "usage", "childId": ana, "day": day, "package": "org.school", "seconds": 60},
+			{"type": "web", "childId": ana, "seq": 1, "url": "https://example.org/", "at": time.Now().UTC().Format(time.RFC3339)},
+		}}, 200, nil)
+	}
 	report(main)
+	for q, want := range map[string]int{
+		`SELECT sum(seconds) FROM usage_daily WHERE device_id = ? AND package_name = 'org.school'`: 120,
+		`SELECT count(*) FROM web_visit WHERE device_id = ?`:                                       2,
+		`SELECT count(*) FROM audit_log WHERE action = 'device.user_removed' AND actor_id = ?`:     1,
+	} {
+		var n int
+		if err := s.DB.QueryRow(q, d.id).Scan(&n); err != nil || n != want {
+			t.Errorf("%s: %d, want %d, %v", q, n, want, err)
+		}
+	}
 	c.do("GET", "/api/v1/devices/"+u.id, nil, 404, nil)
 	if tok := u.raw("GET", "/api/device/v1/bundle", "", nil, 401); strings.Contains(string(tok), "children") {
 		t.Error("the removed account still gets rules")
 	}
+
+	// One that was removed before its device ever reported it goes too, once it had time to.
+	d.do("POST", "/api/device/v1/users/ticket", nil, 200, &ticket)
+	late := enrolWith(t, c, ticket["token"], obj{"userKey": "11", "userName": "Late"})
+	report(main)
+	c.do("GET", "/api/v1/devices/"+late.id, nil, 200, nil)
+	if _, err := s.DB.Exec(`UPDATE device SET enrolled_at = '2026-01-01T00:00:00.000Z' WHERE id = ?`, late.id); err != nil {
+		t.Fatal(err)
+	}
+	report(main)
+	c.do("GET", "/api/v1/devices/"+late.id, nil, 404, nil)
 }

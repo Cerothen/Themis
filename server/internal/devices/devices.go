@@ -288,7 +288,7 @@ func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int,
 	}
 	var gone []string
 	if st.Users != nil {
-		if gone, err = reportUsers(ctx, tx, deviceID, st.Users); err != nil {
+		if gone, err = reportUsers(ctx, tx, deviceID, st.Users, s.now()); err != nil {
 			return 0, nil, err
 		}
 	}

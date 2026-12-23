@@ -95,11 +95,12 @@ func (s *Service) SyncAllUsers(ctx context.Context) error {
 }
 
 // reportUsers stores the accounts a device has now and returns the devices of accounts that are
-// gone, for the caller to revoke and delete.
-func reportUsers(ctx context.Context, tx *sql.Tx, deviceID string, users []ReportedUser) ([]string, error) {
-	// Only accounts that were reported before can be gone: a new one may enrol before the
-	// device reports it.
-	rows, err := tx.QueryContext(ctx, `SELECT u.key, coalesce(d.id, '') FROM device_user u LEFT JOIN device d ON d.parent_id = u.device_id AND d.user_key = u.key WHERE u.device_id = ?`, deviceID)
+// gone, for the caller to revoke and delete. What their children did there stays, with the device.
+func reportUsers(ctx context.Context, tx *sql.Tx, deviceID string, users []ReportedUser, now time.Time) ([]string, error) {
+	// Only accounts that were reported before can be gone, or that enrolled a while ago: a new
+	// one may enrol before the device reports it.
+	rows, err := tx.QueryContext(ctx, `SELECT u.key, coalesce(d.id, '') FROM device_user u LEFT JOIN device d ON d.parent_id = u.device_id AND d.user_key = u.key WHERE u.device_id = ?1
+		UNION SELECT user_key, id FROM device WHERE parent_id = ?1 AND enrolled_at < ?2`, deviceID, ts(now.Add(-time.Hour)))
 	if err != nil {
 		return nil, err
 	}
@@ -131,10 +132,42 @@ func reportUsers(ctx context.Context, tx *sql.Tx, deviceID string, users []Repor
 			return nil, err
 		}
 		if dev != "" {
+			if err := keepHistory(ctx, tx, dev, deviceID); err != nil {
+				return nil, err
+			}
 			gone = append(gone, dev)
 		}
 	}
 	return gone, nil
+}
+
+// keepHistory moves what an account recorded to the device it was on, for the reports. The time
+// ledger is left alone: its entries lose their device, so they count against the child's time on
+// every device, this one too.
+func keepHistory(ctx context.Context, tx *sql.Tx, account, deviceID string) error {
+	for _, q := range []string{
+		`INSERT INTO usage_daily (device_id, child_id, day, package_name, seconds)
+		 SELECT ?2, child_id, day, package_name, seconds FROM usage_daily WHERE device_id = ?1
+		 ON CONFLICT DO UPDATE SET seconds = seconds + excluded.seconds`,
+		`INSERT INTO dns_daily (device_id, child_id, day, domain, app, queries, blocked)
+		 SELECT ?2, child_id, day, domain, app, queries, blocked FROM dns_daily WHERE device_id = ?1
+		 ON CONFLICT DO UPDATE SET queries = queries + excluded.queries, blocked = blocked + excluded.blocked`,
+		// The numbers a device gives its entries only tell repeated uploads apart; negative ones are never its own.
+		`UPDATE web_visit SET device_id = ?2, device_seq = -rowid WHERE device_id = ?1`,
+		`UPDATE call_log SET device_id = ?2, device_call_id = -rowid WHERE device_id = ?1`,
+		`UPDATE custom_game_session SET device_id = ?2 WHERE device_id = ?1`,
+		`UPDATE screenshot SET device_id = ?2 WHERE device_id = ?1`,
+		`UPDATE location_point SET device_id = ?2 WHERE device_id = ?1`,
+		`UPDATE place_event SET device_id = ?2 WHERE device_id = ?1`,
+		`UPDATE chore_done SET device_id = ?2 WHERE device_id = ?1`,
+		`UPDATE time_request SET device_id = ?2 WHERE device_id = ?1`,
+		`UPDATE app_request SET device_id = ?2 WHERE device_id = ?1`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, account, deviceID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UserDevices lists the devices that are accounts of parent.
