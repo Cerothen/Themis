@@ -14,6 +14,7 @@ import urllib.error, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = "io.github.cerothen.themis"
 GAME = "com.example.game"
+SETTINGS = "com.android.settings"
 PUSH = "com.example.push"
 PORT = int(os.environ.get("THEMIS_E2E_PORT", 18991))  # with ANDROID_SERIAL, for runs side by side
 SDK = os.environ.get("ANDROID_HOME", "/opt/android-sdk")
@@ -557,13 +558,18 @@ class Run:
         link = lambda group: s.edit("device", self.dev, path, {**{k: a[k] for k in ("loginMode", "defaultChildId", "childIds")},
                                     "users": [{"key": u["key"], "childId": self.kid, "softwareGroupId": group}]})
         sh(f"pm install-existing --user {id} {GAME}")
+        # The small system images have no settings app, so there a stand-in takes its place.
+        stand_in = f"package:{SETTINGS}" not in sh("pm list packages").split()
+        if stand_in:
+            with tempfile.TemporaryDirectory() as d:
+                adb("install", "--user", str(id), build_app(d, "SettingsManifest.xml"))
         state = lambda who: (lambda m: m and m[1])(re.search(rf"User {who}:.*suspended=(\w+)", sh(f"dumpsys -t 60 package {GAME}")))
         link(None)
         check("without an app list its child's rules decide", wait(lambda: state(id) == "false", 90, 2))
         link(apps["id"])
         check("only the apps of its list open in it", wait(lambda: state(id) == "true", 90, 2))
         check("the main user keeps its own rules", state(0) == "false")
-        blocked = lambda: "suspended=true" in re.search(rf"User {id}:.*", sh("dumpsys -t 60 package com.android.settings"))[0]
+        blocked = lambda: bool(re.search(rf"User {id}:.*suspended=true", sh(f"dumpsys -t 60 package {SETTINGS}")))
         check("nor do Android's settings", wait(blocked, 60, 2))
         awake()
         # To parents it stays one device: they send to it, and the right user's copy answers.
@@ -586,19 +592,15 @@ class Run:
             wait(lambda: tap("Set up control"), 60, 2)
             time.sleep(3)
             seen = texts()
-            check("setup there names this user and no Wireless debugging", any(f"--user {id}" in t for t in seen) and not any("Wireless" in t for t in seen), seen)
+            check("setup there names this user and no Wireless debugging", any(f"--user {id}" in t for t in seen) and not any("Set up over Wireless" in t for t in seen), seen)
+            tap("Allow through the main user")
+            check("the main user's copy is reached from here", wait(lambda: any("Pair Wireless debugging" in x for x in texts()), 60, 2), texts())
             for _ in range(6):
                 if tap("Usage access"):
                     break
                 sh("input swipe 300 900 300 400")
-            check("the device PIN opens Android's settings", wait(lambda: front() == "com.android.settings", 40, 2), front())
+            check("the device PIN opens Android's settings", wait(lambda: front() == SETTINGS, 40, 2), front())
             check("which are open for a parent only", not blocked())
-            sh(f"am start --user {id} -n {PKG}/{PKG}.agent.MainActivity")
-            for _ in range(6):
-                if tap("Allow through the main user"):
-                    break
-                sh("input swipe 300 400 300 900")
-            check("the main user's copy is reached from here", wait(lambda: any("Pair Wireless debugging" in x for x in texts()), 60, 2), texts())
             sh("input keyevent 223")
             check("and closed again after the screen was off", wait(blocked, 60, 2))
             awake()
@@ -607,6 +609,8 @@ class Run:
         r = s.command(self.dev, "remove_user", {"key": u["key"]}, 120)
         check("Themis removes the user while it is on the screen", r["status"] == "done" and f"{{{id}:" not in sh("pm list users"), r.get("result") or r["status"])
         check("and the server forgets it", wait(lambda: second() is None, 90, 3))
+        if stand_in:
+            sh(f"pm uninstall {SETTINGS}")
 
     def alive(self):
         end = self.window("no_access")
@@ -814,7 +818,7 @@ class Run:
 
 
 def build_app(out, manifest="AndroidManifest.xml"):
-    """Compiles a small app: the one that gets blocked, or with the other manifest a push app."""
+    """Compiles a small app: the one that gets blocked, or with another manifest a push app or the like."""
     tools, platform = sorted(glob.glob(f"{SDK}/build-tools/*"))[-1], sorted(glob.glob(f"{SDK}/platforms/*"))[-1] + "/android.jar"
     src, quiet = HERE + "/target", {"check": True, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     subprocess.run(["javac", "-source", "11", "-target", "11", "-cp", platform, "-d", out, *glob.glob(src + "/src/com/example/*/*.java")], **quiet)

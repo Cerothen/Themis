@@ -1088,7 +1088,8 @@
     "deletePlayed_other": "{{count}} rounds in the learning report were played with this version. After deleting it, a replay opens the game’s active version instead, which may ask something else or judge the answer differently. This can’t be undone.",
     "deleteUnplayed": "No round in the learning report was played with this version.",
     "otherVersion": "The version this round was played with was deleted. This is version {{version}}, which may ask something else or judge the answer differently.",
-    "noVoice": "This browser has no voice that can read this game aloud. Add an English voice in the system’s speech settings, or try another browser."
+    "noVoice": "This browser has no voice that can read this game aloud. Add an English voice in the system’s speech settings, or try another browser.",
+    "reset": "Reset"
   },
   "add": {
     "title": "Add device",

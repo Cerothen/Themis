@@ -76,8 +76,10 @@ function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, Block[]>) {
 /** Program a robot to drive to its battery. */
 export default game<Puzzle, Block[]>({
   make(r, g) {
-    const n = g.n, size = n <= 1 ? 4 : n <= 3 ? 5 : n <= 6 ? 6 : 7, turns = n <= 0 ? 0 : n <= 3 ? 1 : n <= 6 ? 2 : 3;
-    const loops = n >= 2, longest = loops ? Math.min(size - 1, 5) : 3;
+    const n = g.n, size = n <= 3 ? 5 : n <= 6 ? 6 : 7, turns = n <= 0 ? 0 : n <= 3 ? 1 : n <= 6 ? 2 : 3;
+    const loops = n >= 2, longest = Math.min(size - 1, 5);
+    // The battery is well away from the robot, also when the way there bends back.
+    const far = n <= 0 ? 3 : size - 1, apart = (a: number, b: number) => Math.abs((a % size) - (b % size)) + Math.abs(Math.floor(a / size) - Math.floor(b / size));
     for (;;) {
       const start = r.int(0, size * size - 1), facing = r.int(0, 3), path = [start], solution: Block[] = [];
       let dir = facing, stuck = false;
@@ -91,7 +93,7 @@ export default game<Puzzle, Block[]>({
         if (loops && len > 1) solution.push(String(len) as Block, 'F');
         else solution.push(...Array<Block>(len).fill('F'));
       }
-      if (stuck || path.length < 3) continue;
+      if (stuck || apart(start, path[path.length - 1]) < far) continue;
       const free = Array.from({ length: size * size }, (_, c) => c).filter((c) => !path.includes(c));
       return {
         size, start, facing, battery: path[path.length - 1], walls: r.shuffle(free).slice(0, Math.floor((size * size) / 5)),

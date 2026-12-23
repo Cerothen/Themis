@@ -35,6 +35,7 @@ function Try({ v, chosen, permissions }: { v: Version; chosen: Record<string, un
   const { t, i18n } = useTranslation();
   const [grade, setGrade] = useState(v.manifest.supportedGrades?.[0] ?? '');
   const [seed, setSeed] = useState(randomSeed);
+  const [start, setStart] = useState(0);
   const schema = v.manifest.settingsSchema ?? [];
   const [values, setValues] = useState(chosen);
   const settings = Object.fromEntries(schema.map((f) => [f.key, values[f.key] ?? f.defaultValue]));
@@ -45,8 +46,9 @@ function Try({ v, chosen, permissions }: { v: Version; chosen: Record<string, un
         <Select label={t('f.grade')} data={v.manifest.supportedGrades ?? []} value={grade} allowDeselect={false} onChange={(g) => g && setGrade(g)} w={100} />
         <TextInput {...info('seed', t('cg.seed'))} value={seed} onChange={(e) => setSeed(e.currentTarget.value.replace(/\D/g, '').slice(0, 20))} />
         <Button variant="default" onClick={() => setSeed(randomSeed())}>{t('cg.newSeed')}</Button>
+        <Button variant="default" onClick={() => setStart((n) => n + 1)}>{t('cg.reset')}</Button>
       </Group>
-      <GameViewer gameId={v.gameId} version={v.version} config={config} permissions={permissions} lang={spokenIn(v, i18n.language)} />
+      <GameViewer key={start} gameId={v.gameId} version={v.version} config={config} permissions={permissions} lang={spokenIn(v, i18n.language)} />
       {schema.length > 0 && <GameSettings schema={schema} values={values} onChange={setValues} />}
     </Stack>
   );

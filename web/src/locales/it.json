@@ -1088,7 +1088,8 @@
     "deletePlayed_other": "{{count}} partite nel rapporto sull’apprendimento sono state giocate con questa versione. Dopo l’eliminazione, la replica apre la versione attiva del gioco, che può fare un’altra domanda o valutare la risposta in modo diverso. L’operazione non si può annullare.",
     "deleteUnplayed": "Nessuna partita nel rapporto sull’apprendimento è stata giocata con questa versione.",
     "otherVersion": "La versione con cui è stata giocata questa partita è stata eliminata. Questa è la versione {{version}}, che può fare un’altra domanda o valutare la risposta in modo diverso.",
-    "noVoice": "Questo browser non ha una voce in grado di leggere questo gioco. Aggiungi una voce inglese nelle impostazioni vocali del sistema o prova un altro browser."
+    "noVoice": "Questo browser non ha una voce in grado di leggere questo gioco. Aggiungi una voce inglese nelle impostazioni vocali del sistema o prova un altro browser.",
+    "reset": "Ricomincia"
   },
   "add": {
     "title": "Aggiungi dispositivo",

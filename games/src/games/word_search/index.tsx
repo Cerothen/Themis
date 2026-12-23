@@ -73,7 +73,7 @@ function View({ p, s, finish, set, live }: ViewProps<Puzzle, State>) {
 
 export default game<Puzzle, State>({
   make(r, g) {
-    const n = g.n, size = n <= 0 ? 6 : n <= 2 ? 7 : n <= 5 ? 9 : 10;
+    const n = g.n, size = n < 0 ? 5 : n === 0 ? 6 : n <= 2 ? 7 : n <= 5 ? 9 : 10;
     // Across and down first, then diagonal, then every way.
     const ways = [[1, 0], [0, 1], ...(n >= 3 ? [[1, 1]] : []), ...(n >= 6 ? [[-1, 0], [0, -1], [-1, -1], [-1, 1], [1, -1]] : [])];
     // This grade's words, then those of earlier grades: spelling lists have long words.

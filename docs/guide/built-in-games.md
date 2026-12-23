@@ -387,7 +387,7 @@ Lay out steps, turns and repeats that lead a robot past walls to its battery.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 12k+ | 12k+ | 47k+ | 7M+ | 8M+ | 72M+ | 72M+ | 72M+ | 72M+ | 72M+ |
+| 948k+ | 1M+ | 5M+ | 7M+ | 5M+ | 72M+ | 72M+ | 72M+ | 72M+ | 72M+ |
 
 ## Seeing shapes
 

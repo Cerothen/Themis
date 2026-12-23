@@ -20,7 +20,7 @@ Open a game to change its name, colour and note, and:
 
 ## Try a game
 
-**Try** opens a game in the browser as a child would see it.
+**Try** opens a game in the browser as a child would see it. **Reset** starts the same puzzle over, and **New seed** makes another one.
 
 ![Trying a game](images/try-game.webp)
 

@@ -64,6 +64,11 @@ test('the example of the specification installs from a compressed file and plays
   await expect(game.locator('#answers button')).toHaveCount(4);
   await game.locator('#answers').getByRole('button', { name: String(Number(sum) - Number(first)), exact: true }).click();
   await expect(app.dialog().getByText('Passed')).toBeVisible();
+  // Reset starts the same puzzle over.
+  await app.dialog().getByRole('button', { name: 'Reset' }).click();
+  await expect(app.dialog().getByText('Ready')).toBeVisible();
+  await expect(app.dialog().getByText('Passed')).toHaveCount(0);
+  await expect(game.locator('#task')).toContainText(`${first} + ? = ${sum}`);
 });
 
 test('every game can be tried', async ({ app, page }) => {

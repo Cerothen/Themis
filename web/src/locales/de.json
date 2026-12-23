@@ -1088,7 +1088,8 @@
     "deletePlayed_other": "{{count}} Runden im Lernbericht wurden mit dieser Version gespielt. Nach dem Löschen öffnet eine Wiederholung stattdessen die aktive Version des Spiels, die etwas anderes fragen oder die Antwort anders bewerten kann. Das lässt sich nicht rückgängig machen.",
     "deleteUnplayed": "Keine Runde im Lernbericht wurde mit dieser Version gespielt.",
     "otherVersion": "Die Version, mit der diese Runde gespielt wurde, wurde gelöscht. Dies ist Version {{version}}, die etwas anderes fragen oder die Antwort anders bewerten kann.",
-    "noVoice": "Dieser Browser hat keine Stimme, die dieses Spiel vorlesen kann. Fügen Sie in den Spracheinstellungen des Systems eine englische Stimme hinzu oder nehmen Sie einen anderen Browser."
+    "noVoice": "Dieser Browser hat keine Stimme, die dieses Spiel vorlesen kann. Fügen Sie in den Spracheinstellungen des Systems eine englische Stimme hinzu oder nehmen Sie einen anderen Browser.",
+    "reset": "Zurücksetzen"
   },
   "add": {
     "title": "Gerät hinzufügen",
