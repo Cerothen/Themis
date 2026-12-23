@@ -89,7 +89,7 @@ type Platform interface {
 	Lock(s Seat) error
 	SignOut(s Seat) error
 
-	Screenshot(s Seat) ([]byte, error)
+	Screenshot(s Seat, p Picture) ([]byte, error)
 	Input(s Seat, event json.RawMessage) error
 	Ring(on bool)
 
@@ -108,4 +108,10 @@ type Platform interface {
 	Remove() error
 	Wipe() error
 	Uptime() time.Duration
+}
+
+// Picture says how to take a picture of the screen, as JPEG.
+type Picture struct {
+	Width, Quality int  // at most this wide; quality is 1 to 100
+	Live           bool // one of many: the display is kept on
 }

@@ -64,9 +64,11 @@ Three ways to part with a device:
 ![The screen tab](images/device-screen.webp)
 
 - **Take a screenshot.** Kept as long as [retention](server-settings.md#retention) says.
-- **Watch** shows the screen live, about one picture a second. **Watch and control** also taps for you: click to tap, hold for a long press, drag to swipe, and use the buttons for back, home, recent apps and notifications.
+- **Watch** shows the screen live. **Watch and control** also taps for you: click to tap, hold for a long press, drag to swipe, turn the mouse wheel to scroll, and use the buttons for back, home, recent apps and notifications.
 - **Typing.** After a click on the picture, your keyboard types on the device, and pasting works. For longer text use **Text to type** and **Send**; it goes in where the cursor is on the device. **Special keys** has the keys and combinations your browser keeps for itself. On Windows that includes Ctrl+Alt+Del. Tablets before Android 13 accept text, Enter (Android 11 and later), Backspace, Del and the arrows inside a text field, but no combinations.
-- Sharing ends when you leave the page.
+- **Open in new tab** gives the screen a tab of its own and makes it as large as your window allows, whichever way the device is held. The buttons sit beside or below it.
+- The device wakes up and its screen stays on while you watch. It goes off as usual once you leave, or half a minute after the device lost the server. After 30 minutes without a movement on your side the live view ends.
+- **How fluent it is.** Below the picture you see how many pictures a second arrive. Up to 15 are possible on Android when setup allowed screen capture without asking; otherwise Android gives about 3, and 1 on Android 11. Only changes are sent, so a still screen shows a low number. A slow connection gets smaller pictures.
 
 Android 11 and later with the accessibility service needs no confirmation. Older versions ask the child each time unless setup allowed it. Apps that protect their content, such as banks and some video apps, stay black.
 

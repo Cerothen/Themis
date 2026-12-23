@@ -26,7 +26,7 @@ export function useLiveEvents() {
       };
       ws.onmessage = (e) => {
         const type = typeof e.data === 'string' ? (JSON.parse(e.data) as { type?: string }).type : undefined;
-        // A live view sends one of these for every picture; the open window asks for the pictures itself.
+        // The open window asks for the pictures of a live view itself.
         if (type?.startsWith('live.')) return;
         // Someone opening an editor changes nothing but the lock lists.
         if (type === 'lock.changed') void qc.invalidateQueries({ queryKey: ['locks'] });

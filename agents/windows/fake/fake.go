@@ -143,7 +143,7 @@ func (c *Computer) Lock(core.Seat) error                       { return c.note("
 func (c *Computer) SignOut(core.Seat) error                    { return c.note("signout") }
 func (c *Computer) Input(_ core.Seat, e json.RawMessage) error { return c.note("input " + string(e)) }
 
-func (c *Computer) Screenshot(core.Seat) ([]byte, error) {
+func (c *Computer) Screenshot(core.Seat, core.Picture) ([]byte, error) {
 	m := image.NewRGBA(image.Rect(0, 0, 320, 180))
 	draw.Draw(m, m.Bounds(), image.NewUniform(color.RGBA{40, 90, 160, 255}), image.Point{}, draw.Src)
 	var b bytes.Buffer

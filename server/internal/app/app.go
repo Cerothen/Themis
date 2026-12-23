@@ -110,6 +110,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	}
 	h.Waker = a.wake
 	a.wake.Online = h.Online
+	a.wake.Result = func(id string) { h.Event("device.status", map[string]any{"id": id}) }
 
 	tlsFingerprint := ""
 	switch cfg.Listen.TLS {

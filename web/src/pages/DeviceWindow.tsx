@@ -1,6 +1,6 @@
 import { Alert, Badge, Button, Group, Image, Loader, PasswordInput, Select, SimpleGrid, Stack, Switch, Table, Text, Textarea, TextInput, UnstyledButton } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
@@ -45,6 +45,8 @@ export function useAnswer(id: string, command: string | null) {
 
 /** A device stops ringing by itself after this long. */
 const RING_MS = 5 * 60_000;
+/** The server sends a wake-up twice, with 75 seconds after each, before it counts as missed. */
+const WAKE_MS = 3 * 60_000;
 
 /** The buttons a parent wants at hand whatever tab is open: wake, sync, and ring or stop ringing. */
 export function DeviceFooter({ id }: { id: string }) {
@@ -56,9 +58,26 @@ export function DeviceFooter({ id }: { id: string }) {
   const recent = useQuery({ queryKey: ['device-commands', id], enabled: command, queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/commands', { params: { path: { id } } })), refetchInterval: 15_000 });
   const wake = useMutation({
     mutationFn: () => unwrap(api.POST('/api/v1/devices/{id}/wake', { params: { path: { id } } })),
-    onSuccess: (r) => notifications.show({ message: r.result === 'failed' ? `${t('dev.wakeResult.failed')} ${r.error ?? ''}` : t(`dev.wakeResult.${r.result}`), color: r.result === 'failed' ? 'red' : r.result === 'no_target' ? 'yellow' : 'green' }),
+    onSuccess: (r) => {
+      if (r.result === 'sent') return void answers();
+      notifications.show({ message: r.result === 'failed' ? `${t('dev.wakeResult.failed')} ${r.error ?? ''}` : t(`dev.wakeResult.${r.result}`), color: r.result === 'failed' ? 'red' : r.result === 'no_target' ? 'yellow' : 'green' });
+    },
     onError: failed,
   });
+  /** Follows a wake-up until the device got in touch or the server gave up on it. */
+  const answers = async () => {
+    const began = Date.now();
+    const note = notifications.show({ message: t('dev.wakeResult.sent'), loading: true, autoClose: false });
+    const end = (message: string, color: string) => notifications.update({ id: note, message, color, loading: false, autoClose: 8000 });
+    while (Date.now() - began < WAKE_MS) {
+      await new Promise((r) => { setTimeout(r, 2000); });
+      const s = await qc.fetchQuery({ ...deviceStatus(id), staleTime: 0 }).catch(() => null);
+      if (!s) continue;
+      if (s.wakeups?.answered || (s.lastSeenAt && s.wakeups?.sentAt && s.lastSeenAt >= s.wakeups.sentAt)) return end(t('dev.wakeResult.answered', { time: `${Math.max(1, Math.round((Date.now() - began) / 1000))} s` }), 'green');
+      if (s.wakeups?.answered === false) break;
+    }
+    end(t('dev.wakeResult.missed'), 'red');
+  };
   if (!command) return null;
   // Ringing is known from the last ring or stop, also one sent from another browser.
   const last = (recent.data ?? []).filter((c) => c.kind === 'ring' || c.kind === 'stop_ring').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
@@ -95,12 +114,26 @@ export function ConnectFirst({ hint, children }: { hint: string; children: () =>
 }
 
 /** What the device last reported; nothing while it is still being added. */
-export const useDeviceStatus = (id?: string | null) => useQuery({
+const deviceStatus = (id: string) => queryOptions({
   queryKey: ['device-status', id],
-  enabled: !!id,
-  queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/status', { params: { path: { id: id! } } })),
-  refetchInterval: 30_000,
+  queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/status', { params: { path: { id } } })),
 });
+export const useDeviceStatus = (id?: string | null) => useQuery({ ...deviceStatus(id ?? ''), enabled: !!id, refetchInterval: 30_000 });
+
+/** Says that wake-ups fail, and what is known about why. */
+function WakeTrouble({ w }: { w?: Schemas['DevicesWakeups'] }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  if (!w || (!w.missed && !w.limited)) return null;
+  const app = w.app || t('dev.pushApp');
+  return (
+    <Alert color={w.missed ? 'orange' : 'yellow'} title={w.missed ? t('dev.wakeMissed', { count: w.missed }) : undefined}>
+      {w.missed > 0 && <Text size="sm">{t('dev.wakeMissedText', { when: fmt.relative(w.sentAt) })}</Text>}
+      {w.error && <Text size="sm">{t('dev.wakeError', { error: w.error })}</Text>}
+      {w.limited && <Text size="sm">{t('dev.wakeLimited', { app })}</Text>}
+    </Alert>
+  );
+}
 
 /** Everything the device reports about itself. */
 export function DeviceStatusPanel({ id }: { id: string }) {
@@ -127,7 +160,8 @@ export function DeviceStatusPanel({ id }: { id: string }) {
     [t('f.enrolled'), fmt.dateTime(s.enrolledAt)],
     [t('f.lastSeen'), fmt.relative(s.lastSeenAt)],
     [t('f.nextCheckin'), s.connection === 'asleep' && s.nextCheckinAt ? fmt.dateTime(s.nextCheckinAt) : ''],
-    [t('dev.wake'), t(`dev.wakeBy_${s.wake ?? 'none'}`)],
+    [t('dev.wake'), [t(`dev.wakeBy_${s.wake ?? 'none'}`), s.wakeups?.app].filter(Boolean).join(', ')],
+    [t('dev.wakeLast'), s.wakeups?.sentAt ? `${fmt.relative(s.wakeups.sentAt)}, ${t(`dev.wakeWas.${s.wakeups.answered === undefined ? 'open' : s.wakeups.answered ? 'answered' : 'missed'}`)}` : ''],
     [t('dev.rulesAt'), fmt.relative(s.lastRulesAt)],
     [t('dev.uploadAt'), fmt.relative(s.lastUploadAt)],
     [t('dev.app'), s.now?.appLabel || s.now?.package || ''],
@@ -140,6 +174,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
         <KtTierBadge tier={s.controlTier} label={word(caps.data?.tiers?.find((x) => x.id === s.controlTier)?.name ?? '')} />
       </Group>
       {s.silentSince && <Alert color="orange">{t('dev.silent', { when: fmt.relative(s.silentSince) })}</Alert>}
+      <WakeTrouble w={s.wakeups} />
       {s.signedBy && key.data && s.signedBy !== key.data.fingerprint && <Alert color="orange">{t('ops.otherKeyDevice')}</Alert>}
       {tooNew.length > 0 && <Alert color="yellow">{t('dev.gamesTooNew', { games: tooNew.join(', ') })}</Alert>}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">

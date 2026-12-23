@@ -452,7 +452,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
-			if d.Hub != nil && d.Hub.Online(use) {
+			if d.Hub != nil && d.Hub.Reachable(ctx, use) {
 				out.Body.Result = "online"
 				return out, nil
 			}

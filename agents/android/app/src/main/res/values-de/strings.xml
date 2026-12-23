@@ -244,6 +244,7 @@
     <string name="perm_accessibility">Bedienungshilfe</string>
     <string name="perm_admin">Geräteadministrator</string>
     <string name="perm_background">Im Hintergrund weiterlaufen</string>
+    <string name="perm_push">%1$s ohne Akkulimit laufen lassen (Akku, Uneingeschränkt), damit der Server dieses Gerät wecken kann</string>
     <string name="perm_location">Standort</string>
     <string name="perm_files">Zugriff auf alle Dateien</string>
     <string name="perm_notifications">Benachrichtigungen</string>

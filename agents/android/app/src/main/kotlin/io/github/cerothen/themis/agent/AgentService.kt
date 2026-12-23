@@ -181,7 +181,7 @@ class AgentService : Service(), Commands.Host {
     private fun checkinWait(done: Int): Int {
         val rules = app.enforcer.rulesNow() ?: return 5
         return if (screenOn) rules.int("device.checkin_screen_on_minutes", 5).coerceIn(1, 24 * 60)
-        else SleepSchedule.minutes(rules.int("device.checkin_minutes", 20), rules.int("device.checkin_no_push_minutes", 30), done, push = app.store.wakeRegistered != null)
+        else SleepSchedule.minutes(rules.int("device.checkin_minutes", 20), rules.int("device.checkin_no_push_minutes", 30), done, push = app.store.wakeRegistered != null && !app.store.wakeUnreliable)
     }
 
     /**
@@ -502,6 +502,7 @@ class AgentService : Service(), Commands.Host {
             }
             step(R.string.step_apps) { reportApps() }
             step(R.string.step_wake) { WakePush.sync(this, r.wake) }
+            scope.launch(Dispatchers.IO) { SelfHelp.run(this@AgentService) }
             if (app.enforcer.rulesNow()?.flag("device.auto_update", true) != false) step(R.string.step_update) { Updater.check(this, force = false) }
         } catch (e: RevokedException) {
             // A parent removed this device from the server: let go of it.
@@ -560,6 +561,7 @@ class AgentService : Service(), Commands.Host {
             signedBy = Updater.ownSigners(this).firstOrNull(),
             webEngine = WebEngine.version(this),
             nextCheckinMinutes = nextCheckinMinutes,
+            pushApp = WakePush.report(this),
         )
     }
 
@@ -717,6 +719,7 @@ class AgentService : Service(), Commands.Host {
             socket = null
             SyncStatus.socketConnected = false
             if (!socketWanted) { backoff = 5_000L; continue }
+            if (live.active) backoff = 1_000L // a parent is waiting
             withTimeoutOrNull(backoff) { socketWake.receive() }
             backoff = (backoff * 2).coerceAtMost(5 * 60_000L)
         }

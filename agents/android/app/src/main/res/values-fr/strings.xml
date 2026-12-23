@@ -244,6 +244,7 @@
     <string name="perm_accessibility">Service d’accessibilité</string>
     <string name="perm_admin">Administrateur de l’appareil</string>
     <string name="perm_background">Rester actif en arrière-plan</string>
+    <string name="perm_push">Laisser %1$s sans limite de batterie (Batterie, Sans restriction), pour que le serveur puisse réveiller cet appareil</string>
     <string name="perm_location">Localisation</string>
     <string name="perm_files">Accès à tous les fichiers</string>
     <string name="perm_notifications">Notifications</string>

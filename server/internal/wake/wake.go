@@ -37,7 +37,14 @@ const (
 	MinGap     = 30 * time.Second
 	RulesDelay = time.Minute
 	TTL        = 3 * time.Hour
+	// Unreliable is how many wake-ups in a row a device must miss until it is told to check in as
+	// often as one that no push can wake.
+	Unreliable = 2
 )
+
+// answerTime is how long a woken device has to get in touch. After that the wake-up is sent once
+// more, and after as long again it counts as missed. Tests shorten it.
+var answerTime = 75 * time.Second
 
 // Target is what a tablet registers.
 type Target struct {
@@ -52,6 +59,7 @@ type Offer struct {
 	UnifiedPushVapid string    `json:"unifiedPushVapid,omitempty" doc:"Server VAPID public key; set when UnifiedPush is accepted"`
 	FCM              *FCMOffer `json:"fcm,omitempty" doc:"Firebase app values for initialising FCM at runtime; set when FCM is configured"`
 	Registered       string    `json:"registered,omitempty" enum:"fcm,unifiedpush" doc:"The kind of wake target the server holds for this tablet, if any"`
+	Unreliable       bool      `json:"unreliable,omitempty" doc:"The last wake-ups got no answer: check in as if there were no push, and register again"`
 }
 
 // FCMOffer holds the public Firebase app values a tablet needs (no secrets).
@@ -78,10 +86,13 @@ type Service struct {
 
 	// Online, if set, reports tablets with a live connection; they need no wake-up.
 	Online func(deviceID string) bool
+	// Result, if set, hears when a wake-up was answered or missed.
+	Result func(deviceID string)
 
 	mu   sync.Mutex
 	next map[string]*planned
 	last map[string]time.Time
+	open map[string]string // when the wake-up that waits for an answer was first sent
 }
 
 type planned struct {
@@ -91,7 +102,7 @@ type planned struct {
 
 // New returns a service. FCM credentials are read once here.
 func New(ctx context.Context, db *sql.DB, p *push.Service, cfg config.Wake) (*Service, error) {
-	s := &Service{DB: db, Push: p, unifiedPush: cfg.UnifiedPush && p != nil, last: map[string]time.Time{}, next: map[string]*planned{}}
+	s := &Service{DB: db, Push: p, unifiedPush: cfg.UnifiedPush && p != nil, last: map[string]time.Time{}, next: map[string]*planned{}, open: map[string]string{}}
 	if cfg.FCM.Enabled() {
 		b, err := os.ReadFile(cfg.FCM.CredentialsFile)
 		if err != nil {
@@ -116,7 +127,9 @@ func (s *Service) Offer(ctx context.Context, deviceID string) *Offer {
 		return nil
 	}
 	o := &Offer{}
-	_ = s.DB.QueryRowContext(ctx, `SELECT kind FROM device_wake WHERE device_id = ?`, deviceID).Scan(&o.Registered)
+	var missed int
+	_ = s.DB.QueryRowContext(ctx, `SELECT kind, missed FROM device_wake WHERE device_id = ?`, deviceID).Scan(&o.Registered, &missed)
+	o.Unreliable = missed >= Unreliable
 	if s.unifiedPush {
 		o.UnifiedPushVapid = s.Push.PublicKey
 	}
@@ -221,8 +234,57 @@ func (s *Service) send(deviceID string, p *planned) {
 // ErrNoTarget means the tablet has not registered a usable wake target.
 var ErrNoTarget = errors.New("tablet has no wake target")
 
-// WakeNow sends one wake message and waits for the push service's answer.
+// WakeNow sends one wake message and waits for the push service's answer. Whether the device
+// answers is looked at in the background.
 func (s *Service) WakeNow(ctx context.Context, deviceID string) error {
+	sent := now()
+	err := s.push(ctx, deviceID)
+	if errors.Is(err, ErrNoTarget) {
+		return err
+	}
+	s.mu.Lock()
+	_, waiting := s.open[deviceID]
+	if !waiting {
+		s.open[deviceID] = sent
+	}
+	s.mu.Unlock()
+	if !waiting {
+		_, _ = s.DB.ExecContext(ctx, `UPDATE device_wake SET sent_at = ?, answered = NULL WHERE device_id = ?`, sent, deviceID)
+		time.AfterFunc(answerTime, func() { s.look(deviceID, sent, false) })
+	}
+	return err
+}
+
+// look sees whether a device got in touch since it was woken. If not, it is woken once
+// more, and then the wake-up counts as missed.
+func (s *Service) look(deviceID, sent string, again bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	var answered bool
+	err := s.DB.QueryRowContext(ctx, `SELECT coalesce(last_seen_at, '') >= ? FROM device WHERE id = ?`, sent, deviceID).Scan(&answered)
+	if err == nil && !answered && !again {
+		slog.Info("wake: no answer, sent again", "device", deviceID)
+		if s.push(ctx, deviceID) != ErrNoTarget {
+			time.AfterFunc(answerTime, func() { s.look(deviceID, sent, true) })
+			return
+		}
+	}
+	s.mu.Lock()
+	delete(s.open, deviceID)
+	s.mu.Unlock()
+	if err != nil {
+		return // the device is gone
+	}
+	if !answered {
+		slog.Warn("wake: the device did not answer", "device", deviceID)
+	}
+	_, _ = s.DB.ExecContext(ctx, `UPDATE device_wake SET answered = ?1, missed = CASE WHEN ?1 THEN 0 ELSE missed + 1 END WHERE device_id = ?2`, answered, deviceID)
+	if s.Result != nil {
+		s.Result(deviceID)
+	}
+}
+
+func (s *Service) push(ctx context.Context, deviceID string) error {
 	var kind, target, p256dh, auth string
 	err := s.DB.QueryRowContext(ctx, `SELECT kind, target, p256dh, auth FROM device_wake WHERE device_id = ?`, deviceID).Scan(&kind, &target, &p256dh, &auth)
 	if errors.Is(err, sql.ErrNoRows) {

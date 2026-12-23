@@ -112,6 +112,10 @@ class Store(private val context: Context) {
     var wakeRegistered: String? by text()
     /** The server takes UnifiedPush addresses, so a push app that isn't registered yet is worth keeping too. */
     var wakeOffered: Boolean by flag()
+    /** The last wake-ups didn't arrive, so check-ins don't count on them. */
+    var wakeUnreliable: Boolean by flag()
+    /** When [SelfHelp] last tried, in wall-clock millis. */
+    var selfHelpAt: Long by long()
     /** The push app this device protects from being uninstalled or stopped, as Device Owner. */
     var wakeGuarded: String? by text()
     /** The Firebase app values from the server (JSON), so FCM can start before the first check-in. */

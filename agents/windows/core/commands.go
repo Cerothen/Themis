@@ -241,7 +241,7 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 		if !seat.Active() {
 			return nil, errNoSeat
 		}
-		jpeg, err := a.os.Screenshot(seat)
+		jpeg, err := a.os.Screenshot(seat, Picture{Width: 1600, Quality: 72})
 		if err != nil {
 			return nil, err
 		}
@@ -306,33 +306,7 @@ func (a *Agent) share(control bool) {
 	}
 	a.log.Info("live view started", "account", seat.Name, "control", control)
 	go func() {
-		failed := 0
-		for failed < 10 {
-			a.mu.Lock()
-			on, seat := a.sharing && a.shares == mine && a.seat.Active(), a.seat
-			a.mu.Unlock()
-			if !on {
-				break
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			jpeg, err := a.os.Screenshot(seat)
-			keep := true
-			if err == nil {
-				keep, err = a.Client.PutFrame(ctx, jpeg)
-			}
-			cancel()
-			if err != nil {
-				failed++
-				a.log.Debug("live view", "err", err)
-				time.Sleep(time.Second)
-				continue
-			}
-			failed = 0
-			if !keep {
-				break
-			}
-			time.Sleep(300 * time.Millisecond)
-		}
+		a.pictures(mine)
 		a.mu.Lock()
 		newer := a.shares != mine // stopped and started again at once
 		if !newer {

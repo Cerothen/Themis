@@ -89,13 +89,9 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 			if len(in.RawBody) == 0 {
 				return nil, huma.Error422UnprocessableEntity("empty image")
 			}
-			seq, keep := d.Live.Put(dev, in.RawBody, d.Now())
-			if d.Hub != nil {
-				if keep {
-					d.Hub.Event("live.frame", map[string]any{"deviceId": dev, "seq": seq})
-				} else {
-					d.Hub.Event("live.stopped", map[string]string{"deviceId": dev})
-				}
+			keep := d.Live.Put(dev, in.RawBody, d.Now())
+			if !keep && d.Hub != nil {
+				d.Hub.Event("live.stopped", map[string]string{"deviceId": dev})
 			}
 			return &struct{ Body LiveResult }{LiveResult{keep}}, nil
 		})

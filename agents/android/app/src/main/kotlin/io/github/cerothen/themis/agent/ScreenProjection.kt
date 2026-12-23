@@ -18,6 +18,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.DisplayMetrics
+import android.view.Display
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CompletableDeferred
@@ -26,8 +28,8 @@ import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayOutputStream
 
 /**
- * Screen capture through MediaProjection, for tablets where the accessibility service can't take
- * screenshots (Android 9 and 10, or accessibility off). Android asks the child each time unless
+ * Screen capture through MediaProjection: for a live view, and where the accessibility service can't
+ * take screenshots (Android 9 and 10, or accessibility off). Android asks the child each time unless
  * `appops set <package> PROJECT_MEDIA allow` was run during setup. The status bar shows a cast
  * icon while it runs, and it stops after each screenshot or live session.
  */
@@ -35,6 +37,9 @@ class ScreenProjection : Service() {
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
+    private var width = 0
+    private var height = 0
+    private var last: ByteArray? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -52,18 +57,20 @@ class ScreenProjection : Service() {
         try {
             val mpm = getSystemService(MediaProjectionManager::class.java)
             val p = mpm.getMediaProjection(intent.getIntExtra(EXTRA_CODE, 0), data) ?: throw IllegalStateException("No projection")
-            val m = resources.displayMetrics
-            val r = ImageReader.newInstance(m.widthPixels, m.heightPixels, PixelFormat.RGBA_8888, 2)
+            val (w, h) = size(START_SIDE)
+            val r = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 3)
             p.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() { DebugLog.i(TAG, "ended"); release(); stopSelf() }
             }, Handler(Looper.getMainLooper()))
-            display = p.createVirtualDisplay("capture", m.widthPixels, m.heightPixels, m.densityDpi,
+            display = p.createVirtualDisplay("capture", w, h, resources.displayMetrics.densityDpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, null)
             projection = p
             reader = r
+            width = w
+            height = h
             active = this
             ready?.complete(Unit)
-            DebugLog.i(TAG, "capturing ${m.widthPixels}x${m.heightPixels}")
+            DebugLog.i(TAG, "capturing at ${w}x$h")
         } catch (e: Exception) {
             DebugLog.w(TAG, "projection failed", e)
             ready?.completeExceptionally(e)
@@ -78,6 +85,7 @@ class ScreenProjection : Service() {
         super.onDestroy()
     }
 
+    @Synchronized
     private fun release() {
         if (active === this) active = null
         runCatching { display?.release() }
@@ -88,28 +96,51 @@ class ScreenProjection : Service() {
         projection = null
     }
 
-    /** The newest frame as JPEG, at most [maxSide] pixels on its long side, or null when none came yet. */
+    /**
+     * The newest frame as JPEG with [maxSide] pixels on its long side at most, or null when nothing
+     * changed since the last one. Android does the scaling. A screen that was turned, or another
+     * size, needs a new surface first, whose picture comes with the next call.
+     */
+    @Synchronized
     private fun frame(maxSide: Int, quality: Int): ByteArray? {
+        val (w, h) = size(maxSide)
+        if (w != width || h != height) {
+            val old = reader
+            val new = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 3)
+            val d = display ?: return null
+            d.resize(w, h, resources.displayMetrics.densityDpi)
+            d.surface = new.surface
+            reader = new
+            width = w
+            height = h
+            runCatching { old?.close() }
+            return null
+        }
         val image = reader?.acquireLatestImage() ?: return null
         try {
             val plane = image.planes[0]
             val rowPixels = plane.rowStride / plane.pixelStride
             val full = Bitmap.createBitmap(rowPixels, image.height, Bitmap.Config.ARGB_8888)
             full.copyPixelsFromBuffer(plane.buffer)
-            val cropped = Bitmap.createBitmap(full, 0, 0, image.width, image.height)
-            if (cropped !== full) full.recycle()
-            val scale = maxSide.toFloat() / maxOf(cropped.width, cropped.height)
-            val out = if (scale < 1f) {
-                Bitmap.createScaledBitmap(cropped, (cropped.width * scale).toInt(), (cropped.height * scale).toInt(), true).also { cropped.recycle() }
-            } else cropped
+            val out = Bitmap.createBitmap(full, 0, 0, image.width, image.height)
+            if (out !== full) full.recycle()
             return ByteArrayOutputStream().use { bytes ->
                 out.compress(Bitmap.CompressFormat.JPEG, quality, bytes)
                 out.recycle()
                 bytes.toByteArray()
-            }
+            }.also { last = it }
         } finally {
             image.close()
         }
+    }
+
+    /** The whole screen as it is turned now, bars included, so that a tap lands where the picture shows it. */
+    @Suppress("DEPRECATION")
+    private fun size(maxSide: Int): Pair<Int, Int> {
+        val m = DisplayMetrics()
+        getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(m)
+        val scale = minOf(1f, maxSide.toFloat() / maxOf(m.widthPixels, m.heightPixels))
+        return (m.widthPixels * scale).toInt() to (m.heightPixels * scale).toInt()
     }
 
     /** Asks Android for the projection (shows the consent dialog unless PROJECT_MEDIA is allowed). */
@@ -137,6 +168,7 @@ class ScreenProjection : Service() {
 
     companion object {
         private const val TAG = "ScreenProjection"
+        private const val START_SIDE = 1024
         private const val ASK_ID = 31
         private const val EXTRA_CODE = "code"
         private const val EXTRA_DATA = "data"
@@ -146,7 +178,7 @@ class ScreenProjection : Service() {
         @Volatile private var ready: CompletableDeferred<Unit>? = null
 
         /** Starts capturing (asking the child when needed) and waits until frames can be read. */
-        private suspend fun start(ctx: Context) {
+        suspend fun start(ctx: Context, waitMs: Long = 90_000) {
             if (active != null) return
             val d = CompletableDeferred<Unit>().also { ready = it }
             val consent = Intent(ctx, Consent::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
@@ -168,7 +200,7 @@ class ScreenProjection : Service() {
                 runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).notify(ASK_ID, n) }
             }
             try {
-                withTimeout(90_000) { d.await() }
+                withTimeout(waitMs) { d.await() }
             } finally {
                 runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).cancel(ASK_ID) }
             }
@@ -181,8 +213,12 @@ class ScreenProjection : Service() {
                 active?.frame(maxSide, quality)?.let { return it }
                 delay(100)
             }
+            active?.last?.let { return it } // a screen that stands still
             throw IllegalStateException("No frame from screen capture")
         }
+
+        /** The next frame of a running capture, or null when the screen didn't change. */
+        fun next(maxSide: Int, quality: Int): ByteArray? = active?.frame(maxSide, quality)
 
         val running: Boolean get() = active != null
 

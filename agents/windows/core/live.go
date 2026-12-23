@@ -1,0 +1,104 @@
+package core
+
+import (
+	"bytes"
+	"context"
+	"time"
+)
+
+const (
+	liveGap     = 80 * time.Millisecond // at most about 12 pictures a second
+	liveRepeat  = 3 * time.Second       // a screen that stays the same is still sent this often
+	livePatient = 30 * time.Second      // without a picture for so long, the live view ends
+)
+
+// liveSteps are the pictures of a live view, from the best to what a slow connection carries.
+var liveSteps = []Picture{{1600, 70, true}, {1280, 60, true}, {1024, 50, true}, {800, 45, true}, {640, 40, true}}
+
+// livePace picks the step by how long pictures take to send.
+type livePace struct {
+	step int
+	took time.Duration // on average
+}
+
+func (p *livePace) sent(took time.Duration) {
+	if p.took == 0 {
+		p.took = took
+	}
+	p.took = (3*p.took + took) / 4
+	switch {
+	case p.took > 250*time.Millisecond && p.step < len(liveSteps)-1:
+		p.step++
+	case p.took < 80*time.Millisecond && p.step > 0:
+		p.step--
+	default:
+		return
+	}
+	p.took = 150 * time.Millisecond // see how the new size does before changing again
+}
+
+// pictures takes pictures of the screen and sends them, until nobody watches live view number
+// mine any more. While one is on its way the next is taken already.
+func (a *Agent) pictures(mine int) {
+	pace := livePace{step: 1}
+	type result struct {
+		keep bool
+		err  error
+		took time.Duration
+	}
+	var last []byte
+	var sentAt time.Time
+	var way chan result // the picture on its way, if any
+	good := time.Now()
+	// arrived waits for it; false ends the live view.
+	arrived := func() bool {
+		if way == nil {
+			return true
+		}
+		r := <-way
+		way = nil
+		if r.err != nil {
+			a.log.Debug("live view", "err", r.err)
+			time.Sleep(time.Second)
+			last = nil
+			return true
+		}
+		good = time.Now()
+		pace.sent(r.took)
+		return r.keep
+	}
+	for time.Since(good) < livePatient {
+		began := time.Now()
+		a.mu.Lock()
+		on, seat := a.sharing && a.shares == mine && a.seat.Active(), a.seat
+		a.mu.Unlock()
+		if !on {
+			break
+		}
+		jpeg, err := a.os.Screenshot(seat, liveSteps[pace.step])
+		if !arrived() {
+			return
+		}
+		if err != nil {
+			a.log.Debug("live view", "err", err)
+			time.Sleep(time.Second)
+			continue
+		}
+		if !bytes.Equal(jpeg, last) || time.Since(sentAt) > liveRepeat {
+			last, sentAt = jpeg, time.Now()
+			c := make(chan result, 1)
+			way = c
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				defer cancel()
+				at := time.Now()
+				keep, err := a.Client.PutFrame(ctx, jpeg)
+				c <- result{keep, err, time.Since(at)}
+			}()
+		} else {
+			good = time.Now()
+		}
+		time.Sleep(liveGap - time.Since(began))
+	}
+	arrived()
+}

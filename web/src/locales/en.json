@@ -838,7 +838,7 @@
     "message": "Send a message",
     "messageTitle": "Title",
     "messageBody": "Message",
-    "fullScreen": "Show full screen",
+    "fullScreen": "Full screen",
     "send": "Send",
     "lockPassword": "Screen lock password",
     "lockPasswordHint": "Replaces the device's own screen lock. Leave empty to remove it.",
@@ -863,8 +863,8 @@
     "watch": "Watch",
     "control": "Watch and control",
     "disconnect": "Disconnect",
-    "liveQuiet": "The device stopped sending. It may be asleep or offline.",
-    "controlHint": "Click to tap, hold for a long press, drag to swipe. After a click on the picture your keyboard types on the device. The child sees that you are in control.",
+    "liveQuiet": "The device stopped sending. Trying to connect again.",
+    "controlHint": "Click to tap, hold for a long press, drag to swipe, turn the mouse wheel to scroll. After a click on the picture your keyboard types on the device. The child sees that you are in control.",
     "key": {
       "back": "Back",
       "home": "Home",
@@ -929,9 +929,11 @@
     "syncNow": "Sync",
     "wakeResult": {
       "online": "The device is already connected.",
-      "sent": "Wake-up sent. The device should connect in a moment.",
+      "sent": "Wake-up sent. Waiting for the device.",
       "no_target": "This device has no push service, so it can’t be woken. It answers at its next check-in.",
-      "failed": "The wake-up could not be sent."
+      "failed": "The wake-up could not be sent.",
+      "answered": "The device answered after {{time}}.",
+      "missed": "The device did not answer, though it was woken twice. The Status tab says more."
     },
     "controlArea": "Device screen, takes mouse and keyboard",
     "specialKeys": "Special keys",
@@ -984,7 +986,25 @@
     "switchTo": "Open on the device",
     "ownApp": "Manages this device",
     "wakeApp": "Wakes this device",
-    "wakeAppRemove": "The server wakes this device through {{name}}. Without it, commands and changes arrive only when the device next checks in by itself."
+    "wakeAppRemove": "The server wakes this device through {{name}}. Without it, commands and changes arrive only when the device next checks in by itself.",
+    "liveRate_one": "{{count}} picture a second",
+    "liveRate_other": "{{count}} pictures a second",
+    "liveIdle": "The live view ended because nothing happened here for 30 minutes.",
+    "pushApp": "the push app",
+    "wakeLast": "Last wake-up",
+    "wakeWas": {
+      "open": "waiting for the device",
+      "answered": "answered",
+      "missed": "no answer"
+    },
+    "wakeMissed_one": "The last wake-up got no answer",
+    "wakeMissed_other": "The last {{count}} wake-ups got no answer",
+    "wakeMissedText": "The last one was sent {{when}}, twice. Commands arrive when the device next checks in or its screen goes on. After two missed wake-ups it checks in every 30 minutes until one works again.",
+    "wakeError": "The push service answered: {{error}}",
+    "wakeLimited": "Battery saving can cut off {{app}} while the device sleeps. On the device, open Settings, Apps, {{app}}, Battery and choose Unrestricted.",
+    "popOut": "Open in new tab",
+    "popOutBlocked": "Your browser blocked the new tab. Allow pop-ups for this page and try again.",
+    "liveEnded": "The live view has ended."
   },
   "kid": {
     "picture": "Upload a picture",

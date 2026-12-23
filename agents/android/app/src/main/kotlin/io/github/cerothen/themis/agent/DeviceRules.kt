@@ -23,6 +23,8 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
     private var restrictions: Set<String>? = null
     private var cameraOff: Boolean? = null
     private var captureOff: Boolean? = null
+    /** Screenshots and live views going on. */
+    private val captures = java.util.concurrent.atomic.AtomicInteger()
     private var autoTime: Boolean? = null
     private var wifi: Any? = null
     /** A push app a parent is removing: not protected again meanwhile. */
@@ -86,7 +88,7 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
         if (before != want) DebugLog.i(TAG, "restrictions: ${want.sorted().joinToString().ifEmpty { "none" }}${if (paused) " (paused)" else ""}${if (inCall) " (in a call)" else ""}")
         restrictions = want
         blocked("camera").let { if (it != cameraOff) { attempt("camera") { dpm.setCameraDisabled(admin, it) }; cameraOff = it } }
-        blocked("screen_capture").let { if (it != captureOff) { attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, it) }; captureOff = it } }
+        blocked("screen_capture").let { if (it != captureOff) { attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, it && captures.get() == 0) }; captureOff = it } }
         if (!wholeDevice) return
         rules.flag("android.auto_time").let { on ->
             if (on != autoTime) attempt("automatic time") {
@@ -120,11 +122,12 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
         guard(null, false)
     }
 
-    /** Runs [block] with screen capture allowed, for a screenshot a parent asked for. */
+    /** Runs [block] with screen capture allowed, for pictures a parent asked for. */
     suspend fun <T> capturing(block: suspend () -> T): T {
-        val off = captureOff == true
-        if (off) attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, false) }
-        try { return block() } finally { if (off) attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, true) } }
+        if (captures.getAndIncrement() == 0 && captureOff == true) attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, false) }
+        try { return block() } finally {
+            if (captures.decrementAndGet() == 0 && captureOff == true) attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, true) }
+        }
     }
 
     /** Runs [block] with installs allowed, for this app's own update. */

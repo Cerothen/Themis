@@ -53,7 +53,11 @@ func Secure(pipe string) error {
 	newWire(conn, func(kind string, data json.RawMessage) (any, error) {
 		switch kind {
 		case "shot":
-			return screenshot()
+			var p core.Picture
+			if err := json.Unmarshal(data, &p); err != nil {
+				return nil, err
+			}
+			return screenshot(p)
 		case "input":
 			var i input
 			if err := json.Unmarshal(data, &i); err != nil {

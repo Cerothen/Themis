@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -570,6 +571,26 @@ func TestLiveView(t *testing.T) {
 	d.raw("POST", "/api/device/v1/live/frame", "image/jpeg", jpeg, 200)
 	if got := c.raw("GET", "/api/v1/devices/"+d.id+"/live", "", nil, 200); base64.StdEncoding.EncodeToString(got) != base64.StdEncoding.EncodeToString(jpeg) {
 		t.Errorf("got %d bytes", len(got))
+	}
+	// Whoever waits gets the next picture as soon as it comes, and never the same one twice.
+	next := func(after string) (string, []byte) {
+		req, _ := http.NewRequest("GET", c.base+"/api/v1/devices/"+d.id+"/live?wait=true&after="+after, nil)
+		res, err := c.http.Do(req)
+		if err != nil {
+			t.Error(err)
+			return "", nil
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.Header.Get("X-Frame"), b
+	}
+	first, _ := next("0")
+	came := make(chan string)
+	go func() { n, b := next(first); came <- n + " " + strconv.Itoa(len(b)) }()
+	time.Sleep(100 * time.Millisecond)
+	d.raw("POST", "/api/device/v1/live/frame", "image/jpeg", jpeg[:50], 200)
+	if got := <-came; first == "" || !strings.HasSuffix(got, " 50") || strings.HasPrefix(got, first+" ") {
+		t.Errorf("after %q came %q", first, got)
 	}
 	c.do("POST", "/api/v1/devices/"+d.id+"/live/input", obj{"kind": "home"}, 409, nil) // no connection to send it over
 }

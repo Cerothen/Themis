@@ -33,7 +33,7 @@ func TestFCMSend(t *testing.T) {
 	if _, err := d.Exec(`INSERT INTO device (id, name, os, public_key, last_seen_at) VALUES ('d1', 'Tab', 'android', 'k', '2026-01-01T00:00:00.000Z')`); err != nil {
 		t.Fatal(err)
 	}
-	s := &Service{DB: d, fcm: &config.FCM{ProjectID: "p", AppID: "a", APIKey: "k", SenderID: "1"}, fcmClient: fcm.Client(), Endpoint: fcm.URL, last: map[string]time.Time{}, next: map[string]*planned{}}
+	s := &Service{DB: d, fcm: &config.FCM{ProjectID: "p", AppID: "a", APIKey: "k", SenderID: "1"}, fcmClient: fcm.Client(), Endpoint: fcm.URL, last: map[string]time.Time{}, next: map[string]*planned{}, open: map[string]string{}}
 	if o := s.Offer(ctx, "d1"); o == nil || o.FCM == nil || o.FCM.SenderID != "1" || o.UnifiedPushVapid != "" {
 		t.Fatalf("offer: %+v", o)
 	}
@@ -93,4 +93,55 @@ func TestPlan(t *testing.T) {
 	}
 	(*Service)(nil).Wake("d1")
 	(*Service)(nil).RulesChanged(t.Context())
+}
+
+// A wake-up without an answer is sent once more and then counts as missed; an answered one makes good.
+func TestAnswers(t *testing.T) {
+	answerTime = 50 * time.Millisecond
+	t.Cleanup(func() { answerTime = 75 * time.Second })
+	sent := make(chan struct{}, 10)
+	fcm := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sent <- struct{}{} }))
+	defer fcm.Close()
+	ctx := t.Context()
+	d, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if err := db.Migrate(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO device (id, name, os, public_key, last_seen_at) VALUES ('d1', 'Tab', 'android', 'k', '2026-01-01T00:00:00.000Z')`); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	s := &Service{DB: d, fcm: &config.FCM{ProjectID: "p", AppID: "a", APIKey: "k", SenderID: "1"}, fcmClient: fcm.Client(), Endpoint: fcm.URL,
+		last: map[string]time.Time{}, next: map[string]*planned{}, open: map[string]string{}, Result: func(string) { done <- struct{}{} }}
+	if err := s.Register(ctx, "d1", Target{Kind: FCM, Target: "tok-1"}); err != nil {
+		t.Fatal(err)
+	}
+	for n := 1; n <= Unreliable; n++ {
+		if err := s.WakeNow(ctx, "d1"); err != nil {
+			t.Fatal(err)
+		}
+		<-done
+		if len(sent) != 2 {
+			t.Fatalf("sent %d times", len(sent))
+		}
+		<-sent
+		<-sent
+		if got := s.Offer(ctx, "d1").Unreliable; got != (n >= Unreliable) {
+			t.Fatalf("after %d missed: unreliable %v", n, got)
+		}
+	}
+	if err := s.WakeNow(ctx, "d1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`UPDATE device SET last_seen_at = ? WHERE id = 'd1'`, now()); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+	if len(sent) != 1 || s.Offer(ctx, "d1").Unreliable {
+		t.Fatalf("an answered wake-up: sent %d times, unreliable %v", len(sent), s.Offer(ctx, "d1").Unreliable)
+	}
 }

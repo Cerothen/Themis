@@ -1,14 +1,24 @@
-import { Alert, Button, Chip, Group, Loader, Menu, Stack, Text, Textarea } from '@mantine/core';
-import { IconKeyboard } from '@tabler/icons-react';
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { ActionIcon, Alert, Button, Center, Chip, Group, Loader, Menu, Popover, Stack, Text, Textarea, Tooltip } from '@mantine/core';
+import { useFullscreenDocument, useViewportSize } from '@mantine/hooks';
+import { notifications } from '@mantine/notifications';
+import { IconArrowLeft, IconBell, IconCursorText, IconExternalLink, IconHome, IconKeyboard, IconMaximize, IconMinimize, IconPlugOff, IconSquares } from '@tabler/icons-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
+import { useCan } from '../api/hooks';
 import { info } from '../help/help';
+import { BAR, fitScreen } from '../lib/fitScreen';
 import { fromKey, inputQueue, MAX_TEXT, type LiveInput, type Mod } from '../lib/remoteKeys';
 import { failed, sendCommand, useAnswer, useDeviceStatus } from './DeviceWindow';
 
-/** Pictures missed in a row before the screen counts as quiet. */
-const QUIET = 10;
+/** Without a picture for so long the device counts as quiet: one with a still screen repeats it every 3 seconds. */
+const QUIET_MS = 9_000;
+/** How long a device gets to start again before it is asked once more. */
+const AGAIN_MS = 20_000;
+/** A window nobody touches ends the session, which would keep the device's screen on. */
+const IDLE_MS = 30 * 60_000;
+/** The pictures of this time make the rate shown. */
+const RATE_MS = 3_000;
 
 /** Keys that a browser keeps for itself, or that a phone's keyboard doesn't have. */
 const KEYS = ['enter', 'tab', 'escape', 'backspace', 'delete', 'up', 'down', 'left', 'right', 'home', 'end', 'page_up', 'page_down'] as const;
@@ -24,23 +34,53 @@ const COMBOS: { id: string; key: LiveInput['key']; mods: Mod[] }[] = [
   { id: 'paste', key: 'v', mods: ['ctrl'] },
 ];
 
-/** Watches the screen about once a second. Sharing starts on connect and stops when this closes. */
-export function LiveSession({ id, control, onClose }: { id: string; control: boolean; onClose: () => void }) {
+/**
+ * A live view: every picture as soon as the server has it, and ways to send input. Sharing starts
+ * at once and stops when the caller goes away, unless [handOver] was called. When a device stops
+ * sending, it is asked to start again.
+ */
+function useLive(id: string, control: boolean, onClose: () => void) {
   const { t } = useTranslation();
+  const handedOver = useRef(false);
+  const [size, setSize] = useState({ w: 0, h: 0 });
   const [command, setCommand] = useState<string | null>(null);
   const [src, setSrc] = useState<string | null>(null);
-  const [quiet, setQuiet] = useState(0);
-  const answer = useAnswer(id, src ? null : command).data;
+  const [quiet, setQuiet] = useState(false);
+  const [rate, setRate] = useState(0);
+  const answer = useAnswer(id, src && !quiet ? null : command).data;
   const refused = answer?.status === 'failed' ? ((answer.result as { error?: string } | undefined)?.error ?? t('files.failed')) : null;
+  const answered = useRef<string>(undefined);
+  answered.current = answer?.status;
   // A new function on every draw; the session must not restart for it.
   const closing = useRef(onClose);
   closing.current = onClose;
+  const words = useRef(t); // new once the language has loaded
+  words.current = t;
   useEffect(() => {
     let stopped = false;
     let shown: string | null = null;
-    let timer: ReturnType<typeof setTimeout>;
-    const stop = () => void sendCommand(id, 'stop_live_share').catch(() => {});
-    sendCommand(id, 'start_live_share', { control }).then((c) => (stopped ? stop() : setCommand(c.id))).catch((e) => { if (!stopped) { failed(e); closing.current(); } });
+    let frame = '0';
+    let good = Date.now();
+    let asked = 0;
+    let moved = Date.now();
+    let times: number[] = [];
+    const abort = new AbortController();
+    const wait = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
+    const visible = () => new Promise<void>((r) => {
+      if (!document.hidden) return r();
+      document.addEventListener('visibilitychange', () => r(), { once: true, signal: abort.signal });
+    });
+    const here = () => { moved = Date.now(); };
+    for (const e of ['pointermove', 'pointerdown', 'keydown'] as const) window.addEventListener(e, here, { signal: abort.signal, passive: true });
+    const stop = () => { if (!handedOver.current) void sendCommand(id, 'stop_live_share').catch(() => {}); };
+    // A closed tab runs no clean-up; this request outlives it.
+    window.addEventListener('pagehide', () => {
+      if (!handedOver.current) void fetch(`/api/v1/devices/${id}/commands`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'stop_live_share' }) });
+    }, { signal: abort.signal });
+    const start = () => {
+      asked = Date.now();
+      return sendCommand(id, 'start_live_share', { control }).then((c) => (stopped ? stop() : setCommand(c.id)));
+    };
     /** Shows a picture only once it is complete, so that a broken or late one never takes the place of the last. */
     const show = async (picture: Blob) => {
       const url = URL.createObjectURL(picture);
@@ -56,23 +96,44 @@ export function LiveSession({ id, control, onClose }: { id: string; control: boo
       const old = shown;
       shown = url;
       setSrc(url);
-      if (old) setTimeout(() => URL.revokeObjectURL(old), 5000);
+      setSize((was) => (was.w === img.naturalWidth && was.h === img.naturalHeight ? was : { w: img.naturalWidth, h: img.naturalHeight }));
+      if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
     };
-    const next = async () => {
-      try {
-        const r = await fetch(`/api/v1/devices/${id}/live`, { cache: 'no-store' });
-        if (!r.ok) throw new Error(String(r.status));
-        await show(await r.blob());
-        if (!stopped) setQuiet(0);
-      } catch {
-        if (!stopped) setQuiet((n) => n + 1);
+    const watch = async () => {
+      while (!stopped) {
+        await visible();
+        if (stopped) return;
+        try {
+          const r = await fetch(`/api/v1/devices/${id}/live?wait=true&after=${frame}`, { cache: 'no-store', signal: abort.signal });
+          if (!r.ok) throw new Error(String(r.status));
+          const n = r.headers.get('X-Frame') ?? '0';
+          await show(await r.blob());
+          frame = n;
+          good = Date.now();
+          setQuiet(false);
+          times = [...times.filter((at) => at > good - RATE_MS), good];
+          setRate(Math.round((times.length * 1000) / RATE_MS));
+        } catch {
+          if (stopped) return;
+          await wait(500);
+        }
+        if (Date.now() - moved > IDLE_MS) {
+          const t = words.current;
+          notifications.show({ message: t('dev.liveIdle'), color: 'yellow', autoClose: false });
+          return closing.current();
+        }
+        if (Date.now() - good > QUIET_MS) {
+          setQuiet(true);
+          // The device ended the session or lost its network. A request that still waits for it is enough.
+          if (Date.now() - asked > AGAIN_MS && answered.current !== 'queued' && answered.current !== 'failed') void start().catch(() => {});
+        }
       }
-      if (!stopped) timer = setTimeout(() => void next(), 1000);
     };
-    void next();
+    start().catch((e) => { if (!stopped) { failed(e); closing.current(); } });
+    void watch();
     return () => {
       stopped = true;
-      clearTimeout(timer);
+      abort.abort();
       if (shown) URL.revokeObjectURL(shown);
       stop();
     };
@@ -97,27 +158,108 @@ export function LiveSession({ id, control, onClose }: { id: string; control: boo
   const paste = (text: string) => {
     for (let i = 0; i < text.length; i += MAX_TEXT) input({ kind: 'text', text: text.slice(i, i + MAX_TEXT) });
   };
-  const picture = <img src={src ?? undefined} alt={t('dev.live')} draggable={false} style={{ display: 'block', maxHeight: 600, maxWidth: '100%', borderRadius: 4, userSelect: 'none' }} />;
+  return { src, size, quiet, rate, refused, input, paste, up, handOver: () => { handedOver.current = true; }, down: (e: PointerEvent<HTMLElement>) => { down.current = { ...at(e), at: Date.now() }; } };
+}
+type Live = ReturnType<typeof useLive>;
+
+/** The picture, which takes mouse and keyboard while in control. */
+function LivePicture({ live, control, style }: { live: Live; control: boolean; style: CSSProperties }) {
+  const { t } = useTranslation();
+  const picture = <img src={live.src ?? undefined} alt={t('dev.live')} draggable={false} style={{ display: 'block', borderRadius: 4, userSelect: 'none', ...style }} />;
+  if (!control) return picture;
+  return (
+    <div style={{ position: 'relative', borderRadius: 4, maxWidth: '100%' }}>
+      {picture}
+      <KeyboardAndMouse label={t('dev.controlArea')} onDown={live.down} onUp={live.up} onInput={live.input} onText={live.paste} />
+    </div>
+  );
+}
+
+function LiveRate({ live }: { live: Live }) {
+  const { t } = useTranslation();
+  if (!live.src) return null;
+  return <Text size="xs" c={live.quiet ? 'orange' : 'dimmed'}>{live.quiet ? t('dev.liveQuiet') : t('dev.liveRate', { count: Math.max(1, live.rate) })}</Text>;
+}
+
+/** The live screen inside the device window. */
+export function LiveSession({ id, control, onClose }: { id: string; control: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
+  const live = useLive(id, control, onClose);
+  const { src, refused, input } = live;
+  const popOut = () => {
+    if (!window.open(`/screen/${id}${control ? '?control=true' : ''}`, '_blank')) return notifications.show({ message: t('dev.popOutBlocked'), color: 'yellow' });
+    live.handOver(); // the new tab goes on with the session
+    onClose();
+  };
   return (
     <Stack align="center">
       {refused && <Alert color="red" w="100%">{refused}</Alert>}
       {!src && !refused && <Group gap="xs"><Loader size="sm" /><Text size="sm" c="dimmed">{t('files.waiting')}</Text></Group>}
-      {src && !control && picture}
-      {src && control && (
-        <div style={{ position: 'relative', borderRadius: 4, maxWidth: '100%' }}>
-          {picture}
-          <KeyboardAndMouse label={t('dev.controlArea')} onDown={(e) => { down.current = { ...at(e), at: Date.now() }; }} onUp={up} onInput={input} onText={paste} />
-        </div>
-      )}
-      {src && quiet > QUIET && <Text size="xs" c="orange">{t('dev.liveQuiet')}</Text>}
+      {src && <LivePicture live={live} control={control} style={{ maxHeight: 600, maxWidth: '100%' }} />}
+      <LiveRate live={live} />
       <Group gap="xs" justify="center">
-        {control && src && (['back', 'home', 'recents', 'notifications'] as const).map((k) => <Button key={k} size="xs" variant="default" onClick={() => input({ kind: k })}>{t(`dev.key.${k}`)}</Button>)}
-        {control && src && <SpecialKeys id={id} input={input} />}
+        {control && src && KEYS_BELOW.map((k) => <Button key={k} size="xs" variant="default" onClick={() => input({ kind: k })}>{t(`dev.key.${k}`)}</Button>)}
+        {control && src && <SpecialKeys id={id} input={input}><Button size="xs" variant="default" leftSection={<IconKeyboard size={14} />}>{t('dev.specialKeys')}</Button></SpecialKeys>}
+        <Button size="xs" variant="default" leftSection={<IconExternalLink size={14} />} onClick={popOut}>{t('dev.popOut')}</Button>
         <Button size="xs" color="red" variant="light" onClick={onClose}>{t('dev.disconnect')}</Button>
       </Group>
-      {control && src && <TypeText onSend={paste} />}
+      {control && src && <TypeText onSend={live.paste} />}
       <Text size="xs" c="dimmed">{t(control ? 'dev.controlHint' : 'dev.childSees')}</Text>
     </Stack>
+  );
+}
+
+const KEYS_BELOW = ['back', 'home', 'recents', 'notifications'] as const;
+const KEY_ICONS = { back: IconArrowLeft, home: IconHome, recents: IconSquares, notifications: IconBell };
+
+/** The live screen in a tab of its own, as large as the window allows. */
+export function LiveScreenPage({ id, wantsControl }: { id: string; wantsControl: boolean }) {
+  const { t } = useTranslation();
+  const can = useCan();
+  const control = wantsControl && can('devices.control');
+  const [open, setOpen] = useState(true);
+  const name = useDeviceStatus(id).data?.name;
+  useEffect(() => { if (name) document.title = name; }, [name]);
+  return open ? <LiveScreen key={String(control)} id={id} control={control} onClose={() => setOpen(false)} /> : (
+    <Center h="100dvh"><Stack align="center"><Text>{t('dev.liveEnded')}</Text><Button onClick={() => setOpen(true)}>{t('dev.connect')}</Button></Stack></Center>
+  );
+}
+
+function LiveScreen({ id, control, onClose }: { id: string; control: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
+  const live = useLive(id, control, onClose);
+  const view = useViewportSize();
+  const { toggle, fullscreen } = useFullscreenDocument();
+  const { src, size, refused, input } = live;
+  const fit = fitScreen(view.width, view.height, size.w, size.h);
+  const side = fit.bar === 'side';
+  const button = (label: string, icon: ReactNode, onClick?: () => void, color = 'gray') => (
+    <Tooltip key={label} label={label} position={side ? 'left' : 'top'}>
+      <ActionIcon size="lg" variant="subtle" color={color} aria-label={label} onClick={onClick}>{icon}</ActionIcon>
+    </Tooltip>
+  );
+  return (
+    <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: side ? 'row' : 'column', overflow: 'hidden', background: 'var(--mantine-color-body)' }}>
+      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+        {refused && <Alert color="red">{refused}</Alert>}
+        {!src && !refused && <Group gap="xs"><Loader size="sm" /><Text size="sm" c="dimmed">{t('files.waiting')}</Text></Group>}
+        {src && <LivePicture live={live} control={control} style={{ width: fit.w, height: fit.h }} />}
+      </div>
+      <div role="toolbar" aria-label={t('dev.live')} aria-orientation={side ? 'vertical' : 'horizontal'}
+        style={{ flex: 'none', [side ? 'width' : 'height']: BAR, display: 'flex', flexDirection: side ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: 4, overflow: 'auto' }}>
+        {control && KEYS_BELOW.map((k) => { const I = KEY_ICONS[k]; return button(t(`dev.key.${k}`), <I size={20} />, () => input({ kind: k })); })}
+        {control && <SpecialKeys id={id} input={input} side={side}>{<ActionIcon size="lg" variant="subtle" color="gray" aria-label={t('dev.specialKeys')} title={t('dev.specialKeys')}><IconKeyboard size={20} /></ActionIcon>}</SpecialKeys>}
+        {control && (
+          <Popover position={side ? 'left' : 'top'} width={360} withArrow trapFocus>
+            <Popover.Target><ActionIcon size="lg" variant="subtle" color="gray" aria-label={t('dev.typeText')} title={t('dev.typeText')}><IconCursorText size={20} /></ActionIcon></Popover.Target>
+            <Popover.Dropdown><TypeText onSend={live.paste} /></Popover.Dropdown>
+          </Popover>
+        )}
+        {document.fullscreenEnabled && button(t('dev.fullScreen'), fullscreen ? <IconMinimize size={20} /> : <IconMaximize size={20} />, () => void toggle())}
+        {button(t('dev.disconnect'), <IconPlugOff size={20} />, onClose, 'red')}
+        {src && <Text size="xs" ta="center" c={live.quiet ? 'orange' : 'dimmed'} title={live.quiet ? t('dev.liveQuiet') : t('dev.liveRate', { count: Math.max(1, live.rate) })}>{live.quiet ? '…' : `${Math.max(1, live.rate)}/s`}</Text>}
+      </div>
+    </div>
   );
 }
 
@@ -128,6 +270,30 @@ export function LiveSession({ id, control, onClose }: { id: string; control: boo
 function KeyboardAndMouse({ label, onDown, onUp, onInput, onText }: { label: string; onDown: (e: PointerEvent<HTMLElement>) => void; onUp: (e: PointerEvent<HTMLElement>) => void; onInput: (v: LiveInput) => void; onText: (text: string) => void }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);
+  const scroll = useRef(onInput);
+  scroll.current = onInput;
+  useEffect(() => {
+    const e = ref.current!;
+    let sum = 0;
+    let at = { x: 0, y: 0 };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // React listens passively, which would let the page behind scroll too.
+    const wheel = (v: WheelEvent) => {
+      v.preventDefault();
+      const b = e.getBoundingClientRect();
+      at = { x: Math.min(1, Math.max(0, (v.clientX - b.left) / b.width)), y: Math.min(1, Math.max(0, (v.clientY - b.top) / b.height)) };
+      sum += v.deltaMode === 0 ? v.deltaY / 100 : v.deltaMode === 1 ? v.deltaY / 3 : v.deltaY;
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        const notches = Math.max(-20, Math.min(20, Math.trunc(sum)));
+        if (!notches) return;
+        sum -= notches;
+        scroll.current({ kind: 'scroll', ...at, notches });
+      }, 150);
+    };
+    e.addEventListener('wheel', wheel, { passive: false });
+    return () => { clearTimeout(timer); e.removeEventListener('wheel', wheel); };
+  }, []);
   const flush = (e: HTMLTextAreaElement) => {
     const text = e.value;
     e.value = '';
@@ -152,7 +318,7 @@ function KeyboardAndMouse({ label, onDown, onUp, onInput, onText }: { label: str
 }
 
 /** Keys and combinations by click. On Windows any key can be pressed with Ctrl, Alt, Shift or the Windows key held. */
-function SpecialKeys({ id, input }: { id: string; input: (v: LiveInput) => void }) {
+function SpecialKeys({ id, input, side, children }: { id: string; input: (v: LiveInput) => void; side?: boolean; children: ReactNode }) {
   const { t } = useTranslation();
   const windows = useDeviceStatus(id).data?.os === 'windows';
   const [held, setHeld] = useState<string[]>([]);
@@ -163,8 +329,8 @@ function SpecialKeys({ id, input }: { id: string; input: (v: LiveInput) => void 
   const name = (k: string) => (/^f\d+$/.test(k) ? k.toUpperCase() : t(`dev.pressKey.${k}`));
   const chord = (key: string, mods: string[]) => [...mods, key].map((k) => (k.length === 1 ? k.toUpperCase() : name(k))).join(' + ');
   return (
-    <Menu position="top" withinPortal zIndex={1000}>
-      <Menu.Target><Button size="xs" variant="default" leftSection={<IconKeyboard size={14} />}>{t('dev.specialKeys')}</Button></Menu.Target>
+    <Menu position={side ? 'left' : 'top'} withinPortal zIndex={1000}>
+      <Menu.Target>{children}</Menu.Target>
       <Menu.Dropdown mah={420} style={{ overflowY: 'auto' }}>
         {windows && <Menu.Label>{t('dev.combinations')}</Menu.Label>}
         {windows && COMBOS.map((c) => <Menu.Item key={c.id} onClick={() => press(c.key, c.mods)} rightSection={<Text size="xs" c="dimmed">{t(`dev.combo.${c.id}`)}</Text>}>{chord(c.key!, c.mods)}</Menu.Item>)}

@@ -241,8 +241,25 @@ type Status struct {
 	SignedBy     string         `json:"signedBy,omitempty" maxLength:"64" doc:"Hex SHA-256 of the certificate the installed app is signed with"`
 	WebEngine    int            `json:"webEngine,omitempty" minimum:"0" doc:"Chrome version (major) of the web view that runs games"`
 	Capabilities []Capability   `json:"capabilities,omitempty"`
+	PushApp      *PushApp       `json:"pushApp,omitempty" doc:"The app through which a push reaches the device"`
 	Users        []ReportedUser `json:"users,omitempty" doc:"Every user account the app can see, from the account it was set up in"`
 	NextCheckin  int            `json:"nextCheckinMinutes,omitempty" minimum:"0" maximum:"1440" doc:"Minutes until the device plans to check in again. A sleeping device waits longer each time"`
+}
+
+// PushApp is what a device says about the app that receives its wake-ups.
+type PushApp struct {
+	Name    string `json:"name" maxLength:"200"`
+	Limited bool   `json:"limited,omitempty" doc:"Android's battery saving may cut it off while the device sleeps"`
+}
+
+// Wakeups is how well waking a device works.
+type Wakeups struct {
+	SentAt   *string `json:"sentAt,omitempty" format:"date-time" doc:"The last wake-up"`
+	Answered *bool   `json:"answered,omitempty" doc:"Whether the device got in touch after it; missing while the server waits"`
+	Missed   int     `json:"missed" doc:"How many wake-ups in a row got no answer, each sent twice"`
+	Error    string  `json:"error,omitempty" doc:"What the push service answered, if it refused the last one"`
+	App      string  `json:"app,omitempty" doc:"The push app on the device"`
+	Limited  bool    `json:"limited,omitempty" doc:"Android's battery saving may cut the push app off while the device sleeps"`
 }
 
 // tierRank orders control tiers from least to most control.
@@ -274,6 +291,11 @@ func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int,
 		st.ControlTier, st.Timezone, st.Battery, st.AgentVersion, st.OSVersion, st.Debug, st.SignedBy, st.WebEngine, st.SDK, st.SDK, st.PhoneNumber, ts(s.now()), next, deviceID)
 	if err != nil {
 		return 0, nil, err
+	}
+	if p := st.PushApp; p != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE device_wake SET app = ?, app_limited = ? WHERE device_id = ?`, p.Name, p.Limited, deviceID); err != nil {
+			return 0, nil, err
+		}
 	}
 	if st.Capabilities != nil {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM device_capability WHERE device_id = ?`, deviceID); err != nil {
@@ -343,13 +365,15 @@ type Device struct {
 	Online       bool          `json:"online" doc:"Has an open live connection right now"`
 	Connection   string        `json:"connection" enum:"online,asleep,offline" doc:"online: live connection; asleep: no connection, but its next check-in is not long overdue (normal when the screen is off); offline: longer"`
 	Wake         string        `json:"wake,omitempty" enum:"fcm,unifiedpush" doc:"How the server can wake it between check-ins, if at all"`
+	Wakeups      *Wakeups      `json:"wakeups,omitempty" doc:"Whether it answers when it is woken"`
 	Capabilities []Capability  `json:"capabilities,omitempty"`
 	Now          *DeviceNow    `json:"now,omitempty" doc:"Latest report of who uses it and the time left"`
 	InUse        *AccountInUse `json:"inUse,omitempty" doc:"On a device with several user accounts that each run the app: the one on its screen, or that was last. Who uses it, the battery and what it can do are that account's"`
 }
 
 const deviceCols = `id, name, os, coalesce(parent_id, ''), model, manufacturer, os_version, sdk, agent_version, debug_build, signed_by, web_engine, control_tier, timezone, battery, phone_number, last_seen_at, next_checkin_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
-	device_location.lat, device_location.lon, device_location.accuracy_m, device_location.provider, device_location.located_at, coalesce(device_wake.kind, '')`
+	device_location.lat, device_location.lon, device_location.accuracy_m, device_location.provider, device_location.located_at, coalesce(device_wake.kind, ''),
+	device_wake.sent_at, device_wake.answered, coalesce(device_wake.missed, 0), coalesce(device_wake.last_error, ''), coalesce(device_wake.app, ''), coalesce(device_wake.app_limited, 0)`
 
 // deviceFrom joins each device to its latest location.
 const deviceFrom = ` FROM device LEFT JOIN device_location ON device_location.device_id = device.id LEFT JOIN device_wake ON device_wake.device_id = device.id`
@@ -361,8 +385,13 @@ func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var rev sql.NullInt64
 	var lat, lon, acc sql.NullFloat64
 	var provider, locAt sql.NullString
+	var w Wakeups
 	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.ParentID, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AgentVersion, &d.DebugBuild, &d.SignedBy, &d.WebEngine, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.NextCheckin, &d.EnrolledAt,
-		&rulesAt, &rev, &uploadAt, &silent, &lat, &lon, &acc, &provider, &locAt, &d.Wake)
+		&rulesAt, &rev, &uploadAt, &silent, &lat, &lon, &acc, &provider, &locAt, &d.Wake,
+		&w.SentAt, &w.Answered, &w.Missed, &w.Error, &w.App, &w.Limited)
+	if d.Wake != "" {
+		d.Wakeups = &w
+	}
 	d.Location = scanLocation(lat, lon, acc, provider, locAt)
 	if silent.Valid {
 		d.SilentSince = &silent.String

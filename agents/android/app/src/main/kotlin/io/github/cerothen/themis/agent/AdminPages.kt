@@ -357,6 +357,13 @@ fun MainActivity.ControlPage() {
         }
         @Suppress("BatteryLife")
         ask(R.string.perm_background, background) { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+        val push = remember { WakePush.keep(this@ControlPage)?.let { p -> p to runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(p, 0)).toString() }.getOrDefault(p) } }
+        if (push != null) {
+            val free = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(push.first)
+            val label = stringResource(R.string.perm_push, push.second)
+            if (free) Text("✓ $label")
+            else OutlinedButton(onClick = { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${push.first}"))) }.onFailure { message = it.message } }) { Text(label) }
+        }
         ask(R.string.perm_location, checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }

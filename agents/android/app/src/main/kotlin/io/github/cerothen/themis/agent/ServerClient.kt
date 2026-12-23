@@ -58,6 +58,9 @@ data class Capability(val feature: String, val available: Boolean, val reason: S
 data class ReportedUser(val key: String, val name: String, val kind: String, val managed: Boolean)
 
 @Serializable
+data class PushApp(val name: String, /** Battery saving may cut it off in deep sleep. */ val limited: Boolean)
+
+@Serializable
 data class DeviceStatus(
     val controlTier: String,
     val timezone: String? = null,
@@ -77,6 +80,8 @@ data class DeviceStatus(
     val users: List<ReportedUser>? = null,
     /** So the server knows how long silence is normal. */
     val nextCheckinMinutes: Int? = null,
+    /** The app that receives wake-ups by push. */
+    val pushApp: PushApp? = null,
     /** The oldest server this app can use. */
     val minServer: String = BuildConfig.MIN_SERVER,
 )
@@ -354,7 +359,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     data class FcmOffer(val projectId: String, val appId: String, val apiKey: String, val senderId: String)
 
     @Serializable
-    data class WakeOffer(val unifiedPushVapid: String? = null, val fcm: FcmOffer? = null, val registered: String? = null)
+    data class WakeOffer(val unifiedPushVapid: String? = null, val fcm: FcmOffer? = null, val registered: String? = null, val unreliable: Boolean = false)
 
     @Serializable
     data class CheckinResult(val pendingCommands: Int = 0, val revision: Long = 0, val handshake: Handshake = Handshake(), val wake: WakeOffer? = null)
@@ -521,7 +526,8 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     /** Only tells the device that something changed; what changed is fetched with signed answers. */
     suspend fun openSocket(listener: WebSocketListener): WebSocket = withContext(Dispatchers.IO) {
         val url = store.serverUrl!!.trimEnd('/').replaceFirst("http", "ws") + "$PREFIX/ws"
-        http.newWebSocket(Request.Builder().url(url).header("Authorization", "Bearer ${bearer()}").build(), listener)
+        // A connection that died without a word is noticed within 40 seconds.
+        http.newBuilder().pingInterval(20, TimeUnit.SECONDS).build().newWebSocket(Request.Builder().url(url).header("Authorization", "Bearer ${bearer()}").build(), listener)
     }
 
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")

@@ -1520,7 +1520,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The newest live-screen frame. Fetching keeps the share going; the device stops 30 s after the last fetch. 404 before the first frame */
+        /** The newest live-screen frame, its number in the header X-Frame. Fetching keeps the share going; the device stops 30 s after the last fetch. 404 before the first frame, or when no newer one came in time */
         get: operations["get-live-frame"];
         put?: never;
         post?: never;
@@ -3935,6 +3935,8 @@ export interface components {
             osVersion?: string;
             /** @description The device's own number, when it has a SIM and the number is known; empty clears it */
             phoneNumber?: string;
+            /** @description The app through which a push reaches the device */
+            pushApp?: components["schemas"]["DevicesPushApp"];
             /** Format: int64 */
             sdk?: number;
             /** @description Hex SHA-256 of the certificate the installed app is signed with */
@@ -4375,6 +4377,8 @@ export interface components {
              * @enum {string}
              */
             wake?: "fcm" | "unifiedpush";
+            /** @description Whether it answers when it is woken */
+            wakeups?: components["schemas"]["DevicesWakeups"];
             /**
              * Format: int64
              * @description Chrome version (major) of the web view that runs games. Games whose minChrome is higher aren't offered
@@ -4529,6 +4533,11 @@ export interface components {
             /** @enum {string} */
             state: "screen_off" | "choose_child" | "no_rules" | "paused" | "locked" | "limited" | "unlimited" | "released";
         };
+        DevicesPushApp: {
+            /** @description Android's battery saving may cut it off while the device sleeps */
+            limited?: boolean;
+            name: string;
+        };
         DevicesReportedUser: {
             /** @description The system's stable name for it: the serial number on Android, the SID on Windows, the UID on macOS */
             key: string;
@@ -4557,6 +4566,26 @@ export interface components {
             size: number;
             /** Format: date-time */
             takenAt: string;
+        };
+        DevicesWakeups: {
+            /** @description Whether the device got in touch after it; missing while the server waits */
+            answered?: boolean;
+            /** @description The push app on the device */
+            app?: string;
+            /** @description What the push service answered, if it refused the last one */
+            error?: string;
+            /** @description Android's battery saving may cut the push app off while the device sleeps */
+            limited?: boolean;
+            /**
+             * Format: int64
+             * @description How many wake-ups in a row got no answer, each sent twice
+             */
+            missed: number;
+            /**
+             * Format: date-time
+             * @description The last wake-up
+             */
+            sentAt?: string;
         };
         DevlogPage: {
             /**
@@ -5294,9 +5323,14 @@ export interface components {
              */
             key?: "enter" | "tab" | "escape" | "backspace" | "delete" | "insert" | "up" | "down" | "left" | "right" | "home" | "end" | "page_up" | "page_down" | "space" | "win" | "f1" | "f2" | "f3" | "f4" | "f5" | "f6" | "f7" | "f8" | "f9" | "f10" | "f11" | "f12" | "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z" | "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
             /** @enum {string} */
-            kind: "tap" | "long_press" | "swipe" | "back" | "home" | "recents" | "notifications" | "text" | "key";
+            kind: "tap" | "long_press" | "swipe" | "scroll" | "back" | "home" | "recents" | "notifications" | "text" | "key";
             /** @description Keys held down meanwhile. Control, Alt and Delete together work on Windows */
             mods?: ("ctrl" | "alt" | "shift" | "win")[] | null;
+            /**
+             * Format: int64
+             * @description With kind scroll: steps of a mouse wheel at x and y, more than 0 for further down the page
+             */
+            notches?: number;
             /** @description With kind text: what to type where the cursor is */
             text?: string;
             /** Format: double */
@@ -6811,6 +6845,8 @@ export interface components {
             registered?: "fcm" | "unifiedpush";
             /** @description Server VAPID public key; set when UnifiedPush is accepted */
             unifiedPushVapid?: string;
+            /** @description The last wake-ups got no answer: check in as if there were no push, and register again */
+            unreliable?: boolean;
         };
         WakeOutBody: {
             /**
@@ -10680,7 +10716,12 @@ export interface operations {
     };
     "get-live-frame": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The number of the last frame you have; 0 for none */
+                after?: number;
+                /** @description Wait up to 10 seconds for a frame other than the one in after */
+                wait?: boolean;
+            };
             header?: never;
             path: {
                 id: string;
@@ -10694,6 +10735,7 @@ export interface operations {
                 headers: {
                     "Cache-Control"?: string;
                     "Content-Type"?: string;
+                    "X-Frame"?: string;
                     [name: string]: unknown;
                 };
                 content: {

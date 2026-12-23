@@ -20,6 +20,8 @@ import (
 	"github.com/wailsapp/go-webview2/pkg/edge"
 	"github.com/wailsapp/go-webview2/webviewloader"
 	"golang.org/x/sys/windows"
+
+	"github.com/Cerothen/themis/agents/windows/core"
 )
 
 // Helper is what the service starts in each signed-in account. It does what it is told and reports
@@ -158,7 +160,11 @@ func (h *helper) handle(kind string, data json.RawMessage) (any, error) {
 		if onSecure() {
 			return nil, errSecure
 		}
-		return screenshot()
+		var p core.Picture
+		if err := read(&p); err != nil {
+			return nil, err
+		}
+		return screenshot(p)
 	case "input":
 		var i input
 		if err := read(&i); err != nil {
@@ -756,16 +762,33 @@ func (h *helper) watch() {
 	}
 }
 
-// screenshot is a picture of all monitors, at most 1600 pixels wide.
-func screenshot() ([]byte, error) {
+var shownAt time.Time // when a live view last kept the display on
+
+// stayOn counts as somebody using the computer, so that the display doesn't go off. A live view
+// calls it with every picture; without them Windows goes back to its own times.
+func stayOn() {
+	const system, display, move = 0x1, 0x2, 0x1
+	call(kernel32.NewProc("SetThreadExecutionState"), system|display)
+	if time.Since(shownAt) > 30*time.Second { // a new live view: only the mouse turns on a display that is off
+		u32("mouse_event", move, 1, 0, 0, 0)
+		u32("mouse_event", move, ^uintptr(0), 0, 0, 0)
+	}
+	shownAt = time.Now()
+}
+
+// screenshot is a picture of all monitors.
+func screenshot(p core.Picture) ([]byte, error) {
+	if p.Live {
+		stayOn()
+	}
 	metric := func(n uintptr) int { return int(int32(u32("GetSystemMetrics", n))) }
 	x, y, w, t := metric(76), metric(77), metric(78), metric(79)
 	if w <= 0 || t <= 0 {
 		return nil, errors.New("there is no screen")
 	}
 	ow, oh := w, t
-	if w > 1600 {
-		ow, oh = 1600, t*1600/w
+	if p.Width > 0 && w > p.Width {
+		ow, oh = p.Width, t*p.Width/w
 	}
 	screen := u32("GetDC", 0)
 	defer u32("ReleaseDC", 0, screen)
@@ -781,8 +804,11 @@ func screenshot() ([]byte, error) {
 	old := call(gdi32.NewProc("SelectObject"), dc, bmp)
 	defer call(gdi32.NewProc("SelectObject"), dc, old)
 	call(gdi32.NewProc("SetStretchBltMode"), dc, 4) // smooth
-	const copyAll = 0x40CC0020                      // with windows that are drawn in layers
-	if call(gdi32.NewProc("StretchBlt"), dc, 0, 0, uintptr(ow), uintptr(oh), screen, uintptr(x), uintptr(y), uintptr(w), uintptr(t), copyAll) == 0 {
+	how := uintptr(0x40CC0020)                      // with windows that are drawn in layers
+	if p.Live {
+		how = 0xCC0020 // the other way makes the mouse pointer flicker
+	}
+	if call(gdi32.NewProc("StretchBlt"), dc, 0, 0, uintptr(ow), uintptr(oh), screen, uintptr(x), uintptr(y), uintptr(w), uintptr(t), how) == 0 {
 		return nil, errors.New("the screen can't be read now")
 	}
 	call(gdi32.NewProc("GdiFlush"))
@@ -792,7 +818,7 @@ func screenshot() ([]byte, error) {
 		m.Pix[i], m.Pix[i+1], m.Pix[i+2], m.Pix[i+3] = src[i+2], src[i+1], src[i], 255
 	}
 	var b bytes.Buffer
-	if err := jpeg.Encode(&b, m, &jpeg.Options{Quality: 72}); err != nil {
+	if err := jpeg.Encode(&b, m, &jpeg.Options{Quality: min(max(p.Quality, 1), 100)}); err != nil {
 		return nil, err
 	}
 	return b.Bytes(), nil
@@ -804,6 +830,7 @@ type input struct {
 	X, Y       float64
 	X2, Y2     float64
 	DurationMs int
+	Notches    int
 	Text       string
 	Key        string
 	Mods       []string
@@ -849,6 +876,9 @@ func (i input) play() {
 			at(i.X+(i.X2-i.X)*f, i.Y+(i.Y2-i.Y)*f)
 		}
 		u32("mouse_event", leftUp, 0, 0, 0, 0)
+	case "scroll":
+		at(i.X, i.Y)
+		u32("mouse_event", 0x800, 0, 0, uintptr(-i.Notches*120), 0)
 	case "back":
 		press(chord("left", []string{"alt"})...)
 	case "home":

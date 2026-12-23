@@ -39,6 +39,9 @@ func (c *conn) send(ctx context.Context, m Message) error {
 	return wsjson.Write(wctx, c.ws, m)
 }
 
+// answerTime is how long a device has to answer a ping.
+const answerTime = 8 * time.Second
+
 // Hub is safe for concurrent use.
 type Hub struct {
 	Devices *devices.Service
@@ -63,6 +66,25 @@ func (h *Hub) Online(deviceID string) bool {
 	defer h.mu.Unlock()
 	_, ok := h.devConn[deviceID]
 	return ok
+}
+
+// Reachable is Online after a look at the connection: a phone that lost its network leaves one
+// behind that looks open until the next ping. A dead one is closed.
+func (h *Hub) Reachable(ctx context.Context, deviceID string) bool {
+	h.mu.Lock()
+	c := h.devConn[deviceID]
+	h.mu.Unlock()
+	return c != nil && c.alive(ctx)
+}
+
+func (c *conn) alive(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, answerTime)
+	defer cancel()
+	if err := c.ws.Ping(ctx); err != nil {
+		_ = c.ws.CloseNow()
+		return false
+	}
+	return true
 }
 
 // Event sends an event to every connected guardian.
@@ -138,6 +160,15 @@ func (h *Hub) Deliver(ctx context.Context, cmd *devices.Command) {
 		h.Waker.Wake(cmd.DeviceID)
 	}
 	if err == nil {
+		// Sending into a dead connection looks like success for a while. If nothing comes back, the
+		// command, which stays pending until it is answered, is announced with a push.
+		if h.Waker != nil {
+			go func() {
+				if !c.alive(context.WithoutCancel(ctx)) {
+					h.Waker.Wake(cmd.DeviceID)
+				}
+			}()
+		}
 		_ = h.Devices.MarkDelivered(ctx, cmd.ID)
 		if updated, err := h.Devices.Command(ctx, cmd.ID); err == nil {
 			h.Event("command.updated", updated)
@@ -176,11 +207,13 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 	defer cancel()
 
 	h.mu.Lock()
-	if old := h.devConn[deviceID]; old != nil {
-		old.ws.Close(websocket.StatusPolicyViolation, "replaced by a newer connection")
-	}
+	old := h.devConn[deviceID]
 	h.devConn[deviceID] = c
 	h.mu.Unlock()
+	if old != nil {
+		// In the background: a dead one takes seconds to close.
+		go old.ws.Close(websocket.StatusPolicyViolation, "replaced by a newer connection")
+	}
 	h.Devices.Touch(ctx, deviceID)
 	h.Event("device.status", map[string]any{"id": deviceID, "online": true})
 	defer func() {

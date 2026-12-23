@@ -40,6 +40,15 @@ function Themed() {
   );
 }
 
+// A page from before an update asks for parts that the server no longer has. The new page has them;
+// one that was only just loaded is not the reason, and must not load again and again.
+window.addEventListener('vite:preloadError', () => {
+  const key = 'reloaded-for-update';
+  if (Date.now() - Number(sessionStorage.getItem(key) ?? 0) < 60_000) return;
+  sessionStorage.setItem(key, String(Date.now()));
+  location.reload();
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

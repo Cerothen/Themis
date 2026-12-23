@@ -72,6 +72,14 @@ object WakePush {
             ?: if (store.wakeOffered) runCatching { distributor(ctx) }.getOrNull() else null
     }
 
+    /** What the server should know about the UnifiedPush app in use. */
+    fun report(ctx: Context): PushApp? {
+        val pkg = AgentApp.from(ctx).store.wakeRegistered?.takeIf { it.startsWith("unifiedpush:") }?.substringAfter(':') ?: return null
+        val pm = ctx.packageManager
+        val name = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+        return PushApp(name.take(200), limited = !ctx.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(pkg))
+    }
+
     /** Called after each check-in with what the server offers. Registers, switches or removes the wake target. */
     suspend fun sync(ctx: Context, offer: ServerClient.WakeOffer?) {
         val app = ctx.applicationContext as AgentApp
@@ -80,7 +88,7 @@ object WakePush {
         val fcm = offer?.fcm?.takeIf { playServices(ctx) }
         if (fcm != null) {
             val want = "fcm:${fcm.projectId}:${fcm.appId}"
-            if (want == store.wakeRegistered && offer.registered == "fcm") { store.wakeOffered = false; return }
+            if (want == store.wakeRegistered && offer.registered == "fcm") { store.wakeOffered = false; store.wakeUnreliable = offer.unreliable; return }
             try {
                 registerFcm(ctx, fcm, want)
                 store.wakeOffered = false
@@ -95,7 +103,13 @@ object WakePush {
         store.wakeOffered = vapid != null
         val dist = if (vapid != null) distributor(ctx) else null
         val want = dist?.let { "unifiedpush:$it" }
-        if (want == store.wakeRegistered && want?.substringBefore(':') == offer?.registered) return
+        val failing = offer?.unreliable == true
+        if (failing != store.wakeUnreliable) {
+            store.wakeUnreliable = failing
+            DebugLog.w(TAG, if (failing) "wake-ups don't arrive: checking in as without a push" else "wake-ups arrive again")
+        }
+        // Registering again has the push app connect anew.
+        if (want == store.wakeRegistered && want?.substringBefore(':') == offer?.registered && !(failing && want != null)) return
         DebugLog.i(TAG, "wake-up by ${dist ?: "nothing: only check-ins"} (was ${store.wakeRegistered?.substringBefore(':') ?: "nothing"}; server offers UnifiedPush: ${vapid != null}, FCM: ${offer?.fcm != null}; Play services: ${playServices(ctx)})")
         dropFcm(store)
         if (dist != null) {

@@ -244,6 +244,7 @@
     <string name="perm_accessibility">Accessibility service</string>
     <string name="perm_admin">Device admin</string>
     <string name="perm_background">Keep running in the background</string>
+    <string name="perm_push">Let %1$s run without battery limits (Battery, Unrestricted), so that the server can wake this device</string>
     <string name="perm_location">Location</string>
     <string name="perm_files">All files access</string>
     <string name="perm_notifications">Notifications</string>

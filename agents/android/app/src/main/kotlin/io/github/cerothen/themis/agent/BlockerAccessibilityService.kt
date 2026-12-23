@@ -131,6 +131,18 @@ class BlockerAccessibilityService : AccessibilityService() {
             runCatching { BlockedActivity.show(s, why, label) }.onFailure { DebugLog.w(TAG, "blocked screen not shown", it) }
         }
 
+        /** Whether the window in front has a password field. */
+        fun showsPassword(): Boolean {
+            val stack = ArrayDeque(listOf(instance?.rootInActiveWindow ?: return false))
+            var seen = 0
+            while (stack.isNotEmpty() && seen++ < 300) {
+                val n = stack.removeLast()
+                if (n.isPassword) return true
+                for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let { stack.addLast(it) }
+            }
+            return false
+        }
+
         /** Why [capture] can't run here, or null when it can. */
         fun captureUnavailable(): String? = when {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.R -> "Screenshots need Android 11 or newer"
@@ -146,7 +158,7 @@ class BlockerAccessibilityService : AccessibilityService() {
                 svc.takeScreenshot(Display.DEFAULT_DISPLAY, svc.mainExecutor, object : TakeScreenshotCallback {
                     override fun onSuccess(result: ScreenshotResult) { cont.resume(result) }
                     override fun onFailure(errorCode: Int) {
-                        cont.resumeWithException(IllegalStateException("Screenshot failed (code $errorCode)"))
+                        cont.resumeWithException(if (errorCode == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) ScreenshotTooSoon() else IllegalStateException("Screenshot failed (code $errorCode)"))
                     }
                 })
             }
@@ -172,3 +184,6 @@ class BlockerAccessibilityService : AccessibilityService() {
         }
     }
 }
+
+/** Android gives a service only so many screenshots a second. */
+class ScreenshotTooSoon : IllegalStateException("Screenshots came too fast")

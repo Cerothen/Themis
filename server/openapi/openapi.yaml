@@ -882,6 +882,9 @@ components:
           description: The device's own number, when it has a SIM and the number is known; empty clears it
           maxLength: 40
           type: string
+        pushApp:
+          $ref: "#/components/schemas/DevicesPushApp"
+          description: The app through which a push reaches the device
         sdk:
           format: int64
           type: integer
@@ -1774,6 +1777,9 @@ components:
             - fcm
             - unifiedpush
           type: string
+        wakeups:
+          $ref: "#/components/schemas/DevicesWakeups"
+          description: Whether it answers when it is woken
         webEngine:
           description: Chrome version (major) of the web view that runs games. Games whose minChrome is higher aren't offered
           format: int64
@@ -2095,6 +2101,18 @@ components:
       required:
         - state
       type: object
+    DevicesPushApp:
+      additionalProperties: false
+      properties:
+        limited:
+          description: Android's battery saving may cut it off while the device sleeps
+          type: boolean
+        name:
+          maxLength: 200
+          type: string
+      required:
+        - name
+      type: object
     DevicesReportedUser:
       additionalProperties: false
       properties:
@@ -2154,6 +2172,32 @@ components:
         - takenAt
         - contentType
         - size
+      type: object
+    DevicesWakeups:
+      additionalProperties: false
+      properties:
+        answered:
+          description: Whether the device got in touch after it; missing while the server waits
+          type: boolean
+        app:
+          description: The push app on the device
+          type: string
+        error:
+          description: What the push service answered, if it refused the last one
+          type: string
+        limited:
+          description: Android's battery saving may cut the push app off while the device sleeps
+          type: boolean
+        missed:
+          description: How many wake-ups in a row got no answer, each sent twice
+          format: int64
+          type: integer
+        sentAt:
+          description: The last wake-up
+          format: date-time
+          type: string
+      required:
+        - missed
       type: object
     DevlogPage:
       additionalProperties: false
@@ -3892,6 +3936,7 @@ components:
             - tap
             - long_press
             - swipe
+            - scroll
             - back
             - home
             - recents
@@ -3912,6 +3957,12 @@ components:
           type:
             - array
             - "null"
+        notches:
+          description: "With kind scroll: steps of a mouse wheel at x and y, more than 0 for further down the page"
+          format: int64
+          maximum: 20
+          minimum: -20
+          type: integer
         text:
           description: "With kind text: what to type where the cursor is"
           maxLength: 4000
@@ -7359,6 +7410,9 @@ components:
         unifiedPushVapid:
           description: Server VAPID public key; set when UnifiedPush is accepted
           type: string
+        unreliable:
+          description: "The last wake-ups got no answer: check in as if there were no push, and register again"
+          type: boolean
       type: object
     WakeOutBody:
       additionalProperties: false
@@ -10855,6 +10909,22 @@ paths:
           required: true
           schema:
             type: string
+        - description: The number of the last frame you have; 0 for none
+          explode: false
+          in: query
+          name: after
+          schema:
+            description: The number of the last frame you have; 0 for none
+            format: int64
+            minimum: 0
+            type: integer
+        - description: Wait up to 10 seconds for a frame other than the one in after
+          explode: false
+          in: query
+          name: wait
+          schema:
+            description: Wait up to 10 seconds for a frame other than the one in after
+            type: boolean
       responses:
         "200":
           content:
@@ -10867,13 +10937,16 @@ paths:
             Content-Type:
               schema:
                 type: string
+            X-Frame:
+              schema:
+                type: string
         default:
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: The newest live-screen frame. Fetching keeps the share going; the device stops 30 s after the last fetch. 404 before the first frame
+      summary: The newest live-screen frame, its number in the header X-Frame. Fetching keeps the share going; the device stops 30 s after the last fetch. 404 before the first frame, or when no newer one came in time
       tags:
         - Devices
   /api/v1/devices/{id}/live/input:

@@ -26,7 +26,7 @@ export function Root() {
   if (me.isLoading) return <Center mih="100dvh"><Loader /></Center>;
   if (me.error && !me.data)
     return <Center mih="100dvh"><Stack align="center"><Text>{errorText(me.error)}</Text><Button onClick={() => void me.refetch()} loading={me.isFetching}>{t('common.retry')}</Button></Stack></Center>;
-  if (me.data) return <Shell />;
+  if (me.data) return path.startsWith('/screen/') ? <Outlet /> : <Shell />;
   // The help can be read before signing in; it holds nothing about this household.
   if (/^\/help(\/|$)/.test(path))
     return (

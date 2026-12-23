@@ -18,7 +18,7 @@
     { "id": "accessibility_on", "label": "Enable accessibility", "command": "settings put secure accessibility_enabled 1", "required": true },
     { "id": "usage_access", "label": "Allow usage access", "command": "appops set {{package}} GET_USAGE_STATS allow", "required": true },
     { "id": "secure_settings", "label": "Allow changing secure settings, needed to remove the app remotely without a tap (some brands refuse this)", "command": "pm grant {{package}} android.permission.WRITE_SECURE_SETTINGS", "required": false },
-    { "id": "screen_capture", "label": "Allow screen capture without asking each time (screenshots and live view on Android 9 and 10)", "command": "appops set {{package}} PROJECT_MEDIA allow", "required": false },
+    { "id": "screen_capture", "label": "Allow screen capture without asking each time (a fluent live view, and screenshots on Android 9 and 10)", "command": "appops set {{package}} PROJECT_MEDIA allow", "required": false },
     { "id": "battery", "label": "Keep the app running in the background (battery optimisation off)", "command": "dumpsys deviceidle whitelist +{{package}}", "required": false },
     { "id": "vpn", "label": "Allow the DNS filter and WireGuard to start without asking", "command": "appops set {{package}} ACTIVATE_VPN allow", "required": false },
     { "id": "notifications", "label": "Allow notifications (Android 13+)", "command": "pm grant {{package}} android.permission.POST_NOTIFICATIONS", "required": false },

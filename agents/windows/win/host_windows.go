@@ -514,11 +514,11 @@ func (h *host) SignOut(s core.Seat) error {
 	return nil
 }
 
-func (h *host) Screenshot(s core.Seat) (b []byte, err error) {
+func (h *host) Screenshot(s core.Seat, p core.Picture) (b []byte, err error) {
 	if s.Locked {
 		return nil, errors.New("the screen is locked")
 	}
-	return b, h.see(s, "shot", nil, &b)
+	return b, h.see(s, "shot", p, &b)
 }
 
 func (h *host) Input(s core.Seat, event json.RawMessage) error {

@@ -838,7 +838,7 @@
     "message": "Nachricht senden",
     "messageTitle": "Titel",
     "messageBody": "Nachricht",
-    "fullScreen": "Im Vollbild zeigen",
+    "fullScreen": "Vollbild",
     "send": "Senden",
     "lockPassword": "Bildschirmsperre",
     "lockPasswordHint": "Ersetzt die Bildschirmsperre des Geräts. Leer lassen, um sie zu entfernen.",
@@ -863,8 +863,8 @@
     "watch": "Ansehen",
     "control": "Ansehen und steuern",
     "disconnect": "Trennen",
-    "liveQuiet": "Das Gerät sendet nicht mehr. Es ist vielleicht im Ruhezustand oder offline.",
-    "controlHint": "Klicken tippt, Halten drückt lange, Ziehen wischt. Nach einem Klick auf das Bild schreibt Ihre Tastatur auf dem Gerät. Das Kind sieht, dass Sie steuern.",
+    "liveQuiet": "Das Gerät sendet nicht mehr. Die Verbindung wird neu aufgebaut.",
+    "controlHint": "Klicken tippt, Halten drückt lange, Ziehen wischt, das Mausrad blättert. Nach einem Klick auf das Bild schreibt Ihre Tastatur auf dem Gerät. Das Kind sieht, dass Sie steuern.",
     "key": {
       "back": "Zurück",
       "home": "Startbildschirm",
@@ -929,9 +929,11 @@
     "syncNow": "Synchronisieren",
     "wakeResult": {
       "online": "Das Gerät ist schon verbunden.",
-      "sent": "Wecksignal gesendet. Das Gerät sollte sich gleich verbinden.",
+      "sent": "Weckruf gesendet. Warte auf das Gerät.",
       "no_target": "Dieses Gerät hat keinen Push-Dienst und lässt sich nicht wecken. Es meldet sich beim nächsten Abgleich.",
-      "failed": "Das Wecksignal konnte nicht gesendet werden."
+      "failed": "Das Wecksignal konnte nicht gesendet werden.",
+      "answered": "Das Gerät antwortete nach {{time}}.",
+      "missed": "Das Gerät antwortete nicht, obwohl es zweimal geweckt wurde. Mehr dazu im Tab Status."
     },
     "controlArea": "Bildschirm des Geräts, nimmt Maus und Tastatur an",
     "specialKeys": "Sondertasten",
@@ -984,7 +986,25 @@
     "switchTo": "Auf dem Gerät öffnen",
     "ownApp": "Verwaltet dieses Gerät",
     "wakeApp": "Weckt dieses Gerät",
-    "wakeAppRemove": "Der Server weckt dieses Gerät über {{name}}. Ohne diese App kommen Befehle und Änderungen erst an, wenn sich das Gerät das nächste Mal selbst meldet."
+    "wakeAppRemove": "Der Server weckt dieses Gerät über {{name}}. Ohne diese App kommen Befehle und Änderungen erst an, wenn sich das Gerät das nächste Mal selbst meldet.",
+    "liveRate_one": "{{count}} Bild pro Sekunde",
+    "liveRate_other": "{{count}} Bilder pro Sekunde",
+    "liveIdle": "Die Live-Ansicht wurde beendet, weil hier 30 Minuten lang nichts geschah.",
+    "pushApp": "die Push-App",
+    "wakeLast": "Letztes Wecken",
+    "wakeWas": {
+      "open": "warte auf das Gerät",
+      "answered": "beantwortet",
+      "missed": "keine Antwort"
+    },
+    "wakeMissed_one": "Das letzte Wecken blieb ohne Antwort",
+    "wakeMissed_other": "Die letzten {{count}} Weckversuche blieben ohne Antwort",
+    "wakeMissedText": "Zuletzt wurde {{when}} zweimal geweckt. Befehle kommen an, wenn sich das Gerät das nächste Mal meldet oder sein Bildschirm angeht. Nach zwei verpassten Weckversuchen meldet es sich alle 30 Minuten, bis einer wieder klappt.",
+    "wakeError": "Der Push-Dienst antwortete: {{error}}",
+    "wakeLimited": "Der Akkusparmodus kann {{app}} trennen, während das Gerät schläft. Öffnen Sie auf dem Gerät Einstellungen, Apps, {{app}}, Akku und wählen Sie Uneingeschränkt.",
+    "popOut": "In neuem Tab öffnen",
+    "popOutBlocked": "Ihr Browser hat den neuen Tab blockiert. Erlauben Sie Pop-ups für diese Seite und versuchen Sie es erneut.",
+    "liveEnded": "Die Live-Ansicht ist beendet."
   },
   "kid": {
     "picture": "Bild hochladen",

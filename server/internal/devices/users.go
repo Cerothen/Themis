@@ -229,7 +229,9 @@ func (s *Service) AccountName(ctx context.Context, id string) (string, error) {
 func (d *Device) Merge(u *Device) {
 	d.Now, d.Capabilities = u.Now, u.Capabilities
 	d.Battery = cmp.Or(u.Battery, d.Battery)
-	d.Wake = cmp.Or(d.Wake, u.Wake)
+	if d.Wake == "" {
+		d.Wake, d.Wakeups = u.Wake, u.Wakeups
+	}
 	if u.Location != nil && (d.Location == nil || u.Location.At > d.Location.At) {
 		d.Location = u.Location
 	}

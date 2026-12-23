@@ -774,11 +774,26 @@ func (c *Client) Socket(ctx context.Context, on func(kind string, data json.RawM
 	defer ws.CloseNow()
 	ws.SetReadLimit(1 << 20)
 	on("open", nil)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() { // a connection that died without a word is noticed within half a minute
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(20 * time.Second):
+			}
+			pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			err := ws.Ping(pctx)
+			cancel()
+			if err != nil {
+				_ = ws.CloseNow()
+				return
+			}
+		}
+	}()
 	for {
-		// The server asks for a sign of life every 30 seconds.
-		rctx, cancel := context.WithTimeout(ctx, 100*time.Second)
-		_, b, err := ws.Read(rctx)
-		cancel()
+		_, b, err := ws.Read(ctx)
 		if err != nil {
 			return err
 		}

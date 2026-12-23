@@ -838,7 +838,7 @@
     "message": "Invia un messaggio",
     "messageTitle": "Titolo",
     "messageBody": "Messaggio",
-    "fullScreen": "Mostra a schermo intero",
+    "fullScreen": "Schermo intero",
     "send": "Invia",
     "lockPassword": "Password di blocco schermo",
     "lockPasswordHint": "Sostituisce il blocco schermo del dispositivo. Lascia vuoto per rimuoverlo.",
@@ -863,8 +863,8 @@
     "watch": "Guarda",
     "control": "Guarda e controlla",
     "disconnect": "Disconnetti",
-    "liveQuiet": "Il dispositivo non invia più. Potrebbe essere in standby o offline.",
-    "controlHint": "Clic per toccare, tieni premuto per una pressione lunga, trascina per scorrere. Dopo un clic sull’immagine la tua tastiera scrive sul dispositivo. Il bambino vede che hai il controllo.",
+    "liveQuiet": "Il dispositivo non invia più. Nuovo tentativo di connessione.",
+    "controlHint": "Clic per toccare, tieni premuto per una pressione lunga, trascina per scorrere, usa la rotella per far scorrere la pagina. Dopo un clic sull’immagine la tastiera scrive sul dispositivo. Il bambino vede che hai il controllo.",
     "key": {
       "back": "Indietro",
       "home": "Home",
@@ -929,9 +929,11 @@
     "syncNow": "Sincronizza",
     "wakeResult": {
       "online": "Il dispositivo è già connesso.",
-      "sent": "Segnale inviato. Il dispositivo dovrebbe connettersi tra poco.",
+      "sent": "Riattivazione inviata. In attesa del dispositivo.",
       "no_target": "Questo dispositivo non ha un servizio push e non può essere riattivato. Risponderà al prossimo controllo.",
-      "failed": "Il segnale non è stato inviato."
+      "failed": "Il segnale non è stato inviato.",
+      "answered": "Il dispositivo ha risposto dopo {{time}}.",
+      "missed": "Il dispositivo non ha risposto, anche se riattivato due volte. La scheda Stato dice di più."
     },
     "controlArea": "Schermo del dispositivo, riceve mouse e tastiera",
     "specialKeys": "Tasti speciali",
@@ -984,7 +986,25 @@
     "switchTo": "Apri sul dispositivo",
     "ownApp": "Gestisce questo dispositivo",
     "wakeApp": "Risveglia questo dispositivo",
-    "wakeAppRemove": "Il server risveglia questo dispositivo tramite {{name}}. Senza questa app, comandi e modifiche arrivano solo quando il dispositivo si collega da solo."
+    "wakeAppRemove": "Il server risveglia questo dispositivo tramite {{name}}. Senza questa app, comandi e modifiche arrivano solo quando il dispositivo si collega da solo.",
+    "liveRate_one": "{{count}} immagine al secondo",
+    "liveRate_other": "{{count}} immagini al secondo",
+    "liveIdle": "La vista dal vivo è terminata perché qui non è successo nulla per 30 minuti.",
+    "pushApp": "l’app push",
+    "wakeLast": "Ultima riattivazione",
+    "wakeWas": {
+      "open": "in attesa del dispositivo",
+      "answered": "risposta ricevuta",
+      "missed": "nessuna risposta"
+    },
+    "wakeMissed_one": "L’ultima riattivazione non ha avuto risposta",
+    "wakeMissed_other": "Le ultime {{count}} riattivazioni non hanno avuto risposta",
+    "wakeMissedText": "L’ultima è stata inviata {{when}}, due volte. I comandi arrivano quando il dispositivo si collega o si accende lo schermo. Dopo due riattivazioni mancate si collega ogni 30 minuti finché una non funziona.",
+    "wakeError": "Il servizio push ha risposto: {{error}}",
+    "wakeLimited": "Il risparmio batteria può scollegare {{app}} mentre il dispositivo dorme. Sul dispositivo apri Impostazioni, App, {{app}}, Batteria e scegli Senza limitazioni.",
+    "popOut": "Apri in una nuova scheda",
+    "popOutBlocked": "Il browser ha bloccato la nuova scheda. Consenti i pop-up per questa pagina e riprova.",
+    "liveEnded": "La vista dal vivo è terminata."
   },
   "kid": {
     "picture": "Carica una foto",

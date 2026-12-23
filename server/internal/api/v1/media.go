@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -15,14 +17,27 @@ import (
 	"github.com/Cerothen/themis/server/internal/entity"
 )
 
+// liveWait is how long a request for the next live frame stays open. A waiting request also keeps
+// the share going, so it is well under live.Idle.
+const liveWait = 10 * time.Second
+
+// LiveFrame is a picture with its number.
+type LiveFrame struct {
+	ContentType  string `header:"Content-Type"`
+	CacheControl string `header:"Cache-Control"`
+	Frame        string `header:"X-Frame"`
+	Body         []byte
+}
+
 // LiveInput is one remote-control action. Coordinates are fractions of the frame.
 type LiveInput struct {
-	Kind       string  `json:"kind" enum:"tap,long_press,swipe,back,home,recents,notifications,text,key"`
+	Kind       string  `json:"kind" enum:"tap,long_press,swipe,scroll,back,home,recents,notifications,text,key"`
 	X          float64 `json:"x,omitempty" minimum:"0" maximum:"1"`
 	Y          float64 `json:"y,omitempty" minimum:"0" maximum:"1"`
 	X2         float64 `json:"x2,omitempty" minimum:"0" maximum:"1"`
 	Y2         float64 `json:"y2,omitempty" minimum:"0" maximum:"1"`
 	DurationMs int     `json:"durationMs,omitempty" minimum:"0" maximum:"5000"`
+	Notches    int     `json:"notches,omitempty" minimum:"-20" maximum:"20" doc:"With kind scroll: steps of a mouse wheel at x and y, more than 0 for further down the page"`
 	// Text goes in where the cursor is.
 	Text string   `json:"text,omitempty" maxLength:"4000" doc:"With kind text: what to type where the cursor is"`
 	Key  string   `json:"key,omitempty" enum:"enter,tab,escape,backspace,delete,insert,up,down,left,right,home,end,page_up,page_down,space,win,f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,0,1,2,3,4,5,6,7,8,9" doc:"With kind key: the key to press"`
@@ -104,8 +119,12 @@ func registerMedia(api huma.API, d *Deps) {
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "get-live-frame", Method: http.MethodGet, Path: Prefix + "/devices/{id}/live", Tags: tags,
-		Summary: "The newest live-screen frame. Fetching keeps the share going; the device stops 30 s after the last fetch. 404 before the first frame", Responses: imageResponse("image/jpeg")},
-		func(ctx context.Context, in *idPath) (*Image, error) {
+		Summary: "The newest live-screen frame, its number in the header X-Frame. Fetching keeps the share going; the device stops 30 s after the last fetch. 404 before the first frame, or when no newer one came in time", Responses: imageResponse("image/jpeg")},
+		func(ctx context.Context, in *struct {
+			ID    string `path:"id"`
+			After int64  `query:"after" minimum:"0" doc:"The number of the last frame you have; 0 for none"`
+			Wait  bool   `query:"wait" doc:"Wait up to 10 seconds for a frame other than the one in after"`
+		}) (*LiveFrame, error) {
 			if _, err := d.device(ctx, "devices.screen", in.ID); err != nil {
 				return nil, err
 			}
@@ -113,11 +132,19 @@ func registerMedia(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
-			img := d.Live.View(use, d.Now())
+			var img []byte
+			var seq int64
+			if in.Wait {
+				ctx, cancel := context.WithTimeout(ctx, liveWait)
+				defer cancel()
+				img, seq = d.Live.Next(ctx, use, in.After, d.Now)
+			} else {
+				img, seq = d.Live.View(use, d.Now())
+			}
 			if img == nil {
 				return nil, huma.Error404NotFound("no frame yet")
 			}
-			return &Image{ContentType: "image/jpeg", CacheControl: "no-store", Body: img}, nil
+			return &LiveFrame{ContentType: "image/jpeg", CacheControl: "no-store", Frame: strconv.FormatInt(seq, 10), Body: img}, nil
 		})
 	huma.Register(api, huma.Operation{OperationID: "live-input", Method: http.MethodPost, Path: Prefix + "/devices/{id}/live/input", Tags: tags,
 		Summary: "Tap, swipe, type or press a key while the screen is shared with control on (sent live, never queued)", DefaultStatus: http.StatusNoContent},

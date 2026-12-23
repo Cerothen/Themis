@@ -116,6 +116,16 @@ def reset():
 
 
 # --- server -----------------------------------------------------------------------------------
+def jpeg_size(b):
+    """Width and height of a JPEG picture."""
+    at = 2
+    while at < len(b):
+        kind, n = b[at + 1], int.from_bytes(b[at + 2:at + 4], "big")
+        if 0xC0 <= kind <= 0xC3:
+            return int.from_bytes(b[at + 7:at + 9], "big"), int.from_bytes(b[at + 5:at + 7], "big")
+        at += 2 + n
+
+
 class Server:
     base = f"https://127.0.0.1:{PORT}"
 
@@ -690,11 +700,26 @@ class Run:
         sh("input keyevent 224; wm dismiss-keyguard")
         r = self.s.command(self.dev, "screenshot")
         check("screenshot", r["status"] == "done", r.get("result"))
+        sh("input keyevent 223")
+        check("the screen is off", wait(lambda: "mWakefulness=Awake" not in sh("dumpsys power"), 20, 1))
         self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "start_live_share", "payload": {"control": True}})
         frame = wait(lambda: (lambda x: x[1] if x[0] == 200 else None)(self.s.raw("GET", f"/devices/{self.dev}/live")), 40, 1)
         said = wait(lambda: [x for x in self.lasting() if "A parent can see and tap this screen" in x], 20, 1)
         check("the one lasting notification says so", said and len(self.lasting()) == 1, self.lasting())
         check("live view sends pictures", frame and frame[:2] == b"\xff\xd8", f"{len(frame or b'') // 1024} KB")
+        check("live view turns the screen on", "mWakefulness=Awake" in sh("dumpsys power"))
+        check("and shows more than the lock screen", wait(lambda: "mDreamingLockscreen=false" in sh("dumpsys window"), 20, 1))
+        log = app_log()
+        check("it uses screen projection, which setup allowed", "using screen projection" in log, [x for x in log.splitlines() if "ScreenCapture" in x][-3:])
+        size = lambda: (lambda x: jpeg_size(x[1]) if x[0] == 200 else None)(self.s.raw("GET", f"/devices/{self.dev}/live"))
+        w, h = size()
+        sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1; wm user-rotation lock 1")
+        turned = wait(lambda: (lambda x: x and (x[0] > x[1]) != (w > h) and x)(size()), 40, 1)
+        check("the picture turns with the screen", turned, f"{w}x{h}, then {turned}")
+        sh("wm user-rotation lock 0; settings put system user_rotation 0")
+        wait(lambda: size() == (w, h), 40, 1)
+        self.s.call("POST", f"/devices/{self.dev}/live/input", {"kind": "scroll", "x": 0.5, "y": 0.5, "notches": 2})
+        check("the mouse wheel scrolls", wait(lambda: "scroll sent" in app_log(), 20, 1))
         open_game()
         self.s.call("POST", f"/devices/{self.dev}/live/input", {"kind": "home"})
         check("remote control reaches the device", wait(lambda: "home sent" in app_log(), 20, 1))

@@ -440,12 +440,12 @@ features:
       mechanisms:
         - tier: notify
           minSdk: 26
-          api: MediaProjection (fallback below Android 11 or with accessibility off)
-          notes: Consent prompt on the tablet for each session, Device Owner included, unless setup ran `appops set <package> PROJECT_MEDIA allow`.
+          api: MediaProjection
+          notes: Up to about 15 pictures a second. Consent prompt on the tablet for each session, Device Owner included, unless setup ran `appops set <package> PROJECT_MEDIA allow`. Shows a cast icon.
         - tier: accessibility
           minSdk: 30
           api: Repeated AccessibilityService.takeScreenshot
-          notes: No prompt, low frame rate.
+          notes: No prompt, about 3 pictures a second (1 on Android 11). Used when MediaProjection isn't allowed or stops.
     ios:
       support: none
     windows:
@@ -457,7 +457,7 @@ features:
   # ----------------------------------------------------------------- apps
   - id: screen.remote_control
     category: screen
-    name: Remote control during live view (tap, swipe, type, special keys)
+    name: Remote control during live view (tap, swipe, scroll, type, special keys)
     android:
       mechanisms:
         - tier: accessibility

@@ -838,7 +838,7 @@
     "message": "Envoyer un message",
     "messageTitle": "Titre",
     "messageBody": "Message",
-    "fullScreen": "Afficher en plein écran",
+    "fullScreen": "Plein écran",
     "send": "Envoyer",
     "lockPassword": "Mot de passe de l'écran",
     "lockPasswordHint": "Remplace le verrouillage de l'appareil. Laissez vide pour le retirer.",
@@ -863,8 +863,8 @@
     "watch": "Regarder",
     "control": "Regarder et contrôler",
     "disconnect": "Déconnecter",
-    "liveQuiet": "L'appareil n'envoie plus rien. Il est peut-être en veille ou hors ligne.",
-    "controlHint": "Cliquez pour toucher, maintenez pour un appui long, faites glisser pour balayer. Après un clic sur l’image, votre clavier écrit sur l’appareil. L’enfant voit que vous avez le contrôle.",
+    "liveQuiet": "L’appareil n’envoie plus rien. Nouvelle tentative de connexion.",
+    "controlHint": "Cliquez pour toucher, maintenez pour un appui long, glissez pour balayer, tournez la molette pour faire défiler. Après un clic sur l’image, votre clavier écrit sur l’appareil. L’enfant voit que vous avez le contrôle.",
     "key": {
       "back": "Retour",
       "home": "Accueil",
@@ -929,9 +929,11 @@
     "syncNow": "Synchroniser",
     "wakeResult": {
       "online": "L’appareil est déjà connecté.",
-      "sent": "Réveil envoyé. L’appareil devrait se connecter dans un instant.",
+      "sent": "Réveil envoyé. En attente de l’appareil.",
       "no_target": "Cet appareil n’a pas de service push et ne peut pas être réveillé. Il répondra à sa prochaine vérification.",
-      "failed": "Le réveil n’a pas pu être envoyé."
+      "failed": "Le réveil n’a pas pu être envoyé.",
+      "answered": "L’appareil a répondu après {{time}}.",
+      "missed": "L’appareil n’a pas répondu, bien que réveillé deux fois. L’onglet État en dit plus."
     },
     "controlArea": "Écran de l’appareil, reçoit la souris et le clavier",
     "specialKeys": "Touches spéciales",
@@ -984,7 +986,25 @@
     "switchTo": "Ouvrir sur l’appareil",
     "ownApp": "Gère cet appareil",
     "wakeApp": "Réveille cet appareil",
-    "wakeAppRemove": "Le serveur réveille cet appareil grâce à {{name}}. Sans cette application, les commandes et les changements n’arrivent que lorsque l’appareil se manifeste de lui-même."
+    "wakeAppRemove": "Le serveur réveille cet appareil grâce à {{name}}. Sans cette application, les commandes et les changements n’arrivent que lorsque l’appareil se manifeste de lui-même.",
+    "liveRate_one": "{{count}} image par seconde",
+    "liveRate_other": "{{count}} images par seconde",
+    "liveIdle": "La vue en direct s’est arrêtée, car rien ne s’est passé ici pendant 30 minutes.",
+    "pushApp": "l’application push",
+    "wakeLast": "Dernier réveil",
+    "wakeWas": {
+      "open": "en attente de l’appareil",
+      "answered": "réponse reçue",
+      "missed": "sans réponse"
+    },
+    "wakeMissed_one": "Le dernier réveil est resté sans réponse",
+    "wakeMissed_other": "Les {{count}} derniers réveils sont restés sans réponse",
+    "wakeMissedText": "Le dernier a été envoyé {{when}}, deux fois. Les commandes arrivent quand l’appareil se signale ou que son écran s’allume. Après deux réveils manqués, il se signale toutes les 30 minutes jusqu’à ce qu’un réveil fonctionne.",
+    "wakeError": "Le service push a répondu : {{error}}",
+    "wakeLimited": "L’économie de batterie peut couper {{app}} pendant la veille. Sur l’appareil, ouvrez Paramètres, Applications, {{app}}, Batterie et choisissez Sans restriction.",
+    "popOut": "Ouvrir dans un nouvel onglet",
+    "popOutBlocked": "Votre navigateur a bloqué le nouvel onglet. Autorisez les fenêtres pour cette page et réessayez.",
+    "liveEnded": "La vue en direct est terminée."
   },
   "kid": {
     "picture": "Importer une photo",
