@@ -650,6 +650,12 @@
     "keepDefault": "Mantieni {{version}}"
   },
   "rep": {
+    "children": "Bambini",
+    "pickChildren": "Scegli uno o più bambini.",
+    "showSystem": "Mostra sistema",
+    "showSystemHint": "Conta anche la schermata iniziale, le impostazioni e altre parti del sistema.",
+    "share": "Quota",
+    "total": "Totale",
     "revoked": "Annullato",
     "crashed": "Gioco bloccato",
     "child": "Bambino",

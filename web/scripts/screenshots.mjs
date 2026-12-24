@@ -95,7 +95,7 @@ try {
         const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         while (w.nextNode()) if (w.currentNode.data.includes(from)) w.currentNode.data = w.currentNode.data.replaceAll(from, 'https://themis.example.com');
       }, base);
-      await keep(name, await (part ?? page).screenshot());
+      await keep(name, await (part ?? page).screenshot({ animations: 'disabled' }));
     } catch (e) { failed.push(`${name}: ${String(e).split('\n')[0]}`); }
     // Whatever is open closes without asking.
     await page.goto('about:blank');

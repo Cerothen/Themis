@@ -60,6 +60,8 @@ func demoCmd() *cobra.Command {
 			exec(`INSERT INTO device (id, name, os, model, public_key, last_seen_at) VALUES (?, 'Study computer', 'windows', 'Sample computer', x'01', ?)`, pc, entity.Timestamp(time.Now()))
 			exec(`INSERT INTO device_assignment (device_id, login_mode) VALUES (?, 'ask')`, pc)
 			exec(`INSERT INTO device_user (device_id, key, name, kind, managed, exempt) VALUES (?1, 'S-1-5-21-1-2-3-1001', 'Parent', 'admin', 1, 1), (?1, 'S-1-5-21-1-2-3-1002', 'Kids', 'user', 1, 0)`, pc)
+			exec(`INSERT INTO app (package_name, label, is_system) VALUES ('org.example.home', 'Home screen', 1)`)
+			exec(`INSERT INTO device_app (device_id, package_name, version, launchable) VALUES (?, 'org.example.home', '1.0', 0)`, device)
 			now, seq := time.Now().UTC(), 0
 			for i, c := range []struct {
 				name, grade, color string
@@ -77,6 +79,7 @@ func demoCmd() *cobra.Command {
 					for j, app := range []string{"org.example.video", "org.example.draw", "org.example.blocks"} {
 						exec(`INSERT INTO usage_daily (device_id, child_id, day, package_name, seconds) VALUES (?, ?, ?, ?, ?)`, device, child, day, app, 600+300*((back+i+j)%4))
 					}
+					exec(`INSERT INTO usage_daily (device_id, child_id, day, package_name, seconds) VALUES (?, ?, ?, 'org.example.home', ?)`, device, child, day, 120+60*(back%3))
 					exec(`INSERT INTO dns_daily (device_id, child_id, day, domain, queries, blocked) VALUES (?, ?, ?, 'example.org', ?, 0)`, device, child, day, 20+back)
 					for q := range 6 {
 						outcome, credit := "correct", 60

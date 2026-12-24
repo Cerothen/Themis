@@ -1,4 +1,4 @@
-import { Button, Card, Group, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Card, Group, MultiSelect, SegmentedControl, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useLocalStorage } from '@mantine/hooks';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -16,6 +16,7 @@ import { rules } from '../lib/validate';
 import { AppName } from '../kit/AppName';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
+import { KtPercent } from '../kit/KtPercent';
 import { KtShares } from '../kit/KtShares';
 import { useFormat } from '../lib/format';
 import { linkParam } from '../lib/link';
@@ -29,47 +30,78 @@ function Ranged({ children }: { children: (q: Query) => ReactNode }) {
   const { t } = useTranslation();
   const kids = useOptions('/children');
   const [childId, setChild] = useState(() => linkParam('child'));
+  const child = childId ?? kids[0]?.value;
+  return (
+    <Dates picker={<Select label={t('rep.child')} data={kids} value={child ?? null} onChange={setChild} allowDeselect={false} />}>
+      {(days) => (child ? children({ childId: child, ...days }) : <Text c="dimmed">{t('common.empty')}</Text>)}
+    </Dates>
+  );
+}
+
+function Dates({ picker, children }: { picker: ReactNode; children: (days: Days) => ReactNode }) {
+  const { t } = useTranslation();
   const tz = useMe().data?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [from, setFrom] = useState(() => day(new Date(Date.now() - 6 * 86400_000), tz));
   const [to, setTo] = useState(() => day(new Date(), tz));
-  const child = childId ?? kids[0]?.value;
   return (
     <Stack>
       <Group align="flex-start" className="kt-row">
-        <Select label={t('rep.child')} data={kids} value={child ?? null} onChange={setChild} allowDeselect={false} />
+        {picker}
         <TextInput type="date" label={t('n.from')} value={from} onChange={(e) => setFrom(e.currentTarget.value)} />
         <TextInput type="date" label={t('n.to')} value={to} onChange={(e) => setTo(e.currentTarget.value)} />
       </Group>
-      {child ? children({ childId: child, from, to, tz }) : <Text c="dimmed">{t('common.empty')}</Text>}
+      {children({ from, to, tz })}
     </Stack>
   );
 }
 
-type Query = { childId: string; from: string; to: string; tz: string };
+type Days = { from: string; to: string; tz: string };
+type Query = Days & { childId: string };
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return <KtFieldset legend={title}><Card withBorder>{children}</Card></KtFieldset>;
 }
 
-function Usage({ query }: { query: Query }) {
+/** Screen time of one child, or of several added up. */
+export function UsageReport() {
+  const { t } = useTranslation();
+  const kids = useOptions('/children');
+  const [chosen, setChosen] = useState<string[] | null>(() => { const id = linkParam('child'); return id ? [id] : null; });
+  const ids = chosen ?? kids.slice(0, 1).map((k) => k.value);
+  return (
+    <Dates picker={<MultiSelect label={t('rep.children')} data={kids} value={ids} onChange={setChosen} placeholder={ids.length ? undefined : t('rep.pickChildren')} clearable miw={220} maw={480} />}>
+      {(days) => (ids.length ? <Usage query={{ childId: ids, ...days }} /> : <Text c="dimmed">{t('rep.pickChildren')}</Text>)}
+    </Dates>
+  );
+}
+
+function Usage({ query }: { query: Days & { childId: string[] } }) {
   const { t } = useTranslation();
   const fmt = useFormat();
+  const [system, setSystem] = useLocalStorage({ key: 'report-usage-system', defaultValue: false });
   const q = useQuery({ queryKey: ['report-usage', query], queryFn: () => unwrap(api.GET('/api/v1/reports/usage', { params: { query } })) });
   const ledger = Object.entries(q.data?.ledger ?? {});
+  const days = (q.data?.days ?? []).map((d) => ({ day: d.day, seconds: d.seconds - (system ? 0 : d.systemSeconds) })).filter((d) => d.seconds > 0);
+  const apps = (q.data?.apps ?? []).filter((a) => system || !a.system);
+  const sum = (rows: { seconds: number }[]) => rows.reduce((n, r) => n + r.seconds, 0);
+  const all = sum(apps);
+  const share = (seconds: number) => (all ? seconds / all : 0);
   return (
     <>
+      <Switch label={t('rep.showSystem')} description={t('rep.showSystemHint')} checked={system} onChange={(e) => setSystem(e.currentTarget.checked)} />
       <Block title={t('rep.byDay')}>
-        <KtDataTable csvName="usage-by-day" loading={q.isLoading} rows={q.data?.days ?? []} id={(r) => r.day} columns={[
-          { key: 'day', title: t('rep.day'), card: 'title', value: (r) => r.day },
-          { key: 'seconds', title: t('rep.screenTime'), card: 'kv', value: (r) => r.seconds, render: (r) => fmt.duration(r.seconds) },
+        <KtDataTable csvName="usage-by-day" loading={q.isLoading} rows={days} id={(r) => r.day} columns={[
+          { key: 'day', title: t('rep.day'), card: 'title', value: (r) => r.day, total: () => t('rep.total') },
+          { key: 'seconds', title: t('rep.screenTime'), card: 'kv', value: (r) => r.seconds, render: (r) => fmt.duration(r.seconds), total: (rows) => fmt.duration(sum(rows)) },
         ]} />
       </Block>
       <Block title={t('rep.byApp')}>
-        <KtDataTable csvName="usage-by-app" loading={q.isLoading} rows={q.data?.apps ?? []} id={(r) => r.package} columns={[
-          { key: 'label', title: t('rep.app'), card: 'title', filter: 'text', search: (r) => `${r.label}\n${r.package}`, value: (r) => r.label || r.package, render: (r) => <AppName id={r.package} label={r.label} /> },
+        <KtDataTable csvName="usage-by-app" loading={q.isLoading} rows={apps} id={(r) => r.package} startSort={{ key: 'seconds', direction: 'desc' }} columns={[
+          { key: 'label', title: t('rep.app'), card: 'title', filter: 'text', search: (r) => `${r.label}\n${r.package}`, value: (r) => r.label || r.package, render: (r) => <AppName id={r.package} label={r.label} />, total: () => t('rep.total') },
           { key: 'category', title: t('f.category'), card: 'kv', filter: 'select', value: (r) => (r.category ? t(`appCategory.${r.category}`) : '') },
           { key: 'package', title: t('req.packageName'), card: 'kv', value: (r) => r.package },
-          { key: 'seconds', title: t('rep.screenTime'), card: 'kv', value: (r) => r.seconds, render: (r) => fmt.duration(r.seconds) },
+          { key: 'seconds', title: t('rep.screenTime'), card: 'kv', value: (r) => r.seconds, render: (r) => fmt.duration(r.seconds), total: (rows) => fmt.duration(sum(rows)) },
+          { key: 'share', title: t('rep.share'), card: 'kv', width: 220, value: (r) => Math.round(1000 * share(r.seconds)) / 10, render: (r) => <KtPercent part={share(r.seconds)} />, total: (rows) => <KtPercent part={share(sum(rows))} bar={false} /> },
         ]} />
       </Block>
       {ledger.length > 0 && (
@@ -163,7 +195,6 @@ function Learning({ query }: { query: Query }) {
   );
 }
 
-export const UsageReport = () => <Ranged>{(q) => <Usage query={q} />}</Ranged>;
 export const ActivityReport = () => <Ranged>{(q) => <Activity query={q} />}</Ranged>;
 export const LearningReport = () => <Ranged>{(q) => <Learning query={q} />}</Ranged>;
 

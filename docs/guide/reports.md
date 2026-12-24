@@ -6,7 +6,9 @@ The child can see in the app what is collected ([What the child sees](on-the-dev
 
 ## Usage
 
-Screen time by day and by app, and **Time totals**: used, earned, given, spent from the bank, taken away.
+Screen time by day and by app, and **Time totals**: used, earned, given, spent from the bank, taken away. Choose several children to see them added up.
+
+The bar in each row is the app's share of all the app time shown. The last row is the total; with a filter in the table's header, it is the total of the rows that are left. **Show system** adds the home screen, the settings and preinstalled apps that have no icon. While it is off, they are left out of the totals and shares too. Preinstalled apps that a child can open, such as a browser, are always shown.
 
 ![Usage](images/report-usage.webp)
 

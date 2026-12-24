@@ -650,6 +650,12 @@
     "keepDefault": "Keep {{version}}"
   },
   "rep": {
+    "children": "Children",
+    "pickChildren": "Choose one or more children.",
+    "showSystem": "Show system",
+    "showSystemHint": "Also count the home screen, the settings and other parts of the system.",
+    "share": "Share",
+    "total": "Total",
     "revoked": "Revoked",
     "crashed": "Game crashed",
     "child": "Child",

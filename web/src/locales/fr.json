@@ -650,6 +650,12 @@
     "keepDefault": "Garder {{version}}"
   },
   "rep": {
+    "children": "Enfants",
+    "pickChildren": "Choisissez un ou plusieurs enfants.",
+    "showSystem": "Afficher le système",
+    "showSystemHint": "Compter aussi l'écran d'accueil, les réglages et les autres éléments du système.",
+    "share": "Part",
+    "total": "Total",
     "revoked": "Annulé",
     "crashed": "Jeu planté",
     "child": "Enfant",

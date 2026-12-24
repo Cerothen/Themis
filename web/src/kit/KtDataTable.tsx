@@ -19,6 +19,8 @@ export interface KtColumn<T> {
   search?: (row: T) => string;
   sortable?: boolean;
   width?: number | string;
+  /** What the row of totals under the table shows here, for the rows left by the filters. */
+  total?: (rows: T[]) => ReactNode;
   /** Role in the card layout below md; false hides the column there. */
   card?: 'title' | 'badge' | 'kv' | false;
 }
@@ -89,6 +91,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
   const active = Object.entries(filters).filter(([, v]) => v);
   const selectable = !p.csvName && (p.onBulkDelete || p.onBulkEdit);
   const sel = selected.filter((s) => p.rows.some((r) => p.id(r) === p.id(s)));
+  const totals = rows.length > 0 && p.columns.some((c) => c.total);
   const rowActions = (row: T) => {
     const all = (p.actions ?? []).filter((a) => !a.hidden?.(row));
     const acts = all.filter((a) => !a.button);
@@ -214,6 +217,13 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
             </Group>
           </Card>
         ))}
+        {totals && (
+          <Card withBorder padding="sm">
+            {[title, ...kv].filter((c) => c.total).map((c) => (
+              <Text key={c.key} size={c === title ? undefined : 'sm'} fw={600}>{c === title ? '' : `${c.title}: `}{c.total!(rows)}</Text>
+            ))}
+          </Card>
+        )}
       </Stack>
     );
   }
@@ -249,6 +259,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
             render: c.render ?? ((r: T) => String(c.value(r) ?? '')),
             filter: filterControl(c),
             filtering: !!filters[c.key],
+            footer: totals ? c.total?.(rows) : undefined,
           })),
           ...(p.onOpen || (p.actions?.length ?? 0) > 0
             ? [{ accessor: '__actions', title: '', width: 150 + (p.actions ?? []).filter((a) => a.button).length * 90, textAlign: 'right' as const, render: rowActions }]

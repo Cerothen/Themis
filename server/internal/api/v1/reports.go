@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/games"
 	"github.com/Cerothen/themis/server/internal/notify"
@@ -19,8 +21,9 @@ import (
 
 // DaySeconds is screen time on one day.
 type DaySeconds struct {
-	Day     string `json:"day"`
-	Seconds int64  `json:"seconds"`
+	Day           string `json:"day"`
+	Seconds       int64  `json:"seconds"`
+	SystemSeconds int64  `json:"systemSeconds" doc:"The part of it in apps marked system"`
 }
 
 // AppSeconds is screen time in one app over the range.
@@ -28,6 +31,7 @@ type AppSeconds struct {
 	Package  string `json:"package"`
 	Label    string `json:"label,omitempty"`
 	Category string `json:"category,omitempty" enum:"game,audio,video,image,social,news,maps,productivity,accessibility"`
+	System   bool   `json:"system" doc:"Part of the system: the launcher, the settings, and preinstalled apps without an icon to open them. A preinstalled app that a child can open, such as a browser, isn't"`
 	Seconds  int64  `json:"seconds"`
 }
 
@@ -96,9 +100,14 @@ type LearningReport struct {
 
 type ReportIn struct {
 	ChildID string `query:"childId" required:"true"`
-	From    string `query:"from" format:"date" doc:"Default: six days before to"`
-	To      string `query:"to" format:"date" doc:"Default: today"`
-	TZ      string `query:"tz" doc:"Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's"`
+	ReportDays
+}
+
+// ReportDays is the range of a report.
+type ReportDays struct {
+	From string `query:"from" format:"date" doc:"Default: six days before to"`
+	To   string `query:"to" format:"date" doc:"Default: today"`
+	TZ   string `query:"tz" doc:"Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's"`
 }
 
 // daySpan is a range of whole days: as dates for tables kept per day, and as
@@ -116,7 +125,7 @@ func newSpan(from, end time.Time, loc *time.Location) daySpan {
 	return daySpan{from.Format(time.DateOnly), end.Format(time.DateOnly), at(from), at(end), loc}
 }
 
-func (in *ReportIn) span(now time.Time, userTZ string) (daySpan, error) {
+func (in *ReportDays) span(now time.Time, userTZ string) (daySpan, error) {
 	loc := time.Local
 	if in.TZ != "" {
 		l, err := time.LoadLocation(in.TZ)
@@ -165,7 +174,7 @@ func query[T any](ctx context.Context, d *Deps, scan func(*T) []any, q string, a
 
 func registerReports(api huma.API, d *Deps) {
 	tags := []string{"Reports"}
-	check := func(ctx context.Context, in *ReportIn) (daySpan, error) {
+	check := func(ctx context.Context, in *ReportDays, children ...string) (daySpan, error) {
 		p, err := signedIn(ctx)
 		if err != nil {
 			return daySpan{}, err
@@ -173,8 +182,10 @@ func registerReports(api huma.API, d *Deps) {
 		if err := auth.Require(p, "reports.view"); err != nil {
 			return daySpan{}, crud.Err(err)
 		}
-		if err := d.canSeeChild(p, in.ChildID); err != nil {
-			return daySpan{}, crud.Err(err)
+		for _, id := range children {
+			if err := d.canSeeChild(p, id); err != nil {
+				return daySpan{}, crud.Err(err)
+			}
 		}
 		var tz string
 		if err := d.DB.QueryRowContext(ctx, `SELECT timezone FROM user WHERE id = ?`, p.UserID).Scan(&tz); err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -183,20 +194,29 @@ func registerReports(api huma.API, d *Deps) {
 		return in.span(d.Now(), tz)
 	}
 
-	huma.Register(api, huma.Operation{OperationID: "report-usage", Method: http.MethodGet, Path: Prefix + "/reports/usage", Tags: tags, Summary: "A child's screen time by day and app"},
-		func(ctx context.Context, in *ReportIn) (*struct{ Body UsageReport }, error) {
-			span, err := check(ctx, in)
+	huma.Register(api, huma.Operation{OperationID: "report-usage", Method: http.MethodGet, Path: Prefix + "/reports/usage", Tags: tags, Summary: "Screen time by day and app, of one child or of several together"},
+		func(ctx context.Context, in *struct {
+			ChildIDs []string `query:"childId,explode" required:"true" minItems:"1" maxItems:"100" doc:"Repeat it to add up several children"`
+			ReportDays
+		}) (*struct{ Body UsageReport }, error) {
+			span, err := check(ctx, &in.ReportDays, in.ChildIDs...)
 			if err != nil {
 				return nil, err
 			}
-			var r UsageReport
-			if r.Days, err = query(ctx, d, func(v *DaySeconds) []any { return []any{&v.Day, &v.Seconds} },
-				`SELECT day, sum(seconds) FROM usage_daily WHERE child_id = ? AND day >= ? AND day < ? GROUP BY day ORDER BY day`, in.ChildID, span.From, span.End); err != nil {
+			ids, err := json.Marshal(in.ChildIDs)
+			if err != nil {
 				return nil, err
 			}
-			if r.Apps, err = query(ctx, d, func(v *AppSeconds) []any { return []any{&v.Package, &v.Label, &v.Category, &v.Seconds} },
-				`SELECT u.package_name, coalesce(a.label, ''), coalesce(a.category, ''), sum(u.seconds) AS s FROM usage_daily u LEFT JOIN app a ON a.package_name = u.package_name
-				 WHERE u.child_id = ? AND u.day >= ? AND u.day < ? GROUP BY u.package_name ORDER BY s DESC`, in.ChildID, span.From, span.End); err != nil {
+			const theirs = `child_id IN (SELECT value FROM json_each(?))`
+			var r UsageReport
+			if r.Days, err = query(ctx, d, func(v *DaySeconds) []any { return []any{&v.Day, &v.Seconds, &v.SystemSeconds} },
+				`SELECT u.day, sum(u.seconds), sum(iif(`+devices.PartOfSystem+`, u.seconds, 0)) FROM usage_daily u LEFT JOIN app a ON a.package_name = u.package_name
+				 WHERE u.`+theirs+` AND u.day >= ? AND u.day < ? GROUP BY u.day ORDER BY u.day`, string(ids), span.From, span.End); err != nil {
+				return nil, err
+			}
+			if r.Apps, err = query(ctx, d, func(v *AppSeconds) []any { return []any{&v.Package, &v.Label, &v.Category, &v.System, &v.Seconds} },
+				`SELECT u.package_name, coalesce(a.label, ''), coalesce(a.category, ''), `+devices.PartOfSystem+`, sum(u.seconds) AS s FROM usage_daily u LEFT JOIN app a ON a.package_name = u.package_name
+				 WHERE u.`+theirs+` AND u.day >= ? AND u.day < ? GROUP BY u.package_name ORDER BY s DESC`, string(ids), span.From, span.End); err != nil {
 				return nil, err
 			}
 			type kind struct {
@@ -204,7 +224,7 @@ func registerReports(api huma.API, d *Deps) {
 				S int64
 			}
 			kinds, err := query(ctx, d, func(v *kind) []any { return []any{&v.K, &v.S} },
-				`SELECT kind, sum(seconds) FROM time_ledger WHERE child_id = ? AND occurred_at >= ? AND occurred_at < ? GROUP BY kind`, in.ChildID, span.Since, span.Before)
+				`SELECT kind, sum(seconds) FROM time_ledger WHERE `+theirs+` AND occurred_at >= ? AND occurred_at < ? GROUP BY kind`, string(ids), span.Since, span.Before)
 			if err != nil {
 				return nil, err
 			}
@@ -223,7 +243,7 @@ func registerReports(api huma.API, d *Deps) {
 
 	huma.Register(api, huma.Operation{OperationID: "report-activity", Method: http.MethodGet, Path: Prefix + "/reports/activity", Tags: tags, Summary: "A child's domains, web pages and calls"},
 		func(ctx context.Context, in *ReportIn) (*struct{ Body ActivityReport }, error) {
-			span, err := check(ctx, in)
+			span, err := check(ctx, &in.ReportDays, in.ChildID)
 			if err != nil {
 				return nil, err
 			}
@@ -249,7 +269,7 @@ func registerReports(api huma.API, d *Deps) {
 			ReportIn
 			Rounds string `query:"rounds" enum:"all,earning,free" default:"all" doc:"Only rounds that earn time, or only those played as free time"`
 		}) (*struct{ Body LearningReport }, error) {
-			span, err := check(ctx, &in.ReportIn)
+			span, err := check(ctx, &in.ReportDays, in.ChildID)
 			if err != nil {
 				return nil, err
 			}

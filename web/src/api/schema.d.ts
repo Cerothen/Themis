@@ -2834,7 +2834,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A child's screen time by day and app */
+        /** Screen time by day and app, of one child or of several together */
         get: operations["report-usage"];
         put?: never;
         post?: never;
@@ -3614,6 +3614,8 @@ export interface components {
             package: string;
             /** Format: int64 */
             seconds: number;
+            /** @description Part of the system: the launcher, the settings, and preinstalled apps without an icon to open them. A preinstalled app that a child can open, such as a browser, isn't */
+            system: boolean;
         };
         AppfilesFile: {
             /**
@@ -4143,6 +4145,11 @@ export interface components {
             day: string;
             /** Format: int64 */
             seconds: number;
+            /**
+             * Format: int64
+             * @description The part of it in apps marked system
+             */
+            systemSeconds: number;
         };
         Decision: {
             /**
@@ -15018,7 +15025,8 @@ export interface operations {
     "report-usage": {
         parameters: {
             query: {
-                childId: string;
+                /** @description Repeat it to add up several children */
+                childId: string[] | null;
                 /** @description Default: six days before to */
                 from?: string;
                 /** @description Default: today */

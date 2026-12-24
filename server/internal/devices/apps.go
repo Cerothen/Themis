@@ -15,6 +15,14 @@ func isOwn(id string) string {
 		OR lower(` + id + `) IN ('themis', 'themis-agent.exe', 'themisagent') OR ` + id + ` LIKE '%\themis\*' OR ` + id + ` LIKE '%\themis-agent.exe' OR ` + id + ` LIKE '%\themisagent')`
 }
 
+// PartOfSystem is the condition that the app of a row (u.package_name, with its app row a) belongs
+// to the system and isn't something a child chose to use: the home screen, the settings, and
+// preinstalled apps that have no icon on any device. Preinstalled alone isn't enough, since that
+// includes the browser and video apps many devices come with.
+const PartOfSystem = `(u.package_name IN ('com.android.settings', 'com.google.android.launcher', 'com.microsoft.launcher', 'com.teslacoilsw.launcher', 'app.lawnchair')
+	OR (coalesce(a.is_system, 0) AND EXISTS (SELECT 1 FROM device_app x WHERE x.package_name = u.package_name)
+		AND NOT EXISTS (SELECT 1 FROM device_app x WHERE x.package_name = u.package_name AND x.launchable)))`
+
 // InstalledApp is one app a device reports.
 type InstalledApp struct {
 	Package    string `json:"package" minLength:"1" maxLength:"255"`

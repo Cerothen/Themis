@@ -650,6 +650,12 @@
     "keepDefault": "{{version}} behalten"
   },
   "rep": {
+    "children": "Kinder",
+    "pickChildren": "Ein oder mehrere Kinder wählen.",
+    "showSystem": "System anzeigen",
+    "showSystemHint": "Auch Startbildschirm, Einstellungen und andere Teile des Systems mitzählen.",
+    "share": "Anteil",
+    "total": "Gesamt",
     "revoked": "Zurückgenommen",
     "crashed": "Spiel abgestürzt",
     "child": "Kind",

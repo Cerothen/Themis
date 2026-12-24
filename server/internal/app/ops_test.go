@@ -53,12 +53,45 @@ func opsAndReports(t *testing.T, c, dc *client, base, child string) {
 	}
 
 	dc.do("PUT", "/api/device/v1/apps", obj{"apps": []obj{{"package": "com.example.game", "label": "Blocks", "launchable": true, "category": "game"}}}, 200, nil)
-	for path, want := range map[string]string{"usage": `{"package":"com.example.game","label":"Blocks","category":"game","seconds":120}`, "activity": "example.org", "learning": `"rounds":[]`} {
+	for path, want := range map[string]string{"usage": `{"package":"com.example.game","label":"Blocks","category":"game","system":false,"seconds":120}`, "activity": "example.org", "learning": `"rounds":[]`} {
 		h = c.do("GET", "/api/v1/reports/"+path+"?childId="+child, nil, 200, nil)
 		if !strings.Contains(h.Get("X-Body"), want) {
 			t.Fatalf("%s report: %s", path, h.Get("X-Body"))
 		}
 	}
+
+	// The home screen counts apart, a preinstalled app with an icon doesn't; several children add up.
+	second := newChild(c, "Second")
+	dc.do("PUT", "/api/device/v1/apps", obj{"apps": []obj{
+		{"package": "com.example.game", "label": "Blocks", "launchable": true, "category": "game"},
+		{"package": "com.example.home", "label": "Home", "launchable": false, "system": true},
+		{"package": "com.example.browser", "label": "Browser", "launchable": true, "system": true},
+	}}, 200, nil)
+	dc.do("POST", "/api/device/v1/events", obj{"events": []obj{
+		{"type": "usage", "childId": child, "day": today, "package": "com.example.home", "seconds": 30},
+		{"type": "usage", "childId": child, "day": today, "package": "com.example.browser", "seconds": 50},
+	}}, 200, nil)
+	type usage struct {
+		Days []struct{ Seconds, SystemSeconds int64 }
+		Apps []struct {
+			Package string
+			System  bool
+		}
+	}
+	for _, query := range []string{"?childId=" + child, "?childId=" + child + "&childId=" + second} {
+		var r usage
+		c.do("GET", "/api/v1/reports/usage"+query, nil, 200, &r)
+		if len(r.Days) != 1 || r.Days[0].Seconds != 200 || r.Days[0].SystemSeconds != 30 || len(r.Apps) != 3 {
+			t.Fatalf("usage %s: %+v", query, r)
+		}
+		for _, a := range r.Apps {
+			if a.System != (a.Package == "com.example.home") {
+				t.Fatalf("system apps: %+v", r.Apps)
+			}
+		}
+	}
+	c.do("GET", "/api/v1/reports/usage", nil, 422, nil)
+	c.do("DELETE", "/api/v1/children/"+second, nil, 200, nil)
 
 	var buf bytes.Buffer
 	m := multipart.NewWriter(&buf)
