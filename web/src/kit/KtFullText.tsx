@@ -1,8 +1,9 @@
 import { Tooltip } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { ABOVE_WINDOWS } from '../app/themes';
+import { PRESS_MS, STAY_MS } from '../lib/press';
 
-const HOVER_MS = 350, PRESS_MS = 500, MOVED_PX = 10;
+const HOVER_MS = 350, MOVED_PX = 10;
 const TEXT_INPUTS = ['text', 'search', 'url', 'email', 'tel'];
 
 /** Whether an element ends in "…" because its text doesn't fit. */
@@ -26,17 +27,38 @@ function cutAt(target: EventTarget | null): HTMLElement | null {
 
 /**
  * Shows any text that is cut off with "…" in full: under the mouse, for the keyboard's focus, and
- * on a long press where there is no mouse. Once for the whole app, so no text needs its own.
+ * on a long press where there is no mouse, from which it stays until something else is touched or
+ * its time is up. Once for the whole app, so no text needs its own.
  */
 export function KtFullText() {
   const [at, setAt] = useState<{ el: HTMLElement; text: string } | null>(null);
   useEffect(() => {
-    let timer = 0, from = { x: 0, y: 0 }, pressed = false;
-    const hide = () => { clearTimeout(timer); setAt(null); };
-    const show = (el: HTMLElement) => setAt({ el, text: el instanceof HTMLInputElement ? el.value : el.innerText.trim() });
-    const later = (el: HTMLElement, ms: number, then?: () => void) => {
+    /** pressed: letting go must do nothing more. stays: opened by a finger. */
+    let timer = 0, from = { x: 0, y: 0 }, pressed = false, stays = false, touched: HTMLElement | null = null;
+    // Android and iOS would select the text under the finger instead.
+    const selectable = (yes: boolean) => {
+      for (const p of ['user-select', '-webkit-user-select', '-webkit-touch-callout']) {
+        if (yes) document.documentElement.style.removeProperty(p); else document.documentElement.style.setProperty(p, 'none');
+      }
+    };
+    const hide = () => { clearTimeout(timer); stays = false; setAt(null); };
+    /** For what also happens by itself when a finger lets go. */
+    const leave = () => { if (!stays) hide(); };
+    const letGo = () => {
+      if (touched) selectable(true);
+      touched = null;
+      if (!pressed) clearTimeout(timer);
+    };
+    const open = (el: HTMLElement) => {
+      pressed = stays = true;
       clearTimeout(timer);
-      timer = window.setTimeout(() => { if (el.isConnected) { show(el); then?.(); } }, ms);
+      show(el);
+      timer = window.setTimeout(hide, STAY_MS);
+    };
+    const show = (el: HTMLElement) => setAt({ el, text: el instanceof HTMLInputElement ? el.value : el.innerText.trim() });
+    const later = (el: HTMLElement, ms: number, then = show) => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => { if (el.isConnected) then(el); }, ms);
     };
     const on = {
       pointerover: (e: PointerEvent) => {
@@ -48,30 +70,40 @@ export function KtFullText() {
       pointerdown: (e: PointerEvent) => {
         hide();
         pressed = false;
-        const el = e.pointerType === 'touch' ? cutAt(e.target) : null;
+        letGo();
+        touched = e.pointerType === 'touch' ? cutAt(e.target) : null;
         from = { x: e.clientX, y: e.clientY };
-        if (el) later(el, PRESS_MS, () => { pressed = true; });
+        if (!touched) return;
+        selectable(false);
+        later(touched, PRESS_MS, open);
       },
       pointermove: (e: PointerEvent) => { if (e.pointerType === 'touch' && !pressed && Math.hypot(e.clientX - from.x, e.clientY - from.y) > MOVED_PX) clearTimeout(timer); },
-      pointerup: (e: PointerEvent) => { if (e.pointerType === 'touch' && !pressed) clearTimeout(timer); },
-      pointercancel: () => { if (!pressed) clearTimeout(timer); },
+      pointerup: (e: PointerEvent) => { if (e.pointerType === 'touch') letGo(); },
+      pointercancel: letGo,
       // Letting go after a long press must not press the button as well.
       click: (e: MouseEvent) => { if (pressed) { pressed = false; e.preventDefault(); e.stopPropagation(); } },
-      contextmenu: (e: MouseEvent) => { if (pressed) e.preventDefault(); },
+      // Some devices have their long press sooner than ours.
+      contextmenu: (e: MouseEvent) => {
+        if (!touched) return;
+        e.preventDefault();
+        if (!pressed) open(touched);
+      },
       focusin: (e: FocusEvent) => {
         const el = e.target instanceof Element && !(e.target instanceof HTMLInputElement) && e.target.matches(':focus-visible') ? cutAt(e.target) : null;
+        if (stays) return;
         if (el) later(el, HOVER_MS); else hide();
       },
       keydown: hide,
-      scroll: hide,
+      scroll: leave,
     };
     const all = Object.entries(on) as [string, EventListener][];
     for (const [name, f] of all) document.addEventListener(name, f, true);
-    document.documentElement.addEventListener('pointerleave', hide);
+    document.documentElement.addEventListener('pointerleave', leave);
     return () => {
+      letGo();
       clearTimeout(timer);
       for (const [name, f] of all) document.removeEventListener(name, f, true);
-      document.documentElement.removeEventListener('pointerleave', hide);
+      document.documentElement.removeEventListener('pointerleave', leave);
     };
   }, []);
   if (!at) return null;

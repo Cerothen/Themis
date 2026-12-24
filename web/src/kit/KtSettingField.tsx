@@ -1,9 +1,10 @@
-import { Group, NumberInput, SegmentedControl, Select, Stack, Switch, Text, Tooltip } from '@mantine/core';
+import { Group, NumberInput, SegmentedControl, Select, Stack, Switch, Text } from '@mantine/core';
 import { IconDeviceMobileStar, IconUserStar } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../api/client';
 import { Info } from '../help/help';
 import { useRegistryText } from '../lib/registryText';
+import { KtTip } from './KtTip';
 import { KtSupportBadge } from './KtSupportBadge';
 
 export type Setting = Schemas['PolicyspecSetting'];
@@ -92,9 +93,9 @@ function OnlyIn({ kind }: { kind: string }) {
   const text = t(kind === 'device' ? 'settings.onlyDevice' : 'settings.onlyChild');
   const Icon = kind === 'device' ? IconDeviceMobileStar : IconUserStar;
   return (
-    <Tooltip label={text} multiline maw={280} events={{ hover: true, focus: true, touch: true }}>
+    <KtTip label={text} maw={280}>
       <span role="img" aria-label={text} tabIndex={0} style={{ display: 'inline-flex', verticalAlign: 'middle', marginInlineStart: 4, color: 'var(--mantine-color-grape-text)' }}><Icon size={16} /></span>
-    </Tooltip>
+    </KtTip>
   );
 }
 

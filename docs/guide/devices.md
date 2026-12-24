@@ -4,7 +4,7 @@ One tab per system. A device appears here once its app is connected; **Add devic
 
 ![The list of devices](images/devices.webp)
 
-The **Status** column says whether a device is in touch. Hold the pointer over a badge, or tap it, for what it means.
+The **Status** column says whether a device is in touch. Hold the pointer or a finger on a badge for what it means.
 
 | Status | Meaning |
 | --- | --- |

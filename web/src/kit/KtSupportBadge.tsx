@@ -1,6 +1,7 @@
-import { Badge, Tooltip } from '@mantine/core';
+import { Badge } from '@mantine/core';
 import { useCapabilities } from '../api/hooks';
 import { useRegistryText } from '../lib/registryText';
+import { KtTip } from './KtTip';
 import { minAndroid } from './support';
 
 /** Shows the lowest control tier and Android version a feature needs. */
@@ -15,10 +16,10 @@ export function KtSupportBadge({ feature }: { feature: string }) {
   )[0];
   const tier = tiers.find((t) => t.id === mech?.tier)?.name ?? mech?.tier ?? '';
   return (
-    <Tooltip label={`${word(tier)} · ${minAndroid(mech?.minSdk ?? 0)}+ · iOS: ${f.ios.support}, Windows: ${f.windows?.support ?? '-'}, macOS: ${f.macos?.support ?? '-'}`} withArrow>
+    <KtTip label={`${word(tier)} · ${minAndroid(mech?.minSdk ?? 0)}+ · iOS: ${f.ios.support}, Windows: ${f.windows?.support ?? '-'}, macOS: ${f.macos?.support ?? '-'}`} withArrow>
       <Badge size="xs" variant="light" color="gray">
         {word(tier)} · {minAndroid(mech?.minSdk ?? 0)}+
       </Badge>
-    </Tooltip>
+    </KtTip>
   );
 }

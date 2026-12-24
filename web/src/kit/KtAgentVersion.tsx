@@ -1,8 +1,9 @@
-import { Badge, Group, Tooltip } from '@mantine/core';
+import { Badge, Group } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
 import { versionState } from '../lib/versions';
+import { KtTip } from './KtTip';
 
 /** The version each system's devices should have: the default package under Settings, Agents. */
 export function useAssignedVersions() {
@@ -19,9 +20,9 @@ export function KtAgentVersion({ os, version }: { os: string; version: string })
     <Group component="span" gap={6} display="inline-flex">
       <span>{version}</span>
       {state && (
-        <Tooltip label={t(`dev.version.${state}Hint`, { version: wanted })} multiline maw={320}>
+        <KtTip label={t(`dev.version.${state}Hint`, { version: wanted })}>
           <Badge component="span" size="sm" variant="light" color={state === 'old' ? 'orange' : 'blue'} style={{ flexShrink: 0 }}>{t(`dev.version.${state}`)}</Badge>
-        </Tooltip>
+        </KtTip>
       )}
     </Group>
   );

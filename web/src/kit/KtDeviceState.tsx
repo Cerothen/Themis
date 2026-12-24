@@ -1,6 +1,7 @@
-import { Badge, Tooltip } from '@mantine/core';
+import { Badge } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../api/client';
+import { KtTip } from './KtTip';
 
 export type DeviceState = Schemas['DeviceLive']['state'];
 
@@ -10,8 +11,8 @@ const colors: Record<DeviceState, string> = { awake: 'green', waking: 'cyan', as
 export function KtDeviceState({ state }: { state: DeviceState }) {
   const { t } = useTranslation();
   return (
-    <Tooltip label={t(`devState.${state}Hint`)} multiline maw={320} events={{ hover: true, focus: true, touch: true }}>
+    <KtTip label={t(`devState.${state}Hint`)}>
       <Badge component="span" variant="light" color={colors[state]} style={{ flexShrink: 0 }}>{t(`devState.${state}`)}</Badge>
-    </Tooltip>
+    </KtTip>
   );
 }
