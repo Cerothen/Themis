@@ -258,11 +258,11 @@ class EarningActivity : ComponentActivity() {
         retries = 0
         val one = single
         val (key, grade) = if (one != null) one.key to one.grade else {
-            val (_, _, profile) = earning() ?: return
+            val (child, slot, profile) = earning() ?: return
             val own = app.enforcer.policy()?.child?.grade.orEmpty().ifEmpty { "1" }
             val basic = packageFor(EarningMix.BASIC)?.let { CustomGameFiles.ready(this, it) } == true
             val games = EarningMix.offer(EarningMix.games(profile, own) { k, at -> playable(k, at, profile) }, broken, basic)
-            val g = EarningMix.pick(games, random.asKotlinRandom(), lastGame)
+            val g = EarningMix.pick(EarningMix.varied(profile, games, app.store.playedIn(child, slot.ref)), random.asKotlinRandom(), lastGame)
                 ?: return close(R.string.earn_no_games, packageFor(EarningMix.BASIC) != null || EarningMix.games(profile, own) { k, at -> playable(k, at, profile, soon = true) }.isNotEmpty())
             g.key to EarningMix.level(own, g.gradeOffset)
         }
@@ -270,6 +270,7 @@ class EarningActivity : ComponentActivity() {
         val pkg = packageFor(key)
         if (pkg == null || !CustomGameFiles.ready(this, pkg)) return close(R.string.game_not_ready, pkg != null)
         downloading = false
+        if (one == null) earning()?.let { (child, slot) -> app.store.addPlayed(child, slot.ref, key) }
         custom = newRound(pkg, grade, one?.seed ?: GameSeeds.next(this, app.enforcer.policy()?.child?.id.orEmpty(), key))
         one?.seed = null // later rounds count on
     }

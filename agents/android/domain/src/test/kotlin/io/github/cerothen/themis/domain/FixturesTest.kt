@@ -70,6 +70,20 @@ class FixturesTest {
         }
     }
 
+    @Serializable
+    private data class VarietyCase(val name: String, val repeatPenaltyPct: Int, val repeatForgetAfter: Int, val played: List<String>, val weights: List<Int>)
+
+    @Serializable
+    private data class VarietyCases(val description: String, val cases: List<VarietyCase>)
+
+    @Test
+    fun repeatedGamesGetLessLikelyAsInEveryAgent() {
+        for (c in RulesBundle.json.decodeFromString(VarietyCases.serializer(), File(dir, "game-variety.json").readText()).cases) {
+            val profile = EarningProfile("e", repeatPenaltyPct = c.repeatPenaltyPct, repeatForgetAfter = c.repeatForgetAfter)
+            assertEquals(c.weights, EarningMix.varied(profile, listOf(WeightedGame("a", 1), WeightedGame("b", 3)), c.played).map { it.weight }, c.name)
+        }
+    }
+
     @Test
     fun offlineLongerThanTheBundleRepeatsThePlainWeek() {
         val x = RulesBundle.json.decodeFromString(Fixture.serializer(), File(dir, "bundle-v2/layering.json").readText())

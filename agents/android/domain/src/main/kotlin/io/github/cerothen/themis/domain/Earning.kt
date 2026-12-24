@@ -51,6 +51,10 @@ object ClickingThrough {
     }
 }
 
+/** What came up in a child's earning window [ref], oldest first. */
+@Serializable
+data class Played(val childId: String, val ref: String, val games: List<String>)
+
 /** Picks games from an earning profile. */
 object EarningMix {
     val GRADES = listOf("JK", "SK", "1", "2", "3", "4", "5", "6", "7", "8")
@@ -84,6 +88,20 @@ object EarningMix {
     /** A child's free-time list on a device: what [runs] there, or [BASIC] when the list has games and none does. */
     fun freeTime(list: List<ArcadeGame>, runs: (key: String) -> Boolean): List<ArcadeGame> =
         list.filter { runs(it.key) }.ifEmpty { if (list.isEmpty()) list else listOf(ArcadeGame(BASIC, "")) }
+
+    /**
+     * Gives games that came up lately less weight: the profile's percentage off for each time in
+     * [played] (oldest first), down to a tenth, until enough questions came without the game.
+     * Weights come back in hundredths. The same in every agent.
+     */
+    fun varied(profile: EarningProfile, games: List<WeightedGame>, played: List<String>): List<WeightedGame> = games.map { g ->
+        var times = 0
+        var without = 0
+        for (key in played.asReversed()) {
+            if (key == g.key) { times++; without = 0 } else if (++without >= profile.repeatForgetAfter) break
+        }
+        g.copy(weight = g.weight * (100 - profile.repeatPenaltyPct * times).coerceAtLeast(10))
+    }
 
     /** One game, at random by weight, avoiding [last] when there is another. */
     fun pick(games: List<WeightedGame>, random: Random, last: String? = null): WeightedGame? {

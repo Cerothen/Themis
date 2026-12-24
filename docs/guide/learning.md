@@ -57,6 +57,13 @@ Which games come up. Leave it empty for every built-in game that suits the grade
 - **Weight** 1 to 10: how often it comes up compared with the others.
 - **Level** -2 to +2: easier or harder than the child's grade, for a child who is ahead in math but not in spelling.
 
+Two settings above the list keep it varied:
+
+| Setting | Meaning | Starts as |
+| --- | --- | --- |
+| Less likely each time | Every time a game comes up in a window it gets this much less likely: 10 % after one time, 20 % after two. It never drops below a tenth of its weight. 0 turns this off | 10 % |
+| Back to normal after | A game that didn't come up for this many questions is as likely as before. So is every game when the next window starts | 15 questions |
+
 There is always something to play: if nothing in the mix runs on a device, it offers Arithmetic.
 
 ## Children who click through

@@ -4694,6 +4694,16 @@ export interface components {
             minSeconds: number;
             name: string;
             note?: string;
+            /**
+             * Format: int64
+             * @description Questions without the game after which it is as likely as before
+             */
+            repeatForgetAfter: number;
+            /**
+             * Format: int64
+             * @description Each time a game comes up in a window it gets this much less likely, down to a tenth of its weight; 0 is off
+             */
+            repeatPenaltyPct: number;
             /** Format: int64 */
             secondsPerCorrect: number;
             /** Format: int64 */
@@ -5861,6 +5871,10 @@ export interface components {
             /** Format: int64 */
             minSeconds: number;
             name: string;
+            /** Format: int64 */
+            repeatForgetAfter: number;
+            /** Format: int64 */
+            repeatPenaltyPct: number;
             /** Format: int64 */
             secondsPerCorrect: number;
             /** Format: int64 */

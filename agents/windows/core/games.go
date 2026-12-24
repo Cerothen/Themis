@@ -316,7 +316,7 @@ func (a *Agent) next() {
 			}
 		}
 		basic := a.rules.Game(rules.BasicGame)
-		g := rules.Pick(rules.Offer(can, st.broken, basic != nil && a.ready(basic)), st.last)
+		g := rules.Pick(e.Varied(rules.Offer(can, st.broken, basic != nil && a.ready(basic)), a.playedIn(p)), st.last)
 		if g == nil {
 			st.closed = "earn_no_games"
 			if soon || basic != nil {
@@ -336,7 +336,28 @@ func (a *Agent) next() {
 		return
 	}
 	st.last = key
+	if !st.free {
+		a.notePlayed(p, key)
+	}
 	a.begin(p, g, rules.PackageGrade(grade), strconv.FormatUint(a.nextSeed(p, g), 10))
+}
+
+// playedIn are the games that came up in the child's current earning window, oldest first.
+func (a *Agent) playedIn(p *rules.Policy) []string {
+	for _, x := range a.s.Played {
+		if x.ChildID == p.Child.ID && x.Ref == p.Slot.Ref {
+			return x.Games
+		}
+	}
+	return nil
+}
+
+// notePlayed adds a game to those; a new window starts afresh.
+func (a *Agent) notePlayed(p *rules.Policy, key string) {
+	games := append(slices.Clone(a.playedIn(p)), key)
+	games = games[max(len(games)-1000, 0):]
+	a.s.Played = append(slices.DeleteFunc(a.s.Played, func(x rules.Played) bool { return x.ChildID == p.Child.ID }), rules.Played{ChildID: p.Child.ID, Ref: p.Slot.Ref, Games: games})
+	a.dirty = true
 }
 
 // nextSeed is the seed of a child's next round of a game. It starts anywhere and then counts up: games

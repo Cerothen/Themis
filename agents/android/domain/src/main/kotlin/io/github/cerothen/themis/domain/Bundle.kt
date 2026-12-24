@@ -119,6 +119,10 @@ data class EarningProfile(
     val timeMultiplierPct: Int = 100,
     /** Games with no learning goal may be in the mix and earn too. */
     val arcadeToLearning: Boolean = false,
+    /** Each time a game comes up in a window it gets this much less likely; 0 from a server that doesn't know it. */
+    val repeatPenaltyPct: Int = 0,
+    /** Until so many questions came without the game. */
+    val repeatForgetAfter: Int = 15,
     val games: List<WeightedGame> = emptyList(),
 ) {
     /** Seconds one correct answer is worth. */

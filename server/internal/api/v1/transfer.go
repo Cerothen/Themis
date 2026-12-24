@@ -94,7 +94,7 @@ var blocks = []block{
 	newBlock("game-group", "", func(d *policyspec.Document) *[]policyspec.Item { return &d.GameGroups }, GameGroup{},
 		blockRef{"games", "gameId", "game", gameKind}),
 	newBlock("earning", "", func(d *policyspec.Document) *[]policyspec.Item { return &d.Earnings },
-		Earning{SecondsPerCorrect: 60, MaxMinutesPerWindow: 30, Skips: 3, SkipWindowMinutes: 60, MinSeconds: 3, Bankable: true, TimeMultiplierPct: 100},
+		Earning{SecondsPerCorrect: 60, MaxMinutesPerWindow: 30, Skips: 3, SkipWindowMinutes: 60, MinSeconds: 3, Bankable: true, TimeMultiplierPct: 100, RepeatPenaltyPct: 10, RepeatForgetAfter: 15},
 		blockRef{"items", "gameId", "game", gameKind}, blockRef{"items", "gameGroupId", "gameGroup", "game-group"}),
 	newBlock("schedule", "scheduleId", func(d *policyspec.Document) *[]policyspec.Item { return &d.Schedules }, Schedule{},
 		blockRef{"windows", "earningId", "earning", "earning"}, blockRef{"windows", "softwareGroupId", "softwareGroup", "software-group"},

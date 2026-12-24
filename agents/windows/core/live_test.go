@@ -266,7 +266,7 @@ func TestLive(t *testing.T) {
 			sums = g["id"].(string)
 		}
 	}
-	earning, err := s.Create("/earnings", obj{"name": "Sums", "secondsPerCorrect": 120, "maxMinutesPerWindow": 30, "skips": 1, "skipWindowMinutes": 60, "minSeconds": 0, "bankable": true, "timeMultiplierPct": 100,
+	earning, err := s.Create("/earnings", obj{"name": "Sums", "secondsPerCorrect": 120, "maxMinutesPerWindow": 30, "skips": 1, "skipWindowMinutes": 60, "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "minSeconds": 0, "bankable": true, "timeMultiplierPct": 100,
 		"arcadeToLearning": false, "items": []obj{{"gameId": sums, "weight": 1, "gradeOffset": 0}}})
 	must(err)
 	var me obj
@@ -364,8 +364,7 @@ func TestLive(t *testing.T) {
 		}
 	}
 	for _, kind := range []string{"suspend_app", "uninstall_app"} {
-		r, err := s.Command(dev, kind, obj{"package": core.Self})
-		must(err)
+		r, _ := s.Command(dev, kind, obj{"package": core.Self}) // the server refuses it already
 		if r["status"] == "done" || pc.Did("uninstall "+core.Self) {
 			t.Errorf("%s of the agent itself: %v", kind, r)
 		}

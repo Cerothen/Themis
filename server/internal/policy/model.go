@@ -132,6 +132,8 @@ type Earning struct {
 	Bankable            bool
 	TimeMultiplierPct   int
 	ArcadeToLearning    bool
+	RepeatPenaltyPct    int
+	RepeatForgetAfter   int
 	Items               []EarningItem
 }
 

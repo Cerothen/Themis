@@ -2434,6 +2434,18 @@ components:
         note:
           maxLength: 4000
           type: string
+        repeatForgetAfter:
+          description: Questions without the game after which it is as likely as before
+          format: int64
+          maximum: 100
+          minimum: 1
+          type: integer
+        repeatPenaltyPct:
+          description: Each time a game comes up in a window it gets this much less likely, down to a tenth of its weight; 0 is off
+          format: int64
+          maximum: 90
+          minimum: 0
+          type: integer
         secondsPerCorrect:
           format: int64
           maximum: 3600
@@ -2472,6 +2484,8 @@ components:
         - bankable
         - timeMultiplierPct
         - arcadeToLearning
+        - repeatPenaltyPct
+        - repeatForgetAfter
         - items
         - name
       type: object
@@ -5255,6 +5269,12 @@ components:
           type: integer
         name:
           type: string
+        repeatForgetAfter:
+          format: int64
+          type: integer
+        repeatPenaltyPct:
+          format: int64
+          type: integer
         secondsPerCorrect:
           format: int64
           type: integer
@@ -5278,6 +5298,8 @@ components:
         - bankable
         - timeMultiplierPct
         - arcadeToLearning
+        - repeatPenaltyPct
+        - repeatForgetAfter
         - games
       type: object
     PolicyEffective:
