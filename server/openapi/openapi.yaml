@@ -2834,6 +2834,10 @@ components:
           format: uri
           readOnly: true
           type: string
+        arcade:
+          description: Made for fun, not for learning
+          readOnly: true
+          type: boolean
         category:
           readOnly: true
           type: string
@@ -2902,6 +2906,7 @@ components:
         - category
         - gradeMin
         - gradeMax
+        - arcade
         - freeSkips
         - name
       type: object
@@ -2915,8 +2920,11 @@ components:
           format: uri
           readOnly: true
           type: string
-        autoAdd:
-          description: Games that are new to the server join the group; new versions of a game change nothing
+        autoAddArcade:
+          description: Arcade games that are new to the server join the group
+          type: boolean
+        autoAddEducation:
+          description: Learning games that are new to the server join the group
           type: boolean
         color:
           pattern: ^(#[0-9a-fA-F]{6})?$

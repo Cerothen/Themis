@@ -348,8 +348,10 @@
     "notRefreshed": "Noch nicht abgerufen",
     "refreshNow": "Jetzt abrufen",
     "lockedBy": "Wird bearbeitet von",
-    "autoAdd": "Neue Spiele automatisch hinzufügen",
-    "autoAddHint": "Ein Spiel, das hochgeladen wird oder mit einem Server-Update kommt, wird in diese Gruppe aufgenommen. Eine neue Version eines vorhandenen Spiels ändert nichts.",
+    "addEducation": "Lernspiele hinzufügen",
+    "autoAddEducation": "Neue Lernspiele automatisch hinzufügen",
+    "autoAddArcade": "Neue Arcade-Spiele automatisch hinzufügen",
+    "autoAddHint": "Ein Spiel, das hochgeladen wird oder mit einem Server-Update kommt, wird in diese Gruppe aufgenommen. Arcade-Spiele sind zum Spaß da, alle anderen zum Lernen. Eine neue Version eines vorhandenen Spiels ändert nichts.",
     "freeSkips": "Freies Überspringen",
     "freeSkipsHint": "Dieses Spiel zu überspringen verbraucht nichts und geht auch, wenn nichts mehr übrig ist. Praktisch, wenn ein Wort schwer zu verstehen ist.",
     "whoUsesHint": "Kinder, die das Gerät benutzen dürfen. Auf der Startseite der App kann jederzeit zu einem anderen gewechselt werden, auch wenn das Gerät ein Standardkind hat.",
@@ -1172,6 +1174,7 @@
     "manual": "Gerät mit einem Computer verbinden, auf dem adb (Android Platform Tools) installiert ist:"
   },
   "game": {
+    "arcade": "Arcade",
     "math": "Mathematik",
     "language": "Sprache",
     "science": "Naturwissenschaften",

@@ -222,6 +222,7 @@ type Game struct {
 	Category  string `json:"category" db:"category,ro" readOnly:"true"`
 	GradeMin  int    `json:"gradeMin" db:"grade_min,ro" readOnly:"true" doc:"-1 = JK, 0 = SK"`
 	GradeMax  int    `json:"gradeMax" db:"grade_max,ro" readOnly:"true"`
+	Arcade    bool   `json:"arcade" db:"arcade,ro" readOnly:"true" doc:"Made for fun, not for learning"`
 	FreeSkips bool   `json:"freeSkips" db:"free_skips" doc:"Skipping this game costs none of an earning profile's skips"`
 	// Settings hold only the values that differ from the game's own defaults.
 	Settings       map[string]any       `json:"settings,omitempty" db:"settings_json,json" doc:"Custom games: field key to value; a field left out has the game's default"`
@@ -233,9 +234,11 @@ type Game struct {
 type GameGroup struct {
 	ID string `json:"id" db:"id" readOnly:"true"`
 	entity.Meta
-	AutoAdd bool         `json:"autoAdd" db:"auto_add" required:"false" doc:"Games that are new to the server join the group; new versions of a game change nothing"`
-	Games   []GameMember `json:"games" child:"game_group_member,group_id,order=position"`
-	UsedBy  *crud.UsedBy `json:"usedBy,omitempty" readOnly:"true"`
+	// Games that are new to the server join the group; new versions of a game change nothing.
+	AutoAddArcade    bool         `json:"autoAddArcade" db:"auto_add_arcade" required:"false" doc:"Arcade games that are new to the server join the group"`
+	AutoAddEducation bool         `json:"autoAddEducation" db:"auto_add_education" required:"false" doc:"Learning games that are new to the server join the group"`
+	Games            []GameMember `json:"games" child:"game_group_member,group_id,order=position"`
+	UsedBy           *crud.UsedBy `json:"usedBy,omitempty" readOnly:"true"`
 }
 
 // GameMember is one game of a group.

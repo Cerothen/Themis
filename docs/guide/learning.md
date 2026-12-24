@@ -30,7 +30,7 @@ Open a game to change its name, colour and note, and:
 
 ## Game groups
 
-A set of games to link at once, in an earning profile or on a child's free-time list. **Add all** and **Remove all** fill or empty it. **Add new games automatically** puts every game that is uploaded or comes with an update into the group.
+A set of games to link at once, in an earning profile or on a child's free-time list. **Add all** and **Remove all** fill or empty it, and **Add education** adds every game that isn't an arcade game. **Add new education games automatically** and **Add new arcade games automatically** put every game of that kind that is uploaded or comes with an update into the group.
 
 ## Earning
 

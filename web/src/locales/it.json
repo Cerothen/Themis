@@ -348,8 +348,10 @@
     "notRefreshed": "Non ancora scaricato",
     "refreshNow": "Scarica ora",
     "lockedBy": "In modifica da",
-    "autoAdd": "Aggiungi automaticamente i nuovi giochi",
-    "autoAddHint": "Un gioco caricato o arrivato con un aggiornamento del server entra in questo gruppo. Una nuova versione di un gioco già presente non cambia nulla.",
+    "addEducation": "Aggiungi i giochi educativi",
+    "autoAddEducation": "Aggiungi automaticamente i nuovi giochi educativi",
+    "autoAddArcade": "Aggiungi automaticamente i nuovi giochi arcade",
+    "autoAddHint": "Un gioco caricato o arrivato con un aggiornamento del server entra in questo gruppo. I giochi arcade sono fatti per divertirsi, tutti gli altri per imparare. Una nuova versione di un gioco già presente non cambia nulla.",
     "freeSkips": "Salti gratuiti",
     "freeSkipsHint": "Saltare questo gioco non consuma salti e funziona anche se non ne restano. Utile quando una parola è difficile da capire.",
     "whoUsesHint": "Bambini che possono usare il dispositivo. Dalla pagina iniziale dell’app si può passare a un altro, anche se il dispositivo ha un bambino predefinito.",
@@ -1172,6 +1174,7 @@
     "manual": "Con il dispositivo collegato a un computer con adb (Android platform tools):"
   },
   "game": {
+    "arcade": "Arcade",
     "math": "Matematica",
     "language": "Lingua",
     "science": "Scienze",

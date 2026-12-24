@@ -5,7 +5,7 @@ import { info } from '../../help/help';
 import type { FormTab } from '../../kit/KtFormState';
 import { GameVersions } from '../../pages/GameVersions';
 import type { FormProps } from '../define';
-import { useOptions } from '../rest';
+import { useOptions, type Ent } from '../rest';
 import { GameSettings } from './gameSettings';
 import { LinkRows, useBind, type Row } from './ui';
 
@@ -37,13 +37,19 @@ function GameOptions(p: FormProps) {
 export function useGameGroupTabs(p: FormProps): FormTab[] {
   const { t } = useTranslation();
   const b = useBind(p);
-  const games = useOptions('/games');
+  const hint = (g: Ent) => (g.arcade ? t('game.arcade') : '');
+  const games = useOptions('/games', undefined, undefined, hint);
+  const education = useOptions('/games', (g) => !g.arcade, undefined, hint);
   return [{
-    id: 'games', label: t('f.games'), fields: ['autoAdd', 'games'],
+    id: 'games', label: t('f.games'), fields: ['autoAddEducation', 'autoAddArcade', 'games'],
     content: () => (
       <Stack>
-        {b.check('autoAdd', t('f.autoAdd'), t('f.autoAddHint'))}
-        <LinkRows sorted bulk ro={p.ro} field="gameId" kind="game" options={games} rows={rowsOf(p.d, 'games')} onChange={(r) => p.set('games', r.map((x) => ({ gameId: x.gameId })))} />
+        <Stack gap="xs">
+          {b.check('autoAddEducation', t('f.autoAddEducation'))}
+          {b.check('autoAddArcade', t('f.autoAddArcade'))}
+          <Text size="xs" c="dimmed">{t('f.autoAddHint')}</Text>
+        </Stack>
+        <LinkRows sorted bulk={[{ label: t('links.addAll'), options: games }, { label: t('f.addEducation'), options: education }]} ro={p.ro} field="gameId" kind="game" options={games} rows={rowsOf(p.d, 'games')} onChange={(r) => p.set('games', r.map((x) => ({ gameId: x.gameId })))} />
       </Stack>
     ),
   }];

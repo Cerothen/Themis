@@ -207,7 +207,7 @@ func (s *Store) Activate(ctx context.Context, id, version string) (*Version, err
 	return s.Version(ctx, id, version)
 }
 
-// settle gives the game's entry in the lists the grades of its active version.
+// settle gives the game's entry in the lists the grades and kind of its active version.
 func (s *Store) settle(ctx context.Context, id string) error {
 	v, err := active(ctx, s.DB, id)
 	if err != nil {
@@ -217,7 +217,8 @@ func (s *Store) settle(ctx context.Context, id string) error {
 		return err
 	}
 	lo, hi := gradeRange(v.Manifest.SupportedGrades)
-	_, err = s.DB.ExecContext(ctx, `UPDATE game SET grade_min = ?, grade_max = ? WHERE custom_game_id = ? AND (grade_min <> ? OR grade_max <> ?)`, lo, hi, id, lo, hi)
+	_, err = s.DB.ExecContext(ctx, `UPDATE game SET grade_min = ?, grade_max = ?, arcade = ? WHERE custom_game_id = ? AND (grade_min <> ? OR grade_max <> ? OR arcade <> ?)`,
+		lo, hi, v.Manifest.Arcade(), id, lo, hi, v.Manifest.Arcade())
 	return err
 }
 
@@ -339,9 +340,9 @@ func (s *Store) add(ctx context.Context, b []byte, guardianID string, own bool) 
 	if IsBuiltin(m.ID) {
 		kind = "builtin"
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO game (id, name, type, key, category, grade_min, grade_max, custom_game_id, free_skips) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO game (id, name, type, key, category, grade_min, grade_max, custom_game_id, free_skips, arcade) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (key) DO UPDATE SET custom_game_id = excluded.custom_game_id`,
-		ids.New(), m.Name, kind, KeyOf(m.ID), kind, lo, hi, m.ID, m.RequiresAudio); err != nil {
+		ids.New(), m.Name, kind, KeyOf(m.ID), kind, lo, hi, m.ID, m.RequiresAudio, m.Arcade()); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {

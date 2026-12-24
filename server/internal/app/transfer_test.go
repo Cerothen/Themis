@@ -75,6 +75,14 @@ func TestPolicyExportAndImport(t *testing.T) {
 	other.do("POST", "/api/v1/policies/import", obj{"document": "just text"}, 422, nil)
 	other.do("POST", "/api/v1/policies/import", obj{"document": "name: X\nkind: child\nsettings: {}\nitems: [{kind: place, name: Nowhere, action: both}]"}, 422, nil)
 
+	// A file from before new games could join a group by kind.
+	other.do("POST", "/api/v1/policies/import", obj{"document": "name: Old\nkind: child\nsettings: {}\nitems: []\ngameGroups: [{name: Every game, autoAdd: true, games: []}]"}, 201, nil)
+	var groups []obj
+	other.do("GET", "/api/v1/game-groups?q=Every", nil, 200, &groups)
+	if len(groups) != 1 || groups[0]["autoAddArcade"] != true || groups[0]["autoAddEducation"] != true {
+		t.Fatalf("game group of an older file: %v", groups)
+	}
+
 	var ts []struct{ ID string }
 	other.do("GET", "/api/v1/templates", nil, 200, &ts)
 	for _, x := range ts {

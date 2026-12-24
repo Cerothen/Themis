@@ -95,7 +95,7 @@ export function RowList({ rows, onChange, render, blank, addLabel, ro, ordered }
  */
 export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, actions, ro, sorted, bulk, extra, at }: {
   rows: Row[]; onChange: (r: Row[]) => void; field: string; options: Option[]; kind?: string; kindOf?: (v: string) => [string, string]; made?: (id: string) => string;
-  actions?: { value: string; label: string }[]; ro: boolean; sorted?: boolean; bulk?: boolean; extra?: (r: Row, set: (k: string, v: unknown) => void) => ReactNode;
+  actions?: { value: string; label: string }[]; ro: boolean; sorted?: boolean; bulk?: { label: string; options: Option[] }[]; extra?: (r: Row, set: (k: string, v: unknown) => void) => ReactNode;
   /** A row's path in the form, for its error text. */
   at?: (r: Row, i: number) => string;
 }) {

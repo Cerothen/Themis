@@ -114,11 +114,11 @@ export const place = defineEntity({
 export const game = defineEntity({
   kind: 'game', path: '/games', help: (d) => gameHelp(d.key), one: tk('e.game.one'), many: tk('e.game.many'), viewPerm: 'policies.view', editPerm: 'learning.edit', noCreate: true, noDelete: true,
   columns: (t) => [{ key: 'category', title: t('f.category'), filter: 'select', card: 'badge', value: (r) => t(`game.${r.category}`) }, { key: 'freeSkips', title: t('f.freeSkips'), filter: 'select', card: 'kv', value: (r) => t(r.freeSkips ? 'dev.yes' : 'dev.no') }],
-  blank: () => ({ name: '' }), useTabs: useGameTabs, Footer: GameFooter, serverKeys: ['type', 'key', 'category', 'gradeMin', 'gradeMax', 'settingsSchema'],
+  blank: () => ({ name: '' }), useTabs: useGameTabs, Footer: GameFooter, serverKeys: ['type', 'key', 'category', 'gradeMin', 'gradeMax', 'arcade', 'settingsSchema'],
 });
 export const gameGroup = defineEntity({
   kind: 'game-group', path: '/game-groups', one: tk('e.gameGroup.one'), many: tk('e.gameGroup.many'), viewPerm: 'policies.view', editPerm: 'learning.edit',
-  columns: (t) => [{ key: 'games', title: t('f.games'), card: 'kv', value: count('games') }], blank: () => ({ name: '', autoAdd: false, games: [] }), useTabs: useGameGroupTabs,
+  columns: (t) => [{ key: 'games', title: t('f.games'), card: 'kv', value: count('games') }], blank: () => ({ name: '', autoAddArcade: false, autoAddEducation: false, games: [] }), useTabs: useGameGroupTabs,
 });
 export const earning = defineEntity({
   kind: 'earning', path: '/earnings', one: tk('e.earning.one'), many: tk('e.earning.many'), viewPerm: 'policies.view', editPerm: 'learning.edit',

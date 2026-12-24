@@ -32,8 +32,8 @@ export interface LinkOption {
  * An ordered list of linked items: drag (mouse, touch or keyboard) or use the arrows,
  * a position badge shows the order, and first match wins. Optional per-item action
  * (Allow / Deny / Limit) and a "Link ▾" menu with "Create new...". With `sorted` the order means
- * nothing: the list is alphabetical and has no drag handles, numbers or arrows. `bulk` adds buttons
- * that link everything or nothing.
+ * nothing: the list is alphabetical and has no drag handles, numbers or arrows. `bulk` adds a
+ * button for each set of options to link at once, and one that unlinks everything.
  */
 export function KtOrderedLinks({
   items,
@@ -56,7 +56,7 @@ export function KtOrderedLinks({
   onOpen?: (key: string) => void;
   disabled?: boolean;
   sorted?: boolean;
-  bulk?: boolean;
+  bulk?: { label: string; options: LinkOption[] }[];
   /** More fields in a row, before its buttons. */
   extra?: (key: string) => ReactNode;
 }) {
@@ -113,7 +113,10 @@ export function KtOrderedLinks({
           </Menu>
           {bulk && (
             <>
-              <Button size="compact-sm" variant="light" disabled={free.length === 0} onClick={() => onChange([...items, ...free.map(linked)])}>{t('links.addAll')}</Button>
+              {bulk.map((b) => {
+                const more = b.options.filter((o) => !items.some((x) => x.key === o.value));
+                return <Button key={b.label} size="compact-sm" variant="light" disabled={more.length === 0} onClick={() => onChange([...items, ...more.map(linked)])}>{b.label}</Button>;
+              })}
               <Button size="compact-sm" variant="light" color="red" disabled={items.length === 0} onClick={() => onChange([])}>{t('links.removeAll')}</Button>
             </>
           )}

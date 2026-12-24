@@ -166,33 +166,58 @@ func TestGameGroupAutoAdd(t *testing.T) {
 	}
 	var list []obj
 	c.do("GET", "/api/v1/games", nil, 200, &list)
-	auto := create(obj{"name": "All", "autoAdd": true, "games": []obj{{"gameId": list[0]["id"]}}})
+	both := create(obj{"name": "All", "autoAddArcade": true, "autoAddEducation": true, "games": []obj{{"gameId": list[0]["id"]}}})
+	education := create(obj{"name": "Learning", "autoAddEducation": true, "games": []obj{}})
+	arcade := create(obj{"name": "Fun", "autoAddArcade": true, "games": []obj{}})
 	plain := create(obj{"name": "Some", "games": []obj{}})
-	count := func(id string) int {
-		var g struct{ Games []obj }
-		c.do("GET", "/api/v1/game-groups/"+id, nil, 200, &g)
-		return len(g.Games)
+	want := func(when string, counts ...int) {
+		t.Helper()
+		for i, id := range []string{both, education, arcade, plain} {
+			var g struct {
+				Name  string
+				Games []obj
+			}
+			c.do("GET", "/api/v1/game-groups/"+id, nil, 200, &g)
+			if len(g.Games) != counts[i] {
+				t.Errorf("%s: %d games in %s, want %d", when, len(g.Games), g.Name, counts[i])
+			}
+		}
 	}
-	if n := count(auto); n != 1 {
-		t.Fatalf("games there before the group joined it: %d", n)
-	}
-	pkg := tarDir(t, "../../../docs/examples/custom-game/hop")
-	m, err := a.Deps.Games.Add(t.Context(), pkg, "")
+	want("before any upload", 1, 0, 0, 0)
+	learning := tarDir(t, "../../../docs/examples/custom-game/hop")
+	m, err := a.Deps.Games.Add(t.Context(), learning, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, p := count(auto), count(plain); n != 2 || p != 0 {
-		t.Fatalf("after an upload: %d and %d games, want 2 and 0", n, p)
+	want("after a learning game", 2, 1, 0, 0)
+	// The same length, as the archive holds the size.
+	change := func(pkg []byte, from, to string) []byte {
+		t.Helper()
+		if len(from) != len(to) || !bytes.Contains(pkg, []byte(from)) {
+			t.Fatalf("can't put %q in place of %q", to, from)
+		}
+		return bytes.ReplaceAll(pkg, []byte(from), []byte(to))
+	}
+	version := `"version": "` + m.Version + `"`
+	fun := change(change(learning, `"id": "`+m.GameID+`"`, `"id": "`+strings.Repeat("z", len(m.GameID))+`"`), `"kind": "LEARNING"`, `"kind":   "ARCADE"`)
+	f, err := a.Deps.Games.Add(t.Context(), fun, "")
+	if err != nil || !f.Manifest.Arcade() {
+		t.Fatalf("arcade game: %+v %v", f, err)
+	}
+	want("after an arcade game", 3, 1, 1, 0)
+	c.do("GET", "/api/v1/games", nil, 200, &list)
+	for _, g := range list {
+		if g["arcade"] != (g["key"] == f.GameID || g["key"] == "custom:"+f.GameID) {
+			t.Errorf("%v: arcade %v", g["key"], g["arcade"])
+		}
 	}
 
-	// Taken out by a parent, it stays out when its next version arrives.
-	c.do("POST", "/api/v1/locks", obj{"kind": "game-group", "id": auto}, 200, nil)
-	c.do("PUT", "/api/v1/game-groups/"+auto, obj{"name": "All", "autoAdd": true, "games": []obj{}}, 200, nil)
-	next := bytes.ReplaceAll(pkg, []byte(`"version": "`+m.Version+`"`), []byte(`"version": "`+strings.Repeat("9", len(m.Version))+`"`))
+	// Taken out by a parent, a game stays out when its next version arrives.
+	c.do("POST", "/api/v1/locks", obj{"kind": "game-group", "id": both}, 200, nil)
+	c.do("PUT", "/api/v1/game-groups/"+both, obj{"name": "All", "autoAddArcade": true, "autoAddEducation": true, "games": []obj{}}, 200, nil)
+	next := change(learning, version, `"version": "`+strings.Repeat("9", len(m.Version))+`"`)
 	if v, err := a.Deps.Games.Add(t.Context(), next, ""); err != nil || v.Version == m.Version {
 		t.Fatalf("next version: %+v %v", v, err)
 	}
-	if n := count(auto); n != 0 {
-		t.Fatalf("a new version came back into the group: %d", n)
-	}
+	want("after a new version", 0, 1, 1, 0)
 }

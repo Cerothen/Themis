@@ -247,9 +247,26 @@ test('a game group takes all games, none, and new ones by itself', async ({ app 
     await app.button('Remove all').click();
     await expect(rows).toHaveCount(0);
     await app.button('Add all').click();
-    await app.dialog().getByLabel('Add new games automatically').check();
+    await app.dialog().getByLabel('Add new education games automatically').check();
   });
-  const groups = (await app.api('GET', '/game-groups')) as { name: string; autoAdd: boolean; games: object[] }[];
+  const groups = (await app.api('GET', '/game-groups')) as { name: string; autoAddArcade: boolean; autoAddEducation: boolean; games: object[] }[];
   const made = groups.find((g) => g.name === 'Everything')!;
-  expect([made.autoAdd, made.games.length]).toEqual([true, all]);
+  expect([made.autoAddEducation, made.autoAddArcade, made.games.length]).toEqual([true, false, all]);
+});
+
+test('a game group takes only the education games', async ({ app, page }) => {
+  // One of the server's own games counts as an arcade game here; they are all for learning.
+  const games = ((await app.api('GET', '/games')) as { name: string; arcade: boolean }[]).map((g) => (g.name === 'Tangram' ? { ...g, arcade: true } : g));
+  await page.route('**/api/v1/games', (route) => route.fulfill({ json: games }));
+  await page.goto('/learning/gameGroups');
+  await app.button('New game group').click();
+  await app.tab('Games');
+  await app.button('Add education').click();
+  const rows = app.dialog().getByRole('button', { name: 'Remove', exact: true });
+  await expect(rows).toHaveCount(games.filter((g) => !g.arcade).length);
+  await expect(app.dialog().getByText('Tangram')).toHaveCount(0);
+  await expect(app.button('Add education')).toBeDisabled();
+  await app.button('Add all').click();
+  await expect(rows).toHaveCount(games.length);
+  await expect(app.dialog().getByText('Arcade', { exact: true }).first()).toBeVisible();
 });

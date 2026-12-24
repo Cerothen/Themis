@@ -4882,6 +4882,8 @@ export interface components {
              * @example https://example.com/api/schemas/Game.json
              */
             readonly $schema?: string;
+            /** @description Made for fun, not for learning */
+            readonly arcade: boolean;
             readonly category: string;
             color?: string;
             readonly createdAt?: string;
@@ -4917,8 +4919,10 @@ export interface components {
              * @example https://example.com/api/schemas/GameGroup.json
              */
             readonly $schema?: string;
-            /** @description Games that are new to the server join the group; new versions of a game change nothing */
-            autoAdd?: boolean;
+            /** @description Arcade games that are new to the server join the group */
+            autoAddArcade?: boolean;
+            /** @description Learning games that are new to the server join the group */
+            autoAddEducation?: boolean;
             color?: string;
             readonly createdAt?: string;
             readonly createdBy?: string;

@@ -348,8 +348,10 @@
     "notRefreshed": "Not fetched yet",
     "refreshNow": "Fetch now",
     "lockedBy": "Being edited by",
-    "autoAdd": "Add new games automatically",
-    "autoAddHint": "A game that is uploaded or comes with a server update joins this group. A new version of a game you already have changes nothing.",
+    "addEducation": "Add education",
+    "autoAddEducation": "Add new education games automatically",
+    "autoAddArcade": "Add new arcade games automatically",
+    "autoAddHint": "A game that is uploaded or comes with a server update joins this group. Arcade games are made for fun, all others for learning. A new version of a game you already have changes nothing.",
     "freeSkips": "Free skips",
     "freeSkipsHint": "Skipping this game never uses up a skip and works with none left. Handy when a word can be hard to make out.",
     "whoUsesHint": "Children who may use the device. Anyone can switch to another of them on the device’s home page, also when it has a default child.",
@@ -1172,6 +1174,7 @@
     "manual": "With the device connected to a computer that has adb (Android platform tools):"
   },
   "game": {
+    "arcade": "Arcade",
     "math": "Math",
     "language": "Language",
     "science": "Science",

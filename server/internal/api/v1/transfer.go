@@ -331,6 +331,11 @@ func (m *importer) block(ctx context.Context, b block, v policyspec.Item) error 
 				v[r.rows] = keep
 			}
 		}
+		if all, ok := v["autoAdd"]; ok && b.kind == "game-group" {
+			// Files from before the choice was split by kind.
+			v["autoAddArcade"], v["autoAddEducation"] = all, all
+			delete(v, "autoAdd")
+		}
 		if id, err = b.create(ctx, m.env, m.tx, m.p, v); err != nil {
 			return err
 		}
