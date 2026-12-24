@@ -129,12 +129,15 @@ func (a *Agent) syncAvatars(ctx context.Context, r *rules.Bundle) error {
 func (a *Agent) stateOf(x App) string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	for id := range a.s.Suspended {
-		if x.Matches(id) {
-			return "suspended"
+	p := a.policy()
+	if !a.pausedNow(p) {
+		for id := range a.s.Suspended {
+			if x.Matches(id) {
+				return "suspended"
+			}
 		}
 	}
-	if p := a.policy(); p != nil && !p.Paused && a.blocks(p, x.App) != "" {
+	if p != nil && !p.Paused && a.blocks(p, x.App) != "" {
 		return "blocked"
 	}
 	return ""

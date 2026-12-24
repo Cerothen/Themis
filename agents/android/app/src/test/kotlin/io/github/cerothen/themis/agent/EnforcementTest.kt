@@ -105,22 +105,44 @@ class EnforcementTest {
     }
 
     @Test
-    fun `a pause lifts the lockdowns that keep a parent out, but not those a child could use to get away`() {
-        val lifted = listOf(UserManager.DISALLOW_DEBUGGING_FEATURES, UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES, UserManager.DISALLOW_MODIFY_ACCOUNTS)
-        val kept = listOf(UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_FACTORY_RESET, UserManager.DISALLOW_ADD_USER, "no_config_date_time")
-        fun held() = app.getSystemService(UserManager::class.java).userRestrictions.let { b -> (lifted + kept).filter { b.getBoolean(it) } }
-        app.store.rules = rules(
-            "android.block_usb_debugging" to true, "android.block_unknown_sources" to true, "android.block_accounts" to true,
-            "android.block_safe_boot" to true, "android.block_factory_reset" to true, "android.block_add_user" to true, "android.auto_time" to true,
+    fun `a pause lifts everything that is locked, a window without a limit doesn't`() {
+        val locks = mapOf(
+            "android.block_usb_debugging" to UserManager.DISALLOW_DEBUGGING_FEATURES, "android.block_unknown_sources" to UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
+            "android.block_accounts" to UserManager.DISALLOW_MODIFY_ACCOUNTS, "android.block_safe_boot" to UserManager.DISALLOW_SAFE_BOOT,
+            "android.block_factory_reset" to UserManager.DISALLOW_FACTORY_RESET, "android.block_add_user" to UserManager.DISALLOW_ADD_USER, "android.auto_time" to "no_config_date_time",
         )
-        apply()
-        assertEquals(lifted + kept, held())
+        fun held() = app.getSystemService(UserManager::class.java).userRestrictions.let { b -> locks.values.filter { b.getBoolean(it) } }
+        val all = locks.values.toList()
+        val on = locks.keys.map { it to true } + ("web.network_mode" to "dns_filter")
+        install(PUSH)
+        app.store.wakeRegistered = "unifiedpush:$PUSH"
+        app.store.manualSuspended = setOf(GAME)
+        app.store.rules = rules(*on.toTypedArray())
+        assertTrue(apply())
+        assertEquals("no limit on time, but every lock", all, held())
+        assertTrue(suspended(GAME))
+        assertEquals(NetworkControl.Mode.DNS, NetworkControl.modeNow(app))
+
         app.store.pausedUntil = System.currentTimeMillis() + 60_000
-        apply()
-        assertEquals(kept, held())
+        assertFalse(apply())
+        assertEquals(emptyList<String>(), held())
+        assertFalse("also what a parent blocked by hand", suspended(GAME))
+        assertFalse(dpm.isUninstallBlocked(app.enforcer.admin, PUSH))
+        assertEquals(NetworkControl.Mode.NONE, NetworkControl.modeNow(app))
+
         app.store.pausedUntil = 0
+        assertTrue(apply())
+        assertEquals("back after the pause", all, held())
+        assertTrue(suspended(GAME))
+        assertTrue(dpm.isUninstallBlocked(app.enforcer.admin, PUSH))
+
+        app.store.rules = rules(*on.toTypedArray(), mode = Mode.PAUSE)
         apply()
-        assertEquals("back after the pause", lifted + kept, held())
+        assertEquals("a pause started on the device is a window", emptyList<String>(), held())
+        // Its hour is over, but the clock doesn't say so: the clock is made right again.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofHours(2))
+        apply()
+        assertEquals(listOf("no_config_date_time"), held())
     }
 
     @Test

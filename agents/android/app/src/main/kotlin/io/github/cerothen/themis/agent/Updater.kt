@@ -115,10 +115,15 @@ object Updater {
         }
     }
 
+    /** Android asks somebody to confirm this app's own update. */
+    @Volatile var asking = false
+        private set
+
     /** Called with the installer's answer. A user-confirmation request becomes a notification. */
     internal fun onResult(ctx: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+        asking = status == PackageInstaller.STATUS_PENDING_USER_ACTION
         if (status == PackageInstaller.STATUS_SUCCESS) DebugLog.i(TAG, "update installed")
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             DebugLog.i(TAG, "Android wants a tap to install the update")

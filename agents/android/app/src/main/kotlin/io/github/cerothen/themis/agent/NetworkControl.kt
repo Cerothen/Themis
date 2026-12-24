@@ -49,6 +49,7 @@ object NetworkControl {
         val app = AgentApp.from(ctx)
         val rules = app.store.rules ?: return Mode.NONE
         if (Lockout.state(app.store) == Lockout.State.RELEASED) return Mode.NONE
+        if (app.enforcer.pausedNow()) return Mode.NONE
         return mode(app.enforcer.rulesNow(), rules.device.wireguard)
     }
 

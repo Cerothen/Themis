@@ -89,5 +89,10 @@ class DeviceRulesTest {
     fun settingsGuard() {
         assertTrue(SettingsGuard.showsAgent(sequenceOf("Turn off Themis?"), "Themis"))
         assertFalse(SettingsGuard.showsAgent(sequenceOf("Themistocles"), "Themis"))
+        val installer = "com.google.android.packageinstaller"
+        assertTrue(SettingsGuard.watches("com.android.settings", paused = false) && SettingsGuard.watches(installer, paused = false))
+        assertFalse(SettingsGuard.watches("com.android.settings", paused = true)) // a pause opens the settings,
+        assertTrue(SettingsGuard.watches(installer, paused = true)) // but not the uninstall prompt
+        assertFalse(SettingsGuard.watches(installer, paused = true, updating = true))
     }
 }

@@ -256,15 +256,21 @@ func (a *Agent) lockout() string {
 	return "released"
 }
 
+// pausedNow reports whether a parent paused the rules, which lifts what they blocked by hand too.
+// An account without rules counts as paused in p, but isn't.
+func (a *Agent) pausedNow(p *rules.Policy) bool { return p != nil && p.Paused && !p.Account.Exempt }
+
 // blocks reports whether a program must not run at all now. Running out of time doesn't end
 // programs, so nobody loses their work; the full-screen page keeps them out of reach.
 func (a *Agent) blocks(p *rules.Policy, x rules.App) string {
 	if x.Essential || x.ID() == Self {
 		return ""
 	}
-	for id := range a.s.Suspended {
-		if x.Matches(id) {
-			return rules.AlwaysBlocked
+	if !a.pausedNow(p) {
+		for id := range a.s.Suspended {
+			if x.Matches(id) {
+				return rules.AlwaysBlocked
+			}
 		}
 	}
 	if p == nil {

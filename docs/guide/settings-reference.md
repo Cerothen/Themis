@@ -326,7 +326,7 @@ Places are linked on this tab: tell me on arrival, on leaving, or both. There is
 
 ### Back out of Settings screens that could remove the agent
 
-Leaves the screen when the child opens the page for removing the app or its permissions. A pause, or the PIN for 10 minutes, lifts it.
+Leaves the screen when the child opens the page for removing the app or its permissions. The PIN lifts it for 10 minutes; during a pause only removing the app stays blocked.
 
 | Under | Choices | Default | Systems | Needs |
 | --- | --- | --- | --- | --- |

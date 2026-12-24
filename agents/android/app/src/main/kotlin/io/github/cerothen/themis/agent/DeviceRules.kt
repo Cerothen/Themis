@@ -43,12 +43,6 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
         "android.block_usb_debugging" to listOf(Limit(UserManager.DISALLOW_DEBUGGING_FEATURES)),
     )
 
-    /**
-     * Lockdowns that hold during a pause too, because what they stop would outlast it: a wiped
-     * device, an account without rules, or a clock set back so that the pause never ends.
-     */
-    private val always = setOf("android.block_safe_boot", "android.block_factory_reset", "android.block_add_user", "android.auto_time")
-
     /** Hardware features (shared/hardware/features.yaml) that are user restrictions. */
     private val hardware = mapOf(
         "microphone" to Limit(UserManager.DISALLOW_UNMUTE_MICROPHONE),
@@ -71,18 +65,18 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
         UserManager.DISALLOW_INSTALL_APPS
 
     /**
-     * Applies [rules]. [paused] lifts everything but the lockdowns in [always]; [inCall] frees the
-     * microphone, so an emergency call is always heard; [holdInstalls] refuses new apps until a parent
+     * Applies [rules]. [paused] lifts everything, but [holdClock] keeps the clock automatic even
+     * then: the pause is over by a clock nobody can change. [inCall] frees the microphone, so an emergency call is always heard; [holdInstalls] refuses new apps until a parent
      * approves one. [wakeApp] is the push app to protect. [full] sets everything again instead of
      * only what changed.
      */
-    fun apply(rules: ChildRules, paused: Boolean, inCall: Boolean, holdInstalls: Boolean, wakeApp: String?, full: Boolean) {
+    fun apply(rules: ChildRules, paused: Boolean, holdClock: Boolean, inCall: Boolean, holdInstalls: Boolean, wakeApp: String?, full: Boolean) {
         if (full) leaving = null
         guard(wakeApp.takeIf { it != leaving }, full)
         if (full) { restrictions = null; cameraOff = null; captureOff = null; autoTime = null; wifi = null }
         fun blocked(feature: String) = !paused && rules.hardwareBlocked(feature)
         val want = buildSet {
-            for ((setting, limits) in lockdowns) if (rules.flag(setting) && (!paused || setting in always)) limits.forEach { add(it.key) }
+            for ((setting, limits) in lockdowns) if (rules.flag(setting) && (!paused || holdClock && setting == "android.auto_time")) limits.forEach { add(it.key) }
             for ((feature, limit) in hardware) if (blocked(feature) && !(feature == "microphone" && inCall)) add(limit.key)
             if (holdInstalls) add(UserManager.DISALLOW_INSTALL_APPS)
         } intersect managed
@@ -96,7 +90,12 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
         blocked("camera").let { if (it != cameraOff) { attempt("camera") { dpm.setCameraDisabled(admin, it) }; cameraOff = it } }
         blocked("screen_capture").let { if (it != captureOff) { attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, it && captures.get() == 0) }; captureOff = it } }
         if (!wholeDevice) return
-        rules.flag("android.auto_time").let { on ->
+        // During a pause the clock stays as it is and can be changed.
+        val clockFree = paused && !holdClock
+        if (clockFree) {
+            if (Build.VERSION.SDK_INT < 30 && autoTime != null) attempt("automatic time") { @Suppress("DEPRECATION") dpm.setAutoTimeRequired(admin, false) }
+            autoTime = null
+        } else rules.flag("android.auto_time").let { on ->
             if (on != autoTime) attempt("automatic time") {
                 if (Build.VERSION.SDK_INT >= 30) { dpm.setAutoTimeEnabled(admin, on); dpm.setAutoTimeZoneEnabled(admin, on) }
                 else @Suppress("DEPRECATION") dpm.setAutoTimeRequired(admin, on)

@@ -332,9 +332,9 @@ class AgentService : Service(), Commands.Host {
         }
         var policy = e.policy()
         if (policy != null && !policy.paused && e.bankStep(policy)) policy = e.policy()
-        // The child, the rules or the lockout state changed: the VPN and location may too.
+        // The child, the rules, the lockout state or a pause changed: the VPN and location may too.
         val now = Triple(s.rules, e.childId(), Lockout.state(s))
-        val scopeNow = now to WakePush.keep(this) // the VPN leaves the push app out
+        val scopeNow = Triple(now, WakePush.keep(this), policy?.paused == true) // the VPN leaves the push app out
         if (scopeNow != lastScope) {
             lastScope = scopeNow
             ChildPickerActivity.hush(this)

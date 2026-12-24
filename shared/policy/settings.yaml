@@ -313,7 +313,7 @@ settings:
     tab: android
     section: Tamper protection
     name: Back out of Settings screens that could remove the agent
-    help: "Leaves the screen when the child opens the page for removing the app or its permissions. A pause, or the PIN for 10 minutes, lifts it."
+    help: "Leaves the screen when the child opens the page for removing the app or its permissions. The PIN lifts it for 10 minutes; during a pause only removing the app stays blocked."
     type: bool
     os: [android]
     default: true

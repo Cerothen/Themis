@@ -20,6 +20,7 @@ import io.github.cerothen.themis.domain.Answer
 import io.github.cerothen.themis.domain.ClickingThrough
 import io.github.cerothen.themis.domain.LedgerEntry
 import io.github.cerothen.themis.domain.LedgerKind
+import io.github.cerothen.themis.domain.Mode
 import io.github.cerothen.themis.domain.Policy
 import io.github.cerothen.themis.domain.SettingsGuard
 import io.github.cerothen.themis.domain.Slot
@@ -229,6 +230,17 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     /** Paused by the override PIN, a command or a temporary window. */
     fun pausedNow(): Boolean = System.currentTimeMillis() < store.pausedUntil || policy()?.paused == true
 
+    /** When the pause going on ends by the clock, and by the time since the start of the device, which nobody can change. */
+    private var pauseEnd: Pair<Long, Long>? = null
+
+    /** The pause of [policy] took its time, but the clock was set back and doesn't show it. */
+    private fun pauseRanOut(policy: Policy): Boolean {
+        val end = maxOf(store.pausedUntil, policy.slot?.takeIf { it.mode == Mode.PAUSE }?.endsAt?.toEpochMilli() ?: 0)
+        val now = SystemClock.elapsedRealtime()
+        val known = pauseEnd?.takeIf { it.first == end } ?: (end to now + end - System.currentTimeMillis()).also { pauseEnd = it }
+        return now >= known.second
+    }
+
     /** The policy now, or null when no rules have arrived (nothing to enforce yet). */
     fun policy(now: Instant = Instant.now()): Policy? {
         val bundle = store.rules ?: return null
@@ -258,6 +270,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     private fun held(launchable: Set<String>, policy: Policy? = policy()): Set<String> = when {
         Lockout.state(store) == Lockout.State.RELEASED || !canBlock -> emptySet()
         Lockout.state(store) == Lockout.State.LOCKED -> launchable - essentialPackages() - adminApps()
+        policy?.paused == true -> emptySet()
         else -> policy?.suspendSet(launchable).orEmpty() + (store.manualSuspended - essentialPackages() - adminApps())
     } - setOfNotNull(if (ownsUser) WakePush.keep(ctx) else null)
 
@@ -269,8 +282,10 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         val lockout = Lockout.state(store)
         if (lockout == Lockout.State.RELEASED) { liftAll(); return false }
         val open = essentialPackages() + adminApps()
-        val manual = store.manualSuspended - open
         val locked = lockout == Lockout.State.LOCKED
+        // Nothing holds during a pause; only this app can't be removed.
+        val paused = policy?.paused == true && !locked
+        val manual = if (paused) emptySet() else store.manualSuspended - open
         val blocked = foreground != null &&
             (if (locked) foreground !in open else foreground in manual || policy?.verdict(foreground) is Verdict.Block)
         // The push app that wakes this device is never suspended, or the server couldn't reach the
@@ -303,7 +318,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             policy?.let {
                 // Installs are held only while someone could tap Install, so apps still update overnight.
                 val hold = screenOn && !it.paused && it.rules.flag("software.install_requests") && !installsOpen(it.childId)
-                device.apply(it.rules, it.paused && !locked, callActive(), hold, wakeApp, full)
+                device.apply(it.rules, paused, paused && pauseRanOut(it), callActive(), hold, wakeApp.takeUnless { paused }, full)
             }
             if (blocked && foreground == wakeApp) {
                 ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

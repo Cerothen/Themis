@@ -58,7 +58,7 @@ Tap **Admin** at the top left and enter the **override PIN**. It is shown in the
 
 | Page | What for |
 | --- | --- |
-| Pause or change the rules | Pause everything for a while or until tomorrow, turn the rules back on, or start a temporary window with its own limit. A pause also opens Developer options; factory reset, safe mode, new users and the clock stay locked if your rules lock them |
+| Pause or change the rules | Pause everything for a while or until tomorrow, turn the rules back on, or start a temporary window with its own limit. During a pause everything can be used and changed, except that the app can't be removed |
 | Status and sync | The server, each step of the last sync with any error, what is waiting to be sent, the rules in force, settings this device can't apply |
 | Control | The control level, setting up full control, and a button for each missing permission |
 | Reconnect | Change the server's address after it moved. It must be the same server |

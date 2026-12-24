@@ -66,9 +66,10 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     /** Sends the child back out of a system screen that could switch this app off ([SettingsGuard]). */
     private fun guardSettings(pkg: String) {
-        val store = AgentApp.from(this).store
-        val open = System.currentTimeMillis().let { it < store.pausedUntil || it < graceUntil } || Lockout.state(store) == Lockout.State.RELEASED
-        if (!SettingsGuard.watches(pkg, open, store.rules != null)) return
+        val app = AgentApp.from(this)
+        val store = app.store
+        if (store.rules == null || System.currentTimeMillis() < graceUntil || Lockout.state(store) == Lockout.State.RELEASED) return
+        if (!SettingsGuard.watches(pkg, app.enforcer.pausedNow(), Updater.asking)) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastGuardLook < SettingsGuard.THROTTLE_MS) return
         lastGuardLook = now
