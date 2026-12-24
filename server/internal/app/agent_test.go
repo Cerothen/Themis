@@ -68,6 +68,10 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 	if ct["bankSeconds"].(float64) != 0 {
 		t.Fatalf("bank after taking everything: %v", ct)
 	}
+	// Late in the day the request approved before has opened a window of its own.
+	if _, err := a.DB.Exec(`DELETE FROM temp_window`); err != nil {
+		t.Fatal(err)
+	}
 	// In a limited window a grant names the window, so every device counts it once.
 	dc.do("PUT", d+"/temp-windows", obj{"id": "local-temp-1", "childId": child, "mode": "time_limited", "limitMinutes": 10, "startsAt": time.Now().Add(-time.Minute).UTC().Format(time.RFC3339),
 		"endsAt": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)}, 204, nil)
