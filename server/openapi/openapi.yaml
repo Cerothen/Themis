@@ -513,10 +513,6 @@ components:
         ownName:
           description: The product's name, used when none is set
           type: string
-        pages:
-          additionalProperties:
-            type: string
-          type: object
         shortName:
           type: string
       required:
@@ -524,7 +520,6 @@ components:
         - shortName
         - color
         - loginText
-        - pages
         - logo
         - ownName
       type: object
@@ -549,11 +544,6 @@ components:
         name:
           maxLength: 60
           type: string
-        pages:
-          additionalProperties:
-            type: string
-          description: Other names for pages of the menu, by page id
-          type: object
         shortName:
           description: Under the icon of the installed web app
           maxLength: 20
@@ -563,7 +553,6 @@ components:
         - shortName
         - color
         - loginText
-        - pages
       type: object
     BulkError:
       additionalProperties: false

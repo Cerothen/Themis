@@ -15,10 +15,6 @@
 - **Upload a logo**: PNG, JPEG, GIF or WebP, up to 8 MB. It is used at once, on the sign-in page, in the menu, on the browser's tab, in browser notifications and on the devices. A picture that isn't square gets transparent edges.
 - **Color** is used for buttons and links in every theme. People still pick their own [theme](personal-settings.md) for the rest.
 
-## Names in the menu
-
-Call a page something else, such as *Kids* instead of *Children*. It applies to everybody and in every language. This help keeps the original names.
-
 ## What it doesn't change
 
 - **An installed web app** keeps its old name and icon until the browser looks again, which can take a day. Removing and installing it does it at once.

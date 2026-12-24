@@ -11,12 +11,11 @@ import { KtFieldset } from '../kit/KtFieldset';
 import { PALETTE } from '../lib/color';
 import { problemsOf, problemText } from '../lib/problems';
 import { rules } from '../lib/validate';
-import { allPages } from '../tree/appTree';
 
 type Settings = Schemas['BrandingSettings'];
 
 /** The settings behind what is shown: the product's own name isn't one. */
-const settingsOf = (b: Branding): Settings => ({ name: b.name === b.ownName ? '' : b.name, shortName: b.shortName, color: b.color, loginText: b.loginText, pages: b.pages });
+const settingsOf = (b: Branding): Settings => ({ name: b.name === b.ownName ? '' : b.name, shortName: b.shortName, color: b.color, loginText: b.loginText });
 
 /** Settings > Branding: another name, logo and colour for the web app and the devices. */
 export function BrandingSettings() {
@@ -69,14 +68,6 @@ function Form({ b }: { b: Branding }) {
             </Stack>
           </Group>
           <ColorInput {...info('brandColor', t('f.color'))} w={260} format="hex" fixOnBlur={false} swatches={PALETTE} placeholder={t('brand.themeColor')} value={v.color} error={(badColor && problemText(badColor)) || error('color')} onChange={(color) => set({ color })} />
-        </KtFieldset>
-        <KtFieldset legend={t('brand.pages')}>
-          <Text size="xs" c="dimmed">{t('brand.pagesHint')}</Text>
-          <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
-            {allPages.map((p) => (
-              <TextInput key={p.id} label={t(p.labelKey)} placeholder={t(p.labelKey)} maxLength={30} value={v.pages[p.id] ?? ''} error={error(`pages.${p.id}`)} onChange={(e) => set({ pages: { ...v.pages, [p.id]: e.currentTarget.value } })} />
-            ))}
-          </SimpleGrid>
         </KtFieldset>
         <Group justify="flex-end">
           <Button loading={save.isPending} disabled={!!badColor || JSON.stringify(v) === loaded} onClick={() => save.mutate(v)}>{t('common.save')}</Button>

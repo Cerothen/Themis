@@ -32,22 +32,20 @@ const (
 // BrandingSettings are what a household or organization puts in place of the
 // product's own name and looks (Settings > Branding). Empty is the product's own.
 type BrandingSettings struct {
-	Name      string            `json:"name" maxLength:"60"`
-	ShortName string            `json:"shortName" maxLength:"20" doc:"Under the icon of the installed web app"`
-	Color     string            `json:"color" maxLength:"7" doc:"#rrggbb: buttons and links, in every theme"`
-	LoginText string            `json:"loginText" maxLength:"500" doc:"Shown on the sign-in page, to anybody who opens it"`
-	Pages     map[string]string `json:"pages" doc:"Other names for pages of the menu, by page id"`
+	Name      string `json:"name" maxLength:"60"`
+	ShortName string `json:"shortName" maxLength:"20" doc:"Under the icon of the installed web app"`
+	Color     string `json:"color" maxLength:"7" doc:"#rrggbb: buttons and links, in every theme"`
+	LoginText string `json:"loginText" maxLength:"500" doc:"Shown on the sign-in page, to anybody who opens it"`
 }
 
 // Branding is what everybody sees, signed in or not.
 type Branding struct {
-	Name      string            `json:"name" doc:"The name in use, never empty"`
-	ShortName string            `json:"shortName"`
-	Color     string            `json:"color"`
-	LoginText string            `json:"loginText"`
-	Pages     map[string]string `json:"pages"`
-	Logo      string            `json:"logo" doc:"sha256 of the logo; empty without one"`
-	Own       string            `json:"ownName" doc:"The product's name, used when none is set"`
+	Name      string `json:"name" doc:"The name in use, never empty"`
+	ShortName string `json:"shortName"`
+	Color     string `json:"color"`
+	LoginText string `json:"loginText"`
+	Logo      string `json:"logo" doc:"sha256 of the logo; empty without one"`
+	Own       string `json:"ownName" doc:"The product's name, used when none is set"`
 }
 
 type storedLogo struct {
@@ -55,10 +53,7 @@ type storedLogo struct {
 	PNG    []byte `json:"png"`
 }
 
-var (
-	hexColor = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
-	pageID   = regexp.MustCompile(`^[a-z][a-z-]{0,30}$`)
-)
+var hexColor = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 
 func (d *Deps) branding(ctx context.Context) (Branding, error) {
 	var s BrandingSettings
@@ -69,12 +64,9 @@ func (d *Deps) branding(ctx context.Context) (Branding, error) {
 	if _, err := GetSetting(ctx, d.DB, logoKey, &logo); err != nil {
 		return Branding{}, err
 	}
-	b := Branding{Name: s.Name, ShortName: s.ShortName, Color: s.Color, LoginText: s.LoginText, Pages: s.Pages, Logo: logo.SHA256, Own: d.Cfg.Branding.Name}
+	b := Branding{Name: s.Name, ShortName: s.ShortName, Color: s.Color, LoginText: s.LoginText, Logo: logo.SHA256, Own: d.Cfg.Branding.Name}
 	if b.Name == "" {
 		b.Name = b.Own
-	}
-	if b.Pages == nil {
-		b.Pages = map[string]string{}
 	}
 	return b, nil
 }
@@ -178,20 +170,6 @@ func (s *BrandingSettings) check() error {
 	if s.Color != "" && !hexColor.MatchString(s.Color) {
 		return fieldError("color", "color")
 	}
-	pages := map[string]string{}
-	for id, name := range s.Pages {
-		if name = strings.TrimSpace(name); name == "" {
-			continue
-		}
-		if !pageID.MatchString(id) || len(s.Pages) > 40 {
-			return fieldError("pages", "choose")
-		}
-		if len([]rune(name)) > 30 {
-			return fieldError("pages."+id, "expected length <= 30")
-		}
-		pages[id] = name
-	}
-	s.Pages = pages
 	return nil
 }
 

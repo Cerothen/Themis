@@ -8,10 +8,8 @@ test('another name, logo and colour show everywhere', async ({ app, page }) => {
   await expect(app.button('Save')).toBeDisabled();
   await page.getByRole('textbox', { name: 'Color' }).fill('#e8590c');
   await page.keyboard.press('Tab');
-  await page.getByRole('textbox', { name: 'Children' }).fill('Kids');
   await app.button('Save').click();
   await expect(page.getByRole('banner').getByText('Kids Table')).toBeVisible();
-  await expect(page.getByRole('navigation').getByText('Kids', { exact: true })).toBeVisible();
   await expect(page).toHaveTitle('Branding · Settings · Kids Table');
   await expect(app.button('Save')).toBeDisabled();
   await page.screenshot({ path: 'test-results/branding.png', fullPage: true });
@@ -26,7 +24,7 @@ test('another name, logo and colour show everywhere', async ({ app, page }) => {
   await expect(page.getByText('Kids Table')).toBeVisible();
   await page.screenshot({ path: 'test-results/branding-login.png' });
   await app.signIn();
-  await app.api('PUT', '/branding', { name: '', shortName: '', color: '', loginText: '', pages: {} });
+  await app.api('PUT', '/branding', { name: '', shortName: '', color: '', loginText: '' });
 });
 
 test('a logo is uploaded and taken away', async ({ app, page }) => {

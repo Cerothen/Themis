@@ -124,5 +124,5 @@ export const appTree: TreeGroup[] = [
   },
 ];
 
-export const allPages = appTree.flatMap((g) => g.pages);
+const allPages = appTree.flatMap((g) => g.pages);
 export const pageById = (id: string) => allPages.find((p) => p.id === id);

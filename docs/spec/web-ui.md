@@ -23,7 +23,7 @@ Personal settings (language, theme, time zone, sessions, tokens, password, notif
 
 ## Branding
 
-Settings › Branding (`settings.server`) sets the name, short name, sign-in text, color, logo and other names for pages of the menu (`PUT /branding`, `PUT/DELETE /branding/logo`; `GET` needs no sign-in, because the sign-in page shows it). Stored under `branding` and `branding.logo` in `setting`; the logo is a 512 x 512 PNG. Without a name `branding.name` of the configuration is used. The server answers `/manifest.webmanifest` and `/app-icon` (tab and notification icon) itself, so an installed web app has the name and logo too. Devices get name and logo hash in the bundle and show them in the app; the app's own label and icon belong to its package.
+Settings › Branding (`settings.server`) sets the name, short name, sign-in text, color and logo (`PUT /branding`, `PUT/DELETE /branding/logo`; `GET` needs no sign-in, because the sign-in page shows it). Stored under `branding` and `branding.logo` in `setting`; the logo is a 512 x 512 PNG. Without a name `branding.name` of the configuration is used. The server answers `/manifest.webmanifest` and `/app-icon` (tab and notification icon) itself, so an installed web app has the name and logo too. Devices get name and logo hash in the bundle and show them in the app; the app's own label and icon belong to its package.
 
 Signing out loads the page again, so nothing of the person who left stays in memory.
 

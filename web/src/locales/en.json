@@ -1496,9 +1496,7 @@
     "upload": "Upload a logo",
     "removeLogo": "Remove the logo",
     "logoHint": "PNG, JPEG, GIF or WebP up to 8 MB. A square picture with a transparent background looks best. It is used at once.",
-    "themeColor": "The theme's own",
-    "pages": "Names in the menu",
-    "pagesHint": "Call a page something else, for everybody and in every language. The help keeps the original names."
+    "themeColor": "The theme's own"
   },
   "inst": {
     "title": "Install software",

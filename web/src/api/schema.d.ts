@@ -3862,9 +3862,6 @@ export interface components {
             name: string;
             /** @description The product's name, used when none is set */
             ownName: string;
-            pages: {
-                [key: string]: string;
-            };
             shortName: string;
         };
         BrandingSettings: {
@@ -3879,10 +3876,6 @@ export interface components {
             /** @description Shown on the sign-in page, to anybody who opens it */
             loginText: string;
             name: string;
-            /** @description Other names for pages of the menu, by page id */
-            pages: {
-                [key: string]: string;
-            };
             /** @description Under the icon of the installed web app */
             shortName: string;
         };

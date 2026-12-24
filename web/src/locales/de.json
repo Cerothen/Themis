@@ -1496,9 +1496,7 @@
     "upload": "Logo hochladen",
     "removeLogo": "Logo entfernen",
     "logoHint": "PNG, JPEG, GIF oder WebP bis 8 MB. Am besten wirkt ein quadratisches Bild mit durchsichtigem Hintergrund. Es gilt sofort.",
-    "themeColor": "Die des Designs",
-    "pages": "Namen im Menü",
-    "pagesHint": "Geben Sie einer Seite einen anderen Namen, für alle und in jeder Sprache. Die Hilfe behält die ursprünglichen Namen."
+    "themeColor": "Die des Designs"
   },
   "inst": {
     "title": "Software installieren",

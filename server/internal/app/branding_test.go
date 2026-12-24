@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// A server's own name, logo, colour and page names: seen without a sign-in, changed only with the
+// A server's own name, logo and colour: seen without a sign-in, changed only with the
 // permission, and sent to the devices.
 func TestBranding(t *testing.T) {
 	a, c := startWithAdmin(t)
@@ -37,19 +37,18 @@ func TestBranding(t *testing.T) {
 	}
 
 	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodPut, "/api/v1/branding", strings.NewReader(`{"name":"x","shortName":"","color":"","loginText":"","pages":{}}`))
+	r := httptest.NewRequest(http.MethodPut, "/api/v1/branding", strings.NewReader(`{"name":"x","shortName":"","color":"","loginText":""}`))
 	r.Header.Set("Content-Type", "application/json")
 	if a.Handler.ServeHTTP(w, r); w.Code != 401 {
 		t.Error("changing it needs a sign-in", w.Code)
 	}
-	body := obj{"name": " Kids Table ", "shortName": "Kids", "color": "#e8590c", "loginText": "Ask Alex", "pages": obj{"children": "Kids", "devices": " "}}
+	body := obj{"name": " Kids Table ", "shortName": "Kids", "color": "#e8590c", "loginText": "Ask Alex"}
 	var b obj
 	c.do("PUT", "/api/v1/branding", body, 200, &b)
-	if b["name"] != "Kids Table" || b["ownName"] != "Themis" || len(b["pages"].(obj)) != 1 {
+	if b["name"] != "Kids Table" || b["ownName"] != "Themis" {
 		t.Errorf("%v", b)
 	}
 	c.do("PUT", "/api/v1/branding", with(body, "color", "red"), 422, nil)
-	c.do("PUT", "/api/v1/branding", with(body, "pages", obj{"children": strings.Repeat("x", 31)}), 422, nil)
 
 	wide := image.NewRGBA(image.Rect(0, 0, 200, 100))
 	for i := range wide.Pix {

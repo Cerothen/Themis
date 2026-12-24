@@ -9,7 +9,7 @@ import { useCan, useLogout, useMe } from '../api/hooks';
 import { runsAsApp, useInstall } from '../lib/install';
 import { KtEditorStack, useEditor } from '../kit/KtEditorStack';
 import { appTree, pageById } from '../tree/appTree';
-import { logoUrl, useBranding, usePageName, useTitle } from './branding';
+import { logoUrl, useBranding, useTitle } from './branding';
 import { useLiveEvents } from './live';
 import { PersonalSettings } from './PersonalSettings';
 import { SearchPalette } from './SearchPalette';
@@ -30,9 +30,8 @@ export function Shell() {
   const page = pageById(at);
   useLiveEvents();
   const brand = useBranding();
-  const pageName = usePageName();
 
-  const crumbs = [page && pageName(page), params.tab && page?.tabs?.find((x) => x.id === params.tab) && t(page!.tabs!.find((x) => x.id === params.tab)!.labelKey)].filter(Boolean);
+  const crumbs = [page && t(page.labelKey), params.tab && page?.tabs?.find((x) => x.id === params.tab) && t(page!.tabs!.find((x) => x.id === params.tab)!.labelKey)].filter(Boolean);
   // The help names the document itself.
   useTitle(...(inHelp ? [t('nav.help')] : [...crumbs].reverse()));
 
@@ -85,7 +84,7 @@ export function Shell() {
                 {pages.map((p) => (
                   <NavLink
                     key={p.id}
-                    label={pageName(p)}
+                    label={t(p.labelKey)}
                     leftSection={<p.icon size={18} />}
                     active={at === p.id}
                     onClick={() => {

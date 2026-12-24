@@ -1496,9 +1496,7 @@
     "upload": "Importer un logo",
     "removeLogo": "Retirer le logo",
     "logoHint": "PNG, JPEG, GIF ou WebP jusqu'à 8 Mo. Une image carrée à fond transparent rend le mieux. Elle est utilisée tout de suite.",
-    "themeColor": "Celle du thème",
-    "pages": "Noms dans le menu",
-    "pagesHint": "Donnez un autre nom à une page, pour tout le monde et dans toutes les langues. L'aide garde les noms d'origine."
+    "themeColor": "Celle du thème"
   },
   "inst": {
     "title": "Installer un logiciel",
