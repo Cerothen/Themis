@@ -4,11 +4,17 @@ One tab per system. A device appears here once its app is connected; **Add devic
 
 ![The list of devices](images/devices.webp)
 
-| State | Meaning |
+The **Status** column says whether a device is in touch. Hold the pointer over a badge, or tap it, for what it means.
+
+| Status | Meaning |
 | --- | --- |
-| Online | Connected right now |
-| Asleep, can be woken | The screen is off. It checks in rarely to save its battery, and a push wakes it |
-| Offline | It didn't make contact when it was due |
+| Awake | Connected right now |
+| Waking | A wake-up was sent, and the device still has time to answer (3 minutes at most) |
+| Asleep | The screen is off. It checks in rarely to save its battery, and a push wakes it |
+| No answer | Asleep, and it didn't answer the last wake-up. It should still check in by itself; its **Status** tab says more |
+| Quiet | It didn't make contact when it was due: switched off, or without a network |
+| Missing | Overdue, and not heard from for more than a day |
+| New | Not heard from yet |
 
 Click a device to open its window. The bar at the bottom has **Wake** (make it connect now), **Sync** (fetch rules and send everything) and **Ring** (a loud sound until somebody taps *Found it* or you press **Stop ringing**). A command for a sleeping device waits until it connects.
 

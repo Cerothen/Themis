@@ -4300,6 +4300,11 @@ export interface components {
             name: string;
             /** @description Who is using it, the app in front and the time left */
             now?: components["schemas"]["DevicesDeviceNow"];
+            /**
+             * @description See the status of a device
+             * @enum {string}
+             */
+            state: "awake" | "waking" | "asleep" | "no_answer" | "quiet" | "missing" | "new";
         };
         DeviceStatus: {
             /**
@@ -4371,6 +4376,11 @@ export interface components {
              * @description Set when admins were told the tablet went quiet; cleared when it is heard from
              */
             silentSince?: string;
+            /**
+             * @description What to tell a person: awake: live connection; waking: a wake-up was sent and may still be answered; asleep: next check-in not long overdue; no_answer: asleep, and did not answer the last wake-up; quiet: overdue; missing: overdue and not heard from for a day; new: never heard from
+             * @enum {string}
+             */
+            state: "awake" | "waking" | "asleep" | "no_answer" | "quiet" | "missing" | "new";
             timezone: string;
             /**
              * @description How the server can wake it between check-ins, if at all

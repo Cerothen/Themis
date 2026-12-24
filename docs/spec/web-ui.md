@@ -26,6 +26,8 @@ Settings › Branding (`settings.server`) sets the name, short name, sign-in tex
 
 Signing out loads the page again, so nothing of the person who left stays in memory.
 
+The state of a device is one word everywhere (`state` in `/live` and `/devices/{id}/status`, worked out by the server; `KtDeviceState`): awake, waking, asleep, no answer, quiet (overdue), missing (overdue and silent for a day), new. The list of devices takes it from `/live`.
+
 ## Help
 
 The user guide in `docs/guide` (and the spec it links to) is built into the app as it is, so the help always fits the version. Documents and pictures are fetched when somebody reads them and aren't in the PWA's cache. They are in English only, and the page says so in other languages.

@@ -8,6 +8,7 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { KtColorDot } from '../kit/KtColorBadge';
+import { KtDeviceState } from '../kit/KtDeviceState';
 import { useEditor } from '../kit/KtEditorStack';
 import { useFormat } from '../lib/format';
 
@@ -40,7 +41,7 @@ function ChildCard({ child, devices }: { child: Schemas['ChildLive']; devices: S
         {devices.length === 0 && <Text size="sm" c="dimmed">{t('live.idle')}</Text>}
         {devices.map((d) => (
           <Line key={d.id} label={d.name}>
-            {[d.now?.appLabel || d.now?.package, d.now?.remainingSeconds !== undefined && t('live.left', { time: fmt.duration(d.now.remainingSeconds) })].filter(Boolean).join(' · ') || t('dev.conn.online')}
+            {[d.now?.appLabel || d.now?.package, d.now?.remainingSeconds !== undefined && t('live.left', { time: fmt.duration(d.now.remainingSeconds) })].filter(Boolean).join(' · ') || t('devState.awake')}
           </Line>
         ))}
         <Line label={t('live.today')}>{fmt.duration(child.todaySeconds)}</Line>
@@ -61,7 +62,6 @@ export function LiveCards() {
   const q = useQuery({ queryKey: ['live'], queryFn: () => unwrap(api.GET('/api/v1/live')), refetchInterval: 60_000 });
   const children = q.data?.children ?? [];
   const devices = q.data?.devices ?? [];
-  const color = { online: 'green', asleep: 'blue', offline: 'gray' } as const;
   return (
     <>
       {children.length > 0 && (
@@ -82,7 +82,7 @@ export function LiveCards() {
                 <Group gap="xs" wrap="nowrap">
                   {d.battery !== undefined && <Text size="sm" c={d.battery < 20 ? 'orange' : 'dimmed'}>{fmt.number(d.battery)}%</Text>}
                   <Text size="sm" c="dimmed">{d.lastSeenAt ? fmt.relative(d.lastSeenAt) : t('f.never')}</Text>
-                  <Badge color={color[d.connection]} variant="light">{t(`live.${d.connection}`)}</Badge>
+                  <KtDeviceState state={d.state} />
                 </Group>
               </Group>
             ))}

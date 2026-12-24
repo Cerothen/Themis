@@ -15,6 +15,7 @@ import { KtAgentVersion } from '../kit/KtAgentVersion';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useGamePackages } from './GamePlay';
 import { LiveSession } from './LiveSession';
+import { KtDeviceState } from '../kit/KtDeviceState';
 import { KtTierBadge } from '../kit/KtTierBadge';
 import { minAndroid } from '../kit/support';
 import { useFormat } from '../lib/format';
@@ -174,7 +175,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
   return (
     <Stack>
       <Group gap="xs">
-        <Badge color={s.connection === 'online' ? 'green' : s.connection === 'asleep' ? 'blue' : 'gray'}>{t(`dev.conn.${s.connection}`)}</Badge>
+        <KtDeviceState state={s.state} />
         <KtTierBadge tier={s.controlTier} label={word(caps.data?.tiers?.find((x) => x.id === s.controlTier)?.name ?? '')} />
       </Group>
       {s.silentSince && <Alert color="orange">{t('dev.silent', { when: fmt.relative(s.silentSince) })}</Alert>}

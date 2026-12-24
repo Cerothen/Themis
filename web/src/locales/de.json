@@ -371,7 +371,8 @@
     "levelSame": "Gleiche Stufe",
     "bundleId": "Bundle-ID",
     "packagesHintIos": "Welche Apps zu dieser Gruppe gehören, wählen Eltern direkt auf dem Gerät, in der App im Elternbereich, denn iOS verrät keiner App, was installiert ist. Einträge hier sind freiwillig: Eine App mit ihrer Bundle-ID, etwa com.example.game, verschwindet vom Home-Bildschirm, solange die Gruppe gesperrt ist.",
-    "usedByShow": "Verwendet von {{count}}: {{name}}"
+    "usedByShow": "Verwendet von {{count}}: {{name}}",
+    "deviceState": "Status"
   },
   "links": {
     "addAll": "Alle hinzufügen",
@@ -814,11 +815,6 @@
     "uploadAt": "Aktivität gesendet",
     "app": "Jetzt offen",
     "timeLeft": "Restzeit",
-    "conn": {
-      "online": "Online",
-      "asleep": "Im Ruhezustand, weckbar",
-      "offline": "Offline"
-    },
     "silent": "Kein Kontakt seit {{when}}.",
     "lastPlace": "Letzte bekannte Position",
     "canDo": "Was dieses Gerät kann",
@@ -1199,10 +1195,7 @@
     "today": "Heute genutzt",
     "bank": "Auf dem Zeitkonto",
     "temp": "Geänderte Regeln bis {{when}}",
-    "waiting": "Wartet auf Ihre Antwort",
-    "online": "Online",
-    "asleep": "Im Ruhezustand",
-    "offline": "Offline"
+    "waiting": "Wartet auf Ihre Antwort"
   },
   "ret": {
     "screenshots": "Bildschirmfotos",
@@ -1563,5 +1556,21 @@
   "install": {
     "title": "App installieren",
     "how": "Ihr Browser bietet es nicht von selbst an. Suchen Sie in seinem Menü nach Installieren oder Zum Startbildschirm hinzufügen; auf iPhone oder iPad tippen Sie in Safari auf Teilen. Die Adresse muss https sein, mit einem Zertifikat, dem der Browser vertraut."
+  },
+  "devState": {
+    "awake": "Wach",
+    "awakeHint": "Gerade verbunden.",
+    "waking": "Wird geweckt",
+    "wakingHint": "Ein Wecksignal wurde gesendet. Das Gerät hat bis zu 3 Minuten Zeit für eine Antwort.",
+    "asleep": "Schläft",
+    "asleepHint": "Der Bildschirm ist aus und das Gerät spart Akku. Es meldet sich, wenn es benutzt oder geweckt wird oder an der Reihe ist.",
+    "no_answer": "Keine Antwort",
+    "no_answerHint": "Das Gerät hat auf das letzte Wecksignal nicht geantwortet. Es sollte sich trotzdem von selbst melden. Mehr steht in seinem Tab „Status“.",
+    "quiet": "Still",
+    "quietHint": "Das Gerät hätte sich schon melden sollen. Vielleicht ist es ausgeschaltet oder ohne Netz.",
+    "missing": "Vermisst",
+    "missingHint": "Seit über einem Tag kein Kontakt zum Gerät.",
+    "new": "Neu",
+    "newHint": "Das Gerät hat sich noch nicht gemeldet."
   }
 }

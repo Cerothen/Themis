@@ -54,6 +54,8 @@ export interface EntityDef {
   viewPerm: string;
   editPerm: string;
   columns: (t: (k: string) => string) => KtColumn<Ent>[];
+  /** Adds to the rows of the list what another call knows about them; called as a hook. */
+  useMore?: () => (r: Ent) => Ent;
   blank: () => Draft;
   /** A short form on one page, with the name first. */
   Form?: ComponentType<FormProps>;
@@ -80,6 +82,8 @@ export interface EntityDef {
   /** Items that can't be deleted. */
   keep?: (r: Ent) => boolean;
 }
+
+const same = (r: Ent) => r;
 
 const META_RO = ['id', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'usedBy'];
 
@@ -300,6 +304,8 @@ export function defineEntity(def: EntityDef) {
   }
   registerEditor(def.kind, Editor);
 
+  const useMore = def.useMore ?? (() => same);
+
   /** The list tab for this entity. */
   function Tab({ query, extra, filter, actions = [], fixed }: { query?: Record<string, string>; extra?: ReactNode; filter?: (r: Ent) => boolean; actions?: KtRowAction<Ent>[]; /** Always the same items: none added, deleted or changed in bulk. */ fixed?: boolean }) {
     const { t } = useTranslation();
@@ -309,6 +315,8 @@ export function defineEntity(def: EntityDef) {
     const qc = useQueryClient();
     const fmt = useFormat();
     const list = useList<Ent>(def.path, { ...def.query, ...query });
+    const more = useMore();
+    const rows = useMemo(() => (list.data ?? []).filter((r) => !filter || filter(r)).map(more), [list.data, filter, more]);
     const locks = useQuery({ queryKey: ['locks', def.kind], queryFn: () => rest<Schemas['LockInfo'][] | null>('GET', `${API}/locks?kind=${def.kind}`) }).data;
     const [bulkColor, setBulkColor] = useState<{ ids: string[]; color: string } | null>(null);
     const canEdit = can(def.editPerm);
@@ -371,7 +379,7 @@ export function defineEntity(def: EntityDef) {
           )}
         </Group>
         <KtDataTable
-          rows={filter ? (list.data ?? []).filter(filter) : (list.data ?? [])}
+          rows={rows}
           loading={list.isLoading}
           id={(r) => r.id}
           columns={cols}

@@ -371,7 +371,8 @@
     "levelSame": "Même niveau",
     "bundleId": "Identifiant de bundle",
     "packagesHintIos": "Un parent choisit les apps de ce groupe sur l’appareil même, dans l’app sous Administration, car iOS ne dit à aucune app ce qui est installé. Les entrées ici sont facultatives : une app désignée par son identifiant de bundle, comme com.example.game, disparaît de l’écran d’accueil tant que le groupe est bloqué.",
-    "usedByShow": "Utilisé par {{count}} : {{name}}"
+    "usedByShow": "Utilisé par {{count}} : {{name}}",
+    "deviceState": "État"
   },
   "links": {
     "addAll": "Tout ajouter",
@@ -814,11 +815,6 @@
     "uploadAt": "Activité envoyée",
     "app": "Ouvert maintenant",
     "timeLeft": "Temps restant",
-    "conn": {
-      "online": "En ligne",
-      "asleep": "En veille, peut être réveillé",
-      "offline": "Hors ligne"
-    },
     "silent": "Aucun contact depuis {{when}}.",
     "lastPlace": "Dernière position connue",
     "canDo": "Ce que cet appareil peut faire",
@@ -1199,10 +1195,7 @@
     "today": "Utilisé aujourd'hui",
     "bank": "En banque",
     "temp": "Règles modifiées jusqu'à {{when}}",
-    "waiting": "En attente de votre réponse",
-    "online": "En ligne",
-    "asleep": "En veille",
-    "offline": "Hors ligne"
+    "waiting": "En attente de votre réponse"
   },
   "ret": {
     "screenshots": "Captures d'écran",
@@ -1563,5 +1556,21 @@
   "install": {
     "title": "Installer l’application",
     "how": "Votre navigateur ne le propose pas de lui-même. Cherchez Installer ou Ajouter à l’écran d’accueil dans son menu ; sur iPhone ou iPad, touchez Partager dans Safari. L’adresse doit être en https avec un certificat reconnu par le navigateur."
+  },
+  "devState": {
+    "awake": "Active",
+    "awakeHint": "Connecté en ce moment.",
+    "waking": "Réveil",
+    "wakingHint": "Un réveil a été envoyé. L’appareil a jusqu’à 3 minutes pour répondre.",
+    "asleep": "En veille",
+    "asleepHint": "L’écran est éteint et l’appareil économise sa batterie. Il se manifeste quand on l’utilise, qu’on le réveille ou au moment prévu.",
+    "no_answer": "Sans réponse",
+    "no_answerHint": "L’appareil n’a pas répondu au dernier réveil. Il devrait quand même se manifester de lui-même. Son onglet État en dit plus.",
+    "quiet": "Silencieux",
+    "quietHint": "L’appareil aurait déjà dû se manifester. Il est peut-être éteint ou sans réseau.",
+    "missing": "Disparu",
+    "missingHint": "Aucune nouvelle de l’appareil depuis plus d’un jour.",
+    "new": "Nouveau",
+    "newHint": "L’appareil ne s’est pas encore manifesté."
   }
 }

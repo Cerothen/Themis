@@ -92,6 +92,14 @@ func (d *Deps) target(ctx context.Context, device, kind string, payload json.Raw
 
 // status is a device as parents see it: one thing, whichever of its user accounts is in use.
 func (d *Deps) status(ctx context.Context, id string) (*devices.Device, error) {
+	dev, err := d.merged(ctx, id)
+	if err == nil {
+		dev.SetState(d.Now())
+	}
+	return dev, err
+}
+
+func (d *Deps) merged(ctx context.Context, id string) (*devices.Device, error) {
 	get := func(id string) (*devices.Device, error) {
 		dev, err := d.Devices.Get(ctx, id)
 		if err == nil {

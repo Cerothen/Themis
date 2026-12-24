@@ -371,7 +371,8 @@
     "levelSame": "Same level",
     "bundleId": "Bundle ID",
     "packagesHintIos": "A parent picks the apps of this group on the device itself, in the app under Admin, because iOS tells no app what is installed. Entries here are optional: an app named by its bundle ID, such as com.example.game, disappears from the Home Screen while the group is blocked.",
-    "usedByShow": "Used by {{count}}: {{name}}"
+    "usedByShow": "Used by {{count}}: {{name}}",
+    "deviceState": "Status"
   },
   "links": {
     "addAll": "Add all",
@@ -814,11 +815,6 @@
     "uploadAt": "Activity sent",
     "app": "Open now",
     "timeLeft": "Time left",
-    "conn": {
-      "online": "Online",
-      "asleep": "Asleep, can be woken",
-      "offline": "Offline"
-    },
     "silent": "No contact since {{when}}.",
     "lastPlace": "Last known position",
     "canDo": "What this device can do",
@@ -1199,10 +1195,7 @@
     "today": "Used today",
     "bank": "In the bank",
     "temp": "Changed rules until {{when}}",
-    "waiting": "Waiting for your answer",
-    "online": "Online",
-    "asleep": "Asleep",
-    "offline": "Offline"
+    "waiting": "Waiting for your answer"
   },
   "ret": {
     "screenshots": "Screenshots",
@@ -1563,5 +1556,21 @@
   "install": {
     "title": "Install app",
     "how": "Your browser doesn’t offer it by itself. Look for Install or Add to home screen in its menu; on an iPhone or iPad, tap Share in Safari. The address must be https with a certificate the browser trusts."
+  },
+  "devState": {
+    "awake": "Awake",
+    "awakeHint": "Connected right now.",
+    "waking": "Waking",
+    "wakingHint": "A wake-up was sent. The device has up to 3 minutes to answer.",
+    "asleep": "Asleep",
+    "asleepHint": "The screen is off and the device saves its battery. It gets in touch when it is used, woken or due.",
+    "no_answer": "No answer",
+    "no_answerHint": "The device didn’t answer the last wake-up. It is still expected to check in by itself. Its Status tab says more.",
+    "quiet": "Quiet",
+    "quietHint": "The device should have been in touch by now. It may be switched off or without a network.",
+    "missing": "Missing",
+    "missingHint": "Nothing heard from the device for more than a day.",
+    "new": "New",
+    "newHint": "The device has not been in touch yet."
   }
 }

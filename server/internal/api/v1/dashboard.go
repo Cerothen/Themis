@@ -19,6 +19,7 @@ type DeviceLive struct {
 	ID         string             `json:"id"`
 	Name       string             `json:"name"`
 	Connection string             `json:"connection" enum:"online,asleep,offline"`
+	State      string             `json:"state" enum:"awake,waking,asleep,no_answer,quiet,missing,new" doc:"See the status of a device"`
 	LastSeenAt *string            `json:"lastSeenAt,omitempty" format:"date-time"`
 	Battery    *int               `json:"battery,omitempty"`
 	Now        *devices.DeviceNow `json:"now,omitempty" doc:"Who is using it, the app in front and the time left"`
@@ -107,7 +108,8 @@ func registerDashboard(api huma.API, d *Deps) {
 					if u, ok := byID[use]; ok && use != v.ID {
 						v.Merge(&u)
 					}
-					out.Devices = append(out.Devices, DeviceLive{v.ID, v.Name, v.Connection, v.LastSeenAt, v.Battery, v.Now})
+					v.SetState(d.Now())
+					out.Devices = append(out.Devices, DeviceLive{v.ID, v.Name, v.Connection, v.State, v.LastSeenAt, v.Battery, v.Now})
 				}
 			}
 			return &struct{ Body Live }{out}, nil

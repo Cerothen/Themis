@@ -364,6 +364,7 @@ type Device struct {
 	Location     *Location     `json:"location,omitempty" doc:"Latest location the tablet reported"`
 	Online       bool          `json:"online" doc:"Has an open live connection right now"`
 	Connection   string        `json:"connection" enum:"online,asleep,offline" doc:"online: live connection; asleep: no connection, but its next check-in is not long overdue (normal when the screen is off); offline: longer"`
+	State        string        `json:"state" enum:"awake,waking,asleep,no_answer,quiet,missing,new" doc:"What to tell a person: awake: live connection; waking: a wake-up was sent and may still be answered; asleep: next check-in not long overdue; no_answer: asleep, and did not answer the last wake-up; quiet: overdue; missing: overdue and not heard from for a day; new: never heard from"`
 	Wake         string        `json:"wake,omitempty" enum:"fcm,unifiedpush" doc:"How the server can wake it between check-ins, if at all"`
 	Wakeups      *Wakeups      `json:"wakeups,omitempty" doc:"Whether it answers when it is woken"`
 	Capabilities []Capability  `json:"capabilities,omitempty"`
@@ -490,6 +491,35 @@ func (d *Device) SetConnection(online bool, now time.Time) {
 		d.Connection = "offline"
 	}
 }
+
+// MissingAfter is how long after its last contact an overdue device counts as missing.
+const MissingAfter = 24 * time.Hour
+
+// SetState fills State from everything else; call it last.
+func (d *Device) SetState(now time.Time) {
+	w := d.Wakeups
+	// A check-in after the wake-up settles it, whatever brought it about.
+	open := w != nil && w.SentAt != nil && d.LastSeenAt != nil && *d.LastSeenAt < *w.SentAt
+	switch {
+	case d.Connection == "online":
+		d.State = "awake"
+	case d.LastSeenAt == nil:
+		d.State = "new"
+	case open && w.Answered == nil && seenWithin(*w.SentAt, now, wakeTime):
+		d.State = "waking"
+	case d.Connection == "offline" && seenWithin(*d.LastSeenAt, now, MissingAfter):
+		d.State = "quiet"
+	case d.Connection == "offline":
+		d.State = "missing"
+	case open && w.Missed > 0:
+		d.State = "no_answer"
+	default:
+		d.State = "asleep"
+	}
+}
+
+// wakeTime is how long a wake-up can take: it is sent twice, with 75 seconds after each.
+const wakeTime = 3 * time.Minute
 
 func seenWithin(iso string, now time.Time, d time.Duration) bool {
 	t, err := time.Parse(time.RFC3339Nano, iso)

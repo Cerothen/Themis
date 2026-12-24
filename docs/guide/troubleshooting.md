@@ -21,7 +21,7 @@
 - **Asleep** is normal. Without a push service it answers only at its next check-in ([Let the server wake it](add-a-device.md#4-let-the-server-wake-it)).
 - **Wake-ups get no answer:** the **Status** tab says so, and why if it is known. The usual reason is battery saving, which cuts a push app off while the device sleeps: on the device open Settings, Apps, ntfy, Battery and choose **Unrestricted**. In ntfy itself, *Instant delivery* must be on. Until a wake-up works again the device checks in every 30 minutes.
 - **The push app "hasn't been connected to its server for a day" (ntfy answers 507):** ntfy on the device has no connection to its server, so nothing can reach it. Open ntfy on the device and wait until it no longer says that it is reconnecting, set its battery use to **Unrestricted**, and press **Wake** again. Themis registers with ntfy again by itself at the device's next check-in. With a ntfy server of your own, ntfy also needs read and write access to topics that start with `up`.
-- **Offline:** is it charged and on the internet? Can it open the server's address in a browser? Behind a proxy, `/api/device/` must be reachable without a sign-in.
+- **Quiet or Missing:** is it charged and on the internet? Can it open the server's address in a browser? Behind a proxy, `/api/device/` must be reachable without a sign-in.
 - Some makers stop apps in the background. On the device, **Admin**, **Control** has a button *Keep running in the background*.
 - **Admin**, **Status and sync** on the device shows each step of the last sync with its error.
 

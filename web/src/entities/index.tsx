@@ -1,6 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { api, unwrap } from '../api/client';
 import { tk } from '../i18n';
 import { KtAgentVersion } from '../kit/KtAgentVersion';
 import { KtColorBadge } from '../kit/KtColorBadge';
+import { KtDeviceState, type DeviceState } from '../kit/KtDeviceState';
 import { useFormat } from '../lib/format';
 import { rules } from '../lib/validate';
 import { defineEntity } from './define';
@@ -32,9 +36,18 @@ export const child = defineEntity({
   useTabs: useChildTabs, General: ChildGeneral, generalFields: ['grade', 'birthYear', 'avatarKind', 'avatarSymbol'], related: [childPolicyLinks],
 });
 
+/** What the dashboard knows about each device, renewed with every event of a device. */
+function useDeviceStates() {
+  const live = useQuery({ queryKey: ['live'], queryFn: () => unwrap(api.GET('/api/v1/live')), refetchInterval: 60_000 }).data;
+  return useMemo(() => {
+    const by = new Map(live?.devices?.map((d) => [d.id, d.state]));
+    return (r: Ent): Ent => ({ ...r, state: by.get(r.id) });
+  }, [live]);
+}
+
 export const device = defineEntity({
-  kind: 'device', path: '/devices', one: tk('e.device.one'), many: tk('e.device.many'), viewPerm: 'devices.view', editPerm: 'devices.edit', noCreate: true, noDelete: true,
-  columns: (t) => [osCol(t), { key: 'model', title: t('f.model'), card: 'kv', filter: 'text', value: (r) => `${str(r.manufacturer)} ${str(r.model)}`.trim() }, { key: 'agentVersion', title: t('f.agentVersion'), card: 'kv', filter: 'text', value: (r) => str(r.agentVersion), render: (r) => <KtAgentVersion os={str(r.os)} version={str(r.agentVersion)} /> }, { key: 'lastSeenAt', title: t('f.lastSeen'), card: 'kv', value: (r) => str(r.lastSeenAt), render: (r) => <Ago at={str(r.lastSeenAt)} /> }],
+  kind: 'device', path: '/devices', useMore: useDeviceStates, one: tk('e.device.one'), many: tk('e.device.many'), viewPerm: 'devices.view', editPerm: 'devices.edit', noCreate: true, noDelete: true,
+  columns: (t) => [{ key: 'state', title: t('f.deviceState'), card: 'badge', filter: 'select', value: (r) => str(r.state) && t(`devState.${r.state}`), render: (r) => (r.state ? <KtDeviceState state={r.state as DeviceState} /> : null) }, osCol(t), { key: 'model', title: t('f.model'), card: 'kv', filter: 'text', value: (r) => `${str(r.manufacturer)} ${str(r.model)}`.trim() }, { key: 'agentVersion', title: t('f.agentVersion'), card: 'kv', filter: 'text', value: (r) => str(r.agentVersion), render: (r) => <KtAgentVersion os={str(r.os)} version={str(r.agentVersion)} /> }, { key: 'lastSeenAt', title: t('f.lastSeen'), card: 'kv', value: (r) => str(r.lastSeenAt), render: (r) => <Ago at={str(r.lastSeenAt)} /> }],
   blank: () => ({ name: '' }), useTabs: useDeviceTabs, Footer: DeviceFooter, related: [deviceAssignment, devicePolicyLinks],
   serverKeys: ['os', 'parentId', 'model', 'manufacturer', 'osVersion', 'sdk', 'agentVersion', 'controlTier', 'timezone', 'battery', 'phoneNumber', 'enrolledAt', 'lastSeenAt'],
 });

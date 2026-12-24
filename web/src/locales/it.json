@@ -371,7 +371,8 @@
     "levelSame": "Stesso livello",
     "bundleId": "ID bundle",
     "packagesHintIos": "Un genitore sceglie le app di questo gruppo sul dispositivo stesso, nell’app in Amministrazione, perché iOS non dice a nessuna app che cosa è installato. Le voci qui sono facoltative: un’app indicata con il suo ID bundle, come com.example.game, sparisce dalla schermata Home finché il gruppo è bloccato.",
-    "usedByShow": "Usato da {{count}}: {{name}}"
+    "usedByShow": "Usato da {{count}}: {{name}}",
+    "deviceState": "Stato"
   },
   "links": {
     "addAll": "Aggiungi tutti",
@@ -814,11 +815,6 @@
     "uploadAt": "Attività inviata",
     "app": "Aperta ora",
     "timeLeft": "Tempo rimasto",
-    "conn": {
-      "online": "Online",
-      "asleep": "In standby, riattivabile",
-      "offline": "Offline"
-    },
     "silent": "Nessun contatto da {{when}}.",
     "lastPlace": "Ultima posizione nota",
     "canDo": "Cosa può fare questo dispositivo",
@@ -1199,10 +1195,7 @@
     "today": "Usato oggi",
     "bank": "In banca",
     "temp": "Regole modificate fino alle {{when}}",
-    "waiting": "In attesa della tua risposta",
-    "online": "Online",
-    "asleep": "In standby",
-    "offline": "Offline"
+    "waiting": "In attesa della tua risposta"
   },
   "ret": {
     "screenshots": "Schermate",
@@ -1563,5 +1556,21 @@
   "install": {
     "title": "Installa l’app",
     "how": "Il browser non lo propone da solo. Cerca Installa o Aggiungi a schermata Home nel suo menu; su iPhone o iPad tocca Condividi in Safari. L’indirizzo deve essere https con un certificato di cui il browser si fida."
+  },
+  "devState": {
+    "awake": "Attivo",
+    "awakeHint": "Connesso in questo momento.",
+    "waking": "Risveglio",
+    "wakingHint": "È stato inviato un segnale di risveglio. Il dispositivo ha fino a 3 minuti per rispondere.",
+    "asleep": "In sospensione",
+    "asleepHint": "Lo schermo è spento e il dispositivo risparmia batteria. Si fa sentire quando viene usato, risvegliato o al momento previsto.",
+    "no_answer": "Nessuna risposta",
+    "no_answerHint": "Il dispositivo non ha risposto all’ultimo risveglio. Dovrebbe comunque farsi sentire da solo. La sua scheda Stato dice di più.",
+    "quiet": "Silenzioso",
+    "quietHint": "Il dispositivo avrebbe già dovuto farsi sentire. Forse è spento o senza rete.",
+    "missing": "Disperso",
+    "missingHint": "Nessun contatto con il dispositivo da più di un giorno.",
+    "new": "Nuovo",
+    "newHint": "Il dispositivo non si è ancora fatto sentire."
   }
 }
