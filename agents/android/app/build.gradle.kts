@@ -57,6 +57,9 @@ android {
         debug {
             // Development only: a fixed extra admin PIN in case the server is lost. Never in release.
             buildConfigField("String", "DEV_ADMIN_PIN", "\"123456\"")
+            // Unused code goes here too, or the file is three times the size. Names stay readable.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro", "proguard-debug.pro")
         }
         release {
             buildConfigField("String", "DEV_ADMIN_PIN", "\"\"")
@@ -65,6 +68,8 @@ android {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
+    // Native libraries for four kinds of processor: compressed, they take 9 MB instead of 22.
+    packaging { jniLibs.useLegacyPackaging = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
