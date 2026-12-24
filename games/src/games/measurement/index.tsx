@@ -16,9 +16,10 @@ const COINS: [string, number][] = [['nickel', 5], ['dime', 10], ['quarter', 25],
 const UNITS: [string, string, number][] = [['m', 'cm', 100], ['km', 'm', 1000], ['kg', 'g', 1000], ['L', 'mL', 1000], ['hours', 'minutes', 60], ['minutes', 'seconds', 60], ['cm', 'mm', 10]];
 /** The bigger one first. */
 const COMPARE: Record<string, [string, string][]> = {
-  'is longer': [['a bus', 'a pencil'], ['a snake', 'a bug'], ['a train', 'a car'], ['a bed', 'a shoe'], ['a whale', 'a fish'], ['a crocodile', 'a frog'], ['a boat', 'a key'], ['a guitar', 'a fork'], ['a giraffe', 'a rabbit']],
-  'is heavier': [['an elephant', 'a mouse'], ['a bowling ball', 'a balloon'], ['a watermelon', 'an apple'], ['a car', 'a bicycle'], ['a dog', 'a leaf'], ['a horse', 'a hen'], ['a rhinoceros', 'a cat'], ['a tractor', 'a chair'], ['a pumpkin', 'a cherry'], ['a turtle', 'a butterfly']],
-  'holds more': [['a bathtub', 'a cup'], ['a pot', 'a spoon'], ['a truck', 'a shopping cart'], ['a barrel', 'a glass'], ['a bottle', 'a spoon'], ['a bathtub', 'a bottle'], ['a truck', 'a backpack'], ['a pot', 'a glass'], ['a barrel', 'a cup']],
+  'is longer': [['a bus', 'a pencil'], ['a snake', 'a bug'], ['a train', 'a car'], ['a bed', 'a shoe'], ['a whale', 'a fish'], ['a crocodile', 'a frog'], ['a boat', 'a key'], ['a guitar', 'a fork'], ['a giraffe', 'a rabbit'], ['a rocket', 'a candle'], ['a truck', 'a banana'], ['a crocodile', 'a snail']],
+  'is heavier': [['an elephant', 'a mouse'], ['a bowling ball', 'a balloon'], ['a watermelon', 'an apple'], ['a car', 'a bicycle'], ['a dog', 'a leaf'], ['a horse', 'a hen'], ['a rhinoceros', 'a cat'], ['a tractor', 'a chair'], ['a pumpkin', 'a cherry'], ['a turtle', 'a butterfly'], ['a cow', 'a duck'], ['a bus', 'a ball'], ['a bear', 'a bee'], ['a pig', 'a chick']],
+  'holds more': [['a bathtub', 'a cup'], ['a pot', 'a spoon'], ['a truck', 'a shopping cart'], ['a barrel', 'a glass'], ['a bottle', 'a spoon'], ['a bathtub', 'a bottle'], ['a truck', 'a backpack'], ['a pot', 'a glass'], ['a barrel', 'a cup'], ['a bathtub', 'a spoon'], ['a truck', 'a bottle'], ['a barrel', 'a bottle'], ['a pot', 'a cup']],
+  'is taller': [['a tree', 'a flower'], ['a house', 'a dog'], ['a giraffe', 'a cat'], ['a skyscraper', 'a car'], ['a horse', 'a rabbit'], ['a rocket', 'a chair']],
 };
 const PICTURES: Record<string, string> = {
   'a bus': '🚌', 'a pencil': '✏️', 'a snake': '🐍', 'a bug': '🐞', 'a train': '🚆', 'a car': '🚗', 'a bed': '🛏️', 'a shoe': '👟', 'a whale': '🐳', 'a fish': '🐟', 'an elephant': '🐘', 'a mouse': '🐭',
@@ -26,6 +27,7 @@ const PICTURES: Record<string, string> = {
   'a truck': '🚚', 'a shopping cart': '🛒', 'a barrel': '🛢️', 'a glass': '🥛', 'a bottle': '🍾',
   'a crocodile': '🐊', 'a frog': '🐸', 'a boat': '🚢', 'a key': '🔑', 'a guitar': '🎸', 'a fork': '🍴', 'a giraffe': '🦒', 'a rabbit': '🐇', 'a horse': '🐎', 'a hen': '🐔', 'a rhinoceros': '🦏', 'a cat': '🐈',
   'a tractor': '🚜', 'a chair': '💺', 'a pumpkin': '🎃', 'a cherry': '🍒', 'a turtle': '🐢', 'a butterfly': '🦋', 'a backpack': '🎒',
+  'a rocket': '🚀', 'a candle': '🕯️', 'a banana': '🍌', 'a snail': '🐌', 'a cow': '🐄', 'a duck': '🦆', 'a ball': '⚽', 'a bear': '🐻', 'a bee': '🐝', 'a pig': '🐖', 'a chick': '🐤', 'a tree': '🌳', 'a flower': '🌼', 'a house': '🏠', 'a skyscraper': '🏢',
 };
 /** What to measure, the best unit first. */
 const BEST: [string, string[]][] = [

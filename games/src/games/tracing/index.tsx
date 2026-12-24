@@ -8,7 +8,7 @@ import words from '../../kit/words.json';
 import { arc, type P2, write } from './font';
 
 /** near is how far from the line a finger may be. */
-interface Puzzle { text: string; kind: 'line' | 'letter' | 'word'; cursive: boolean; strokes: P2[][]; near: number }
+interface Puzzle { text: string; kind: 'line' | 'letter' | 'number' | 'word'; cursive: boolean; strokes: P2[][]; near: number }
 /** What was drawn: one list of points for each time the finger was down. */
 type State = P2[][];
 
@@ -106,14 +106,17 @@ const LINES: Record<string, P2[]> = {
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz';
 
 function make(r: Rng, n: number, grade: GradeKey): Puzzle {
-  if (n < 0) { const text = r.deal(Object.keys(LINES)); return { text, kind: 'line', cursive: false, strokes: [LINES[text]], near: 0.2 }; }
+  if (n <= 0) {
+    const text = r.deal(n < 0 ? [...Object.keys(LINES), ...ALPHABET.toUpperCase()] : [...ALPHABET.toUpperCase(), ...ALPHABET, ...'0123456789']);
+    return { text, kind: LINES[text] ? 'line' : /\d/.test(text) ? 'number' : 'letter', cursive: false, strokes: LINES[text] ? [LINES[text]] : write(text, false), near: n < 0 ? 0.2 : 0.17 };
+  }
   const word = (g: GradeKey, max: number) => r.deal([...words.grades[g], ...words.grades.SK, ...words.grades.JK].filter((w) => w.length <= max && /^[a-z]{2,}$/.test(w)));
-  const text = n === 0 ? r.deal([...ALPHABET.toUpperCase()]) : n <= 2 && r.deal([true, false]) ? r.deal([...ALPHABET]) : n <= 3 ? word(grade, n <= 2 ? 3 : 4) : n <= 5 ? word(grade, 6) : `${word(grade, 5)} ${word('G3', 4)}`;
+  const text = n <= 2 && r.deal([true, false]) ? r.deal([...ALPHABET]) : n <= 3 ? word(grade, n <= 2 ? 3 : 4) : n <= 5 ? word(grade, 6) : `${word(grade, 5)} ${word('G3', 4)}`;
   const cursive = n >= 2;
-  return { text, kind: text.length === 1 ? 'letter' : 'word', cursive, strokes: write(text, cursive), near: n <= 0 ? 0.17 : n <= 2 ? 0.15 : 0.14 };
+  return { text, kind: text.length === 1 ? 'letter' : 'word', cursive, strokes: write(text, cursive), near: n <= 2 ? 0.15 : 0.14 };
 }
 
-/** Trace a line, a letter or a word with a finger, in the order it is written. */
+/** Trace a line, a letter, a number or a word with a finger, in the order it is written. */
 export default game<Puzzle, State>({
   make: (r, g) => make(r, g.n, g.key),
   begin: () => [],

@@ -44,12 +44,15 @@ function View({ p, s, finish, live }: ViewProps<Puzzle, number | null>) {
   );
 }
 
+/** The weight and what lies beside it, together up to 10 in JK, 12 in SK and 20 in grade 1. */
+const SMALL = [10, 12, 20].map((max) => Array.from({ length: 100 }, (_, i): [number, number] => [1 + (i % 10), 1 + Math.floor(i / 10)]).filter(([a, b]) => a + b <= max));
+
 /** Put the weight on the scale that makes both sides equal. */
 export default game<Puzzle, number | null>({
   make(r, g) {
     const n = g.n;
     const [times, answer, plus] =
-      n <= 1 ? [1, r.int(1, n === 1 ? 10 : 5), r.int(1, n === 1 ? 10 : 5)]
+      n <= 1 ? [1, ...r.deal(SMALL[n + 1])]
       : n <= 3 ? (n === 3 && r.bool() ? [r.int(2, 5), r.int(1, 10), 0] : [1, r.int(1, 50), r.int(1, 50)])
       : n <= 6 ? [r.int(2, 10), r.int(1, 12), r.int(0, 30)]
       : [r.int(2, 12), r.until(() => r.int(-10, 15), (x) => x !== 0), r.int(-30, 30)];

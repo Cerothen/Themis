@@ -33,7 +33,19 @@ function more(r: Rng, g: Grade): Quiz {
   return r.deal(kinds.filter(([fits]) => fits))[1]();
 }
 
+/** Numbers from a to b. */
+const upTo = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+/** What JK is asked: sums to 5, things to count, and the order of the numbers to 10. In one list, so that all of it comes before anything comes back. */
+const FIRST: { text: string; answer: number; a?: number; b?: number }[] = [
+  ...upTo(1, 4).flatMap((a) => upTo(1, 5 - a).map((b) => ({ text: `${a} + ${b} = ?`, answer: a + b, a, b }))),
+  ...upTo(1, 10).map((a) => ({ text: 'How many are there?', answer: a, a, b: 0 })),
+  ...upTo(1, 9).map((a) => ({ text: `What number comes right after ${a}?`, answer: a + 1 })),
+  ...upTo(2, 10).map((a) => ({ text: `What number comes right before ${a}?`, answer: a - 1 })),
+  ...upTo(1, 8).map((a) => ({ text: `What number is between ${a} and ${a + 2}?`, answer: a + 1 })),
+];
+
 const sums = quiz((r, g) => {
+  if (g.n < 0) { const { text, answer, a, b } = r.deal(FIRST); return number(text, answer, g, r, { things: a && b !== undefined ? { icon: r.pick(ICONS), a, b, op: '+' } : undefined }); }
   if (g.n >= 1 && r.deal(g.n >= 5 ? [true, true, false] : [true, false])) return more(r, g);
   const op = r.deal(ops(g));
   const [a, b, c] = g.n <= 1 ? r.until(() => sum(op, g, r), ([x, y]) => x > 0 && y > 0) : sum(op, g, r);

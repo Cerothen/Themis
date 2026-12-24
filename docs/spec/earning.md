@@ -56,7 +56,7 @@ Ranges follow the strands of the Ontario curriculum: Mathematics 2020, Language 
 
 | Grades | Examples |
 | --- | --- |
-| JK, SK, 1 | Numbers to 20 with things to count, picture patterns, more and fewer, shapes in their holes, ribbons in order, picking from four answers, sink or float, printing letters, nickels and dimes, a mirror line |
+| JK, SK, 1 | Numbers to 20 with things to count, picture patterns, more and fewer, shapes in their holes, ribbons in order, picking from four answers, sink or float, printing letters and numbers, coins by name, a mirror line |
 | 2, 3 | Three-digit sums, number tiles that make a sum, a clock to set, part of a cake, times tables, equal parts, change from $3, code with repeats, first cursive |
 | 4 to 6 | Fractions and decimals, area, bills to $100, means, food chains, circuits, coordinates |
 | 7, 8 | Negative numbers, two-step equations, volume, ratios and percent, medians, transformations |

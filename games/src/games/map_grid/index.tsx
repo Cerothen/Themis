@@ -32,8 +32,16 @@ function View({ p, s, set, live }: ViewProps<Puzzle, State>) {
   );
 }
 
+/** For JK and SK: every square by its name (twice, so that it comes often enough), and beside another one. */
+const NEAR = [4, 5].map((size) => Array.from({ length: size * size }, (_, i): [number, number] => [i % size, Math.floor(i / size)]).flatMap(([x, y]): Puzzle[] => {
+  const p: Puzzle = { size, min: null, target: [x, y] };
+  const beside = ([['above', 0, 1], ['below', 0, -1], ['left of', 1, 0], ['right of', -1, 0]] as [string, number, number][]).map(([word, dx, dy]) => [word, x + dx, y + dy] as const);
+  return [p, p, ...beside.filter(([, a, b]) => Math.min(a, b) >= 0 && Math.max(a, b) < size).map(([word, a, b]) => ({ ...p, how: `Drop the pin on the square ${word} ${label(p, [a, b])}` }))];
+}));
+
 function place(r: Rng, n: number): Puzzle {
-  if (n <= 3) { const size = n < 0 ? 4 : n <= 1 ? 5 : 6; return { size, min: null, target: [r.dealt(0, size - 1), r.dealt(0, size - 1)] }; }
+  if (n <= 0) return r.deal(NEAR[n + 1]);
+  if (n <= 3) { const size = n === 1 ? 5 : 6; return { size, min: null, target: r.deal(Array.from({ length: size * size }, (_, i): [number, number] => [i % size, Math.floor(i / size)])) }; }
   const [size, min] = n <= 5 ? [6, 0] : [9, -4], points = Array.from({ length: size * size }, (_, i): [number, number] => [min + (i % size), min + Math.floor(i / size)]);
   // Mostly off the axes, so that both signs matter.
   return { size, min, target: r.deal(points.filter(([x, y]) => min === 0 || (x !== 0 && y !== 0) || (x + y) % 3 === 0)) };
@@ -53,11 +61,12 @@ function hidden(r: Rng, p: Puzzle): Puzzle {
   return { ...p, how: r.pick(hows) };
 }
 
-/** A place that is named or, from grade 2, sometimes one to work out. */
+/** A place that is named or, from grade 1, sometimes one to work out. */
 export default game<Puzzle, State>({
   make(r, g) {
-    const p = place(r, g.n);
-    return g.n >= 2 && r.deal([true, true, false]) ? hidden(r, p) : p;
+    // First the kind, so that each has its own deck of places.
+    const work = g.n >= 1 && r.deal(g.n === 1 ? [true, false] : [true, true, false]), p = place(r, g.n);
+    return work ? hidden(r, p) : p;
   },
   begin: () => null,
   check: (p, s) => String(s) === String(p.target),

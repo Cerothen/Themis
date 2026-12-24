@@ -37,10 +37,10 @@ const SAME = {
   data_bars: (p) => [p.goal, p.topic, p.wanted, sorted(p.items.map(([, name], i) => [name, p.values[i]]))],
   food_chain: (p) => p.chain,
   // Another animal on the podium is the same puzzle.
-  logic: (p) => [p.performers.length, sorted(p.clues), p.clues[0].is === 'biggest' && p.performers.map((x) => x.size)],
+  logic: (p) => [p.performers.length, sorted(p.clues), p.clues[0].is === 'size' && p.performers.map((x) => x.size)],
   map_grid: (p) => [p.target, p.how],
   matching: (p) => [p.topic, sorted(p.pairs)],
-  money: (p) => [p.target, p.price, p.most],
+  money: (p) => [p.target, p.price, p.most, p.coins],
   potion: (p) => [p.target, p.ratio, p.size, p.beakers],
   rotation: (p) => [p.size, p.start, p.target],
   sentences: (p) => p.parts.map((x) => (typeof x === 'string' ? x : x.choices[x.right])),

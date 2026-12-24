@@ -17,7 +17,7 @@
 | [Measurement](#measurement) | Mathematics | JK to 8 | 50k+ |
 | [Missing number](#missing-number) | Mathematics | JK to 8 | 28M+ |
 | [Patterns](#patterns) | Mathematics | JK to 8 | 75k+ |
-| [Potion Lab](#potion-lab) | Mathematics | JK to 8 | 303 |
+| [Potion Lab](#potion-lab) | Mathematics | JK to 8 | 908 |
 | [Scale Balancer](#scale-balancer) | Mathematics | JK to 8 | 19k+ |
 | [Shapes](#shapes) | Mathematics | JK to 8 | 121k+ |
 | [Timing](#timing) | Mathematics | JK to 8 | 876k+ |
@@ -31,10 +31,10 @@
 | [Laser Mirror](#laser-mirror) | Seeing shapes | JK to 8 | 107k+ |
 | [Matrix Lock](#matrix-lock) | Seeing shapes | JK to 8 | 56k+ |
 | [Tangram](#tangram) | Seeing shapes | JK to 8 | 75k+ |
-| [Circuit Builder](#circuit-builder) | Science | JK to 8 | 17M+ |
-| [Food Chain](#food-chain) | Science | JK to 8 | 255 |
+| [Circuit Builder](#circuit-builder) | Science | JK to 8 | 72M+ |
+| [Food Chain](#food-chain) | Science | JK to 8 | 322 |
 | [Lab](#lab) | Science | JK to 8 | 125k+ |
-| [Map Pin](#map-pin) | Science | JK to 8 | 6k+ |
+| [Map Pin](#map-pin) | Science | JK to 8 | 7k+ |
 
 ## How rounds are made
 
@@ -61,14 +61,14 @@ Work out a sum. From grade 1 there are also number tiles to drag into a sum that
 
 ![Arithmetic in grade 3](images/game-arithmetic.webp)
 
-- **By grade:** JK and SK add and take away small numbers with things to count. Grades 1 to 4 bring longer sums, doubles and halves, times and divide. Later come the order of operations and tens (5), percents (6), squares, roots and numbers below zero (7), and powers (8).
+- **By grade:** JK counts things, adds to 5 and learns the order of the numbers to 10. SK adds and takes away small numbers with things to count. Grades 1 to 4 bring longer sums, doubles and halves, times and divide. Later come the order of operations and tens (5), percents (6), squares, roots and numbers below zero (7), and powers (8).
 - **What it draws from:** 17 kinds of longer sums beside the plain ones, and the number tiles. Numbers are made up for every round, so there is no list that could run out.
 - **Fixed by the seed:** the kind of sum, its numbers, and the tiles and their order.
 - **Different questions:** 4M+ in all grades together.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 10 | 60 | 1k+ | 63k+ | 4M+ | 28k+ | 35k+ | 49k+ | 28k+ | 50k+ |
+| 46 | 60 | 1k+ | 63k+ | 4M+ | 28k+ | 35k+ | 49k+ | 28k+ | 50k+ |
 
 ### Bolts
 
@@ -83,7 +83,7 @@ Put bolts at the points the clues describe.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 36 | 36 | 560 | 560 | 10k+ | 3k+ | 85k+ | 273k+ | 61k+ | 119k+ |
+| 80 | 80 | 560 | 560 | 10k+ | 3k+ | 85k+ | 273k+ | 61k+ | 119k+ |
 
 ### Cannon & Hoop
 
@@ -92,13 +92,13 @@ Choose the power, and later the angle, so that the shot lands in the hoop.
 ![Cannon & Hoop in grade 3](images/game-cannon.webp)
 
 - **By grade:** JK to grade 2 count along a number line. From grade 3 there are angles and a wall to shoot over, from grade 6 wind, and in grades 7 and 8 coordinates.
-- **What it draws from:** No list: the hoop, the wall and the wind are placed anew, and each round is tried out first so that it can be done but isn’t too easy. There are only 8 distances in JK.
+- **What it draws from:** No list: the hoop, the wall and the wind are placed anew, and each round is tried out first so that it can be done but isn’t too easy. In JK everything stays within 10 on the number line.
 - **Fixed by the seed:** where everything stands, and the wind. A shot with the same settings always flies the same way.
 - **Different questions:** 447k+ in all grades together.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 | 36 | 80 | 110 | 510 | 1k+ | 2k+ | 12k+ | 447k+ | 372k+ |
+| 42 | 54 | 80 | 110 | 510 | 1k+ | 2k+ | 12k+ | 447k+ | 372k+ |
 
 ### Data Bars
 
@@ -136,14 +136,14 @@ Use clues to put the performers on the right podiums.
 
 ![Logic in grade 3](images/game-logic.webp)
 
-- **By grade:** JK puts three in order of size. There are three performers to grade 2, four to grade 5 and five after that, with new kinds of clues such as “left of” (1), “right beside” (3) and “not on” (5).
+- **By grade:** JK puts three in order of size, from either end, or follows who wins what. SK also gets “does not win”. There are three performers to grade 2, four to grade 5 and five after that, with new kinds of clues such as “left of” (1), “right beside” (3) and “not next to” (5).
 - **What it draws from:** 12 animals and 7 hats. A question is a set of clues; other animals in the same places are not counted as another one, although a child sees something new.
 - **Fixed by the seed:** the performers, the clues and the one order that fits them all.
 - **Different questions:** 189k+ in all grades together.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 6 | 18 | 54 | 54 | 2k+ | 2k+ | 13k+ | 189k+ | 9k+ | 8k+ |
+| 42 | 114 | 54 | 54 | 2k+ | 2k+ | 13k+ | 189k+ | 9k+ | 8k+ |
 
 ### Market & Vault
 
@@ -151,14 +151,14 @@ Pay a price with coins and bills, or give the right change (Canadian money).
 
 ![Market & Vault in grade 3](images/game-money.webp)
 
-- **By grade:** JK and SK pay with nickels and dimes, grade 1 also with quarters. Grades 2 and 3 use all coins, and change starts in grade 3. From grade 4 there are bills, and grades 7 and 8 must use as few pieces as possible.
-- **What it draws from:** Things from a shop that suit the price. Numbers are made up for every round, so there is no list that could run out. For the youngest there are few prices, up to 40 cents in JK.
+- **By grade:** JK and SK pay with nickels and dimes or whole dollars, and put in coins by name, such as 3 dimes. Grade 1 adds quarters, $5 bills and two kinds of coins at once. Grades 2 and 3 use all coins, and change starts in grade 3. From grade 4 there are bills, and grades 7 and 8 must use as few pieces as possible.
+- **What it draws from:** Things from a shop that suit the price. Numbers are made up for every round, so there is no list that could run out. For the youngest it is a list of 45 to 80 amounts and sets of coins, which all come before one comes back.
 - **Fixed by the seed:** the price, the thing, what the customer paid, and the coins and bills on offer. Any coins that make the amount are right.
 - **Different questions:** 6k+ in all grades together.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 | 12 | 20 | 56 | 146 | 2k+ | 2k+ | 2k+ | 3k+ | 3k+ |
+| 45 | 63 | 79 | 56 | 146 | 2k+ | 2k+ | 2k+ | 3k+ | 3k+ |
 
 ### Matching
 
@@ -188,7 +188,7 @@ Compare and measure things, put them in order, change units, and work with time,
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 38 | 47 | 301 | 3k+ | 14k+ | 22k+ | 14k+ | 15k+ | 4k+ | 4k+ |
+| 55 | 64 | 318 | 3k+ | 14k+ | 22k+ | 14k+ | 15k+ | 4k+ | 4k+ |
 
 ### Missing number
 
@@ -227,13 +227,13 @@ Fill a flask with exactly the right amount.
 ![Potion Lab in grade 3](images/game-potion.webp)
 
 - **By grade:** JK and SK fill to a line. Then come cups (1), quarters (2), millilitres (3), fractions (4), litres (5), ratios (6), percents (7) and different units at once (8).
-- **What it draws from:** A style of measuring for each grade and a list of brews. This is the game with the fewest different questions, because an amount has to fit the beakers.
+- **What it draws from:** A style of measuring for each grade, several sets of beakers, and a list of 30 brews. An amount has to fit the beakers, so there are fewer different questions than in most games.
 - **Fixed by the seed:** the amount, the beakers and the name of the brew. Any way to reach the amount is right; some rounds limit the pours.
-- **Different questions:** 303 in all grades together.
+- **Different questions:** 908 in all grades together.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 6 | 7 | 9 | 11 | 35 | 99 | 57 | 30 | 25 | 24 |
+| 47 | 59 | 51 | 69 | 170 | 99 | 209 | 58 | 74 | 72 |
 
 ### Scale Balancer
 
@@ -241,14 +241,14 @@ Put a weight on a scale so that both sides are level.
 
 ![Scale Balancer in grade 3](images/game-balance.webp)
 
-- **By grade:** To grade 2 one weight is missing from a sum, up to 20 in grade 1 and 100 in grade 2. From grade 3 several equal weights are needed, which is multiplying, and in grades 7 and 8 there are weights below zero.
+- **By grade:** To grade 2 one weight is missing from a sum, up to 10 in JK, 12 in SK, 20 in grade 1 and 100 in grade 2. From grade 3 several equal weights are needed, which is multiplying, and in grades 7 and 8 there are weights below zero.
 - **What it draws from:** Numbers are made up for every round, so there is no list that could run out.
 - **Fixed by the seed:** the scale and the weights on the tray.
 - **Different questions:** 19k+ in all grades together.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 25 | 25 | 100 | 2k+ | 2k+ | 3k+ | 3k+ | 3k+ | 16k+ | 16k+ |
+| 45 | 64 | 100 | 2k+ | 2k+ | 3k+ | 3k+ | 3k+ | 16k+ | 16k+ |
 
 ### Shapes
 
@@ -263,7 +263,7 @@ Put shapes in their holes and name them, and later find sides, area, perimeter, 
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 21 | 56 | 121k+ | 114k+ | 348 | 624 | 909 | 1k+ | 2k+ | 2k+ |
+| 46 | 91 | 121k+ | 114k+ | 348 | 624 | 909 | 1k+ | 2k+ | 2k+ |
 
 ### Timing
 
@@ -271,14 +271,14 @@ Send a car off at the moment that brings it through a green light.
 
 ![Timing in grade 3](images/game-timing.webp)
 
-- **By grade:** JK and SK count beats, grades 1 and 2 count in steps, grade 3 reads a clock. From grade 4 two or three lights have to be green in turn, and from grade 6 the distance and speed are given instead of the time.
+- **By grade:** JK and SK count beats, to 10 and 15, and find the one before, after or between others, grades 1 and 2 count in steps, grade 3 reads a clock. From grade 4 two or three lights have to be green in turn, and from grade 6 the distance and speed are given instead of the time.
 - **What it draws from:** No list: lights, distances and speeds are made for every round, and only rounds with few right moments are kept.
 - **Fixed by the seed:** the lights, when they turn green, and the speed. Every moment that works is right.
 - **Different questions:** 876k+ in all grades together.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 | 12 | 20 | 45 | 7k+ | 530 | 6k+ | 1k+ | 1k+ | 876k+ |
+| 44 | 69 | 45 | 45 | 7k+ | 530 | 6k+ | 1k+ | 1k+ | 876k+ |
 
 ### Word problems
 
@@ -333,14 +333,14 @@ Trace lines and letters, printed first and in cursive later.
 
 ![Tracing in grade 3](images/game-tracing.webp)
 
-- **By grade:** JK follows lines, SK capital letters. Grades 1 and 2 trace letters and short words, with cursive from grade 2. Grades 6 to 8 write two words.
-- **What it draws from:** 20 lines, the alphabet, and the short words out of the 3,096 of Spelling.
+- **By grade:** JK follows lines and all 26 capital letters. SK writes all capital and small letters and the numbers 0 to 9. Grades 1 and 2 trace letters and short words, with cursive from grade 2. Grades 6 to 8 write two words.
+- **What it draws from:** 20 lines, the alphabet in capital and small letters, 10 digits, and the short words out of the 3,096 of Spelling.
 - **Fixed by the seed:** the letters or words. How the child draws them is kept for the replay.
 - **Different questions:** 108k+ in all grades together.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 20 | 26 | 198 | 181 | 317 | 531 | 367 | 101k+ | 96k+ | 99k+ |
+| 46 | 62 | 198 | 181 | 317 | 531 | 367 | 101k+ | 96k+ | 99k+ |
 
 ### Word Forge
 
@@ -447,11 +447,11 @@ Turn tiles until the wire makes one loop from the battery through the lamp.
 - **By grade:** The board grows from 3 to 6 tiles a side. From grade 3 there are wires that lead nowhere, and from grade 6 two lamps.
 - **What it draws from:** No list: the loop is laid out anew for every round.
 - **Fixed by the seed:** the loop, the lamps and how each tile lies at the start. Any closed loop through the lamps is right.
-- **Different questions:** 17M+ in all grades together.
+- **Different questions:** 72M+ in all grades together.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 25 | 25 | 498 | 506 | 307k+ | 329k+ | 291k+ | 11M+ | 14M+ | 17M+ |
+| 80 | 80 | 1k+ | 1k+ | 1M+ | 1M+ | 1M+ | 72M+ | 71M+ | 72M+ |
 
 ### Food Chain
 
@@ -460,13 +460,13 @@ Put living things in the order in which one is eaten by the next.
 ![Food Chain in grade 3](images/game-food_chain.webp)
 
 - **By grade:** Chains have two links in JK and SK, three to grade 3, four in grades 4 and 5, and five from grade 6, where the names of the roles are shown. Up to two living things that don’t belong are mixed in.
-- **What it draws from:** 94 food chains in 9 habitats: forest (12), pond (11), ocean (11), Arctic (9), meadow (11), savanna (11), desert (10), rainforest (9), farm (10). Only the longest are left for the higher grades.
+- **What it draws from:** 113 food chains in 9 habitats: forest (15), pond (14), ocean (13), Arctic (10), meadow (13), savanna (14), desert (11), rainforest (11), farm (12). Only the longest are left for the higher grades.
 - **Fixed by the seed:** the habitat, the chain, what doesn’t belong and the order of the tiles.
-- **Different questions:** 255 in all grades together.
+- **Different questions:** 322 in all grades together.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 79 | 79 | 90 | 90 | 90 | 60 | 60 | 26 | 26 | 26 |
+| 87 | 87 | 107 | 107 | 107 | 78 | 78 | 50 | 50 | 50 |
 
 ### Lab
 
@@ -489,11 +489,11 @@ Find a place on a map by its square or its coordinates.
 
 ![Map Pin in grade 3](images/game-map_grid.webp)
 
-- **By grade:** To grade 3 squares have names such as B3. Grades 4 and 5 use points from 0 to 5, and grades 6 to 8 also numbers below zero. From grade 2 the place often has to be worked out: steps from another place, a mirror, or halfway between two.
-- **What it draws from:** No list, but a map has only so many places: 16 in JK and 25 in SK and grade 1.
+- **By grade:** To grade 3 squares have names such as B3. Grades 4 and 5 use points from 0 to 5, and grades 6 to 8 also numbers below zero. JK and SK also look beside, above or below another square. From grade 1 the place often has to be worked out: steps from another place, and later a mirror, or halfway between two.
+- **What it draws from:** No list, but a map has only so many places: 16 in JK and 25 in SK and grade 1. Each can be asked for in several ways.
 - **Fixed by the seed:** the place and how it is described.
-- **Different questions:** 6k+ in all grades together.
+- **Different questions:** 7k+ in all grades together.
 
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 16 | 25 | 25 | 936 | 936 | 1k+ | 1k+ | 5k+ | 5k+ | 5k+ |
+| 64 | 105 | 425 | 936 | 937 | 1k+ | 1k+ | 5k+ | 5k+ | 5k+ |
