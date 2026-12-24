@@ -71,14 +71,14 @@ class LauncherTest {
     private val names = listOf("Reader", "Music", "Calculator", "Weather", "Languages for everybody", "Drawing", "Chess", "Videos", "Blocks", "Space race", "Puzzles", "Racing", "Browser", "Camera", "Photos",
         "Maps", "Notes", "Radio", "Science", "Stories", "Tides", "Unicorns", "Violin", "Words", "Zoo")
 
-    private fun install(pkg: String, label: String = pkg, home: Boolean = false, system: Boolean = false) {
+    private fun install(pkg: String, label: String = pkg, home: Boolean = false, system: Boolean = false, icon: Boolean = !home || !system) {
         pm.installPackage(PackageInfo().apply {
             packageName = pkg
             applicationInfo = ApplicationInfo().apply { packageName = pkg; name = pkg; nonLocalizedLabel = label; if (system) flags = ApplicationInfo.FLAG_SYSTEM }
         })
         val main = ComponentName(pkg, "$pkg.Main")
         pm.addActivityIfNotPresent(main)
-        if (!home || !system) pm.addIntentFilterForActivity(main, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        if (icon) pm.addIntentFilterForActivity(main, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
         if (home) pm.addIntentFilterForActivity(main, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_HOME); addCategory(Intent.CATEGORY_DEFAULT) })
     }
 
@@ -273,11 +273,15 @@ class LauncherTest {
     @Test
     fun `letting go of the device gives its own home screen back`() {
         shadowOf(dpm).setDeviceOwner(app.enforcer.admin)
+        install("other.bare", home = true, icon = false)
         app.store.rules = rules(Mode.TIME_LIMITED, "home.launcher" to "managed")
         apply()
+        assertTrue(suspended("other.bare"))
         app.enforcer.releaseDeviceOwner()
         assertNull(app.store.homePinned)
         assertFalse(enabled(own))
+        shadowOf(dpm).setDeviceOwner(app.enforcer.admin) // or nobody may ask
+        assertFalse("no home screen stays blocked, not even one without an icon", suspended("other.bare"))
     }
 
     @Test

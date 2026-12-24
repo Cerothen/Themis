@@ -990,7 +990,7 @@ class Run:
         self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "offboard", "payload": {}})
         check("the server forgets the device", wait(lambda: self.s.raw("GET", f"/devices/{self.dev}")[0] == 404, 60, 1))
         check("offboarding gives the device its own home screen", wait(lambda: PKG not in sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"), 60, 2))
-        check("offboarding frees every app", wait(lambda: not suspended(), 60, 1))
+        check("offboarding frees every app", wait(lambda: not suspended() and not suspended("com.example.home"), 60, 1))
         check("and gives up Device Owner", wait(lambda: PKG not in sh("dpm list-owners 2>/dev/null; dumpsys device_policy | grep -A3 'Device Owner:'"), 30, 1))
         if getattr(self, "paired", False):
             check("the app removes itself with no one touching it", wait(lambda: "package:" not in sh(f"pm path {PKG}"), 60, 2))

@@ -335,7 +335,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             // After a restart, and every 10 minutes, set every app's state outright instead of
             // only the changes, so nothing stays unblocked (or blocked) by mistake.
             val full = prev == null || now - lastFullSync > 10 * 60_000L
-            val plan = SuspendPlan.of(prev, want, launchable, full)
+            val plan = SuspendPlan.of(prev, want, launchable + home.packages(), full)
             if (full) lastFullSync = now
             if (prev != want) DebugLog.i(TAG, "blocked apps: ${want.size} of ${launchable.size}" +
                 (want - prev.orEmpty()).takeIf { it.isNotEmpty() }?.let { "; now blocked: ${it.sorted().joinToString()}" }.orEmpty() +
@@ -386,7 +386,8 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     fun liftAll() {
         if (!ownsUser || lifted) return
         DebugLog.i(TAG, "lifting every restriction")
-        dpm.setPackagesSuspended(admin, launchablePackages().toTypedArray(), false)
+        // Home screens may have no icon of their own, so they aren't among the launchable apps.
+        dpm.setPackagesSuspended(admin, (launchablePackages() + home.packages()).toTypedArray(), false)
         statusBar(false)
         device.lift()
         dpm.setShortSupportMessage(admin, null)
