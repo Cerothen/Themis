@@ -7,6 +7,7 @@ import io.github.cerothen.themis.domain.AppUsageDay
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.DnsDay
 import io.github.cerothen.themis.domain.Answer
+import io.github.cerothen.themis.domain.Played
 import io.github.cerothen.themis.domain.LedgerEntry
 import io.github.cerothen.themis.domain.LocalTempWindow
 import io.github.cerothen.themis.domain.RulesBundle
@@ -168,6 +169,8 @@ class Store(private val context: Context) {
 
     /** Each child's answers in their latest earning window. */
     var answers: List<Answer> by list("answers.json", Answer.serializer())
+    /** The games that came up in each child's latest earning window. */
+    var played: List<Played> by list("played.json", Played.serializer())
 
     // --- Waiting to upload ----------------------------------------------------------------
 
@@ -207,6 +210,15 @@ class Store(private val context: Context) {
 
     @Synchronized
     fun dropRevoked(sent: Set<String>) { revokedSessions = revokedSessions.filterNot { it in sent } }
+
+    /** The games that came up in a child's earning window, oldest first. */
+    fun playedIn(child: String, ref: String): List<String> = played.firstOrNull { it.childId == child && it.ref == ref }?.games.orEmpty()
+
+    /** Adds a game to those; a new window starts afresh. */
+    @Synchronized
+    fun addPlayed(child: String, ref: String, key: String) {
+        played = played.filter { it.childId != child } + Played(child, ref, (playedIn(child, ref) + key).takeLast(1000))
+    }
 
     @Synchronized
     fun addLocalTemp(w: LocalTempWindow) {

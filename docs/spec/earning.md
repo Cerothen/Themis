@@ -15,6 +15,8 @@ An earning profile (Learning › Earning) is linked to a schedule window. A chil
 | Bankable: earned time is kept after the window, or lost with it | Kept |
 | Time multiplier (25, 50, 100 or 200 %) | 100 % |
 | Free-time games may earn | No |
+| Variety: less likely each time a game comes up (0 to 90 %, 0 is off) | 10 % |
+| Variety: forgotten after so many questions without the game | 15 |
 | Games and game groups, each with a weight 1 to 10 and a level shift from -2 to +2 | Every built-in game |
 
 The child's **grade** (JK to 8) is on the child. The level shift plays a game as an easier or harder grade. Built-in games are listed in `shared/games/registry.yaml`; uploaded ones sit beside them.
@@ -24,6 +26,16 @@ Time spent answering is never charged. The same games can also be put on a child
 A game can have **Free skips** (Learning › Games): skipping it then costs none of the profile's skips and works with none left. It is on from the start for games that must be heard (Spelling, Word Forge, uploaded games with `requiresAudio`), because a device's voice doesn't say every word clearly. Skipping is also free when a game breaks down ([custom-games.md](custom-games.md#device)).
 
 **There is always a game.** When a profile leaves a device with nothing to play, because of grades, browser versions, free-time games that may not earn or an empty list, the device offers the built-in Arithmetic. The same goes for a free-time list of which no game runs on the device; an empty list stays empty.
+
+### Variety
+
+Games are drawn at random by weight, never the same one twice in a row when there is another. So that a child sees many of them, every time a game comes up in an earning window it loses the profile's percentage of its weight: with 10 % it is 10 % less likely after one time, 20 % after two, and so on, down to a tenth of its weight. When as many questions as the profile says came without the game, all of that is forgotten.
+
+- A question is every puzzle that comes up, also a skipped one. Trying the same puzzle again isn't another one.
+- It is kept over closing and opening the earning screen and starts afresh with the next window. Each device counts for itself, because it has to work offline.
+- Free-time games are picked by the child, so it doesn't touch them.
+
+`shared/fixtures/game-variety.json` has the cases every agent is tested with (`EarningMix.varied`, Go `EarningProfile.Varied`).
 
 ## Built-in games
 

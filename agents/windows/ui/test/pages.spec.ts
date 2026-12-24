@@ -169,7 +169,7 @@ test('playing for time and in free time', async ({ page, pc }) => {
   const all = await pc.order('server', { method: 'GET', path: '/games' });
   const sums = (all.items ?? all).find((g: { gameKey?: string; key?: string }) => (g.gameKey ?? g.key) === 'arithmetic');
   const earning = await pc.order('server', { method: 'POST', path: '/earnings', body: {
-    name: 'Sums', secondsPerCorrect: 120, maxMinutesPerWindow: 30, skips: 1, skipWindowMinutes: 60, minSeconds: 0, bankable: false, timeMultiplierPct: 100, arcadeToLearning: false,
+    name: 'Sums', secondsPerCorrect: 120, maxMinutesPerWindow: 30, skips: 1, skipWindowMinutes: 60, repeatPenaltyPct: 10, repeatForgetAfter: 15, minSeconds: 0, bankable: false, timeMultiplierPct: 100, arcadeToLearning: false,
     items: [{ gameId: sums.id, weight: 1, gradeOffset: 0 }] } });
   const kid = await pc.order('server', { method: 'GET', path: `/children/${pc.kids[0]}` });
   for (const k of ['$schema', 'id', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'usedBy']) delete kid[k];

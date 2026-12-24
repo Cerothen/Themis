@@ -1,0 +1,13 @@
+{"description": "Games of weight 1 (a) and 3 (b), what came up in the window (oldest first), and their weights in hundredths for the next question (docs/spec/earning.md, Variety). Every agent is held to these.", "cases": [
+  {"name": "nothing came up yet", "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "played": [], "weights": [100, 300]},
+  {"name": "a tenth less for each time", "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "played": ["a", "c", "a", "c", "a"], "weights": [70, 300]},
+  {"name": "fourteen questions without it are too few", "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "played": ["a", "a", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c"], "weights": [80, 300]},
+  {"name": "forgotten after fifteen questions without it", "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "played": ["a", "a", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c"], "weights": [100, 300]},
+  {"name": "times before it was forgotten don’t come back", "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "played": ["a", "a", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "a"], "weights": [90, 300]},
+  {"name": "each gap counts for itself", "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "played": ["a", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c", "a", "c", "c", "c", "c", "c", "c", "c", "c", "c", "c"], "weights": [80, 300]},
+  {"name": "never below a tenth", "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "played": ["a", "c", "a", "c", "a", "c", "a", "c", "a", "c", "a", "c", "a", "c", "a", "c", "a", "c", "a", "c", "a", "c", "a", "c"], "weights": [10, 300]},
+  {"name": "the weight still counts", "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "played": ["b", "c", "b"], "weights": [100, 240]},
+  {"name": "other settings", "repeatPenaltyPct": 50, "repeatForgetAfter": 2, "played": ["a", "b", "a", "b", "c", "c"], "weights": [100, 300]},
+  {"name": "other settings, one question earlier", "repeatPenaltyPct": 50, "repeatForgetAfter": 2, "played": ["a", "b", "a", "b", "c"], "weights": [100, 30]},
+  {"name": "off", "repeatPenaltyPct": 0, "repeatForgetAfter": 15, "played": ["a", "b", "a", "b"], "weights": [100, 300]}
+]}

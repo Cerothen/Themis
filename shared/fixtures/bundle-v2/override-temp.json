@@ -655,6 +655,8 @@
             "bankable": false,
             "timeMultiplierPct": 200,
             "arcadeToLearning": false,
+            "repeatPenaltyPct": 0,
+            "repeatForgetAfter": 0,
             "games": [
               {
                 "key": "word_forge",

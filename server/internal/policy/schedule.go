@@ -317,6 +317,8 @@ type EarningProfile struct {
 	Bankable            bool           `json:"bankable"`
 	TimeMultiplierPct   int            `json:"timeMultiplierPct"`
 	ArcadeToLearning    bool           `json:"arcadeToLearning"`
+	RepeatPenaltyPct    int            `json:"repeatPenaltyPct"`  // each time a game comes up it gets this much less likely
+	RepeatForgetAfter   int            `json:"repeatForgetAfter"` // until so many questions came without it
 	Games               []WeightedGame `json:"games"`
 }
 
@@ -334,7 +336,8 @@ func earningProfile(lib Library, id string) (EarningProfile, bool) {
 	}
 	p := EarningProfile{ID: e.ID, Name: e.Name, SecondsPerCorrect: e.SecondsPerCorrect, MaxMinutesPerWindow: e.MaxMinutesPerWindow,
 		Skips: e.Skips, SkipWindowMinutes: e.SkipWindowMinutes, MinSeconds: e.MinSeconds, Bankable: e.Bankable,
-		TimeMultiplierPct: e.TimeMultiplierPct, ArcadeToLearning: e.ArcadeToLearning}
+		TimeMultiplierPct: e.TimeMultiplierPct, ArcadeToLearning: e.ArcadeToLearning,
+		RepeatPenaltyPct: e.RepeatPenaltyPct, RepeatForgetAfter: e.RepeatForgetAfter}
 	seen := map[string]bool{}
 	addGame := func(gid string, it EarningItem) {
 		g, ok := lib.Games[gid]

@@ -41,6 +41,7 @@ type state struct {
 	Skips     map[string][]string  `json:"skips"` // child to times
 	Sessions  []api.Session        `json:"sessions"`
 	Answers   []rules.Answer       `json:"answers"` // each child's in their latest window
+	Played    []rules.Played       `json:"played"`  // each child's games in their latest window
 	Revoked   []string             `json:"revoked"` // rounds the server doesn't know were clicked through
 	Saves     map[string]*gameSave `json:"saves"`   // "child|game"
 	Seeds     map[string]uint64    `json:"seeds"`   // "child|game" to the seed of the latest round

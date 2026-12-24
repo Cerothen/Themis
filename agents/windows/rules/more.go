@@ -274,6 +274,31 @@ func Offer(games []WeightedGame, broken map[string]bool, basicReady bool) []Weig
 	return basic
 }
 
+// Played is what came up in a child's earning window, oldest first.
+type Played struct {
+	ChildID string   `json:"childId"`
+	Ref     string   `json:"ref"` // the window
+	Games   []string `json:"games"`
+}
+
+// Varied gives games that came up lately less weight: the profile's percentage off for each time,
+// down to a tenth, until enough questions came without the game. Weights come back in hundredths.
+func (p *EarningProfile) Varied(games []WeightedGame, played []string) []WeightedGame {
+	out := slices.Clone(games)
+	for i, g := range out {
+		times, without := 0, 0
+		for _, key := range slices.Backward(played) {
+			if key == g.Key {
+				times, without = times+1, 0
+			} else if without++; without >= p.RepeatForgetAfter {
+				break
+			}
+		}
+		out[i].Weight *= max(100-p.RepeatPenaltyPct*times, 10)
+	}
+	return out
+}
+
 // Pick takes one game at random by weight, avoiding last when there is another.
 func Pick(games []WeightedGame, last string) *WeightedGame {
 	pool := slices.DeleteFunc(slices.Clone(games), func(g WeightedGame) bool { return g.Key == last })

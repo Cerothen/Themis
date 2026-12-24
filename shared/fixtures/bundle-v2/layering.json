@@ -1069,6 +1069,8 @@
             "bankable": true,
             "timeMultiplierPct": 100,
             "arcadeToLearning": false,
+            "repeatPenaltyPct": 0,
+            "repeatForgetAfter": 0,
             "games": [
               {
                 "key": "arithmetic",

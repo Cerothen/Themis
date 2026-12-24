@@ -256,6 +256,8 @@ type Earning struct {
 	Bankable            bool          `json:"bankable" db:"bankable"`
 	TimeMultiplierPct   int           `json:"timeMultiplierPct" db:"time_multiplier_pct"`
 	ArcadeToLearning    bool          `json:"arcadeToLearning" db:"arcade_to_learning"`
+	RepeatPenaltyPct    int           `json:"repeatPenaltyPct" db:"repeat_penalty_pct" minimum:"0" maximum:"90" doc:"Each time a game comes up in a window it gets this much less likely, down to a tenth of its weight; 0 is off"`
+	RepeatForgetAfter   int           `json:"repeatForgetAfter" db:"repeat_forget_after" minimum:"1" maximum:"100" doc:"Questions without the game after which it is as likely as before"`
 	Items               []EarningItem `json:"items" child:"earning_item,earning_id,order=position"`
 	UsedBy              *crud.UsedBy  `json:"usedBy,omitempty" readOnly:"true"`
 }

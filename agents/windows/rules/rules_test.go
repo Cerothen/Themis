@@ -274,6 +274,29 @@ func TestClickedThrough(t *testing.T) {
 	}
 }
 
+func TestVaried(t *testing.T) {
+	b, err := os.ReadFile("../../../shared/fixtures/game-variety.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Cases []struct {
+			EarningProfile
+			Played  []string
+			Weights []int
+		}
+	}
+	if err := json.Unmarshal(b, &f); err != nil || len(f.Cases) == 0 {
+		t.Fatal(err)
+	}
+	for _, c := range f.Cases {
+		got := c.Varied([]WeightedGame{{Key: "a", Weight: 1}, {Key: "b", Weight: 3}}, c.Played)
+		if got[0].Weight != c.Weights[0] || got[1].Weight != c.Weights[1] {
+			t.Errorf("%s: %v, want %v", c.Name, got, c.Weights)
+		}
+	}
+}
+
 func TestRevoke(t *testing.T) {
 	s := &Slot{Ref: "w", Segment: Segment{Mode: TimeLimited, LimitMinutes: 10, EarningAllowed: true}}
 	bankable, lost := &EarningProfile{MaxMinutesPerWindow: 30, Bankable: true}, &EarningProfile{MaxMinutesPerWindow: 30}

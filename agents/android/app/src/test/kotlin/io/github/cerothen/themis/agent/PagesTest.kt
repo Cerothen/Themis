@@ -124,6 +124,15 @@ class PagesTest {
         open<EarningActivity>("earning-revoked")
     }
 
+    @Test
+    fun playedGamesAreKeptForTheirWindow() {
+        val s = app.store
+        s.addPlayed("c1", "w1", "a"); s.addPlayed("c1", "w1", "b"); s.addPlayed("c2", "w1", "c")
+        assertEquals(listOf("a", "b"), s.playedIn("c1", "w1"))
+        s.addPlayed("c1", "w2", "d")
+        assertEquals(listOf(emptyList(), listOf("d"), listOf("c")), listOf(s.playedIn("c1", "w1"), s.playedIn("c1", "w2"), s.playedIn("c2", "w1")))
+    }
+
     /** One test for all languages: Compose only redraws after a change in the first test of a run. */
     @Test
     fun everyPageInEveryLanguage() {

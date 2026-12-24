@@ -68,7 +68,7 @@ export function useEarningTabs(p: FormProps): FormTab[] {
   const { t } = useTranslation();
   return [
     { id: 'rewards', label: t('f.rewards'), fields: ['secondsPerCorrect', 'maxMinutesPerWindow', 'skips', 'skipWindowMinutes', 'minSeconds', 'timeMultiplierPct', 'bankable', 'arcadeToLearning'], content: () => <Rewards {...p} /> },
-    { id: 'mix', label: t('f.mix'), fields: ['items'], content: () => <Mix {...p} /> },
+    { id: 'mix', label: t('f.mix'), fields: ['repeatPenaltyPct', 'repeatForgetAfter', 'items'], content: () => <Mix {...p} /> },
   ];
 }
 
@@ -94,10 +94,15 @@ function Rewards(p: FormProps) {
 /** Games and groups with how often each comes up and how much easier or harder it is. */
 function Mix(p: FormProps) {
   const { t } = useTranslation();
+  const b = useBind(p);
   const g = useGameRefs();
   const items = rowsOf(p.d, 'items');
   return (
     <Stack gap="xs">
+      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        {b.num('repeatPenaltyPct', t('f.repeatPenalty'), { min: 0, max: 90, step: 10 })}
+        {b.num('repeatForgetAfter', t('f.repeatForget'), { min: 1, max: 100 })}
+      </SimpleGrid>
       <Text size="xs" c="dimmed">{t('f.mixHint')}</Text>
       <LinkRows
         sorted

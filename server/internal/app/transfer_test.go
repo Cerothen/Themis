@@ -39,7 +39,7 @@ func TestPolicyExportAndImport(t *testing.T) {
 	apps := createdID(c, "/api/v1/software-groups", obj{"name": "School apps", "os": "android", "packages": []obj{{"packageName": "org.school"}}})
 	wifi := createdID(c, "/api/v1/wifi-groups", obj{"name": "Home", "networks": []obj{{"ssid": "home", "action": "add", "security": "wpa2", "hidden": false, "autoJoin": true, "password": "secret-wifi"}}})
 	hol := createdID(c, "/api/v1/holidays", obj{"name": "Break", "startDate": "2027-03-15", "endDate": "2027-03-19", "behavior": "unlimited", "weekday": 0})
-	earn := createdID(c, "/api/v1/earnings", obj{"name": "Maths", "secondsPerCorrect": 60, "maxMinutesPerWindow": 30, "skips": 3, "skipWindowMinutes": 60, "minSeconds": 3, "bankable": true, "timeMultiplierPct": 100, "arcadeToLearning": false, "items": []obj{}})
+	earn := createdID(c, "/api/v1/earnings", obj{"name": "Maths", "secondsPerCorrect": 60, "maxMinutesPerWindow": 30, "skips": 3, "skipWindowMinutes": 60, "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "minSeconds": 3, "bankable": true, "timeMultiplierPct": 100, "arcadeToLearning": false, "items": []obj{}})
 	sch := createdID(c, "/api/v1/schedules", obj{"name": "Week", "holidays": []obj{{"holidayId": hol}}, "windows": []obj{
 		{"daysMask": 31, "start": "15:00", "end": "20:00", "mode": "time_limited", "limitMinutes": 60, "earningAllowed": true, "earningId": earn, "allowBank": true, "lockStatusBar": false},
 		{"daysMask": 127, "start": "20:00", "end": "24:00", "mode": "no_access", "limitMinutes": 0, "earningAllowed": false, "allowBank": false, "lockStatusBar": true, "softwareGroupId": apps}}})

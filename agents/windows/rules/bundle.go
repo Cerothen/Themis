@@ -78,6 +78,8 @@ type EarningProfile struct {
 	Bankable            bool           `json:"bankable"`
 	TimeMultiplierPct   int64          `json:"timeMultiplierPct"`
 	ArcadeToLearning    bool           `json:"arcadeToLearning"`
+	RepeatPenaltyPct    int            `json:"repeatPenaltyPct"`  // each time a game comes up it gets this much less likely
+	RepeatForgetAfter   int            `json:"repeatForgetAfter"` // until so many questions came without it
 	Games               []WeightedGame `json:"games"`
 }
 
