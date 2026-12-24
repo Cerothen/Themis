@@ -183,6 +183,27 @@ func TestDeviceUsers(t *testing.T) {
 			{"type": "web", "childId": ana, "seq": 1, "url": "https://example.org/", "at": time.Now().UTC().Format(time.RFC3339)},
 		}}, 200, nil)
 	}
+	// The child's other devices learn which apps are part of the system.
+	u.do("PUT", "/api/device/v1/apps", obj{"apps": []obj{{"package": "org.home", "label": "Home", "system": true, "launchable": false}, {"package": "org.school", "label": "School", "launchable": true}}}, 200, nil)
+	u.do("POST", "/api/device/v1/events", obj{"events": []obj{{"type": "usage", "childId": ana, "day": day, "package": "org.home", "seconds": 5}}}, 200, nil)
+	var shared struct {
+		Children []struct {
+			Usage []struct {
+				Package string
+				System  bool
+			}
+		}
+	}
+	d.do("GET", "/api/device/v1/shared", nil, 200, &shared)
+	parts := map[string]bool{}
+	for _, x := range shared.Children {
+		for _, use := range x.Usage {
+			parts[use.Package] = use.System
+		}
+	}
+	if home, ok := parts["org.home"]; !ok || !home || parts["org.school"] {
+		t.Errorf("parts of the system: %v", parts)
+	}
 	report(main)
 	for q, want := range map[string]int{
 		`SELECT sum(seconds) FROM usage_daily WHERE device_id = ? AND package_name = 'org.school'`: 120,

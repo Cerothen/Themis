@@ -81,6 +81,35 @@ func decide(b *Bundle, a Account, used map[string]int64, es ...Entry) *Policy {
 	return Decide(Input{Bundle: b, Account: a, Child: b.Current(a, ""), Now: now(), Zone: time.UTC, Entries: es, UsedToday: used})
 }
 
+func TestPartsOfTheSystem(t *testing.T) {
+	game, phone := App{Keys: []string{"game.exe"}}, App{Keys: []string{"lockapp.exe"}, Essential: true}
+	shell, settings := App{Keys: []string{Shell}, Essential: true}, App{Keys: []string{"settings"}, System: true, Part: true}
+	limited, on := Segment{Mode: TimeLimited, LimitMinutes: 30}, map[string]any{"time.count_system_apps": true}
+	group := func(action string) Rule { return Rule{Action: action, Entries: []string{"settings"}} }
+	for name, c := range map[string]struct {
+		b    *Bundle
+		app  App
+		want bool
+	}{
+		"a game":                       {child(nil, limited), game, true},
+		"settings":                     {child(nil, limited), settings, false},
+		"the desktop":                  {child(nil, limited), shell, false},
+		"settings, on":                 {child(on, limited), settings, true},
+		"the desktop, on":              {child(on, limited), shell, true},
+		"the lock screen, on":          {child(on, limited), phone, false},
+		"settings under the schedule":  {child(nil, limited, group("schedule")), settings, true},
+		"settings always open, and on": {child(on, limited, group("allow")), settings, false},
+	} {
+		p := decide(c.b, Account{}, nil)
+		if v := p.Verdict(c.app); v.Blocked() || v.Counted != c.want || p.Shows(c.app) != c.want {
+			t.Errorf("%s: %+v, shown %v", name, v, p.Shows(c.app))
+		}
+	}
+	if v := decide(child(on, Segment{Mode: NoAccess}), Account{}, nil).Verdict(shell); v.Blocked() || v.Counted {
+		t.Error("the desktop without time", v)
+	}
+}
+
 func TestVerdicts(t *testing.T) {
 	game := App{Keys: []string{"game.exe"}, Path: "c:/games/fun/game.exe", Publisher: "fun inc."}
 	note := App{Keys: []string{"notepad.exe"}, System: true}

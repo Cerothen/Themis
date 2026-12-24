@@ -170,11 +170,26 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     /** Whether Android's settings open for whoever uses the device now. */
     val settingsOpen: Boolean get() = settingsApp !in held(setOf(settingsApp))
 
+    /** The home screen in use; null while Android has none chosen. */
+    private val homeApp: String? get() =
+        pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+
+    /**
+     * Whether [pkg] is part of the system and not something a child chose to use: the home screen,
+     * the settings, and preinstalled apps without an icon. The server's reports go by the same
+     * (`devices.PartOfSystem`), and it tells about apps that only the child's other devices have.
+     */
+    private fun partOfSystem(pkg: String, elsewhere: Set<String>): Boolean {
+        val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return pkg in elsewhere
+        if (pkg == homeApp || pkg == settingsApp) return true
+        return info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 &&
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg), 0).isEmpty()
+    }
+
     /** Packages the agent never blocks: itself, the launcher, the phone app and emergency apps, the system UI. */
     fun essentialPackages(): Set<String> {
         val out = mutableSetOf(ctx.packageName, "com.android.systemui", "android")
-        pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
-            ?.activityInfo?.packageName?.let(out::add)
+        homeApp?.let(out::add)
         ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage?.let(out::add)
         listOf("com.android.emergency", "com.google.android.dialer", "com.android.phone").forEach(out::add)
         return out
@@ -246,6 +261,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         val bundle = store.rules ?: return null
         val child = childId()
         val zone = ZoneId.systemDefault()
+        val elsewhere = child?.let(store.shared::child)?.usage.orEmpty().filter { it.system }.mapTo(mutableSetOf()) { it.packageName }
         return Policy(
             bundle = bundle,
             childId = child,
@@ -257,6 +273,8 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             usedToday = if (child == null) emptyMap() else usedOn(child, now.atZone(zone).toLocalDate().toString()),
             localTemp = store.localTemp,
             extraAllowed = adminApps() + if (installsOpen(child)) setOf(PLAY_STORE) else emptySet(),
+            launcher = setOfNotNull(homeApp),
+            system = { partOfSystem(it, elsewhere) },
         )
     }
 

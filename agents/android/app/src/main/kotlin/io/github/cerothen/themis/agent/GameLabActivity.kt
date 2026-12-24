@@ -31,6 +31,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 object GameNames {
     /** A game's name by its key, as the server knows it. */
@@ -39,14 +42,16 @@ object GameNames {
 
 /**
  * Debug builds only: every game in a list, started straight away at a chosen grade and seed
- * (blank = random). Nothing played here earns time or is logged.
+ * (blank = random). Nothing played here earns time or is logged, so it is only there while the
+ * rules are paused, and closes when the pause ends.
  */
 class GameLabActivity : ComponentActivity() {
     @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!BuildConfig.DEBUG) { finish(); return }
         val app = AgentApp.from(this)
+        if (!open(app)) { finish(); return }
+        closeWithPause(this)
         // Every game is in the bundle; ones still downloading are listed but greyed.
         val games = app.store.rules?.customGames.orEmpty()
         setContent {
@@ -99,6 +104,17 @@ class GameLabActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Whether the lab is there now: in a debug build whose rules are paused on this device. */
+        fun open(app: AgentApp): Boolean = BuildConfig.DEBUG && app.enforcer.policy()?.paused == true
+
+        /** Closes [a], a page of the lab, once the rules are back. */
+        fun closeWithPause(a: ComponentActivity) {
+            a.lifecycleScope.launch {
+                while (open(AgentApp.from(a))) delay(2_000)
+                a.finish()
+            }
+        }
+
         fun intent(ctx: Context) = Intent(ctx, GameLabActivity::class.java)
     }
 }

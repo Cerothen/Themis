@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -544,13 +545,30 @@ func (p *pages) view(session uint32, key string) *view {
 			t.Rule = d.Slot.Source.Label()
 		}
 	}
+	parts := maps.Clone(a.s.Parts)
+	for _, u := range shared.Usage {
+		if _, here := a.apps[u.Package]; !here && u.System {
+			parts[u.Package] = true
+		}
+	}
+	shows := func(id string) bool {
+		x, ok := a.apps[id]
+		if !ok {
+			x.Keys = []string{id}
+		}
+		x.Part = parts[id]
+		return d.Shows(x.App)
+	}
 	others := map[string]int64{}
 	for _, u := range shared.Usage {
-		if u.Day == d.Today {
+		if u.Day == d.Today && shows(u.Package) {
 			others[u.DeviceID] += u.Seconds
 		}
 	}
 	for id, s := range used {
+		if !shows(id) {
+			continue
+		}
 		t.Used += s
 		if s >= 60 {
 			t.Apps = append(t.Apps, named{id, a.label(id), s})

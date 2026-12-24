@@ -115,4 +115,4 @@ Every round, played or skipped, goes up as a session ([custom-games.md](custom-g
 
 ## Game lab
 
-Debug builds have a **Game lab** on the app's main screen: every game at a chosen grade and seed. Nothing played there earns time or is reported.
+Debug builds of the Android app have a **Game lab** on the main screen while the rules are paused on that device; it closes when the pause ends. It has every game at a chosen grade and seed. Nothing played there earns time or is reported.

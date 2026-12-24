@@ -37,7 +37,8 @@ sealed interface Verdict {
  *
  * [essential] are packages that must never be blocked (the agent, the launcher, the dialer and
  * emergency apps, the system UI). [extraAllowed] are allowed for now, such as the store after an
- * app request was approved.
+ * app request was approved. [launcher] are the essential ones that make up the home screen, and
+ * [system] says whether an app is part of the system and not something a child chose to use.
  */
 class Policy(
     val bundle: RulesBundle,
@@ -51,6 +52,8 @@ class Policy(
     val usedToday: Map<String, Long> = emptyMap(),
     localTemp: List<LocalTempWindow> = emptyList(),
     val extraAllowed: Set<String> = emptySet(),
+    val launcher: Set<String> = emptySet(),
+    private val system: (String) -> Boolean = { false },
 ) {
     val child: ChildRules? = childId?.let(bundle::child)
 
@@ -112,8 +115,25 @@ class Policy(
         return (r.limitMinutes * 60L - used).coerceAtLeast(0)
     }
 
+    private val countsSystem = rules.flag("time.count_system_apps")
+
+    /** Whether time in [pkg] uses the child's time while something limits it. Only the system's own apps may not. */
+    private fun usesTime(pkg: String): Boolean = when {
+        pkg in essential -> countsSystem && pkg in launcher
+        !system(pkg) -> true
+        else -> when (ruleOf[pkg]?.action) {
+            Rule.ALLOW, Rule.DENY -> false
+            null -> countsSystem
+            else -> true // a parent put it under the schedule or a limit
+        }
+    }
+
+    /** Whether the child sees time in [pkg] on the device: not for parts of the system that don't use their time. */
+    fun shows(pkg: String): Boolean = pkg !in essential && !system(pkg) || usesTime(pkg)
+
     fun verdict(pkg: String): Verdict {
-        if (paused || pkg in essential || pkg in extraAllowed) return Verdict.Allow(counted = false)
+        if (paused || pkg in extraAllowed) return Verdict.Allow(counted = false)
+        if (pkg in essential) return Verdict.Allow(counted = counting && blockReason == null && usesTime(pkg))
         if (signInOnly) return Verdict.Block(BlockReason.NO_CHILD)
         if (accountApps != null && pkg !in accountApps) return Verdict.Block(BlockReason.NOT_IN_ACCOUNT)
         val rule = ruleOf[pkg]
@@ -124,7 +144,7 @@ class Policy(
             null -> if (rules.text("software.unmatched") == Rule.DENY) return Verdict.Block(BlockReason.ALWAYS_BLOCKED)
         }
         if (appSecondsLeft(pkg) == 0L) return Verdict.Block(BlockReason.APP_LIMIT, rule?.source)
-        val reason = blockReason ?: return Verdict.Allow(counted = counting)
+        val reason = blockReason ?: return Verdict.Allow(counted = counting && usesTime(pkg))
         if (reason == BlockReason.NO_ACCESS && pkg in windowApps) return Verdict.Allow(counted = false)
         return Verdict.Block(reason, slot?.segment?.source?.takeIf { reason != BlockReason.DAILY_LIMIT })
     }

@@ -31,7 +31,12 @@ type App struct {
 	System bool
 	// Essential is never blocked at all.
 	Essential bool
+	// Part is a part of the system and not something a child chose to use, such as the settings.
+	Part bool
 }
+
+// Shell is Windows' desktop and file manager, what a launcher is on a tablet.
+const Shell = "explorer.exe"
 
 // ID is the app's name in reports.
 func (a App) ID() string {
@@ -207,10 +212,33 @@ func (p *Policy) AppSecondsLeft(a App) *int64 {
 	return ptr(max(n, 0))
 }
 
+// UsesTime reports whether time in an app uses the child's time while something limits it. Only
+// the system's own programs may not.
+func (p *Policy) UsesTime(a App) bool {
+	system := p.Rules.Flag("time.count_system_apps", false)
+	if a.Essential {
+		return system && a.ID() == Shell
+	}
+	if !a.Part {
+		return true
+	}
+	if r := p.rule(a); r != nil { // under the schedule or a limit, a parent wants it counted
+		return r.Action != "allow" && r.Action != "deny"
+	}
+	return system
+}
+
+// Shows reports whether the child sees time in an app: not for parts of the system that don't
+// use their time.
+func (p *Policy) Shows(a App) bool { return !a.Part && !a.Essential || p.UsesTime(a) }
+
 // Verdict decides about one app.
 func (p *Policy) Verdict(a App) Verdict {
-	if p.Paused || a.Essential {
+	if p.Paused {
 		return Verdict{}
+	}
+	if a.Essential {
+		return Verdict{Counted: p.Remaining != nil && p.Reason == "" && p.UsesTime(a)}
 	}
 	if p.SignInOnly() {
 		return Verdict{Reason: NoChild}
@@ -237,7 +265,7 @@ func (p *Policy) Verdict(a App) Verdict {
 		return Verdict{Reason: AppLimit, Source: &r.Source}
 	}
 	if p.Reason == "" {
-		return Verdict{Counted: p.Remaining != nil}
+		return Verdict{Counted: p.Remaining != nil && p.UsesTime(a)}
 	}
 	if p.Reason == NoAccessNow && a.in(p.Rules.WindowGroups[p.Slot.SoftwareGroup]) {
 		return Verdict{}

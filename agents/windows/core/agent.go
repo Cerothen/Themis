@@ -494,6 +494,11 @@ func (a *Agent) plan(p *rules.Policy, cover string) Plan {
 // count adds the time since the last tick to the window and the app that were in front then.
 func (a *Agent) count(p *rules.Policy, front, cover string) {
 	ref, child, counted := "", "", false
+	shown := rules.App{Keys: []string{front}} // what is in front: a free-time game, or a program
+	if a.seat.Front != nil && a.seat.Front.ID() == front {
+		shown = a.seat.Front.App
+		shown.Part = a.part(shown)
+	}
 	if p != nil && p.Child != nil && front != "" && a.seat.Idle < idleAfter && cover == "" {
 		child = p.Child.ID
 		if p.Slot != nil {
@@ -503,13 +508,18 @@ func (a *Agent) count(p *rules.Policy, front, cover string) {
 		case a.playing.free && a.play != nil:
 			counted = p.Remaining != nil && p.Reason == ""
 		case front != Self && a.seat.Front != nil:
-			v := p.Verdict(a.seat.Front.App)
+			v := p.Verdict(shown)
 			counted = v.Reason == "" && v.Counted
 		}
 	}
 	app := ""
-	if child != "" && front != Self && (a.seat.Front == nil || !a.seat.Front.Essential) {
+	if child != "" && front != Self && (!shown.Essential || p.UsesTime(shown)) {
 		app = front
+		if shown.Part {
+			a.s.Parts[front] = true
+		} else {
+			delete(a.s.Parts, front)
+		}
 		if f := a.seat.Front; f != nil && f.ID() == front && f.Label != "" {
 			a.s.Labels[front] = f.Label
 		}
@@ -523,6 +533,20 @@ func (a *Agent) count(p *rules.Policy, front, cover string) {
 			a.dirty = true
 		}
 	}
+}
+
+// settingsApp is the family of Windows' own settings.
+const settingsApp = "windows.immersivecontrolpanel_cw5n1h2txyewy"
+
+// part reports whether a program is a part of Windows and not something a child chose to use: the
+// desktop, the settings, and what has no place in the Start menu. The server's reports go by the
+// same (devices.PartOfSystem).
+func (a *Agent) part(x rules.App) bool {
+	if x.Essential || x.ID() == settingsApp {
+		return true
+	}
+	// Until the list of apps is there nobody knows.
+	return x.System && len(a.apps) > 0 && !a.apps[x.ID()].Launchable
 }
 
 // observed is what was on the screen between two ticks.

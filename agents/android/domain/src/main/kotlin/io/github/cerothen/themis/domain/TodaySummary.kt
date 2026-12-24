@@ -12,6 +12,7 @@ data class TodaySummary(
     /** When the current window ends. */
     val windowEnds: Instant?,
     val next: Slot?,
+    /** Without parts of the system that don't use the child's time ([Policy.shows]); so are the next two. */
     val usedSeconds: Long,
     /** Apps with the most time today, most first, at most five. */
     val topApps: List<Pair<String, Long>>,
@@ -28,8 +29,9 @@ data class TodaySummary(
             val day = p.today.toString()
             val mine = entries.filter { runCatching { Segment.parseInstant(it.at).atZone(p.zone).toLocalDate() == p.today }.getOrDefault(false) }
             fun sum(k: LedgerKind) = mine.filter { it.kind == k }.sumOf { it.seconds }
-            val others = shared.child(child.id)?.devicesOn(day).orEmpty()
-            val total = p.usedToday.values.sum()
+            val others = shared.child(child.id)?.devicesOn(day, p::shows).orEmpty()
+            val used = p.usedToday.filterKeys(p::shows)
+            val total = used.values.sum()
             return TodaySummary(
                 childName = child.name,
                 remainingSeconds = p.remainingSeconds,
@@ -38,7 +40,7 @@ data class TodaySummary(
                 windowEnds = p.slot?.takeUnless { it.extra }?.endsAt,
                 next = p.slot?.takeUnless { it.extra }?.let { Timeline.after(child, it, p.zone, local, entries) },
                 usedSeconds = total,
-                topApps = p.usedToday.entries.filter { it.value >= 60 }.sortedByDescending { it.value }.take(5).map { it.key to it.value },
+                topApps = used.entries.filter { it.value >= 60 }.sortedByDescending { it.value }.take(5).map { it.key to it.value },
                 perDevice = listOf(thisDevice to (total - others.values.sum()).coerceAtLeast(0)) + others.map { (id, s) -> (shared.devices[id] ?: "?") to s },
                 earnedSeconds = (sum(LedgerKind.EARNED) - sum(LedgerKind.REVOKED) - sum(LedgerKind.REVOKED_WINDOW)).coerceAtLeast(0),
                 bonusSeconds = sum(LedgerKind.GRANTED) - sum(LedgerKind.TAKEN) - sum(LedgerKind.LAPSED) - sum(LedgerKind.REPLACED),

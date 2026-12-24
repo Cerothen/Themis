@@ -120,6 +120,7 @@ type SharedUsage struct {
 	Package  string `json:"package"`
 	Seconds  int64  `json:"seconds"`
 	DeviceID string `json:"deviceId"`
+	System   bool   `json:"system"` // part of the system there, such as its home screen
 }
 
 type ChoreStatus struct {

@@ -464,6 +464,8 @@ class Run:
             wait(lambda: until in new(), seconds, 1)
             return new()
 
+        # The lab is only there while the rules are paused.
+        s.command(self.dev, "pause_restrictions", {"minutes": 120})
         log = play("custom:sandbox-probe", "3", 1, '"type":"submit"', 60)
         failed = re.search(r"Failed: ([^\"]*)", log)
         check("the sandbox keeps a game in", '"passed":true' in log, failed[1] if failed else "" if '"type":"submit"' in log else log[-600:])
@@ -474,6 +476,7 @@ class Run:
             if '"type":"ready"' not in log or wrong:
                 bad[g["key"]] = wrong[:1] or "never ready"
         check("every game starts", not bad, bad or len(listed))
+        s.command(self.dev, "resume_restrictions")
 
         spelling = next(g["id"] for g in listed if g["key"] == "spelling")
         e = s.call("POST", "/earnings", {"name": "Spelling only", "secondsPerCorrect": 60, "maxMinutesPerWindow": 30, "skips": 0, "skipWindowMinutes": 60, "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "minSeconds": 0, "bankable": False,

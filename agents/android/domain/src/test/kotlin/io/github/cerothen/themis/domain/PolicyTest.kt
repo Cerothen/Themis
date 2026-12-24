@@ -46,6 +46,35 @@ class PolicyTest {
         assertEquals(100, TimeAccount.overBy(p.slot!!, used + entry(LedgerKind.USED, 100)))
     }
 
+    @Test fun `parts of the system count and show only when a policy says so`() {
+        val home = "com.home"; val settings = "com.settings"; val phone = "com.phone"
+        val used = mapOf(home to 600L, settings to 300L, phone to 120L, game to 60L)
+        val shared = SharedState(devices = mapOf("d2" to "Tablet", "d3" to "Phone"), children = listOf(SharedChild("kid", usage = listOf(
+            SharedUsage("$day", home, 200, "d2", system = true), SharedUsage("$day", game, 20, "d3")))))
+        fun p(on: Boolean, vararg software: Rule, h: Int = 16) = Policy(
+            bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60)), mapOf("time.count_system_apps" to JsonPrimitive(on)), software.toList()), "kid", at(h), zone, emptyList(),
+            essential = setOf(home, phone), usedToday = used, launcher = setOf(home), system = { it == home || it == settings })
+        fun Policy.home() = TodaySummary.of(this, emptyList(), 0, shared, "This", emptyList())!!
+
+        val off = p(false)
+        assertEquals(listOf(false, false, false, true), listOf(home, settings, phone, game).map { (off.verdict(it) as Verdict.Allow).counted })
+        off.home().let {
+            assertEquals(60, it.usedSeconds)
+            assertEquals(listOf(game to 60L), it.topApps)
+            assertEquals(listOf("This" to 40L, "Phone" to 20L), it.perDevice)
+        }
+        val on = p(true)
+        assertEquals(listOf(true, true, false, true), listOf(home, settings, phone, game).map { (on.verdict(it) as Verdict.Allow).counted })
+        assertEquals(960, on.home().usedSeconds)
+        assertEquals(listOf("This" to 740L, "Tablet" to 200L, "Phone" to 20L), on.home().perDevice)
+        // The home screen stays open without time, and then uses none.
+        assertEquals(Verdict.Allow(false), p(true, h = 21).verdict(home))
+        // A software group decides by itself.
+        assertEquals(Verdict.Allow(true), p(false, Rule(Rule.SCHEDULE, entries = listOf(settings))).verdict(settings))
+        assertTrue(p(false, Rule(Rule.SCHEDULE, entries = listOf(settings))).shows(settings))
+        assertFalse(p(true, Rule(Rule.ALLOW, entries = listOf(settings))).shows(settings))
+    }
+
     @Test fun `granted time goes on after its window while it is used, banked time does not`() {
         val b = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60, bank = true), seg(20, 24, Mode.NO_ACCESS, ref = "bed/0/$day")))
         val kid = b.children[0]

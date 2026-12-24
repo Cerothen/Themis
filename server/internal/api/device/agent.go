@@ -46,6 +46,7 @@ type SharedUsage struct {
 	Package  string `json:"package"`
 	Seconds  int64  `json:"seconds"`
 	DeviceID string `json:"deviceId"`
+	System   bool   `json:"system" doc:"Part of the system, such as the launcher or the settings: shown to the child only where time.count_system_apps is on"`
 }
 
 // SecretAnswer says whether a secret was right.
@@ -188,8 +189,9 @@ func sharedState(ctx context.Context, d *Deps, dev string) (*SharedState, error)
 				THEN unixepoch(occurred_at) / 600 END ORDER BY window_ref, kind, 4`, id, dev, since); err != nil {
 			return nil, err
 		}
-		if c.Usage, err = rows(ctx, d.DB, func(v *SharedUsage) []any { return []any{&v.Day, &v.Package, &v.Seconds, &v.DeviceID} },
-			`SELECT day, package_name, seconds, device_id FROM usage_daily WHERE child_id = ? AND device_id <> ? AND day >= ? ORDER BY day, package_name`, id, dev, sinceDay); err != nil {
+		if c.Usage, err = rows(ctx, d.DB, func(v *SharedUsage) []any { return []any{&v.Day, &v.Package, &v.Seconds, &v.DeviceID, &v.System} },
+			`SELECT u.day, u.package_name, u.seconds, u.device_id, `+devices.PartOfSystem+` FROM usage_daily u LEFT JOIN app a ON a.package_name = u.package_name
+			 WHERE u.child_id = ? AND u.device_id <> ? AND u.day >= ? ORDER BY u.day, u.package_name`, id, dev, sinceDay); err != nil {
 			return nil, err
 		}
 		if c.Chores, err = rows(ctx, d.DB, func(v *ChoreStatus) []any { return []any{&v.ChoreID, &v.Day, &v.Status} },

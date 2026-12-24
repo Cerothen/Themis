@@ -25,6 +25,7 @@ type state struct {
 	Usage     map[string]int64   `json:"usage"` // "day|child|app" to seconds
 	DNS       map[string]counts  `json:"dns"`   // "day|child|domain"
 	Labels    map[string]string  `json:"labels"`
+	Parts     map[string]bool    `json:"parts"` // apps in Usage that are parts of the system
 	Events    []api.Event        `json:"events"`
 	EventSeq  int64              `json:"eventSeq"`
 	Temp      []rules.TempWindow `json:"temp"`
@@ -119,6 +120,9 @@ func (a *Agent) load() {
 	}
 	if a.s.DNS == nil {
 		a.s.DNS = map[string]counts{}
+	}
+	if a.s.Parts == nil {
+		a.s.Parts = map[string]bool{}
 	}
 	if a.s.Labels == nil {
 		a.s.Labels = map[string]string{}

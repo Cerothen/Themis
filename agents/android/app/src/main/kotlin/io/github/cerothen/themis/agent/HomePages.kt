@@ -183,7 +183,7 @@ private fun MainActivity.HomeFooter(child: ChildRules?) {
             TextButton(onClick = { runCatching { open() }.onFailure { message = it.message } }) { Text(stringResource(R.string.open_account, name)) }
         }
         TextButton(onClick = { go(Page.LICENSES) }) { Text(stringResource(R.string.licenses)) }
-        if (BuildConfig.DEBUG) TextButton(onClick = { startActivity(GameLabActivity.intent(this@HomeFooter)) }) { Text("Game lab (debug)") }
+        if (GameLabActivity.open(app)) TextButton(onClick = { startActivity(GameLabActivity.intent(this@HomeFooter)) }) { Text("Game lab (debug)") }
     }
 }
 

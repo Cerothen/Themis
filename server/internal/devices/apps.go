@@ -19,7 +19,8 @@ func isOwn(id string) string {
 // to the system and isn't something a child chose to use: the home screen, the settings, and
 // preinstalled apps that have no icon on any device. Preinstalled alone isn't enough, since that
 // includes the browser and video apps many devices come with.
-const PartOfSystem = `(u.package_name IN ('com.android.settings', 'com.google.android.launcher', 'com.microsoft.launcher', 'com.teslacoilsw.launcher', 'app.lawnchair')
+const PartOfSystem = `(u.package_name IN ('com.android.settings', 'com.google.android.launcher', 'com.microsoft.launcher', 'com.teslacoilsw.launcher', 'app.lawnchair',
+		'explorer.exe', 'windows.immersivecontrolpanel_cw5n1h2txyewy')
 	OR (coalesce(a.is_system, 0) AND EXISTS (SELECT 1 FROM device_app x WHERE x.package_name = u.package_name)
 		AND NOT EXISTS (SELECT 1 FROM device_app x WHERE x.package_name = u.package_name AND x.launchable)))`
 

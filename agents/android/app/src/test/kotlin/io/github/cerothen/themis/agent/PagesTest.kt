@@ -30,6 +30,7 @@ import io.github.cerothen.themis.domain.Source
 import io.github.cerothen.themis.domain.Verdict
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.FixMethodOrder
@@ -107,6 +108,19 @@ class PagesTest {
                 if (p.admin) { a.unlock(); a.go(p) }
             }
         }
+    }
+
+    @Test
+    fun gameLabOnlyWhilePaused() {
+        assertFalse(GameLabActivity.open(app))
+        val lab = Robolectric.buildActivity(GameLabActivity::class.java).setup()
+        assertTrue(lab.get().isFinishing)
+        app.store.pausedUntil = System.currentTimeMillis() + 60_000
+        open<GameLabActivity>("game-lab") { assertFalse(it.isFinishing) }
+        val c = Robolectric.buildActivity(GameLabActivity::class.java).setup()
+        app.store.pausedUntil = 0
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+        assertTrue(c.get().isFinishing)
     }
 
     @Test

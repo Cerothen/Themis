@@ -4,6 +4,7 @@
 
 - Time belongs to the **child**. Limits and the bank are shared by all their devices: 40 minutes on the tablet and 20 on the computer make one hour.
 - Time runs while the screen is on and an app is in front. Apps allowed during no access, essential apps such as the phone, and the earning screen don't count.
+- The home screen, the system's settings and other parts of the system don't count, and the child doesn't see time in them on the device. The policy setting [System apps use screen time](settings-reference.md#time-and-schedules) changes both. System apps you put in a software group with *On schedule* or *Limit* always count. An iPhone or iPad can't tell them apart.
 - Free-time games count like any other app.
 - On Windows, time stops after 10 minutes without anybody at the keyboard or mouse, unless a program such as a film keeps the screen on.
 - Time follows the device's time zone. Changing the clock doesn't help: the device measures with a clock that can't be set.

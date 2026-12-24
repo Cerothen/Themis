@@ -43,7 +43,8 @@ When windows overlap, the schedule higher in the list wins, then the earlier win
 
 - **Belongs to the child**, not the device: window time, daily limits and the bank are shared by all their devices.
 - Measured with the monotonic clock, in the device's time zone. `android.auto_time` keeps the child from changing either.
-- Allowed-during-no-access apps, essential apps and the earning screen don't count. Free-time games count as the app `arcade:<key>`.
+- **System apps** (the launcher, the system's settings, preinstalled apps without an icon) count only with `time.count_system_apps`, off by default, or in a software group set to `schedule` or `limit`. Where they don't count, the device leaves them out of the child's used time, apps and time per device (`Policy.shows`, `Policy.Shows`); the usage is still recorded and uploaded for reports. `GET /shared` marks such apps of other devices with `system`. The phone app, the system UI and Windows' sign-in and accessibility programs never count. Blocking doesn't change. iOS can't tell apps apart.
+- Allowed-during-no-access apps, essential apps (but see system apps) and the earning screen don't count. Free-time games count as the app `arcade:<key>`.
 - Kept as a ledger: `used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`, `taken`, `revoked`, `revoked_window` ([earning.md](earning.md#clicking-through)), each with a device sequence number. Balances are sums and never go below 0.
 - Devices upload at once when something changes, every minute while a limited child uses them, and fetch the shared totals (`GET /shared`) when the screen comes on, at check-in and when told.
 - Two devices that were offline can go past a limit together. The device reports it and parents get an overuse notice.

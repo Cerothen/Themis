@@ -107,7 +107,6 @@ fun MainActivity.SetupPage() {
             busy = false
         }
     }) { Text(stringResource(R.string.connect)) }
-    if (BuildConfig.DEBUG) TextButton(onClick = { startActivity(GameLabActivity.intent(this)) }) { Text("Game lab (debug)") }
     TextButton(onClick = { go(Page.LICENSES) }) { Text(stringResource(R.string.licenses)) }
 }
 

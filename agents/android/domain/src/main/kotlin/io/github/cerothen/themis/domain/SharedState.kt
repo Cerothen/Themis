@@ -43,9 +43,9 @@ data class SharedChild(
     fun usageOn(day: String): Map<String, Long> =
         usage.filter { it.day == day }.groupBy { it.packageName }.mapValues { (_, v) -> v.sumOf { it.seconds } }
 
-    /** Seconds on [day] per other device. */
-    fun devicesOn(day: String): Map<String, Long> =
-        usage.filter { it.day == day }.groupBy { it.deviceId }.mapValues { (_, v) -> v.sumOf { it.seconds } }
+    /** Seconds on [day] per other device, in the apps that are [shown]. */
+    fun devicesOn(day: String, shown: (String) -> Boolean): Map<String, Long> =
+        usage.filter { it.day == day && shown(it.packageName) }.groupBy { it.deviceId }.mapValues { (_, v) -> v.sumOf { it.seconds } }
 }
 
 @Serializable
@@ -57,6 +57,8 @@ data class SharedUsage(
     @kotlinx.serialization.SerialName("package") val packageName: String,
     val seconds: Long,
     val deviceId: String = "",
+    /** The app is part of the system there, such as its home screen. */
+    val system: Boolean = false,
 )
 
 /** [status] is pending, approved or denied. */

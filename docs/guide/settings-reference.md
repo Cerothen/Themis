@@ -28,6 +28,14 @@ Total minutes a day across all windows, counted per child on all their devices. 
 | --- | --- | --- | --- | --- |
 | Daily limit | 0 to 1440 minutes | 0 minutes | Android, iPhone and iPad, Windows, macOS | [Time limits per app group and whole device](what-works-where.md) |
 
+### System apps use screen time
+
+On: time on the home screen, in the system settings and in other parts of the system uses the child's time and shows as used on the device. Off: it does neither. System apps in a software group set to On schedule or Limit always count. The phone app never does.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| What counts | On or off | Off | Android, Windows, macOS | [Time limits per app group and whole device](what-works-where.md) |
+
 ### Lock status bar and Quick Settings in No access
 
 Keeps the child from reading notifications or changing quick settings while there is no access.

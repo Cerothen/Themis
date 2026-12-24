@@ -6655,6 +6655,8 @@ export interface components {
             package: string;
             /** Format: int64 */
             seconds: number;
+            /** @description Part of the system, such as the launcher or the settings: shown to the child only where time.count_system_apps is on */
+            system: boolean;
         };
         SignInSettings: {
             /**

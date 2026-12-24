@@ -59,4 +59,4 @@ When a game crashes, hangs or doesn't start, skipping it is free, and **Reports 
 ## Testing
 
 - **Try** in the web app has any grade and seed, the game's settings, pause, mute and **Reset**, which starts the same round over.
-- On a debug build, **Game lab** starts it on the device, and the admin menu's **Debug log** shows each download, blocked request, console message and error.
+- On a debug build of the Android app, **Game lab** starts it on the device. It is on the main screen only while the rules are paused there. Also, and the admin menu's **Debug log** shows each download, blocked request, console message and error.

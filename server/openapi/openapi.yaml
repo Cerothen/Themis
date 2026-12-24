@@ -6733,11 +6733,15 @@ components:
         seconds:
           format: int64
           type: integer
+        system:
+          description: "Part of the system, such as the launcher or the settings: shown to the child only where time.count_system_apps is on"
+          type: boolean
       required:
         - day
         - package
         - seconds
         - deviceId
+        - system
       type: object
     SignInSettings:
       additionalProperties: false

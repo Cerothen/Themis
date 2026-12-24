@@ -121,6 +121,7 @@ class EarningActivity : ComponentActivity() {
         intent.getStringExtra(EXTRA_KEY)?.let { key ->
             val lab = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_LAB, false)
             single = Single(key, intent.getStringExtra(EXTRA_GRADE) ?: "3", intent.getStringExtra(EXTRA_SEED)?.toLongOrNull(), lab)
+            if (lab) GameLabActivity.closeWithPause(this)
         }
         refresh()
         if (closedReason == null) nextQuestion()
