@@ -3567,6 +3567,8 @@ export interface components {
              */
             readonly $schema?: string;
             createdAt: string;
+            /** @description A debug build: it keeps a log and accepts a test PIN */
+            debug: boolean;
             id: string;
             isDefault: boolean;
             /** Format: int64 */

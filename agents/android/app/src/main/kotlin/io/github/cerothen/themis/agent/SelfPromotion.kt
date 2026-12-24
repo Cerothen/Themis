@@ -99,7 +99,7 @@ object SelfPromotion {
         _state.value = State(step = ctx.getString(R.string.adb_turn_on))
     }
 
-    private fun localAddresses(): Set<String> =
+    internal fun localAddresses(): Set<String> =
         NetworkInterface.getNetworkInterfaces().toList().flatMap { it.inetAddresses.toList() }
             .mapNotNullTo(mutableSetOf()) { it.hostAddress?.substringBefore('%') }
 

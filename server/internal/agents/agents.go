@@ -40,6 +40,7 @@ type Package struct {
 	Size        int64  `json:"size"`
 	SignedBy    string `json:"signedBy,omitempty" doc:"Hex SHA-256 of the certificate the server signed it with"`
 	IsDefault   bool   `json:"isDefault"`
+	Debug       bool   `json:"debug" doc:"A debug build: it keeps a log and accepts a test PIN"`
 	CreatedAt   string `json:"createdAt"`
 }
 
@@ -143,7 +144,7 @@ func (s *Store) Add(ctx context.Context, osName, name, version, user string, r i
 		if err != nil {
 			return nil, errors.Join(ErrInvalid, err)
 		}
-		p.Version, p.PackageName, p.VersionCode, p.MinSDK = info.VersionName, info.Package, info.VersionCode, info.MinSDK
+		p.Version, p.PackageName, p.VersionCode, p.MinSDK, p.Debug = info.VersionName, info.Package, info.VersionCode, info.MinSDK, info.Debug
 		var other string
 		err = s.DB.QueryRowContext(ctx, `SELECT package_name FROM agent_package WHERE os = 'android' AND package_name <> ? LIMIT 1`, info.Package).Scan(&other)
 		if err == nil {
@@ -161,6 +162,7 @@ func (s *Store) Add(ctx context.Context, osName, name, version, user string, r i
 		if p.Version, err = exestamp.Version(b); err != nil {
 			return nil, errors.Join(ErrInvalid, err)
 		}
+		p.Debug = exestamp.Debug(b)
 	}
 	if Signed(osName) {
 		if err := s.sign(ctx, tmp, &p); err != nil {
@@ -180,9 +182,9 @@ func (s *Store) Add(ctx context.Context, osName, name, version, user string, r i
 	if user != "" {
 		by = user
 	}
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO agent_package (id, name, created_by, updated_by, os, version, package_name, version_code, min_sdk, sha256, size, signed_by, is_default)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM agent_package WHERE os = ? AND is_default = 1))`,
-		id, p.Name, by, by, p.OS, p.Version, p.PackageName, p.VersionCode, p.MinSDK, p.SHA256, p.Size, p.SignedBy, p.OS)
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO agent_package (id, name, created_by, updated_by, os, version, package_name, version_code, min_sdk, sha256, size, signed_by, debug, is_default)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM agent_package WHERE os = ? AND is_default = 1))`,
+		id, p.Name, by, by, p.OS, p.Version, p.PackageName, p.VersionCode, p.MinSDK, p.SHA256, p.Size, p.SignedBy, p.Debug, p.OS)
 	if err != nil {
 		os.Remove(s.File(id))
 		return nil, err
@@ -248,11 +250,51 @@ func (s *Store) Resign(ctx context.Context) error {
 	return nil
 }
 
-const cols = `id, os, name, version, package_name, version_code, min_sdk, sha256, size, signed_by, is_default, created_at`
+// FindDebug looks into the packages stored before the server noted which are debug builds.
+func (s *Store) FindDebug(ctx context.Context) error {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, os FROM agent_package WHERE debug IS NULL`)
+	if err != nil {
+		return err
+	}
+	var l []Package
+	for rows.Next() {
+		var p Package
+		if err := rows.Scan(&p.ID, &p.OS); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		l = append(l, p)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	var failed error
+	for _, p := range l {
+		if p.Debug, err = isDebug(p.OS, s.File(p.ID)); err == nil {
+			_, err = s.DB.ExecContext(ctx, `UPDATE agent_package SET debug = ? WHERE id = ?`, p.Debug, p.ID)
+		}
+		failed = errors.Join(failed, err)
+	}
+	return failed
+}
+
+func isDebug(osName, path string) (bool, error) {
+	switch osName {
+	case "android":
+		info, err := release.Inspect(path)
+		return err == nil && info.Debug, err
+	case "windows":
+		b, err := os.ReadFile(path)
+		return err == nil && exestamp.Debug(b), err
+	}
+	return false, nil
+}
+
+const cols = `id, os, name, version, package_name, version_code, min_sdk, sha256, size, signed_by, is_default, COALESCE(debug, 0), created_at`
 
 func scan(row interface{ Scan(...any) error }) (*Package, error) {
 	var p Package
-	err := row.Scan(&p.ID, &p.OS, &p.Name, &p.Version, &p.PackageName, &p.VersionCode, &p.MinSDK, &p.SHA256, &p.Size, &p.SignedBy, &p.IsDefault, &p.CreatedAt)
+	err := row.Scan(&p.ID, &p.OS, &p.Name, &p.Version, &p.PackageName, &p.VersionCode, &p.MinSDK, &p.SHA256, &p.Size, &p.SignedBy, &p.IsDefault, &p.Debug, &p.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Environment
 import android.provider.Settings
 import android.util.Base64
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -11,6 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -45,9 +47,14 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
         notices.terminal(open.incrementAndGet())
         DebugLog.i(TAG, "opened, ${if (shell.line) "with this app's rights" else "over wireless debugging"}")
         scope.launch(Dispatchers.IO) {
-            val typing = launch { type(id, shell, first) }
+            val prompted = CompletableDeferred<Unit>()
+            val typing = launch {
+                // What comes before the first prompt is lost: the shell empties its terminal as it starts.
+                if (!shell.line) withTimeoutOrNull(5_000) { prompted.await() }
+                type(id, shell, first)
+            }
             try {
-                show(id, shell)
+                show(id, shell) { prompted.complete(Unit) }
             } finally {
                 runCatching { shell.close() }
                 notices.terminal(open.decrementAndGet())
@@ -87,10 +94,11 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
     }
 
     /** Sends what the shell prints, until it ends. */
-    private suspend fun show(id: String, shell: Shell) {
+    private suspend fun show(id: String, shell: Shell, shown: () -> Unit) {
         val buf = ByteArray(64 * 1024)
         while (true) {
             val n = try { shell.output.read(buf) } catch (e: java.io.IOException) { -1 }
+            if (n > 0) shown()
             var keep = false
             for (attempt in 1..5) {
                 try {
@@ -114,11 +122,11 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
         try {
             Settings.Global.putInt(settings, WIFI_DEBUGGING, 1)
             val connection = LocalAdb(ctx).also { adb = it }
-            check(connection.connectTls(ctx, 15_000)) { "no connection" }
+            check(connection.connectHere(ctx, 15_000)) { "no connection" }
             // The first line names the terminal, so that a second shell can tell it its size.
             val setup = ShellPrompt.setup(ShellPrompt.ADB, prompt).replace("'", "'\\''")
             val stream = connection.openStream(
-                "shell,pty,TERM=xterm-256color:tty; stty cols $cols rows $rows; cd -P /sdcard || cd /sdcard; " +
+                "shell,pty,TERM=xterm-256color:tty; stty cols $cols rows $rows; cd -P /sdcard 2>/dev/null || cd /sdcard; " +
                     "f=/data/local/tmp/.prompt\$\$; printf %s '$setup' >\$f && export ENV=\$f; exec sh -i",
             )
             val out = stream.openInputStream()

@@ -157,6 +157,9 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	if err := a.Deps.Agents.Resign(ctx); err != nil {
 		slog.Warn("apps could not be signed", "error", err)
 	}
+	if err := a.Deps.Agents.FindDebug(ctx); err != nil {
+		slog.Warn("apps could not be checked for debug builds", "error", err)
+	}
 	gameStore.Changed = func(ctx context.Context) { a.Deps.Changed(ctx, "game", "") }
 	if err := gameStore.InstallBuiltin(ctx); err != nil {
 		return fail(fmt.Errorf("built-in games: %w", err))

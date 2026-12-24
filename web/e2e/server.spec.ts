@@ -24,3 +24,12 @@ test.describe(() => {
     await expect(page.getByText('Made by this server')).toBeVisible();
   });
 });
+
+test('debug apps are marked in the list', async ({ app, page }) => {
+  const pkg = { id: 'a', os: 'android', name: 'themis.apk', version: 'd26.12.240147', sha256: '', size: 1, isDefault: true, debug: true, createdAt: '2026-12-24T01:47:00Z' };
+  await page.route('**/api/v1/agents', (route) => route.fulfill({ json: [pkg, { ...pkg, id: 'b', name: 'other.apk', isDefault: false, debug: false }] }));
+  await page.goto('/settings/agents');
+  await expect(app.button('Upload')).toBeVisible();
+  await expect(page.getByText('themis.apk (DEBUG)')).toBeVisible();
+  await expect(page.getByText('other.apk', { exact: true })).toBeVisible();
+});

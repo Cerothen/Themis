@@ -62,6 +62,9 @@ components:
           type: string
         createdAt:
           type: string
+        debug:
+          description: "A debug build: it keeps a log and accepts a test PIN"
+          type: boolean
         id:
           type: string
         isDefault:
@@ -96,6 +99,7 @@ components:
         - sha256
         - size
         - isDefault
+        - debug
         - createdAt
       type: object
     Allow-custom-game-permissionsRequest:

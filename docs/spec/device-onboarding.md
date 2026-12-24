@@ -43,7 +43,9 @@ The device reports the tier it actually reached and its capability snapshot; the
 
 ## Path B: WebUSB wizard (web UI, Chromium browsers including Chrome on Android)
 
-Uses Tango ADB over WebUSB (Add device › USB). Connect, approve the USB debugging prompt on the device, then the wizard checks preconditions (accounts from `dumpsys account`, extra users from `pm list users`, whether the app is installed or already owner), installs the stamped APK from the server or an APK file chosen on the computer, runs the same commands as Path A, verifies with `dumpsys device_policy` and opens the app. Works on Android 8 and newer. If a desktop `adb` server holds the device, the wizard says to run `adb kill-server`. Not available in Firefox or Safari.
+Uses Tango ADB over WebUSB (Add device › USB). Connect, approve the USB debugging prompt on the device, then the wizard checks preconditions (accounts from `dumpsys account`, extra users from `pm list users`, whether the app is installed or already owner), installs the stamped APK from the server or an APK file chosen on the computer, runs the same commands as Path A, verifies with `dumpsys device_policy` and opens the app. Works on Android 8 and newer.
+
+On Android 11 and later the wizard then pairs the app with the device's own wireless debugging, which otherwise only Path A does (`pairing` in the shared guide). adb's shell may call `IAdbManager`: it trusts every access point of the connected Wi-Fi that is in reach, opens a pairing like the one for a QR code with a random password, and hands that to the app with a broadcast that only a holder of `DUMP` can send (`CablePairing`). The app pairs, proves it with a connection and answers in the broadcast's result; then wireless debugging goes off again. Without Wi-Fi this is skipped with a hint, and **Turn on everything else** does it later. If a desktop `adb` server holds the device, the wizard says to run `adb kill-server`. Not available in Firefox or Safari.
 
 ## Path C: manual commands
 
@@ -97,7 +99,7 @@ A tablet can have several Android users, a guest and restricted users. Android g
 
 ## Leaving
 
-Android refuses to uninstall an active device admin, and a plain app needs a person to confirm its own uninstall. "Stop managing" (`offboard`, or the button in the app's admin pages) therefore: acknowledges first (the server then deletes the device and revokes its certificate), lifts every restriction, clears Device Owner and admin, wipes local state, and then, if `WRITE_SECURE_SETTINGS` was granted at setup and an adb key exists, turns on wireless debugging and runs `pm uninstall` over its own adb connection. Android forgets adb keys unused for 7 days by default, so this often falls back to the system uninstall prompt (one tap, shown as a notification).
+Android refuses to uninstall an active device admin, and a plain app needs a person to confirm its own uninstall. "Stop managing" (`offboard`, or the button in the app's admin pages) therefore: acknowledges first (the server then deletes the device and revokes its certificate), lifts every restriction, clears Device Owner and admin, wipes local state, and then, if `WRITE_SECURE_SETTINGS` was granted at setup and an adb key exists, turns on wireless debugging and runs `pm uninstall` over its own adb connection. Android forgets adb keys unused for 7 days by default. Setup switches that off (`settings put global adb_allowed_connection_time 0`), the app does the same on devices set up before (`SelfHelp`), and leaving puts Android's own limit back. It holds for paired computers too. Without a pairing or the Wi-Fi it falls back to the system uninstall prompt (one tap, shown as a notification).
 
 `wipe` is a factory reset (`wipeDevice` on Android 14+, `wipeData` before), always unattended, Device Owner or device admin with the wipe-data policy.
 

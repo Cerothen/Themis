@@ -38,7 +38,7 @@ object Offboarding {
     fun canRemoveSilently(ctx: Context): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             ctx.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED &&
-            File(ctx.filesDir, "adb/key.pk8").exists()
+            LocalAdb.hasKey(ctx)
 
     /**
      * Releases every control, forgets the server and removes the app. Call after the server
@@ -54,6 +54,7 @@ object Offboarding {
         app.client.reconfigure()
         ctx.getSystemService(NotificationManager::class.java).cancelAll()
         if (canRemoveSilently(ctx) && removeOverAdb(ctx)) return
+        runCatching { Settings.Global.putString(ctx.contentResolver, SelfHelp.PAIRED_FOR, null) } // back to Android's own
         // Fallback: Android asks whoever holds the tablet to confirm.
         val done = PendingIntent.getBroadcast(
             ctx, 0, Intent(ctx, UninstallResultReceiver::class.java).setPackage(ctx.packageName),
@@ -67,19 +68,25 @@ object Offboarding {
     private fun removeOverAdb(ctx: Context): Boolean = try {
         Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 1)
         LocalAdb(ctx).use { adb ->
-            if (!adb.connectTls(ctx, 20_000)) {
+            if (!adb.connectHere(ctx, 30_000)) {
                 DebugLog.w(TAG, "no wireless debugging connection; asking for a tap instead")
                 false
             } else {
-                // Turn wireless debugging back off in the same shell, then remove the app (this ends our process).
-                adb.shell("settings put global adb_wifi_enabled 0; pm uninstall ${ctx.packageName}")
-                true
+                // Removing the app ends this process and with it the connection, and turning wireless debugging
+                // off ends every shell in it. So the rest must outlive the connection, and that comes last.
+                val rest = "pm uninstall ${ctx.packageName}; settings delete global ${SelfHelp.PAIRED_FOR}; settings put global adb_wifi_enabled 0"
+                runCatching { adb.shell("trap '' HUP; setsid sh -c '$rest' </dev/null >/dev/null 2>&1") }
+                    .onFailure { DebugLog.w(TAG, "the removal's connection ended: ${it.message}") }
+                Thread.sleep(20_000) // it goes on without the connection
+                DebugLog.w(TAG, "still here after removing the app over wireless debugging")
+                false
             }
         }
     } catch (e: Exception) {
         DebugLog.w(TAG, "silent removal failed", e)
-        runCatching { Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 0) }
         false
+    } finally {
+        runCatching { Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 0) }
     }
 
     /** Factory reset. Returns null when started, or why it can't. */

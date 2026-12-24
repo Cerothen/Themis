@@ -25,7 +25,7 @@ A code works once, for 30 minutes. The app package comes from **Settings › Age
 | **Standard** | Sends the child out of blocked apps, screenshots and live view, web history | Turn on Accessibility, Usage access and Device admin when the app asks |
 | **Light** | Reports only; it can't block | Usage access and notifications |
 
-For **Full** on Android 11 and later the app walks you through wireless debugging and sets itself up with no computer. Otherwise use USB or the commands.
+For **Full** on Android 11 and later the app walks you through wireless debugging and sets itself up with no computer. Otherwise use USB or the commands. Connect the device to your home Wi-Fi before the USB setup: on Android 11 and later it then also approves wireless debugging on that network for the app, which the [terminal](devices.md#terminal) and removing the app from afar need. It is on only for the moments when it is used.
 
 If Android says "there are already some accounts" after you removed them all, restart the device, wait two minutes and try again. Android 14 and later count accounts in the background and refuse until that is done.
 

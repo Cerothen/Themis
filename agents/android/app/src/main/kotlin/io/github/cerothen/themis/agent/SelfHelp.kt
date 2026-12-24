@@ -21,6 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 object SelfHelp {
     private const val TAG = "SelfHelp"
     private const val EVERY_MS = 12 * 3_600_000L
+    const val PAIRED_FOR = "adb_allowed_connection_time"
     private const val WIFI_DEBUGGING = "adb_wifi_enabled"
 
     private fun missing(ctx: Context): List<String> = buildList {
@@ -60,11 +61,19 @@ object SelfHelp {
 
     private val reviving = Mutex()
 
+    /** Android forgets who may use adb after 7 days without a connection, this app included; 0 is never. */
+    private fun keepPairing(ctx: Context) {
+        runCatching {
+            if (Settings.Global.getLong(ctx.contentResolver, PAIRED_FOR, -1) != 0L) Settings.Global.putLong(ctx.contentResolver, PAIRED_FOR, 0)
+        }.onFailure { DebugLog.w(TAG, "Android may forget the pairing with wireless debugging", it) }
+    }
+
     /** At most twice a day. Wireless debugging is on for a few seconds and then as it was. */
     @Synchronized
     fun run(ctx: Context) {
         val store = AgentApp.from(ctx).store
         val now = System.currentTimeMillis()
+        if (Offboarding.canRemoveSilently(ctx)) keepPairing(ctx)
         if (now - store.selfHelpAt in 0..EVERY_MS || !Offboarding.canRemoveSilently(ctx)) return
         if (ctx.getSystemService(UserManager::class.java).hasUserRestriction(UserManager.DISALLOW_DEBUGGING_FEATURES)) return
         val todo = missing(ctx).ifEmpty { return }
@@ -73,7 +82,7 @@ object SelfHelp {
         try {
             Settings.Global.putInt(ctx.contentResolver, WIFI_DEBUGGING, 1)
             LocalAdb(ctx).use { adb ->
-                if (!adb.connectTls(ctx, 15_000)) return
+                if (!adb.connectHere(ctx, 15_000)) return
                 for (c in todo) DebugLog.i(TAG, "$c: ${adb.shell(c).ifEmpty { "done" }}")
             }
         } catch (e: Exception) {

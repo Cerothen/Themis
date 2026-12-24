@@ -11,7 +11,7 @@ The **agent** is the app on the devices. **Settings › Agents** holds the app f
 
 If an upload is refused although the file is right, update the server first: an older one may not know a new kind of version.
 
-> **Warning:** Use the release files. A debug build also accepts the test PIN 123456 and keeps a log.
+> **Warning:** Use the release files. A debug build also accepts the test PIN 123456 and keeps a log. The list shows **(DEBUG)** after its name.
 
 ## Updating devices
 

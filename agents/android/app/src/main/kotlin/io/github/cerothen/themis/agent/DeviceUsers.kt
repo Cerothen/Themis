@@ -229,7 +229,7 @@ object DeviceUsers {
         return try {
             Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 1)
             LocalAdb(ctx).use { adb ->
-                if (!adb.connectTls(ctx, 20_000)) return false
+                if (!adb.connectHere(ctx, 20_000)) return false
                 for (c in SelfPromotion.commands(ctx, id)) DebugLog.i(TAG, "$c: ${adb.shell(c).ifEmpty { "ok" }}")
                 true
             }

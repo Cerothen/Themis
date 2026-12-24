@@ -10,12 +10,16 @@ import (
 	"context"
 	"crypto"
 	"crypto/x509"
+	"debug/buildinfo"
 	"debug/pe"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
 	"regexp"
+	"runtime/debug"
+	"slices"
+	"strings"
 
 	"github.com/sassoftware/relic/v8/lib/authenticode"
 	"github.com/sassoftware/relic/v8/lib/certloader"
@@ -48,6 +52,17 @@ func Version(exe []byte) (string, error) {
 		return "", ErrNoVersion
 	}
 	return string(m[1]), nil
+}
+
+// Debug reports whether an agent program is a debug build, from the tags that Go notes in it.
+func Debug(exe []byte) bool {
+	info, err := buildinfo.Read(bytes.NewReader(exe))
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(info.Settings, func(s debug.BuildSetting) bool {
+		return s.Key == "-tags" && slices.Contains(strings.Split(s.Value, ","), "debug")
+	})
 }
 
 // directory finds the entry for the signature in the PE header.

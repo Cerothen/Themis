@@ -107,7 +107,7 @@ Press **Connect**: that wakes the device and lists its files. Open folders, **Ge
 A command line on the device, for Android and Windows. It needs the permission *Open a terminal on devices*, which can do anything that you could do sitting at the device, so give it to few people. The device shows that a terminal is open. It closes when you leave the tab. The [activity log](activity-log.md) records who opened one, not what they typed.
 
 - **Windows:** PowerShell with the rights of the system.
-- **Android:** the same as `adb shell`, if the app was set up over wireless debugging (Android 11 and later) and the device is on Wi-Fi. Otherwise a plain shell that may do only what the app may.
+- **Android:** the same as `adb shell`, if the app is trusted for wireless debugging (Android 11 and later) and the device is on Wi-Fi. Both the setup on the device and the USB setup see to that. For a device set up over USB earlier, connect it once more and press **Turn on everything else** under **Add device**. Otherwise a plain shell that may do only what the app may.
 - **iPhone and iPad:** Apple allows none.
 
 Each prompt starts with a symbol for the kind of shell and an arrow, then names the device and the folder: `🤖 ❯ themis@Kitchen-tablet:/storage/emulated/0 #`. The symbols are 🤖 for Android with the rights of `adb`, 📱 for Android with only the app's rights and ⊞ for PowerShell on Windows.

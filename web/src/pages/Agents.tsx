@@ -136,7 +136,7 @@ export function Agents() {
           id={(r) => r.id}
           loading={q.isLoading}
           columns={[
-            { key: 'name', title: t('f.name'), card: 'title', value: (r) => r.name },
+            { key: 'name', title: t('f.name'), card: 'title', value: (r) => (r.debug ? `${r.name} (DEBUG)` : r.name) },
             { key: 'os', title: t('ops.system'), card: 'kv', filter: 'select', value: (r) => t(`os.${r.os as (typeof OSES)[number]}`) },
             { key: 'version', title: t('ops.version'), card: 'kv', value: (r) => r.version, render: (r) => <Group component="span" gap={6} wrap="nowrap">{r.version}{newest.has(r.id) && <Badge component="span" size="xs" color="teal">{t('ops.latest')}</Badge>}</Group> },
             { key: 'createdAt', title: t('f.when'), card: 'kv', value: (r) => r.createdAt, render: (r) => fmt.dateTime(r.createdAt) },
@@ -144,7 +144,7 @@ export function Agents() {
           ]}
           actions={[
             { label: t('ops.makeDefault'), hidden: (r) => r.isDefault, onClick: (r) => setDefault.mutate(r.id) },
-            { label: t('common.delete'), color: 'red', onClick: async (r) => { if (await confirm({ title: t('ops.deletePackage'), body: r.name, confirmLabel: t('common.delete'), danger: true })) remove.mutate(r.id); } },
+            { label: t('common.delete'), color: 'red', onClick: async (r) => { if (await confirm({ title: t('ops.deletePackage'), body: r.debug ? `${r.name} (DEBUG)` : r.name, confirmLabel: t('common.delete'), danger: true })) remove.mutate(r.id); } },
           ]}
         />
       </Card>

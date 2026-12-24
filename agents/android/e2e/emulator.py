@@ -831,15 +831,38 @@ class Run:
         self.s.command(self.dev, "unsuspend_app", {"package": tool})
         check("and no longer once it is let go", wait(lambda: state() != "suspended", 60, 2), state())
 
+        self.cable()
         shell = self.s.call("POST", f"/devices/{self.dev}/terminal", {"cols": 80, "rows": 24})["id"]
         shown = lambda: base64.b64decode(self.s.call("GET", f"/terminals/{shell}/output?after=0").get("data") or "").decode("utf-8", "replace")
         self.s.call("POST", f"/terminals/{shell}/input", {"data": base64.b64encode(b"echo shell-$((40+2))\n").decode()})
         check("its prompt names the device and the folder", wait(lambda: re.search(r"❯.*themis@[\w.-]+.*:/\S* # ", shown()), 40, 1), shown())
+        if getattr(self, "paired", False):
+            check("with the rights of adb", "🤖" in shown(), shown())
         check("a shell answers", wait(lambda: "shell-42" in shown(), 40, 1), shown())
         check("the one lasting notification tells about the shell", len(self.lasting()) == 1, self.lasting())
         self.s.raw("DELETE", f"/terminals/{shell}")
         r = self.s.command(self.dev, "uninstall_app", {"package": tool})
         check("and the app can be taken off again", wait(lambda: "package:" not in sh(f"pm path {tool}"), 30, 1), r)
+
+    def cable(self):
+        """What the USB wizard does (web/src/lib/adbSetup.ts), so that the app may use the device's own adb."""
+        p = json.load(open(HERE + "/../../../shared/guides/device-owner.json"))["pairing"]
+        if int(sh("getprop ro.build.version.sdk")) < p["minSdk"]:
+            return
+        at = lambda: re.search(r"SSID: .*?, BSSID: ((?:[0-9a-f]{2}:){5}[0-9a-f]{2})", sh(p["status"]))
+        if not at():
+            sh("svc wifi enable; cmd wifi connect-network AndroidWifi open || su 0 cmd wifi connect-network AndroidWifi open")  # Android 12+ wants root
+        bssid = wait(at, 60, 2)
+        if not check("the emulator is on its Wi-Fi", bssid):
+            return
+        sh(p["off"])
+        sh(p["trust"].replace("{{bssid}}", bssid[1]))
+        fill = lambda c: c.replace("{{package}}", PKG).replace("{{service}}", "setup-e2e").replace("{{code}}", "0123456789abcdef")
+        sh(fill(p["open"]))
+        out = sh(fill(p["pair"]))
+        sh(p["off"])
+        self.paired = check("the app is paired over the cable", "result=1" in out, out)
+        check("Android won't forget it", sh("settings get global adb_allowed_connection_time") == "0")
 
     def fallback(self):
         """The level below Device Owner: the accessibility service sends the child home."""
@@ -860,6 +883,9 @@ class Run:
         check("the server forgets the device", wait(lambda: self.s.raw("GET", f"/devices/{self.dev}")[0] == 404, 60, 1))
         check("offboarding frees every app", wait(lambda: not suspended(), 60, 1))
         check("and gives up Device Owner", wait(lambda: PKG not in sh("dpm list-owners 2>/dev/null; dumpsys device_policy | grep -A3 'Device Owner:'"), 30, 1))
+        if getattr(self, "paired", False):
+            check("the app removes itself with no one touching it", wait(lambda: "package:" not in sh(f"pm path {PKG}"), 60, 2))
+            check("and leaves wireless debugging off, with Android's own limit", wait(lambda: sh("settings get global adb_wifi_enabled; settings get global adb_allowed_connection_time").split() == ["0", "null"], 30, 1))
 
 
 def build_app(out, manifest="AndroidManifest.xml"):

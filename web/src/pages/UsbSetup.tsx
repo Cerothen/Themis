@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { minAndroid } from '../kit/support';
 import { api } from '../api/client';
-import { fill, guide, looksFailed, preflight, setupCommands, sh, type Preflight } from '../lib/adbSetup';
+import { fill, guide, looksFailed, pairOverCable, preflight, setupCommands, sh, type Preflight } from '../lib/adbSetup';
 
 type Phase = 'idle' | 'busy' | 'checked' | 'done';
 type Line = { text: string; color?: string };
@@ -119,6 +119,12 @@ export function UsbSetup() {
       const owner = await sh(a, fill(guide.checks.owner, pkg));
       if (!owner.includes(pkg)) throw new Error(t('usb.notOwner'));
       await sh(a, fill(guide.launch, pkg));
+      if (pre!.sdk >= guide.pairing.minSdk) {
+        say(t('usb.pairing'));
+        const why = await pairOverCable((c) => sh(a, c), pkg).catch((e) => (e as Error).message);
+        if (why === '') say(t('usb.paired'), 'green');
+        else say(t('usb.notPaired', { why: why === 'no_wifi' ? t('usb.noWifi') : why }), 'yellow');
+      }
       say(t('usb.done'), 'green');
       if (skipped.length > 0)
         say(t('usb.notOn', { list: skipped.join('; ') }), 'yellow');

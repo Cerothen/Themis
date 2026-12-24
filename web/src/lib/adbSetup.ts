@@ -66,4 +66,32 @@ export async function preflight(adb: Adb, pkg: string): Promise<Preflight> {
   };
 }
 
+/** The access points of the Wi-Fi that `cmd wifi status` says is connected, the one in use last. */
+export function accessPoints(status: string, scan: string): string[] {
+  const now = status.match(/SSID: (.*?), BSSID: ((?:[0-9a-f]{2}:){5}[0-9a-f]{2})/i);
+  if (!now) return [];
+  const ssid = now[1].replace(/^"(.*)"$/, '$1');
+  const others = [...scan.matchAll(/^\s*((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\s+\d+\s+\S+\s+\S+\s+(.*?)\s+\[/gim)].filter((m) => m[2] === ssid).map((m) => m[1]);
+  return [...new Set(others)].filter((b) => b !== now[2]).concat(now[2]);
+}
+
+/** Pairs the app with the device's own wireless debugging. Returns '' or why not: 'no_wifi' or a message. */
+export async function pairOverCable(run: (cmd: string) => Promise<string>, pkg: string): Promise<string> {
+  const p = guide.pairing;
+  const points = accessPoints(await run(p.status), await run(p.scan));
+  if (!points.length) return 'no_wifi';
+  const code = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const put = (s: string) => fill(s, pkg).replaceAll('{{service}}', `setup-${code.slice(0, 6)}`).replaceAll('{{code}}', code.slice(6));
+  await run(p.off);
+  try {
+    for (const b of points) await run(p.trust.replace('{{bssid}}', b));
+    await run(put(p.open));
+    const out = await run(put(p.pair));
+    if (/result=1\b/.test(out)) return '';
+    return out.match(/data="(.*)"/s)?.[1] || out;
+  } finally {
+    await run(p.off);
+  }
+}
+
 export { guide };
