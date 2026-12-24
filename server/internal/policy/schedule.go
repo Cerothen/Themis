@@ -2,6 +2,7 @@ package policy
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -264,17 +265,38 @@ func (e Effective) Extra(t time.Time, left func(Segment) int64) (Segment, bool) 
 // GrantedIdle is how long granted time may go unused before it ends.
 const GrantedIdle = 30 * time.Minute
 
-// Used is a change to the time of one window. After says it was used when the window had ended.
+// Used is a change to a child's time. The kind "window" stands for a later window with so many
+// seconds of its own, see [Effective.Later].
 type Used struct {
 	Kind    string
-	After   bool
+	Ref     string
 	Seconds int64
 	At      time.Time
 }
 
-// GrantedLeft is what remains at t of the time granted in a window with a limit of own seconds.
-// That is used up first. The changes are in order of time.
-func GrantedLeft(own int64, changes []Used, t time.Time) int64 {
+// Later are the windows with time of their own that began after s ended, up to t. Temporary ones
+// have rules of their own.
+func (e Effective) Later(s Segment, t time.Time) (out []Used) {
+	seen := map[string]bool{s.WindowRef: true}
+	for _, w := range e.Segments {
+		if w.Start.Before(s.End) || w.Start.After(t) || seen[w.WindowRef] || strings.HasPrefix(w.WindowRef, "temp/") {
+			continue
+		}
+		seen[w.WindowRef] = true
+		switch w.Mode {
+		case "time_limited":
+			out = append(out, Used{Kind: "window", Ref: w.WindowRef, Seconds: int64(w.LimitMinutes) * 60, At: w.Start})
+		case "unlimited":
+			out = append(out, Used{Kind: "window", Ref: w.WindowRef, Seconds: math.MaxInt64, At: w.Start})
+		}
+	}
+	return out
+}
+
+// GrantedLeft is what remains at t of the time granted in s, whose own time is used up first. It
+// ends when the device isn't used for GrantedIdle, and later windows' own time comes off it.
+func GrantedLeft(s Segment, changes []Used, t time.Time) int64 {
+	own := int64(s.LimitMinutes) * 60
 	var granted, after int64
 	var last time.Time
 	left := func() int64 { return max(min(granted, own+granted)-after, 0) }
@@ -283,21 +305,27 @@ func GrantedLeft(own int64, changes []Used, t time.Time) int64 {
 			granted -= left()
 		}
 	}
+	changes = slices.Clone(changes)
+	slices.SortStableFunc(changes, func(a, b Used) int { return a.At.Compare(b.At) })
 	for _, c := range changes {
-		switch c.Kind {
-		case "granted":
+		mine := strings.TrimPrefix(c.Ref, "extra/") == s.WindowRef
+		switch {
+		case c.Kind == "window":
+			idle(c.At)
+			granted -= min(left(), c.Seconds)
+		case c.Kind == "used": // in any window
+			idle(c.At.Add(-time.Duration(c.Seconds) * time.Second))
+			if c.Ref == s.WindowRef {
+				own -= c.Seconds
+			} else if mine {
+				after += c.Seconds
+			}
+			last = c.At
+		case c.Kind == "granted" && mine:
 			idle(c.At)
 			granted += c.Seconds
 			last = c.At
-		case "used":
-			idle(c.At.Add(-time.Duration(c.Seconds) * time.Second))
-			if c.After {
-				after += c.Seconds
-			} else {
-				own -= c.Seconds
-			}
-			last = c.At
-		case "taken", "revoked_window":
+		case mine && (c.Kind == "taken" || c.Kind == "revoked_window"):
 			own -= c.Seconds
 		}
 	}

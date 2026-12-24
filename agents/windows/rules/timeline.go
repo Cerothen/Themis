@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -125,6 +126,37 @@ func limitMinutes(c *Child, ref string, local []TempWindow) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// later are the windows with time of their own that began after a window ended, with their seconds.
+// Temporary ones have rules of their own.
+func later(c *Child, ref string, now time.Time, zone *time.Location, local []TempWindow) (out []Entry) {
+	if slices.ContainsFunc(c.Segments, func(s Segment) bool { return s.WindowRef == ref && s.Start.After(now) }) {
+		return nil
+	}
+	w := window(c, now, zone, local)
+	for ; w != nil && w.Ref != ref; w = window(c, w.Start.Add(-time.Millisecond), zone, local) {
+		if !w.Start.After(now.Add(-24 * time.Hour)) {
+			return nil
+		}
+		if strings.HasPrefix(w.Ref, "temp/") || w.Mode != TimeLimited && w.Mode != Unlimited {
+			continue
+		}
+		e := Entry{Kind: Replaced, Ref: w.Ref, Seconds: int64(w.LimitMinutes) * 60, At: w.Start}
+		if w.Mode == Unlimited {
+			e.Seconds = math.MaxInt64
+		}
+		// The first part of a window that others interrupt is the last one seen here.
+		if i := slices.IndexFunc(out, func(x Entry) bool { return x.Ref == w.Ref }); i >= 0 {
+			out[i] = e
+		} else {
+			out = append(out, e)
+		}
+	}
+	if w == nil {
+		return nil
+	}
+	return out
 }
 
 func (c *Child) has(ref string) bool {

@@ -192,7 +192,39 @@ func TestGrantedTimeOutlastsItsWindow(t *testing.T) {
 		{-180, []Entry{used(10, -290, w), granted(-290), used(5, -180, w)}, "", 2700, false}, // the window's own time stays
 	} {
 		now := eight.Add(time.Duration(x.after) * time.Minute)
-		p := Decide(Input{Bundle: b, Child: &c, Now: now, Zone: time.UTC, WindowsOnly: x.windowsOnly, Entries: Lapse(&c, nil, x.es, now)})
+		p := Decide(Input{Bundle: b, Child: &c, Now: now, Zone: time.UTC, WindowsOnly: x.windowsOnly, Entries: Lapse(&c, nil, x.es, now, time.UTC)})
+		if p.Reason != x.reason || x.reason == "" && (p.Remaining == nil || *p.Remaining != x.left) {
+			t.Errorf("%+v: %q %v", x, p.Reason, p.Remaining)
+		}
+	}
+}
+
+func TestGrantedTimeGivesWayToTheNextWindow(t *testing.T) {
+	eight := time.Date(2026, 1, 5, 20, 0, 0, 0, time.UTC)
+	w, late := "s/0/2026-01-05", "late/0/2026-01-05"
+	at := func(minutes int) time.Time { return eight.Add(time.Duration(minutes) * time.Minute) }
+	forty := []Entry{{Kind: Used, Seconds: 3600, Ref: w, At: at(-10)}, {Kind: Granted, Seconds: 2400, Ref: w, At: at(-10)}}
+	for _, x := range []struct {
+		mode               string
+		limit, used, after int
+		reason             string
+		left               int64
+	}{
+		{TimeLimited, 30, 0, 0, "", 1800}, // the window's own time
+		{TimeLimited, 30, 30, 35, "", 600},
+		{TimeLimited, 45, 45, 50, TimeUp, 0},
+		{Unlimited, 0, 120, 121, NoAccessNow, 0},
+	} {
+		c := Child{ID: "c", Segments: []Segment{
+			{Start: at(-300), End: eight, Mode: TimeLimited, LimitMinutes: 60, WindowRef: w},
+			{Start: eight, End: at(120), Mode: x.mode, LimitMinutes: x.limit, WindowRef: late},
+			{Start: at(120), End: at(240), Mode: NoAccess, WindowRef: "bed/0/2026-01-05"},
+		}}
+		es := forty
+		if x.used > 0 {
+			es = append(es[:2:2], Entry{Kind: Used, Seconds: int64(x.used) * 60, Ref: late, At: at(min(x.after, 120))})
+		}
+		p := Decide(Input{Bundle: &Bundle{Children: []Child{c}}, Child: &c, Now: at(x.after), Zone: time.UTC, Entries: Lapse(&c, nil, es, at(x.after), time.UTC)})
 		if p.Reason != x.reason || x.reason == "" && (p.Remaining == nil || *p.Remaining != x.left) {
 			t.Errorf("%+v: %q %v", x, p.Reason, p.Remaining)
 		}

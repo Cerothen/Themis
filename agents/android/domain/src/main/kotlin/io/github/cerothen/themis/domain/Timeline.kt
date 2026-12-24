@@ -100,12 +100,27 @@ object Timeline {
         return repeated(rules, now, zone)
     }
 
-    /** The minutes that window [ref] allows by itself, or null when it has no limit or isn't known. */
-    fun limitMinutes(rules: ChildRules, ref: String, local: List<LocalTempWindow>): Int? {
+    /** What [TimeAccount.lapse] needs to know about window [ref], or null when it has no limit or isn't known. */
+    fun grantWindow(rules: ChildRules, ref: String, now: Instant, zone: ZoneId, local: List<LocalTempWindow>): GrantWindow? {
         val day = Slot.refDay(ref)
         val s = local.firstOrNull { it.ref == ref }?.slot()?.segment ?: rules.segments.firstOrNull { it.windowRef == ref }
             ?: rules.week.firstOrNull { day != null && it.windowRef.substringBeforeLast('/') == ref.substringBeforeLast('/') && Slot.refDay(it.windowRef)?.dayOfWeek == day.dayOfWeek }
-        return s?.takeIf { it.mode == Mode.TIME_LIMITED }?.limitMinutes
+        return s?.takeIf { it.mode == Mode.TIME_LIMITED }?.let { GrantWindow(it.limitMinutes, later(rules, ref, now, zone, local)) }
+    }
+
+    /** The windows with time of their own that began after window [ref] ended. Temporary ones have rules of their own. */
+    private fun later(rules: ChildRules, ref: String, now: Instant, zone: ZoneId, local: List<LocalTempWindow>): List<Pair<Instant, Long>> {
+        if (rules.segments.any { it.windowRef == ref && it.startsAt > now }) return emptyList()
+        val found = linkedMapOf<String, Pair<Instant, Long>>()
+        var w = window(rules, now, zone, local)
+        while (w != null && w.ref != ref) {
+            if (w.startsAt <= now.minusSeconds(EXTRA_SECONDS)) return emptyList()
+            // The first part of a window that others interrupt is the last one seen here.
+            if (!w.temporary && w.mode == Mode.TIME_LIMITED) found[w.ref] = w.startsAt to w.segment.limitMinutes * 60L
+            if (!w.temporary && w.mode == Mode.UNLIMITED) found[w.ref] = w.startsAt to Long.MAX_VALUE
+            w = window(rules, w.startsAt.minusMillis(1), zone, local)
+        }
+        return if (w == null) emptyList() else found.values.toList()
     }
 
     private operator fun Slot.contains(t: Instant) = t >= startsAt && t < endsAt

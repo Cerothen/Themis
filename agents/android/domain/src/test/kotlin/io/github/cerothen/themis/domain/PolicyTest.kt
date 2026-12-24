@@ -52,7 +52,7 @@ class PolicyTest {
         val after = "extra/${seg(15, 20, Mode.TIME_LIMITED).windowRef}"
         fun e(kind: LedgerKind, minutes: Int, h: Int, m: Int, ref: String = after.removePrefix("extra/")) = LedgerEntry(kind, minutes * 60L, ref, "kid", 0, at(h, m).toString())
         fun check(h: Int, m: Int, entries: List<LedgerEntry>, bundle: RulesBundle = b, temp: List<LocalTempWindow> = emptyList()) =
-            policy(bundle, at(h, m), TimeAccount.lapse(entries, at(h, m)) { Timeline.limitMinutes(kid, it, temp) }, temp = temp)
+            policy(bundle, at(h, m), TimeAccount.lapse(entries, at(h, m)) { Timeline.grantWindow(bundle.children[0], it, at(h, m), zone, temp) }, temp = temp)
         // 50 of the 60 minutes used: all of the granted time is left at 20:00.
         val early = listOf(e(LedgerKind.USED, 50, 19, 55), e(LedgerKind.GRANTED, 30, 19, 50))
         assertEquals(2400, check(19, 59, early).remainingSeconds)
@@ -85,12 +85,21 @@ class PolicyTest {
         // What a parent starts for a while has its own rules.
         val bed = LocalTempWindow("t", "kid", Mode.NO_ACCESS, startsAt = at(20, 5).toString(), endsAt = at(21).toString())
         assertEquals(BlockReason.NO_ACCESS, check(20, 10, early, temp = listOf(bed)).blockReason)
-        // Where there is time anyway it isn't needed.
-        val open = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60), seg(20, 24, Mode.UNLIMITED, ref = "free/0/$day")))
-        assertEquals(null, check(20, 10, early, open).remainingSeconds)
-        val more = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60), seg(20, 24, Mode.TIME_LIMITED, 10, ref = "late/0/$day")))
-        assertEquals(600, check(20, 10, early, more).remainingSeconds)
-        assertEquals(1800, check(20, 10, early + e(LedgerKind.USED, 10, 20, 10, "late/0/$day"), more).remainingSeconds)
+        // A new window's own time comes off it: 40 minutes left and 30 new ones make 30 and then 10.
+        val late = "late/0/$day"
+        val forty = listOf(e(LedgerKind.USED, 60, 19, 50), e(LedgerKind.GRANTED, 40, 19, 50))
+        fun next(limit: Int) = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60), seg(20, 22, Mode.TIME_LIMITED, limit, ref = late), seg(22, 24, Mode.NO_ACCESS, ref = "bed/0/$day")))
+        assertEquals(1800, check(20, 0, forty, next(30)).remainingSeconds)
+        val used = forty + e(LedgerKind.USED, 30, 20, 35, late)
+        assertEquals(600, check(20, 35, used, next(30)).remainingSeconds)
+        assertTrue(check(20, 35, used, next(30)).slot!!.extra)
+        assertEquals(BlockReason.TIME_UP, check(21, 5, used, next(30)).blockReason, "30 minutes without use")
+        assertEquals(BlockReason.TIME_UP, check(20, 46, used + e(LedgerKind.USED, 10, 20, 45, after), next(30)).blockReason)
+        assertEquals(BlockReason.TIME_UP, check(20, 55, forty + e(LedgerKind.USED, 45, 20, 50, late), next(45)).blockReason, "less left than the new window has")
+        // One without a limit takes its place altogether.
+        val open = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60), seg(20, 21, Mode.UNLIMITED, ref = "free/0/$day"), seg(21, 24, Mode.NO_ACCESS, ref = "bed/0/$day")))
+        assertEquals(null, check(20, 10, forty, open).remainingSeconds)
+        assertEquals(BlockReason.NO_ACCESS, check(21, 1, forty + e(LedgerKind.USED, 60, 21, 0, "free/0/$day"), open).blockReason)
         // A daily limit grows by the granted time, less what lapsed.
         val daily = b.copy(children = listOf(kid.copy(settings = mapOf("time.daily_limit_minutes" to JsonPrimitive(60)))))
         assertEquals(1200, check(20, 21, on, daily).dailyRemaining)

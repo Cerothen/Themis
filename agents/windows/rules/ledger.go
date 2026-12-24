@@ -25,6 +25,10 @@ const (
 	// (Lapse), never sent or stored.
 	Lapsed = "lapsed"
 
+	// Replaced is granted time that gave way to the own time of a window that began later. It is
+	// worked out like Lapsed.
+	Replaced = "replaced"
+
 	// ExtraRef comes before the ref of a window that has ended: its granted time, used after it.
 	ExtraRef = "extra/"
 )
@@ -56,7 +60,7 @@ func left(s *Slot, es []Entry) int64 {
 	if s.Extra {
 		return GrantedLeft(s, es)
 	}
-	return int64(s.LimitMinutes)*60 + sum(es, Granted, s.Ref) + sum(es, BankSpent, s.Ref) - sum(es, Taken, s.Ref) - sum(es, RevokedWindow, s.Ref) - sum(es, Used, s.Ref) - sum(es, Lapsed, s.Ref)
+	return int64(s.LimitMinutes)*60 + sum(es, Granted, s.Ref) + sum(es, BankSpent, s.Ref) - sum(es, Taken, s.Ref) - sum(es, RevokedWindow, s.Ref) - sum(es, Used, s.Ref) - sum(es, Lapsed, s.Ref) - sum(es, Replaced, s.Ref)
 }
 
 // GrantedLeft is what remains of the time a parent granted in a slot. The window's own time is used
@@ -64,7 +68,7 @@ func left(s *Slot, es []Entry) int64 {
 // before its ref.
 func GrantedLeft(s *Slot, es []Entry) int64 {
 	ref := strings.TrimPrefix(s.Ref, ExtraRef)
-	granted := sum(es, Granted, ref) - sum(es, Lapsed, ref)
+	granted := sum(es, Granted, ref) - sum(es, Lapsed, ref) - sum(es, Replaced, ref)
 	own := int64(s.LimitMinutes)*60 - sum(es, Taken, ref) - sum(es, RevokedWindow, ref) - sum(es, Used, ref)
 	return max(min(granted, own+granted)-sum(es, Used, ExtraRef+ref), 0)
 }
@@ -72,68 +76,81 @@ func GrantedLeft(s *Slot, es []Entry) int64 {
 // idleEnd is when granted time in a window ends if it is not used from now on.
 func idleEnd(ref string, es []Entry) (end time.Time) {
 	for _, e := range es {
-		if (e.Kind == Used || e.Kind == Granted) && strings.TrimPrefix(e.Ref, ExtraRef) == ref && e.At.After(end) {
+		if (e.Kind == Used || e.Kind == Granted && e.Ref == ref) && e.At.After(end) {
 			end = e.At
 		}
 	}
 	return end.Add(Idle)
 }
 
-// Lapse adds an entry for granted time that was left unused for Idle. Every device works this out
-// from the same entries, so nothing about it is stored.
-func Lapse(c *Child, local []TempWindow, es []Entry, now time.Time) []Entry {
+// Lapse adds what became of granted time: a Lapsed entry when the device was left unused for Idle,
+// and a Replaced one when a window with time of its own began. Every device works this out from the
+// same entries, so nothing about it is stored.
+func Lapse(c *Child, local []TempWindow, es []Entry, now time.Time, zone *time.Location) []Entry {
 	seen := map[string]bool{}
-	out := es
+	out := es[:len(es):len(es)]
 	for _, e := range es {
 		if e.Kind != Granted || seen[e.Ref] {
 			continue
 		}
 		seen[e.Ref] = true
-		if limit, ok := limitMinutes(c, e.Ref, local); ok {
-			if n := lapsed(e.Ref, int64(limit)*60, es, now); n > 0 {
-				out = append(out[:len(out):len(out)], Entry{ChildID: e.ChildID, Kind: Lapsed, Seconds: n, Ref: e.Ref, At: now})
-			}
+		limit, ok := limitMinutes(c, e.Ref, local)
+		if !ok {
+			continue
+		}
+		lapsed, replaced := gone(e.Ref, int64(limit)*60, later(c, e.Ref, now, zone, local), es, now)
+		if lapsed > 0 {
+			out = append(out, Entry{ChildID: e.ChildID, Kind: Lapsed, Seconds: lapsed, Ref: e.Ref, At: now})
+		}
+		if replaced > 0 {
+			out = append(out, Entry{ChildID: e.ChildID, Kind: Replaced, Seconds: replaced, Ref: e.Ref, At: now})
 		}
 	}
 	return out
 }
 
-func lapsed(ref string, own int64, es []Entry, now time.Time) (gone int64) {
+// gone is what lapsed of the seconds granted in a window with a limit of own, and what gave way to
+// the windows that began after it. Those are entries of the kind Replaced here.
+func gone(ref string, own int64, windows, es []Entry, now time.Time) (lapsed, replaced int64) {
 	var granted, after int64
 	var last time.Time
+	left := func() int64 { return max(min(granted, own+granted)-after, 0) }
 	idle := func(t time.Time) {
 		if !last.IsZero() && !t.Before(last.Add(Idle)) {
-			gone += max(min(granted-gone, own+granted-gone)-after, 0)
+			n := left()
+			lapsed += n
+			granted -= n
 		}
 	}
-	var mine []Entry
-	for _, e := range es {
-		if strings.TrimPrefix(e.Ref, ExtraRef) == ref {
-			mine = append(mine, e)
-		}
-	}
-	slices.SortStableFunc(mine, func(a, b Entry) int { return a.At.Compare(b.At) })
-	for _, e := range mine {
-		switch e.Kind {
-		case Granted:
+	// At the same moment the windows come first: their time replaces what was left before it.
+	all := slices.Concat(windows, es)
+	slices.SortStableFunc(all, func(a, b Entry) int { return a.At.Compare(b.At) })
+	for _, e := range all {
+		mine := strings.TrimPrefix(e.Ref, ExtraRef) == ref
+		switch {
+		case e.Kind == Replaced:
 			idle(e.At)
-			granted += e.Seconds
-			last = e.At
-		case Used:
+			n := min(left(), e.Seconds)
+			replaced += n
+			granted -= n
+		case e.Kind == Used: // use in any window counts as use of the device
 			idle(e.At.Add(-time.Duration(e.Seconds) * time.Second))
 			if e.Ref == ref {
 				own -= e.Seconds
-			} else {
+			} else if mine {
 				after += e.Seconds
 			}
 			last = e.At
-		case Taken, RevokedWindow:
+		case e.Kind == Granted && mine:
 			idle(e.At)
+			granted += e.Seconds
+			last = e.At
+		case mine && (e.Kind == Taken || e.Kind == RevokedWindow):
 			own -= e.Seconds
 		}
 	}
 	idle(now)
-	return gone
+	return lapsed, replaced
 }
 
 // Remaining is the seconds left in a slot, or nil when it has no limit.

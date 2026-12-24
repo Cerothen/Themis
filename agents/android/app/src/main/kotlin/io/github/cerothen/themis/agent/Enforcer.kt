@@ -389,12 +389,14 @@ class Enforcer(private val ctx: Context, private val store: Store) {
 
     /**
      * [child]'s time: this device's ledger plus the window totals from the child's other devices
-     * and parents. Limits belong to the child, not the device. Granted time left unused has lapsed.
+     * and parents. Limits belong to the child, not the device. Granted time left unused has
+     * lapsed, and gives way to a later window.
      */
     fun entriesFor(child: String): List<LedgerEntry> {
         val all = store.ledger.filter { it.childId == child } + (store.shared.child(child)?.entries() ?: emptyList())
         val rules = store.rules?.child(child) ?: return all
-        return TimeAccount.lapse(all, Instant.now()) { Timeline.limitMinutes(rules, it, store.localTemp) }
+        val now = Instant.now()
+        return TimeAccount.lapse(all, now) { Timeline.grantWindow(rules, it, now, ZoneId.systemDefault(), store.localTemp) }
     }
 
     /** [child]'s foreground seconds per package on [day], on this device and their others. */

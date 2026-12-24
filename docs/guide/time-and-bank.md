@@ -22,36 +22,43 @@ The child is warned 10, 5 and 1 minutes before the end.
 
 ## What is used first
 
-1. A **temporary window**. While it runs only its own rules count.
-2. The **window's own time**. It ends with the window.
-3. **Extra time you gave** in the window. If some is left when the window ends, the child can go on using it, even when bedtime has started.
-4. **Banked time**. It can't be used past the end of the window. What isn't used stays in the bank.
+| Order | Time | When it ends |
+| --- | --- | --- |
+| 1 | **Temporary window** you started | At the time you set. Until then only its own rules count |
+| 2 | **Window time** from the schedule | With the window |
+| 3 | **Extra time** you gave | When it is used up, or after 30 minutes without use. It can go on past the end of the window |
+| 4 | **Banked time** the child saved | With the window. What isn't used stays in the bank |
 
-Extra time runs only while the device is used, and **ends after 30 minutes without use**. A child who asks for 30 minutes and leaves after 20 can't use the other 10 later in the day. The window's own time isn't touched by this.
+### Examples
 
-To stop extra time after a window, start a temporary window with *No access*.
+Sam may use the tablet for 60 minutes between 16:00 and 19:00. Bedtime follows.
+
+- **Extra time past the end.** At 18:50 the hour is used up and you give 30 minutes. Sam can go on until about 19:20, then the tablet closes.
+- **Walking away.** You give 30 minutes. Sam plays for 20 and leaves. After half an hour the other 10 are gone.
+- **A new window begins.** Sam has 40 extra minutes left when an evening window with 30 minutes begins. Its 30 come off the extra time: Sam gets the 30 minutes of the window and then 10 extra. With only 20 extra minutes left, Sam just gets the 30 of the window.
+- **Saved time.** The hour is used up at 18:00 and Sam takes 20 minutes from the bank. They work until 19:00. What is left then stays in the bank.
+
+To stop extra time early, start a temporary window with *No access*.
 
 > On iPhone and iPad, extra time goes on past the end of a window only once the app has been opened after it.
 
 ## The bank
 
-Earned time goes into the **bank**, and you can put time there as well.
+Time from learning games goes into the **bank**, and you can add time there as well.
 
 ![Using banked time on the device](images/app-bank.webp)
 
-- Bank time can be used in windows with **Banked time may be spent here**.
-- When such a window has 2 minutes or less left, the child is asked how much of the savings to set aside. It is then taken minute by minute **as it is used**. What isn't used stays in the bank.
-- Nothing is ever taken from the bank without the child choosing it.
-- A window can allow earning but not the bank: the child then earns for later.
+- It works in windows with **Banked time may be spent here**.
+- When 2 minutes or less are left, the child is asked how much to use. Nothing is taken without asking, and only what is used comes off.
+- A window can allow earning but not the bank: the child then saves for later.
 
 ## Giving and taking time
 
-| Way | Goes to |
+| What you do | What happens |
 | --- | --- |
-| **+** on the dashboard, *Give now* in the child's editor, an approved request | Right now: more minutes in a time-limited window, also past its end. At any other moment it opens the device for that long, also past the daily limit |
-| *Add to bank* | The bank |
-| An approved chore | The time-limited window that is running, or else the bank |
-| A right answer in a learning game | The bank |
+| **+** on the dashboard, *Give now*, or approve a request | In a time-limited window: extra time. Otherwise: opens the device for that long, also past the daily limit |
+| *Add to bank* | Goes into the bank |
+| Approve a chore | Extra time if a time-limited window is running, or else the bank |
 
 ## Without internet
 

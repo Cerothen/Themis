@@ -31,6 +31,8 @@ enum class LedgerKind {
     @SerialName("revoked_window") REVOKED_WINDOW,
     /** Granted time that ended because the child left it unused. Worked out here ([TimeAccount.lapse]), never sent or stored. */
     @SerialName("lapsed") LAPSED,
+    /** Granted time that gave way to the own time of a window that began later. Worked out like [LAPSED]. */
+    @SerialName("replaced") REPLACED,
 }
 
 /**
@@ -51,6 +53,9 @@ data class LedgerEntry(
     init { require(seconds >= 0) { "ledger amounts are never negative" } }
 }
 
+/** A window in which time was granted: its own limit, and when others began after its end, with their seconds. */
+data class GrantWindow(val limitMinutes: Int, val later: List<Pair<Instant, Long>> = emptyList())
+
 /** Sums over one child's ledger. Pure functions; callers pass the entries they hold. */
 object TimeAccount {
     private fun Iterable<LedgerEntry>.sum(kind: LedgerKind, ref: String? = null): Long =
@@ -67,7 +72,7 @@ object TimeAccount {
         else if (slot.extra) grantedLeft(slot, entries)
         else slot.segment.limitMinutes * 60L + entries.sum(LedgerKind.GRANTED, slot.ref) + entries.sum(LedgerKind.BANK_SPENT, slot.ref) -
             entries.sum(LedgerKind.TAKEN, slot.ref) - entries.sum(LedgerKind.REVOKED_WINDOW, slot.ref) - entries.sum(LedgerKind.USED, slot.ref) -
-            entries.sum(LedgerKind.LAPSED, slot.ref)
+            entries.sum(LedgerKind.LAPSED, slot.ref) - entries.sum(LedgerKind.REPLACED, slot.ref)
 
     /**
      * Seconds left of what a parent granted in [slot]. The window's own time is used up first, then
@@ -75,7 +80,7 @@ object TimeAccount {
      */
     fun grantedLeft(slot: Slot, entries: Iterable<LedgerEntry>): Long {
         val ref = slot.ref.removePrefix(Slot.EXTRA)
-        val granted = entries.sum(LedgerKind.GRANTED, ref) - entries.sum(LedgerKind.LAPSED, ref)
+        val granted = entries.sum(LedgerKind.GRANTED, ref) - entries.sum(LedgerKind.LAPSED, ref) - entries.sum(LedgerKind.REPLACED, ref)
         val own = slot.segment.limitMinutes * 60L - entries.sum(LedgerKind.TAKEN, ref) - entries.sum(LedgerKind.REVOKED_WINDOW, ref) - entries.sum(LedgerKind.USED, ref)
         return (minOf(granted, own + granted) - entries.sum(LedgerKind.USED, Slot.EXTRA + ref)).coerceAtLeast(0)
     }
@@ -85,44 +90,52 @@ object TimeAccount {
 
     /** When granted time in window [ref] ends if it is not used from now on, or null without any. */
     fun idleEnd(ref: String, entries: Iterable<LedgerEntry>): Instant? =
-        entries.filter { (it.kind == LedgerKind.USED || it.kind == LedgerKind.GRANTED) && it.ref?.removePrefix(Slot.EXTRA) == ref }
+        entries.filter { it.kind == LedgerKind.USED || it.kind == LedgerKind.GRANTED && it.ref == ref }
             .mapNotNull { it.time() }.maxOrNull()?.plusSeconds(IDLE_SECONDS)
 
     private fun LedgerEntry.time(): Instant? = runCatching { Segment.parseInstant(at) }.getOrNull()
 
     /**
-     * [entries] with a [LedgerKind.LAPSED] one for granted time that was left unused for
-     * [IDLE_SECONDS]. [limitMinutes] gives a window's own limit. Every device works this out from
+     * [entries] with what became of granted time: a [LedgerKind.LAPSED] one when the device was
+     * left unused for [IDLE_SECONDS], and a [LedgerKind.REPLACED] one when a window with time of
+     * its own began. [window] tells about the window of a ref. Every device works this out from
      * the same entries, so nothing about it is stored.
      */
-    fun lapse(entries: List<LedgerEntry>, now: Instant, limitMinutes: (ref: String) -> Int?): List<LedgerEntry> =
-        entries + entries.filter { it.kind == LedgerKind.GRANTED }.mapNotNull { it.ref }.distinct().mapNotNull { ref ->
-            val limit = limitMinutes(ref) ?: return@mapNotNull null
-            val seconds = lapsed(ref, limit * 60L, entries, now)
-            if (seconds > 0) LedgerEntry(LedgerKind.LAPSED, seconds, ref, entries.first().childId, 0, now.toString()) else null
+    fun lapse(entries: List<LedgerEntry>, now: Instant, window: (ref: String) -> GrantWindow?): List<LedgerEntry> =
+        entries + entries.filter { it.kind == LedgerKind.GRANTED }.mapNotNull { it.ref }.distinct().flatMap { ref ->
+            val (lapsed, replaced) = window(ref)?.let { gone(ref, it, entries, now) } ?: return@flatMap emptyList()
+            listOf(LedgerKind.LAPSED to lapsed, LedgerKind.REPLACED to replaced).filter { it.second > 0 }
+                .map { (kind, seconds) -> LedgerEntry(kind, seconds, ref, entries.first().childId, 0, now.toString()) }
         }
 
-    private fun lapsed(ref: String, limit: Long, entries: List<LedgerEntry>, now: Instant): Long {
-        var own = limit
+    /** Seconds granted in window [ref] that lapsed, and that gave way to later windows. */
+    private fun gone(ref: String, w: GrantWindow, entries: List<LedgerEntry>, now: Instant): Pair<Long, Long> {
+        var own = w.limitMinutes * 60L
         var granted = 0L
         var after = 0L
         var lapsed = 0L
+        var replaced = 0L
         var last: Instant? = null
+        fun left() = (minOf(granted, own + granted) - after).coerceAtLeast(0)
         fun idle(t: Instant) {
-            if (last?.let { t >= it.plusSeconds(IDLE_SECONDS) } == true) lapsed += (minOf(granted - lapsed, own + granted - lapsed) - after).coerceAtLeast(0)
+            if (last?.let { t >= it.plusSeconds(IDLE_SECONDS) } == true) left().let { lapsed += it; granted -= it }
         }
-        for ((t, e) in entries.filter { it.ref?.removePrefix(Slot.EXTRA) == ref }.mapNotNull { e -> e.time()?.let { it to e } }.sortedBy { it.first }) {
-            idle(if (e.kind == LedgerKind.USED) t.minusSeconds(e.seconds) else t)
-            when (e.kind) {
-                LedgerKind.GRANTED -> granted += e.seconds
-                LedgerKind.USED -> if (e.ref == ref) own -= e.seconds else after += e.seconds
-                LedgerKind.TAKEN, LedgerKind.REVOKED_WINDOW -> own -= e.seconds
-                else -> continue
+        // Later windows come first at the same moment: their time replaces what was left before it.
+        val events = w.later.filter { it.first <= now }.map { Triple(it.first, null, it.second) } +
+            entries.mapNotNull { e -> e.time()?.let { Triple(it, e, e.seconds) } }
+        for ((t, e, seconds) in events.sortedBy { it.first }) {
+            val mine = e?.ref?.removePrefix(Slot.EXTRA) == ref
+            when (e?.kind) {
+                null -> { idle(t); minOf(left(), seconds).let { replaced += it; granted -= it } }
+                // Use in any window counts as use of the device.
+                LedgerKind.USED -> { idle(t.minusSeconds(seconds)); if (e.ref == ref) own -= seconds else if (mine) after += seconds; last = t }
+                LedgerKind.GRANTED -> if (mine) { idle(t); granted += seconds; last = t }
+                LedgerKind.TAKEN, LedgerKind.REVOKED_WINDOW -> if (mine) own -= seconds
+                else -> {}
             }
-            if (e.kind == LedgerKind.USED || e.kind == LedgerKind.GRANTED) last = t
         }
         idle(now)
-        return lapsed
+        return lapsed to replaced
     }
 
     /** The day an entry counts towards: its window's, or for a temporary window the day it happened. */

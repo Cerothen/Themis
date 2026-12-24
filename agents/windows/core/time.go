@@ -39,7 +39,7 @@ func (a *Agent) record(child, kind string, seconds int64, ref string) {
 }
 
 // entries is a child's time: this computer's, and the totals from their other devices and parents.
-// Granted time left unused has lapsed.
+// Granted time left unused has lapsed, and gives way to a later window.
 func (a *Agent) entries(child string) []rules.Entry {
 	var out []rules.Entry
 	for _, e := range a.s.Ledger {
@@ -52,7 +52,7 @@ func (a *Agent) entries(child string) []rules.Entry {
 	}
 	if a.rules != nil {
 		if c := a.rules.Child(child); c != nil {
-			return rules.Lapse(c, a.s.Temp, out, a.Now())
+			return rules.Lapse(c, a.s.Temp, out, a.Now(), a.zone())
 		}
 	}
 	return out

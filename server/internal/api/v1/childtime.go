@@ -61,7 +61,7 @@ func (d *Deps) currentSegment(ctx context.Context, child, device string) (seg po
 	if err != nil {
 		return policy.Segment{}, false, false
 	}
-	if seg, ok = e.Extra(d.Now(), func(s policy.Segment) int64 { return d.grantedLeft(ctx, child, s) }); ok {
+	if seg, ok = e.Extra(d.Now(), func(s policy.Segment) int64 { return d.grantedLeft(ctx, child, &e, s) }); ok {
 		return seg, true, true
 	}
 	seg, ok = e.At(d.Now())
@@ -69,24 +69,24 @@ func (d *Deps) currentSegment(ctx context.Context, child, device string) (seg po
 }
 
 // grantedLeft is what remains of the time granted in a window.
-func (d *Deps) grantedLeft(ctx context.Context, child string, s policy.Segment) int64 {
-	rows, err := d.DB.QueryContext(ctx, `SELECT kind, window_ref <> ?1, seconds, occurred_at FROM time_ledger
-		WHERE child_id = ?2 AND window_ref IN (?1, 'extra/' || ?1) ORDER BY occurred_at`, s.WindowRef, child)
+func (d *Deps) grantedLeft(ctx context.Context, child string, e *policy.Effective, s policy.Segment) int64 {
+	rows, err := d.DB.QueryContext(ctx, `SELECT kind, window_ref, seconds, occurred_at FROM time_ledger
+		WHERE child_id = ? AND window_ref IS NOT NULL AND occurred_at >= ?`, child, entity.Timestamp(s.Start.AddDate(0, 0, -1)))
 	if err != nil {
 		return 0
 	}
 	defer rows.Close()
-	var changes []policy.Used
+	changes := e.Later(s, d.Now())
 	for rows.Next() {
 		var u policy.Used
 		var at string
-		if rows.Scan(&u.Kind, &u.After, &u.Seconds, &at) != nil {
+		if rows.Scan(&u.Kind, &u.Ref, &u.Seconds, &at) != nil {
 			return 0
 		}
 		u.At, _ = time.Parse(time.RFC3339, at)
 		changes = append(changes, u)
 	}
-	return policy.GrantedLeft(int64(s.LimitMinutes)*60, changes, d.Now())
+	return policy.GrantedLeft(s, changes, d.Now())
 }
 
 // giveTime adds time to (or takes it from) a child's current window. Outside a
