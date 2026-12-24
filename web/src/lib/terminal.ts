@@ -38,6 +38,7 @@ export class LineEditor {
       } else if (c === '\x03') {
         this.line = [];
         echo += '^C\r\n';
+        send += '\n'; // for a new prompt
       } else if (c === '\t' || c >= ' ') {
         const shown = c === '\t' ? ' ' : c;
         this.line.push(shown);

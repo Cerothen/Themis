@@ -62,6 +62,8 @@ The server queues these itself: `rotate_pin`, `answer_time_request`, `adjust_tim
 
 Only the user who opened a session can use it. It ends when either side closes it, when nobody read its output for a minute, or when the device didn't start it within two. Opening and closing are in the activity log; what is typed is not. `line` says that the shell has no terminal of its own: the web app then edits and echoes whole lines.
 
+The command carries `prompt`, the product's and the device's name reduced to letters, digits and `._-`, such as `themis@Kitchen-tablet`. The device's shell starts each prompt with a symbol for its kind and an arrow: `🤖 ❯ themis@Kitchen-tablet:/storage/emulated/0 # `. The symbols are 🤖 for Android's shell with adb's rights, 📱 for one with only the app's rights and ⊞ for PowerShell on Windows.
+
 ### Device logs
 
 A debug build of the app keeps a detailed log of what it does and why. `start_logs` asks the device to send it: first everything it kept, then new lines about once a second to `POST /api/device/v1/logs`. `GET /devices/{id}/logs?epoch&after` returns the lines after a position; a new `epoch` means that the device started over. Reading keeps the device sending, and it stops 30 seconds after the last read. The server holds at most 4 MB per device, in memory only. A release build has no log, and every one of these calls answers 409 `not_debug_build`.

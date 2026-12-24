@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -50,8 +51,16 @@ func registerTerminal(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
+			brand, err := d.branding(ctx)
+			if err != nil {
+				return nil, err
+			}
+			var name string
+			if err := d.DB.QueryRowContext(ctx, `SELECT name FROM device WHERE id = ?`, in.ID).Scan(&name); err != nil {
+				return nil, err
+			}
 			id := d.Terminals.Open(in.ID, p.UserID, in.Body.Cols, in.Body.Rows)
-			if _, err := d.send(ctx, in.ID, "start_terminal", map[string]string{"terminalId": id}, p.UserID); err != nil {
+			if _, err := d.send(ctx, in.ID, "start_terminal", map[string]string{"terminalId": id, "prompt": terminal.Prompt(cmp.Or(brand.ShortName, brand.Name), name)}, p.UserID); err != nil {
 				_, _ = d.Terminals.Close(id, p.UserID)
 				return nil, err
 			}

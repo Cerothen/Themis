@@ -834,6 +834,7 @@ class Run:
         shell = self.s.call("POST", f"/devices/{self.dev}/terminal", {"cols": 80, "rows": 24})["id"]
         shown = lambda: base64.b64decode(self.s.call("GET", f"/terminals/{shell}/output?after=0").get("data") or "").decode("utf-8", "replace")
         self.s.call("POST", f"/terminals/{shell}/input", {"data": base64.b64encode(b"echo shell-$((40+2))\n").decode()})
+        check("its prompt names the device and the folder", wait(lambda: re.search(r"❯.*themis@[\w.-]+.*:/\S* # ", shown()), 40, 1), shown())
         check("a shell answers", wait(lambda: "shell-42" in shown(), 40, 1), shown())
         check("the one lasting notification tells about the shell", len(self.lasting()) == 1, self.lasting())
         self.s.raw("DELETE", f"/terminals/{shell}")

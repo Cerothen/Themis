@@ -54,9 +54,14 @@ func run(limit time.Duration, env []string, name string, args ...string) (string
 // powershell runs a script of ours. What comes from outside goes in through the environment
 // ($env:THEMIS_ARG), never into the script.
 func powershell(limit time.Duration, script, value string) (string, error) {
+	return run(limit, []string{"THEMIS_ARG=" + value}, system32(`WindowsPowerShell\v1.0\powershell.exe`), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded("$ProgressPreference='SilentlyContinue'; "+script))
+}
+
+// encoded is a script the way -EncodedCommand takes it.
+func encoded(script string) string {
 	var b []byte
-	for _, c := range utf16.Encode([]rune("$ProgressPreference='SilentlyContinue'; " + script)) {
+	for _, c := range utf16.Encode([]rune(script)) {
 		b = binary.LittleEndian.AppendUint16(b, c)
 	}
-	return run(limit, []string{"THEMIS_ARG=" + value}, system32(`WindowsPowerShell\v1.0\powershell.exe`), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", base64.StdEncoding.EncodeToString(b))
+	return base64.StdEncoding.EncodeToString(b)
 }

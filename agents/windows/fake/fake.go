@@ -231,8 +231,9 @@ func (e echo) Resize(cols, rows int) error {
 }
 func (e echo) Line() bool { return true }
 
-func (c *Computer) Shell(cols, rows int) (core.Shell, error) {
+func (c *Computer) Shell(cols, rows int, prompt string) (core.Shell, error) {
 	r, w := io.Pipe()
+	go func() { _, _ = io.WriteString(w, prompt+" # ") }()
 	return echo{r, w}, nil
 }
 

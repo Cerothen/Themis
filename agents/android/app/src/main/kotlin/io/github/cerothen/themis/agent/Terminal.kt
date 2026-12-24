@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicInteger
@@ -30,12 +31,12 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
 
     private val client = AgentApp.from(ctx).client
 
-    /** Opens the shell for the session [id] and goes on with it in the background. */
-    suspend fun start(id: String) {
+    /** Opens the shell for the session [id] and goes on with it in the background. [prompt] says who and where, before the folder. */
+    suspend fun start(id: String, prompt: String) {
         val first = client.terminalInput(id, 0, 0, 0)
         check(!first.ended) { "the terminal was closed before it opened" }
         val shell = try {
-            withContext(Dispatchers.IO) { overAdb(first.cols, first.rows) ?: plain() }
+            withContext(Dispatchers.IO) { overAdb(first.cols, first.rows, prompt) ?: plain(prompt) }
         } catch (e: Exception) {
             runCatching { client.terminalOutput(id, ByteArray(0), line = false, ended = true, why = e.message) }
             throw e
@@ -104,7 +105,7 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
         }
     }
 
-    private fun overAdb(cols: Int, rows: Int): Shell? {
+    private fun overAdb(cols: Int, rows: Int, prompt: String): Shell? {
         if (!Offboarding.canRemoveSilently(ctx)) return null
         val settings = ctx.contentResolver
         val before = Settings.Global.getInt(settings, WIFI_DEBUGGING, 0)
@@ -115,7 +116,11 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
             val connection = LocalAdb(ctx).also { adb = it }
             check(connection.connectTls(ctx, 15_000)) { "no connection" }
             // The first line names the terminal, so that a second shell can tell it its size.
-            val stream = connection.openStream("shell,pty,TERM=xterm-256color:tty; stty cols $cols rows $rows; cd /sdcard; exec sh -i")
+            val setup = ShellPrompt.setup(ShellPrompt.ADB, prompt).replace("'", "'\\''")
+            val stream = connection.openStream(
+                "shell,pty,TERM=xterm-256color:tty; stty cols $cols rows $rows; cd -P /sdcard || cd /sdcard; " +
+                    "f=/data/local/tmp/.prompt\$\$; printf %s '$setup' >\$f && export ENV=\$f; exec sh -i",
+            )
             val out = stream.openInputStream()
             val tty = StringBuilder()
             while (true) { val c = out.read(); if (c < 0) error("the shell ended at once"); if (c == '\n'.code) break; tty.append(c.toChar()) }
@@ -135,9 +140,13 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
         }
     }
 
-    private fun plain(): Shell {
+    private fun plain(prompt: String): Shell {
         val home = Environment.getExternalStorageDirectory().takeIf { it.canRead() } ?: ctx.filesDir
-        val p = ProcessBuilder("/system/bin/sh").directory(home).redirectErrorStream(true).apply { environment()["HOME"] = home.path }.start()
+        val setup = File.createTempFile("prompt", null, ctx.cacheDir)
+        // Without a terminal the shell first complains about that, which the setup wipes away.
+        setup.writeText("printf '\\033[H\\033[2J'\n" + ShellPrompt.setup(ShellPrompt.APP, prompt))
+        val p = ProcessBuilder("/system/bin/sh", "+m", "-i").directory(home).redirectErrorStream(true)
+            .apply { environment().putAll(mapOf("HOME" to home.path, "ENV" to setup.path)) }.start()
         return object : Shell {
             override val output: InputStream = p.inputStream
             override val input: OutputStream = p.outputStream

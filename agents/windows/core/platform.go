@@ -98,7 +98,7 @@ type Platform interface {
 	SetPassword(s Seat, password string) error
 	Uninstall(app string) (string, error)
 	Installer
-	Shell(cols, rows int) (Shell, error)
+	Shell(cols, rows int, prompt string) (Shell, error)
 
 	// Upstreams are the DNS servers of the current networks.
 	Upstreams() []string

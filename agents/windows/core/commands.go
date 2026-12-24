@@ -89,7 +89,7 @@ type payload struct {
 	Size                                           int64
 	Approved, FullScreen, Control                  bool
 	Package, Password, Name, Key                   string
-	ID, Source, Manager, Query, TerminalID         string
+	ID, Source, Manager, Query, TerminalID, Prompt string
 	File                                           *api.AppFile
 	Title, Body, ChildID, Path, TransferID, SHA256 string
 }
@@ -124,7 +124,7 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 	case "install_app", "package_list", "package_search", "package_update", "package_uninstall", "install_manager":
 		return a.software(ctx, c, p, seat)
 	case "start_terminal":
-		return text("", a.terminal(p.TerminalID))
+		return text("", a.terminal(p.TerminalID, p.Prompt))
 	case "lock":
 		if seat.Account == "" {
 			return said("Nobody is signed in to Windows"), nil

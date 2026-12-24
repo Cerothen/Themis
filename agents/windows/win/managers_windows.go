@@ -418,11 +418,11 @@ func (c *console) Close() (err error) {
 }
 
 // Shell is PowerShell as the system, which may do everything on this computer.
-func (h *host) Shell(cols, rows int) (core.Shell, error) {
+func (h *host) Shell(cols, rows int, prompt string) (core.Shell, error) {
 	if !conpty.IsConPtyAvailable() {
 		return nil, errors.New("a terminal needs Windows 10 version 1809 or later")
 	}
-	pty, err := conpty.Start(`"`+system32(`WindowsPowerShell\v1.0\powershell.exe`)+`" -NoLogo -ExecutionPolicy Bypass`, conpty.ConPtyDimensions(cols, rows), conpty.ConPtyWorkDir(filepath.VolumeName(system32(""))+`\`))
+	pty, err := conpty.Start(`"`+system32(`WindowsPowerShell\v1.0\powershell.exe`)+`" -NoLogo -NoExit -ExecutionPolicy Bypass -EncodedCommand `+encoded(promptScript(prompt)), conpty.ConPtyDimensions(cols, rows), conpty.ConPtyWorkDir(filepath.VolumeName(system32(""))+`\`))
 	if err != nil {
 		return nil, err
 	}

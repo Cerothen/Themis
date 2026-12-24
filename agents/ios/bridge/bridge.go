@@ -281,7 +281,7 @@ func (p *phone) FindPackages(string, string) ([]core.Package, error)        { re
 func (p *phone) UpdatePackage(string, string, core.Seat) (string, error)    { return "", errCannot }
 func (p *phone) UninstallPackage(string, string, core.Seat) (string, error) { return "", errCannot }
 func (p *phone) AddManager(string) (string, error)                          { return "", errCannot }
-func (p *phone) Shell(int, int) (core.Shell, error)                         { return nil, errCannot }
+func (p *phone) Shell(int, int, string) (core.Shell, error)                 { return nil, errCannot }
 
 // Install offers an app's page in the App Store: no app may install another.
 func (p *phone) Install(in core.Install) (string, error) {

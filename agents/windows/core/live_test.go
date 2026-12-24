@@ -419,6 +419,7 @@ func TestLive(t *testing.T) {
 		}
 	}
 	id, shows := term()
+	shows("themis@")
 	must(s.Call("POST", "/terminals/"+id+"/input", obj{"data": []byte("dir")}, nil))
 	shows("said dir")
 	must(s.Call("POST", "/terminals/"+id+"/input", obj{"size": obj{"cols": 100, "rows": 30}}, nil))

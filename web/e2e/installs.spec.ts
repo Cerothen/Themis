@@ -108,18 +108,19 @@ test('package managers of a Windows computer', async ({ app, page }) => {
 });
 
 test('a terminal shows what the shell prints and sends what is typed', async ({ app, page }) => {
-  let shown = 'C:\\> ', typed = '', closed = 0, sized = false;
+  const prompt = '\x1b[32m     \x1b7\x1b[5D🤖\x1b8\x1b7\x1b[2D❯\x1b8themis@Kitchen-tablet\x1b[0m:/storage/emulated/0 # ';
+  let shown = Buffer.from(prompt).toString('latin1'), typed = '', closed = 0, sized = false;
   let ended = false;
   await page.route('**/api/v1/devices/*/terminal', (route) => { sized = !!(route.request().postDataJSON() as { cols: number }).cols; return route.fulfill({ status: 201, json: { id: 't1' } }); });
   await page.route('**/api/v1/terminals/t1/output*', async (route) => {
     const after = Math.max(0, Number(new URL(route.request().url()).searchParams.get('after')));
     if (after >= shown.length && !ended) await new Promise((r) => setTimeout(r, 200));
-    await route.fulfill({ json: { data: Buffer.from(shown.slice(after)).toString('base64'), next: shown.length, started: true, line: false, ended } });
+    await route.fulfill({ json: { data: Buffer.from(shown.slice(after), 'latin1').toString('base64'), next: shown.length, started: true, line: false, ended } });
   });
   await page.route('**/api/v1/terminals/t1/input', (route) => {
     const text = Buffer.from((route.request().postDataJSON() as { data?: string }).data ?? '', 'base64').toString();
     typed += text;
-    shown += text.replace('\r', '\r\nfile.txt\r\nC:\\> ');
+    shown += text.replace('\r', `\r\nfile.txt\r\n${Buffer.from(prompt).toString('latin1')}`);
     return route.fulfill({ status: 204 });
   });
   await page.route('**/api/v1/terminals/t1', (route) => { closed++; return route.fulfill({ status: 204 }); });
@@ -127,7 +128,7 @@ test('a terminal shows what the shell prints and sends what is typed', async ({ 
   await app.tab('Terminal');
   await app.button('Connect').click();
   const term = page.getByRole('group', { name: 'Terminal' });
-  await expect(term.locator('.xterm-rows')).toContainText('C:\\>');
+  await expect(term.locator('.xterm-rows')).toContainText('❯ themis@Kitchen-tablet:/storage/emulated/0 #');
   await page.keyboard.type('dir');
   await page.keyboard.press('Enter');
   await expect(term.locator('.xterm-rows')).toContainText('file.txt');
@@ -137,7 +138,7 @@ test('a terminal shows what the shell prints and sends what is typed', async ({ 
   await expect(page.getByText('The shell has ended.')).toBeVisible();
   ended = false;
   await app.button('Connect again').click();
-  await expect(term.locator('.xterm-rows')).toContainText('C:\\>');
+  await expect(term.locator('.xterm-rows')).toContainText('❯ themis@Kitchen-tablet:/storage/emulated/0 #');
   await app.button('Disconnect').click();
   await expect.poll(() => closed).toBe(1);
 });

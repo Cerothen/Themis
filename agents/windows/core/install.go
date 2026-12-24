@@ -141,8 +141,8 @@ func (a *Agent) fetchInstaller(ctx context.Context, want *api.AppFile, to string
 	return err
 }
 
-// terminal runs a shell for a parent until either side ends it.
-func (a *Agent) terminal(id string) error {
+// terminal runs a shell for a parent until either side ends it. prompt says who and where, before the folder.
+func (a *Agent) terminal(id, prompt string) error {
 	if id == "" {
 		return errors.New("terminalId is missing")
 	}
@@ -156,7 +156,7 @@ func (a *Agent) terminal(id string) error {
 		stop()
 		return errors.New("the terminal was closed before it opened")
 	}
-	sh, err := a.os.Shell(in.Cols, in.Rows)
+	sh, err := a.os.Shell(in.Cols, in.Rows, prompt)
 	if err != nil {
 		_, _ = a.Client.TerminalOutput(ctx, id, api.TerminalOutput{Ended: true, Why: err.Error()})
 		stop()

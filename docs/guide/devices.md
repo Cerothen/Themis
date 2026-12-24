@@ -110,6 +110,8 @@ A command line on the device, for Android and Windows. It needs the permission *
 - **Android:** the same as `adb shell`, if the app was set up over wireless debugging (Android 11 and later) and the device is on Wi-Fi. Otherwise a plain shell that may do only what the app may.
 - **iPhone and iPad:** Apple allows none.
 
+Each prompt starts with a symbol for the kind of shell and an arrow, then names the device and the folder: `🤖 ❯ themis@Kitchen-tablet:/storage/emulated/0 #`. The symbols are 🤖 for Android with the rights of `adb`, 📱 for Android with only the app's rights and ⊞ for PowerShell on Windows.
+
 ## Network
 
 A WireGuard tunnel for this device. Paste the whole `.conf` file from your WireGuard server and give each device its own. It is stored encrypted and never shown again. A policy turns the tunnel on: tab **Web**, [Network filtering](settings-reference.md#web) set to *WireGuard*. Android runs one VPN at a time, so the DNS filter and WireGuard exclude each other. On Windows, WireGuard itself must be installed.
