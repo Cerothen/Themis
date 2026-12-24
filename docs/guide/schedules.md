@@ -12,7 +12,7 @@ A window has days, a start, an end and a kind of access:
 | --- | --- |
 | Unlimited | Use without counting |
 | Time limited | Up to the minutes you give, for the whole device or for one software group, on all the child's devices together |
-| No access | Only sign-in, emergency calls and the apps you name in *Apps that stay available during no access* |
+| No access | Only sign-in, emergency calls, the apps you name in *Apps that stay available during no access*, and software groups the policy sets to [Always](groups.md#software-groups) |
 
 More for each window:
 

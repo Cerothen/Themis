@@ -101,6 +101,14 @@ func TestVerdicts(t *testing.T) {
 		if p.Verdict(game).Blocked() {
 			t.Errorf("%s should always be allowed", entry)
 		}
+		p = decide(child(map[string]any{"software.unmatched": "deny"}, limited, Rule{Action: "schedule", Entries: []string{entry}}), Account{}, nil, spent)
+		if p.Verdict(game).Reason != TimeUp {
+			t.Errorf("%s should follow the schedule", entry)
+		}
+		p = decide(child(map[string]any{"software.unmatched": "deny"}, limited, Rule{Action: "schedule", Entries: []string{entry}}), Account{}, nil)
+		if v := p.Verdict(game); v.Blocked() || !v.Counted {
+			t.Errorf("%s should be open and counted while there is time", entry)
+		}
 		p = decide(child(nil, Segment{Mode: Unlimited}, Rule{Action: "deny", Entries: []string{entry}}), Account{}, nil)
 		if p.Verdict(game).Reason != AlwaysBlocked || p.Verdict(note).Blocked() {
 			t.Errorf("%s should be blocked", entry)

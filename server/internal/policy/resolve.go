@@ -24,7 +24,7 @@ type Value struct {
 
 // Rule is one group in a first-match list, in chain order.
 type Rule struct {
-	Action       string   `json:"action"`
+	Action       string   `json:"action"` // software: schedule, allow (at any time), deny or limit; others: allow or deny
 	LimitMinutes int      `json:"limitMinutes,omitempty"`
 	Entries      []string `json:"entries"`
 	Lists        []string `json:"lists,omitempty"` // hashes of list files with more entries

@@ -18,7 +18,7 @@ const dot = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
 const LINKED = {
   time: 'Schedules are linked on this tab. See [Schedules and holidays](schedules.md).',
-  software: 'Software groups are linked on this tab, each with Allow, Deny or Limit. See [Software groups](groups.md#software-groups).',
+  software: 'Software groups are linked on this tab, each set to On schedule, Always, Limit or Deny. See [Software groups](groups.md#software-groups).',
   web: 'Domain groups are linked on this tab, each with Allow or Deny. See [Domain groups](groups.md#domain-groups).',
   calling: 'Phone groups are linked on this tab, each with Allow or Deny. See [Phone groups](groups.md#phone-groups). Emergency numbers are never blocked, whatever is set here.',
   hardware: 'Hardware groups are linked on this tab. See [Hardware groups](groups.md#hardware-groups).',

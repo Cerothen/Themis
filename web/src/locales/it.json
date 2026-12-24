@@ -153,11 +153,19 @@
     "accessibility": "Accessibilità",
     "act": {
       "allow": "Consenti",
+      "always": "Sempre",
       "arrive": "All'arrivo",
       "both": "Entrambi",
       "deny": "Blocca",
       "leave": "Alla partenza",
-      "limit": "Limita"
+      "limit": "Limita",
+      "schedule": "Secondo l’orario"
+    },
+    "actHint": {
+      "always": "Aperta in qualsiasi momento, anche durante «Nessun accesso» e a tempo scaduto. L’uso non viene contato.",
+      "deny": "Non si apre mai.",
+      "limit": "Come «Secondo l’orario», ma al massimo questi minuti al giorno per tutte le app del gruppo insieme.",
+      "schedule": "Aperta solo finché l’orario concede tempo, e consuma quel tempo. Chiusa durante «Nessun accesso»."
     },
     "action": "Azione",
     "addApp": "Aggiungi app",
@@ -1424,7 +1432,7 @@
     "repeatPenaltyPct": "Ogni volta che un gioco esce in una finestra diventa meno probabile di questa quota, così tocca anche agli altri: con 10, una volta vale il 10 % in meno, due volte il 20 %. Mai sotto un decimo del suo peso. 0 disattiva la funzione.",
     "repeatForgetAfter": "Un gioco che non esce per questo numero di domande torna probabile come prima. Anche la finestra successiva riparte da zero.",
     "windowTimes": "Una fine uguale o precedente all’inizio supera la mezzanotte e appartiene al giorno d’inizio. 00:00 come fine è mezzanotte.",
-    "windowMode": "Illimitato: senza contare. Tempo limitato: fino ai minuti indicati. Nessun accesso: solo accesso, emergenze e le app consentite.",
+    "windowMode": "Illimitato: senza contare. Tempo limitato: fino ai minuti indicati. Nessun accesso: solo accesso, emergenze, le app scelte per restare disponibili in quella fascia e i gruppi di software che un criterio imposta su «Sempre».",
     "windowLimit": "Minuti utilizzabili in questa fascia, su tutti i dispositivi insieme. Può essere 0 se qui si può guadagnare o usare la banca.",
     "canEarn": "In questa fascia il bambino può guadagnare tempo con giochi didattici. Va nella banca.",
     "allowBank": "Quando la fascia sta per finire, il bambino sceglie quanto tempo risparmiato usare. Viene tolto solo quello usato davvero.",
@@ -1485,7 +1493,9 @@
     "appStoreApp": "Copia il link con Condividi nella pagina dell’app nell’App Store, oppure scrivi il numero dopo «id».",
     "packageQuery": "È il computer a cercare: i risultati sono ciò che può installare.",
     "packageId": "L’ID che il gestore mostra per il pacchetto, ad esempio Mozilla.Firefox per winget o firefox per Chocolatey. Lo trova la ricerca nella scheda App di un computer.",
-    "softwareId": "Come i dispositivi elencano il software una volta installato. Windows: il nome del file del programma, come vlc.exe, non quello dell’installatore. Apple: il bundle ID. Con questo il software si può scegliere nei gruppi di software e il server capisce se un dispositivo ce l’ha. Digita per trovare il software segnalato dai dispositivi."
+    "softwareId": "Come i dispositivi elencano il software una volta installato. Windows: il nome del file del programma, come vlc.exe, non quello dell’installatore. Apple: il bundle ID. Con questo il software si può scegliere nei gruppi di software e il server capisce se un dispositivo ce l’ha. Digita per trovare il software segnalato dai dispositivi.",
+    "allowedAppsNoAccess": "Le app di questo gruppo si aprono in questa fascia anche se non dà accesso. Fuori da essa seguono di nuovo il criterio. Per le app che devono aprirsi sempre, imposta invece il loro gruppo su «Sempre» nel criterio.",
+    "softwareAction": "Dice quando si aprono le app di un gruppo. «Secondo l’orario» è adatto a giochi e video, «Sempre» a una calcolatrice o a un’app di lettura. Neanche «Sempre» apre un’app che hai sospeso, che non è nell’elenco di app consentite dell’account, o finché nessuno ha effettuato l’accesso su un dispositivo condiviso."
   },
   "brand": {
     "intro": "Dia all'app un nome e un aspetto suoi. Un campo vuoto mantiene ciò che offre {{name}}.",

@@ -119,6 +119,19 @@ class PolicyTest {
         p.essential.forEach { assertTrue(p.verdict(it) is Verdict.Allow, it) }
     }
 
+    @Test fun `software on schedule follows the time and software always allowed does not`() {
+        val rules = listOf(Rule(Rule.SCHEDULE, entries = listOf(game)), Rule(Rule.ALLOW, entries = listOf(chat)))
+        val strict = mapOf("software.unmatched" to JsonPrimitive("deny"))
+        val b = bundle(listOf(seg(0, 24, Mode.TIME_LIMITED, 60)), strict, rules)
+        assertEquals(Verdict.Allow(true), policy(b, at(12)).verdict(game), "a listed app is no app in no group")
+        assertEquals(Verdict.Allow(false), policy(b, at(12)).verdict(chat))
+        val closed = LocalTempWindow("t", "kid", Mode.NO_ACCESS, startsAt = at(11).toString(), endsAt = at(13).toString())
+        val p = policy(b, at(12), temp = listOf(closed))
+        assertEquals(BlockReason.NO_ACCESS, (p.verdict(game) as Verdict.Block).reason)
+        assertEquals(Verdict.Allow(false), p.verdict(chat))
+        assertEquals(setOf(game), p.suspendSet(listOf(game, chat)))
+    }
+
     @Test fun `whoever signs in takes the place of the default child`() {
         val b = RulesBundle(device = BundleDevice(defaultChildId = "a"), children = listOf(ChildRules(id = "a"), ChildRules(id = "b")))
         assertEquals("a", b.current(null)?.id)

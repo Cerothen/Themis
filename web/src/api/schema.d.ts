@@ -6130,8 +6130,11 @@ export interface components {
             reused: components["schemas"]["ImportedItem"][] | null;
         };
         PolicyItem: {
-            /** @enum {string} */
-            action: "" | "allow" | "deny" | "limit" | "arrive" | "leave" | "both";
+            /**
+             * @description Software: schedule (open while the schedule gives time, and counted), allow (open at any time, also during no access, and not counted), limit (like schedule, up to limitMinutes a day for the group) or deny. Domains and phone numbers: allow or deny. Places: arrive, leave or both
+             * @enum {string}
+             */
+            action: "" | "schedule" | "allow" | "deny" | "limit" | "arrive" | "leave" | "both";
             domainGroupId?: string;
             hardwareGroupId?: string;
             /** @enum {string} */

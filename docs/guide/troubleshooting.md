@@ -10,7 +10,8 @@
 | What you see | Usual reason |
 | --- | --- |
 | The child's policy seems ignored | Nobody is signed in on a shared device, or another policy higher in the list answers first |
-| An app is blocked though its group is allowed | A group above it denies it, the time is used up, or the account has an app list |
+| An app is blocked though its group is *Always* | A group above it decides first, you suspended it, or the account has an app list |
+| An app stays open during *No access* | Its group is set to [Always](groups.md#software-groups); choose *On schedule* |
 | A limit counts too much | Time from the child's other devices belongs to it |
 | Websites aren't blocked | *Network filtering* isn't *DNS filter*, or the VPN permission is missing |
 | No time per app | *Usage access* is off on the device |

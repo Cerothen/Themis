@@ -1,4 +1,4 @@
-import { Alert, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Alert, Group, SimpleGrid, Stack, Text } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { tk } from '../../i18n';
@@ -8,6 +8,7 @@ import { KtFieldset } from '../../kit/KtFieldset';
 import { useProblem, type FormTab } from '../../kit/KtFormState';
 import { KtSettingField, type Setting } from '../../kit/KtSettingField';
 import { partAt } from '../../lib/problems';
+import { Info } from '../../help/help';
 import type { FormProps } from '../define';
 import { useOptions } from '../rest';
 import { LinkRows, useBind, type Row } from './ui';
@@ -19,12 +20,14 @@ interface ItemKind {
   editor: string;
   label: string;
   actions?: string[];
+  /** Texts of actions that mean more here than elsewhere, with an explanation of each under the heading. */
+  explained?: Record<string, string>;
   osScoped?: boolean;
 }
 
 const ITEM_KINDS: Record<string, ItemKind[]> = {
   time: [{ kind: 'schedule', field: 'scheduleId', path: '/schedules', editor: 'schedule', label: tk('f.schedules') }],
-  software: [{ kind: 'software', field: 'softwareGroupId', path: '/software-groups', editor: 'software-group', label: tk('f.softwareGroups'), actions: ['allow', 'deny', 'limit'], osScoped: true }],
+  software: [{ kind: 'software', field: 'softwareGroupId', path: '/software-groups', editor: 'software-group', label: tk('f.softwareGroups'), actions: ['schedule', 'allow', 'limit', 'deny'], explained: { schedule: 'schedule', allow: 'always', limit: 'limit', deny: 'deny' }, osScoped: true }],
   web: [{ kind: 'domain', field: 'domainGroupId', path: '/domain-groups', editor: 'domain-group', label: tk('f.domainGroups'), actions: ['allow', 'deny'] }],
   calling: [{ kind: 'phone', field: 'phoneGroupId', path: '/phone-groups', editor: 'phone-group', label: tk('f.phoneGroups'), actions: ['allow', 'deny'] }],
   hardware: [{ kind: 'hardware', field: 'hardwareGroupId', path: '/hardware-groups', editor: 'hardware-group', label: tk('f.hardwareGroups'), osScoped: true }],
@@ -42,14 +45,19 @@ function ItemLinks({ p, k, os }: { p: FormProps; k: ItemKind; os?: string }) {
   const items = (p.d.items as Row[] | null) ?? [];
   const mine = items.filter((i) => i.kind === k.kind);
   return (
-    <KtFieldset legend={t(k.label)}>
+    <KtFieldset legend={k.explained ? <Group gap={2} wrap="nowrap" component="span">{t(k.label)}<Info id="softwareAction" /></Group> : t(k.label)}>
       <Text size="xs" c="dimmed">{t('f.firstMatchWins')}</Text>
+      {k.explained && (
+        <Stack gap={2} my="xs">
+          {Object.values(k.explained).map((a) => <Text key={a} size="xs"><b>{t(`f.act.${a}`)}:</b> {t(`f.actHint.${a}`)}</Text>)}
+        </Stack>
+      )}
       <LinkRows
         ro={p.ro}
         field={k.field}
         kind={k.editor}
         options={opts}
-        actions={k.actions?.map((a) => ({ value: a, label: t(`f.act.${a}`) }))}
+        actions={k.actions?.map((a) => ({ value: a, label: t(`f.act.${k.explained?.[a] ?? a}`) }))}
         rows={mine}
         at={(r) => `items[${items.indexOf(items.find((x) => x.kind === k.kind && x[k.field] === r[k.field])!)}]`}
         onChange={(rows) => p.set('items', [...items.filter((i) => i.kind !== k.kind), ...rows.map((r) => ({ action: '', limitMinutes: 0, ...r, kind: k.kind }))])}

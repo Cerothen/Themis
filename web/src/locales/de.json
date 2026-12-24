@@ -153,11 +153,19 @@
     "accessibility": "Barrierefreiheit",
     "act": {
       "allow": "Erlauben",
+      "always": "Immer",
       "arrive": "Bei Ankunft",
       "both": "Beides",
       "deny": "Sperren",
       "leave": "Bei Verlassen",
-      "limit": "Begrenzen"
+      "limit": "Begrenzen",
+      "schedule": "Nach Zeitplan"
+    },
+    "actHint": {
+      "always": "Jederzeit offen, auch bei „Kein Zugriff“ und wenn die Zeit aufgebraucht ist. Die Nutzung wird nicht gezählt.",
+      "deny": "Öffnet sich nie.",
+      "limit": "Wie „Nach Zeitplan“, aber höchstens so viele Minuten am Tag für alle Apps der Gruppe zusammen.",
+      "schedule": "Nur offen, solange der Zeitplan Zeit gibt, und verbraucht diese Zeit. Bei „Kein Zugriff“ geschlossen."
     },
     "action": "Aktion",
     "addApp": "App hinzufügen",
@@ -1424,7 +1432,7 @@
     "repeatPenaltyPct": "Jedes Mal, wenn ein Spiel in einem Zeitfenster drankommt, wird es um so viel unwahrscheinlicher, damit andere an die Reihe kommen: bei 10 nach einem Mal 10 %, nach zwei Malen 20 %. Nie unter ein Zehntel seines Gewichts. 0 schaltet das aus.",
     "repeatForgetAfter": "Ein Spiel, das so viele Fragen lang nicht drankam, ist wieder so wahrscheinlich wie zuvor. Auch das nächste Zeitfenster beginnt von vorn.",
     "windowTimes": "Ein Ende vor oder gleich dem Beginn läuft über Mitternacht und gehört zum Tag des Beginns. 00:00 als Ende ist Mitternacht.",
-    "windowMode": "Unbegrenzt: ohne Zählen. Zeitlimit: bis zu den angegebenen Minuten. Kein Zugriff: nur Anmeldung, Notrufe und die von Ihnen erlaubten Apps.",
+    "windowMode": "Unbegrenzt: ohne Zählen. Zeitlimit: bis zu den angegebenen Minuten. Kein Zugriff: nur Anmeldung, Notrufe, Apps, die in diesem Zeitfenster verfügbar bleiben sollen, und Softwaregruppen, die eine Richtlinie auf „Immer“ stellt.",
     "windowLimit": "Minuten, die das Kind in diesem Fenster auf allen Geräten zusammen nutzen darf. 0 ist möglich, wenn hier verdient oder das Zeitkonto genutzt werden darf.",
     "canEarn": "Das Kind kann in diesem Fenster mit Lernspielen Zeit verdienen. Sie kommt auf das Zeitkonto.",
     "allowBank": "Kurz vor Ende dieses Fensters wird das Kind gefragt, wie viel gesparte Zeit es nutzen möchte. Abgezogen wird nur, was wirklich genutzt wird.",
@@ -1485,7 +1493,9 @@
     "appStoreApp": "Kopieren Sie den Link mit „Teilen“ auf der Seite der App im App Store, oder geben Sie die Nummer nach „id“ ein.",
     "packageQuery": "Der Computer sucht selbst; die Treffer sind das, was er installieren kann.",
     "packageId": "Die ID, die der Paketmanager für das Paket zeigt, zum Beispiel Mozilla.Firefox bei winget oder firefox bei Chocolatey. Die Suche auf der Seite „Apps“ eines Computers findet sie.",
-    "softwareId": "So führen die Geräte die Software auf, wenn sie installiert ist. Windows: der Dateiname des Programms, etwa vlc.exe, nicht der Name der Installationsdatei. Apple: die Bundle-ID. Damit lässt sich die Software in Softwaregruppen auswählen, und der Server erkennt, ob ein Gerät sie hat. Beim Tippen erscheint Software, die Ihre Geräte gemeldet haben."
+    "softwareId": "So führen die Geräte die Software auf, wenn sie installiert ist. Windows: der Dateiname des Programms, etwa vlc.exe, nicht der Name der Installationsdatei. Apple: die Bundle-ID. Damit lässt sich die Software in Softwaregruppen auswählen, und der Server erkennt, ob ein Gerät sie hat. Beim Tippen erscheint Software, die Ihre Geräte gemeldet haben.",
+    "allowedAppsNoAccess": "Apps dieser Gruppe öffnen sich in diesem Zeitfenster, obwohl es keinen Zugriff gibt. Danach folgen sie wieder der Richtlinie. Für Apps, die sich immer öffnen sollen, stellen Sie ihre Gruppe in der Richtlinie auf „Immer“.",
+    "softwareAction": "Legt fest, wann sich die Apps einer Gruppe öffnen. „Nach Zeitplan“ passt für Spiele und Videos, „Immer“ für einen Taschenrechner oder eine Lese-App. Auch „Immer“ öffnet keine App, die Sie angehalten haben, die nicht in der Liste erlaubter Apps des Kontos steht oder solange auf einem gemeinsamen Gerät niemand angemeldet ist."
   },
   "brand": {
     "intro": "Geben Sie der App Ihren eigenen Namen und Ihr eigenes Aussehen. Leere Felder behalten, was {{name}} mitbringt.",

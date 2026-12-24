@@ -153,11 +153,19 @@
     "accessibility": "Accessibility",
     "act": {
       "allow": "Allow",
+      "always": "Always",
       "arrive": "On arrival",
       "both": "Both",
       "deny": "Deny",
       "leave": "On leaving",
-      "limit": "Limit"
+      "limit": "Limit",
+      "schedule": "On schedule"
+    },
+    "actHint": {
+      "always": "Open at any time, also during No access and when time is up. Its use isn’t counted.",
+      "deny": "Never opens.",
+      "limit": "Like On schedule, but at most this many minutes a day for all apps of the group together.",
+      "schedule": "Open only while the schedule gives time, and uses that time up. Closed during No access."
     },
     "action": "Action",
     "addApp": "Add app",
@@ -1424,7 +1432,7 @@
     "repeatPenaltyPct": "Each time a game comes up in a window, it gets this much less likely, so that others get a turn: at 10, once is 10 % less, twice 20 %. It never drops below a tenth of its weight. 0 turns this off.",
     "repeatForgetAfter": "A game that didn’t come up for this many questions is as likely as before. The next window starts afresh too.",
     "windowTimes": "An end at or before the start runs past midnight and belongs to the day it starts. 00:00 as the end is midnight.",
-    "windowMode": "Unlimited: use without counting. Time limited: up to the minutes you give. No access: only sign-in, emergency calls and the apps you allow.",
+    "windowMode": "Unlimited: use without counting. Time limited: up to the minutes you give. No access: only sign-in, emergency calls, apps chosen to stay available in that window, and software groups that a policy sets to Always.",
     "windowLimit": "Minutes the child may use in this window, on all their devices together. Can be 0 when they may earn or use the bank here.",
     "canEarn": "The child can play learning games in this window to earn time. It goes to the bank.",
     "allowBank": "When this window is nearly over, the child is asked how much saved time to use. Only what is really used is taken.",
@@ -1485,7 +1493,9 @@
     "appStoreApp": "Copy the link with Share on the app's page in the App Store, or type the number after \"id\" in it.",
     "packageQuery": "The computer itself searches, so the results are what it can install.",
     "packageId": "The ID that the package manager shows for the package, such as Mozilla.Firefox for winget or firefox for Chocolatey. The search in the Apps tab of a computer finds it.",
-    "softwareId": "How devices list the software once it is installed. Windows: the program’s file name such as vlc.exe, not the name of the installer. Apple: the bundle ID. With it the software can be chosen in software groups, and the server can tell whether a device has it. Start typing to find software your devices have reported."
+    "softwareId": "How devices list the software once it is installed. Windows: the program’s file name such as vlc.exe, not the name of the installer. Apple: the bundle ID. With it the software can be chosen in software groups, and the server can tell whether a device has it. Start typing to find software your devices have reported.",
+    "allowedAppsNoAccess": "Apps of this group open during this window although it gives no access. Outside it they follow the policy again. For apps that should always open, set their group to Always in the policy instead.",
+    "softwareAction": "Says when the apps of a group open. On schedule suits games and videos, Always suits a calculator or a reading app. Even Always doesn’t open an app that you suspended, that isn’t in the account’s list of allowed apps, or while nobody is signed in on a shared device."
   },
   "brand": {
     "intro": "Give the app your own name and look. An empty field keeps what {{name}} brings.",

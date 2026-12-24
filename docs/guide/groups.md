@@ -6,7 +6,18 @@ Schedules, holidays and places have pages of their own: [Schedules and holidays]
 
 ## Software groups
 
-Apps or programs that belong together, for one system. In a policy the group is set to **Allow**, **Deny** or **Limit** (minutes a day for the whole group together).
+Apps or programs that belong together, for one system. In a policy the group is set to one of these:
+
+| Choice | When its apps open | Does the time count? |
+| --- | --- | --- |
+| **On schedule** | Only while the schedule or a temporary window gives time. Closed during *No access* and when time is up | Yes |
+| **Always** | At any time, also during *No access* and when time is up | No |
+| **Limit** | Like *On schedule*, but at most this many minutes a day for the whole group together | Yes |
+| **Deny** | Never | |
+
+> **Example:** Games are *On schedule*, the calculator is *Always*. During homework you start *No access* for 30 minutes: the games close, the calculator still opens.
+
+Even *Always* doesn't open an app while nobody is signed in on a shared device, when you suspended it by hand, or when the [user account](devices.md#rules) has a list of allowed apps without it.
 
 ![A software group](images/software-group.webp)
 

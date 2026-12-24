@@ -47,6 +47,9 @@ data class Rule(
     val source: Source = Source(),
 ) {
     companion object {
+        /** Software only: open while the schedule gives time, and counted. */
+        const val SCHEDULE = "schedule"
+        /** Software: open at any time, also during no access, and not counted. */
         const val ALLOW = "allow"
         const val DENY = "deny"
         const val LIMIT = "limit"

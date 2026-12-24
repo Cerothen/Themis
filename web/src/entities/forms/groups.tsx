@@ -280,7 +280,7 @@ function Windows(p: FormProps) {
                 {mode === 'no_access' && (
                   <>
                     <Checkbox {...info('lockStatusBar', t('f.lockStatusBar'))} disabled={p.ro} checked={!!r.lockStatusBar} onChange={(e) => set('lockStatusBar', e.currentTarget.checked)} />
-                    <Text size="xs" c="dimmed">{t('f.allowedAppsNoAccess')}</Text>
+                    <Group gap={2} wrap="nowrap"><Text size="xs" c="dimmed">{t('f.allowedAppsNoAccess')}</Text><Info id="allowedAppsNoAccess" /></Group>
                     <PickLink kind="software-group" aria-label={t('f.allowedApps')} placeholder={t('f.noneOption')} options={software} value={r.softwareGroupId as string | undefined} onChange={(v) => set('softwareGroupId', v)} clearable ro={p.ro} />
                   </>
                 )}

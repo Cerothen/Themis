@@ -25,7 +25,7 @@ Every tab holds one kind of rule; tabs that don't fit the policy's system aren't
 - A small purple symbol (a device, or a person) marks a setting that only device policies, or only child policies, have. Point at it to read which. All others are in both.
 - **(i)** explains it. [Every policy setting](settings-reference.md) lists all of them with defaults.
 
-Linked groups are read from top to bottom. Drag them into order, and choose **Allow**, **Deny** or **Limit** in the row.
+Linked groups are read from top to bottom. Drag them into order, and choose what each one does in its row: **Allow** or **Deny**, and for software **On schedule**, **Always**, **Limit** or **Deny** ([what they mean](groups.md#software-groups)).
 
 A policy linked to nobody does nothing. Press the number under **Used by** in the list to see who has it.
 

@@ -5556,8 +5556,10 @@ components:
       additionalProperties: false
       properties:
         action:
+          description: "Software: schedule (open while the schedule gives time, and counted), allow (open at any time, also during no access, and not counted), limit (like schedule, up to limitMinutes a day for the group) or deny. Domains and phone numbers: allow or deny. Places: arrive, leave or both"
           enum:
             - ""
+            - schedule
             - allow
             - deny
             - limit

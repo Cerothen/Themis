@@ -70,7 +70,7 @@ The child sees their chores and ticks them on the device. The time comes once a 
 
 ## Software
 
-Software groups are linked on this tab, each with Allow, Deny or Limit. See [Software groups](groups.md#software-groups).
+Software groups are linked on this tab, each set to On schedule, Always, Limit or Deny. See [Software groups](groups.md#software-groups).
 
 ### Apps not in any linked software group
 

@@ -13,7 +13,8 @@ Every operating system has one **default device policy**. It can't be deleted, i
 For a child on a device the server walks: the child's policies top to bottom, then the device's, then the default for its operating system. With nobody signed in, the child's policies are skipped.
 
 - **Settings:** the first policy that sets the value wins. An unset value passes through. The settings, their types, defaults and the capability each one needs are in `shared/policy/settings.yaml`; nothing repeats that list.
-- **Groups that are rules** (software, hardware, Wi-Fi, domains, phone numbers): the links of all policies form one ordered list and the first match decides (Allow, Block, or a daily limit for software). What nothing matches follows the `*.unmatched` setting.
+- **Groups that are rules** (software, hardware, Wi-Fi, domains, phone numbers): the links of all policies form one ordered list and the first match decides (Allow or Block; for software see below). What nothing matches follows the `*.unmatched` setting.
+- **Software** has four actions. `schedule`: open while the schedule gives time, and counted. `allow` ("Always" in the web app): open at any time, not counted. `limit`: like `schedule`, up to `limitMinutes` a day for the group. `deny`: never. Apps from before `schedule` existed treat it as any unknown action, which is the same thing: the time decides.
 - **Lists that aren't rules** (schedules): the first policy with any link supplies the whole list.
 - **Never blockable:** emergency numbers, the launcher, the dialer and the agent itself.
 - **Never suspended (Android):** the UnifiedPush app the device is registered with, or would register with when the server offers UnifiedPush (`WakePush.keep`). None while the device uses FCM: a push app is then an app like any other. Every reason to block leaves it running: schedules, used-up time, groups, account app lists, a parent's Suspend and the lock after a lost server. The verdict doesn't change, so when it is blocked and in front, the child is sent home. As Device Owner the app also blocks its uninstall and (Android 11+) force stop, clearing data and disabling; `uninstall_app` lifts that first. The DNS filter leaves it out. In a WireGuard tunnel it stays inside, and lockdown exempts it (Android 10+).
@@ -30,7 +31,7 @@ A schedule has windows: days, start, end and a mode. An end at or before the sta
 | --- | --- |
 | `unlimited` | No limit |
 | `time_limited` | Up to `limitMinutes`, for the whole device or one software group |
-| `no_access` | Blocked, except software the policies allow during no access |
+| `no_access` | Blocked, except the window's own software group and software set to `allow` |
 
 `unlimited` and `time_limited` windows can also set **earning allowed**, which needs an earning profile. `time_limited` windows can set **bank allowed**. Earned time goes to the bank, so a window that allows earning but not the bank earns for later. Outside every window `time.outside_windows` decides.
 

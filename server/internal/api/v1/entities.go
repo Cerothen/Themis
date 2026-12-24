@@ -74,7 +74,7 @@ type PolicyItem struct {
 	DomainGroupID   *string `json:"domainGroupId,omitempty" db:"domain_group_id"`
 	PhoneGroupID    *string `json:"phoneGroupId,omitempty" db:"phone_group_id"`
 	PlaceID         *string `json:"placeId,omitempty" db:"place_id"`
-	Action          string  `json:"action" db:"action" enum:",allow,deny,limit,arrive,leave,both"`
+	Action          string  `json:"action" db:"action" enum:",schedule,allow,deny,limit,arrive,leave,both" doc:"Software: schedule (open while the schedule gives time, and counted), allow (open at any time, also during no access, and not counted), limit (like schedule, up to limitMinutes a day for the group) or deny. Domains and phone numbers: allow or deny. Places: arrive, leave or both"`
 	LimitMinutes    int     `json:"limitMinutes" db:"limit_minutes" minimum:"0" maximum:"1440"`
 }
 

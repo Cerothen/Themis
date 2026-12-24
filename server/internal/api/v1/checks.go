@@ -41,7 +41,7 @@ func checkItems(items []PolicyItem, pr *problems) {
 		var actions []string
 		switch it.Kind {
 		case "software":
-			id, actions = it.SoftwareGroupID, []string{"allow", "deny", "limit"}
+			id, actions = it.SoftwareGroupID, []string{"schedule", "allow", "deny", "limit"}
 		case "hardware":
 			id = it.HardwareGroupID
 		case "wifi":

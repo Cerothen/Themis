@@ -120,6 +120,7 @@ class Policy(
         when (rule?.action) {
             Rule.DENY -> return Verdict.Block(BlockReason.ALWAYS_BLOCKED, rule.source)
             Rule.ALLOW -> return Verdict.Allow(counted = false)
+            Rule.SCHEDULE, Rule.LIMIT -> Unit // the time decides
             null -> if (rules.text("software.unmatched") == Rule.DENY) return Verdict.Block(BlockReason.ALWAYS_BLOCKED)
         }
         if (appSecondsLeft(pkg) == 0L) return Verdict.Block(BlockReason.APP_LIMIT, rule?.source)

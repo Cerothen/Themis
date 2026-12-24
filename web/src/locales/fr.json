@@ -153,11 +153,19 @@
     "accessibility": "Accessibilité",
     "act": {
       "allow": "Autoriser",
+      "always": "Toujours",
       "arrive": "À l'arrivée",
       "both": "Les deux",
       "deny": "Bloquer",
       "leave": "Au départ",
-      "limit": "Limiter"
+      "limit": "Limiter",
+      "schedule": "Selon l’horaire"
+    },
+    "actHint": {
+      "always": "Ouverte à tout moment, même pendant « Aucun accès » et quand le temps est écoulé. Son utilisation n’est pas comptée.",
+      "deny": "Ne s’ouvre jamais.",
+      "limit": "Comme « Selon l’horaire », mais au plus ce nombre de minutes par jour pour toutes les applis du groupe ensemble.",
+      "schedule": "Ouverte seulement tant que l’horaire donne du temps, et consomme ce temps. Fermée pendant « Aucun accès »."
     },
     "action": "Action",
     "addApp": "Ajouter une appli",
@@ -1424,7 +1432,7 @@
     "repeatPenaltyPct": "Chaque fois qu’un jeu sort dans une plage, il devient d’autant moins probable, pour laisser la place aux autres : avec 10, une fois donne 10 % de moins, deux fois 20 %. Jamais sous un dixième de son poids. 0 désactive ce réglage.",
     "repeatForgetAfter": "Un jeu qui n’est pas sorti pendant autant de questions redevient aussi probable qu’avant. La plage suivante repart aussi de zéro.",
     "windowTimes": "Une fin égale ou antérieure au début passe minuit et appartient au jour du début. 00:00 comme fin, c’est minuit.",
-    "windowMode": "Illimité : sans compter. Temps limité : jusqu’aux minutes indiquées. Aucun accès : seulement la connexion, les urgences et les applications permises.",
+    "windowMode": "Illimité : sans compter. Temps limité : jusqu’aux minutes indiquées. Aucun accès : seulement la connexion, les urgences, les applis choisies pour rester disponibles dans cette plage et les groupes de logiciels qu’une politique met sur « Toujours ».",
     "windowLimit": "Minutes utilisables dans cette plage, tous appareils confondus. 0 est possible si l’enfant peut y gagner du temps ou puiser dans la banque.",
     "canEarn": "L’enfant peut gagner du temps avec des jeux éducatifs dans cette plage. Il va dans la banque.",
     "allowBank": "Quand la plage se termine, l’enfant choisit combien de temps économisé utiliser. Seul le temps réellement utilisé est retiré.",
@@ -1485,7 +1493,9 @@
     "appStoreApp": "Copiez le lien avec Partager sur la page de l’appli dans l’App Store, ou saisissez le numéro qui suit « id ».",
     "packageQuery": "L’ordinateur cherche lui-même : les résultats sont ce qu’il peut installer.",
     "packageId": "L’identifiant que le gestionnaire affiche pour le paquet, par exemple Mozilla.Firefox pour winget ou firefox pour Chocolatey. La recherche dans l’onglet Applis d’un ordinateur le trouve.",
-    "softwareId": "Le nom sous lequel les appareils listent le logiciel une fois installé. Windows : le nom de fichier du programme, comme vlc.exe, pas celui de l’installateur. Apple : l’identifiant de bundle. Il permet de choisir le logiciel dans les groupes de logiciels, et au serveur de savoir si un appareil l’a. Tapez pour trouver les logiciels signalés par vos appareils."
+    "softwareId": "Le nom sous lequel les appareils listent le logiciel une fois installé. Windows : le nom de fichier du programme, comme vlc.exe, pas celui de l’installateur. Apple : l’identifiant de bundle. Il permet de choisir le logiciel dans les groupes de logiciels, et au serveur de savoir si un appareil l’a. Tapez pour trouver les logiciels signalés par vos appareils.",
+    "allowedAppsNoAccess": "Les applis de ce groupe s’ouvrent pendant cette plage bien qu’elle ne donne aucun accès. En dehors, elles suivent de nouveau la politique. Pour des applis qui doivent toujours s’ouvrir, mettez plutôt leur groupe sur « Toujours » dans la politique.",
+    "softwareAction": "Indique quand les applis d’un groupe s’ouvrent. « Selon l’horaire » convient aux jeux et aux vidéos, « Toujours » à une calculatrice ou une appli de lecture. Même « Toujours » n’ouvre pas une appli que vous avez suspendue, qui n’est pas dans la liste des applis autorisées du compte, ou tant que personne n’est connecté sur un appareil partagé."
   },
   "brand": {
     "intro": "Donnez à l'application votre nom et votre apparence. Un champ vide garde ce que {{name}} propose.",

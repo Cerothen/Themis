@@ -168,7 +168,7 @@ function Row({ it, index, last, actions, disabled, sorted, extra, onUp, onDown, 
           <NumberInput size="xs" w={90} min={1} max={1440} suffix=" min" disabled={disabled} value={it.limitMinutes ?? 30} allowDecimal={false} onChange={(v) => typeof v === 'number' && onPatch({ limitMinutes: v })} aria-label={t('links.limit')} />
         )}
         {!disabled && (
-          <>
+          <Group gap="xs" wrap="nowrap" ml="auto">
             {!sorted && <><ActionIcon variant="subtle" aria-label={t('links.up')} disabled={index === 0} onClick={onUp}>
               <IconArrowUp size={16} />
             </ActionIcon>
@@ -178,7 +178,7 @@ function Row({ it, index, last, actions, disabled, sorted, extra, onUp, onDown, 
             <ActionIcon variant="subtle" color="red" aria-label={t('links.remove')} onClick={onRemove}>
               <IconX size={16} />
             </ActionIcon>
-          </>
+          </Group>
         )}
       </Group>
       {it.error && <Text size="xs" c="red" mt={4}>{it.error}</Text>}

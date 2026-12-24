@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
+import { Info } from '../help/help';
 import { KtColorDot } from '../kit/KtColorBadge';
 import { useFormat } from '../lib/format';
 
@@ -95,7 +96,7 @@ export function QuickActions() {
           <Text size="xs" c="dimmed">{t('quick.extraHint')}</Text>
         </Stack>
         <Stack gap={4}>
-          <Text size="sm" fw={500} id="quick-for">{t('quick.change')}</Text>
+          <Group gap={2} wrap="nowrap"><Text size="sm" fw={500} id="quick-for">{t('quick.change')}</Text><Info id="windowMode" /></Group>
           <SegmentedControl aria-labelledby="quick-for" value={lasts} onChange={setLasts} style={{ alignSelf: 'flex-start', maxWidth: '100%' }}
             data={[...LASTS.map((m) => ({ value: String(m), label: fmt.duration(m * 60) })), { value: TODAY, label: t('quick.today') }]} />
           <Group gap="xs" mt={4}>

@@ -20,7 +20,7 @@ A child is a person with rules, a grade, a time bank and a sign-in. Rules, time 
 | --- | --- |
 | No limit | A long drive, a sick day. Only time is unlimited: blocked apps, sites and settings stay blocked |
 | Time limited | An extra hour of screen time, counted |
-| No access | Dinner, homework |
+| No access | Dinner, homework. Software groups that a policy sets to [Always](groups.md#software-groups) still open |
 | Rules paused | Nothing applies: blocked apps, sites and settings all open. Only removing the app stays blocked |
 
 How time is counted is in [Screen time and the time bank](time-and-bank.md).
