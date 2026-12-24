@@ -1194,7 +1194,7 @@
     "left": "{{time}} restantes",
     "today": "Utilisé aujourd'hui",
     "bank": "En banque",
-    "temp": "Règles modifiées jusqu'à {{when}}",
+    "temp": "{{mode}} jusqu’à {{when}}",
     "waiting": "En attente de votre réponse"
   },
   "ret": {
@@ -1572,5 +1572,19 @@
     "missingHint": "Aucune nouvelle de l’appareil depuis plus d’un jour.",
     "new": "Nouveau",
     "newHint": "L’appareil ne s’est pas encore manifesté."
+  },
+  "quick": {
+    "title": "Actions rapides",
+    "who": "Enfants",
+    "all": "Tous",
+    "pick": "Choisissez pour qui.",
+    "extra": "Temps en plus maintenant",
+    "extraHint": "Prolonge une limite de temps en cours. Si les apps sont bloquées, les ouvre pour cette durée.",
+    "change": "Changer les règles pendant",
+    "today": "Jusqu’à ce soir",
+    "limit": "Temps d’écran autorisé",
+    "back": "Revenir aux règles habituelles",
+    "isBack": "les règles habituelles s’appliquent de nouveau",
+    "given": "{{time}} en plus"
   }
 }

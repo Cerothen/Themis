@@ -35,7 +35,8 @@ export function useFormat() {
         const h = Math.floor(m / 60);
         const f = new Intl.NumberFormat(lang, { style: 'unit', unit: 'hour', unitDisplay: 'narrow' });
         const g = new Intl.NumberFormat(lang, { style: 'unit', unit: 'minute', unitDisplay: 'narrow' });
-        return h > 0 ? `${f.format(h)} ${g.format(m % 60)}` : g.format(m);
+        if (h === 0) return g.format(m);
+        return m % 60 ? `${f.format(h)} ${g.format(m % 60)}` : f.format(h);
       },
     };
   }, [lang, tz]);

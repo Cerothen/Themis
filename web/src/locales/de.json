@@ -1194,7 +1194,7 @@
     "left": "noch {{time}}",
     "today": "Heute genutzt",
     "bank": "Auf dem Zeitkonto",
-    "temp": "Geänderte Regeln bis {{when}}",
+    "temp": "{{mode}} bis {{when}}",
     "waiting": "Wartet auf Ihre Antwort"
   },
   "ret": {
@@ -1572,5 +1572,19 @@
     "missingHint": "Seit über einem Tag kein Kontakt zum Gerät.",
     "new": "Neu",
     "newHint": "Das Gerät hat sich noch nicht gemeldet."
+  },
+  "quick": {
+    "title": "Schnell erledigt",
+    "who": "Kinder",
+    "all": "Alle",
+    "pick": "Wählen Sie, für wen es gilt.",
+    "extra": "Extrazeit jetzt",
+    "extraHint": "Verlängert ein laufendes Zeitlimit. Wo die Apps gesperrt sind, werden sie so lange geöffnet.",
+    "change": "Regeln ändern für",
+    "today": "Rest des Tages",
+    "limit": "Bildschirmzeit darin",
+    "back": "Zurück zu den üblichen Regeln",
+    "isBack": "es gelten wieder die üblichen Regeln",
+    "given": "{{time}} extra"
   }
 }

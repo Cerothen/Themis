@@ -6,6 +6,7 @@ import { api, unwrap } from '../api/client';
 import { useCan } from '../api/hooks';
 import { useList, type Ent } from '../entities/rest';
 import { LiveCards, WaitingCard } from './LiveCards';
+import { QuickActions } from './QuickActions';
 import { ReconnectCard } from './ReconnectCard';
 
 /** Dashboard: who and what is set up, what is waiting for an answer, and what is going on right now. */
@@ -26,6 +27,7 @@ export function Dashboard() {
   return (
     <Stack>
       {health.data?.backupOverdue && <Alert color="yellow">{t('ops.backupOverdue')}</Alert>}
+      {can('children.time') && <QuickActions />}
       <SimpleGrid cols={{ base: 1, xs: 3 }}>
         {tiles.filter((x) => x[3]).map(([label, n, onClick]) => (
           <Card key={label} withBorder onClick={onClick} style={{ cursor: 'pointer' }}>

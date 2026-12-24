@@ -4010,6 +4010,11 @@ export interface components {
             id: string;
             name: string;
             /**
+             * @description What the temporary window running now allows
+             * @enum {string}
+             */
+            tempMode?: "unlimited" | "time_limited" | "no_access" | "pause";
+            /**
              * Format: date-time
              * @description End of the temporary window running now
              */

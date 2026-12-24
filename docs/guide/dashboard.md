@@ -4,9 +4,13 @@ The page you land on: what is happening now, and what waits for you.
 
 ![The dashboard](images/dashboard.webp)
 
+- **Quick actions** do one thing for one child, several, or all of them. Choose the children (**All** picks everybody), then press:
+  - **Extra time now**: 15 minutes, 30 minutes or an hour more. It adds to a time limit that is running. Where the apps are locked, it opens them for that long.
+  - **Change the rules for** a while: choose how long, then **No limit**, **Time limited** (and how much screen time) or **No access**. It starts at once and beats every schedule. Of several, the one started last counts.
+  - **Back to the usual rules** ends the changes early. It shows when a child you chose has any.
 - **Getting started** lists the first steps until each is done.
 - **Counts** of children, devices and policies open their pages. Policies are the ones you made; the default policies every household has are not counted.
-- **Right now** has a card for each child: the device in use and the app in front, time left, time used today, what is in the bank, and any changed rules with their end. The badge says whether each device is [in touch](devices.md). The **+** buttons give time at once.
+- **Right now** has a card for each child: the device in use and the app in front, time left, time used today, what is in the bank, and any changed rules with their end. The badge says whether each device is [in touch](devices.md). The **+** button gives that child time at once.
 - **Requests** from children can be approved or refused right here ([Requests](chores-and-requests.md#requests)).
 - **Waiting to reconnect** shows devices that ask to come back, for example after *Force delete*. Approve only a device you know.
 - A warning appears when a scheduled backup is overdue.

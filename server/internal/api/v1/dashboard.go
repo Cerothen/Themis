@@ -2,6 +2,8 @@ package v1
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"net/http"
 	"slices"
 	"time"
@@ -33,6 +35,7 @@ type ChildLive struct {
 	BankSeconds  int64   `json:"bankSeconds"`
 	TodaySeconds int64   `json:"todaySeconds"`
 	TempUntil    *string `json:"tempUntil,omitempty" format:"date-time" doc:"End of the temporary window running now"`
+	TempMode     *string `json:"tempMode,omitempty" enum:"unlimited,time_limited,no_access,pause" doc:"What the temporary window running now allows"`
 }
 
 // Live is the dashboard: children and devices the caller may see.
@@ -67,9 +70,12 @@ func registerDashboard(api huma.API, d *Deps) {
 					if c.BankSeconds, err = BankSeconds(ctx, d.DB, c.ID); err != nil {
 						return nil, err
 					}
-					if err := d.DB.QueryRowContext(ctx, `SELECT (SELECT coalesce(sum(seconds), 0) FROM usage_daily WHERE child_id = ? AND day = ?),
-						(SELECT max(ends_at) FROM temp_window WHERE child_id = ? AND starts_at <= ? AND ends_at > ?)`,
-						c.ID, d.Now().Format(time.DateOnly), c.ID, now, now).Scan(&c.TodaySeconds, &c.TempUntil); err != nil {
+					if err := d.DB.QueryRowContext(ctx, `SELECT coalesce(sum(seconds), 0) FROM usage_daily WHERE child_id = ? AND day = ?`, c.ID, d.Now().Format(time.DateOnly)).Scan(&c.TodaySeconds); err != nil {
+						return nil, err
+					}
+					// The one started last outranks the others, as in LoadTemp.
+					if err := d.DB.QueryRowContext(ctx, `SELECT ends_at, mode FROM temp_window WHERE child_id = ? AND starts_at <= ? AND ends_at > ? ORDER BY starts_at DESC, id DESC LIMIT 1`,
+						c.ID, now, now).Scan(&c.TempUntil, &c.TempMode); err != nil && !errors.Is(err, sql.ErrNoRows) {
 						return nil, err
 					}
 				}

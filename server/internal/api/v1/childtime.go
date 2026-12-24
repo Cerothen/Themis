@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -68,6 +69,13 @@ func (d *Deps) currentSegment(ctx context.Context, child, device string) (policy
 // fetch it, so an offline device catches up and nothing is counted twice.
 func (d *Deps) giveTime(ctx context.Context, child, device string, seconds int, chore bool, user string) error {
 	seg, ok := d.currentSegment(ctx, child, device)
+	if !ok { // no device yet to tell the rules for; a temporary window is known all the same
+		if temp, err := LoadTemp(ctx, d.DB, child, d.Now()); err == nil {
+			if i := slices.IndexFunc(temp, func(t policy.TempWindow) bool { return !t.Starts.After(d.Now()) }); i >= 0 {
+				seg, ok = policy.Segment{Mode: temp[i].Mode, WindowRef: "temp/" + temp[i].ID}, true
+			}
+		}
+	}
 	var err error
 	switch {
 	case ok && seg.Mode == "time_limited" && seconds < 0:

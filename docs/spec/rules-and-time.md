@@ -36,7 +36,7 @@ A schedule has windows: days, start, end and a mode. An end at or before the sta
 
 When windows overlap, the schedule higher in the list wins, then the earlier window. **Holidays** link to schedules in order: on its dates the first matching holiday replaces that schedule's windows with another weekday's, no limit, or no access.
 
-**Temporary windows** beat every schedule. They have the same modes plus `pause` (no rules at all), run from now to an end time for a child on every device or one, and start from the web app or on the device after the override PIN, also offline.
+**Temporary windows** beat every schedule. Of several that run at once, the one started last counts, and when it ends an earlier one goes on. They have the same modes plus `pause` (no rules at all), run from now to an end time for a child on every device or one, and start from the web app or on the device after the override PIN, also offline.
 
 ## Time
 

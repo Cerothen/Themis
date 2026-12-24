@@ -79,6 +79,18 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 	if !found {
 		t.Fatal("grant missing from the shared state")
 	}
+	// Of several temporary windows the one started last counts, on the dashboard too.
+	when := func(d time.Duration) string { return time.Now().Add(d).UTC().Format(time.RFC3339) }
+	var later obj
+	c.do("POST", v+"/children/"+child+"/temp-windows", obj{"mode": "no_access", "limitMinutes": 0, "earningAllowed": false, "allowBank": false, "startsAt": when(-time.Second), "endsAt": when(5 * time.Minute)}, 201, &later)
+	var seg obj
+	c.do("GET", v+"/children/"+child+"/time", nil, 200, &seg)
+	var live struct{ Children []obj }
+	c.do("GET", v+"/live", nil, 200, &live)
+	if i := slices.IndexFunc(live.Children, func(x obj) bool { return x["id"] == child }); seg["mode"] != "no_access" || i < 0 || live.Children[i]["tempMode"] != "no_access" {
+		t.Errorf("the window started last must win: %v, %v", seg, live.Children)
+	}
+	c.do("DELETE", v+"/children/"+child+"/temp-windows/"+later["id"].(string), nil, 204, nil)
 	dc.do("DELETE", d+"/temp-windows/local-temp-1", nil, 204, nil)
 
 	// Now, apps, icons.

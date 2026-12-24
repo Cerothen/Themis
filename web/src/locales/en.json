@@ -1194,7 +1194,7 @@
     "left": "{{time}} left",
     "today": "Used today",
     "bank": "In the bank",
-    "temp": "Changed rules until {{when}}",
+    "temp": "{{mode}} until {{when}}",
     "waiting": "Waiting for your answer"
   },
   "ret": {
@@ -1572,5 +1572,19 @@
     "missingHint": "Nothing heard from the device for more than a day.",
     "new": "New",
     "newHint": "The device has not been in touch yet."
+  },
+  "quick": {
+    "title": "Quick actions",
+    "who": "Children",
+    "all": "All",
+    "pick": "Choose who it is for.",
+    "extra": "Extra time now",
+    "extraHint": "Adds to a running time limit. Where the apps are locked, it opens them for that long.",
+    "change": "Change the rules for",
+    "today": "Rest of today",
+    "limit": "Screen time in it",
+    "back": "Back to the usual rules",
+    "isBack": "the usual rules apply again",
+    "given": "{{time}} extra"
   }
 }

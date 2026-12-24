@@ -1046,6 +1046,14 @@ components:
           type: string
         name:
           type: string
+        tempMode:
+          description: What the temporary window running now allows
+          enum:
+            - unlimited
+            - time_limited
+            - no_access
+            - pause
+          type: string
         tempUntil:
           description: End of the temporary window running now
           format: date-time

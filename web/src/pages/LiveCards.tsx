@@ -46,7 +46,7 @@ function ChildCard({ child, devices }: { child: Schemas['ChildLive']; devices: S
         ))}
         <Line label={t('live.today')}>{fmt.duration(child.todaySeconds)}</Line>
         <Line label={t('live.bank')}>{fmt.duration(child.bankSeconds)}</Line>
-        {child.tempUntil && <Badge color="yellow" variant="light">{t('live.temp', { when: fmt.time(child.tempUntil) })}</Badge>}
+        {child.tempUntil && <Badge color="yellow" variant="light">{t('live.temp', { mode: t(`kid.mode.${child.tempMode ?? 'unlimited'}`), when: fmt.time(child.tempUntil) })}</Badge>}
         <div style={{ marginTop: 'auto' }}><Button size="compact-xs" variant="subtle" onClick={() => ed.open('child', child.id)}>{t('common.open')}</Button></div>
       </Stack>
     </Card>
