@@ -113,6 +113,8 @@ dependencies {
     implementation(libs.androidx.fragment)
     implementation(libs.androidx.webkit)
     implementation(libs.commons.net)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.junit4)
 }

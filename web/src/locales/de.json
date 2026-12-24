@@ -387,6 +387,18 @@
     "deviceState": "Status",
     "auditDetails": "Einzelheiten"
   },
+  "home": {
+    "preview": "Vorschau",
+    "withTime": "Mit Restzeit",
+    "noTime": "Zeit aufgebraucht",
+    "addApp": "App hinzufügen",
+    "toGroup": "App-Gruppe öffnen, in die sie soll",
+    "closed": "Zurzeit geschlossen",
+    "nothing": "Es bleibt keine App zum Anzeigen.",
+    "noGroups": "Verknüpfen Sie auf dem Reiter Apps eine App-Gruppe. Deren Apps erscheinen hier.",
+    "onlyGroups": "Nur Apps der verknüpften Gruppen erscheinen, da Apps ohne Gruppe immer gesperrt sind.",
+    "othersToo": "Apps ohne Gruppe erscheinen ebenfalls, sofern sie nicht immer gesperrt sind. Das legen Sie auf dem Reiter Apps fest."
+  },
   "links": {
     "addAll": "Alle hinzufügen",
     "removeAll": "Alle entfernen",
@@ -587,6 +599,7 @@
       "summary_weekly": "Wochenübersicht",
       "device_reconnect_requested": "Gerät wartet auf Neuverbindung",
       "device_server_untrusted": "Gerät konnte Server nicht prüfen",
+      "device_home_failed": "Startbildschirm stürzte wiederholt ab",
       "device_lockout_expiring": "Sperrschutz läuft bald ab",
       "device_lockout_released": "Gerät nach Ablauf freigegeben",
       "server_update": "Neue Version des Servers"
@@ -1257,6 +1270,7 @@
     "wrong_kind": "Das lässt sich hier nicht verknüpfen: Es ist für eine andere Art von Eintrag oder ein anderes Betriebssystem.",
     "range": "Diese Zahl ist zu klein oder zu groß.",
     "whole_number": "Geben Sie eine ganze Zahl ein.",
+    "app_id": "Geben Sie den Paketnamen einer App ohne Leerzeichen ein, etwa com.example.game.",
     "number": "Geben Sie eine Zahl ein.",
     "choose": "Wählen Sie eine der Möglichkeiten.",
     "https": "Die Adresse muss mit https:// beginnen.",
@@ -1495,7 +1509,8 @@
     "packageId": "Die ID, die der Paketmanager für das Paket zeigt, zum Beispiel Mozilla.Firefox bei winget oder firefox bei Chocolatey. Die Suche auf der Seite „Apps“ eines Computers findet sie.",
     "softwareId": "So führen die Geräte die Software auf, wenn sie installiert ist. Windows: der Dateiname des Programms, etwa vlc.exe, nicht der Name der Installationsdatei. Apple: die Bundle-ID. Damit lässt sich die Software in Softwaregruppen auswählen, und der Server erkennt, ob ein Gerät sie hat. Beim Tippen erscheint Software, die Ihre Geräte gemeldet haben.",
     "allowedAppsNoAccess": "Apps dieser Gruppe öffnen sich in diesem Zeitfenster, obwohl es keinen Zugriff gibt. Danach folgen sie wieder der Richtlinie. Für Apps, die sich immer öffnen sollen, stellen Sie ihre Gruppe in der Richtlinie auf „Immer“.",
-    "softwareAction": "Legt fest, wann sich die Apps einer Gruppe öffnen. „Nach Zeitplan“ passt für Spiele und Videos, „Immer“ für einen Taschenrechner oder eine Lese-App. Auch „Immer“ öffnet keine App, die Sie angehalten haben, die nicht in der Liste erlaubter Apps des Kontos steht oder solange auf einem gemeinsamen Gerät niemand angemeldet ist."
+    "softwareAction": "Legt fest, wann sich die Apps einer Gruppe öffnen. „Nach Zeitplan“ passt für Spiele und Videos, „Immer“ für einen Taschenrechner oder eine Lese-App. Auch „Immer“ öffnet keine App, die Sie angehalten haben, die nicht in der Liste erlaubter Apps des Kontos steht oder solange auf einem gemeinsamen Gerät niemand angemeldet ist.",
+    "homePreview": "Nur diese Richtlinie, mit den Apps ihrer verknüpften App-Gruppen. Die übrigen Richtlinien von Kind und Gerät zählen auch, und nur installierte Apps erscheinen. Apps, die Android diese App nicht sperren lässt, sind ausgeblendet, außer eine Gruppe nennt sie."
   },
   "brand": {
     "intro": "Geben Sie der App Ihren eigenen Namen und Ihr eigenes Aussehen. Leere Felder behalten, was {{name}} mitbringt.",

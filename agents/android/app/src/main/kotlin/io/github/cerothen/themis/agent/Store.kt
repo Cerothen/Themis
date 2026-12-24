@@ -139,6 +139,14 @@ class Store(private val context: Context) {
         get() = prefs.getStringSet("manualSuspended", emptySet())!!
         set(v) = prefs.edit { putStringSet("manualSuspended", v) }
     var installWindow: InstallWindow? by JsonFile("install_window.json", InstallWindow.serializer().nullable, null)
+    /** The home screen Android was told to open always; null when the person decides. */
+    var homePinned: String? by text()
+    /** The person wants this app's home screen although no policy asks for it. */
+    var homeOffered: Boolean by flag()
+    /** Launchers and other apps Android refused to block, so the home screen shows them only when a parent chose them. */
+    var unblockable: Set<String>
+        get() = prefs.getStringSet("unblockable", emptySet())!!
+        set(v) = prefs.edit { putStringSet("unblockable", v) }
     /** Wi-Fi networks this app added: SSID to a hash of its settings. */
     var wifiAdded: Map<String, Int> by JsonFile("wifi_added.json", MapSerializer(String.serializer(), Int.serializer()), emptyMap())
     /** Which places the device is inside. */

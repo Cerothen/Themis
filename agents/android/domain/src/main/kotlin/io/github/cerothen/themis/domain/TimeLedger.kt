@@ -64,6 +64,12 @@ object TimeAccount {
     /** Seconds left in [slot], or null when it has no limit. Never below 0. */
     fun remaining(slot: Slot, entries: Iterable<LedgerEntry>): Long? = raw(slot, entries)?.coerceAtLeast(0)
 
+    /** Seconds used in [slot]. */
+    fun used(slot: Slot, entries: Iterable<LedgerEntry>): Long = entries.sum(LedgerKind.USED, slot.ref)
+
+    /** Seconds used on [day], as the whole-day limit counts them. */
+    fun usedOn(day: LocalDate, zone: ZoneId, entries: Iterable<LedgerEntry>): Long = entries.sumOf { if (it.kind == LedgerKind.USED && dayOf(it, zone) == day) it.seconds else 0L }
+
     /** Seconds past the limit of [slot]: devices that were offline could not see each other's time. */
     fun overBy(slot: Slot, entries: Iterable<LedgerEntry>): Long = (-(raw(slot, entries) ?: 0)).coerceAtLeast(0)
 

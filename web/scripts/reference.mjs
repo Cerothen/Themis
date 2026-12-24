@@ -19,6 +19,7 @@ const dot = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
 const LINKED = {
   time: 'Schedules are linked on this tab. See [Schedules and holidays](schedules.md).',
   software: 'Software groups are linked on this tab, each set to On schedule, Always, Limit or Deny. See [Software groups](groups.md#software-groups).',
+  home: 'Android only. The tab starts with a preview of what the child sees. The apps come from the software groups on the Software tab. See [The home screen](home-screen.md).',
   web: 'Domain groups are linked on this tab, each with Allow or Deny. See [Domain groups](groups.md#domain-groups).',
   calling: 'Phone groups are linked on this tab, each with Allow or Deny. See [Phone groups](groups.md#phone-groups). Emergency numbers are never blocked, whatever is set here.',
   hardware: 'Hardware groups are linked on this tab. See [Hardware groups](groups.md#hardware-groups).',
@@ -29,9 +30,9 @@ const LINKED = {
 function settings() {
   const { tabs, settings: all } = read('shared/policy/settings.yaml');
   const features = new Map(read('shared/capabilities/capabilities.yaml').features.map((f) => [f.id, f.name]));
-  const word = (s, v) => (typeof v === 'boolean' ? (v ? 'On' : 'Off') : (s.options?.find((o) => o.value === v)?.name ?? `${v}${s.unit ? ` ${s.unit}` : ''}`));
+  const word = (s, v) => (typeof v === 'boolean' ? (v ? 'On' : 'Off') : s.type === 'app' && !v ? s.none : (s.options?.find((o) => o.value === v)?.name ?? `${v}${s.unit ? ` ${s.unit}` : ''}`));
   const first = (s) => (s.default && typeof s.default === 'object' ? Object.entries(s.default).map(([o, v]) => `${word(s, v)} (${OS[o]})`).join(', ') : word(s, s.default));
-  const values = (s) => (s.type === 'bool' ? 'On or off' : s.type === 'enum' ? s.options.map((o) => o.name).join(', ') : `${s.min} to ${s.max}${s.unit ? ` ${s.unit}` : ''}`);
+  const values = (s) => (s.type === 'bool' ? 'On or off' : s.type === 'enum' ? s.options.map((o) => o.name).join(', ') : s.type === 'app' ? `${s.none}, or an app` : `${s.min} to ${s.max}${s.unit ? ` ${s.unit}` : ''}`);
   const parts = tabs.map((t) => {
     const mine = all.filter((s) => s.tab === t.id);
     const bySection = [...new Set(mine.map((s) => s.section))];

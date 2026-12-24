@@ -70,6 +70,7 @@ export const EDITOR_HELP: Record<string, string> = {
   policy: 'policies.md',
   'policy/time': 'settings-reference.md#time-and-schedules',
   'policy/software': 'settings-reference.md#software',
+  'policy/home': 'home-screen.md',
   'policy/web': 'settings-reference.md#web',
   'policy/calling': 'settings-reference.md#calling',
   'policy/games': 'settings-reference.md#games-and-learning',

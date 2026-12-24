@@ -325,4 +325,22 @@
     <string name="grant_failed">Non ha funzionato. Associa una volta il debug wireless nell’utente principale o usa uno degli altri modi.</string>
     <string name="usage_parent">Le regole bloccano ora le impostazioni di Android. Un genitore le apre con il PIN del dispositivo.</string>
     <string name="no_phone">Qui non c’è un’app per telefonare.</string>
+    <string name="home_use">Usa come schermata iniziale</string>
+    <string name="home_choose_title">Scegli la schermata iniziale</string>
+    <string name="home_choose_text">I tuoi genitori vogliono che questa app sia la schermata iniziale. Premi Scegli e selezionala.</string>
+    <string name="home_left">Ancora %1$s</string>
+    <string name="home_used_up">Tempo finito</string>
+    <string name="home_banked">%1$s nella tua banca</string>
+    <string name="home_no_apps">In questo momento non ci sono app da aprire.</string>
+    <string name="home_closed">%1$s, chiusa per ora</string>
+    <string name="home_page">Pagina %1$d di %2$d</string>
+    <string name="home_gone">Impossibile aprire %1$s.</string>
+    <string name="dock_call">Chiama</string>
+    <string name="dock_sign_in">Accedi</string>
+    <string name="dock_earn">Guadagna</string>
+    <string name="dock_ask">Chiedi</string>
+    <string name="dock_games">Giochi</string>
+    <string name="dock_bank">Banca</string>
+    <string name="dock_switch">Cambia</string>
+    <string name="dock_more">Altro</string>
 </resources>

@@ -50,6 +50,7 @@ data class DeviceEvent(
         const val LOCATION = "location"
         const val PLACE = "place"
         const val SERVER_UNTRUSTED = "server_untrusted"
+        const val HOME_FAILED = "home_failed"
     }
 }
 

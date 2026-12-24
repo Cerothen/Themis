@@ -69,6 +69,8 @@ categories:
     name: Usage and history
   - id: blocking
     name: Blocking and limits
+  - id: home
+    name: Home screen
   - id: screen
     name: Screen viewing
   - id: apps
@@ -398,6 +400,7 @@ features:
         - tier: device_owner
           minSdk: 26
           api: setLockTaskPackages + Activity.startLockTask
+          notes: The home screen set to locked down. On Android 8 it also hides Home, recent apps and notifications.
         - tier: device_owner
           minSdk: 28
           api: setLockTaskFeatures
@@ -409,6 +412,66 @@ features:
       support: none
     macos:
       support: none
+
+  # ----------------------------------------------------------------- home
+  - id: home.launcher
+    category: home
+    name: Be the home screen, so that no other can be chosen
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: AccessibilityService (opens this app's home screen when another one appears)
+          notes: Chosen once by hand on the device. The other home screen can be seen for a moment.
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.addPersistentPreferredActivity
+          notes: Set without a question on the device. The device's own home screen comes back when this app's fails 3 times in 5 minutes.
+    ios:
+      support: none
+      notes: Apps that aren't allowed are hidden from the iPhone's own home screen instead.
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+
+  - id: home.app_grid
+    category: home
+    name: Home screen with only the allowed apps, the time left and a call button
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: Activity with CATEGORY_HOME
+          notes: Calls only on devices that can make them.
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
+
+  - id: home.handover
+    category: home
+    name: Hand over to another home screen while the rules are paused
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: This app's home screen opens the other one
+          notes: This app's home screen can be seen for a moment.
+        - tier: device_owner
+          minSdk: 26
+          api: DevicePolicyManager.addPersistentPreferredActivity, clearPackagePersistentPreferredActivities
+    ios:
+      support: none
+    windows:
+      support: none
+    macos:
+      support: none
+    verify: true
 
   # --------------------------------------------------------------- screen
   - id: screen.snapshot

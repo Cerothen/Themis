@@ -108,6 +108,10 @@ func checkValue(t *testing.T, s Setting, v any) {
 			}
 		}
 		t.Errorf("%s: default %v is not one of the options", s.Key, v)
+	case "app":
+		if v != "" || s.None == "" {
+			t.Errorf("%s: an app setting starts empty and says what that means", s.Key)
+		}
 	default:
 		t.Errorf("%s: unknown type %q", s.Key, s.Type)
 	}

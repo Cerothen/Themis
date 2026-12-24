@@ -387,6 +387,18 @@
     "deviceState": "Status",
     "auditDetails": "Details"
   },
+  "home": {
+    "preview": "Preview",
+    "withTime": "With time left",
+    "noTime": "No time left",
+    "addApp": "Add an app",
+    "toGroup": "Open the software group it should be in",
+    "closed": "Closed for now",
+    "nothing": "No app is left to show.",
+    "noGroups": "Link a software group on the Software tab. Its apps appear here.",
+    "onlyGroups": "Only apps of the linked groups appear, as apps in no group are always blocked.",
+    "othersToo": "Apps in no group appear too, unless they are always blocked. That is set on the Software tab."
+  },
   "links": {
     "addAll": "Add all",
     "removeAll": "Remove all",
@@ -587,6 +599,7 @@
       "summary_weekly": "Weekly summary",
       "device_reconnect_requested": "Device waiting to reconnect",
       "device_server_untrusted": "Device could not verify the server",
+      "device_home_failed": "Home screen kept failing",
       "device_lockout_expiring": "Device close to lock-out expiry",
       "device_lockout_released": "Device released after expiry",
       "server_update": "New version of the server"
@@ -1257,6 +1270,7 @@
     "wrong_kind": "This can’t be linked here: it is for another kind of item or operating system.",
     "range": "This number is too small or too large.",
     "whole_number": "Enter a whole number.",
+    "app_id": "Enter an app's package name without spaces, such as com.example.game.",
     "number": "Enter a number.",
     "choose": "Choose one of the options.",
     "https": "The address must start with https://.",
@@ -1495,7 +1509,8 @@
     "packageId": "The ID that the package manager shows for the package, such as Mozilla.Firefox for winget or firefox for Chocolatey. The search in the Apps tab of a computer finds it.",
     "softwareId": "How devices list the software once it is installed. Windows: the program’s file name such as vlc.exe, not the name of the installer. Apple: the bundle ID. With it the software can be chosen in software groups, and the server can tell whether a device has it. Start typing to find software your devices have reported.",
     "allowedAppsNoAccess": "Apps of this group open during this window although it gives no access. Outside it they follow the policy again. For apps that should always open, set their group to Always in the policy instead.",
-    "softwareAction": "Says when the apps of a group open. On schedule suits games and videos, Always suits a calculator or a reading app. Even Always doesn’t open an app that you suspended, that isn’t in the account’s list of allowed apps, or while nobody is signed in on a shared device."
+    "softwareAction": "Says when the apps of a group open. On schedule suits games and videos, Always suits a calculator or a reading app. Even Always doesn’t open an app that you suspended, that isn’t in the account’s list of allowed apps, or while nobody is signed in on a shared device.",
+    "homePreview": "This policy alone, with the apps of its linked software groups. The child’s and the device’s other policies count as well, and only installed apps appear. Apps that Android won’t let this app block are hidden unless a group names them."
   },
   "brand": {
     "intro": "Give the app your own name and look. An empty field keeps what {{name}} brings.",

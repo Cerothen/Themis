@@ -11,6 +11,8 @@ The app on the device shows the child where they stand, and gives a parent the m
 - Buttons for what is possible now: **Earn time**, **Use banked time**, **Ask for more time**, **Free-time games**, **Chores**.
 - **That's not me** or **Switch child** lets another child sign in.
 
+The app can also be the device's home screen, with only the allowed apps on it: see [The home screen](home-screen.md).
+
 ## When something is blocked
 
 ![A blocked app](images/app-blocked.webp)

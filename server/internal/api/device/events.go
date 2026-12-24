@@ -18,8 +18,8 @@ import (
 
 // Event is something that happened on a device. Which fields matter depends on Type.
 type Event struct {
-	Type    string `json:"type" enum:"usage,dns,web,call,time_request,chore_done,app_request,overuse,earning_revoked,location,place,server_untrusted"`
-	ChildID string `json:"childId,omitempty" doc:"Required except for call, location, place and server_untrusted"`
+	Type    string `json:"type" enum:"usage,dns,web,call,time_request,chore_done,app_request,overuse,earning_revoked,location,place,server_untrusted,home_failed"`
+	ChildID string `json:"childId,omitempty" doc:"Required except for call, location, place, server_untrusted and home_failed"`
 	At      string `json:"at,omitempty" format:"date-time" doc:"Default: now"`
 	Day     string `json:"day,omitempty" format:"date" doc:"usage, dns, chore_done: the device's local day"`
 	Seq     int64  `json:"seq,omitempty" doc:"web, call: the device's own id, so re-uploads are ignored"`
@@ -88,7 +88,7 @@ func registerEvents(api huma.API, d *Deps, tags []string) {
 				name, ok := allowed[e.ChildID]
 				if !ok {
 					switch e.Type {
-					case "call", "location", "place", "server_untrusted":
+					case "call", "location", "place", "server_untrusted", "home_failed":
 						// Kept without a child: the child may have left this device
 						// since, and an emergency call must never be lost.
 						e.ChildID = ""
@@ -304,15 +304,19 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 			event = "place.left"
 		}
 		return &notify.Message{Event: event, ChildID: e.ChildID, DeviceID: dev, Args: notify.Args{"child": notify.NameOr(child, "a_device"), "place": place}, URL: "/reports/location?device=" + dev}, nil
-	case "server_untrusted":
+	case "server_untrusted", "home_failed":
 		// One alert a day per device is enough.
-		n, err := exec(`INSERT INTO audit_log (id, actor_kind, actor_id, action, target, at) SELECT ?, 'device', ?, 'device.server_untrusted', ?, ?
-			WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'device.server_untrusted' AND actor_id = ? AND at > ?)`,
-			ids.New(), dev, "device/"+dev, entity.Timestamp(d.Now()), dev, entity.Timestamp(d.Now().Add(-24*time.Hour)))
+		event, urgency := "device."+e.Type, "high"
+		if e.Type == "home_failed" {
+			urgency = ""
+		}
+		n, err := exec(`INSERT INTO audit_log (id, actor_kind, actor_id, action, target, at) SELECT ?, 'device', ?, ?, ?, ?
+			WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = ? AND actor_id = ? AND at > ?)`,
+			ids.New(), dev, event, "device/"+dev, entity.Timestamp(d.Now()), event, dev, entity.Timestamp(d.Now().Add(-24*time.Hour)))
 		if err != nil || n == 0 {
 			return nil, err
 		}
-		return &notify.Message{Event: "device.server_untrusted", DeviceID: dev, Urgency: "high", Args: notify.Args{"device": deviceName(ctx, tx, dev)}, URL: "/devices?open=device:" + dev}, nil
+		return &notify.Message{Event: event, DeviceID: dev, Urgency: urgency, Args: notify.Args{"device": deviceName(ctx, tx, dev)}, URL: "/devices?open=device:" + dev}, nil
 	case "earning_revoked":
 		return &notify.Message{Event: "earning.revoked", ChildID: e.ChildID, URL: "/reports/learning?child=" + e.ChildID,
 			Args: notify.Args{"child": child, "questions": notify.Count{N: e.Questions, Unit: "questions"}, "time": notify.Span(time.Duration(e.Seconds) * time.Second)}}, nil

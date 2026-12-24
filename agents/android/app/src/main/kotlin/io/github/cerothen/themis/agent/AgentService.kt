@@ -218,6 +218,7 @@ class AgentService : Service(), Commands.Host {
             val changed = known && now != source || !known && now != null && app.store.wakeRegistered == null
             source = now
             known = true
+            app.home.appsChanged()
             val list = intent.action != Intent.ACTION_PACKAGE_CHANGED && !intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
             if (!list && !changed) return
             DebugLog.i(TAG, "${intent.action?.substringAfterLast('.')} ${intent.data?.schemeSpecificPart}; a push could come from ${now ?: "nowhere"}")
@@ -433,7 +434,9 @@ class AgentService : Service(), Commands.Host {
      */
     private fun recordUsage(fg: String?, rules: ChildRules?) {
         val today = LocalDate.now()
-        val pkg = fg?.takeUnless { rules == null || it == packageName || it == "com.android.systemui" || it == "android" }
+        // This app's own home screen shows as used where other home screens do.
+        val own = LauncherActivity.front && rules?.flag("time.count_system_apps") == true
+        val pkg = fg?.takeUnless { rules == null || it == packageName && !own || it == "com.android.systemui" || it == "android" }
         appUsage.observe(SystemClock.elapsedRealtime(), today.toString(), app.enforcer.childId(), pkg)
         val before = app.store.usage
         val after = appUsage.drainInto(before, recentDays())

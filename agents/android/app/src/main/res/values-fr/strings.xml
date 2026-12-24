@@ -325,4 +325,22 @@
     <string name="grant_failed">Cela n’a pas marché. Associe une fois le débogage sans fil dans l’utilisateur principal, ou choisis un autre moyen.</string>
     <string name="usage_parent">Les règles bloquent les paramètres d’Android en ce moment. Un parent les ouvre avec le code PIN de l’appareil.</string>
     <string name="no_phone">Il n’y a pas d’application de téléphone ici.</string>
+    <string name="home_use">Utiliser comme écran d’accueil</string>
+    <string name="home_choose_title">Choisir l’écran d’accueil</string>
+    <string name="home_choose_text">Tes parents veulent que cette application soit l’écran d’accueil. Appuie sur Choisir et sélectionne-la.</string>
+    <string name="home_left">Encore %1$s</string>
+    <string name="home_used_up">Temps écoulé</string>
+    <string name="home_banked">%1$s dans ta banque</string>
+    <string name="home_no_apps">Aucune application à ouvrir pour l’instant.</string>
+    <string name="home_closed">%1$s, fermée pour l’instant</string>
+    <string name="home_page">Page %1$d sur %2$d</string>
+    <string name="home_gone">Impossible d’ouvrir %1$s.</string>
+    <string name="dock_call">Appeler</string>
+    <string name="dock_sign_in">Connexion</string>
+    <string name="dock_earn">Gagner</string>
+    <string name="dock_ask">Demander</string>
+    <string name="dock_games">Jeux</string>
+    <string name="dock_bank">Banque</string>
+    <string name="dock_switch">Changer</string>
+    <string name="dock_more">Plus</string>
 </resources>

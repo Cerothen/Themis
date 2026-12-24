@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../api/client';
 import { Info } from '../help/help';
 import { useRegistryText } from '../lib/registryText';
+import { AppField, nameOf, useKnownApps } from './AppField';
 import { KtTip } from './KtTip';
 import { KtSupportBadge } from './KtSupportBadge';
 
@@ -77,6 +78,7 @@ export function KtSettingField({
       {setting.type === 'enum' && (
         <Select aria-label={reg(setting.name)} value={String(shown ?? '')} data={(setting.options ?? []).map((o) => ({ value: o.value, label: reg(o.name) }))} disabled={lock} allowDeselect={false} onChange={(v) => v && onChange(v)} />
       )}
+      {setting.type === 'app' && <AppSetting setting={setting} value={String(shown ?? '')} disabled={lock} onChange={onChange} />}
       {error && <Text size="xs" c="red">{error}</Text>}
       {unset && (
         <Text size="xs" c="dimmed">
@@ -85,6 +87,14 @@ export function KtSettingField({
       )}
     </Stack>
   );
+}
+
+/** One app: those the devices have are offered, any other can be typed in. Empty means none. */
+function AppSetting({ setting, value, disabled, onChange }: { setting: Setting; value: string; disabled: boolean; onChange: (v: string) => void }) {
+  const reg = useRegistryText();
+  const known = useKnownApps('android').filter((a) => setting.role !== 'home' || a.home);
+  const app = known.find((a) => a.package === value);
+  return <AppField aria-label={reg(setting.name)} known={known} value={value} placeholder={setting.none && reg(setting.none)} description={app && nameOf(app)} inputWrapperOrder={['input', 'description']} clearable disabled={disabled} onChange={(v) => onChange(v.trim())} />;
 }
 
 /** Marks a setting that the other kind of policy doesn't have. */
@@ -104,6 +114,7 @@ export function valueText(s: Setting | undefined, v: unknown, t: (k: string) => 
   if (typeof v === 'boolean') return t(v ? 'settings.on' : 'settings.off');
   const option = s?.options?.find((o) => o.value === v);
   if (option) return reg(option.name);
+  if (s?.type === 'app' && !v) return reg(s.none ?? '');
   return typeof v === 'number' && s?.unit ? `${v} ${reg(s.unit)}` : String(v ?? '');
 }
 

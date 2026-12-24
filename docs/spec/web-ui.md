@@ -66,7 +66,7 @@ A window is 780 px wide. One with many tabs grows until they fit, to 1440 px at 
 
 An editor takes the item's **edit lock**. When someone else holds it, the editor is read-only and says who and until when. When the lock runs out, the editor stops and offers to take it again. Lists show who is editing an item. Closing an editor with unsaved changes asks first, also with Escape or the browser's back button.
 
-The **policy editor** draws its fields from `GET /settings/registry`. Each setting is unset or set, shows the support badge of the capability it needs, and only appears for its systems.
+The **policy editor** draws its fields from `GET /settings/registry`. Each setting is unset or set, shows the support badge of the capability it needs, and only appears for its systems. A setting of type `app` picks one of the reported apps (with `role: home` only home screens) or takes a typed package name; empty means what its `none` says. The **Home screen** tab starts with a preview (`HomePreview`) of this policy's linked software groups, with time and without; it adds apps by opening one of those groups, so there is no second list.
 
 **Child editor:** picture or symbol, time today and in the bank, temporary windows, grade, accessibility, policies, free-time games, sign-in, download or delete collected data.
 

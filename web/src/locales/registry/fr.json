@@ -294,5 +294,21 @@
   "Open a terminal on devices": "Ouvrir un terminal sur les appareils",
   "Install an app remotely": "Installer une appli à distance",
   "Package managers (winget, Chocolatey, UniGetUI)": "Gestionnaires de paquets (winget, Chocolatey, UniGetUI)",
-  "Terminal": "Terminal"
+  "Terminal": "Terminal",
+  "Home screen": "Écran d’accueil",
+  "Which home screen": "Quel écran d’accueil",
+  "Free choice: whoever uses the device picks its home screen, and this app is only one of the choices. Always this app: its own home screen, with only the apps the rules allow; another one can't be chosen. Locked down: the same, and only the apps shown there can open at all, without quick settings. Signing in through a browser, picking files and sharing may then fail in some apps.": "Choix libre : la personne qui utilise l’appareil choisit son écran d’accueil, et cette application n’est qu’un des choix. Toujours cette application : son propre écran d’accueil, avec seulement les applications que les règles autorisent ; on ne peut pas en choisir un autre. Verrouillé : pareil, et seules les applications affichées peuvent s’ouvrir, sans réglages rapides. La connexion par un navigateur, le choix de fichiers et le partage peuvent alors échouer dans certaines applications.",
+  "Free choice": "Choix libre",
+  "Always this app": "Toujours cette application",
+  "Always this app, locked down": "Toujours cette application, verrouillé",
+  "Apps that are closed for now": "Applications fermées pour le moment",
+  "Allowed apps whose time is used up, or that have no access at the moment. Closed ones are grey with a lock, and a tap says why. Apps that are always blocked never appear.": "Applications autorisées dont le temps est épuisé ou qui n’ont pas d’accès en ce moment. Elles sont grises avec un cadenas, et un appui dit pourquoi. Les applications toujours bloquées n’apparaissent jamais.",
+  "Show as closed": "Afficher comme fermées",
+  "Hide": "Masquer",
+  "While the rules are off": "Quand les règles sont désactivées",
+  "Home screen while the rules are paused": "Écran d’accueil pendant la pause des règles",
+  "During a pause this home screen takes over, and this app's own comes back when the pause ends. If it isn't installed, the device's own is used. Only matters when this app is the home screen.": "Pendant une pause, cet écran d’accueil prend le relais, et celui de cette application revient ensuite. S’il n’est pas installé, celui de l’appareil est utilisé. N’a d’effet que si cette application est l’écran d’accueil.",
+  "The device's own": "Celui de l’appareil",
+  "Use it in No limit windows too": "L’utiliser aussi dans les plages sans limite",
+  "Hands over in schedule windows without a time limit as well. Every other rule still holds there: blocked apps stay blocked.": "Passe aussi le relais dans les plages horaires sans limite. Toutes les autres règles y restent valables : les applications bloquées restent bloquées."
 }

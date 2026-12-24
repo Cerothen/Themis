@@ -26,6 +26,7 @@ New here? Read [Getting started](getting-started.md) and [How rules work](how-ru
 - [Policy groups](groups.md)
 - [Schedules and holidays](schedules.md)
 - [Places](places.md)
+- [The home screen](home-screen.md)
 
 ## Devices
 

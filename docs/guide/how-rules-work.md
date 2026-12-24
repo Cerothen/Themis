@@ -31,7 +31,7 @@ When nobody is signed in on a shared device, the child's policies are left out.
 
 ## What is never blocked
 
-Emergency numbers, the home screen, the phone's dialer and the Themis app itself. After an emergency call, all call rules are off on that device for 2 hours and parents get an urgent message.
+Emergency numbers, the home screen, the phone's dialer and the Themis app itself. Which home screen an Android device shows is a [setting of its own](home-screen.md). After an emergency call, all call rules are off on that device for 2 hours and parents get an urgent message.
 
 On Android a push app that wakes the device, such as ntfy, always keeps running in the background and connected, even with no time left, when its group is denied or when you suspend it. Your rules still decide whether the child can open it. With full control the child can't uninstall it either, nor stop it or turn it off on Android 11 and newer; you can remove it from the device's **Apps** tab. With Firebase set up the device doesn't need the push app, and it is an app like any other.
 

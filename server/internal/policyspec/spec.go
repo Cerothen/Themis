@@ -32,8 +32,10 @@ type Setting struct {
 	Section string   `yaml:"section" json:"section"`
 	Name    string   `yaml:"name" json:"name"`
 	Help    string   `yaml:"help,omitempty" json:"help,omitempty"`
-	Type    string   `yaml:"type" json:"type"` // bool, int or enum
+	Type    string   `yaml:"type" json:"type"` // bool, int, enum or app
 	Options []Option `yaml:"options,omitempty" json:"options,omitempty"`
+	Role    string   `yaml:"role,omitempty" json:"role,omitempty" doc:"Type app: which apps to offer; home are those that can be the home screen"`
+	None    string   `yaml:"none,omitempty" json:"none,omitempty" doc:"Type app: what an empty value means"`
 	Min     *int     `yaml:"min,omitempty" json:"min,omitempty"`
 	Max     *int     `yaml:"max,omitempty" json:"max,omitempty"`
 	Unit    string   `yaml:"unit,omitempty" json:"unit,omitempty"`

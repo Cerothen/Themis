@@ -7,10 +7,12 @@ import { useRegistryText } from '../../lib/registryText';
 import { KtFieldset } from '../../kit/KtFieldset';
 import { useProblem, type FormTab } from '../../kit/KtFormState';
 import { KtSettingField, type Setting } from '../../kit/KtSettingField';
+import { rules } from '../../lib/validate';
 import { partAt } from '../../lib/problems';
 import { Info } from '../../help/help';
 import type { FormProps } from '../define';
 import { useOptions } from '../rest';
+import { HomePreview } from './homePreview';
 import { LinkRows, useBind, type Row } from './ui';
 
 interface ItemKind {
@@ -102,6 +104,13 @@ function Section({ p, settings, name, os }: { p: FormProps; settings: Setting[];
   );
 }
 
+/** An app that is named by hand must at least look like one. */
+export function policyProblems(d: FormProps['d']) {
+  const path = 'home.handover_app';
+  const code = rules.androidApp(String((d.settings as Record<string, unknown> | null)?.[path] ?? ''));
+  return code ? [{ path: `settings.${path}`, code }] : [];
+}
+
 /** Whether this kind of policy has the setting. */
 const inKind = (s: Setting, kind: string) => !s.kinds?.length || s.kinds.includes(kind);
 
@@ -128,6 +137,7 @@ export function usePolicyTabs(p: FormProps): FormTab[] {
         content: () => (
           <Stack>
             {p.d.isDefault ? <Alert color="blue" variant="light">{t('f.defaultPolicyHint')}</Alert> : <Text size="sm" c="dimmed">{t('f.unsetHint')}</Text>}
+            {x.tab.id === 'home' && <HomePreview p={p} />}
             {x.links.map((k) => <ItemLinks key={k.kind} p={p} k={k} os={os} />)}
             {[...new Set(x.settings.map((s) => s.section))].map((sec) => <Section key={sec} p={p} name={sec} os={os} settings={x.settings.filter((s) => s.section === sec)} />)}
           </Stack>

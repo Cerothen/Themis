@@ -50,6 +50,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     private var lastSuspended: Set<String>? = null
     private var lastFullSync = 0L
     private var lastStatusBarLocked: Boolean? = null
+    private val home get() = AgentApp.from(ctx).home
     /** Lockdowns, hardware and Wi-Fi, set as Device Owner. */
     val device = DeviceRules(ctx, store)
     /** A phone call is active: the microphone is never blocked during one. */
@@ -104,6 +105,10 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("blocking.app_block", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.time_limits", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.lock_now", isAdminActive || ownsUser, "needs Device admin"),
+            cap("blocking.kiosk", ownsUser, "needs Device Owner"),
+            cap("home.launcher", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
+            cap("home.app_grid", true, ""),
+            cap("home.handover", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.status_bar", ownsUser, "needs Device Owner"),
             cap("apps.self_update", isDeviceOwner, "needs Device Owner for silent updates"),
             cap("device.location", hasLocation(), "needs the Location permission (granted by Device Owner or allowed in Admin info)"),
@@ -181,15 +186,16 @@ class Enforcer(private val ctx: Context, private val store: Store) {
      */
     private fun partOfSystem(pkg: String, elsewhere: Set<String>): Boolean {
         val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return pkg in elsewhere
-        if (pkg == homeApp || pkg == settingsApp) return true
+        if (pkg == homeApp || pkg == settingsApp || pkg in home.builtIn()) return true
         return info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 &&
             pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg), 0).isEmpty()
     }
 
-    /** Packages the agent never blocks: itself, the launcher, the phone app and emergency apps, the system UI. */
+    /** Packages the agent never blocks: itself, the home screen in use and those that came with the device, the phone app and emergency apps, the system UI. */
     fun essentialPackages(): Set<String> {
         val out = mutableSetOf(ctx.packageName, "com.android.systemui", "android")
         homeApp?.let(out::add)
+        out += home.builtIn()
         ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage?.let(out::add)
         listOf("com.android.emergency", "com.google.android.dialer", "com.android.phone").forEach(out::add)
         return out
@@ -213,6 +219,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         val manual = store.manualSuspended
         val held = held(launchable)
         val wakeApp = WakePush.keep(ctx)
+        val homes = home.packages()
         return pm.getInstalledPackages(0).mapNotNull { p ->
             val ai = p.applicationInfo ?: return@mapNotNull null
             ServerClient.InstalledApp(
@@ -229,6 +236,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
                 },
                 wakes = true.takeIf { p.packageName == wakeApp },
                 category = CATEGORIES[ai.category] ?: "game".takeIf { ai.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME != 0 },
+                home = true.takeIf { p.packageName in homes },
             )
         }.sortedBy { it.`package` }
     }
@@ -273,7 +281,9 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             usedToday = if (child == null) emptyMap() else usedOn(child, now.atZone(zone).toLocalDate().toString()),
             localTemp = store.localTemp,
             extraAllowed = adminApps() + if (installsOpen(child)) setOf(PLAY_STORE) else emptySet(),
-            launcher = setOfNotNull(homeApp),
+            // This app's home screen counts like any other; its pages, such as the learning games, don't.
+            launcher = setOfNotNull(homeApp).minus(ctx.packageName) + if (LauncherActivity.front) setOf(ctx.packageName) else emptySet(),
+            ownHome = ctx.packageName,
             system = { partOfSystem(it, elsewhere) },
         )
     }
@@ -289,8 +299,15 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         Lockout.state(store) == Lockout.State.RELEASED || !canBlock -> emptySet()
         Lockout.state(store) == Lockout.State.LOCKED -> launchable - essentialPackages() - adminApps()
         policy?.paused == true -> emptySet()
-        else -> policy?.suspendSet(launchable).orEmpty() + (store.manualSuspended - essentialPackages() - adminApps())
+        else -> policy?.suspendSet(launchable).orEmpty() + (store.manualSuspended + home.blocked(policy) - essentialPackages() - adminApps())
     } - setOfNotNull(if (ownsUser) WakePush.keep(ctx) else null)
+
+    /** Every app that isn't blocked now, those without an icon included: apps open parts of the system, such as the file picker. */
+    @Suppress("DEPRECATION")
+    fun openApps(): Set<String> = pm.getInstalledApplications(0).mapTo(mutableSetOf()) { it.packageName } - held(launchablePackages()) - home.packages()
+
+    /** Whether the device lets this app block [pkg]. */
+    fun canBlock(pkg: String): Boolean = pkg !in store.unblockable
 
     /** Apps were blocked or opened since the list of apps was last reported. */
     @Volatile var appsChanged = false
@@ -298,7 +315,8 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     /** Applies [policy]; returns whether [foreground] was blocked. */
     fun apply(policy: Policy?, foreground: String?, screenOn: Boolean): Boolean {
         val lockout = Lockout.state(store)
-        if (lockout == Lockout.State.RELEASED) { liftAll(); return false }
+        if (lockout == Lockout.State.RELEASED) { liftAll(); home.apply(policy); home.settle(policy, foreground); return false }
+        if (policy != null) home.apply(policy)
         val open = essentialPackages() + adminApps()
         val locked = lockout == Lockout.State.LOCKED
         // Nothing holds during a pause; only this app can't be removed.
@@ -323,7 +341,11 @@ class Enforcer(private val ctx: Context, private val store: Store) {
                 (want - prev.orEmpty()).takeIf { it.isNotEmpty() }?.let { "; now blocked: ${it.sorted().joinToString()}" }.orEmpty() +
                 (prev.orEmpty() - want).takeIf { it.isNotEmpty() }?.let { "; now open: ${it.sorted().joinToString()}" }.orEmpty())
             if (plan.suspend.isNotEmpty()) dpm.setPackagesSuspended(admin, plan.suspend.toTypedArray(), true)
-                .takeIf { it.isNotEmpty() }?.let { DebugLog.w(TAG, "could not suspend: ${it.joinToString()}") }
+                .let { refused ->
+                    if (refused.isNotEmpty()) DebugLog.w(TAG, "could not suspend: ${refused.joinToString()}")
+                    val known = store.unblockable - plan.suspend + refused
+                    if (known != store.unblockable) { store.unblockable = known; home.appsChanged() }
+                }
             if (plan.unsuspend.isNotEmpty()) dpm.setPackagesSuspended(admin, plan.unsuspend.toTypedArray(), false)
             if (prev != null && prev != want) appsChanged = true
             lastSuspended = want
@@ -350,6 +372,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
                 BlockerAccessibilityService.block(why, appLabel(foreground))
             }
         }
+        if (policy != null) home.settle(policy, foreground)
         lifted = false
         return blocked
     }
@@ -377,6 +400,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     /** Removes Device Owner and device admin. Only reachable from Admin info and offboarding. */
     @Suppress("DEPRECATION")
     fun releaseDeviceOwner() {
+        home.release()
         lifted = false
         liftAll()
         if (isDeviceOwner) dpm.clearDeviceOwnerApp(ctx.packageName)

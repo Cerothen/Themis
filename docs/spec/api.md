@@ -86,13 +86,13 @@ Every request carries `X-Request-Nonce`. Every answer carries `X-Themis-Time`, `
 | `GET /commands`, `POST /commands/{id}/result` | Commands. The WebSocket only hints that some are waiting |
 | `POST /users/ticket` | An enrolment ticket for the app in another account of this device |
 | `POST /ledger`, `GET /shared` | Time entries up, the child's totals over all devices down |
-| `POST /events` | Batches of `usage`, `dns`, `web`, `call`, `time_request`, `chore_done`, `app_request`, `location` (`history` adds it to the trail), `place`, `overuse`, `earning_revoked` and `server_untrusted`. Repeats are ignored |
+| `POST /events` | Batches of `usage`, `dns`, `web`, `call`, `time_request`, `chore_done`, `app_request`, `location` (`history` adds it to the trail), `place`, `overuse`, `earning_revoked`, `server_untrusted` and `home_failed`. Repeats are ignored |
 | `PUT /now` | Who uses it, time left, app in front |
 | `PUT /temp-windows`, `DELETE /temp-windows/{id}` | Temporary windows started on the device |
 | `POST /sign-in/check` | Whether a child's sign-in or the device PIN is right now; 5 wrong ones a minute |
 | `PUT /children/{id}/credential`, `GET /children/{id}/avatar` | A child's own new sign-in (hash only); their picture |
 | `GET /logo`, `GET /branding/{wordmark\|background}` | The server's own pictures; the bundle's `device.branding` has their hashes |
-| `PUT /apps`, `PUT /apps/{package}/icon` | Installed apps |
+| `PUT /apps`, `PUT /apps/{package}/icon` | Installed apps; `home` marks those that can be the home screen |
 | `POST /logs` | Log lines of a debug build while somebody reads them |
 | `POST /screenshots`, `POST/DELETE /live/frame`, `GET/PUT /transfers/{id}` | Screen and files |
 | `GET /custom-games/{id}/versions/{version}/package`, `POST /custom-games/sessions`, `GET/PUT /custom-games/{id}/state` | Custom games |

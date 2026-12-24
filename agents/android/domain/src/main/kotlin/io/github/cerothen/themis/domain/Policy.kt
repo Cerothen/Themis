@@ -53,6 +53,8 @@ class Policy(
     localTemp: List<LocalTempWindow> = emptyList(),
     val extraAllowed: Set<String> = emptySet(),
     val launcher: Set<String> = emptySet(),
+    /** This app while it can be the home screen: its time then shows like that of any other home screen. */
+    private val ownHome: String? = null,
     private val system: (String) -> Boolean = { false },
 ) {
     val child: ChildRules? = childId?.let(bundle::child)
@@ -80,6 +82,13 @@ class Policy(
     /** The tighter of the two, or null when nothing limits the child now. */
     val remainingSeconds: Long? = listOfNotNull(windowRemaining, dailyRemaining).minOrNull()
 
+    /** What the child used so far of the time that [remainingSeconds] is the rest of. */
+    val usedOfRemaining: Long = when {
+        remainingSeconds == null -> 0
+        remainingSeconds == windowRemaining -> TimeAccount.used(slot!!, entries)
+        else -> TimeAccount.usedOn(today, zone, entries)
+    }
+
     /** Whether foreground time must be recorded in the ledger now. */
     val counting: Boolean = remainingSeconds != null
 
@@ -94,6 +103,9 @@ class Policy(
         dailyRemaining == 0L -> BlockReason.DAILY_LIMIT
         else -> null
     }
+
+    /** Nothing limits the child's time now, though every other rule holds. */
+    val unlimited: Boolean = !this.paused && blockReason == null && remainingSeconds == null
 
     val lockStatusBar: Boolean = !this.paused && blockReason in setOf(BlockReason.NO_ACCESS, BlockReason.OUTSIDE_WINDOWS) &&
         (slot?.segment?.lockStatusBar == true || rules.flag("time.lock_status_bar"))
@@ -129,7 +141,10 @@ class Policy(
     }
 
     /** Whether the child sees time in [pkg] on the device: not for parts of the system that don't use their time. */
-    fun shows(pkg: String): Boolean = pkg !in essential && !system(pkg) || usesTime(pkg)
+    fun shows(pkg: String): Boolean = countsSystem && pkg == ownHome || pkg !in essential && !system(pkg) || usesTime(pkg)
+
+    /** Whether a parent chose [pkg] for the child: a software group, the window or the account's list names it. */
+    fun chosen(pkg: String): Boolean = ruleOf[pkg]?.let { it.action != Rule.DENY } == true || pkg in windowApps || accountApps?.contains(pkg) == true
 
     fun verdict(pkg: String): Verdict {
         if (paused || pkg in extraAllowed) return Verdict.Allow(counted = false)

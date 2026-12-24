@@ -11,7 +11,10 @@
 #   key       Stable id, `<tab>.<name>`. Stored in policy.settings_json.
 #   tab       Editor tab (see `tabs`).
 #   section   Titled Fieldset inside the tab.
-#   type      bool | int | enum
+#   type      bool | int | enum | app (the id of an installed app, or
+#             empty; `role` narrows down which ones the editor offers)
+#   role      For type app. home = apps that can be the home screen.
+#   none      For type app: what an empty value means, in words.
 #   os        Platforms the setting applies to. Child policies show every
 #             setting; device policies only those of their OS. During
 #             resolution a setting is ignored on other platforms.
@@ -30,6 +33,7 @@ schemaVersion: 1
 tabs:
   - { id: time, name: Time and schedules }
   - { id: software, name: Software }
+  - { id: home, name: Home screen }
   - { id: web, name: Web }
   - { id: calling, name: Calling }
   - { id: games, name: Games and learning }
@@ -132,6 +136,56 @@ settings:
     os: [android, ios, windows, macos]
     default: true
     feature: usage.per_app_time
+
+  # ---- Home screen --------------------------------------------------------
+  - key: home.launcher
+    tab: home
+    section: Home screen
+    name: Which home screen
+    help: "Free choice: whoever uses the device picks its home screen, and this app is only one of the choices. Always this app: its own home screen, with only the apps the rules allow; another one can't be chosen. Locked down: the same, and only the apps shown there can open at all, without quick settings. Signing in through a browser, picking files and sharing may then fail in some apps."
+    type: enum
+    options:
+      - { value: free, name: Free choice }
+      - { value: managed, name: Always this app }
+      - { value: locked, name: "Always this app, locked down" }
+    os: [android]
+    default: free
+    feature: home.launcher
+
+  - key: home.closed_apps
+    tab: home
+    section: Home screen
+    name: Apps that are closed for now
+    help: "Allowed apps whose time is used up, or that have no access at the moment. Closed ones are grey with a lock, and a tap says why. Apps that are always blocked never appear."
+    type: enum
+    options:
+      - { value: show, name: Show as closed }
+      - { value: hide, name: Hide }
+    os: [android]
+    default: show
+    feature: home.app_grid
+
+  - key: home.handover_app
+    tab: home
+    section: While the rules are off
+    name: Home screen while the rules are paused
+    help: "During a pause this home screen takes over, and this app's own comes back when the pause ends. If it isn't installed, the device's own is used. Only matters when this app is the home screen."
+    type: app
+    role: home
+    none: "The device's own"
+    os: [android]
+    default: ""
+    feature: home.handover
+
+  - key: home.handover_unlimited
+    tab: home
+    section: While the rules are off
+    name: Use it in No limit windows too
+    help: "Hands over in schedule windows without a time limit as well. Every other rule still holds there: blocked apps stay blocked."
+    type: bool
+    os: [android]
+    default: false
+    feature: home.handover
 
   # ---- Web ----------------------------------------------------------------
   - key: web.network_mode

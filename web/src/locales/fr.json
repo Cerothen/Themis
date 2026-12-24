@@ -387,6 +387,18 @@
     "deviceState": "État",
     "auditDetails": "Détails"
   },
+  "home": {
+    "preview": "Aperçu",
+    "withTime": "Avec du temps",
+    "noTime": "Temps épuisé",
+    "addApp": "Ajouter une application",
+    "toGroup": "Ouvrir le groupe d’applications voulu",
+    "closed": "Fermée pour le moment",
+    "nothing": "Aucune application à afficher.",
+    "noGroups": "Associez un groupe d’applications dans l’onglet Applications. Ses applications apparaissent ici.",
+    "onlyGroups": "Seules les applications des groupes associés apparaissent, car celles sans groupe sont toujours bloquées.",
+    "othersToo": "Les applications sans groupe apparaissent aussi, sauf si elles sont toujours bloquées. Cela se règle dans l’onglet Applications."
+  },
   "links": {
     "addAll": "Tout ajouter",
     "removeAll": "Tout retirer",
@@ -587,6 +599,7 @@
       "summary_weekly": "Résumé hebdomadaire",
       "device_reconnect_requested": "Appareil en attente de reconnexion",
       "device_server_untrusted": "Appareil ne pouvant vérifier le serveur",
+      "device_home_failed": "L’écran d’accueil a planté plusieurs fois",
       "device_lockout_expiring": "Verrouillage bientôt expiré",
       "device_lockout_released": "Appareil libéré après expiration",
       "server_update": "Nouvelle version du serveur"
@@ -1257,6 +1270,7 @@
     "wrong_kind": "Impossible à lier ici : c’est pour un autre type d’élément ou un autre système.",
     "range": "Ce nombre est trop petit ou trop grand.",
     "whole_number": "Entrez un nombre entier.",
+    "app_id": "Saisissez le nom de paquet d’une application sans espaces, comme com.example.game.",
     "number": "Entrez un nombre.",
     "choose": "Choisissez une des options.",
     "https": "L’adresse doit commencer par https://.",
@@ -1495,7 +1509,8 @@
     "packageId": "L’identifiant que le gestionnaire affiche pour le paquet, par exemple Mozilla.Firefox pour winget ou firefox pour Chocolatey. La recherche dans l’onglet Applis d’un ordinateur le trouve.",
     "softwareId": "Le nom sous lequel les appareils listent le logiciel une fois installé. Windows : le nom de fichier du programme, comme vlc.exe, pas celui de l’installateur. Apple : l’identifiant de bundle. Il permet de choisir le logiciel dans les groupes de logiciels, et au serveur de savoir si un appareil l’a. Tapez pour trouver les logiciels signalés par vos appareils.",
     "allowedAppsNoAccess": "Les applis de ce groupe s’ouvrent pendant cette plage bien qu’elle ne donne aucun accès. En dehors, elles suivent de nouveau la politique. Pour des applis qui doivent toujours s’ouvrir, mettez plutôt leur groupe sur « Toujours » dans la politique.",
-    "softwareAction": "Indique quand les applis d’un groupe s’ouvrent. « Selon l’horaire » convient aux jeux et aux vidéos, « Toujours » à une calculatrice ou une appli de lecture. Même « Toujours » n’ouvre pas une appli que vous avez suspendue, qui n’est pas dans la liste des applis autorisées du compte, ou tant que personne n’est connecté sur un appareil partagé."
+    "softwareAction": "Indique quand les applis d’un groupe s’ouvrent. « Selon l’horaire » convient aux jeux et aux vidéos, « Toujours » à une calculatrice ou une appli de lecture. Même « Toujours » n’ouvre pas une appli que vous avez suspendue, qui n’est pas dans la liste des applis autorisées du compte, ou tant que personne n’est connecté sur un appareil partagé.",
+    "homePreview": "Cette politique seule, avec les applications de ses groupes associés. Les autres politiques de l’enfant et de l’appareil comptent aussi, et seules les applications installées apparaissent. Celles qu’Android ne laisse pas bloquer sont masquées, sauf si un groupe les nomme."
   },
   "brand": {
     "intro": "Donnez à l'application votre nom et votre apparence. Un champ vide garde ce que {{name}} propose.",

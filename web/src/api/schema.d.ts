@@ -4629,6 +4629,8 @@ export interface components {
              * @description How many devices have it installed
              */
             devices: number;
+            /** @description Can be the home screen of a device that has it */
+            home?: boolean;
             label: string;
             package: string;
             /** @description Its installer is on this server */
@@ -4672,6 +4674,8 @@ export interface components {
              * @enum {string}
              */
             category?: "game" | "audio" | "video" | "image" | "social" | "news" | "maps" | "productivity" | "accessibility";
+            /** @description Can be the device's home screen (a launcher) */
+            home?: boolean;
             label: string;
             /** @description Has a launcher icon, so a child can open it */
             launchable: boolean;
@@ -4965,7 +4969,7 @@ export interface components {
             /** Format: int64 */
             blocked?: number;
             browser?: string;
-            /** @description Required except for call, location, place and server_untrusted */
+            /** @description Required except for call, location, place, server_untrusted and home_failed */
             childId?: string;
             choreId?: string;
             /**
@@ -5012,7 +5016,7 @@ export interface components {
             /** @enum {string} */
             transition?: "" | "arrive" | "leave";
             /** @enum {string} */
-            type: "usage" | "dns" | "web" | "call" | "time_request" | "chore_done" | "app_request" | "overuse" | "earning_revoked" | "location" | "place" | "server_untrusted";
+            type: "usage" | "dns" | "web" | "call" | "time_request" | "chore_done" | "app_request" | "overuse" | "earning_revoked" | "location" | "place" | "server_untrusted" | "home_failed";
             url?: string;
         };
         EventsResult: {
@@ -6311,9 +6315,13 @@ export interface components {
             /** Format: int64 */
             min?: number;
             name: string;
+            /** @description Type app: what an empty value means */
+            none?: string;
             options?: components["schemas"]["PolicyspecOption"][] | null;
             os: string[] | null;
             planned?: boolean;
+            /** @description Type app: which apps to offer; home are those that can be the home screen */
+            role?: string;
             section: string;
             tab: string;
             type: string;

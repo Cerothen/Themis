@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -520,6 +521,10 @@ func checkSettingValue(s policyspec.Setting, v any) string {
 		str, _ := v.(string)
 		if !slices.ContainsFunc(s.Options, func(o policyspec.Option) bool { return o.Value == str }) {
 			return "choose"
+		}
+	case "app":
+		if str, ok := v.(string); !ok || len(str) > 255 || strings.ContainsFunc(str, unicode.IsSpace) {
+			return "app_id"
 		}
 	}
 	return ""

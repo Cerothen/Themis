@@ -127,5 +127,6 @@ events:
   - { id: server.update, name: New version of the server }
   - { id: device.reconnect_requested, name: Device waiting to reconnect }
   - { id: device.server_untrusted, name: Device could not verify the server, always: true }
+  - { id: device.home_failed, name: Home screen of the app switched off after crashes }
   - { id: device.lockout_expiring, name: Device close to anti-lockout expiry, always: true }
   - { id: device.lockout_released, name: Device let go after anti-lockout expiry, always: true }

@@ -2006,6 +2006,9 @@ components:
           description: How many devices have it installed
           format: int64
           type: integer
+        home:
+          description: Can be the home screen of a device that has it
+          type: boolean
         label:
           type: string
         package:
@@ -2101,6 +2104,9 @@ components:
             - productivity
             - accessibility
           type: string
+        home:
+          description: Can be the device's home screen (a launcher)
+          type: boolean
         label:
           maxLength: 200
           type: string
@@ -2704,7 +2710,7 @@ components:
           maxLength: 100
           type: string
         childId:
-          description: Required except for call, location, place and server_untrusted
+          description: Required except for call, location, place, server_untrusted and home_failed
           type: string
         choreId:
           type: string
@@ -2800,6 +2806,7 @@ components:
             - location
             - place
             - server_untrusted
+            - home_failed
           type: string
         url:
           maxLength: 2000
@@ -6007,6 +6014,9 @@ components:
           type: integer
         name:
           type: string
+        none:
+          description: "Type app: what an empty value means"
+          type: string
         options:
           items:
             $ref: "#/components/schemas/PolicyspecOption"
@@ -6021,6 +6031,9 @@ components:
             - "null"
         planned:
           type: boolean
+        role:
+          description: "Type app: which apps to offer; home are those that can be the home screen"
+          type: string
         section:
           type: string
         tab:

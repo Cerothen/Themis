@@ -110,6 +110,12 @@ class MainActivity : ComponentActivity() {
 
     fun back() = go(if (page.admin && page != Page.ADMIN || page == Page.RECONNECT && unlocked) Page.ADMIN else Page.HOME)
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == HomeControl.REQUEST) app.home.chosen()
+    }
+
     val unlocked get() = SystemClock.elapsedRealtime() < unlockedUntil
 
     fun unlock() {

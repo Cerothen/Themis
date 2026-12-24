@@ -13,6 +13,7 @@ class AgentApp : Application() {
     val store by lazy { Store(this) }
     val client by lazy { ServerClient(store, packageManager.getPackageInfo(packageName, 0).versionName ?: "") }
     val enforcer by lazy { Enforcer(this, store) }
+    val home by lazy { HomeControl(this, store) }
     /** DNS filter lookups not yet merged into [Store.dns]. */
     val dnsLog = io.github.cerothen.themis.domain.DnsLog()
 
@@ -45,6 +46,7 @@ class AgentApp : Application() {
                 NotificationChannel(CH_SETUP, getString(R.string.ch_setup), NotificationManager.IMPORTANCE_HIGH),
             ),
         )
+        home.started()
         WakePush.initFirebase(this)
         if (store.enrolled) AgentService.start(this) else DeviceUsers.resume(this)
     }

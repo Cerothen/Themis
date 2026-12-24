@@ -325,4 +325,22 @@
     <string name="grant_failed">Das hat nicht geklappt. Kopple Debugging über WLAN einmal im Hauptbenutzer oder nimm einen der anderen Wege.</string>
     <string name="usage_parent">Die Regeln sperren gerade die Android-Einstellungen. Ein Elternteil öffnet sie mit der Geräte-PIN.</string>
     <string name="no_phone">Hier gibt es keine Telefon-App.</string>
+    <string name="home_use">Als Startbildschirm verwenden</string>
+    <string name="home_choose_title">Startbildschirm wählen</string>
+    <string name="home_choose_text">Deine Eltern möchten, dass diese App der Startbildschirm ist. Tippe auf Wählen und nimm sie.</string>
+    <string name="home_left">Noch %1$s</string>
+    <string name="home_used_up">Zeit aufgebraucht</string>
+    <string name="home_banked">%1$s gespart</string>
+    <string name="home_no_apps">Gerade gibt es keine App zum Öffnen.</string>
+    <string name="home_closed">%1$s, gerade geschlossen</string>
+    <string name="home_page">Seite %1$d von %2$d</string>
+    <string name="home_gone">%1$s lässt sich nicht öffnen.</string>
+    <string name="dock_call">Anrufen</string>
+    <string name="dock_sign_in">Anmelden</string>
+    <string name="dock_earn">Verdienen</string>
+    <string name="dock_ask">Fragen</string>
+    <string name="dock_games">Spiele</string>
+    <string name="dock_bank">Gespart</string>
+    <string name="dock_switch">Wechseln</string>
+    <string name="dock_more">Mehr</string>
 </resources>

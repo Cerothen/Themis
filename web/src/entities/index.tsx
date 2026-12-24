@@ -17,7 +17,7 @@ import { GameFooter } from '../pages/GamePlay';
 import { DeviceFooter } from '../pages/DeviceWindow';
 import type { TFunction } from 'i18next';
 import { downloadPolicy } from '../lib/download';
-import { PolicyKind, hardwareCount, usePolicyTabs } from './forms/policy';
+import { PolicyKind, hardwareCount, policyProblems, usePolicyTabs } from './forms/policy';
 
 const Ago = ({ at }: { at: string }) => <>{useFormat().relative(at)}</>;
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
@@ -66,7 +66,7 @@ export const policy = defineEntity({
     { key: 'isDefault', title: t('f.default'), card: false, value: (r) => (r.isDefault ? t('f.default') : ''), render: (r) => (r.isDefault ? <KtColorBadge>{t('f.default')}</KtColorBadge> : null) },
     { key: 'settings', title: t('f.settingsSet'), card: 'kv', value: (r) => Object.keys((r.settings as object | null) ?? {}).length },
   ],
-  blank: () => ({ name: '', kind: 'child', settings: {}, items: [] }), useTabs: usePolicyTabs, General: PolicyKind, generalFields: ['kind', 'os'], keep: (r) => !!r.isDefault, serverKeys: ['isDefault'],
+  blank: () => ({ name: '', kind: 'child', settings: {}, items: [] }), useTabs: usePolicyTabs, check: policyProblems, General: PolicyKind, generalFields: ['kind', 'os'], keep: (r) => !!r.isDefault, serverKeys: ['isDefault'],
   rowActions: (t) => [{ label: t('pol.export'), onClick: (r) => downloadPolicy(r.id) }],
 });
 

@@ -43,7 +43,15 @@ The column **Android** names the lowest level and version that has a feature. A 
 | Chores for bonus minutes | Notify, Android 8+ | Yes | Yes | Yes |  |
 | Lock the screen now | Device Admin, Android 8+ | Yes | No | Yes | Windows: LockWorkStation in the child's session. |
 | Disable status bar and Quick Settings during No access | Device Owner, Android 8+ | No | No | No |  |
-| Kiosk (single-app or allowlisted apps) | Device Owner, Android 8+; Device Owner, Android 9+ | No | No | No | Device Owner: Choose which system UI stays visible in kiosk. iPhone and iPad: Guided Access can be turned on by hand. |
+| Kiosk (single-app or allowlisted apps) | Device Owner, Android 8+; Device Owner, Android 9+ | No | No | No | Device Owner: The home screen set to locked down. On Android 8 it also hides Home, recent apps and notifications. Device Owner: Choose which system UI stays visible in kiosk. iPhone and iPad: Guided Access can be turned on by hand. |
+
+## Home screen
+
+| Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
+| --- | --- | --- | --- | --- | --- |
+| Be the home screen, so that no other can be chosen | Accessibility, Android 8+; Device Owner, Android 8+ | No | No | No | Accessibility: Chosen once by hand on the device. The other home screen can be seen for a moment. Device Owner: Set without a question on the device. The device's own home screen comes back when this app's fails 3 times in 5 minutes. iPhone and iPad: Apps that aren't allowed are hidden from the iPhone's own home screen instead. |
+| Home screen with only the allowed apps, the time left and a call button | Notify, Android 8+ | No | No | No | Calls only on devices that can make them. |
+| Hand over to another home screen while the rules are paused | Accessibility, Android 8+; Device Owner, Android 8+ | No | No | No | Accessibility: This app's home screen can be seen for a moment. |
 
 ## Screen viewing
 

@@ -104,6 +104,42 @@ The child shares a Play Store link, or asks on the page that says a program is b
 | --- | --- | --- | --- | --- |
 | Install requests | On or off | Off | Android, Windows | [App install requests](what-works-where.md) |
 
+## Home screen
+
+Android only. The tab starts with a preview of what the child sees. The apps come from the software groups on the Software tab. See [The home screen](home-screen.md).
+
+### Which home screen
+
+Free choice: whoever uses the device picks its home screen, and this app is only one of the choices. Always this app: its own home screen, with only the apps the rules allow; another one can't be chosen. Locked down: the same, and only the apps shown there can open at all, without quick settings. Signing in through a browser, picking files and sharing may then fail in some apps.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Home screen | Free choice, Always this app, Always this app, locked down | Free choice | Android | [Be the home screen, so that no other can be chosen](what-works-where.md) |
+
+### Apps that are closed for now
+
+Allowed apps whose time is used up, or that have no access at the moment. Closed ones are grey with a lock, and a tap says why. Apps that are always blocked never appear.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Home screen | Show as closed, Hide | Show as closed | Android | [Home screen with only the allowed apps, the time left and a call button](what-works-where.md) |
+
+### Home screen while the rules are paused
+
+During a pause this home screen takes over, and this app's own comes back when the pause ends. If it isn't installed, the device's own is used. Only matters when this app is the home screen.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| While the rules are off | The device's own, or an app | The device's own | Android | [Hand over to another home screen while the rules are paused](what-works-where.md) |
+
+### Use it in No limit windows too
+
+Hands over in schedule windows without a time limit as well. Every other rule still holds there: blocked apps stay blocked.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| While the rules are off | On or off | Off | Android | [Hand over to another home screen while the rules are paused](what-works-where.md) |
+
 ## Web
 
 Domain groups are linked on this tab, each with Allow or Deny. See [Domain groups](groups.md#domain-groups).

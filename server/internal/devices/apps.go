@@ -34,6 +34,7 @@ type InstalledApp struct {
 	Own        bool   `json:"own,omitempty" readOnly:"true" doc:"The app that manages the device, which can't be suspended or uninstalled; 'offboard' ends its control"`
 	Category   string `json:"category,omitempty" enum:"game,audio,video,image,social,news,maps,productivity,accessibility" doc:"What kind of app its maker says it is, where the system tells (Android)"`
 	Wakes      bool   `json:"wakes,omitempty" doc:"The push app through which the server wakes the device, which can't be suspended"`
+	Home       bool   `json:"home,omitempty" doc:"Can be the device's home screen (a launcher)"`
 	State      string `json:"state,omitempty" enum:"suspended,blocked,disabled" doc:"Why it doesn't open there: a parent suspended it, the rules block it now, or it is switched off on the device"`
 }
 
@@ -43,6 +44,7 @@ type CatalogApp struct {
 	Label   string `json:"label"`
 	System  bool   `json:"system"`
 	Devices int    `json:"devices" doc:"How many devices have it installed"`
+	Home    bool   `json:"home,omitempty" doc:"Can be the home screen of a device that has it"`
 	// Stored and StoredVersion are about the active copy among the app files.
 	Stored        bool   `json:"stored,omitempty" doc:"Its installer is on this server"`
 	StoredVersion string `json:"storedVersion,omitempty" doc:"The version of the active copy on this server"`
@@ -65,8 +67,8 @@ func (s *Service) SetApps(ctx context.Context, deviceID string, apps []Installed
 			is_system = excluded.is_system, category = excluded.category, updated_at = excluded.updated_at`, a.Package, a.Label, a.System, a.Category, now); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO device_app (device_id, package_name, version, launchable, state, wakes) VALUES (?, ?, ?, ?, ?, ?)`,
-			deviceID, a.Package, a.Version, a.Launchable, a.State, a.Wakes); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO device_app (device_id, package_name, version, launchable, state, wakes, home) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			deviceID, a.Package, a.Version, a.Launchable, a.State, a.Wakes, a.Home); err != nil {
 			return err
 		}
 	}
@@ -75,7 +77,7 @@ func (s *Service) SetApps(ctx context.Context, deviceID string, apps []Installed
 
 // Apps lists what a device has installed, launchable apps first.
 func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, a.category, d.launchable, d.state, d.wakes, `+isOwn("d.package_name")+`
+	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, a.category, d.launchable, d.state, d.wakes, d.home, `+isOwn("d.package_name")+`
 		FROM device_app d JOIN app a ON a.package_name = d.package_name
 		WHERE d.device_id = ? ORDER BY d.launchable DESC, lower(a.label), d.package_name`, deviceID)
 	if err != nil {
@@ -85,7 +87,7 @@ func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, er
 	out := []InstalledApp{}
 	for rows.Next() {
 		var a InstalledApp
-		if err := rows.Scan(&a.Package, &a.Label, &a.Version, &a.System, &a.Category, &a.Launchable, &a.State, &a.Wakes, &a.Own); err != nil {
+		if err := rows.Scan(&a.Package, &a.Label, &a.Version, &a.System, &a.Category, &a.Launchable, &a.State, &a.Wakes, &a.Home, &a.Own); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
@@ -109,14 +111,14 @@ func (s *Service) WakesDevice(ctx context.Context, deviceID, pkg string) (wakes 
 func (s *Service) Catalog(ctx context.Context, os string) ([]CatalogApp, error) {
 	rows, err := s.DB.QueryContext(ctx, `WITH lib AS (SELECT package_name, name, source, version FROM app_file WHERE is_active = 1 AND package_name <> '' AND (?1 = '' OR os = ?1))
 		SELECT * FROM (
-			SELECT a.package_name AS id, a.label AS label, a.is_system, count(d.device_id),
+			SELECT a.package_name AS id, a.label AS label, a.is_system, count(d.device_id), coalesce(max(d.home), 0),
 				coalesce((SELECT max(source = 'file') FROM lib WHERE lower(lib.package_name) = lower(a.package_name)), 0),
 				coalesce((SELECT max(version) FROM lib WHERE lower(lib.package_name) = lower(a.package_name)), '')
 			FROM app a LEFT JOIN device_app d ON d.package_name = a.package_name
 			WHERE ?1 = '' OR d.device_id IN (SELECT id FROM device WHERE os = ?1)
 			GROUP BY a.package_name
 			UNION ALL
-			SELECT package_name, name, 0, 0, source = 'file', version FROM lib WHERE NOT EXISTS (SELECT 1 FROM app a JOIN device_app d ON d.package_name = a.package_name
+			SELECT package_name, name, 0, 0, 0, source = 'file', version FROM lib WHERE NOT EXISTS (SELECT 1 FROM app a JOIN device_app d ON d.package_name = a.package_name
 				WHERE lower(a.package_name) = lower(lib.package_name) AND (?1 = '' OR d.device_id IN (SELECT id FROM device WHERE os = ?1)))
 				AND (?1 <> '' OR NOT EXISTS (SELECT 1 FROM app a WHERE lower(a.package_name) = lower(lib.package_name)))
 		) ORDER BY lower(label), id`, os)
@@ -127,7 +129,7 @@ func (s *Service) Catalog(ctx context.Context, os string) ([]CatalogApp, error) 
 	out := []CatalogApp{}
 	for rows.Next() {
 		var a CatalogApp
-		if err := rows.Scan(&a.Package, &a.Label, &a.System, &a.Devices, &a.Stored, &a.StoredVersion); err != nil {
+		if err := rows.Scan(&a.Package, &a.Label, &a.System, &a.Devices, &a.Home, &a.Stored, &a.StoredVersion); err != nil {
 			return nil, err
 		}
 		out = append(out, a)

@@ -294,5 +294,21 @@
   "Open a terminal on devices": "Ein Terminal auf Geräten öffnen",
   "Install an app remotely": "Apps aus der Ferne installieren",
   "Package managers (winget, Chocolatey, UniGetUI)": "Paketmanager (winget, Chocolatey, UniGetUI)",
-  "Terminal": "Terminal"
+  "Terminal": "Terminal",
+  "Home screen": "Startbildschirm",
+  "Which home screen": "Welcher Startbildschirm",
+  "Free choice: whoever uses the device picks its home screen, and this app is only one of the choices. Always this app: its own home screen, with only the apps the rules allow; another one can't be chosen. Locked down: the same, and only the apps shown there can open at all, without quick settings. Signing in through a browser, picking files and sharing may then fail in some apps.": "Freie Wahl: Wer das Gerät benutzt, wählt den Startbildschirm selbst; diese App ist nur eine der Möglichkeiten. Immer diese App: ihr eigener Startbildschirm, nur mit den Apps, die die Regeln erlauben; ein anderer lässt sich nicht wählen. Abgeriegelt: dasselbe, und nur die dort gezeigten Apps lassen sich überhaupt öffnen, ohne Schnelleinstellungen. Anmelden über einen Browser, Dateien auswählen und Teilen kann dann in manchen Apps scheitern.",
+  "Free choice": "Freie Wahl",
+  "Always this app": "Immer diese App",
+  "Always this app, locked down": "Immer diese App, abgeriegelt",
+  "Apps that are closed for now": "Apps, die zurzeit geschlossen sind",
+  "Allowed apps whose time is used up, or that have no access at the moment. Closed ones are grey with a lock, and a tap says why. Apps that are always blocked never appear.": "Erlaubte Apps, deren Zeit aufgebraucht ist oder die gerade keinen Zugang haben. Geschlossene sind grau mit einem Schloss, und ein Tipp darauf sagt warum. Immer gesperrte Apps erscheinen nie.",
+  "Show as closed": "Als geschlossen zeigen",
+  "Hide": "Ausblenden",
+  "While the rules are off": "Solange die Regeln aus sind",
+  "Home screen while the rules are paused": "Startbildschirm, solange die Regeln pausieren",
+  "During a pause this home screen takes over, and this app's own comes back when the pause ends. If it isn't installed, the device's own is used. Only matters when this app is the home screen.": "Während einer Pause übernimmt dieser Startbildschirm; danach kommt der eigene dieser App zurück. Ist er nicht installiert, gilt der des Geräts. Nur von Bedeutung, wenn diese App der Startbildschirm ist.",
+  "The device's own": "Der des Geräts",
+  "Use it in No limit windows too": "Auch in Fenstern ohne Limit verwenden",
+  "Hands over in schedule windows without a time limit as well. Every other rule still holds there: blocked apps stay blocked.": "Übergibt auch in Zeitfenstern ohne Limit. Alle anderen Regeln gelten dort weiter: Gesperrte Apps bleiben gesperrt."
 }

@@ -48,7 +48,7 @@ def sh(command, timeout=120):
 
 
 def nodes():
-    sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
+    sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
     return re.findall(r"<node [^>]*?>", sh("cat /sdcard/ui.xml"))
 
 
@@ -246,7 +246,7 @@ class Run:
         sh(f"am start -n {PKG}/.agent.MainActivity")
         new = None
         for _ in range(3):  # a busy emulator loses a tap now and then
-            wait(lambda: tap("Connect") or tap("Wait") and None, 60)
+            wait(lambda: tap("Connect") or tap("Wait") and None or sh("input swipe 200 450 200 150") and None, 60)  # below the fold on a small screen
             new = wait(lambda: [d["id"] for d in s.items("/devices") if d["id"] not in before], 30, 1)
             if new:
                 break
@@ -684,6 +684,88 @@ class Run:
         awake()
         check("connected after waking up", wait(lambda: self.status()["online"], 60, 1))
 
+    def launcher(self):
+        """The app as the home screen: enforced, handed over, locked down, given up when it keeps failing."""
+        other = "com.example.home"
+        with tempfile.TemporaryDirectory() as d:
+            adb("install", "-r", build_app(d, "HomeManifest.xml"))
+        at_home = lambda: re.search(r"ResumedActivity[:=].*? (\S+/\S+)", sh("input keyevent HOME; sleep 2; dumpsys activity activities"))[1]
+        ours = lambda: at_home().startswith(PKG) and "LauncherActivity" in at_home()
+        locked = lambda: re.search(r"mLockTaskModeState=(\w+)", sh("dumpsys activity activities"))[1]
+        crashed = lambda: "AndroidRuntime" in sh(f"logcat -d -b crash | grep 'Process: {PKG}'")
+        sh("logcat -c -b crash; input keyevent 223")  # screen off: whoever set the device up has Admin info open until then
+        time.sleep(4)
+        awake()
+        group = self.s.call("POST", "/software-groups", {"name": "Home screen apps", "os": "android", "packages": [{"packageName": GAME}]})
+        items = [{"kind": "software", "softwareGroupId": group["id"], "action": "schedule", "limitMinutes": 0}]
+        policy = lambda name, **more: self.policy(name, {"time.outside_windows": "unlimited", "home.launcher": "managed", "home.handover_app": other, "software.unmatched": "deny", **more}, items)
+        self.policy("Free home", {"time.outside_windows": "unlimited"})
+        check("with a free choice the device's own home screen stays", not at_home().startswith(PKG), at_home())
+        policy("Our home")
+        check("the policy makes this app the home screen, without a question", wait(ours, 60, 2), at_home())
+        # Android 9 lets uiautomator read this app's pages, but no home screen and no settings.
+        reads = int(sh("getprop ro.build.version.sdk")) > 28
+        if reads:
+            shown = wait(lambda: (lambda t: t if "Test game" in t else None)(texts()), 60, 2) or texts()
+            check("with the allowed app on it", "Test game" in shown, shown[:12])
+        sh(f"am start -W -n {other}/com.example.game.Main")
+        check("another home screen doesn't stay", ours(), at_home())
+        if reads:
+            check("a tap opens the app", tap("Test game") and wait(lambda: front() == GAME, 20), front())
+        ours()
+        for turn in (1, 2, 3, 0):
+            sh(f"wm user-rotation lock {turn} || (settings put system accelerometer_rotation 0; settings put system user_rotation {turn})")
+            time.sleep(4)
+        check("it survives turning the device", front() == PKG and not crashed(), front())
+        end = self.window("no_access")
+        check("a closed app is still there, with the reason", wait(suspended, 60) and ours() and (not reads or wait(lambda: any("Test game" in x for x in texts()), 30, 2)), texts()[:12])
+        end()
+        wait(lambda: not suspended(), 60)
+        self.s.command(self.dev, "pause_restrictions", {"minutes": 30})
+        check("a pause hands over to the other home screen", wait(lambda: at_home().startswith(other), 60, 2), at_home())
+        self.s.command(self.dev, "resume_restrictions", {})
+        check("and its end brings this one back", wait(ours, 60, 2), at_home())
+        policy("No limit elsewhere", **{"home.handover_unlimited": True})
+        check("a No limit window hands over when the policy says so", wait(lambda: at_home().startswith(other), 60, 2), at_home())
+        policy("Locked home", **{"home.launcher": "locked"})
+        check("locked down: Android holds the device to the allowed apps", wait(lambda: ours() and locked() == "LOCKED", 60, 2), locked())
+        open_game()
+        check("an allowed app opens there", wait(lambda: front() == GAME, 20), front())
+        sh(f"am start -n {SETTINGS}/.Settings")
+        time.sleep(4)
+        check("the system's settings don't", front() != SETTINGS, front())
+        policy("Our home again")
+        check("and it ends with the policy", wait(lambda: locked() == "NONE" and ours(), 60, 2), locked())
+        for _ in range(3):
+            wait(ours, 60, 2)
+            time.sleep(3)
+            sh(f"run-as {PKG} kill -9 {pid()}")
+            time.sleep(8)
+        check("after three crashes the device has its own home screen back", wait(lambda: not at_home().startswith(PKG), 60, 2), at_home())
+        self.policy("Free home again", {"time.outside_windows": "unlimited"})
+        wait(lambda: re.findall("home screen: (\\w+)", app_log())[-1:] == ["Free"], 180, 2)  # it may still be starting after the last crash
+        policy("Our home once more")
+        check("setting it anew tries again", wait(ours, 90, 2), at_home())
+        check("nothing crashed", not crashed(), sh(f"logcat -d -b crash | tail -12"))
+
+    def launcher_reboot(self):
+        """After launcher: the home screen is there again by itself, and offboarding gives it back."""
+        self.policy("Our home", {"time.outside_windows": "unlimited", "home.launcher": "managed"})
+        home = lambda: re.search(r"ResumedActivity[:=].*? (\S+/\S+)", sh("input keyevent HOME; sleep 2; dumpsys activity activities"))
+        ours = lambda: (m := home()) and "LauncherActivity" in m[1]
+        wait(ours, 60, 2)
+        try:
+            adb("shell", "svc power reboot", timeout=20)
+        except subprocess.TimeoutExpired:
+            pass
+        time.sleep(20)
+        adb("wait-for-device", timeout=600)
+        booted()
+        awake()
+        check("the home screen is back after a restart", wait(ours, 180, 3), front())
+        adb("install", "-r", "-t", self.s.dir + "/app.apk")
+        check("and after an update of the app", wait(ours, 90, 3), front())
+
     def reboot(self):
         held = lambda: "no_safe_boot" in re.search(r"Effective restrictions:\s+((?:no_\w+\s+)*)", sh("dumpsys user"))[1]
         end = self.window("no_access")
@@ -888,6 +970,7 @@ class Run:
         wait(suspended)
         self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "offboard", "payload": {}})
         check("the server forgets the device", wait(lambda: self.s.raw("GET", f"/devices/{self.dev}")[0] == 404, 60, 1))
+        check("offboarding gives the device its own home screen", wait(lambda: PKG not in sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"), 60, 2))
         check("offboarding frees every app", wait(lambda: not suspended(), 60, 1))
         check("and gives up Device Owner", wait(lambda: PKG not in sh("dpm list-owners 2>/dev/null; dumpsys device_policy | grep -A3 'Device Owner:'"), 30, 1))
         if getattr(self, "paired", False):
@@ -908,7 +991,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "installs", "sleep", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "installs", "launcher", "launcher_reboot", "sleep", "reboot", "offboard", "fallback"]
 
 
 def main():

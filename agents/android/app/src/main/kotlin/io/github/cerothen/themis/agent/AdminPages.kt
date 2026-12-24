@@ -365,6 +365,7 @@ fun MainActivity.ControlPage() {
         ask(R.string.perm_location, checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
+        if (!e.ownsUser && app.home.owner(e.policy()) !is io.github.cerothen.themis.domain.HomeOwner.Free) ask(R.string.home_use, app.home.isHome) { app.home.choose(this@ControlPage) }
         ask(R.string.perm_files, files) {
             if (Build.VERSION.SDK_INT >= 30) startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
             else permission.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))

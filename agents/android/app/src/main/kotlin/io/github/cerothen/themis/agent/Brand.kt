@@ -37,7 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -237,23 +239,25 @@ fun BrandLine() = Row(verticalAlignment = Alignment.CenterVertically, horizontal
     BrandName(20.dp)
 }
 
-/** The background that Settings > Branding chose, for pages that hold little else. */
+/** The background that Settings > Branding chose, for pages that hold little else. [tall] picks one of its two shapes; otherwise the page does. [quiet] is for a page with much on it: darker, and without the logo where that would stand in the middle. */
 @Composable
-fun BrandScene(modifier: Modifier = Modifier) {
+fun BrandScene(modifier: Modifier = Modifier, tall: Boolean? = null, quiet: Boolean = false) {
     val ctx = LocalContext.current
     val b = branding(ctx)
     if (b.background == "plain") return
     if (b.background == "picture") {
         val picture = remember(b.picture, rememberTick()) { Avatars.background(ctx, b) }
-        if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.fillMaxSize())
+        if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.fillMaxSize(), colorFilter = if (quiet) ColorFilter.tint(Color.Black.copy(alpha = 0.35f), BlendMode.SrcAtop) else null)
         return
     }
     val look = remember { Look.of(ctx) }
     val main = mainColor(look, b)
     Spacer(
         modifier.fillMaxSize().drawWithCache {
-            val scene = look.scenes.getValue(if (b.background == "blocks") "blocks" else if (size.height > size.width) "hillTall" else "hillWide")
-            val parts = scene.items.filter { !it.own || b.logo.isEmpty() }.map { Triple(it, Look.path(it.d, evenOdd = it.own), look.mixed("dark", it.f ?: it.s!!, main)) }
+            val upright = tall ?: (size.height > size.width)
+            val scene = look.scenes.getValue(if (b.background == "blocks") "blocks" else if (upright) "hillTall" else "hillWide")
+            val shade = look.mixed("page", "back", main).copy(alpha = 0.45f)
+            val parts = scene.items.filter { !it.own || b.logo.isEmpty() && !(quiet && (!upright || b.background == "blocks")) }.map { Triple(it, Look.path(it.d, evenOdd = it.own), look.mixed("dark", it.f ?: it.s!!, main)) }
             val s = maxOf(size.width / scene.w, size.height / scene.h)
             onDrawBehind {
                 // Fills the page; what doesn't fit is cut off at the sides and the top.
@@ -262,6 +266,7 @@ fun BrandScene(modifier: Modifier = Modifier) {
                         parts.forEach { (p, path, color) -> if (p.f != null) drawPath(path, color) else drawPath(path, color, style = Stroke(p.w)) }
                     }
                 }
+                if (quiet) drawRect(shade)
             }
         },
     )

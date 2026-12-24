@@ -68,7 +68,7 @@ object Chores {
     }
 }
 
-private fun clock(at: Instant): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(at.atZone(ZoneId.systemDefault()))
+fun clock(at: Instant): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(at.atZone(ZoneId.systemDefault()))
 
 /** The free-time games of [child] that this device can run, downloaded or not. */
 fun freeTimeGames(ctx: Context, app: AgentApp, child: ChildRules?): List<ArcadeGame> {
@@ -78,10 +78,10 @@ fun freeTimeGames(ctx: Context, app: AgentApp, child: ChildRules?): List<ArcadeG
     return EarningMix.freeTime(child.arcade) { packages[it]?.runsOn(chrome) != false }
 }
 
-private fun MainActivity.freeGames(child: ChildRules?): List<ArcadeGame> {
+fun freeGames(ctx: Context, app: AgentApp, child: ChildRules?): List<ArcadeGame> {
     val packages = app.store.rules?.customGames.orEmpty().associateBy { it.key }
     // A game of this server's that isn't here yet shows up once it is downloaded.
-    return freeTimeGames(this, app, child).filter { g -> packages[g.key]?.let { CustomGameFiles.ready(this, it) } ?: !g.key.startsWith(CustomPackage.PREFIX) }
+    return freeTimeGames(ctx, app, child).filter { g -> packages[g.key]?.let { CustomGameFiles.ready(ctx, it) } ?: !g.key.startsWith(CustomPackage.PREFIX) }
 }
 
 @Composable
@@ -111,6 +111,10 @@ fun MainActivity.HomePage() {
         val open = remember(tick) { e.settingsOpen }
         if (!open) Text(stringResource(R.string.usage_parent))
         Button(onClick = { if (open) runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } else go(Page.CONTROL) }) { Text(stringResource(R.string.allow)) }
+    }
+    if (app.home.needsChoice(p)) Section(stringResource(R.string.home_choose_title)) {
+        Text(stringResource(R.string.home_choose_text))
+        Button(onClick = { app.home.choose(this@HomePage) }) { Text(stringResource(R.string.choose)) }
     }
     if (NetworkControl.modeNow(this) != NetworkControl.Mode.NONE && NetworkControl.needsConsent(this)) Section(stringResource(R.string.vpn_title)) {
         Text(stringResource(R.string.vpn_text))
@@ -150,7 +154,7 @@ fun MainActivity.HomePage() {
         }
         AskStatus(child.id)
     }
-    val games = freeGames(child)
+    val games = freeGames(this, app, child)
     if (games.isNotEmpty()) FilledTonalButton(onClick = { go(Page.GAMES) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.free_games)) }
     val chores = Chores.today(app, p)
     if (chores.isNotEmpty()) FilledTonalButton(onClick = { go(Page.CHORES) }, modifier = Modifier.fillMaxWidth()) {
@@ -182,6 +186,7 @@ private fun MainActivity.HomeFooter(child: ChildRules?) {
         accounts.forEach { (name, open) ->
             TextButton(onClick = { runCatching { open() }.onFailure { message = it.message } }) { Text(stringResource(R.string.open_account, name)) }
         }
+        if (app.home.offers) TextButton(onClick = { app.home.choose(this@HomeFooter) }) { Text(stringResource(R.string.home_use)) }
         TextButton(onClick = { go(Page.LICENSES) }) { Text(stringResource(R.string.licenses)) }
         if (GameLabActivity.open(app)) TextButton(onClick = { startActivity(GameLabActivity.intent(this@HomeFooter)) }) { Text("Game lab (debug)") }
     }
@@ -288,7 +293,7 @@ fun MainActivity.GamesPage() {
     val child = p?.child
     Text(stringResource(R.string.free_games_text))
     p?.blockReason?.let { Text(Notices.why(this, it, null), color = MaterialTheme.colorScheme.error) }
-    val games = freeGames(child)
+    val games = freeGames(this, app, child)
     if (games.isEmpty()) { Text(stringResource(R.string.no_games)); return }
     var picked by remember { mutableStateOf<ArcadeGame?>(null) }
     var grade by remember { mutableIntStateOf(EarningMix.number(child?.grade.orEmpty().ifEmpty { "1" })) }

@@ -113,6 +113,19 @@ Fixtures in `shared/fixtures/bundle-v2/` hold bundles with expected decisions. T
 - **Pause:** lifts everything the rules lock: every lockdown (USB debugging and with it Developer options, unknown sources, accounts, users, safe mode, factory reset, the clock), hardware, Wi-Fi, apps a parent blocked by hand, the DNS filter or WireGuard tunnel and the protection of the push app. Only removing the agent stays blocked; a factory reset still removes it with everything else. An unlimited window is different: only time is unlimited, every other rule holds. If the clock was set back, `android.auto_time` returns once the pause has taken its time, so that the pause ends. iPhone: `ios.block_app_removal` holds, because iOS can only protect all apps or none.
 - **Settings guard** (`android.settings_guard`): with accessibility on, the app backs out of system screens that show its name. The PIN lifts it for 10 minutes; a pause leaves only the uninstall prompt guarded, except for the app's own update.
 
+## Home screen (Android)
+
+`home.launcher` is `free`, `managed` or `locked`; like every setting it falls through child, device and default policy. The home screen is `LauncherActivity`, a part of the app that is switched off in the manifest until it is wanted, so that Android doesn't ask everybody which home screen to use. The rules are in `domain/HomeScreen.kt`, the device's side in `HomeControl`.
+
+- **Who is the home screen** (`HomeOwner`): `free` leaves Android's choice alone, and the app only offers its own. `managed` and `locked` make it the app's, except during a pause, and in time without a limit when `home.handover_unlimited` is on: then it is `home.handover_app`, or the device's own when that is empty or not installed.
+- **How:** as Device Owner with `addPersistentPreferredActivity`, set before any app is suspended. The device's own home screen is never suspended, because it may draw the recent apps. Below that, a person chooses the app once and the accessibility service opens it again when another home screen appears; for a handover the app's home screen opens the other one.
+- **Locked down** puts the device in lock task mode with the allowed apps, through the same code as **Must sign in** (`SignInHold`), so only one of the two owns it at a time.
+- **Which apps** (`HomeScreen.tile`): what the software groups and `software.unmatched` allow. An app the device can't block is hidden unless a group names it. What is always blocked, suspended by a parent or outside the account's app list never appears. What is closed only by time is shown grey or hidden (`home.closed_apps`).
+- **Time bar** (`TimeBar`): what is left of what the child got so far. It changes on whole minutes and only while it is on the screen. No bar without a limit.
+- **Layout** (`HomeLayout`) goes by the space alone: columns, rows, icon size and whether the buttons stand below or at the side. After a turn the page that holds the first app in view is shown.
+- **Safeguard:** the app marks while its home screen is on the screen. If it ends three times in 5 minutes with the mark set, the device gets its own home screen back and reports `home_failed` once a day. It is tried again after an update of the app or when the setting goes back to `free`.
+- Its time counts like that of any home screen, only with `time.count_system_apps`.
+
 ## Calls
 
 Off by default for each direction. When on, a call is decided by the phone number groups, then `calling.unknown_calls` for hidden numbers and numbers outside the contacts, then `calling.all_calls`. Numbers match on their last 10 digits. **Emergency numbers are never blocked, on every agent.** After an emergency call, call rules are off on that device for 2 hours and parents get an urgent notification. Android 10+ is needed, with one tap per role unless setup granted it.

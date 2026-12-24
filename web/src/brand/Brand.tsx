@@ -52,12 +52,12 @@ function Picture({ of, main, className, own, scheme }: { of: Scene; main?: strin
 }
 
 /** The background that Settings > Branding chose, behind a whole page. For pages that are little else, such as sign-in. */
-export function BrandScene() {
+export function BrandScene({ className = 'kt-scene', quiet }: { /** Where it goes instead of behind the page. */ className?: string; /** Without the logo, where something stands in front of it. */ quiet?: boolean }) {
   const b = useBranding(), scheme = useScheme();
   const upright = useMediaQuery('(max-aspect-ratio: 1/1)', undefined, { getInitialValueInEffect: false });
   if (!b || b.background === 'plain') return null;
-  if (b.background === 'picture') return <img className="kt-scene" src={pictureUrl('background', b.picture)} alt="" />;
-  return <Picture className="kt-scene" of={scene(b.background === 'blocks' ? 'blocks' : upright ? 'hillTall' : 'hillWide')} main={b.color} own={!b.logo} scheme={scheme} />;
+  if (b.background === 'picture') return <img className={className} src={pictureUrl('background', b.picture)} alt="" />;
+  return <Picture className={className} of={scene(b.background === 'blocks' ? 'blocks' : upright ? 'hillTall' : 'hillWide')} main={b.color} own={!b.logo && !quiet} scheme={scheme} />;
 }
 
 /** How a background looks, for the settings. */
