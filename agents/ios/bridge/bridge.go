@@ -270,7 +270,7 @@ func (p *phone) Icon(string) []byte                                         { re
 func (p *phone) Launch(core.Seat, string) error                             { return errCannot }
 func (p *phone) Lock(core.Seat) error                                       { return errCannot }
 func (p *phone) SignOut(core.Seat) error                                    { return errCannot }
-func (p *phone) Screenshot(core.Seat) ([]byte, error)                       { return nil, errCannot }
+func (p *phone) Screenshot(core.Seat, core.Picture) ([]byte, error)         { return nil, errCannot }
 func (p *phone) Input(core.Seat, json.RawMessage) error                     { return errCannot }
 func (p *phone) CreateUser(string) (string, error)                          { return "", errCannot }
 func (p *phone) RemoveUser(string) (string, error)                          { return "", errCannot }

@@ -34,7 +34,8 @@ test:
 	cd server && go vet ./... && go test ./...
 	cd web && npm run typecheck && npm test
 
-# The web app in a browser against a server with sample data. Run `make web server` first, and once
+# The web app in a browser against a server with sample data. Run `make web server SERVER_VERSION=dev` first (a
+# test expects a development build), and once
 # `npx playwright install chromium` in web/ (or set CHROMIUM_PATH).
 test-browser:
 	cd web && npm run test:browser

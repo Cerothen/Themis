@@ -14,7 +14,9 @@ import (
 
 // own reports whether an id of an installed program, also as a package manager writes it
 // (ARP\Machine\X64\name), is this agent.
-func own(id string) bool { return strings.EqualFold(id[strings.LastIndexByte(id, '\\')+1:], serviceName) }
+func own(id string) bool {
+	return strings.EqualFold(id[strings.LastIndexByte(id, '\\')+1:], serviceName)
+}
 
 // cells is how many columns of a console a character takes.
 func cells(r rune) int {

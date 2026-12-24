@@ -93,7 +93,7 @@ jobs:
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome # comes with the machine, nothing to download
         run: |
-          make server
+          make server SERVER_VERSION=dev
           cd web
           npm run test:browser
 

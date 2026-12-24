@@ -22,7 +22,8 @@ for (const [size, viewport] of Object.entries({ computer: { width: 1280, height:
   });
 }
 
-test('time added on the dashboard', async ({ page }) => {
+test('time added on the dashboard', async ({ app }) => {
+  const { page } = app;
   await expect(page.getByText('Right now')).toBeVisible();
   await page.getByRole('main').getByRole('button', { name: /^\+/ }).last().click();
   await expect(page.getByText('Saved').first()).toBeVisible();
