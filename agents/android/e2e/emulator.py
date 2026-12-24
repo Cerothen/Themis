@@ -246,7 +246,7 @@ class Run:
         sh(f"am start -n {PKG}/.agent.MainActivity")
         new = None
         for _ in range(3):  # a busy emulator loses a tap now and then
-            wait(lambda: tap("Connect"), 60)
+            wait(lambda: tap("Connect") or tap("Wait") and None, 60)
             new = wait(lambda: [d["id"] for d in s.items("/devices") if d["id"] not in before], 30, 1)
             if new:
                 break
