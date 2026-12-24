@@ -125,11 +125,9 @@ class HomeControl(private val ctx: Context, private val store: Store) {
         val new = to?.flattenToShortString()
         if (old == new && (new == null || resolved == to)) return
         runCatching {
-            if (old == new) dpm.clearPackagePersistentPreferredActivities(app.enforcer.admin, to!!.packageName)
-            // The new one first, so that there is never a moment without.
+            // The old one first: Android 14 keeps one per filter, so setting another before that leaves the old one in force for good.
+            setOfNotNull(old?.let(ComponentName::unflattenFromString)?.packageName, to?.packageName).forEach { dpm.clearPackagePersistentPreferredActivities(app.enforcer.admin, it) }
             if (to != null) dpm.addPersistentPreferredActivity(app.enforcer.admin, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_HOME); addCategory(Intent.CATEGORY_DEFAULT) }, to)
-            listOfNotNull(old?.let(ComponentName::unflattenFromString)).filter { it.packageName != to?.packageName }
-                .forEach { dpm.clearPackagePersistentPreferredActivities(app.enforcer.admin, it.packageName) }
             store.homePinned = new
             DebugLog.i(TAG, "Home opens ${new ?: "what the person chose"}")
         }.onFailure { DebugLog.w(TAG, "home screen", it) }

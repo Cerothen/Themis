@@ -106,10 +106,13 @@ def reset():
     print("-- removing the app of an earlier run", flush=True)
     adb("root")
     adb("wait-for-device")
-    sh("stop; rm -f /data/system/device_owner_2.xml /data/system/device_policies.xml /data/system/device_policy_state.xml; "
+    sh("stop; sleep 8; rm -f /data/system/device_owner_2.xml /data/system/device_policies.xml /data/system/device_policy_state.xml; "
        # Android 14 keeps what a device owner forbade in the main user's own file too.
        "cd /data/system/users; if which abx2xml; then abx2xml 0.xml - | grep -v '<device_policy' > /data/local/tmp/0.xml && rm -f 0.xml 0.xml.reservecopy && xml2abx /data/local/tmp/0.xml 0.xml; cp 0.xml 0.xml.reservecopy; "
-       "chown system:system 0.xml 0.xml.reservecopy; chmod 600 0.xml 0.xml.reservecopy; fi; sync; setprop sys.boot_completed 0; start")
+       "chown system:system 0.xml 0.xml.reservecopy; chmod 600 0.xml 0.xml.reservecopy; "
+       # And the home screens it set, of every app.
+       "cd /data/system/users/0; f=package-restrictions.xml; abx2xml $f - | sed '/<persistent-preferred-activities>/,/<.persistent-preferred-activities>/d' > /data/local/tmp/p.xml && [ -s /data/local/tmp/p.xml ] && "
+       "rm -f package-restrictions* && xml2abx /data/local/tmp/p.xml $f && chown system:system $f && chmod 660 $f && restorecon $f; fi; sync; setprop sys.boot_completed 0; start")
     time.sleep(5)
     booted()
     adb("uninstall", PKG)
@@ -246,7 +249,7 @@ class Run:
         sh(f"am start -n {PKG}/.agent.MainActivity")
         new = None
         for _ in range(3):  # a busy emulator loses a tap now and then
-            wait(lambda: tap("Connect") or tap("Wait") and None or sh("input swipe 200 450 200 150") and None, 60)  # below the fold on a small screen
+            wait(lambda: tap("Connect") or tap("Wait") and None or sh("input swipe 5 450 5 150 300") and None, 60)  # below the fold on a small screen
             new = wait(lambda: [d["id"] for d in s.items("/devices") if d["id"] not in before], 30, 1)
             if new:
                 break
@@ -321,7 +324,8 @@ class Run:
 
     def enter(self, secret):
         wait(lambda: any("PIN" in x for x in texts()), 30, 1)
-        tap("PIN") or sh("input keyevent 61")
+        # Android 9 can't read this page to the test; the field has the focus there, and Tab would leave it.
+        tap("PIN") or int(sh("getprop ro.build.version.sdk")) <= 28 or sh("input keyevent 61")
         sh(f"input text {secret}; input keyevent 66")
 
     def sign_in(self):
@@ -692,7 +696,8 @@ class Run:
         at_home = lambda: re.search(r"ResumedActivity[:=].*? (\S+/\S+)", sh("input keyevent HOME; sleep 2; dumpsys activity activities"))[1]
         ours = lambda: at_home().startswith(PKG) and "LauncherActivity" in at_home()
         locked = lambda: re.search(r"mLockTaskModeState=(\w+)", sh("dumpsys activity activities"))[1]
-        crashed = lambda: "AndroidRuntime" in sh(f"logcat -d -b crash | grep 'Process: {PKG}'")
+        # A slow emulator's Android can end itself, which every app reports as its own crash.
+        crashed = lambda: [x for x in re.findall(f"Process: {PKG}, PID: \\d+\n.*?AndroidRuntime: (.*)", sh("logcat -d -b crash")) if "DeadSystem" not in x]
         sh("logcat -c -b crash; input keyevent 223")  # screen off: whoever set the device up has Admin info open until then
         time.sleep(4)
         awake()
@@ -746,7 +751,7 @@ class Run:
         wait(lambda: re.findall("home screen: (\\w+)", app_log())[-1:] == ["Free"], 180, 2)  # it may still be starting after the last crash
         policy("Our home once more")
         check("setting it anew tries again", wait(ours, 90, 2), at_home())
-        check("nothing crashed", not crashed(), sh(f"logcat -d -b crash | tail -12"))
+        check("nothing crashed", not crashed(), crashed())
 
     def launcher_reboot(self):
         """After launcher: the home screen is there again by itself, and offboarding gives it back."""
@@ -956,6 +961,20 @@ class Run:
     def fallback(self):
         """The level below Device Owner: the accessibility service sends the child home."""
         self.enroll(owner=False)
+        with tempfile.TemporaryDirectory() as d:
+            adb("install", "-r", build_app(d, "HomeManifest.xml"))
+        at = lambda: re.search(r"ResumedActivity[:=].*? (\S+/\S+)", sh("dumpsys activity activities"))[1]
+        self.policy("Our home", {"time.outside_windows": "unlimited", "home.launcher": "managed", "home.handover_app": "com.example.home"})
+        ours = f"{PKG}/.agent.LauncherActivity"
+        # Somebody answers Android's question once; before the policy arrived there is nothing to choose.
+        chosen = wait(lambda: "Success" in sh(f"cmd package set-home-activity {ours}") and "LauncherActivity" in sh("input keyevent HOME; sleep 3; dumpsys activity activities | grep ResumedActivity"), 60, 2)
+        check("without Device Owner: this app's home screen can be chosen", chosen, at())
+        sh("am start -W -n com.example.home/com.example.game.Main")
+        check("and comes back when another one is opened", wait(lambda: "LauncherActivity" in at(), 30, 1), at())
+        self.s.command(self.dev, "pause_restrictions", {"minutes": 30})
+        check("a pause passes Home on to the other one", wait(lambda: at().startswith("com.example.home") or sh("input keyevent HOME") and None, 40, 3), at())
+        self.s.command(self.dev, "resume_restrictions", {})
+        self.policy("Open", {"time.outside_windows": "unlimited"})
         end = self.window("no_access")
         time.sleep(6)
         open_game()
