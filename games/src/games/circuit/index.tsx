@@ -69,7 +69,7 @@ function loop(size: number, bumps: number, r: Rng): number[] {
 const sideTo = (a: number, b: number, size: number) => SIDES.find((k) => step(a, k, size) === b)!;
 
 function make(r: Rng, n: number): Puzzle {
-  const size = n <= 0 ? 3 : n <= 2 ? 4 : n <= 5 ? 5 : 6, count = n >= 6 ? 2 : 1, way = loop(size, size === 3 ? 1 : size * 2, r), len = way.length;
+  const size = n <= 0 ? 3 : n <= 2 ? 4 : n <= 5 ? 5 : 6, count = n >= 6 ? 2 : 1, round = loop(size, size === 3 ? 1 : size * 2, r), len = round.length, from = r.int(0, len - 1), way = [...round.slice(from), ...round.slice(0, from)];
   const solution: number[] = Array(size * size).fill(0);
   way.forEach((c, i) => { solution[c] = sideTo(c, way[(i + len - 1) % len], size) | sideTo(c, way[(i + 1) % len], size); });
   const battery = way[0], bulbs = Array.from({ length: count }, (_, i) => way[Math.floor(((i + 1) * len) / (count + 1))]);

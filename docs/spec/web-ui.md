@@ -36,7 +36,7 @@ The user guide in `docs/guide` (and the spec it links to) is built into the app 
 - **(i):** a field gets one when `info.<field>` exists in the catalogues (four languages); policy settings take theirs from `shared/policy/settings.yaml`. It ends with a link to the page's help.
 - **Reference pages** (settings, permissions, what works where, notification services, built-in games) are made from `shared/` by `npm run docs` in `web/`.
 - **Pictures** are taken from the real app with made-up data by `npm run screenshots`.
-- **Built-in games:** each has a section in `built-in-games.md`, and its editor, **Try** window and replay open the help there (`gameHelp`, `web/src/help/games.json`). The texts are in `web/scripts/games-help.mjs`. The numbers of different questions are in `shared/games/variety.json`; `npm run count` in `games/` estimates them again (two minutes) and `npm run docs` puts them into the page. Do both after a game got new kinds of questions or longer lists.
+- **Built-in games:** each has a section in `built-in-games.md`, and its editor, **Try** window and replay open the help there (`gameHelp`, `web/src/help/games.json`). The texts are in `web/scripts/games-help.mjs`. The numbers of different questions are in `shared/games/variety.json`; `npm run count` in `games/` estimates them again (two minutes) and `npm run docs` puts them into the page. Do both after a game got new kinds of questions or longer lists. A test wants at least 40 for every game and grade.
 - **Tests** fail when a page, tab or editor has no help, a link, heading or picture is missing, a document isn't in the contents, a reference page is out of date, or an (i) text is unused.
 
 A change to a feature changes its document in the same commit.

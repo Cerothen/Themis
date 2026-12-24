@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import variety from '../../../shared/games/variety.json';
 import sentences from '../games/sentences/sentences.json';
 import { Rng } from './rng';
 import { misspellings } from './spelling';
@@ -43,4 +44,8 @@ it('has many words and sentences for every grade, each once', () => {
 
 it('offers no wrong spelling that is a word said the same', () => {
   for (const word of ['bee', 'in', 'bread', 'add']) for (let i = 0; i < 50; i++) for (const w of misspellings(word, 3, new Rng(Math.random))) expect(['be', 'inn', 'bred', 'ad']).not.toContain(w);
+});
+
+it('has at least 40 different questions for every game and grade (npm run count)', () => {
+  for (const [game, grades] of Object.entries(variety)) for (const [grade, n] of Object.entries(grades)) expect(n, `${game} ${grade}`).toBeGreaterThanOrEqual(40);
 });

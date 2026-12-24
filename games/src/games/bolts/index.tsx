@@ -33,10 +33,15 @@ function View({ p, s, set, live }: ViewProps<Puzzle, Point[]>) {
   );
 }
 
+/** Every place for a star on the small board, with every side of it that has a point. */
+const BESIDE = ([['above', 0, 1], ['below', 0, -1], ['left of', -1, 0], ['right of', 1, 0]] as [string, number, number][])
+  .flatMap(([word, dx, dy]) => Array.from({ length: 25 }, (_, i) => ({ star: [i % 5, Math.floor(i / 5)] as Point, word, dx, dy })))
+  .filter(({ star: [x, y], dx, dy }) => Math.min(x + dx, y + dy) >= 0 && Math.max(x + dx, y + dy) <= 4);
+
 function draw(r: Rng, n: number): Puzzle {
   const at = (lo: number, hi: number): Point => [r.int(lo, hi), r.int(lo, hi)];
   if (n <= 0) {
-    const star: Point = [r.dealt(1, 3), r.dealt(1, 3)], [word, dx, dy] = r.deal([['above', 0, 1], ['below', 0, -1], ['left of', -1, 0], ['right of', 1, 0]] as [string, number, number][]);
+    const { star, word, dx, dy } = r.deal(BESIDE);
     return { min: 0, max: 4, numbers: false, marks: [['★', star]], clues: [{ text: `Put a bolt ${word} the star`, at: [star[0] + dx, star[1] + dy] }] };
   }
   const steps = (dx: number, dy: number) => [dx && `${Math.abs(dx)} ${dx > 0 ? 'right' : 'left'}`, dy && `${Math.abs(dy)} ${dy > 0 ? 'up' : 'down'}`].filter(Boolean).join(' and ');

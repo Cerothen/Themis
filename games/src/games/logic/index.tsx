@@ -4,7 +4,7 @@ import { cx, Drag, Split } from '../../kit/ui';
 
 interface Performer { kind: string; hat: string; size: number }
 /** a, b, c are performers, at is a podium counted from the left. */
-type Clue = { is: 'at' | 'notAt'; a: number; at: number } | { is: 'left' | 'next' | 'apart'; a: number; b: number } | { is: 'between'; a: number; b: number; c: number } | { is: 'biggest' };
+type Clue = { is: 'at' | 'notAt'; a: number; at: number } | { is: 'left' | 'next' | 'apart'; a: number; b: number } | { is: 'between'; a: number; b: number; c: number } | { is: 'size'; order: 'places' | 'line'; first: 'biggest' | 'smallest' };
 /** Exactly one line-up fits every clue. */
 interface Puzzle { performers: Performer[]; clues: Clue[]; hats: boolean; answer: number[] }
 /** The performer on each podium, from the left. */
@@ -25,7 +25,7 @@ function holds(p: Pick<Puzzle, 'performers'>, c: Clue, line: number[]): boolean 
     case 'next': return Math.abs(at(c.a) - at(c.b)) === 1;
     case 'apart': return Math.abs(at(c.a) - at(c.b)) !== 1;
     case 'between': return (at(c.a) - at(c.b)) * (at(c.a) - at(c.c)) < 0;
-    case 'biggest': { const by = places(line.length).map((k, i) => [k, p.performers[line[i]].size]).sort((a, b) => a[0] - b[0]); return by.every(([, z], i) => !i || by[i - 1][1] > z); }
+    case 'size': { const by = (c.order === 'line' ? line.map((_, i) => i) : places(line.length)).map((k, i) => [k, p.performers[line[i]].size]).sort((a, b) => a[0] - b[0]); return by.every(([, z], i) => !i || (by[i - 1][1] > z) === (c.first === 'biggest')); }
   }
 }
 
@@ -39,7 +39,7 @@ function text(p: Pick<Puzzle, 'performers' | 'hats'>, c: Clue): string {
       case 'next': return `${who(c.a)} is next to ${who(c.b)}`;
       case 'apart': return `${who(c.a)} is not next to ${who(c.b)}`;
       case 'between': return `${who(c.a)} is somewhere between ${who(c.b)} and ${who(c.c)}`;
-      case 'biggest': return `the biggest wins 1st place, the next biggest 2nd and the smallest ${nth(n)}`;
+      case 'size': { const last = c.first === 'biggest' ? 'smallest' : 'biggest'; return c.order === 'line' ? `the ${c.first} stands on the left, the ${last} on the right and the other in the middle` : `the ${c.first} wins 1st place, the next ${c.first} 2nd and the ${last} ${nth(n)}`; }
     }
   })();
   return t[0].toUpperCase() + t.slice(1) + '.';
@@ -72,22 +72,28 @@ function View({ p, s, set, live }: ViewProps<Puzzle, State>) {
   );
 }
 
+/** What JK and SK are asked: to go by size in some way, or (null) by who wins what. */
+const SIZES: (Clue | null)[] = [{ is: 'size', order: 'places', first: 'biggest' }, { is: 'size', order: 'line', first: 'smallest' }, null, { is: 'size', order: 'places', first: 'smallest' }, { is: 'size', order: 'line', first: 'biggest' }, null];
+
 /** Put the performers on the podiums so that every clue is true. */
 export default game<Puzzle, State>({
   make(r, g) {
     const n = g.n <= 2 ? 3 : g.n <= 5 ? 4 : 5, hats = r.shuffle(Object.keys(HATS));
     const performers = r.shuffle(r.shuffle(Object.keys(FACES)).slice(0, n).map((kind, i) => ({ kind, hat: hats[i], size: i })));
     const all = orders(n), fits = (clues: Clue[]) => all.filter((line) => clues.every((c) => holds({ performers }, c, line)));
-    if (g.n === -1) return { performers, clues: [{ is: 'biggest' }], hats: false, answer: fits([{ is: 'biggest' }])[0] };
+    const bySize = g.n <= 0 && r.deal(SIZES);
+    if (bySize) return { performers, clues: [bySize], hats: false, answer: fits([bySize])[0] };
     for (;;) {
       const line = r.shuffle(performers.map((_, i) => i)), two = () => r.shuffle(line.map((_, i) => i)).slice(0, 2).sort();
       const kinds: (() => Clue)[] = [() => { const at = r.int(0, n - 1); return { is: 'at', a: line[at], at }; }];
       if (g.n >= 1) kinds.push(() => { const [i, j] = two(); return { is: 'left', a: line[i], b: line[j] }; });
       if (g.n >= 3) kinds.push(() => { const i = r.int(0, n - 2); return { is: 'next', a: line[i], b: line[i + 1] }; });
+      const not = (): Clue => { const i = r.int(0, n - 1); return { is: 'notAt', a: line[i], at: (i + r.int(1, n - 1)) % n }; };
+      if (g.n === 0) kinds.push(not);
       if (g.n >= 5) kinds.push(
         () => { const [i, j] = r.until(two, ([x, y]) => y - x > 1); return { is: 'apart', a: line[i], b: line[j] }; },
         () => { const m = r.int(1, n - 2); return { is: 'between', a: line[m], b: line[r.int(0, m - 1)], c: line[r.int(m + 1, n - 1)] }; },
-        () => { const i = r.int(0, n - 1); return { is: 'notAt', a: line[i], at: (i + r.int(1, n - 1)) % n }; },
+        not,
       );
       let clues: Clue[] = [];
       for (let i = 0; i < 60 && fits(clues).length > 1; i++) clues.push(r.pick(kinds)());
@@ -108,6 +114,6 @@ export default game<Puzzle, State>({
   given: (p, s) => s.map((i) => (i === null ? '–' : p.performers[i][p.hats ? 'hat' : 'kind'])).join(', '),
   ready: (_, s) => !s.includes(null),
   tries: 2,
-  hint: (p, s) => { const k = p.clues.filter((c) => holds(p, c, s as number[])).length; return p.clues[0].is === 'biggest' ? 'Look at who is biggest. One more try.' : `${k} of ${p.clues.length} clues ${k === 1 ? 'is' : 'are'} true. One more try.`; },
+  hint: (p, s) => { const k = p.clues.filter((c) => holds(p, c, s as number[])).length; return p.clues[0].is === 'size' ? `Look at who is ${p.clues[0].first}. One more try.` : `${k} of ${p.clues.length} clues ${k === 1 ? 'is' : 'are'} true. One more try.`; },
   View,
 });

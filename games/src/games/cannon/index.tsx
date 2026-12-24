@@ -55,6 +55,8 @@ const LEVELS: Level[] = [
   { angles: from(10, 80, 5), powers: 18, far: [10, 22], high: [1, 6], half: 0.4, wind: 1.5, coordinates: true },
   { angles: from(10, 80, 5), powers: 20, far: [12, 24], high: [2, 7], half: 0.35, wind: 2, coordinates: true },
 ];
+/** To grade 2: how far, and where the cannon stands, no further than 10 on the line in JK. */
+const SPOTS = LEVELS.slice(0, 4).map(({ far: [a, b] }, i) => from(a, b, 1).flatMap((n) => from(0, i < 2 ? 5 : 9, 1).map((at): Point => [n, at])).filter(([n, at]) => i > 0 || n + at <= 10));
 const wind = (p: Puzzle) => (p.wind ? `, with wind ${p.wind > 0 ? 'pushing forward' : 'blowing back'}` : '');
 
 function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, State>) {
@@ -98,7 +100,7 @@ export default game<Puzzle, State>({
   make(r, g) {
     const lv = LEVELS[g.n + 1], round = (v: number) => Math.round(v * 2) / 2;
     for (;;) {
-      const n = lv.unit ? r.dealt(...lv.far) : r.int(...lv.far), from0 = lv.unit && g.n >= 0 ? r.dealt(0, g.n === 0 ? 3 : 9) * lv.unit : 0, hx = lv.unit ? n * lv.unit : n, hy = lv.high ? r.int(...lv.high) : 0;
+      const [n, at] = lv.unit ? r.deal(SPOTS[g.n + 1]) : [r.int(...lv.far), 0], from0 = at * (lv.unit ?? 0), hx = lv.unit ? n * lv.unit : n, hy = lv.high ? r.int(...lv.high) : 0;
       const launch: Point = lv.coordinates ? [-r.int(2, 5), r.int(0, 2)] : [from0, 0], hoop: Point = [launch[0] + hx, hy];
       const wall: Point | null = lv.high ? [round(launch[0] + (hx * r.int(35, 65)) / 100), round(hy + r.int(10, 35) / 10)] : null;
       const p: Puzzle = { launch, hoop, half: lv.half, angles: lv.angles, powers: lv.powers, unit: lv.unit ?? 0, wall, wind: lv.wind ? (r.int(-2, 2) * lv.wind) / 2 : 0, coordinates: !!lv.coordinates, solution: { angle: 0, power: 0 } };
@@ -121,6 +123,7 @@ export default game<Puzzle, State>({
   calculator: true,
   place: (p) => (p.angles.length > 1 ? undefined : (s, v) => (Number.isInteger(v) && v >= 1 && v <= p.powers ? { ...s, power: v } : null)),
   tries: 3,
+  help: (p) => (p.unit && p.launch[0] ? 'Count the steps from the cannon to the basket' : ''),
   hint: (p, s) => ({ scored: '', short: 'Too short.', long: 'Too far.', wall: 'It hit the wall.', rim: 'Off the rim, so close!' })[fly(p, s).end] + ' Change it and try again.',
   View,
 });

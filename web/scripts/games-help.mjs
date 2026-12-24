@@ -16,7 +16,7 @@ const MADE = 'Numbers are made up for every round, so there is no list that coul
 export const GAMES = {
   arithmetic: {
     what: 'Work out a sum. From grade 1 there are also number tiles to drag into a sum that makes a given number. It is what every device offers when nothing else can be played.',
-    grades: 'JK and SK add and take away small numbers with things to count. Grades 1 to 4 bring longer sums, doubles and halves, times and divide. Later come the order of operations and tens (5), percents (6), squares, roots and numbers below zero (7), and powers (8).',
+    grades: 'JK counts things, adds to 5 and learns the order of the numbers to 10. SK adds and takes away small numbers with things to count. Grades 1 to 4 bring longer sums, doubles and halves, times and divide. Later come the order of operations and tens (5), percents (6), squares, roots and numbers below zero (7), and powers (8).',
     data: `17 kinds of longer sums beside the plain ones, and the number tiles. ${MADE}`,
     fixed: 'the kind of sum, its numbers, and the tiles and their order',
   },
@@ -76,7 +76,7 @@ export const GAMES = {
   },
   balance: {
     what: 'Put a weight on a scale so that both sides are level.',
-    grades: 'To grade 2 one weight is missing from a sum, up to 20 in grade 1 and 100 in grade 2. From grade 3 several equal weights are needed, which is multiplying, and in grades 7 and 8 there are weights below zero.',
+    grades: 'To grade 2 one weight is missing from a sum, up to 10 in JK, 12 in SK, 20 in grade 1 and 100 in grade 2. From grade 3 several equal weights are needed, which is multiplying, and in grades 7 and 8 there are weights below zero.',
     data: MADE,
     fixed: 'the scale and the weights on the tray',
   },
@@ -88,8 +88,8 @@ export const GAMES = {
   },
   money: {
     what: 'Pay a price with coins and bills, or give the right change (Canadian money).',
-    grades: 'JK and SK pay with nickels and dimes, grade 1 also with quarters. Grades 2 and 3 use all coins, and change starts in grade 3. From grade 4 there are bills, and grades 7 and 8 must use as few pieces as possible.',
-    data: `Things from a shop that suit the price. ${MADE} For the youngest there are few prices, up to 40 cents in JK.`,
+    grades: 'JK and SK pay with nickels and dimes or whole dollars, and put in coins by name, such as 3 dimes. Grade 1 adds quarters, $5 bills and two kinds of coins at once. Grades 2 and 3 use all coins, and change starts in grade 3. From grade 4 there are bills, and grades 7 and 8 must use as few pieces as possible.',
+    data: `Things from a shop that suit the price. ${MADE} For the youngest it is a list of 45 to 80 amounts and sets of coins, which all come before one comes back.`,
     fixed: 'the price, the thing, what the customer paid, and the coins and bills on offer. Any coins that make the amount are right',
   },
   symmetry: {
@@ -112,31 +112,31 @@ export const GAMES = {
   },
   map_grid: {
     what: 'Find a place on a map by its square or its coordinates.',
-    grades: 'To grade 3 squares have names such as B3. Grades 4 and 5 use points from 0 to 5, and grades 6 to 8 also numbers below zero. From grade 2 the place often has to be worked out: steps from another place, a mirror, or halfway between two.',
-    data: 'No list, but a map has only so many places: 16 in JK and 25 in SK and grade 1.',
+    grades: 'To grade 3 squares have names such as B3. Grades 4 and 5 use points from 0 to 5, and grades 6 to 8 also numbers below zero. JK and SK also look beside, above or below another square. From grade 1 the place often has to be worked out: steps from another place, and later a mirror, or halfway between two.',
+    data: 'No list, but a map has only so many places: 16 in JK and 25 in SK and grade 1. Each can be asked for in several ways.',
     fixed: 'the place and how it is described',
   },
   cannon: {
     what: 'Choose the power, and later the angle, so that the shot lands in the hoop.',
     grades: 'JK to grade 2 count along a number line. From grade 3 there are angles and a wall to shoot over, from grade 6 wind, and in grades 7 and 8 coordinates.',
-    data: 'No list: the hoop, the wall and the wind are placed anew, and each round is tried out first so that it can be done but isn’t too easy. There are only 8 distances in JK.',
+    data: 'No list: the hoop, the wall and the wind are placed anew, and each round is tried out first so that it can be done but isn’t too easy. In JK everything stays within 10 on the number line.',
     fixed: 'where everything stands, and the wind. A shot with the same settings always flies the same way',
   },
   potion: {
     what: 'Fill a flask with exactly the right amount.',
     grades: 'JK and SK fill to a line. Then come cups (1), quarters (2), millilitres (3), fractions (4), litres (5), ratios (6), percents (7) and different units at once (8).',
-    data: 'A style of measuring for each grade and a list of brews. This is the game with the fewest different questions, because an amount has to fit the beakers.',
+    data: 'A style of measuring for each grade, several sets of beakers, and a list of 30 brews. An amount has to fit the beakers, so there are fewer different questions than in most games.',
     fixed: 'the amount, the beakers and the name of the brew. Any way to reach the amount is right; some rounds limit the pours',
   },
   timing: {
     what: 'Send a car off at the moment that brings it through a green light.',
-    grades: 'JK and SK count beats, grades 1 and 2 count in steps, grade 3 reads a clock. From grade 4 two or three lights have to be green in turn, and from grade 6 the distance and speed are given instead of the time.',
+    grades: 'JK and SK count beats, to 10 and 15, and find the one before, after or between others, grades 1 and 2 count in steps, grade 3 reads a clock. From grade 4 two or three lights have to be green in turn, and from grade 6 the distance and speed are given instead of the time.',
     data: 'No list: lights, distances and speeds are made for every round, and only rounds with few right moments are kept.',
     fixed: 'the lights, when they turn green, and the speed. Every moment that works is right',
   },
   logic: {
     what: 'Use clues to put the performers on the right podiums.',
-    grades: 'JK puts three in order of size. There are three performers to grade 2, four to grade 5 and five after that, with new kinds of clues such as “left of” (1), “right beside” (3) and “not on” (5).',
+    grades: 'JK puts three in order of size, from either end, or follows who wins what. SK also gets “does not win”. There are three performers to grade 2, four to grade 5 and five after that, with new kinds of clues such as “left of” (1), “right beside” (3) and “not next to” (5).',
     data: '12 animals and 7 hats. A question is a set of clues; other animals in the same places are not counted as another one, although a child sees something new.',
     fixed: 'the performers, the clues and the one order that fits them all',
   },
@@ -160,8 +160,8 @@ export const GAMES = {
   },
   tracing: {
     what: 'Trace lines and letters, printed first and in cursive later.',
-    grades: 'JK follows lines, SK capital letters. Grades 1 and 2 trace letters and short words, with cursive from grade 2. Grades 6 to 8 write two words.',
-    data: `20 lines, the alphabet, and the short words out of the ${total(Object.values(words))} of Spelling.`,
+    grades: 'JK follows lines and all 26 capital letters. SK writes all capital and small letters and the numbers 0 to 9. Grades 1 and 2 trace letters and short words, with cursive from grade 2. Grades 6 to 8 write two words.',
+    data: `20 lines, the alphabet in capital and small letters, 10 digits, and the short words out of the ${total(Object.values(words))} of Spelling.`,
     fixed: 'the letters or words. How the child draws them is kept for the replay',
   },
   data_bars: {

@@ -12,8 +12,8 @@ const ring = (n: number, turn = 0, inner?: number) => Array.from({ length: inner
 }).join(' L');
 const PATHS: Record<string, string> = {
   circle: 'M50 8 A42 42 0 1 0 50.1 8 Z', square: 'M14 14 H86 V86 H14 Z', triangle: 'M50 10 L92 86 L8 86 Z', star: `M${ring(5, 0, 19)} Z`,
-  heart: 'M50 90 C-10 48 12 8 34 10 Q46 12 50 26 Q54 12 66 10 C88 8 110 48 50 90 Z', rectangle: 'M6 28 H94 V72 H6 Z',
-  pentagon: `M${ring(5)} Z`, hexagon: `M${ring(6)} Z`, octagon: `M${ring(8, Math.PI / 8)} Z`, diamond: 'M50 6 L80 50 L50 94 L20 50 Z',
+  heart: 'M50 90 C-10 48 12 8 34 10 Q46 12 50 26 Q54 12 66 10 C88 8 110 48 50 90 Z', rectangle: 'M6 28 H94 V72 H6 Z', diamond: 'M50 6 L80 50 L50 94 L20 50 Z',
+  pentagon: `M${ring(5)} Z`, hexagon: `M${ring(6)} Z`, octagon: `M${ring(8, Math.PI / 8)} Z`,
 };
 
 const Shape = ({ shape, turn = 0, color }: { shape: string; turn?: number; color?: string }) => (
@@ -32,7 +32,7 @@ function View({ p, s, set, live }: ViewProps<Puzzle, Placed>) {
 
 export default game<Puzzle, Placed>({
   make(r, g) {
-    const known = Object.keys(PATHS).slice(0, g.n < 0 ? 5 : g.n === 0 ? 7 : 10);
+    const known = Object.keys(PATHS).slice(0, g.n < 0 ? 7 : g.n === 0 ? 8 : 10);
     const holes = r.shuffle(known).slice(0, g.n < 0 ? 3 : 4), colors = r.shuffle(COLORS);
     return { holes, pieces: r.mix(holes).map((shape, i) => ({ shape, color: colors[i], turn: g.n <= 0 ? 0 : r.pick([30, 60, 90, 135, 200]) })) };
   },

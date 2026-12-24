@@ -7,7 +7,7 @@ import { Button, Split, Stepper, Svg } from '../../kit/ui';
 
 /** A light the car reaches so many ticks after leaving; green at tick first, then every so many ticks. */
 interface Light { at: number; every: number; first: number; metres?: number }
-interface Puzzle { style: 'beat' | 'skip' | 'clock' | 'cycles' | 'rate'; lights: Light[]; last: number; speed?: number; clock?: number }
+interface Puzzle { style: 'beat' | 'skip' | 'clock' | 'cycles' | 'rate'; lights: Light[]; last: number; speed?: number; clock?: number; /** When the light turns green, in words that take some counting. */ how?: string }
 
 const green = (l: Light, tick: number) => tick >= l.first && (l.every === 0 ? tick === l.first : (tick - l.first) % l.every === 0);
 const right = (p: Puzzle, start: number) => p.lights.every((l) => green(l, start + l.at));
@@ -17,7 +17,7 @@ const when = (p: Puzzle, start: number) => (p.style === 'clock' ? time(p, start)
 
 function rule(p: Puzzle, l: Light): string {
   if (p.style === 'clock') return `green at ${time(p, l.first)}, then every ${l.every * 5} minutes`;
-  if (p.style === 'beat') return `green on beat ${l.first}`;
+  if (p.style === 'beat') return `green ${p.how}`;
   const away = p.style === 'rate' ? `${l.metres} m away` : `${l.at} ticks away`;
   return `${away}, green ${l.first ? `at tick ${l.first}, then ` : ''}every ${l.every} ticks`;
 }
@@ -60,10 +60,21 @@ function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, number>) {
   );
 }
 
+/** For JK to beat 10 and SK to 15: the beat itself, or the one after, before or between others. */
+const BEATS = [10, 15].map((last) => Array.from({ length: last }, (_, i) => i + 1).flatMap((k): [string, number][] => [
+  [`on beat ${k}`, k],
+  ...(k > 1 ? [[`one beat after beat ${k - 1}`, k] as [string, number]] : []),
+  ...(k > 2 ? [[`two beats after beat ${k - 2}`, k] as [string, number]] : []),
+  ...(k < last ? [[`one beat before beat ${k + 1}`, k] as [string, number]] : []),
+  ...(k > 1 && k < last ? [[`between beat ${k - 1} and beat ${k + 1}`, k] as [string, number]] : []),
+]));
+
+/** Grades 1 and 2: how long the car takes, and the steps to count in. */
+const SKIPS = [[3, 4, 5, 6, 10], [4, 5, 6, 8, 10]].map((steps) => steps.flatMap((every) => Array.from({ length: 9 }, (_, i) => ({ at: i + 1, every }))));
+
 function draw(r: Rng, n: number): Puzzle {
-  if (n <= 0) return n < 0 ? { style: 'beat', lights: [{ at: 0, every: 0, first: r.dealt(1, 8) }], last: 9 } : { style: 'beat', lights: [{ at: 0, every: 0, first: r.dealt(3, 14) }], last: 15 };
-  if (n === 1) return { style: 'skip', lights: [{ at: r.int(1, 6), every: r.pick([3, 4, 5, 6]), first: 0 }], last: 20 };
-  if (n === 2) return { style: 'skip', lights: [{ at: r.int(1, 9), every: r.pick([4, 5, 6, 8, 10]), first: 0 }], last: 30 };
+  if (n <= 0) { const last = n < 0 ? 10 : 15, [how, first] = r.deal(BEATS[n + 1]); return { style: 'beat', how, lights: [{ at: 0, every: 0, first }], last }; }
+  if (n <= 2) return { style: 'skip', lights: [{ ...r.deal(SKIPS[n - 1]), first: 0 }], last: n === 1 ? 24 : 30 };
   if (n === 3) return { style: 'clock', lights: [{ at: r.int(1, 7), every: r.pick([3, 4, 6]), first: r.int(0, 2) }], last: 12, clock: r.int(7, 16) * 60 + r.int(0, 11) * 5 };
   const count = n === 5 || n === 8 ? 3 : 2;
   const ats = [r.int(1, 5)];
@@ -75,7 +86,7 @@ function draw(r: Rng, n: number): Puzzle {
 
 function question(p: Puzzle): string {
   const l = p.lights[0];
-  if (p.style === 'beat') return `The light turns green on beat ${l.first}. When should the car go?`;
+  if (p.style === 'beat') return `The light turns green ${p.how}. When should the car go?`;
   if (p.style === 'skip') return `The light is green every ${l.every} ticks. The car takes ${l.at} ticks to get there. When can it leave?`;
   if (p.style === 'clock') return `It is ${time(p, 0)}. The drive to the light takes ${l.at * 5} minutes. When should you leave?`;
   return 'When should the car leave, so that every light is green when it gets there?';
