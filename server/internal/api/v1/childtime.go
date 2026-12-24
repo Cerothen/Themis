@@ -44,23 +44,49 @@ func (d *Deps) addLedger(ctx context.Context, child, kind string, seconds int, r
 	return err
 }
 
-// currentSegment is the window governing a child now, on the given device or the one in use.
-func (d *Deps) currentSegment(ctx context.Context, child, device string) (policy.Segment, bool) {
+// currentSegment is the window governing a child now, on the given device or the one in use. extra
+// says that it has ended, and time granted in it still runs.
+func (d *Deps) currentSegment(ctx context.Context, child, device string) (seg policy.Segment, extra, ok bool) {
 	if device == "" && d.Devices != nil {
 		device, _ = d.Devices.DeviceFor(ctx, child)
 	}
 	if device == "" {
-		return policy.Segment{}, false
+		return policy.Segment{}, false, false
 	}
 	in, _, err := LoadInput(ctx, d.DB, nil, device, child, d.Now(), false)
 	if err != nil {
-		return policy.Segment{}, false
+		return policy.Segment{}, false, false
 	}
 	e, err := policy.Resolve(d.Spec, in)
 	if err != nil {
-		return policy.Segment{}, false
+		return policy.Segment{}, false, false
 	}
-	return e.At(d.Now())
+	if seg, ok = e.Extra(d.Now(), func(s policy.Segment) int64 { return d.grantedLeft(ctx, child, s) }); ok {
+		return seg, true, true
+	}
+	seg, ok = e.At(d.Now())
+	return seg, false, ok
+}
+
+// grantedLeft is what remains of the time granted in a window.
+func (d *Deps) grantedLeft(ctx context.Context, child string, s policy.Segment) int64 {
+	rows, err := d.DB.QueryContext(ctx, `SELECT kind, window_ref <> ?1, seconds, occurred_at FROM time_ledger
+		WHERE child_id = ?2 AND window_ref IN (?1, 'extra/' || ?1) ORDER BY occurred_at`, s.WindowRef, child)
+	if err != nil {
+		return 0
+	}
+	defer rows.Close()
+	var changes []policy.Used
+	for rows.Next() {
+		var u policy.Used
+		var at string
+		if rows.Scan(&u.Kind, &u.After, &u.Seconds, &at) != nil {
+			return 0
+		}
+		u.At, _ = time.Parse(time.RFC3339, at)
+		changes = append(changes, u)
+	}
+	return policy.GrantedLeft(int64(s.LimitMinutes)*60, changes, d.Now())
 }
 
 // giveTime adds time to (or takes it from) a child's current window. Outside a
@@ -68,10 +94,13 @@ func (d *Deps) currentSegment(ctx context.Context, child, device string) (policy
 // child's apps for that long. The server holds the record; devices are told to
 // fetch it, so an offline device catches up and nothing is counted twice.
 func (d *Deps) giveTime(ctx context.Context, child, device string, seconds int, chore bool, user string) error {
-	seg, ok := d.currentSegment(ctx, child, device)
-	if !ok { // no device yet to tell the rules for; a temporary window is known all the same
+	seg, extra, ok := d.currentSegment(ctx, child, device)
+	if extra && chore {
+		ok = false // the window is over, so the reward is kept for later
+	}
+	if !ok && !extra { // no device yet to tell the rules for; a temporary window is known all the same
 		if temp, err := LoadTemp(ctx, d.DB, child, d.Now()); err == nil {
-			if i := slices.IndexFunc(temp, func(t policy.TempWindow) bool { return !t.Starts.After(d.Now()) }); i >= 0 {
+			if i := slices.IndexFunc(temp, func(t policy.TempWindow) bool { return !t.Starts.After(d.Now()) && t.Ends.After(d.Now()) }); i >= 0 {
 				seg, ok = policy.Segment{Mode: temp[i].Mode, WindowRef: "temp/" + temp[i].ID}, true
 			}
 		}
@@ -145,7 +174,9 @@ func registerChildTime(api huma.API, d *Deps) {
 			if err := d.DB.QueryRowContext(ctx, `SELECT coalesce(sum(seconds), 0) FROM usage_daily WHERE child_id = ? AND day = ?`, in.ID, d.Now().Format(time.DateOnly)).Scan(&out.TodaySeconds); err != nil {
 				return nil, err
 			}
-			if seg, ok := d.currentSegment(ctx, in.ID, ""); ok {
+			if seg, extra, ok := d.currentSegment(ctx, in.ID, ""); extra {
+				out.Mode = "time_limited"
+			} else if ok {
 				out.Mode = seg.Mode
 			}
 			return &struct{ Body ChildTime }{out}, nil

@@ -5,7 +5,7 @@ The page you land on: what is happening now, and what waits for you.
 ![The dashboard](images/dashboard.webp)
 
 - **Quick actions** do one thing for one child, several, or all of them. Choose the children (**All** picks everybody), then press:
-  - **Extra time now**: 15 minutes, 30 minutes or an hour more. It adds to a time limit that is running. Where the apps are locked, it opens them for that long.
+  - **Extra time now**: 15 minutes, 30 minutes or an hour more. It adds to a time limit that is running, also past its end, and ends after 30 minutes without use. Where the apps are locked, it opens them for that long.
   - **Change the rules for** a while: choose how long, then **No limit**, **Time limited** (and how much screen time) or **No access**. It starts at once and beats every schedule. Of several, the one started last counts.
   - **Back to the usual rules** ends the changes early. It shows when a child you chose has any.
 - **Getting started** lists the first steps until each is done.

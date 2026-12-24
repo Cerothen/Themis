@@ -46,6 +46,60 @@ class PolicyTest {
         assertEquals(100, TimeAccount.overBy(p.slot!!, used + entry(LedgerKind.USED, 100)))
     }
 
+    @Test fun `granted time goes on after its window while it is used, banked time does not`() {
+        val b = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60, bank = true), seg(20, 24, Mode.NO_ACCESS, ref = "bed/0/$day")))
+        val kid = b.children[0]
+        val after = "extra/${seg(15, 20, Mode.TIME_LIMITED).windowRef}"
+        fun e(kind: LedgerKind, minutes: Int, h: Int, m: Int, ref: String = after.removePrefix("extra/")) = LedgerEntry(kind, minutes * 60L, ref, "kid", 0, at(h, m).toString())
+        fun check(h: Int, m: Int, entries: List<LedgerEntry>, bundle: RulesBundle = b, temp: List<LocalTempWindow> = emptyList()) =
+            policy(bundle, at(h, m), TimeAccount.lapse(entries, at(h, m)) { Timeline.limitMinutes(kid, it, temp) }, temp = temp)
+        // 50 of the 60 minutes used: all of the granted time is left at 20:00.
+        val early = listOf(e(LedgerKind.USED, 50, 19, 55), e(LedgerKind.GRANTED, 30, 19, 50))
+        assertEquals(2400, check(19, 59, early).remainingSeconds)
+        val p = check(20, 10, early)
+        assertEquals(null, p.blockReason)
+        assertEquals(1800, p.remainingSeconds)
+        assertTrue(p.slot!!.extra)
+        assertFalse(TimeAccount.usesBank(p.slot))
+        assertEquals(BlockReason.NO_ACCESS, check(20, 25, early).blockReason, "30 minutes without use")
+        // Used after the window, it lasts as long as it was granted for.
+        val on = early + e(LedgerKind.USED, 20, 20, 20, after)
+        assertEquals(600, check(20, 45, on).remainingSeconds)
+        assertEquals(BlockReason.NO_ACCESS, check(20, 50, on).blockReason)
+        assertEquals(BlockReason.NO_ACCESS, check(20, 30, on + e(LedgerKind.USED, 10, 20, 30, after)).blockReason)
+        // The window's own time first, then the granted time.
+        assertEquals(600, check(20, 1, listOf(e(LedgerKind.USED, 80, 19, 59), e(LedgerKind.GRANTED, 30, 19, 0))).remainingSeconds)
+        // Inside the window it ends the same way, and time granted later is whole.
+        val left = listOf(e(LedgerKind.USED, 60, 16, 0), e(LedgerKind.GRANTED, 30, 16, 0), e(LedgerKind.USED, 20, 16, 20))
+        assertEquals(600, check(16, 49, left).remainingSeconds)
+        assertEquals(BlockReason.TIME_UP, check(16, 50, left).blockReason)
+        assertEquals(1800, check(18, 0, left + e(LedgerKind.GRANTED, 30, 18, 0)).remainingSeconds)
+        // The window's own time stays, also when the child comes back to it.
+        val back = listOf(e(LedgerKind.USED, 10, 15, 10), e(LedgerKind.GRANTED, 30, 15, 10), e(LedgerKind.USED, 5, 17, 0))
+        assertEquals(2700, check(17, 0, back).remainingSeconds)
+        // Banked time drawn and not used stays behind.
+        val drawn = listOf(e(LedgerKind.USED, 90, 19, 58), e(LedgerKind.GRANTED, 30, 18, 0), e(LedgerKind.BANK_SPENT, 1, 19, 58))
+        assertEquals(60, check(19, 59, drawn).remainingSeconds)
+        assertEquals(BlockReason.NO_ACCESS, check(20, 0, drawn).blockReason)
+        assertEquals(BlockReason.NO_ACCESS, check(20, 1, early.take(1)).blockReason, "the window's own time ends with it")
+        // What a parent starts for a while has its own rules.
+        val bed = LocalTempWindow("t", "kid", Mode.NO_ACCESS, startsAt = at(20, 5).toString(), endsAt = at(21).toString())
+        assertEquals(BlockReason.NO_ACCESS, check(20, 10, early, temp = listOf(bed)).blockReason)
+        // Where there is time anyway it isn't needed.
+        val open = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60), seg(20, 24, Mode.UNLIMITED, ref = "free/0/$day")))
+        assertEquals(null, check(20, 10, early, open).remainingSeconds)
+        val more = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60), seg(20, 24, Mode.TIME_LIMITED, 10, ref = "late/0/$day")))
+        assertEquals(600, check(20, 10, early, more).remainingSeconds)
+        assertEquals(1800, check(20, 10, early + e(LedgerKind.USED, 10, 20, 10, "late/0/$day"), more).remainingSeconds)
+        // A daily limit grows by the granted time, less what lapsed.
+        val daily = b.copy(children = listOf(kid.copy(settings = mapOf("time.daily_limit_minutes" to JsonPrimitive(60)))))
+        assertEquals(1200, check(20, 21, on, daily).dailyRemaining)
+        assertEquals(600, check(21, 0, on, daily).dailyRemaining)
+        // An interrupted window has not ended.
+        val split = bundle(listOf(seg(15, 17, Mode.TIME_LIMITED, 60), seg(17, 18, Mode.NO_ACCESS, ref = "x/0/$day"), seg(18, 20, Mode.TIME_LIMITED, 60)))
+        assertEquals(BlockReason.NO_ACCESS, check(17, 5, listOf(e(LedgerKind.GRANTED, 30, 17, 0)), split).blockReason)
+    }
+
     @Test fun `a user account with an app list only allows those apps`() {
         val open = bundle(listOf(seg(0, 24, Mode.UNLIMITED)), software = listOf(Rule(Rule.ALLOW, entries = listOf(chat)), Rule(Rule.DENY, entries = listOf(game))))
         val b = open.copy(device = open.device.copy(onlyApps = OnlyApps("g", "School", listOf(game, "org.school"))))

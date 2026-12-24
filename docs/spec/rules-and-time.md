@@ -49,6 +49,16 @@ When windows overlap, the schedule higher in the list wins, then the earlier win
 
 **Grants are recorded only by the server.** Time given or taken in the web app, approved requests and approved chores become ledger rows there and reach every device through the shared totals. "Now" adds to today; "bank" adds to the bank.
 
+**Order of use.** Every device uses a child's time in this order:
+
+1. **A temporary window**, by its own rules, over everything below.
+2. **The window's own time** (`limitMinutes`). It ends with the window.
+3. **Granted time** in the window (`granted`): extra time, approved requests, and chores approved while the window runs. What is left when the window ends goes on after it wherever the child has no time otherwise: over a no-access window, or a limited one that is used up. It counts only while the device is used, and is recorded with the ref `extra/<window>` (`Timeline.at`, `rules.At`; `Effective.Extra` on the server). A temporary window beats it, and a window that others only interrupt hasn't ended. More time given meanwhile adds to it. Earning and the bank are closed. Use counts towards a daily limit, which every grant raises.
+   **It ends after 30 minutes without use**, inside the window and after it, counted from the last use or grant on any of the child's devices. The window's own time stays. Devices work this out from the entries (`TimeAccount.lapse`, `rules.Lapse`, `policy.GrantedLeft`) as a `lapsed` amount that is never stored or sent, so an offline device does it too and late uploads correct it. For this the shared totals of windows with granted time come in steps of 10 minutes.
+4. **Banked time.** It is drawn last and stays in the window; what isn't used goes back.
+
+iOS works its steps out ahead, when nobody can know how much of the granted time will be used, so there it goes on only once the app has run after the end of the window.
+
 **The bank is never spent automatically.** When a window that allows the bank has 2 minutes or less left, the app asks once how much to use (a slider from 0 to all). It then draws a minute at a time, only as the time is used. This holds for every agent.
 
 ## Requests

@@ -248,11 +248,11 @@ func LoadDevice(ctx context.Context, q entity.Querier, id string) (policy.Device
 	return pd, caps, rows.Err()
 }
 
-// LoadTemp reads a child's temporary windows that have not ended, the one started last first: it
-// outranks the others while it runs.
+// LoadTemp reads a child's temporary windows of now and the last day, the one started last first: it
+// outranks the others while it runs. Granted time can outlast one that ended.
 func LoadTemp(ctx context.Context, q entity.Querier, childID string, now time.Time) ([]policy.TempWindow, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, mode, limit_minutes, earning_allowed, allow_bank, starts_at, ends_at FROM temp_window
-		WHERE child_id = ? AND ends_at > ? ORDER BY starts_at DESC, id DESC`, childID, entity.Timestamp(now))
+		WHERE child_id = ? AND ends_at > ? ORDER BY starts_at DESC, id DESC`, childID, entity.Timestamp(now.AddDate(0, 0, -1)))
 	if err != nil {
 		return nil, err
 	}

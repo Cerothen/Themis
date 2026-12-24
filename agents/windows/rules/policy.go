@@ -124,6 +124,8 @@ type Input struct {
 	UsedToday map[string]int64
 	Apps      map[string]App
 	Local     []TempWindow
+	// WindowsOnly leaves out granted time that outlasts its window.
+	WindowsOnly bool
 }
 
 func ptr(n int64) *int64 { return &n }
@@ -135,7 +137,11 @@ func Decide(in Input) *Policy {
 	if p.Rules == nil {
 		p.Rules = &in.Bundle.NoChild
 	}
-	p.Slot = At(p.Rules, in.Now, in.Zone, in.Local)
+	es := in.Entries
+	if p.Child == nil || in.WindowsOnly {
+		es = nil
+	}
+	p.Slot = At(p.Rules, in.Now, in.Zone, in.Local, es)
 	p.Paused = in.Paused || in.Account.Exempt || (p.Slot != nil && p.Slot.Mode == Pause)
 	if p.Child != nil {
 		if p.Slot != nil {

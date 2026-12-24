@@ -20,6 +20,19 @@ Three limits can apply together, and the one that is used up first wins:
 
 The child is warned 10, 5 and 1 minutes before the end.
 
+## What is used first
+
+1. A **temporary window**. While it runs only its own rules count.
+2. The **window's own time**. It ends with the window.
+3. **Extra time you gave** in the window. If some is left when the window ends, the child can go on using it, even when bedtime has started.
+4. **Banked time**. It can't be used past the end of the window. What isn't used stays in the bank.
+
+Extra time runs only while the device is used, and **ends after 30 minutes without use**. A child who asks for 30 minutes and leaves after 20 can't use the other 10 later in the day. The window's own time isn't touched by this.
+
+To stop extra time after a window, start a temporary window with *No access*.
+
+> On iPhone and iPad, extra time goes on past the end of a window only once the app has been opened after it.
+
 ## The bank
 
 Earned time goes into the **bank**, and you can put time there as well.
@@ -35,7 +48,7 @@ Earned time goes into the **bank**, and you can put time there as well.
 
 | Way | Goes to |
 | --- | --- |
-| **+** on the dashboard, *Give now* in the child's editor, an approved request | Right now: more minutes in a time-limited window. At any other moment it opens the device for that long, also past the daily limit |
+| **+** on the dashboard, *Give now* in the child's editor, an approved request | Right now: more minutes in a time-limited window, also past its end. At any other moment it opens the device for that long, also past the daily limit |
 | *Add to bank* | The bank |
 | An approved chore | The time-limited window that is running, or else the bank |
 | A right answer in a learning game | The bank |

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -236,6 +237,72 @@ func (e Effective) At(t time.Time) (Segment, bool) {
 		}
 	}
 	return Segment{}, false
+}
+
+// Extra is the window whose granted time still goes on at t, after its end. left tells how many
+// granted seconds a window has left. Devices work this out by themselves in the same way.
+func (e Effective) Extra(t time.Time, left func(Segment) int64) (Segment, bool) {
+	now, ok := e.At(t)
+	// Time given in another limited window belongs to that one.
+	if !ok || strings.HasPrefix(now.WindowRef, "temp/") || slices.Contains([]string{"unlimited", "pause", "time_limited"}, now.Mode) {
+		return Segment{}, false
+	}
+	seen := map[string]bool{now.WindowRef: true}
+	for _, s := range slices.Backward(e.Segments) {
+		if s.Start.After(t) {
+			seen[s.WindowRef] = true // interrupted, not ended
+			continue
+		}
+		if !s.End.After(t) && s.Mode == "time_limited" && !seen[s.WindowRef] && t.Sub(s.End) < 24*time.Hour && left(s) > 0 {
+			return s, true
+		}
+		seen[s.WindowRef] = true
+	}
+	return Segment{}, false
+}
+
+// GrantedIdle is how long granted time may go unused before it ends.
+const GrantedIdle = 30 * time.Minute
+
+// Used is a change to the time of one window. After says it was used when the window had ended.
+type Used struct {
+	Kind    string
+	After   bool
+	Seconds int64
+	At      time.Time
+}
+
+// GrantedLeft is what remains at t of the time granted in a window with a limit of own seconds.
+// That is used up first. The changes are in order of time.
+func GrantedLeft(own int64, changes []Used, t time.Time) int64 {
+	var granted, after int64
+	var last time.Time
+	left := func() int64 { return max(min(granted, own+granted)-after, 0) }
+	idle := func(t time.Time) {
+		if !last.IsZero() && !t.Before(last.Add(GrantedIdle)) {
+			granted -= left()
+		}
+	}
+	for _, c := range changes {
+		switch c.Kind {
+		case "granted":
+			idle(c.At)
+			granted += c.Seconds
+			last = c.At
+		case "used":
+			idle(c.At.Add(-time.Duration(c.Seconds) * time.Second))
+			if c.After {
+				after += c.Seconds
+			} else {
+				own -= c.Seconds
+			}
+			last = c.At
+		case "taken", "revoked_window":
+			own -= c.Seconds
+		}
+	}
+	idle(t)
+	return left()
 }
 
 // EarningProfile is an Earning with its games expanded.

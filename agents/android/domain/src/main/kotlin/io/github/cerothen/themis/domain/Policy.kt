@@ -61,7 +61,7 @@ class Policy(
     val signInOnly: Boolean = child == null && rules.text("device.no_child_access", "sign_in_only") != "unrestricted"
 
     val today: LocalDate = now.atZone(zone).toLocalDate()
-    val slot: Slot? = Timeline.at(rules, now, zone, localTemp)
+    val slot: Slot? = Timeline.at(rules, now, zone, localTemp, if (child == null) emptyList() else entries)
 
     /** Paused by the override PIN, a command or a temporary pause window. */
     val paused: Boolean = paused || slot?.mode == Mode.PAUSE

@@ -199,10 +199,10 @@ class Run:
         mine = [n for n in sh("dumpsys notification --noredact").split("NotificationRecord(") if f"pkg={PKG} " in n[:200]]
         return [m[1] if (m := re.search(r"android\.text=\S* ?\(?(.*?)\)?\n", n)) else "" for n in mine if re.search(r"flags=\S*(ONGOING_EVENT|FOREGROUND_SERVICE)|flags=0x[0-9a-f]*[2367abef]\b", n)]
 
-    def window(self, mode, minutes=60, earning=False):
+    def window(self, mode, minutes=60, earning=False, lasts=3600):
         iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
         w = self.s.call("POST", f"/children/{self.kid}/temp-windows", {"mode": mode, "limitMinutes": minutes if mode == "time_limited" else 0, "earningAllowed": earning,
-                        "allowBank": False, "startsAt": iso(time.time() - 5), "endsAt": iso(time.time() + 3600)})
+                        "allowBank": False, "startsAt": iso(time.time() - 5), "endsAt": iso(time.time() + lasts)})
         return lambda: self.s.call("DELETE", f"/children/{self.kid}/temp-windows/{w['id']}")
 
     def policy(self, name, settings, items=()):
@@ -282,6 +282,25 @@ class Run:
         t = time.time()
         check("a used-up minute blocks the app", wait(suspended, 110, 2), f"{time.time() - t:.0f} s")
         end()
+        wait(lambda: not suspended())
+
+    def extra_time(self):
+        """Time given in a limited window goes on after the window, for as long as it was given."""
+        self.policy("Closed", {"time.outside_windows": "no_access"})
+        end, over = self.window("time_limited", 1, lasts=240), time.time() + 240
+        wait(lambda: not suspended(), 60)
+        open_game()
+        check("the window's own minute runs out", wait(suspended, 110, 2))
+        self.s.call("POST", f"/children/{self.kid}/time", {"seconds": 240, "target": "now"})
+        check("time given opens the app", wait(lambda: not suspended(), 60, 2))
+        while time.time() < over + 5:
+            time.sleep(1)
+        open_game()
+        time.sleep(15)
+        check("it stays open after the window", not suspended() and front() == GAME, front())
+        check("and closes when the time is used up", wait(suspended, 260, 2), f"{time.time() - over:.0f} s after the window")
+        end()
+        self.policy("Open", {"time.outside_windows": "unlimited"})
         wait(lambda: not suspended())
 
     def lockdowns(self):
@@ -855,7 +874,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "installs", "sleep", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "installs", "sleep", "reboot", "offboard", "fallback"]
 
 
 def main():

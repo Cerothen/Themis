@@ -14,16 +14,24 @@ data class Slot(
     val ref: String,
     /** From the repeated week, because the device has been offline longer than its bundle reaches. */
     val stale: Boolean = false,
+    /** What was left of the time a parent granted in a window that has ended. It goes on while it is used. */
+    val extra: Boolean = false,
 ) {
     val mode: Mode get() = segment.mode
 
     /** The current time is in no window at all. */
     val outside: Boolean get() = ref.startsWith("outside/")
 
+    /** A parent changed the rules for a while. */
+    val temporary: Boolean get() = ref.startsWith("temp/")
+
     /** The local day a daily limit counts this window's time towards. */
     fun day(zone: ZoneId): LocalDate = refDay(ref) ?: startsAt.atZone(zone).toLocalDate()
 
     companion object {
+        /** Before the ref of a window that has ended: its granted time, used after it. */
+        const val EXTRA = "extra/"
+
         /** The date a ref ends with; temporary windows have none. */
         fun refDay(ref: String): LocalDate? = runCatching { LocalDate.parse(ref.substringAfterLast('/')) }.getOrNull()
     }
@@ -53,11 +61,51 @@ object Timeline {
     /** Days of segments a bundle holds, less the day it was made. */
     const val FRESH_DAYS = 7L
 
-    fun at(rules: ChildRules, now: Instant, zone: ZoneId, local: List<LocalTempWindow> = emptyList()): Slot? {
+    /** Granted time is looked for in windows that ended at most this long ago. */
+    private const val EXTRA_SECONDS = 24 * 3600L
+
+    /** The window at [now]. With the child's [entries], granted time that outlasts its window counts too. */
+    fun at(rules: ChildRules, now: Instant, zone: ZoneId, local: List<LocalTempWindow> = emptyList(), entries: Iterable<LedgerEntry> = emptyList()): Slot? {
+        val slot = window(rules, now, zone, local) ?: return null
+        return extra(rules, now, zone, local, slot, entries) ?: slot
+    }
+
+    /**
+     * Granted time left when its window ended goes on from there wherever the child has no time
+     * otherwise, but not over a temporary window: that has rules of its own.
+     */
+    private fun extra(rules: ChildRules, now: Instant, zone: ZoneId, local: List<LocalTempWindow>, slot: Slot, entries: Iterable<LedgerEntry>): Slot? {
+        if (slot.temporary || slot.mode == Mode.UNLIMITED || slot.mode == Mode.PAUSE || entries.none { it.kind == LedgerKind.GRANTED }) return null
+        if ((TimeAccount.remaining(slot, entries) ?: 0) > 0) return null
+        val seen = mutableSetOf(slot.ref)
+        var next = slot
+        while (next.startsAt > now.minusSeconds(EXTRA_SECONDS)) {
+            val w = window(rules, next.startsAt.minusMillis(1), zone, local) ?: return null
+            // A window that others only interrupt has not ended.
+            if (seen.add(w.ref) && w.mode == Mode.TIME_LIMITED && rules.segments.none { it.windowRef == w.ref && it.startsAt > now }) {
+                val end = TimeAccount.idleEnd(w.ref, entries)
+                val ref = Slot.EXTRA + w.ref
+                if (end != null && now < end && TimeAccount.grantedLeft(w, entries) > 0)
+                    return Slot(Segment(w.endsAt.toString(), end.toString(), Mode.TIME_LIMITED, w.segment.limitMinutes, windowRef = ref), w.endsAt, end, ref, extra = true)
+            }
+            next = w
+        }
+        return null
+    }
+
+    private fun window(rules: ChildRules, now: Instant, zone: ZoneId, local: List<LocalTempWindow>): Slot? {
         local.filter { t -> t.childId == rules.id && rules.segments.none { it.windowRef == t.ref } }
             .map { it.slot() }.filter { now in it }.maxByOrNull { it.startsAt }?.let { return it }
         rules.segments.firstOrNull { now >= it.startsAt && now < it.endsAt }?.let { return Slot(it, it.startsAt, it.endsAt, it.windowRef) }
         return repeated(rules, now, zone)
+    }
+
+    /** The minutes that window [ref] allows by itself, or null when it has no limit or isn't known. */
+    fun limitMinutes(rules: ChildRules, ref: String, local: List<LocalTempWindow>): Int? {
+        val day = Slot.refDay(ref)
+        val s = local.firstOrNull { it.ref == ref }?.slot()?.segment ?: rules.segments.firstOrNull { it.windowRef == ref }
+            ?: rules.week.firstOrNull { day != null && it.windowRef.substringBeforeLast('/') == ref.substringBeforeLast('/') && Slot.refDay(it.windowRef)?.dayOfWeek == day.dayOfWeek }
+        return s?.takeIf { it.mode == Mode.TIME_LIMITED }?.limitMinutes
     }
 
     private operator fun Slot.contains(t: Instant) = t >= startsAt && t < endsAt
@@ -76,13 +124,13 @@ object Timeline {
     }
 
     /** The next time the governing window changes, at most a day ahead. */
-    fun nextChange(rules: ChildRules, now: Instant, zone: ZoneId, local: List<LocalTempWindow> = emptyList()): Instant {
+    fun nextChange(rules: ChildRules, now: Instant, zone: ZoneId, local: List<LocalTempWindow> = emptyList(), entries: Iterable<LedgerEntry> = emptyList()): Instant {
         val day = now.plusSeconds(24 * 3600)
-        val cur = at(rules, now, zone, local)?.endsAt ?: day
+        val cur = at(rules, now, zone, local, entries)?.endsAt ?: day
         val temp = local.filter { it.childId == rules.id }.map { it.slot().startsAt }.filter { it > now }.minOrNull() ?: day
         return minOf(cur, temp, day)
     }
 
     /** The coming windows, for the child's "what's next" line. */
-    fun after(rules: ChildRules, slot: Slot, zone: ZoneId, local: List<LocalTempWindow> = emptyList()): Slot? = at(rules, slot.endsAt, zone, local)
+    fun after(rules: ChildRules, slot: Slot, zone: ZoneId, local: List<LocalTempWindow> = emptyList(), entries: Iterable<LedgerEntry> = emptyList()): Slot? = at(rules, slot.endsAt, zone, local, entries)
 }

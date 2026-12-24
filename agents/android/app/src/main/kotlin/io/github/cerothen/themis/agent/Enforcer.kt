@@ -25,6 +25,7 @@ import io.github.cerothen.themis.domain.SettingsGuard
 import io.github.cerothen.themis.domain.Slot
 import io.github.cerothen.themis.domain.SuspendPlan
 import io.github.cerothen.themis.domain.TimeAccount
+import io.github.cerothen.themis.domain.Timeline
 import io.github.cerothen.themis.domain.Verdict
 import java.time.Instant
 import java.time.ZoneId
@@ -388,10 +389,13 @@ class Enforcer(private val ctx: Context, private val store: Store) {
 
     /**
      * [child]'s time: this device's ledger plus the window totals from the child's other devices
-     * and parents. Limits belong to the child, not the device.
+     * and parents. Limits belong to the child, not the device. Granted time left unused has lapsed.
      */
-    fun entriesFor(child: String): List<LedgerEntry> =
-        store.ledger.filter { it.childId == child } + (store.shared.child(child)?.entries() ?: emptyList())
+    fun entriesFor(child: String): List<LedgerEntry> {
+        val all = store.ledger.filter { it.childId == child } + (store.shared.child(child)?.entries() ?: emptyList())
+        val rules = store.rules?.child(child) ?: return all
+        return TimeAccount.lapse(all, Instant.now()) { Timeline.limitMinutes(rules, it, store.localTemp) }
+    }
 
     /** [child]'s foreground seconds per package on [day], on this device and their others. */
     fun usedOn(child: String, day: String): Map<String, Long> {

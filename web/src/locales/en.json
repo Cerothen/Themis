@@ -1579,7 +1579,7 @@
     "all": "All",
     "pick": "Choose who it is for.",
     "extra": "Extra time now",
-    "extraHint": "Adds to a running time limit. Where the apps are locked, it opens them for that long.",
+    "extraHint": "Adds to a running time limit, also past its end, and ends after 30 minutes without use. Where the apps are locked, it opens them for that long.",
     "change": "Change the rules for",
     "today": "Rest of today",
     "limit": "Screen time in it",

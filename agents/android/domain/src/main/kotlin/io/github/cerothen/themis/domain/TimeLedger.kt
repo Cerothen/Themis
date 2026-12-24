@@ -2,6 +2,7 @@ package io.github.cerothen.themis.domain
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -28,6 +29,8 @@ enum class LedgerKind {
     @SerialName("revoked") REVOKED,
     /** The same for time that was put straight into the window. */
     @SerialName("revoked_window") REVOKED_WINDOW,
+    /** Granted time that ended because the child left it unused. Worked out here ([TimeAccount.lapse]), never sent or stored. */
+    @SerialName("lapsed") LAPSED,
 }
 
 /**
@@ -61,8 +64,66 @@ object TimeAccount {
 
     private fun raw(slot: Slot, entries: Iterable<LedgerEntry>): Long? =
         if (slot.mode != Mode.TIME_LIMITED) null
+        else if (slot.extra) grantedLeft(slot, entries)
         else slot.segment.limitMinutes * 60L + entries.sum(LedgerKind.GRANTED, slot.ref) + entries.sum(LedgerKind.BANK_SPENT, slot.ref) -
-            entries.sum(LedgerKind.TAKEN, slot.ref) - entries.sum(LedgerKind.REVOKED_WINDOW, slot.ref) - entries.sum(LedgerKind.USED, slot.ref)
+            entries.sum(LedgerKind.TAKEN, slot.ref) - entries.sum(LedgerKind.REVOKED_WINDOW, slot.ref) - entries.sum(LedgerKind.USED, slot.ref) -
+            entries.sum(LedgerKind.LAPSED, slot.ref)
+
+    /**
+     * Seconds left of what a parent granted in [slot]. The window's own time is used up first, then
+     * the granted time, and banked time last. What is used after the window has [Slot.EXTRA] before its ref.
+     */
+    fun grantedLeft(slot: Slot, entries: Iterable<LedgerEntry>): Long {
+        val ref = slot.ref.removePrefix(Slot.EXTRA)
+        val granted = entries.sum(LedgerKind.GRANTED, ref) - entries.sum(LedgerKind.LAPSED, ref)
+        val own = slot.segment.limitMinutes * 60L - entries.sum(LedgerKind.TAKEN, ref) - entries.sum(LedgerKind.REVOKED_WINDOW, ref) - entries.sum(LedgerKind.USED, ref)
+        return (minOf(granted, own + granted) - entries.sum(LedgerKind.USED, Slot.EXTRA + ref)).coerceAtLeast(0)
+    }
+
+    /** Granted time ends when the child doesn't use the device for this long. */
+    const val IDLE_SECONDS = 30 * 60L
+
+    /** When granted time in window [ref] ends if it is not used from now on, or null without any. */
+    fun idleEnd(ref: String, entries: Iterable<LedgerEntry>): Instant? =
+        entries.filter { (it.kind == LedgerKind.USED || it.kind == LedgerKind.GRANTED) && it.ref?.removePrefix(Slot.EXTRA) == ref }
+            .mapNotNull { it.time() }.maxOrNull()?.plusSeconds(IDLE_SECONDS)
+
+    private fun LedgerEntry.time(): Instant? = runCatching { Segment.parseInstant(at) }.getOrNull()
+
+    /**
+     * [entries] with a [LedgerKind.LAPSED] one for granted time that was left unused for
+     * [IDLE_SECONDS]. [limitMinutes] gives a window's own limit. Every device works this out from
+     * the same entries, so nothing about it is stored.
+     */
+    fun lapse(entries: List<LedgerEntry>, now: Instant, limitMinutes: (ref: String) -> Int?): List<LedgerEntry> =
+        entries + entries.filter { it.kind == LedgerKind.GRANTED }.mapNotNull { it.ref }.distinct().mapNotNull { ref ->
+            val limit = limitMinutes(ref) ?: return@mapNotNull null
+            val seconds = lapsed(ref, limit * 60L, entries, now)
+            if (seconds > 0) LedgerEntry(LedgerKind.LAPSED, seconds, ref, entries.first().childId, 0, now.toString()) else null
+        }
+
+    private fun lapsed(ref: String, limit: Long, entries: List<LedgerEntry>, now: Instant): Long {
+        var own = limit
+        var granted = 0L
+        var after = 0L
+        var lapsed = 0L
+        var last: Instant? = null
+        fun idle(t: Instant) {
+            if (last?.let { t >= it.plusSeconds(IDLE_SECONDS) } == true) lapsed += (minOf(granted - lapsed, own + granted - lapsed) - after).coerceAtLeast(0)
+        }
+        for ((t, e) in entries.filter { it.ref?.removePrefix(Slot.EXTRA) == ref }.mapNotNull { e -> e.time()?.let { it to e } }.sortedBy { it.first }) {
+            idle(if (e.kind == LedgerKind.USED) t.minusSeconds(e.seconds) else t)
+            when (e.kind) {
+                LedgerKind.GRANTED -> granted += e.seconds
+                LedgerKind.USED -> if (e.ref == ref) own -= e.seconds else after += e.seconds
+                LedgerKind.TAKEN, LedgerKind.REVOKED_WINDOW -> own -= e.seconds
+                else -> continue
+            }
+            if (e.kind == LedgerKind.USED || e.kind == LedgerKind.GRANTED) last = t
+        }
+        idle(now)
+        return lapsed
+    }
 
     /** The day an entry counts towards: its window's, or for a temporary window the day it happened. */
     private fun dayOf(e: LedgerEntry, zone: ZoneId): LocalDate? =
@@ -72,7 +133,7 @@ object TimeAccount {
     fun dailyRemaining(limitMinutes: Int, day: LocalDate, zone: ZoneId, entries: Iterable<LedgerEntry>): Long {
         var left = limitMinutes * 60L
         for (e in entries) {
-            val sign = when (e.kind) { LedgerKind.USED, LedgerKind.TAKEN -> -1; LedgerKind.GRANTED -> 1; else -> 0 }
+            val sign = when (e.kind) { LedgerKind.USED, LedgerKind.TAKEN, LedgerKind.LAPSED -> -1; LedgerKind.GRANTED -> 1; else -> 0 }
             if (sign != 0 && dayOf(e, zone) == day) left += sign * e.seconds
         }
         return left.coerceAtLeast(0)

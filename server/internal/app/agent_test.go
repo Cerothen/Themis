@@ -91,7 +91,29 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 		t.Errorf("the window started last must win: %v, %v", seg, live.Children)
 	}
 	c.do("DELETE", v+"/children/"+child+"/temp-windows/"+later["id"].(string), nil, 204, nil)
+	// Nothing is allowed outside windows for this.
+	var had, closed string
+	if err := a.DB.QueryRow(`SELECT policy_id FROM policy_link WHERE child_id = ?`, child).Scan(&had); err != nil {
+		t.Fatal(err)
+	}
+	closed = createdID(c, v+"/policies", obj{"name": "Closed", "kind": "child", "settings": obj{"time.outside_windows": "no_access"}, "items": []obj{}})
+	c.do("PUT", v+"/children/"+child+"/policies", obj{"policyIds": []string{closed}}, 200, nil)
+	// Time granted in a limited window goes on after its end, and more of it makes that longer.
+	c.do("POST", v+"/children/"+child+"/temp-windows", obj{"mode": "time_limited", "limitMinutes": 5, "earningAllowed": false, "allowBank": false, "startsAt": when(-10 * time.Minute), "endsAt": when(2 * time.Second)}, 201, &later)
 	dc.do("DELETE", d+"/temp-windows/local-temp-1", nil, 204, nil)
+	c.do("POST", v+"/children/"+child+"/time", obj{"seconds": 600, "target": "now"}, 204, nil)
+	time.Sleep(2100 * time.Millisecond)
+	c.do("GET", v+"/children/"+child+"/time", nil, 200, &seg)
+	if seg["mode"] != "time_limited" {
+		t.Errorf("granted time must outlast its window: %v", seg)
+	}
+	c.do("POST", v+"/children/"+child+"/time", obj{"seconds": 60, "target": "now"}, 204, nil)
+	var n int
+	if err := a.DB.QueryRow(`SELECT sum(seconds) FROM time_ledger WHERE window_ref = ? AND kind = 'granted'`, "temp/"+later["id"].(string)).Scan(&n); err != nil || n != 660 {
+		t.Errorf("more time while granted time runs: %d %v", n, err)
+	}
+	c.do("DELETE", v+"/children/"+child+"/temp-windows/"+later["id"].(string), nil, 204, nil)
+	c.do("PUT", v+"/children/"+child+"/policies", obj{"policyIds": []string{had}}, 200, nil)
 
 	// Now, apps, icons.
 	dc.do("PUT", d+"/now", obj{"childId": child, "state": "limited", "remainingSeconds": 60, "package": "com.example.game"}, 204, nil)

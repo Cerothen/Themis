@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -12,6 +13,8 @@ type Slot struct {
 	Ref string
 	// Stale means it comes from the repeated week: the device has been offline longer than its bundle reaches.
 	Stale bool
+	// Extra is what was left of the time a parent granted in a window that has ended. It goes on while it is used.
+	Extra bool
 }
 
 // Outside reports that the time is in no window at all.
@@ -48,8 +51,38 @@ func (t TempWindow) slot() *Slot {
 
 func within(s Segment, t time.Time) bool { return !t.Before(s.Start) && t.Before(s.End) }
 
-// At finds which window applies. Past the bundle's end the plain week repeats by weekday.
-func At(c *Child, now time.Time, zone *time.Location, local []TempWindow) *Slot {
+// At finds which window applies. With the child's entries, granted time that outlasts its window
+// counts too: it goes on from there wherever the child has no time otherwise, but not over a
+// temporary window, which has rules of its own.
+func At(c *Child, now time.Time, zone *time.Location, local []TempWindow, es []Entry) *Slot {
+	slot := window(c, now, zone, local)
+	if slot == nil || strings.HasPrefix(slot.Ref, "temp/") || !slices.ContainsFunc(es, func(e Entry) bool { return e.Kind == Granted }) {
+		return slot
+	}
+	if n := Remaining(slot, es); slot.Mode == Unlimited || slot.Mode == Pause || n != nil && *n > 0 {
+		return slot
+	}
+	seen := map[string]bool{slot.Ref: true}
+	for next := slot; next.Start.After(now.Add(-24 * time.Hour)); {
+		w := window(c, next.Start.Add(-time.Millisecond), zone, local)
+		if w == nil {
+			break
+		}
+		// A window that others only interrupt has not ended.
+		if !seen[w.Ref] && w.Mode == TimeLimited && !slices.ContainsFunc(c.Segments, func(s Segment) bool { return s.WindowRef == w.Ref && s.Start.After(now) }) {
+			if end := idleEnd(w.Ref, es); now.Before(end) && GrantedLeft(w, es) > 0 {
+				ref := ExtraRef + w.Ref
+				return &Slot{Ref: ref, Extra: true, Segment: Segment{Start: w.End, End: end, Mode: TimeLimited, LimitMinutes: w.LimitMinutes, WindowRef: ref}}
+			}
+		}
+		seen[w.Ref] = true
+		next = w
+	}
+	return slot
+}
+
+// window is the one that applies by itself. Past the bundle's end the plain week repeats by weekday.
+func window(c *Child, now time.Time, zone *time.Location, local []TempWindow) *Slot {
 	var best *Slot
 	for _, t := range local {
 		if t.ChildID != c.ID || c.has("temp/"+t.ID) {
@@ -68,6 +101,30 @@ func At(c *Child, now time.Time, zone *time.Location, local []TempWindow) *Slot 
 		}
 	}
 	return repeated(c, now, zone)
+}
+
+// limitMinutes is what a window allows by itself; not ok when it has no limit or isn't known.
+func limitMinutes(c *Child, ref string, local []TempWindow) (int, bool) {
+	for _, t := range local {
+		if "temp/"+t.ID == ref {
+			return t.LimitMinutes, t.Mode == TimeLimited
+		}
+	}
+	for _, s := range c.Segments {
+		if s.WindowRef == ref {
+			return s.LimitMinutes, s.Mode == TimeLimited
+		}
+	}
+	if d := refDay(ref); d != "" {
+		day, _ := time.Parse(time.DateOnly, d)
+		for _, s := range c.Week {
+			sd := refDay(s.WindowRef)
+			if t, err := time.Parse(time.DateOnly, sd); err == nil && t.Weekday() == day.Weekday() && strings.TrimSuffix(s.WindowRef, sd) == strings.TrimSuffix(ref, d) {
+				return s.LimitMinutes, s.Mode == TimeLimited
+			}
+		}
+	}
+	return 0, false
 }
 
 func (c *Child) has(ref string) bool {

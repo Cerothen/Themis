@@ -1579,7 +1579,7 @@
     "all": "Tutti",
     "pick": "Scegli per chi.",
     "extra": "Tempo extra adesso",
-    "extraHint": "Si aggiunge a un limite di tempo in corso. Se le app sono bloccate, le apre per quella durata.",
+    "extraHint": "Si aggiunge a un limite di tempo in corso, anche oltre la sua fine, e termina dopo 30 minuti senza utilizzo. Se le app sono bloccate, le apre per quella durata.",
     "change": "Cambia le regole per",
     "today": "Resto di oggi",
     "limit": "Tempo di utilizzo concesso",

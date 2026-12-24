@@ -35,13 +35,13 @@ data class TodaySummary(
                 remainingSeconds = p.remainingSeconds,
                 blockReason = p.blockReason,
                 paused = p.paused,
-                windowEnds = p.slot?.endsAt,
-                next = p.slot?.let { Timeline.after(child, it, p.zone, local) },
+                windowEnds = p.slot?.takeUnless { it.extra }?.endsAt,
+                next = p.slot?.takeUnless { it.extra }?.let { Timeline.after(child, it, p.zone, local, entries) },
                 usedSeconds = total,
                 topApps = p.usedToday.entries.filter { it.value >= 60 }.sortedByDescending { it.value }.take(5).map { it.key to it.value },
                 perDevice = listOf(thisDevice to (total - others.values.sum()).coerceAtLeast(0)) + others.map { (id, s) -> (shared.devices[id] ?: "?") to s },
                 earnedSeconds = (sum(LedgerKind.EARNED) - sum(LedgerKind.REVOKED) - sum(LedgerKind.REVOKED_WINDOW)).coerceAtLeast(0),
-                bonusSeconds = sum(LedgerKind.GRANTED) - sum(LedgerKind.TAKEN),
+                bonusSeconds = sum(LedgerKind.GRANTED) - sum(LedgerKind.TAKEN) - sum(LedgerKind.LAPSED),
                 bankSeconds = bank,
             )
         }

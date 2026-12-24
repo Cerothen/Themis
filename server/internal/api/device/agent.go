@@ -182,8 +182,10 @@ func sharedState(ctx context.Context, d *Deps, dev string) (*SharedState, error)
 			return nil, err
 		}
 		if c.Ledger, err = rows(ctx, d.DB, func(v *SharedLedger) []any { return []any{&v.Kind, &v.Ref, &v.Seconds, &v.At} },
-			`SELECT kind, window_ref, sum(seconds), max(occurred_at) FROM time_ledger WHERE child_id = ? AND window_ref IS NOT NULL AND device_id IS NOT ? AND occurred_at >= ?
-			 GROUP BY window_ref, kind ORDER BY window_ref, kind`, id, dev, since); err != nil {
+			// Totals per window; with granted time per 10 minutes, for that ends when it isn't used for a while.
+			`SELECT kind, window_ref, sum(seconds), max(occurred_at) FROM time_ledger WHERE child_id = ?1 AND window_ref IS NOT NULL AND device_id IS NOT ?2 AND occurred_at >= ?3
+			 GROUP BY window_ref, kind, CASE WHEN replace(window_ref, 'extra/', '') IN (SELECT window_ref FROM time_ledger WHERE child_id = ?1 AND kind = 'granted')
+				THEN unixepoch(occurred_at) / 600 END ORDER BY window_ref, kind, 4`, id, dev, since); err != nil {
 			return nil, err
 		}
 		if c.Usage, err = rows(ctx, d.DB, func(v *SharedUsage) []any { return []any{&v.Day, &v.Package, &v.Seconds, &v.DeviceID} },

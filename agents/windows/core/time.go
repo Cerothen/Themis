@@ -24,11 +24,12 @@ func (a *Agent) record(child, kind string, seconds int64, ref string) {
 		}
 	}
 	a.s.Ledger = keep
-	// Seconds of the same window not sent yet go into one entry.
+	// Seconds of the same window not sent yet go into one entry, which carries the time of the last.
 	if n := len(keep); kind == rules.Used && n > 0 {
-		if l := &keep[n-1]; l.Seq > a.s.Uploaded && !a.sending && l.Kind == kind && l.ChildID == child && l.Ref == ref && now.Sub(l.At) < 5*time.Minute && now.After(l.At) {
+		if l := &keep[n-1]; l.Seq > a.s.Uploaded && !a.sending && l.Kind == kind && l.ChildID == child && l.Ref == ref && l.Seconds < 300 && now.Sub(l.At) < 5*time.Minute && now.After(l.At) {
 			a.s.Seq--
 			l.Seconds += seconds
+			l.At = now
 			a.dirty = true
 			return
 		}
@@ -38,6 +39,7 @@ func (a *Agent) record(child, kind string, seconds int64, ref string) {
 }
 
 // entries is a child's time: this computer's, and the totals from their other devices and parents.
+// Granted time left unused has lapsed.
 func (a *Agent) entries(child string) []rules.Entry {
 	var out []rules.Entry
 	for _, e := range a.s.Ledger {
@@ -47,6 +49,11 @@ func (a *Agent) entries(child string) []rules.Entry {
 	}
 	for _, l := range a.s.Shared.Child(child).Ledger {
 		out = append(out, rules.Entry{ChildID: child, Kind: l.Kind, Seconds: max(l.Seconds, 0), Ref: l.Ref, At: l.At})
+	}
+	if a.rules != nil {
+		if c := a.rules.Child(child); c != nil {
+			return rules.Lapse(c, a.s.Temp, out, a.Now())
+		}
 	}
 	return out
 }

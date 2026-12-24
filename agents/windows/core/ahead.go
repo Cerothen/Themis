@@ -119,6 +119,11 @@ func (a *Agent) Ahead() Ahead {
 	explain := r.Flag("device.show_block_reason", true)
 	for t := now; t.Before(now.Add(aheadFor)) && len(out.Steps) < maxSteps; {
 		p := a.decideAt(t)
+		// Until its window ends the child may still use granted time up, which nothing here would see.
+		// The steps are made again whenever the agent runs.
+		if p.Slot != nil && p.Slot.Extra && p.Slot.Start.After(now) {
+			p = a.decide(t, true)
+		}
 		s, end := step(p, out.Groups, explain), a.next15(p, t)
 		if n := len(out.Steps); n == 0 || !same(out.Steps[n-1], s) {
 			out.Steps = append(out.Steps, s)
@@ -131,9 +136,11 @@ func (a *Agent) Ahead() Ahead {
 func app(entry string) rules.App { return rules.App{Keys: []string{strings.ToLower(entry)}} }
 
 // decideAt is policy() at another moment, with the time used so far.
-func (a *Agent) decideAt(t time.Time) *rules.Policy {
+func (a *Agent) decideAt(t time.Time) *rules.Policy { return a.decide(t, false) }
+
+func (a *Agent) decide(t time.Time, windowsOnly bool) *rules.Policy {
 	c := a.child()
-	in := rules.Input{Bundle: a.rules, Account: a.account(), Child: c, Now: t, Zone: a.zone(), Paused: t.Before(a.s.Paused), Local: a.s.Temp}
+	in := rules.Input{Bundle: a.rules, Account: a.account(), Child: c, Now: t, Zone: a.zone(), Paused: t.Before(a.s.Paused), Local: a.s.Temp, WindowsOnly: windowsOnly}
 	if c != nil {
 		in.Entries, in.UsedToday = a.entries(c.ID), a.usedOn(c.ID, t.In(in.Zone).Format(time.DateOnly))
 	}
@@ -148,7 +155,11 @@ func (a *Agent) next15(p *rules.Policy, t time.Time) time.Time {
 	if p.Slot == nil {
 		next = earliest(next, t.Add(15*time.Minute), t)
 	} else {
-		next = earliest(next, p.Slot.End, t)
+		end := p.Slot.End
+		if p.Slot.Extra && p.WindowRemaining != nil { // it ends later when it is used, which nothing here sees
+			end = end.Add(time.Duration(*p.WindowRemaining) * time.Second)
+		}
+		next = earliest(next, end, t)
 	}
 	next = earliest(next, a.s.Paused, t)
 	for _, w := range a.s.Temp {

@@ -2,6 +2,7 @@ package rules
 
 import (
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -19,7 +20,17 @@ const (
 	// its window, on every device, so one of 0 seconds has a meaning too.
 	Revoked       = "revoked"        // back out of the bank
 	RevokedWindow = "revoked_window" // back out of the window it was put straight into
+
+	// Lapsed is granted time that ended because the child left it unused. It is worked out here
+	// (Lapse), never sent or stored.
+	Lapsed = "lapsed"
+
+	// ExtraRef comes before the ref of a window that has ended: its granted time, used after it.
+	ExtraRef = "extra/"
 )
+
+// Idle is how long granted time may go unused before it ends.
+const Idle = 30 * time.Minute
 
 // Entry is one change to a child's time. Seq numbers this device's own entries, so the server can
 // ignore repeats; entries from elsewhere have 0.
@@ -42,7 +53,87 @@ func sum(es []Entry, kind, ref string) (n int64) {
 }
 
 func left(s *Slot, es []Entry) int64 {
-	return int64(s.LimitMinutes)*60 + sum(es, Granted, s.Ref) + sum(es, BankSpent, s.Ref) - sum(es, Taken, s.Ref) - sum(es, RevokedWindow, s.Ref) - sum(es, Used, s.Ref)
+	if s.Extra {
+		return GrantedLeft(s, es)
+	}
+	return int64(s.LimitMinutes)*60 + sum(es, Granted, s.Ref) + sum(es, BankSpent, s.Ref) - sum(es, Taken, s.Ref) - sum(es, RevokedWindow, s.Ref) - sum(es, Used, s.Ref) - sum(es, Lapsed, s.Ref)
+}
+
+// GrantedLeft is what remains of the time a parent granted in a slot. The window's own time is used
+// up first, then the granted time, and banked time last. What is used after the window has ExtraRef
+// before its ref.
+func GrantedLeft(s *Slot, es []Entry) int64 {
+	ref := strings.TrimPrefix(s.Ref, ExtraRef)
+	granted := sum(es, Granted, ref) - sum(es, Lapsed, ref)
+	own := int64(s.LimitMinutes)*60 - sum(es, Taken, ref) - sum(es, RevokedWindow, ref) - sum(es, Used, ref)
+	return max(min(granted, own+granted)-sum(es, Used, ExtraRef+ref), 0)
+}
+
+// idleEnd is when granted time in a window ends if it is not used from now on.
+func idleEnd(ref string, es []Entry) (end time.Time) {
+	for _, e := range es {
+		if (e.Kind == Used || e.Kind == Granted) && strings.TrimPrefix(e.Ref, ExtraRef) == ref && e.At.After(end) {
+			end = e.At
+		}
+	}
+	return end.Add(Idle)
+}
+
+// Lapse adds an entry for granted time that was left unused for Idle. Every device works this out
+// from the same entries, so nothing about it is stored.
+func Lapse(c *Child, local []TempWindow, es []Entry, now time.Time) []Entry {
+	seen := map[string]bool{}
+	out := es
+	for _, e := range es {
+		if e.Kind != Granted || seen[e.Ref] {
+			continue
+		}
+		seen[e.Ref] = true
+		if limit, ok := limitMinutes(c, e.Ref, local); ok {
+			if n := lapsed(e.Ref, int64(limit)*60, es, now); n > 0 {
+				out = append(out[:len(out):len(out)], Entry{ChildID: e.ChildID, Kind: Lapsed, Seconds: n, Ref: e.Ref, At: now})
+			}
+		}
+	}
+	return out
+}
+
+func lapsed(ref string, own int64, es []Entry, now time.Time) (gone int64) {
+	var granted, after int64
+	var last time.Time
+	idle := func(t time.Time) {
+		if !last.IsZero() && !t.Before(last.Add(Idle)) {
+			gone += max(min(granted-gone, own+granted-gone)-after, 0)
+		}
+	}
+	var mine []Entry
+	for _, e := range es {
+		if strings.TrimPrefix(e.Ref, ExtraRef) == ref {
+			mine = append(mine, e)
+		}
+	}
+	slices.SortStableFunc(mine, func(a, b Entry) int { return a.At.Compare(b.At) })
+	for _, e := range mine {
+		switch e.Kind {
+		case Granted:
+			idle(e.At)
+			granted += e.Seconds
+			last = e.At
+		case Used:
+			idle(e.At.Add(-time.Duration(e.Seconds) * time.Second))
+			if e.Ref == ref {
+				own -= e.Seconds
+			} else {
+				after += e.Seconds
+			}
+			last = e.At
+		case Taken, RevokedWindow:
+			idle(e.At)
+			own -= e.Seconds
+		}
+	}
+	idle(now)
+	return gone
 }
 
 // Remaining is the seconds left in a slot, or nil when it has no limit.
@@ -74,7 +165,7 @@ func DailyRemaining(limitMinutes int, day string, zone *time.Location, es []Entr
 			continue
 		}
 		switch e.Kind {
-		case Used, Taken:
+		case Used, Taken, Lapsed:
 			n -= e.Seconds
 		case Granted:
 			n += e.Seconds

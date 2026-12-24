@@ -64,7 +64,7 @@ func TestOfflineRepeatsThePlainWeek(t *testing.T) {
 	zone, _ := time.LoadLocation(f.Bundle.Device.Timezone)
 	at, _ := time.Parse(time.RFC3339, "2026-12-22T09:00:00-05:00")
 	c := &f.Bundle.Children[0]
-	fresh, later := At(c, at, zone, nil), At(c, at.In(zone).AddDate(0, 0, 13*7), zone, nil) // across the clock change
+	fresh, later := At(c, at, zone, nil, nil), At(c, at.In(zone).AddDate(0, 0, 13*7), zone, nil, nil) // across the clock change
 	if !later.Stale || later.Mode != fresh.Mode || refDay(later.Ref) != "2027-03-23" || later.Start.In(zone).Format("15:04") != fresh.Start.In(zone).Format("15:04") {
 		t.Errorf("%+v\n%+v", fresh, later)
 	}
@@ -150,6 +150,52 @@ func TestBank(t *testing.T) {
 	zero := int64(0)
 	if BankToSpend(s, es[:1], 90, 500, &zero) != 0 {
 		t.Error("the day's limit comes first")
+	}
+}
+
+func TestGrantedTimeOutlastsItsWindow(t *testing.T) {
+	eight := time.Date(2026, 1, 5, 20, 0, 0, 0, time.UTC)
+	w, bed := "s/0/2026-01-05", "bed/0/2026-01-05"
+	c := Child{ID: "c", Segments: []Segment{
+		{Start: eight.Add(-5 * time.Hour), End: eight, Mode: TimeLimited, LimitMinutes: 60, AllowBank: true, WindowRef: w},
+		{Start: eight, End: eight.Add(4 * time.Hour), Mode: NoAccess, WindowRef: bed},
+	}}
+	b := &Bundle{Children: []Child{c}}
+	used := func(minutes, after int64, ref string) Entry {
+		return Entry{Kind: Used, Seconds: minutes * 60, Ref: ref, At: eight.Add(time.Duration(after) * time.Minute)}
+	}
+	granted := func(after int) Entry {
+		return Entry{Kind: Granted, Seconds: 1800, Ref: w, At: eight.Add(time.Duration(after) * time.Minute)}
+	}
+	early := []Entry{used(50, -5, w), granted(-10)}
+	on := append(early[:2:2], used(20, 20, ExtraRef+w))
+	left := []Entry{used(60, -240, w), granted(-240), used(20, -220, w)}
+	for _, x := range []struct {
+		after       int
+		es          []Entry
+		reason      string
+		left        int64
+		windowsOnly bool
+	}{
+		{-1, early, "", 2400, false},
+		{10, early, "", 1800, false},
+		{25, early, NoAccessNow, 0, false}, // 30 minutes without use
+		{10, early, NoAccessNow, 0, true},
+		{45, on, "", 600, false},
+		{50, on, NoAccessNow, 0, false},
+		{30, append(on[:3:3], used(10, 30, ExtraRef+w)), NoAccessNow, 0, false},
+		{1, []Entry{used(80, -1, w), granted(-60)}, "", 600, false},
+		{0, []Entry{used(90, -2, w), granted(-120), {Kind: BankSpent, Seconds: 60, Ref: w, At: eight}}, NoAccessNow, 0, false},
+		{-191, left, "", 600, false},
+		{-190, left, TimeUp, 0, false},
+		{-120, append(left[:3:3], granted(-120)), "", 1800, false},
+		{-180, []Entry{used(10, -290, w), granted(-290), used(5, -180, w)}, "", 2700, false}, // the window's own time stays
+	} {
+		now := eight.Add(time.Duration(x.after) * time.Minute)
+		p := Decide(Input{Bundle: b, Child: &c, Now: now, Zone: time.UTC, WindowsOnly: x.windowsOnly, Entries: Lapse(&c, nil, x.es, now)})
+		if p.Reason != x.reason || x.reason == "" && (p.Remaining == nil || *p.Remaining != x.left) {
+			t.Errorf("%+v: %q %v", x, p.Reason, p.Remaining)
+		}
 	}
 }
 

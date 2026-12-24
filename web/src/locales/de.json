@@ -1579,7 +1579,7 @@
     "all": "Alle",
     "pick": "Wählen Sie, für wen es gilt.",
     "extra": "Extrazeit jetzt",
-    "extraHint": "Verlängert ein laufendes Zeitlimit. Wo die Apps gesperrt sind, werden sie so lange geöffnet.",
+    "extraHint": "Verlängert ein laufendes Zeitlimit, auch über dessen Ende hinaus, und verfällt nach 30 Minuten ohne Nutzung. Wo die Apps gesperrt sind, werden sie so lange geöffnet.",
     "change": "Regeln ändern für",
     "today": "Rest des Tages",
     "limit": "Bildschirmzeit darin",

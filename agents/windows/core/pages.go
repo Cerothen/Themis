@@ -536,7 +536,9 @@ func (p *pages) view(session uint32, key string) *view {
 	t := &day{Paused: d.Paused, Reason: d.Reason, Remaining: d.Remaining}
 	v.Day = t
 	if d.Slot != nil {
-		t.Until = &d.Slot.End
+		if !d.Slot.Extra {
+			t.Until = &d.Slot.End
+		}
 		if d.Reason != "" && r.Flag("device.show_block_reason", true) {
 			t.Rule = d.Slot.Source.Label()
 		}

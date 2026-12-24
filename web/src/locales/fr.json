@@ -1579,7 +1579,7 @@
     "all": "Tous",
     "pick": "Choisissez pour qui.",
     "extra": "Temps en plus maintenant",
-    "extraHint": "Prolonge une limite de temps en cours. Si les apps sont bloquées, les ouvre pour cette durée.",
+    "extraHint": "Prolonge une limite de temps en cours, même après sa fin, et se termine après 30 minutes sans utilisation. Si les apps sont bloquées, les ouvre pour cette durée.",
     "change": "Changer les règles pendant",
     "today": "Jusqu’à ce soir",
     "limit": "Temps d’écran autorisé",
