@@ -120,7 +120,7 @@
   "Installs": "Installations",
   "Block installing from unknown sources": "Bloquer l'installation depuis des sources inconnues",
   "Block USB debugging": "Bloquer le débogage USB",
-  "Applied after setup and lifted automatically before offboarding.": "Appliqué après la configuration et levé automatiquement avant la fin de la gestion.",
+  "Developer options can’t be opened either. Applied after setup, and lifted while the rules are paused and before offboarding.": "Les options pour les développeurs restent fermées aussi. Appliqué après la configuration, et levé pendant une pause des règles et avant la fin de la gestion.",
   "Block deleting apps": "Bloquer la suppression d'applications",
   "Block Task Manager for the child account": "Bloquer le Gestionnaire des tâches pour le compte de l'enfant",
   "Block System Settings for the child account": "Bloquer les Réglages Système pour le compte de l'enfant",

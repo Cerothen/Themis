@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInfo
+import android.os.UserManager
 import io.github.cerothen.themis.domain.BundleDevice
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.Mode
@@ -101,6 +102,25 @@ class EnforcementTest {
             apply()
             assertTrue("and no longer", suspended(SETTINGS))
         }
+    }
+
+    @Test
+    fun `a pause lifts the lockdowns that keep a parent out, but not those a child could use to get away`() {
+        val lifted = listOf(UserManager.DISALLOW_DEBUGGING_FEATURES, UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES, UserManager.DISALLOW_MODIFY_ACCOUNTS)
+        val kept = listOf(UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_FACTORY_RESET, UserManager.DISALLOW_ADD_USER, "no_config_date_time")
+        fun held() = app.getSystemService(UserManager::class.java).userRestrictions.let { b -> (lifted + kept).filter { b.getBoolean(it) } }
+        app.store.rules = rules(
+            "android.block_usb_debugging" to true, "android.block_unknown_sources" to true, "android.block_accounts" to true,
+            "android.block_safe_boot" to true, "android.block_factory_reset" to true, "android.block_add_user" to true, "android.auto_time" to true,
+        )
+        apply()
+        assertEquals(lifted + kept, held())
+        app.store.pausedUntil = System.currentTimeMillis() + 60_000
+        apply()
+        assertEquals(kept, held())
+        app.store.pausedUntil = 0
+        apply()
+        assertEquals("back after the pause", lifted + kept, held())
     }
 
     @Test

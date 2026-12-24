@@ -312,6 +312,10 @@ class Run:
         self.policy("Lockdowns", {"time.outside_windows": "unlimited", "android.block_accounts": True, "android.block_safe_boot": False})
         have = wait(lambda: held("no_modify_accounts") and not held("no_safe_boot"), 180)
         check("changed lockdowns reach Android", have, "" if have else re.sub(r"\s+", " ", sh("dumpsys user | grep -A12 'Effective restrictions' | head -14")))
+        self.s.command(self.dev, "pause_restrictions", {"minutes": 5})
+        check("a pause lifts them, but not the ones against a reset", wait(lambda: not held("no_modify_accounts") and held("no_factory_reset"), 60))
+        self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "resume_restrictions"})
+        check("and they are back after it", wait(lambda: held("no_modify_accounts"), 60))
         self.policy("Open", {"time.outside_windows": "unlimited"})
         check("and are lifted again", wait(lambda: not held("no_modify_accounts"), 90))
 

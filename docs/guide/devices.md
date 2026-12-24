@@ -50,7 +50,7 @@ On Android, add users here with **Add user**, not in Android's settings: only th
 | Unlock the screen | Opens a screen without a lock, on devices with full control |
 | Locate | Asks for the position now |
 | Update the app | Installs the default version from [Agents](agents.md) |
-| Pause the rules | Nothing applies for the minutes you choose. *Turn rules back on* ends it |
+| Pause the rules | Nothing applies for the minutes you choose, so Developer options, app files and accounts open too. Only factory reset, safe mode, new users and the clock stay locked if your rules lock them. *Turn rules back on* ends it |
 | Send a message | A notification, or a page over the whole screen |
 | Screen lock password | Replaces the device's own lock, or removes it. Administrators only, full control only |
 | Override PIN | Shows the PIN for the [admin pages](on-the-device.md#admin-pages) on the device, or makes a new one |

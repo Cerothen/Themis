@@ -1371,7 +1371,7 @@ features:
         - tier: device_owner
           minSdk: 28
           api: "UserManager.DISALLOW_DEBUGGING_FEATURES"
-          notes: "Lifted automatically before offboarding"
+          notes: "Lifted while the rules are paused and before offboarding"
     ios:
       support: none
     windows:

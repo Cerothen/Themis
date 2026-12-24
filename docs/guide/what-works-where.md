@@ -85,7 +85,7 @@ The column **Android** names the lowest level and version that has a feature. A 
 | Block factory reset from Settings | Device Owner, Android 8+ | In part | No | In part | Reset from the recovery menu cannot be blocked. Windows: Reset needs an admin account. |
 | Force automatic time and time zone | Device Owner, Android 9+; Device Owner, Android 11+ | Yes | Yes | Yes | iPhone and iPad: Screen Time keeps the clock automatic. Windows: A standard account can't change the clock, but it can change the time zone. |
 | Block installing from unknown sources | Device Owner, Android 8+ | No | No | No |  |
-| Block USB debugging | Device Owner, Android 9+ | No | No | No | Lifted automatically before offboarding. |
+| Block USB debugging | Device Owner, Android 9+ | No | No | No | Lifted while the rules are paused and before offboarding. |
 
 ## Connectivity
 
