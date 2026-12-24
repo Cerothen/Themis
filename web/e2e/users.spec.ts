@@ -34,7 +34,7 @@ test('user accounts of a device: a child and an app list for each', async ({ app
 
 test.describe('another user on the screen', () => {
   // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture names from the pattern
-  test.use({ allow: async ({}, use) => { await use([/^401 GET \/api\/v1\/me$/, /^409 POST \/api\/v1\/devices\/[^/]+\/commands$/]); } });
+  test.use({ allow: async ({}, use) => { await use([/^401 GET \/api\/v1\/me$/, /^409 POST \/api\/v1\/locks$/, /^409 POST \/api\/v1\/devices\/[^/]+\/commands$/]); } });
   test('is named, and can make way for the main user', async ({ app, page }) => {
     const sent: { kind: string }[] = [];
     await page.route('**/api/v1/devices/*/status', async (route) => {
