@@ -59,13 +59,16 @@ class MainActivity : ComponentActivity() {
         if (!app.store.enrolled) ticket = runCatching { ApkStamp.read(File(applicationInfo.sourceDir)) }.getOrNull()?.let(EnrollmentTicket::parse)
         show(intent)
         setContent {
-            Themed {
+            val lockout = Lockout.state(app.store)
+            val setup = !app.store.enrolled && page != Page.LICENSES
+            val locked = app.store.enrolled && lockout != Lockout.State.NORMAL && page != Page.RECONNECT && page != Page.PIN && !page.admin
+            Themed(scene = setup || locked) {
                 BackHandler(enabled = page !in setOf(Page.HOME, Page.SETUP)) { back() }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                val lockout = Lockout.state(app.store)
                 when {
-                    !app.store.enrolled -> if (page == Page.LICENSES) LicensesPage() else SetupPage()
-                    lockout != Lockout.State.NORMAL && page != Page.RECONNECT && page != Page.PIN && !page.admin -> LockoutPage(lockout)
+                    setup -> SetupPage()
+                    !app.store.enrolled -> LicensesPage()
+                    locked -> LockoutPage(lockout)
                     else -> when (page) {
                         Page.HOME, Page.SETUP -> HomePage()
                         Page.ASK -> AskPage()

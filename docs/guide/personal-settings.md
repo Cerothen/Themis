@@ -5,7 +5,7 @@ Under your name at the top right. They are yours alone.
 ![Personal settings](images/personal.webp)
 
 - **Language:** English, French, German or Italian, or that of the browser. This help is in English only.
-- **Theme:** the page wears a theme while you point at it in the list.
+- **Theme:** the page wears a theme while you point at it in the list. **Automatic** is light or dark like your device.
 - **Time zone** for dates and times in the web app. Rules on a device follow the device's own.
 - **Name and email.** The email links your account to single sign-on.
 - **Notifications:** your own [targets](notifications.md).

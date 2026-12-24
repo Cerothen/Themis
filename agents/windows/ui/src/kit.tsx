@@ -17,7 +17,7 @@ export interface Admin {
   problems: { feature: string; reason?: string }[] | null; filter: string;
 }
 export interface View {
-  version: string; os: string; debug: boolean; lang: string; account: string; brand?: { name: string; logo: string } | null; away: boolean; enrolled: boolean; link: string; rules: boolean; cover: string; exempt: boolean; lockout: string;
+  version: string; os: string; debug: boolean; lang: string; account: string; brand?: { name: string; logo: string; wordmark: string; color: string; background: string; picture: string } | null; away: boolean; enrolled: boolean; link: string; rules: boolean; cover: string; exempt: boolean; lockout: string;
   children: Kid[] | null; asks: boolean; child: Kid | null; canChangeSignIn: boolean; day: Day | null; ask: { max: number; step: number; pending: number } | null;
   chores: { id: string; name: string; reward: number; status: string }[] | null; games: { key: string; name: string; grades: string[]; own: string }[] | null; earn: boolean;
   bank: { seconds: number; usable: boolean; planned: number } | null; open: Named[] | null; play: Playing | null; message: { title: string; body: string } | null;
@@ -79,7 +79,7 @@ export function speakIn(tag: string, os: string) {
   document.documentElement.lang = language;
 }
 export function t(name: string, ...args: (string | number)[]): string {
-  const mine = texts[language.toLowerCase().split('-')[0]], s = mine?.[`${name}_${system}`] ?? mine?.[name] ?? texts.en?.[name] ?? name;
+  const mine = texts[language.toLowerCase().split('-')[0]], s = mine?.[`${name}_${system}`] ?? mine?.[name] ?? texts.en?.[name] ?? (texts.en ? name : '');
   return s.replace(/%(\d)\$[ds]/g, (_, n) => String(args[Number(n) - 1] ?? ''));
 }
 /** A text whose name comes from the agent, or the words themselves when it isn't one. */

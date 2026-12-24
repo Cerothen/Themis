@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import { Brand, Scene, Stage, Waiting, wear } from './brand.tsx';
 import { Avatar, Card, clock, closeWindow, follow, key, loadTexts, send, Sheet, span, speakIn, t, wanted, type View } from './kit.tsx';
 import { AdminPage, Ask, Bank, Chores, Games, Lockout, PinGate, Privacy, room, Setup, why } from './pages.tsx';
 import { Play } from './play.tsx';
@@ -50,7 +51,7 @@ function Home({ v, open }: { v: View; open: (page: string) => void }) {
 function App() {
   const [v, setV] = useState<View | null>(null), [page, setPage] = useState(wanted()), [covered, setCovered] = useState(false);
   useEffect(() => {
-    void loadTexts().catch(() => {}).then(() => follow((x) => { if (x) speakIn(x.lang, x.os); setV(x); }));
+    void loadTexts().catch(() => {}).then(() => follow((x) => { if (x) { speakIn(x.lang, x.os); wear(x.brand); } setV(x); }));
     const turn = () => setPage(wanted()); // the agent opens a page in a window that is already there
     window.addEventListener('hashchange', turn);
     // While the screen is covered nothing may be dropped on or saved from the page.
@@ -61,7 +62,7 @@ function App() {
   // A sheet that was open belongs to the page before the screen was covered, not to the cover.
   useEffect(() => { if (!!v?.cover !== covered) { setCovered(!!v?.cover); if (v?.cover) setPage('home'); } }, [v?.cover]);
   useEffect(() => { document.title = v?.child ? t('hi', v.child.name) : v?.brand?.name || ' '; }, [v?.child?.name, v?.brand?.name, v?.lang]);
-  if (!v || v.away) return <main class="narrow center"><p class="big">{t('one_moment')}</p></main>;
+  if (!v || v.away) return <main class="narrow center"><Waiting>{t('one_moment')}</Waiting></main>;
   const home = () => setPage('home');
   if (!v.enrolled) return <Setup v={v} />;
   const leave = v.os !== 'ios' && (
@@ -89,17 +90,18 @@ function App() {
   const who = !v.child && !v.exempt && (v.children?.length ?? 0) > 0;
   return (
     <div class={v.cover ? 'covered' : ''}>
+      {v.cover && v.child && <Scene />}
       <header class="top">
         <button class="quiet" onClick={() => setPage('admin')}>{t('admin')}</button>
-        {v.brand && <span class="brand">{v.brand.logo && <img src={`/api/avatar/${v.brand.logo}?k=${key}`} alt="" />}{v.brand.name}</span>}
+        <Brand />
         <span class="space" />
         {v.child && <><b>{t('hi', v.child.name)}</b><Avatar kid={v.child} size={40} /></>}
         {v.cover && leave}
       </header>
       {v.sharing && <p class="note">{v.sharing === 'control' ? t('live_control_text') : t('live_view_text')}</p>}
       {LINK[v.link] && <p class="note">{LINK[v.link]()}</p>}
-      {v.child ? <Home v={v} open={setPage} /> : who ? <main class="narrow"><h1>{t('who_uses')}</h1><Who kids={v.children!} /></main>
-        : <main class="narrow center"><p class="big">{!v.rules ? t('waiting_for_rules') : v.exempt ? t('exempt') : t('no_child_here')}</p></main>}
+      {v.child ? <Home v={v} open={setPage} /> : who ? <Stage><h1>{t('who_uses')}</h1><Who kids={v.children!} /></Stage>
+        : <Stage center>{!v.rules ? <Waiting>{t('waiting_for_rules')}</Waiting> : <p class="big">{v.exempt ? t('exempt') : t('no_child_here')}</p>}</Stage>}
       {v.child && page === 'who' && <Sheet title={t('who_uses')} onClose={home}><Who kids={v.children!} onDone={home} /></Sheet>}
       {v.child && page === 'signin' && <Sheet title={t('my_sign_in')} onClose={home}><MySignIn kid={v.child} onDone={home} /></Sheet>}
       {v.ask && page === 'ask' && <Sheet title={t('ask_time')} onClose={home}><Ask ask={v.ask} onDone={home} /></Sheet>}

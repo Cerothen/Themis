@@ -30,8 +30,8 @@ function View({ p, s, set, live }: ViewProps<Puzzle, number[]>) {
     <Svg w={w + 20} h={w + 20} viewBox={`-10 -10 ${w + 20} ${w + 20}`} label={`A grid of ${n} by ${n} with a mirror`}>
       {Array.from({ length: n * n }, (_, c) => {
         const [x, y] = xy(p, c), mine = editable(p, c), on = s.includes(c);
-        const fill = p.pattern.includes(c) ? '#ffc857' : on ? (!live && !right.includes(c) ? '#ff8a80' : '#8bd17c') : mine ? '#263042' : '#161e29';
-        return <rect key={c} class="cell" x={x * u + 5} y={y * u + 5} width={u - 10} height={u - 10} rx={12} fill={fill} stroke={mine ? '#46546b' : 'none'} stroke-width={3} onClick={mine ? () => tap(c) : undefined} />;
+        const fill = p.pattern.includes(c) ? '#ffc857' : on ? (!live && !right.includes(c) ? '#ff8a80' : '#8bd17c') : mine ? '#0b4a44' : '#0a302c';
+        return <rect key={c} class="cell" x={x * u + 5} y={y * u + 5} width={u - 10} height={u - 10} rx={12} fill={fill} stroke={mine ? '#2f736c' : 'none'} stroke-width={3} onClick={mine ? () => tap(c) : undefined} />;
       })}
       {(p.line === 'vertical' || p.line === 'both') && <line x1={w / 2} x2={w / 2} y1={0} y2={w} {...laser} />}
       {(p.line === 'horizontal' || p.line === 'both') && <line y1={w / 2} y2={w / 2} x1={0} x2={w} {...laser} />}

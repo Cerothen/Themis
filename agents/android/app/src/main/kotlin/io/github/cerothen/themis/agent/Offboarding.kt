@@ -110,7 +110,7 @@ object Offboarding {
         runCatching { ctx.startActivity(confirm) }
         val tap = PendingIntent.getActivity(ctx, 0, confirm, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, AgentApp.CH_SETUP)
-            .setSmallIcon(R.drawable.ic_shield)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(ctx.getString(R.string.released))
             .setContentText(ctx.getString(R.string.released_tap))
             .setContentIntent(tap)

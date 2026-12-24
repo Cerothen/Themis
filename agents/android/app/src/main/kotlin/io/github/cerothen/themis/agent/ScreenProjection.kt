@@ -191,7 +191,7 @@ class ScreenProjection : Service() {
             run {
                 val pi = PendingIntent.getActivity(ctx, 7, consent, PendingIntent.FLAG_IMMUTABLE)
                 val n = NotificationCompat.Builder(ctx, AgentApp.CH_ALERTS)
-                    .setSmallIcon(R.drawable.ic_shield)
+                    .setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(ctx.getString(R.string.captured_text))
                     .setContentText(ctx.getString(R.string.capture_allow))
                     .setContentIntent(pi)

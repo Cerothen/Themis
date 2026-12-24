@@ -115,9 +115,9 @@ object SelfPromotion {
             ctx, 0, Intent(ctx, PairingCodeReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         )
-        val action = NotificationCompat.Action.Builder(R.drawable.ic_shield, ctx.getString(R.string.adb_enter), pi).addRemoteInput(input).build()
+        val action = NotificationCompat.Action.Builder(R.drawable.ic_notification, ctx.getString(R.string.adb_enter), pi).addRemoteInput(input).build()
         val n = NotificationCompat.Builder(ctx, AgentApp.CH_SETUP)
-            .setSmallIcon(R.drawable.ic_shield)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(ctx.getString(R.string.adb_enter))
             .setContentText(ctx.getString(R.string.adb_enter_text))
             .addAction(action)

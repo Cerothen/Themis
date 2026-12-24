@@ -14,7 +14,7 @@ fun brandName(ctx: Context): String =
     AgentApp.from(ctx).store.rules?.device?.branding?.name?.ifEmpty { null } ?: ctx.getString(R.string.app_name)
 
 /**
- * Children's profile pictures and the server's logo, kept on the tablet so the child picker shows them offline. Each
+ * Children's profile pictures and the server's own pictures, kept on the tablet so the child picker shows them offline. Each
  * file is named after the picture's hash from the rules bundle, so a changed picture is fetched
  * again and old files are removed.
  */
@@ -24,8 +24,11 @@ object Avatars {
 
     suspend fun sync(ctx: Context, client: ServerClient, bundle: RulesBundle) {
         val children = bundle.children
-        val logo = logoFile(ctx, bundle.device.branding)
-        val keep = (children.mapNotNull { file(ctx, it) } + listOfNotNull(logo)).map { it.name }.toSet()
+        val brand = bundle.device.branding ?: Branding()
+        val logo = brandFile(ctx, "logo", brand.logo)
+        val wordmark = brandFile(ctx, "wordmark", brand.wordmark)
+        val background = brandFile(ctx, "background", brand.picture)
+        val keep = (children.mapNotNull { file(ctx, it) } + listOfNotNull(logo, wordmark, background)).map { it.name }.toSet()
         dir(ctx).listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
         suspend fun fetch(f: File?, what: String, get: suspend () -> ByteArray?) {
             if (f == null || f.exists()) return
@@ -35,14 +38,17 @@ object Avatars {
         }
         for (c in children) fetch(file(ctx, c), c.id) { client.avatar(c.id) }
         fetch(logo, "the logo") { client.logo() }
+        fetch(wordmark, "the wordmark") { client.brandPicture("wordmark") }
+        fetch(background, "the background") { client.brandPicture("background") }
     }
 
-    private fun logoFile(ctx: Context, b: Branding?) = b?.logo?.ifEmpty { null }?.let { File(dir(ctx), "logo-${it.take(16)}.png") }
+    private fun brandFile(ctx: Context, kind: String, hash: String) = hash.ifEmpty { null }?.let { File(dir(ctx), "$kind-${it.take(16)}.png") }
+    private fun read(f: File?): ImageBitmap? = f?.takeIf { it.exists() }?.let { runCatching { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }.getOrNull() }
 
-    /** The server's logo, once it is here. */
-    fun logo(ctx: Context, b: Branding?): ImageBitmap? =
-        logoFile(ctx, b)?.takeIf { it.exists() }?.let { runCatching { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }.getOrNull() }
+    /** The server's own pictures, once they are here. */
+    fun logo(ctx: Context, b: Branding): ImageBitmap? = read(brandFile(ctx, "logo", b.logo))
+    fun wordmark(ctx: Context, b: Branding): ImageBitmap? = read(brandFile(ctx, "wordmark", b.wordmark))
+    fun background(ctx: Context, b: Branding): ImageBitmap? = read(brandFile(ctx, "background", b.picture))
 
-    fun bitmap(ctx: Context, c: ChildRules): ImageBitmap? =
-        file(ctx, c)?.takeIf { it.exists() }?.let { runCatching { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }.getOrNull() }
+    fun bitmap(ctx: Context, c: ChildRules): ImageBitmap? = read(file(ctx, c))
 }

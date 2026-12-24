@@ -84,14 +84,14 @@ function View({ p, s, set, live }: ViewProps<Puzzle, State>) {
       <text x={x + CARD / 2} y={y(row)} text-anchor="middle" dominant-baseline="central" font-size={text.length > 15 ? 17 : text.length > 10 ? 21 : text.length > 8 ? 26 : 34} font-weight={700} fill="var(--text)">{text}</text>
     </g>
   );
-  const color = (i: number | null) => (i === null || i < 0 ? '#46546b' : live ? '#8fb8ff' : s[i] === i ? '#8bd17c' : '#ff8a80');
+  const color = (i: number | null) => (i === null || i < 0 ? '#2f736c' : live ? '#8fb8ff' : s[i] === i ? '#8bd17c' : '#ff8a80');
   return (
     <Svg w={W} h={p.pairs.length * ROW} label="Two rows of cards">
       <g ref={svg}>
         {s.map((r, i) => r !== null && <line key={i} x1={CARD} y1={y(i)} x2={W - CARD} y2={y(p.order.indexOf(r))} stroke={color(i)} stroke-width={8} stroke-linecap="round" />)}
         {from && <line x1={CARD} y1={y(from.i)} x2={from.x} y2={from.y} stroke="#ffc857" stroke-width={8} stroke-linecap="round" pointer-events="none" />}
-        {p.pairs.map(([left], i) => card(left, 0, i, from?.i === i ? '#ffc857' : s[i] !== null ? color(i) : '#46546b', { class: cx('grab'), onPointerDown: (e: PointerEvent) => start(i, e) }))}
-        {p.order.map((r, row) => card(p.pairs[r][1], W - CARD, row, s.includes(r) ? color(s.indexOf(r)) : '#46546b', { 'data-drop': r, onClick: () => from && live && join(from.i, r) }))}
+        {p.pairs.map(([left], i) => card(left, 0, i, from?.i === i ? '#ffc857' : s[i] !== null ? color(i) : '#2f736c', { class: cx('grab'), onPointerDown: (e: PointerEvent) => start(i, e) }))}
+        {p.order.map((r, row) => card(p.pairs[r][1], W - CARD, row, s.includes(r) ? color(s.indexOf(r)) : '#2f736c', { 'data-drop': r, onClick: () => from && live && join(from.i, r) }))}
       </g>
     </Svg>
   );

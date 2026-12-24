@@ -131,7 +131,7 @@ object Updater {
             val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
             val tap = PendingIntent.getActivity(ctx, 0, confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(ctx, AgentApp.CH_SETUP)
-                .setSmallIcon(R.drawable.ic_shield)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(ctx.getString(R.string.update_ready))
                 .setContentText(ctx.getString(R.string.update_tap))
                 .setContentIntent(tap)

@@ -12,6 +12,7 @@ Themis is self-hosted parental control for Android tablets and phones: a Go serv
 | [rules-and-time.md](rules-and-time.md) | Policies, how a value is found, schedules, time, offline, anti-lockout |
 | [earning.md](earning.md) | Earning time, the built-in games and what a round pays |
 | [device-onboarding.md](device-onboarding.md) | Control types, Device Owner promotion, WebUSB wizard, preconfigured APKs |
+| [branding.md](branding.md) | The look all apps share, and what a server can replace |
 | [web-ui.md](web-ui.md) | Pages, editors, device window, component kit, translations |
 | [versioning.md](versioning.md) | Version format and branches |
 | [platforms.md](platforms.md) | Windows and iOS apps, plan for macOS |
@@ -35,6 +36,6 @@ Themis is self-hosted parental control for Android tablets and phones: a Go serv
 | Device identity | The server's own certificate authority; both sides check each other above TLS |
 | Languages | English, French, German, Italian |
 | Retention | Set per kind of data |
-| Branding | Product name Themis; name, logo, color and sign-in text can be changed in Settings › Branding |
+| Branding | Product name Themis; name, logo, wordmark, color, background and sign-in text can be changed in Settings › Branding |
 | Platforms | Android first and primary. Windows built, iOS written but untried, macOS planned (platforms.md), tracked in the capability matrix |
 | Packaging | Linux and Windows binaries, .deb, Docker image, curl \| bash installer, hardened systemd unit |

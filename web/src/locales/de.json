@@ -445,7 +445,8 @@
     "timezone": "Zeitzone",
     "timezoneHint": "Datum und Uhrzeit werden in dieser Zeitzone angezeigt.",
     "title": "Persönliche Einstellungen",
-    "tokens": "Zugriffstoken"
+    "tokens": "Zugriffstoken",
+    "themeAuto": "Automatisch (hell oder dunkel wie dieses Gerät)"
   },
   "search": {
     "none": "Keine Treffer",
@@ -1491,12 +1492,24 @@
     "names": "Name und Text",
     "short": "Kurzer Name",
     "loginText": "Text auf der Anmeldeseite",
-    "look": "Logo und Farbe",
+    "look": "Logo, Farbe und Hintergrund",
     "logo": "Logo",
     "upload": "Logo hochladen",
     "removeLogo": "Logo entfernen",
     "logoHint": "PNG, JPEG, GIF oder WebP bis 8 MB. Am besten wirkt ein quadratisches Bild mit durchsichtigem Hintergrund. Es gilt sofort.",
-    "themeColor": "Die des Designs"
+    "themeColor": "Die des Designs",
+    "wordmark": "Schriftzug",
+    "uploadWordmark": "Schriftzug hochladen",
+    "removeWordmark": "Schriftzug entfernen",
+    "wordmarkHint": "Der Name, wie Sie ihn schreiben, anstelle des einfachen Namens. Ein breites Bild mit durchsichtigem Hintergrund, das auf Hell und Dunkel lesbar ist.",
+    "background": "Hintergrund",
+    "backgroundHint": "Hinter der Anmeldeseite und den ganzseitigen Ansichten auf den Geräten. Sonst bleibt die App schlicht.",
+    "hill": "Hügel",
+    "blocks": "Blöcke",
+    "plain": "Keiner",
+    "picture": "Eigenes Bild",
+    "uploadPicture": "Bild hochladen",
+    "removePicture": "Bild entfernen"
   },
   "inst": {
     "title": "Software installieren",

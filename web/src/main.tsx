@@ -1,10 +1,12 @@
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import 'mantine-datatable/styles.css';
+import './brand/brand.css';
 import './kit/table.css';
 import './i18n';
 import './lib/install';
 import { MantineProvider } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
@@ -23,9 +25,10 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10
 /** Applies the signed-in person's theme. */
 function Themed() {
   const saved = useMe().data?.theme;
-  const th = themeById(usePreviewedTheme() ?? saved);
-  const color = useBranding()?.color;
-  const theme = useMemo(() => mantineTheme(th, color), [th, color]);
+  const dark = useMediaQuery('(prefers-color-scheme: dark)', undefined, { getInitialValueInEffect: false });
+  const th = themeById(usePreviewedTheme() ?? saved, dark);
+  const brand = useBranding(), color = brand?.color, ownLogo = !!brand?.logo;
+  const theme = useMemo(() => mantineTheme(th, color, ownLogo), [th, color, ownLogo]);
   useTabIcon();
   useEffect(() => applyThemeVars(th), [th]);
   return (

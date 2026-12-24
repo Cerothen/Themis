@@ -16,7 +16,7 @@ class Notices(private val ctx: Context) {
     private val nm = ctx.getSystemService(NotificationManager::class.java)
 
     private fun builder(channel: String, title: String, text: String? = null) = NotificationCompat.Builder(ctx, channel)
-        .setSmallIcon(R.drawable.ic_shield)
+        .setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(title)
         .setContentText(text)
         .setStyle(text?.let { NotificationCompat.BigTextStyle().bigText(it) })

@@ -238,8 +238,7 @@ func (p *pages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.state(w, r, session, key)
 	case r.Method == http.MethodGet && strings.HasPrefix(name, "avatar/"):
 		if h := name[7:]; hex64(h) {
-			w.Header().Set("Content-Type", "image/png")
-			http.ServeFile(w, r, p.a.path("avatars", h))
+			http.ServeFile(w, r, p.a.path("avatars", h)) // PNG, or JPEG for a background: it finds out
 		}
 	case r.Method == http.MethodGet && strings.HasPrefix(name, "icon/"):
 		b := p.a.os.Icon(name[5:])
@@ -345,7 +344,7 @@ type view struct {
 	Debug    bool            `json:"debug"`
 	Lang     string          `json:"lang"`
 	Account  string          `json:"account"`
-	Brand    *rules.Branding `json:"brand"` // the server's own name and logo
+	Brand    *rules.Branding `json:"brand"` // the server's own look
 	Away     bool            `json:"away"`
 	Enrolled bool            `json:"enrolled"`
 	Link     string          `json:"link"`
@@ -469,8 +468,10 @@ func (p *pages) view(session uint32, key string) *view {
 	v := &view{Version: Version, OS: a.system(), Debug: Debug, Lang: a.seat.Lang, Account: a.seat.Name, Enrolled: a.s.Link.Cert != "", Link: a.link, Rules: a.rules != nil, Cover: a.cover, Lockout: a.lockout()}
 	if a.rules != nil && a.rules.Device.Branding != nil {
 		b := *a.rules.Device.Branding
-		if _, err := os.Stat(a.path("avatars", b.Logo)); b.Logo == "" || err != nil {
-			b.Logo = ""
+		for _, hash := range []*string{&b.Logo, &b.Wordmark, &b.Picture} { // those that are here
+			if _, err := os.Stat(a.path("avatars", *hash)); *hash == "" || err != nil {
+				*hash = ""
+			}
 		}
 		v.Brand = &b
 	}

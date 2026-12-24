@@ -80,6 +80,8 @@ themis/
 
 **Built-in games** (`games/`): Preact, esbuild, yaml; Vitest and Playwright for their tests.
 
+**Look:** the Outfit font for headings (SIL Open Font License 1.1), see [branding.md](branding.md).
+
 **Android:** Jetpack Compose, OkHttp, kotlinx.serialization, ZXing (`zxing-android-embedded`) for QR codes, androidx.webkit (custom games), commons-net (network time), libadb-android 3.1.1 (own wireless ADB; Apache-2.0 option, published only on JitPack, so the build allows jitpack.io for that group alone) with Conscrypt and BouncyCastle, the WireGuard tunnel library (about 14 MB of native code), the UnifiedPush connector, and Firebase Cloud Messaging. Firebase is never set up from a bundled file: the app starts it only when the server offers its own project, with analytics and auto-init off. Data is kept in files and preferences, sealed where it matters. Tests: JUnit 5 for `domain`, Robolectric (MIT) with JUnit 4 for the app. Every shipped library is listed in `Licenses.kt`.
 
 **Windows:** Go with golang.org/x/sys, miekg/dns (the DNS filter), coder/websocket, go-winio (named pipes) conpty (the terminal) and go-webview2 (the web view); the child's pages use Preact and esbuild. See [platforms.md](platforms.md#windows).

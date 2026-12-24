@@ -18,11 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,7 +62,7 @@ class AlertActivity : ComponentActivity() {
                 val ringing by Ringer.state.collectAsState()
                 LaunchedEffect(ringing) { if (!ringing) finish() }
             }
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            BrandTheme {
                 Surface(Modifier.fillMaxSize(), color = if (kind == Kind.RING) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surface) {
                     Column(
                         Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
@@ -98,7 +96,7 @@ class AlertActivity : ComponentActivity() {
             runCatching { ctx.startActivity(intent) }
             val pi = PendingIntent.getActivity(ctx, if (kind == Kind.RING) 40 else 41, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(ctx, AgentApp.CH_ALERTS)
-                .setSmallIcon(R.drawable.ic_shield)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title)
                 .setContentText(body.ifEmpty { if (kind == Kind.RING) ctx.getString(R.string.ring_stop) else null })
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -114,7 +112,7 @@ class AlertActivity : ComponentActivity() {
         /** A message as an ordinary notification, not a popup. */
         fun notify(ctx: Context, title: String, body: String) {
             val n = NotificationCompat.Builder(ctx, AgentApp.CH_ALERTS)
-                .setSmallIcon(R.drawable.ic_shield)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))

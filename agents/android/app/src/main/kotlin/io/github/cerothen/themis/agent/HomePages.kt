@@ -10,15 +10,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -32,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.cerothen.themis.domain.ArcadeGame
-import io.github.cerothen.themis.domain.Branding
 import io.github.cerothen.themis.domain.Chore
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.Credential
@@ -89,24 +84,13 @@ private fun MainActivity.freeGames(child: ChildRules?): List<ArcadeGame> {
     return freeTimeGames(this, app, child).filter { g -> packages[g.key]?.let { CustomGameFiles.ready(this, it) } ?: !g.key.startsWith(CustomPackage.PREFIX) }
 }
 
-/** The server's own name and logo, when it has any. */
-@Composable
-private fun MainActivity.BrandLine(brand: Branding?) {
-    if (brand == null) return
-    val logo = remember(brand, rememberTick()) { Avatars.logo(this, brand) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (logo != null) Image(logo, contentDescription = null, modifier = Modifier.size(32.dp))
-        if (brand.name.isNotEmpty()) Text(brand.name, style = MaterialTheme.typography.titleMedium)
-    }
-}
-
 @Composable
 fun MainActivity.HomePage() {
     val tick = rememberTick()
     val e = app.enforcer
     val p = remember(tick) { e.policy() }
     val child = p?.child
-    BrandLine(app.store.rules?.device?.branding)
+    BrandLine()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = { go(Page.PIN) }) { Text(stringResource(R.string.admin)) }
         if (child != null) {
@@ -119,7 +103,7 @@ fun MainActivity.HomePage() {
         Text(stringResource(R.string.update_needed_text))
         Button(onClick = { inMainUser(MainUser.UPDATE) { scope.launch { runCatching { Updater.check(this@HomePage, force = true) }.onFailure { message = it.message } } } }) { Text(stringResource(R.string.update_now)) }
     }
-    if (p == null) { Text(stringResource(R.string.waiting_for_rules)); return }
+    if (p == null) { Waiting(stringResource(R.string.waiting_for_rules)); return }
     if (!e.canBlock) Text(stringResource(R.string.notice_cannot_block), color = MaterialTheme.colorScheme.error)
     if (!e.hasUsageAccess && !e.hasAccessibility) Section(stringResource(R.string.usage_title)) {
         Text(stringResource(R.string.usage_text))

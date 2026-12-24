@@ -21,9 +21,15 @@ A React single-page app (Vite, TypeScript, Mantine), embedded in the server bina
 
 Personal settings (language, theme, time zone, sessions, tokens, password, notifications) are under the account menu. The app wears a theme while it is pointed at in the list. Ctrl+K searches pages, items and the help.
 
+## Themes
+
+`web/src/app/themes.ts`: four in the product's own colours (Temple, Nightfall, Marble, Terracotta), then plain and coloured ones. Without a choice a person gets Temple or Nightfall, whichever fits their device's light or dark setting. The server's own colour replaces that of buttons and links in all of them.
+
 ## Branding
 
-Settings › Branding (`settings.server`) sets the name, short name, sign-in text, color and logo (`PUT /branding`, `PUT/DELETE /branding/logo`; `GET` needs no sign-in, because the sign-in page shows it). Stored under `branding` and `branding.logo` in `setting`; the logo is a 512 x 512 PNG. Without a name `branding.name` of the configuration is used. The server answers `/manifest.webmanifest` and `/app-icon` (tab and notification icon) itself, so an installed web app has the name and logo too. Devices get name and logo hash in the bundle and show them in the app; the app's own label and icon belong to its package.
+The look itself and its rules: [branding.md](branding.md).
+
+Settings › Branding (`settings.server`) sets the name, short name, sign-in text, color, kind of background and three pictures (`PUT /branding`, `PUT/DELETE /branding/{logo|wordmark|background}`; `GET` needs no sign-in, because the sign-in page shows them). Stored under `branding` and `branding.<picture>` in `setting`: the logo as a 512 x 512 PNG, the wordmark as a PNG of at most 1200 x 300, the background as a JPEG of at most 2560 x 1600. A new background picture is used at once; without it the background goes back to `hill`. Without a name `branding.name` of the configuration is used. The server answers `/manifest.webmanifest` and `/app-icon` (tab and notification icon) itself, so an installed web app has the name and logo too. Devices get all of it in the bundle; the app's own label and icon belong to its package.
 
 Signing out loads the page again, so nothing of the person who left stays in memory.
 

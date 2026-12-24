@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +50,7 @@ class ChildPickerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val children = app.store.rules?.children.orEmpty()
         setContent {
-            Themed {
+            Themed(scene = true) {
                 var chosen by remember { mutableStateOf<ChildRules?>(null) }
                 BackHandler { if (chosen != null) chosen = null else if (!SignInHold.held) moveTaskToBack(true) }
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -83,7 +82,7 @@ class ChildPickerActivity : ComponentActivity() {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             children.forEach { child ->
                 Column(
-                    Modifier.width(150.dp).fillMaxRowHeight().clip(RoundedCornerShape(20.dp)).clickable { onPick(child) }.background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp),
+                    Modifier.width(150.dp).fillMaxRowHeight().clip(RoundedCornerShape(16.dp)).clickable { onPick(child) }.background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -155,7 +154,7 @@ class ChildPickerActivity : ComponentActivity() {
             if (inFront || AgentApp.from(ctx).enforcer.canBlock) return hush(ctx)
             val pi = PendingIntent.getActivity(ctx, 3, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(ctx, AgentApp.CH_ALERTS)
-                .setSmallIcon(R.drawable.ic_shield)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(ctx.getString(R.string.who_uses))
                 .setContentText(ctx.getString(R.string.tap_name))
                 .setContentIntent(pi)

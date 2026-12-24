@@ -154,7 +154,7 @@ try {
   await shot('report-policy', async () => {
     await page.goto('/reports/policy');
     for (const [label, option] of [['Device', 'Kitchen tablet'], ['Child', 'Alex']]) { await page.getByRole('combobox', { name: label }).click(); await page.getByRole('option', { name: option }).first().click(); }
-    await page.getByRole('textbox', { name: 'App' }).fill('org.example.video');
+    await page.getByLabel('App', { exact: true }).first().fill('org.example.video');
     await button('Check').click();
     await page.getByText('Effective settings').waitFor();
   });

@@ -1,9 +1,10 @@
-import { ActionIcon, Badge, Button, Card, CloseButton, Group, Menu, Select, Stack, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Badge, Button, Card, Center, CloseButton, Group, Loader, Menu, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconDotsVertical, IconDownload, IconFilter } from '@tabler/icons-react';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Nothing } from '../brand/Brand';
 import { downloadCsv } from '../lib/csv';
 
 export interface KtColumn<T> {
@@ -203,7 +204,8 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
           ))}
         </Group>
         {toolbar}
-        {rows.length === 0 && <Text c="dimmed">{p.empty ?? t('common.empty')}</Text>}
+        {rows.length === 0 && !p.loading && <Nothing>{p.empty ?? t('common.empty')}</Nothing>}
+        {rows.length === 0 && p.loading && <Center py="md"><Loader size="sm" /></Center>}
         {rows.map((row) => (
           <Card key={p.id(row)} withBorder padding="sm" onClick={() => p.onOpen?.(row)} className={p.rowLook?.(row)?.color ? 'kt-coloured' : undefined} style={{ cursor: p.onOpen ? 'pointer' : undefined, ...look(row) }}>
             <Group justify="space-between" wrap="nowrap" align="flex-start">
@@ -238,14 +240,15 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
       {toolbar}
       <DataTable<T>
         withTableBorder
-        borderRadius="sm"
+        borderRadius="md"
         striped
         highlightOnHover
-        minHeight={rows.length ? undefined : 120}
+        minHeight={rows.length ? undefined : 150}
         fetching={p.loading}
         records={rows}
         idAccessor={(r) => p.id(r)}
-        noRecordsText={p.empty ?? t('common.empty')}
+        customLoader={<Loader size="sm" />}
+        emptyState={p.loading ? <span /> : <Nothing>{p.empty ?? t('common.empty')}</Nothing>}
         pinFirstColumn
         pinLastColumn
         rowStyle={p.rowLook && look}

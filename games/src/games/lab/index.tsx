@@ -43,7 +43,7 @@ function Float({ p, s, at, tap }: { p: Puzzle & { kind: 'float' }; s: State; at:
         const on = s.picks.includes(i), y = 52 + t * (floats ? 100 : 230);
         return (
           <g key={i} onClick={tap && (() => tap(i))} style={{ cursor: 'pointer' }} role="button" aria-label={name} aria-pressed={on}>
-            <rect x={i * w + 14} y={6} width={w - 28} height={86} rx={14} fill={on ? '#ffc85733' : '#26304299'} stroke={on ? 'var(--gold)' : 'var(--line)'} stroke-width={on ? 5 : 2} />
+            <rect x={i * w + 14} y={6} width={w - 28} height={86} rx={14} fill={on ? '#ffc85733' : '#0b4a4499'} stroke={on ? 'var(--gold)' : 'var(--line)'} stroke-width={on ? 5 : 2} />
             <text x={(i + 0.5) * w} y={y} text-anchor="middle" dominant-baseline="central" font-size={56}>{icon}</text>
             <text x={(i + 0.5) * w} y={120} text-anchor="middle" font-size={21} fill="var(--text)">{name}</text>
           </g>

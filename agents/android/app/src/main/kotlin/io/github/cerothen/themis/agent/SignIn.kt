@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -130,7 +127,7 @@ fun SecretInput(kind: String, symbols: List<String>, round: Int, enabled: Boolea
     val checking = stringResource(R.string.checking)
     Box(contentAlignment = Alignment.Center) {
         Column(Modifier.alpha(if (enabled) 1f else 0.35f), horizontalAlignment = Alignment.CenterHorizontally) { SecretFields(kind, symbols, round, enabled, onDone) }
-        if (!enabled) CircularProgressIndicator(Modifier.semantics { contentDescription = checking })
+        if (!enabled) BrandWheel(Modifier.semantics { contentDescription = checking })
     }
 }
 

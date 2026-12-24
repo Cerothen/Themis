@@ -36,7 +36,7 @@ if (missing.length) throw new Error(`no such text: ${missing.join(', ')}`);
 mkdirSync(out, { recursive: true });
 await build({
   entryPoints: [`${here}src/app.tsx`, `${here}src/app.css`], outdir: out, bundle: true, minify: true, format: 'iife', target: 'chrome109',
-  jsx: 'automatic', jsxImportSource: 'preact', loader: { '.json': 'json' }, legalComments: 'none', logLevel: 'warning',
+  jsx: 'automatic', jsxImportSource: 'preact', loader: { '.json': 'json', '.woff2': 'file' }, assetNames: '[name]', legalComments: 'none', logLevel: 'warning',
 });
 writeFileSync(`${out}/texts.json`, JSON.stringify(texts));
 copyFileSync(`${root}shared/games/host.js`, `${out}/host.js`);
@@ -50,4 +50,4 @@ writeFileSync(`${out}/licenses.txt`, parts.map(([name, dir]) => {
   const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)/i.test(f));
   if (!files.length) throw new Error(`${name} has no licence file`);
   return `${name}\n\n${files.map((f) => readFileSync(`${dir}/${f}`, 'utf8').trim()).join('\n\n')}`;
-}).join(`\n\n${'-'.repeat(72)}\n\n`));
+}).concat(`Outfit (font of the headings)\n\n${readFileSync(`${root}shared/brand/heading-LICENSE.txt`, 'utf8').trim()}`).join(`\n\n${'-'.repeat(72)}\n\n`));

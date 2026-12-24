@@ -163,7 +163,7 @@ export function GameViewer({ gameId, version, config, permissions, lang = 'en' }
         referrerPolicy="no-referrer"
         allow={['camera', 'microphone', 'location'].filter((p) => permissions.includes(p)).map((p) => `${p === 'location' ? 'geolocation' : p} *`).join('; ')}
         onLoad={start}
-        style={{ width: '100%', height: HEIGHT, border: '1px solid var(--mantine-color-default-border)', borderRadius: 8, background: '#10161f', colorScheme: 'normal' }}
+        style={{ width: '100%', height: HEIGHT, border: '1px solid var(--mantine-color-default-border)', borderRadius: 8, background: '#031c1a', colorScheme: 'normal' }}
       />
       <Group gap="xs">
         <Badge color={last('ready') ? 'green' : 'gray'}>{t(last('ready') ? 'cg.ready' : 'cg.loading')}</Badge>

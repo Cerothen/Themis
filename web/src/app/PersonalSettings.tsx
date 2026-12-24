@@ -55,7 +55,7 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
   const chosen = p?.theme;
   useEffect(() => {
     if (!opened) previewTheme(null);
-    else if (chosen !== undefined) previewTheme(chosen || 'dark');
+    else if (chosen !== undefined) previewTheme(chosen);
   }, [opened, chosen]);
   const [tab, setTab] = useState('general');
   const help = tab in HELP ? HELP[tab as keyof typeof HELP] : WINDOW_HELP.personal;
@@ -77,10 +77,10 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
           <Stack>
             <TextInput label={t('personal.name')} value={p.name} onChange={(e) => set('name', e.currentTarget.value)} />
             <KtTextInput rule={rules.email} {...info('email', t('personal.email'))} value={p.email} onChange={(e) => set('email', e.currentTarget.value)} />
-            <Select label={t('personal.theme')} data={THEMES.map((x) => ({ value: x.id, label: x.name }))} value={p.theme || 'dark'} onChange={(v) => v && set('theme', v)} allowDeselect={false}
+            <Select label={t('personal.theme')} data={[{ value: '', label: t('personal.themeAuto') }, ...THEMES.map((x) => ({ value: x.id, label: x.name }))]} value={p.theme} onChange={(v) => v !== null && set('theme', v)} allowDeselect={false}
               maxDropdownHeight={420}
-              onDropdownClose={() => previewTheme(p.theme || 'dark')}
-              onKeyUp={() => { const id = document.querySelector('[data-combobox-selected] [data-theme]')?.getAttribute('data-theme'); if (id) previewTheme(id); }}
+              onDropdownClose={() => previewTheme(p.theme)}
+              onKeyUp={() => { const id = document.querySelector('[data-combobox-selected] [data-theme]')?.getAttribute('data-theme'); if (id != null) previewTheme(id); }}
               renderOption={({ option, checked }) => <ThemeOption id={option.value} name={option.label} checked={!!checked} />} />
             <Select label={t('personal.language')} data={[{ value: '', label: t('personal.browserLanguage') }, ...LANGUAGES.map((l) => ({ value: l.id, label: l.name }))]} value={p.language} onChange={(v) => set('language', (v ?? '') as Prefs['language'])} allowDeselect={false} />
             <Select label={t('personal.timezone')} data={zones} value={p.timezone || null} onChange={(v) => set('timezone', v ?? '')} searchable clearable placeholder={t('personal.browserTimezone')} />

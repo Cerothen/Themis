@@ -17,14 +17,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -90,6 +87,8 @@ fun MainActivity.SetupPage() {
     var ca by remember(t) { mutableStateOf(t?.caFingerprint ?: "") }
     var any by remember(t) { mutableStateOf(t?.anyCertificate ?: false) }
     var busy by remember { mutableStateOf(false) }
+    BrandLine()
+    if (busy) { Waiting(stringResource(R.string.connecting)); return }
     Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineSmall)
     Text(stringResource(R.string.setup_text))
     Button(onClick = { scan() }) { Text(stringResource(R.string.setup_scan)) }
@@ -101,13 +100,13 @@ fun MainActivity.SetupPage() {
         Checkbox(any, { any = it })
         Text(stringResource(R.string.setup_any_cert))
     }
-    Button(enabled = !busy && url.startsWith("http") && token.isNotBlank(), onClick = {
+    Button(enabled = url.startsWith("http") && token.isNotBlank(), onClick = {
         busy = true
         scope.launch {
             message = enroll(url.trim(), token.trim(), ca.trim(), t?.tlsFingerprint.orEmpty(), any)
             busy = false
         }
-    }) { Text(stringResource(if (busy) R.string.connecting else R.string.connect)) }
+    }) { Text(stringResource(R.string.connect)) }
     if (BuildConfig.DEBUG) TextButton(onClick = { startActivity(GameLabActivity.intent(this)) }) { Text("Game lab (debug)") }
     TextButton(onClick = { go(Page.LICENSES) }) { Text(stringResource(R.string.licenses)) }
 }
@@ -391,6 +390,7 @@ fun MainActivity.ControlPage() {
 @Composable
 fun MainActivity.LockoutPage(state: Lockout.State) {
     rememberTick()
+    BrandLogo(64.dp)
     Text(stringResource(R.string.lockout_title), style = MaterialTheme.typography.headlineSmall)
     if (state == Lockout.State.RELEASED) {
         Text(stringResource(R.string.lockout_released))
@@ -412,9 +412,10 @@ fun MainActivity.ReconnectPage() {
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf(app.store.serverUrl ?: "https://") }
     var busy by remember { mutableStateOf(false) }
+    if (busy) { Waiting(stringResource(R.string.connecting)); return }
     Text(stringResource(R.string.reconnect_text))
     OutlinedTextField(url, { url = it }, label = { Text(stringResource(R.string.server_address)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    Button(enabled = !busy && url.startsWith("http"), onClick = {
+    Button(enabled = url.startsWith("http"), onClick = {
         busy = true
         scope.launch {
             val e = app.client.moveTo(url.trim())
@@ -426,7 +427,7 @@ fun MainActivity.ReconnectPage() {
                 else -> getString(R.string.setup_failed, e.message ?: e.javaClass.simpleName)
             }
         }
-    }) { Text(stringResource(if (busy) R.string.connecting else R.string.connect)) }
+    }) { Text(stringResource(R.string.connect)) }
 }
 
 // --- Licences -----------------------------------------------------------------------------------------

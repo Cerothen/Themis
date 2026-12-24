@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,8 +36,9 @@ class BlockedActivity : ComponentActivity() {
         val timed = policy?.child != null && reason !in setOf(null, BlockReason.NO_CHILD, BlockReason.ALWAYS_BLOCKED, BlockReason.APP_LIMIT, BlockReason.NOT_IN_ACCOUNT)
         fun go(i: Intent) { startActivity(i); finish() }
         setContent {
-            Themed {
-                Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Themed(scene = true) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BrandLogo(64.dp)
                     Text(stringResource(R.string.locked), style = MaterialTheme.typography.headlineMedium)
                     if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.titleLarge)
                     Text(Notices.why(this@BlockedActivity, reason, source), textAlign = TextAlign.Center)

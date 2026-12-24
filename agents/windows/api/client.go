@@ -618,6 +618,11 @@ func (c *Client) Logo(ctx context.Context) ([]byte, error) {
 	return c.call(ctx, http.MethodGet, "/logo", nil, "", nil)
 }
 
+// BrandPicture is the server's own "wordmark" or "background".
+func (c *Client) BrandPicture(ctx context.Context, kind string) ([]byte, error) {
+	return c.call(ctx, http.MethodGet, "/branding/"+kind, nil, "", nil)
+}
+
 // PutApps sends the list of apps and returns those whose icon the server still needs.
 func (c *Client) PutApps(ctx context.Context, apps []InstalledApp) ([]string, error) {
 	var r struct{ MissingIcons []string }

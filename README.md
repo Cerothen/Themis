@@ -1,3 +1,5 @@
+<img src="web/public/icon.svg" width="96" alt="">
+
 # Themis
 
 Self-hosted parental controls for Android tablets and phones and Windows computers. An iPhone and iPad app is [written but untested](agents/ios/README.md); a macOS agent is [planned](docs/spec/platforms.md).

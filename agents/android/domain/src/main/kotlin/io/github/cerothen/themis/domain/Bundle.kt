@@ -205,9 +205,17 @@ data class LockoutConfig(
 @Serializable
 data class OnlyApps(val id: String = "", val name: String = "", val packages: List<String> = emptyList())
 
-/** The name and the logo's hash the server shows in place of the product's own. */
+/** What the server shows in place of the product's own look. [logo], [wordmark] and [picture] are hashes of pictures, [color] is #rrggbb. */
 @Serializable
-data class Branding(val name: String = "", val logo: String = "")
+data class Branding(
+    val name: String = "",
+    val logo: String = "",
+    val wordmark: String = "",
+    val color: String = "",
+    /** "hill", "blocks", "plain" or "picture". */
+    val background: String = "hill",
+    val picture: String = "",
+)
 
 @Serializable
 data class BundleDevice(

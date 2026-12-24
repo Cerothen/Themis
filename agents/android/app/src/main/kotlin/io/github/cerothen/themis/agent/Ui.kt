@@ -21,8 +21,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,13 +40,20 @@ import androidx.compose.ui.unit.sp
 import io.github.cerothen.themis.domain.ChildRules
 import kotlinx.coroutines.delay
 
-/** The app's theme with its content clear of the system bars; [scroll] for pages that may be long. */
+/**
+ * The app's theme with its content clear of the system bars; [scroll] for pages that may be long. With [scene] the
+ * content stands on a card in front of the background, for pages that hold little.
+ */
 @Composable
-fun Themed(scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
-    MaterialTheme(colorScheme = darkColorScheme()) {
+fun Themed(scroll: Boolean = true, scene: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    BrandTheme {
         Surface(Modifier.fillMaxSize()) {
-            Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-                if (!scroll) Column(Modifier.fillMaxSize(), content = content)
+            if (scene) BrandScene()
+            Box(Modifier.safeDrawingPadding(), contentAlignment = if (scene) Alignment.Center else Alignment.TopCenter) {
+                if (scene) Card(Modifier.widthIn(max = 560.dp).padding(16.dp).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+                }
+                else if (!scroll) Column(Modifier.fillMaxSize(), content = content)
                 else Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).widthIn(max = 720.dp).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),

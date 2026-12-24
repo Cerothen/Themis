@@ -417,6 +417,9 @@ class ServerClient(private val store: Store, private val appVersion: String) {
 
     suspend fun logo(): ByteArray? = orNull { call("GET", "/logo").bytes }
 
+    /** The server's own "wordmark" or "background". */
+    suspend fun brandPicture(kind: String): ByteArray? = orNull { call("GET", "/branding/$kind").bytes }
+
     // --- Apps and what is on screen ---------------------------------------------------------------
 
     @Serializable

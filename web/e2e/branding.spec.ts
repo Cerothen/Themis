@@ -30,9 +30,27 @@ test('another name, logo and colour show everywhere', async ({ app, page }) => {
 test('a logo is uploaded and taken away', async ({ app, page }) => {
   await page.goto('/settings/branding');
   const picture = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 80; c.height = 40; const x = c.getContext('2d')!; x.fillStyle = '#e8590c'; x.fillRect(0, 0, 80, 40); return c.toDataURL('image/png').split(',')[1]; });
-  await page.locator('input[type=file]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(picture, 'base64') });
-  await expect(page.getByRole('img', { name: 'Logo' })).toHaveAttribute('src', /branding\/logo/);
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(picture, 'base64') });
+  await expect(page.getByRole('img', { name: 'Logo' })).toHaveAttribute('data-own', 'true');
   await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', /branding\/logo/);
   await app.button('Remove the logo').click();
-  await expect(page.getByRole('img', { name: 'Logo' })).toHaveAttribute('src', '/icon.svg');
+  await expect(page.getByRole('img', { name: 'Logo' })).toHaveAttribute('data-own', 'false');
+});
+
+test('another background, wordmark and picture', async ({ app, page }) => {
+  await page.goto('/settings/branding');
+  await page.getByText('Blocks', { exact: true }).click();
+  await app.button('Save').click();
+  await expect.poll(async () => (await app.api('GET', '/branding')).background).toBe('blocks');
+  const picture = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 180; const x = c.getContext('2d')!; x.fillStyle = '#4263eb'; x.fillRect(0, 0, 320, 180); return c.toDataURL('image/png').split(',')[1]; });
+  const file = { name: 'x.png', mimeType: 'image/png', buffer: Buffer.from(picture, 'base64') };
+  await page.locator('input[type=file]').nth(1).setInputFiles(file);
+  await expect(page.getByRole('banner').locator('img[src*="branding/wordmark"]')).toBeVisible();
+  await app.button('Remove the wordmark').click();
+  await expect(page.getByRole('banner').locator('img[src*="branding/wordmark"]')).toHaveCount(0);
+  await page.locator('input[type=file]').nth(2).setInputFiles(file);
+  await expect(page.getByText('Own picture', { exact: true })).toBeVisible();
+  expect((await app.api('GET', '/branding')).background).toBe('picture');
+  await app.button('Remove the picture').click();
+  await expect.poll(async () => (await app.api('GET', '/branding')).background).toBe('hill');
 });

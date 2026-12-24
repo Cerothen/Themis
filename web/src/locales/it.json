@@ -445,7 +445,8 @@
     "timezone": "Fuso orario",
     "timezoneHint": "Date e orari sono mostrati in questo fuso.",
     "title": "Impostazioni personali",
-    "tokens": "Token di accesso"
+    "tokens": "Token di accesso",
+    "themeAuto": "Automatico (chiaro o scuro come questo dispositivo)"
   },
   "search": {
     "none": "Nessun risultato",
@@ -1491,12 +1492,24 @@
     "names": "Nome e testo",
     "short": "Nome breve",
     "loginText": "Testo nella pagina di accesso",
-    "look": "Logo e colore",
+    "look": "Logo, colore e sfondo",
     "logo": "Logo",
     "upload": "Carica un logo",
     "removeLogo": "Rimuovi il logo",
     "logoHint": "PNG, JPEG, GIF o WebP fino a 8 MB. L'ideale è un'immagine quadrata con sfondo trasparente. Viene usata subito.",
-    "themeColor": "Quello del tema"
+    "themeColor": "Quello del tema",
+    "wordmark": "Logotipo",
+    "uploadWordmark": "Carica un logotipo",
+    "removeWordmark": "Rimuovi il logotipo",
+    "wordmarkHint": "Il nome come lo scrive Lei, al posto del nome semplice. Un'immagine larga con sfondo trasparente, leggibile su chiaro e su scuro.",
+    "background": "Sfondo",
+    "backgroundHint": "Dietro la pagina di accesso e le pagine a schermo intero dei dispositivi. Altrove l'app resta sobria.",
+    "hill": "Collina",
+    "blocks": "Blocchi",
+    "plain": "Nessuno",
+    "picture": "Immagine propria",
+    "uploadPicture": "Carica un'immagine",
+    "removePicture": "Rimuovi l'immagine"
   },
   "inst": {
     "title": "Installa software",

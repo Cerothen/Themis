@@ -89,10 +89,15 @@ type OnlyApps struct {
 	Packages []string `json:"packages"`
 }
 
-// Branding is a household's or organization's own name and logo.
+// Branding is what a household or organization shows in place of the product's own look. Pictures
+// are named by their sha256; fetch them with GET /branding/{kind}.
 type Branding struct {
-	Name string `json:"name"`
-	Logo string `json:"logo"` // sha256 of the picture; fetch with GET /logo
+	Name       string `json:"name"`
+	Logo       string `json:"logo"`
+	Wordmark   string `json:"wordmark,omitempty"`
+	Color      string `json:"color,omitempty"`      // #rrggbb
+	Background string `json:"background,omitempty"` // blocks, plain or picture; empty is the hill
+	Picture    string `json:"picture,omitempty"`
 }
 
 // Lockout is the anti-lockout configuration (server settings).

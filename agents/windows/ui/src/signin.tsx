@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Wheel } from './brand.tsx';
 import { Avatar, picture, t, useSend, type Kid } from './kit.tsx';
 import symbols from '../../../../shared/symbols.json';
 
@@ -40,7 +41,7 @@ export function Secret({ busy, ...p }: { kind: string; choices?: string[]; onDon
   return (
     <div class="checking" aria-busy={busy}>
       <div ref={box} inert={busy}><Fields {...p} busy={busy} /></div>
-      {busy && <span class="wheel" role="status" aria-label={t('checking')} />}
+      {busy && <Wheel label={t('checking')} />}
     </div>
   );
 }

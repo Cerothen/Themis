@@ -8,7 +8,7 @@ struct Permission: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            Image(systemName: "hourglass").font(.system(size: 56)).foregroundStyle(.tint)
+            Image("Mark")
             Text("allow_title").font(.title2.bold())
             Text("allow_text").multilineTextAlignment(.center)
             Button("allow_child") { ask(true) }.buttonStyle(.borderedProminent).controlSize(.large)
@@ -17,9 +17,13 @@ struct Permission: View {
             Text("allow_here_text").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             if !problem.isEmpty { Text(problem).foregroundStyle(.red).multilineTextAlignment(.center) }
         }
+        .buttonBorderShape(.roundedRectangle(radius: 10)) // as in the other apps (docs/spec/branding.md)
+        .overlay { if busy { ProgressView().controlSize(.large) } }
         .disabled(busy)
         .padding(24)
         .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color("Page"))
     }
 
     private func ask(_ asChild: Bool) {

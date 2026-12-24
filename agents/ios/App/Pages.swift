@@ -19,7 +19,7 @@ struct Pages: UIViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = context.coordinator
         view.isOpaque = false
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = UIColor(named: "Page")?.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)) // the pages are dark
         view.scrollView.contentInsetAdjustmentBehavior = .never
         #if DEBUG
         view.isInspectable = true

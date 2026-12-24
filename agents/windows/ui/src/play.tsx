@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Waiting } from './brand.tsx';
 import { send, say, span, t, type Playing } from './kit.tsx';
 
 interface FromGame { type: string; id?: number; name?: string; args?: Record<string, unknown>; text?: string; rate?: number; passed?: boolean; result?: string; state?: string; message?: string; fatal?: boolean; crash?: boolean }
@@ -107,7 +108,7 @@ export function Play({ play }: { play: Playing }) {
         <iframe key={play.id} ref={frame} src={play.url} title={play.name} sandbox="allow-scripts allow-same-origin" allow={[['camera', 'camera'], ['microphone', 'microphone'], ['location', 'geolocation']].filter(([p]) => allowed.includes(p)).map(([, a]) => `${a} ${new URL(play.url).origin}`).concat(`autoplay ${new URL(play.url).origin}`).join('; ')}
           onLoad={() => { post({ type: 'themis-init', config: play.config }); frame.current?.focus(); }} />
       ) : (
-        <div class="center grow"><p class="big">{say(play.closed || 'one_moment')}</p><button class="main" onClick={() => go(play.closed === 'games_loading' ? 'next' : 'quit')}>{play.closed === 'games_loading' ? t('try_again') : t('close')}</button></div>
+        <div class="center grow">{play.closed && play.closed !== 'games_loading' ? <p class="big">{say(play.closed)}</p> : <Waiting>{say(play.closed || 'one_moment')}</Waiting>}<button class="main" onClick={() => go(play.closed === 'games_loading' ? 'next' : 'quit')}>{play.closed === 'games_loading' ? t('try_again') : t('close')}</button></div>
       )}
       {play.failed && !f && <div class="result"><b>{t('game_problem')}</b><button onClick={() => go('retry')}>{t('try_again')}</button>{skip}</div>}
       {f && (

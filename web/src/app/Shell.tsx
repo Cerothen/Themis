@@ -9,7 +9,8 @@ import { useCan, useLogout, useMe } from '../api/hooks';
 import { runsAsApp, useInstall } from '../lib/install';
 import { KtEditorStack, useEditor } from '../kit/KtEditorStack';
 import { appTree, pageById } from '../tree/appTree';
-import { logoUrl, useBranding, useTitle } from './branding';
+import { BrandFoot, BrandLogo, BrandName } from '../brand/Brand';
+import { useBranding, useTitle } from './branding';
 import { useLiveEvents } from './live';
 import { PersonalSettings } from './PersonalSettings';
 import { SearchPalette } from './SearchPalette';
@@ -44,8 +45,8 @@ export function Shell() {
             {brand && (
               <Anchor component="button" type="button" underline="never" c="inherit" visibleFrom="sm" w={206} onClick={() => void nav({ to: '/' })}>
                 <Group gap="xs" wrap="nowrap">
-                  <img src={logoUrl(brand)} alt="" width={28} height={28} style={{ objectFit: 'contain' }} />
-                  <Text fw={700} truncate>{brand.name}</Text>
+                  <BrandLogo height={30} />
+                  <BrandName height={22} />
                 </Group>
               </Anchor>
             )}
@@ -74,6 +75,7 @@ export function Shell() {
         </Group>
       </AppShell.Header>
       <AppShell.Navbar p="xs">
+        <BrandFoot />
         <ScrollArea>
           {appTree.map((g) => {
             const pages = g.pages.filter((p) => can(p.perm));

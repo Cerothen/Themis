@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.os.Looper
 import io.github.cerothen.themis.domain.ArcadeGame
 import io.github.cerothen.themis.domain.BlockReason
+import io.github.cerothen.themis.domain.Branding
 import io.github.cerothen.themis.domain.BundleDevice
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.Chore
@@ -158,6 +159,23 @@ class PagesTest {
         open<MainActivity>("home-locked")
         app.store.clear()
         open<MainActivity>("setup")
+    }
+
+    /** The server's own colour, name and background, then its own pictures. */
+    @Test
+    fun ownLook() {
+        val r = rules(login = "ask")
+        app.store.rules = r.copy(device = r.device.copy(branding = Branding(name = "Kids Table", color = "#e8590c", background = "blocks")))
+        open<ChildPickerActivity>("own-picker")
+        val red = Bitmap.createBitmap(300, 100, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.RED) }
+        val dir = File(app.filesDir, "avatars").apply { mkdirs() }
+        for (kind in listOf("logo", "wordmark", "background")) dir.resolve("$kind-aa.png").outputStream().use { red.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        app.store.rules = r.copy(device = r.device.copy(branding = Branding(logo = "aa", wordmark = "aa", background = "picture", picture = "aa")))
+        open<ChildPickerActivity>("own-pictures") { a ->
+            assertEquals(300, Avatars.background(a, app.store.rules!!.device.branding!!)!!.width)
+        }
+        app.store.sessionChildId = "c1"
+        open<MainActivity>("own-home")
     }
 
     @Test

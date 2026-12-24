@@ -10,7 +10,8 @@ import { KtTextInput } from '../kit/KtInput';
 import { rules } from '../lib/validate';
 import { MIN_PASSWORD } from '../lib/password';
 import { useAuthConfig } from '../api/hooks';
-import { logoUrl, useBranding, useTitle } from './branding';
+import { BrandLogo, BrandName, BrandScene } from '../brand/Brand';
+import { useBranding, useTitle } from './branding';
 
 /** Sign-in, and the first-run form that creates the first administrator. */
 export function LoginPage() {
@@ -49,13 +50,14 @@ export function LoginPage() {
 
   return (
     <Center mih="100dvh" p="md">
-      <Card withBorder w={380} maw="100%" padding="lg">
+      <BrandScene />
+      <Card className="kt-sign-in" w={400} maw="100%" padding="xl">
         <form onSubmit={submit}>
           <Stack>
             {brand && (
-              <Stack align="center" gap={6}>
-                <img src={logoUrl(brand)} alt="" width={72} height={72} style={{ objectFit: 'contain' }} />
-                <Text fw={700} size="xl" ta="center">{brand.name}</Text>
+              <Stack align="center" gap="sm">
+                <BrandLogo height={88} />
+                <BrandName height={34} ta="center" />
                 {brand.loginText && <Text size="sm" c="dimmed" ta="center" style={{ whiteSpace: 'pre-line' }}>{brand.loginText}</Text>}
               </Stack>
             )}

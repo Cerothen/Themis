@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Brand, Logo, Stage, Waiting } from './brand.tsx';
 import { clock, say, send, Sheet, Slider, span, t, tellApp, useSend, type Admin, type View } from './kit.tsx';
 import { Secret } from './signin.tsx';
 
@@ -171,7 +172,8 @@ export function AdminPage({ v, admin, onClose }: { v: View; admin: Admin; onClos
 export function Lockout({ v, onAdmin }: { v: View; onAdmin: () => void }) {
   const { go, problem } = useSend(), locked = v.lockout === 'locked';
   return (
-    <main class="narrow">
+    <Stage>
+      <Logo size={64} />
       <h1>{t('lockout_title')}</h1>
       <p>{locked ? t('lockout_locked') : t('lockout_released')}</p>
       <Address old="" />
@@ -179,7 +181,7 @@ export function Lockout({ v, onAdmin }: { v: View; onAdmin: () => void }) {
       {locked ? <Confirm text={t('erase_q')} label={t('erase')} run={() => void go('admin/erase')} /> : <Confirm text={t('offboard_q')} label={t('offboard')} run={() => void go('admin/remove')} />}
       {/* The PIN is kept on the computer, so it works however long the server has been away. */}
       <button onClick={onAdmin}>{t('admin')}</button>
-    </main>
+    </Stage>
   );
 }
 
@@ -187,10 +189,11 @@ export function Lockout({ v, onAdmin }: { v: View; onAdmin: () => void }) {
 export function Setup({ v }: { v: View }) {
   const [server, setServer] = useState(''), [token, setToken] = useState(''), [ca, setCa] = useState(''), [anyCert, setAny] = useState(false);
   const { go, busy, problem } = useSend();
-  if (v.link === 'connecting') return <main class="narrow center"><h1>{t('connecting')}</h1></main>;
+  if (v.link === 'connecting') return <Stage center><Waiting>{t('connecting')}</Waiting></Stage>;
   const field = (label: string, value: string, set: (s: string) => void, more = {}) => <label>{label}<input value={value} onInput={(e) => set(e.currentTarget.value)} spellcheck={false} autocomplete="off" {...more} /></label>;
   return (
-    <main class="narrow">
+    <Stage>
+      <Brand />
       <h1>{t('setup_title')}</h1>
       <p>{t('setup_text')}</p>
       <form onSubmit={(e) => { e.preventDefault(); void go('setup', { setup: { server, token, ca, anyCert: anyCert && ca !== '' } }); }}>
@@ -201,6 +204,6 @@ export function Setup({ v }: { v: View }) {
         <p class="problem" role="alert">{problem || (v.link === 'unreachable' ? t('setup_unreachable') : v.link === 'untrusted' ? t('setup_failed', t('setup_untrusted')) : v.link === 'rejected' ? t('setup_refused') : '')}</p>
         <button class="main" disabled={busy || !server || !token}>{t('connect')}</button>
       </form>
-    </main>
+    </Stage>
   );
 }

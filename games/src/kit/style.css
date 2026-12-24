@@ -1,4 +1,5 @@
-:root { --bg: #121821; --card: #263042; --soft: #1b2430; --line: #46546b; --text: #eef2f7; --dim: #b0bec5; --go: #8bd17c; --bad: #ff8a80; --gold: #ffc857; --blue: #8fb8ff; }
+/* The greens of the apps around the games (shared/brand/look.json). */
+:root { --bg: #031c1a; --card: #0b4a44; --soft: #042926; --line: #2f736c; --text: #f6f1e1; --dim: #b9c4b8; --go: #8bd17c; --bad: #ff8a80; --gold: #ffc857; --blue: #8fb8ff; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #app { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: clamp(17px, 2.4vmin, 24px)/1.3 system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }

@@ -445,7 +445,8 @@
     "timezone": "Fuseau horaire",
     "timezoneHint": "Les dates et heures sont affichées dans ce fuseau.",
     "title": "Réglages personnels",
-    "tokens": "Jetons d'accès"
+    "tokens": "Jetons d'accès",
+    "themeAuto": "Automatique (clair ou sombre comme cet appareil)"
   },
   "search": {
     "none": "Aucun résultat",
@@ -1491,12 +1492,24 @@
     "names": "Nom et texte",
     "short": "Nom court",
     "loginText": "Texte de la page de connexion",
-    "look": "Logo et couleur",
+    "look": "Logo, couleur et arrière-plan",
     "logo": "Logo",
     "upload": "Importer un logo",
     "removeLogo": "Retirer le logo",
     "logoHint": "PNG, JPEG, GIF ou WebP jusqu'à 8 Mo. Une image carrée à fond transparent rend le mieux. Elle est utilisée tout de suite.",
-    "themeColor": "Celle du thème"
+    "themeColor": "Celle du thème",
+    "wordmark": "Logotype",
+    "uploadWordmark": "Envoyer un logotype",
+    "removeWordmark": "Retirer le logotype",
+    "wordmarkHint": "Le nom tel que vous l'écrivez, à la place du nom simple. Une image large à fond transparent, lisible sur clair et sur sombre.",
+    "background": "Arrière-plan",
+    "backgroundHint": "Derrière la page de connexion et les pages plein écran des appareils. Ailleurs, l'application reste sobre.",
+    "hill": "Colline",
+    "blocks": "Blocs",
+    "plain": "Aucun",
+    "picture": "Votre image",
+    "uploadPicture": "Envoyer une image",
+    "removePicture": "Retirer l'image"
   },
   "inst": {
     "title": "Installer un logiciel",

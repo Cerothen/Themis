@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/branding/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A picture this server shows in place of the product's own */
+        get: operations["device-branding-picture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/bundle": {
         parameters: {
             query?: never;
@@ -981,6 +998,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/branding/background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The background picture of this server (JPEG, at most 2560 x 1600, no sign-in needed) */
+        get: operations["get-branding-background"];
+        /** Set the background (PNG, JPEG, GIF or WebP) */
+        put: operations["set-branding-background"];
+        post?: never;
+        /** Go back to the product's own background */
+        delete: operations["delete-branding-background"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/branding/logo": {
         parameters: {
             query?: never;
@@ -990,11 +1026,30 @@ export interface paths {
         };
         /** The logo of this server (512 x 512 PNG, no sign-in needed) */
         get: operations["get-branding-logo"];
-        /** Set the logo (PNG, JPEG, GIF or WebP; fitted into a transparent square) */
+        /** Set the logo (PNG, JPEG, GIF or WebP) */
         put: operations["set-branding-logo"];
         post?: never;
-        /** Go back to the product's own icon */
+        /** Go back to the product's own logo */
         delete: operations["delete-branding-logo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branding/wordmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The written name of this server, shown in place of the name (PNG, at most 1200 x 300, no sign-in needed) */
+        get: operations["get-branding-wordmark"];
+        /** Set the wordmark (PNG, JPEG, GIF or WebP) */
+        put: operations["set-branding-wordmark"];
+        post?: never;
+        /** Go back to the product's own wordmark */
+        delete: operations["delete-branding-wordmark"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3854,6 +3909,8 @@ export interface components {
              * @example https://example.com/api/schemas/Branding.json
              */
             readonly $schema?: string;
+            /** @enum {string} */
+            background: "hill" | "blocks" | "plain" | "picture";
             color: string;
             loginText: string;
             /** @description sha256 of the logo; empty without one */
@@ -3862,7 +3919,11 @@ export interface components {
             name: string;
             /** @description The product's name, used when none is set */
             ownName: string;
+            /** @description sha256 of the background picture; empty without one */
+            picture: string;
             shortName: string;
+            /** @description sha256 of the wordmark; empty without one */
+            wordmark: string;
         };
         BrandingSettings: {
             /**
@@ -3871,6 +3932,11 @@ export interface components {
              * @example https://example.com/api/schemas/BrandingSettings.json
              */
             readonly $schema?: string;
+            /**
+             * @description The background of the sign-in page and the devices' pages; picture is the uploaded one
+             * @enum {string}
+             */
+            background?: "hill" | "blocks" | "plain" | "picture";
             /** @description #rrggbb: buttons and links, in every theme */
             color: string;
             /** @description Shown on the sign-in page, to anybody who opens it */
@@ -5863,8 +5929,12 @@ export interface components {
             name: string;
         };
         PolicyBranding: {
+            background?: string;
+            color?: string;
             logo: string;
             name: string;
+            picture?: string;
+            wordmark?: string;
         };
         PolicyBundle: {
             /**
@@ -7314,6 +7384,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-branding-picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "logo" | "wordmark" | "background";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                };
             };
             /** @description Error */
             default: {
@@ -9252,6 +9356,99 @@ export interface operations {
             };
         };
     };
+    "get-branding-background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-branding-background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-branding-background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "get-branding-logo": {
         parameters: {
             query?: never;
@@ -9317,6 +9514,99 @@ export interface operations {
         };
     };
     "delete-branding-logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-branding-wordmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-branding-wordmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-branding-wordmark": {
         parameters: {
             query?: never;
             header?: never;

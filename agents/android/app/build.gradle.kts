@@ -78,6 +78,9 @@ android {
     sourceSets.getByName("main").assets.directories.add(rootDir.resolve("../../shared/guides").path)
     // The custom game host script shared with the web console (shared/games/host.js).
     sourceSets.getByName("main").assets.directories.add(rootDir.resolve("../../shared/games").path)
+    // The look shared by all apps (shared/brand/look.json, docs/spec/branding.md); the font is in res/font.
+    sourceSets.getByName("main").assets.directories.add(rootDir.resolve("../../shared/brand").path)
+    androidResources.ignoreAssetsPatterns += listOf("!make.mjs", "!name.json", "!look.ts", "!heading.woff2", "!heading-LICENSE.txt")
     // Offers the app's languages in Android's per-app language setting.
     androidResources { generateLocaleConfig = true }
     // The app's own code runs on the JVM in a simulated Android (Robolectric).

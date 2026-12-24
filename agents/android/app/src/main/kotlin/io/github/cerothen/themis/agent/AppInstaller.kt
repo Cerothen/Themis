@@ -120,7 +120,7 @@ object AppInstaller {
     private fun offer(ctx: Context, label: String, open: Intent) {
         val tap = PendingIntent.getActivity(ctx, label.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, AgentApp.CH_SETUP)
-            .setSmallIcon(R.drawable.ic_shield)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(ctx.getString(R.string.installing_app, label))
             .setContentText(ctx.getString(R.string.installing_app_tap))
             .setContentIntent(tap)

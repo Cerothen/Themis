@@ -1,10 +1,11 @@
-import { ActionIcon, Alert, Button, Center, Chip, Group, Loader, Menu, Popover, Stack, Text, Textarea, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Button, Center, Chip, Group, Menu, Popover, Stack, Text, Textarea, Tooltip } from '@mantine/core';
 import { useFullscreenDocument, useViewportSize } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconArrowLeft, IconBell, IconCursorText, IconExternalLink, IconHome, IconKeyboard, IconMaximize, IconMinimize, IconPlugOff, IconSquares } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
+import { Waiting } from '../brand/Brand';
 import { useCan } from '../api/hooks';
 import { info } from '../help/help';
 import { BAR, fitScreen } from '../lib/fitScreen';
@@ -194,7 +195,7 @@ export function LiveSession({ id, control, onClose }: { id: string; control: boo
   return (
     <Stack align="center">
       {refused && <Alert color="red" w="100%">{refused}</Alert>}
-      {!src && !refused && <Group gap="xs"><Loader size="sm" /><Text size="sm" c="dimmed">{t('files.waiting')}</Text></Group>}
+      {!src && !refused && <Waiting>{t('files.waiting')}</Waiting>}
       {src && <LivePicture live={live} control={control} style={{ maxHeight: 600, maxWidth: '100%' }} />}
       <LiveRate live={live} />
       <Group gap="xs" justify="center">
@@ -242,7 +243,7 @@ function LiveScreen({ id, control, onClose }: { id: string; control: boolean; on
     <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: side ? 'row' : 'column', overflow: 'hidden', background: 'var(--mantine-color-body)' }}>
       <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
         {refused && <Alert color="red">{refused}</Alert>}
-        {!src && !refused && <Group gap="xs"><Loader size="sm" /><Text size="sm" c="dimmed">{t('files.waiting')}</Text></Group>}
+        {!src && !refused && <Waiting>{t('files.waiting')}</Waiting>}
         {src && <LivePicture live={live} control={control} style={{ width: fit.w, height: fit.h }} />}
       </div>
       <div role="toolbar" aria-label={t('dev.live')} aria-orientation={side ? 'vertical' : 'horizontal'}

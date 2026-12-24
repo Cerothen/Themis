@@ -445,7 +445,8 @@
     "timezone": "Time zone",
     "timezoneHint": "Dates and times are shown in this zone.",
     "title": "Personal settings",
-    "tokens": "Access tokens"
+    "tokens": "Access tokens",
+    "themeAuto": "Automatic (light or dark like this device)"
   },
   "search": {
     "none": "No matches",
@@ -1491,12 +1492,24 @@
     "names": "Name and text",
     "short": "Short name",
     "loginText": "Text on the sign-in page",
-    "look": "Logo and color",
+    "look": "Logo, color and background",
     "logo": "Logo",
     "upload": "Upload a logo",
     "removeLogo": "Remove the logo",
     "logoHint": "PNG, JPEG, GIF or WebP up to 8 MB. A square picture with a transparent background looks best. It is used at once.",
-    "themeColor": "The theme's own"
+    "themeColor": "The theme's own",
+    "wordmark": "Wordmark",
+    "uploadWordmark": "Upload a wordmark",
+    "removeWordmark": "Remove the wordmark",
+    "wordmarkHint": "The name as you write it, in place of the plain name. A wide picture with a transparent background that reads on light and dark.",
+    "background": "Background",
+    "backgroundHint": "Behind the sign-in page and the full pages on the devices. Everywhere else the app stays plain.",
+    "hill": "Hill",
+    "blocks": "Blocks",
+    "plain": "None",
+    "picture": "Own picture",
+    "uploadPicture": "Upload a picture",
+    "removePicture": "Remove the picture"
   },
   "inst": {
     "title": "Install software",

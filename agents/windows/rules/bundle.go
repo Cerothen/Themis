@@ -177,10 +177,15 @@ type Account struct {
 	OnlyApps *OnlyApps `json:"onlyApps"`
 }
 
-// Branding is the name and the logo's hash the server shows in place of the product's own.
+// Branding is what the server shows in place of the product's own look. Logo, Wordmark and Picture
+// are hashes of pictures.
 type Branding struct {
-	Name string `json:"name"`
-	Logo string `json:"logo"`
+	Name       string `json:"name"`
+	Logo       string `json:"logo"`
+	Wordmark   string `json:"wordmark"`
+	Color      string `json:"color"`      // #rrggbb
+	Background string `json:"background"` // hill when empty, blocks, plain or picture
+	Picture    string `json:"picture"`
 }
 
 // Device holds the values that belong to the device.

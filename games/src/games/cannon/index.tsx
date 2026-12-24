@@ -75,7 +75,7 @@ function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, State>) {
         <rect y={Y(0)} width={600} height={40} fill="#2e6b3a" />
         {ticks.map((t) => <g key={t}><line x1={X(t * step)} x2={X(t * step)} y1={Y(0)} y2={Y(0) + 8} stroke="#fff" stroke-width={2} /><text x={X(t * step)} y={Y(0) + 26} text-anchor="middle" font-size={17} font-weight={700} fill="#fff">{num(p.unit ? t : t * step)}</text></g>)}
         {p.coordinates && <>
-          <line x1={X(0)} x2={X(0)} y1={0} y2={Y(0)} stroke="#46546b" stroke-width={2} />
+          <line x1={X(0)} x2={X(0)} y1={0} y2={Y(0)} stroke="#2f736c" stroke-width={2} />
           {from(2, Math.floor(top), 2).map((y) => <text key={y} x={X(0) - 6} y={Y(y)} text-anchor="end" dominant-baseline="central" font-size={15} fill="var(--dim)">{y}</text>)}
         </>}
         {p.wall && <><rect x={X(p.wall[0]) - 5} y={Y(p.wall[1])} width={10} height={p.wall[1] * u} fill="#8c5a3c" /><text x={X(p.wall[0])} y={Y(p.wall[1]) - 10} text-anchor="middle" font-size={16} fill="var(--dim)">{p.wall[1]} m</text></>}

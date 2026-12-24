@@ -27,6 +27,7 @@ object Licenses {
             "https://git.zx2c4.com/wireguard-android",
             listOf("Apache-2.0.txt", "MIT-wireguard-go.txt", "BSD-3-Go.txt"),
         ),
+        Entry("Outfit (font of the headings)", "SIL Open Font License 1.1", "https://github.com/Outfitio/Outfit-Fonts", listOf("OFL-1.1-Outfit.txt")),
         Entry("UnifiedPush Android connector", "Apache License 2.0", "https://codeberg.org/UnifiedPush/android-connector"),
         Entry("Tink (used by the UnifiedPush connector)", "Apache License 2.0", "https://github.com/tink-crypto/tink-java"),
         Entry("Firebase Cloud Messaging and Firebase common", "Apache License 2.0", "https://github.com/firebase/firebase-android-sdk"),

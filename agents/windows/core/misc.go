@@ -118,6 +118,8 @@ func (a *Agent) syncAvatars(ctx context.Context, r *rules.Bundle) error {
 	}
 	if b := r.Device.Branding; b != nil {
 		keep(b.Logo, func() ([]byte, error) { return a.Client.Logo(ctx) })
+		keep(b.Wordmark, func() ([]byte, error) { return a.Client.BrandPicture(ctx, "wordmark") })
+		keep(b.Picture, func() ([]byte, error) { return a.Client.BrandPicture(ctx, "background") })
 	}
 	a.sweep("avatars", want)
 	return errors.Join(errs...)

@@ -19,11 +19,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,7 +50,7 @@ class GameLabActivity : ComponentActivity() {
         // Every game is in the bundle; ones still downloading are listed but greyed.
         val games = app.store.rules?.customGames.orEmpty()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            BrandTheme {
                 Surface(Modifier.fillMaxSize()) {
                     var grade by remember { mutableStateOf(app.enforcer.policy()?.child?.grade?.ifEmpty { null } ?: "3") }
                     var seed by remember { mutableStateOf("") }

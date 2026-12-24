@@ -74,6 +74,32 @@ func TestBranding(t *testing.T) {
 		t.Errorf("on devices: %v", x)
 	}
 	d.raw("GET", "/api/device/v1/logo", "", nil, 200)
+	d.raw("GET", "/api/device/v1/branding/logo", "", nil, 200)
+	d.raw("GET", "/api/device/v1/branding/wordmark", "", nil, 404)
+
+	// The written name keeps its shape, and a background picture is used at once.
+	c.raw("PUT", "/api/v1/branding/wordmark", "application/octet-stream", pic.Bytes(), 200)
+	if img, err := png.Decode(get("/api/v1/branding/wordmark").Body); err != nil || img.Bounds().Dx() != 200 || img.Bounds().Dy() != 100 {
+		t.Error("the wordmark", err)
+	}
+	c.raw("PUT", "/api/v1/branding/background", "application/octet-stream", pic.Bytes(), 200)
+	c.do("GET", "/api/v1/branding", nil, 200, &b)
+	x := device()["branding"].(obj)
+	if b["background"] != "picture" || x["background"] != "picture" || x["picture"] != b["picture"] || x["wordmark"] != b["wordmark"] || x["color"] != "#e8590c" {
+		t.Errorf("own pictures: %v, on devices: %v", b, x)
+	}
+	with(body, "color", "#e8590c") // the refused one from before
+	c.do("PUT", "/api/v1/branding", with(body, "background", "stripes"), 422, nil)
+	c.do("PUT", "/api/v1/branding", with(body, "background", "blocks"), 200, &b)
+	if x = device()["branding"].(obj); b["background"] != "blocks" || x["background"] != "blocks" || x["picture"] != nil {
+		t.Errorf("another background: %v", x)
+	}
+	c.do("PUT", "/api/v1/branding", with(body, "background", "picture"), 200, nil)
+	c.do("DELETE", "/api/v1/branding/background", nil, 200, &b)
+	if b["background"] != "hill" || b["picture"] != "" {
+		t.Errorf("the background picture is gone: %v", b)
+	}
+	c.do("DELETE", "/api/v1/branding/wordmark", nil, 200, nil)
 
 	c.do("DELETE", "/api/v1/branding/logo", nil, 200, &b)
 	if b["logo"] != "" || get("/app-icon").Code != http.StatusFound {

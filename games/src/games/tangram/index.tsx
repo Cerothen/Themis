@@ -99,7 +99,7 @@ function View({ p, s, set, finish, live }: ViewProps<Puzzle, State>) {
   return (
     <Svg w={vw * u + 8} h={vh * u + 8} viewBox={`-4 -4 ${vw * u + 8} ${vh * u + 8}`} label="A shape and the pieces to fill it with" style={{ touchAction: 'none' }}>
       <g ref={g}>
-        {p.pieces.map((k, i) => <polygon key={i} points={draw(corners(k, { ...p.solution[i], x: p.solution[i].x + bx, y: p.solution[i].y + by }))} fill="#46546b" stroke={p.hints ? '#8fa3c0' : '#46546b'} stroke-width={p.hints ? 2 : 1} />)}
+        {p.pieces.map((k, i) => <polygon key={i} points={draw(corners(k, { ...p.solution[i], x: p.solution[i].x + bx, y: p.solution[i].y + by }))} fill="#2f736c" stroke={p.hints ? '#8fa3c0' : '#2f736c'} stroke-width={p.hints ? 2 : 1} />)}
         {order.map((i) => {
           const at = spot(i), d = held?.i === i ? held : { dx: 0, dy: 0 };
           return <polygon key={`p${i}`} role="button" aria-label={NAMES[p.pieces[i]]} points={draw(corners(p.pieces[i], { ...at, x: at.x + d.dx, y: at.y + d.dy }))} fill={COLORS[p.pieces[i]]} fill-opacity={0.88} stroke="#1b2333" stroke-width={2} stroke-linejoin="round" onPointerDown={down(i)} style={{ cursor: 'grab' }} />;

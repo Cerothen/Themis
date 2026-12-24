@@ -41,7 +41,7 @@ function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, number[]>) {
           const fixed = c === p.battery || p.bulbs.includes(c), color = hot.has(c) ? '#ffc857' : '#b0bec5';
           return (
             <g key={c} transform={`translate(${(c % p.size) * u} ${Math.floor(c / p.size) * u})`} role={tile && !fixed ? 'button' : undefined} aria-label={tile && !fixed ? 'Wire' : undefined} onClick={tile && !fixed && !busy ? () => set((old) => old.map((t, i) => (i === c ? turn(t) : t))) : undefined}>
-              <rect x={3} y={3} width={94} height={94} rx={12} fill={fixed ? '#33415c' : tile ? '#263042' : '#161e29'} />
+              <rect x={3} y={3} width={94} height={94} rx={12} fill={fixed ? '#1f5f58' : tile ? '#0b4a44' : '#0a302c'} />
               {tile > 0 && <path d={`M${SIDES.filter((k) => tile & k).map((k) => ends[k]).join(' Q50 50 ')}`} fill="none" stroke={color} stroke-width={14} />}
               {fixed && <><circle cx={50} cy={50} r={33} fill={c !== p.battery && won ? '#ffe27a' : '#1b2333'} stroke={color} stroke-width={4} /><text x={50} y={52} text-anchor="middle" dominant-baseline="central" font-size={38}>{c === p.battery ? '🔋' : '💡'}</text></>}
             </g>

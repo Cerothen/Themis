@@ -32,6 +32,9 @@ export function useBranding() {
 /** The logo, or the product's own icon. */
 export const logoUrl = (b?: Branding) => (b?.logo ? `/api/v1/branding/logo?v=${b.logo.slice(0, 12)}` : '/icon.svg');
 
+/** An uploaded picture of the branding, by its hash. */
+export const pictureUrl = (kind: 'wordmark' | 'background', hash: string) => `/api/v1/branding/${kind}?v=${hash.slice(0, 12)}`;
+
 /** The browser's title: where the person is, then the name of this server. */
 export function useTitle(...where: (string | undefined | false | null)[]) {
   const name = useBranding()?.name;
@@ -40,11 +43,11 @@ export function useTitle(...where: (string | undefined | false | null)[]) {
 
 /** The icon on the browser's tab. */
 export function useTabIcon() {
-  const href = logoUrl(useBranding());
+  const b = useBranding(), own = !!b?.logo, logo = logoUrl(b);
   useEffect(() => {
     for (const l of document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]')) {
       l.removeAttribute('type');
-      l.href = href;
+      l.href = own ? logo : l.rel === 'icon' ? '/icon-small.svg' : '/apple-touch-icon.png';
     }
-  }, [href]);
+  }, [own, logo]);
 }

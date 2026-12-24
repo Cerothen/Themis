@@ -55,7 +55,13 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 			return d.Avatar(ctx, in.ID)
 		})
 	huma.Register(api, huma.Operation{OperationID: "device-logo", Method: http.MethodGet, Path: Prefix + "/logo", Tags: tags, Summary: "The logo this server shows in place of the product's own", Responses: binary("image/png")},
-		func(ctx context.Context, _ *struct{}) (*v1.Image, error) { return d.Logo(ctx) })
+		func(ctx context.Context, _ *struct{}) (*v1.Image, error) { return d.BrandPicture(ctx, "logo") })
+	huma.Register(api, huma.Operation{OperationID: "device-branding-picture", Method: http.MethodGet, Path: Prefix + "/branding/{kind}", Tags: tags, Summary: "A picture this server shows in place of the product's own", Responses: map[string]*huma.Response{"200": {Description: "The file", Content: map[string]*huma.MediaType{"image/png": {}, "image/jpeg": {}}}}},
+		func(ctx context.Context, in *struct {
+			Kind string `path:"kind" enum:"logo,wordmark,background"`
+		}) (*v1.Image, error) {
+			return d.BrandPicture(ctx, in.Kind)
+		})
 	huma.Register(api, huma.Operation{OperationID: "device-screenshot", Method: http.MethodPost, Path: Prefix + "/screenshots", Tags: tags, Summary: "Upload the screenshot a command asked for", DefaultStatus: http.StatusCreated, MaxBodyBytes: devices.MaxScreenshotSize},
 		func(ctx context.Context, in *struct {
 			Command     string `query:"command"`

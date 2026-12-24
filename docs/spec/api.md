@@ -91,7 +91,7 @@ Every request carries `X-Request-Nonce`. Every answer carries `X-Themis-Time`, `
 | `PUT /temp-windows`, `DELETE /temp-windows/{id}` | Temporary windows started on the device |
 | `POST /sign-in/check` | Whether a child's sign-in or the device PIN is right now; 5 wrong ones a minute |
 | `PUT /children/{id}/credential`, `GET /children/{id}/avatar` | A child's own new sign-in (hash only); their picture |
-| `GET /logo` | The server's own logo; the bundle's `device.branding` has its name and the logo's hash |
+| `GET /logo`, `GET /branding/{wordmark\|background}` | The server's own pictures; the bundle's `device.branding` has their hashes |
 | `PUT /apps`, `PUT /apps/{package}/icon` | Installed apps |
 | `POST /logs` | Log lines of a debug build while somebody reads them |
 | `POST /screenshots`, `POST/DELETE /live/frame`, `GET/PUT /transfers/{id}` | Screen and files |

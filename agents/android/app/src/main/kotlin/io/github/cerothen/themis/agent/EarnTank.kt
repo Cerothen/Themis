@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,17 +39,18 @@ fun EarnTank(earnedSeconds: Long, capSeconds: Long, modifier: Modifier = Modifie
         label = "tank",
     )
     Column(modifier.widthIn(max = 320.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val colors = MaterialTheme.colorScheme
         Canvas(Modifier.fillMaxWidth().height(28.dp)) {
             val r = CornerRadius(size.height / 2)
-            drawRoundRect(Color(0xFF263042), cornerRadius = r)
+            drawRoundRect(colors.surfaceVariant, cornerRadius = r)
             if (fill > 0f) {
                 drawRoundRect(Color(0xFF8BD17C), size = Size(size.width * fill, size.height), cornerRadius = r)
                 // A wave on the surface so the tank reads as liquid.
                 val x = size.width * fill
                 drawCircle(Color(0xFFB7F0A8).copy(alpha = 0.6f), size.height * 0.22f, Offset(x - size.height * 0.4f, size.height * 0.35f))
             }
-            drawRoundRect(Color(0xFF8FB8FF), cornerRadius = r, style = Stroke(2.dp.toPx()))
+            drawRoundRect(colors.primary, cornerRadius = r, style = Stroke(2.dp.toPx()))
         }
-        Text(stringResource(R.string.earned_of, context.duration(earnedSeconds), context.duration(capSeconds)), fontSize = 14.sp, color = Color(0xFFB0BEC5), textAlign = TextAlign.Center)
+        Text(stringResource(R.string.earned_of, context.duration(earnedSeconds), context.duration(capSeconds)), fontSize = 14.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

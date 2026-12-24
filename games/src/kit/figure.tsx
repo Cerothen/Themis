@@ -70,7 +70,7 @@ export function Pies({ pies }: { pies: [number, number][] }) {
       <Svg w={200 * pies.length} h={180} label={pies.map(([n, d]) => `${n} of ${d} parts`).join(' and ')}>
         {pies.map(([n, d], k) => Array.from({ length: d }, (_, i) => {
           const at = (j: number) => { const t = (j * 2 * Math.PI) / d - Math.PI / 2; return `${100 + k * 200 + Math.cos(t) * 80},${90 + Math.sin(t) * 80}`; };
-          return <path key={`${k}.${i}`} d={`M${100 + k * 200},90 L${at(i)} A80,80 0 ${d === 1 ? 1 : 0} 1 ${at(i + 1)} Z`} {...FILL} fill={i < n ? '#ffc857' : '#1b2430'} />;
+          return <path key={`${k}.${i}`} d={`M${100 + k * 200},90 L${at(i)} A80,80 0 ${d === 1 ? 1 : 0} 1 ${at(i + 1)} Z`} {...FILL} fill={i < n ? '#ffc857' : '#042926'} />;
         }))}
       </Svg>
     </div>
