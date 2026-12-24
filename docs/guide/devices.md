@@ -82,21 +82,35 @@ Android 11 and later with the accessibility service needs no confirmation. Older
 
 ### Install software
 
-Who may do this has the permission *Upload apps and install, update or remove software*. What came of it is under **Recent installs and removals**. A device that isn't connected starts when it next connects.
+![The Apps tab](images/device-apps.webp)
+
+Who may do this has the permission *Upload apps and install, update or remove software*. A message tells what came of it while the window is open, and the [activity log](activity-log.md) keeps it. A device that isn't connected starts when it next connects.
 
 | From | On | What happens |
 | --- | --- | --- |
-| A file | Android | `.apk`, or an app in parts as `.apks`, `.apkm` or `.xapk`. With full control it installs by itself, otherwise whoever uses the device confirms it |
+| Software library | All | Choose from your [software](software.md), or press **New** to upload a file right there; it is chosen for you, so only **Install** is left |
+| An uploaded file | Android | `.apk`, or an app in parts as `.apks`, `.apkm` or `.xapk`. With full control it installs by itself, otherwise whoever uses the device confirms it |
 | Google Play | Android | Paste the link of the app or its package ID. The store's page opens on the device and the app presses **Install** there. That needs the screen on and unlocked and the accessibility service; otherwise a notification asks for a tap. Buying isn't possible this way |
 | App Store | iPhone and iPad | A notification opens the app's page. Apple lets only a person install it |
 | Package managers | Windows | Search winget, Chocolatey or UniGetUI, and install, update or remove packages. See [Windows computers](windows.md#install-software) |
-| A file | Windows | `.msi` and `.msix` install by themselves. An `.exe` needs the arguments that keep it from asking questions, often `/S`; the maker's site names them |
+| An uploaded file | Windows | `.msi` and `.msix` install by themselves. An `.exe` needs the arguments that keep it from asking questions, often `/S`; the maker's site names them |
 
-Uploaded files stay on the server for other devices until you delete them there.
+Uploaded files stay in the software library for other devices until you delete them there.
+
+### Always installed
+
+Link [software groups](groups.md#software-groups) here and save. The device then installs every app of these groups by itself, and again if somebody removes it. Each app comes from:
+
+1. The active version in your [software library](software.md), if it is there. When you make a newer version active, the device updates.
+2. On Android, otherwise Google Play. The device then opens the store's page and presses **Install**, with the same needs as above.
+
+An app that can't be installed is tried again after an hour, then less and less often, at least once a day. On an iPhone or iPad the person gets one notification for each app. On a tablet with several users this applies to every user account that has the app. To stop, remove the group; what is installed stays.
 
 ### What is installed
 
-**Status** says what can't be used right now: *Suspended by you*, *Blocked by the rules now*, or *Turned off* on the device itself. **Suspend** greys an app out until you press **Allow again**; **Uninstall** removes it. The app marked *Manages this device* has neither, because without it the device would be out of control; to let a device go use **Stop managing**. *Wakes this device* marks the push app, such as ntfy, through which the server reaches an Android device that sleeps. It can't be suspended, and you are warned before it is removed. *Show background apps* adds parts of the system. To block an app for good or in groups use a [software group](groups.md#software-groups) in a policy.
+Apps that a group under *Always installed* asks for but that aren't there come first with the red status **Not installed** and what the device is waiting for. **Install now** in the row's menu tries at once. An iPhone never tells what is on it, so there the status is *Not known*.
+
+For the others **Status** says what can't be used right now: *Suspended by you*, *Blocked by the rules now*, or *Turned off* on the device itself. **Suspend** greys an app out until you press **Allow again**; **Uninstall** removes it. The app marked *Manages this device* has neither, because without it the device would be out of control; to let a device go use **Stop managing**. *Wakes this device* marks the push app, such as ntfy, through which the server reaches an Android device that sleeps. It can't be suspended, and you are warned before it is removed. *Show background apps* adds parts of the system. To block an app for good or in groups use a [software group](groups.md#software-groups) in a policy.
 
 ## Files
 

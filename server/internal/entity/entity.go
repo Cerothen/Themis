@@ -94,7 +94,7 @@ func ownerColumn(link string) string {
 		return "child_id"
 	case "user_group":
 		return "user_id"
-	case "device_assignment_child", "device_user", "device":
+	case "device_assignment_child", "device_user", "device_software", "device":
 		return "device_id"
 	}
 	panic("entity: no owner column for " + link)
@@ -115,7 +115,7 @@ var kinds = []Kind{
 	}},
 	{ID: "software-group", Table: "software_group", Permission: "primitives.edit", Refs: append(
 		refs("policy", "policy_item", "software_group_id"),
-		append(refs("schedule", "schedule_window", "software_group_id"), refs("device", "device_user", "software_group_id")...)...)},
+		append(refs("schedule", "schedule_window", "software_group_id"), refs("device", "device_user", "software_group_id", "device_software", "software_group_id")...)...)},
 	{ID: "hardware-group", Table: "hardware_group", Permission: "primitives.edit", Refs: refs("policy", "policy_item", "hardware_group_id")},
 	{ID: "wifi-group", Table: "wifi_group", Permission: "primitives.edit", Refs: refs("policy", "policy_item", "wifi_group_id")},
 	{ID: "schedule", Table: "schedule", Permission: "primitives.edit", Refs: refs("policy", "policy_item", "schedule_id")},

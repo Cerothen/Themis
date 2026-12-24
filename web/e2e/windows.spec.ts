@@ -22,6 +22,27 @@ test('accounts of a computer: no rules for a parent, a child for the other', asy
   expect(users.sort((a: { key: string }, b: { key: string }) => a.key.localeCompare(b.key)).map((u: { exempt?: boolean; childId?: string }) => [!!u.exempt, !!u.childId])).toEqual([[true, false], [false, true]]);
 });
 
+// Here and not beside the other software tests, because only one of them may have the computer open.
+test('a computer always has the software of a group', async ({ app, page }) => {
+  await app.api('POST', '/software-groups', { name: 'Always there', os: 'windows', packages: [{ packageName: 'always-there.exe' }] });
+  const open = async () => {
+    await page.goto('/devices/windows');
+    await page.locator('tr', { hasText: 'Study computer' }).getByRole('button', { name: 'Edit' }).click();
+    await app.tab('Apps');
+  };
+  await open();
+  await app.dialog().getByRole('button', { name: 'Link', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Always there' }).click();
+  await app.save();
+  // It is listed though it isn't there.
+  await open();
+  await expect(app.dialog().getByRole('row', { name: /always-there\.exe/ })).toContainText(/Not (installed|known).*nothing to install it from/i);
+  await app.dialog().getByRole('button', { name: 'Remove', exact: true }).click();
+  await app.save();
+  await page.goto('/settings/audit');
+  await expect(page.getByRole('row', { name: /device\.software_set.*Study computer.*groups: Always there/ })).toBeVisible();
+});
+
 test.describe('adding a computer', () => {
   // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture names from the pattern
   test.use({ allow: async ({}, use) => { await use([/^401 GET \/api\/v1\/me$/, /^404 POST \/api\/v1\/enrollments\/app$/]); } });

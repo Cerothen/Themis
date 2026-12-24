@@ -376,7 +376,8 @@
     "bundleId": "Bundle ID",
     "packagesHintIos": "A parent picks the apps of this group on the device itself, in the app under Admin, because iOS tells no app what is installed. Entries here are optional: an app named by its bundle ID, such as com.example.game, disappears from the Home Screen while the group is blocked.",
     "usedByShow": "Used by {{count}}: {{name}}",
-    "deviceState": "Status"
+    "deviceState": "Status",
+    "auditDetails": "Details"
   },
   "links": {
     "addAll": "Add all",
@@ -422,7 +423,8 @@
     "reports": "Reports",
     "rules": "Rules",
     "settings": "Settings",
-    "help": "Help"
+    "help": "Help",
+    "software": "Software"
   },
   "os": {
     "android": "Android",
@@ -1285,7 +1287,8 @@
     "wireguard": "This isn’t a complete WireGuard file: it needs [Interface] with PrivateKey and Address, and [Peer] with PublicKey and an Endpoint with a port.",
     "play": "A Google Play link or a package ID such as org.example.app",
     "app_store": "An App Store link or the number in it",
-    "query": "2 to 100 characters, not starting with a dash"
+    "query": "2 to 100 characters, not starting with a dash",
+    "package_id": "Enter the package ID as the package manager shows it, such as Mozilla.Firefox."
   },
   "sso": {
     "oidc": "Single sign-on (OIDC)",
@@ -1475,11 +1478,13 @@
     "brandLogin": "Anybody who opens the address can read this, signed in or not. Good for saying whom to ask for an account.",
     "brandColor": "Used for buttons and links in every theme, whichever one a person picks. Empty keeps each theme's own color.",
     "typeText": "Write or paste here, then press Send: the text goes in where the cursor is on the device, so tap the field there first. It is not kept.",
-    "installFile": "Android: .apk, .apks, .apkm or .xapk. Windows: .exe, .msi, .msix or .appx. The file stays on this server, so it can go on other devices too. Only use files from a maker you trust.",
+    "installFile": "Android: .apk, .apks, .apkm or .xapk. Windows: .exe, .msi, .msix or .appx. macOS: .pkg or .dmg. The file stays on this server, so it can go on other devices too. Only use files from a maker you trust.",
     "installArguments": "What makes an .exe install without questions, because nobody sees its window. Often /S, /silent or /quiet; the maker's site says which. An .msi needs none.",
     "playApp": "Copy the link with Share on the app's page in Google Play, or type the package ID such as org.example.app.",
     "appStoreApp": "Copy the link with Share on the app's page in the App Store, or type the number after \"id\" in it.",
-    "packageQuery": "The computer itself searches, so the results are what it can install."
+    "packageQuery": "The computer itself searches, so the results are what it can install.",
+    "packageId": "The ID that the package manager shows for the package, such as Mozilla.Firefox for winget or firefox for Chocolatey. The search in the Apps tab of a computer finds it.",
+    "softwareId": "How devices list the software once it is installed. Windows: the program’s file name such as vlc.exe, not the name of the installer. Apple: the bundle ID. With it the software can be chosen in software groups, and the server can tell whether a device has it. Start typing to find software your devices have reported."
   },
   "brand": {
     "intro": "Give the app your own name and look. An empty field keeps what {{name}} brings.",
@@ -1498,20 +1503,17 @@
   "inst": {
     "title": "Install software",
     "from": {
-      "file": "From a file",
+      "file": "Software library",
       "play": "Google Play",
       "appstore": "App Store",
       "managers": "Package managers"
     },
     "file": "Installer",
     "arguments": "Arguments",
-    "uploadInstall": "Upload and install",
     "install": "Install",
     "update": "Update",
     "size": "Size",
     "mb": "{{n}} MB",
-    "noFiles": "No files uploaded yet",
-    "deleteFile": "Delete this file from the server? Devices keep the app.",
     "link": "Link or ID",
     "playHint": "The store's page opens on the device and the app presses Install there. That needs the screen on and the accessibility service; otherwise whoever uses the device gets a notification to tap. Paid apps can't be bought this way.",
     "appstoreHint": "Apple lets only a person install apps. The device gets a notification; a tap opens the app's page in the App Store.",
@@ -1530,7 +1532,6 @@
     "packageId": "Package ID",
     "available": "New version",
     "manager": "Manager",
-    "recent": "Recent installs and removals",
     "job": {
       "install_app": "Install {{name}}",
       "package_update": "Update {{name}}",
@@ -1603,5 +1604,57 @@
     "back": "Back to the usual rules",
     "isBack": "the usual rules apply again",
     "given": "{{time}} extra"
+  },
+  "sw": {
+    "hint": "Installers and store apps for your devices. Each software has one active version: that is what devices get when a software group asks for it.",
+    "upload": "Upload software",
+    "add": "Add software",
+    "new": "New software for {{system}}",
+    "none": "No software here yet",
+    "choose": "Choose software",
+    "source": "Source",
+    "file": "File on this server",
+    "fromFile": "Leave empty to use the name in the file.",
+    "fromStore": "Leave empty to use the ID.",
+    "versionHint": "Leave empty to read it from an .exe.",
+    "idHint": "Needed for software groups.",
+    "noId": "Missing, so not in software groups",
+    "active": "Active",
+    "makeActive": "Make active",
+    "newActiveTitle": "Make {{version}} the active version?",
+    "newActiveBody": "This is newer than {{old}}. Devices whose software groups ask for {{name}} then update to it by themselves.",
+    "deleteTitle": "Delete from the server?",
+    "deleteVersion": "Devices keep what they have installed.",
+    "deleteLast": "Devices keep it, but software groups can no longer install it from here.",
+    "noMac": "There is no app for macOS yet. You can already store installers here; nothing can be sent to a Mac so far.",
+    "push": "Install on devices",
+    "pushTitle": "Install on devices",
+    "oneVersion": "Only one version of each software is sent: the active one, or the newest of those selected.",
+    "allDevices": "All devices",
+    "noDevices": "No device with this system has been added.",
+    "pushTo_one": "Install on {{count}} device",
+    "pushTo_other": "Install on {{count}} devices",
+    "pushed": "A device that isn’t connected starts when it next connects. What comes of it is in the activity log.",
+    "sent": "Sent",
+    "keep": "Always installed",
+    "keepHint": "The device installs every app of these software groups by itself, from the software library or else from Google Play, and again if somebody removes it. It starts when you save.",
+    "notInstalled": "Not installed",
+    "notKnown": "Not known",
+    "groupColumn": "Always installed by",
+    "installNow": "Install now",
+    "nextTry": "Next try {{when}}.",
+    "comesBack": "It will be installed again, because the device should always have it: {{groups}}.",
+    "stored": "On this server: version {{version}}",
+    "storedPlain": "On this server",
+    "state": {
+      "outdated": "Version {{version}} is due.",
+      "waiting": "Waiting for the device.",
+      "installing": "Installing now.",
+      "failed": "The last try failed.",
+      "asked": "Somebody has to confirm it on the device.",
+      "no_source": "There is nothing to install it from. Add it under Software.",
+      "too_old": "The active version needs a newer Android.",
+      "unknown": "The device hasn’t listed its apps yet."
+    }
   }
 }

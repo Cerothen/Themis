@@ -195,7 +195,7 @@ export function defineEntity(def: EntityDef) {
   entityDefs.set(def.kind, def);
   const invalidate = (qc: ReturnType<typeof useQueryClient>) => qc.invalidateQueries({ queryKey: [def.path] });
 
-  function Editor({ id, onClose, onSaved }: EditorProps) {
+  function Editor({ id, onClose, onSaved, initial: given }: EditorProps) {
     const { t } = useTranslation();
     const qc = useQueryClient();
     const can = useCan();
@@ -215,7 +215,7 @@ export function defineEntity(def: EntityDef) {
     const [start, setStart] = useState<Draft>({});
     const [marked, setMarked] = useState<{ list: Marked[]; refused: number }>({ list: [], refused: 0 });
     useEffect(() => {
-      const start = id ? loaded.data : { ...def.blank(), ...Object.fromEntries((def.related ?? []).map((r) => [r.key, r.empty])) };
+      const start = id ? loaded.data : { ...def.blank(), ...Object.fromEntries((def.related ?? []).map((r) => [r.key, r.empty])), ...given };
       if (start && !d) {
         setD(start);
         setStart(start);

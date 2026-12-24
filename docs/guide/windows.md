@@ -32,7 +32,7 @@ Programs are named by file name, folder or publisher in a [software group](group
 
 ## Install software
 
-The device's **Apps** tab, **Package managers**. **Get the list** asks the computer what it has; a package with a new version has an **Update** button.
+Your own installers are in the [software library](software.md). For package managers use the device's **Apps** tab, **Package managers**: **Get the list** asks the computer what it has; a package with a new version has an **Update** button.
 
 - **winget** comes with Windows 11 and most of Windows 10.
 - **Chocolatey** and **UniGetUI** aren't part of Windows. **Install** beside their name sets each up in one go. UniGetUI also reaches npm, pip, Scoop, PowerShell and more; packages of winget and Chocolatey are only listed once.

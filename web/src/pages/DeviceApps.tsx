@@ -1,20 +1,24 @@
-import { Alert, Badge, Button, FileInput, Group, Loader, SegmentedControl, Select, Stack, Switch, Table, Text } from '@mantine/core';
+import { Alert, Badge, Button, Group, SegmentedControl, Select, Stack, Switch, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { useCan } from '../api/hooks';
+import { PickLink } from '../entities/forms/ui';
 import { info } from '../help/help';
 import { useConfirm } from '../kit/KtConfirm';
 import { AppName } from '../kit/AppName';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { KtTextInput } from '../kit/KtInput';
+import { byName } from '../kit/KtOrderedLinks';
 import { useFormat } from '../lib/format';
+import { softwareKey, softwareQuery, titled, type Software } from '../lib/software';
 import { appStoreId, playId } from '../lib/stores';
 import { needed, rules } from '../lib/validate';
 import { ended, failed, sendCommand, useAnswer } from './DeviceWindow';
+import './SoftwareEditor';
 
 type ManagerId = 'winget' | 'chocolatey' | 'unigetui';
 type Source = 'file' | 'play' | 'appstore' | 'managers';
@@ -24,117 +28,66 @@ type Command = Schemas['Command'];
 
 /** Product names, the same in every language. */
 const MANAGERS: Record<ManagerId, string> = { winget: 'winget', chocolatey: 'Chocolatey', unigetui: 'UniGetUI' };
-const SOURCES: Record<string, Source[]> = { android: ['file', 'play'], windows: ['managers', 'file'], ios: ['appstore'] };
-/** What file types each system installs. */
-const FILES: Record<string, string> = { android: '.apk,.apks,.apkm,.xapk', windows: '.exe,.msi,.msix,.msixbundle,.appx,.appxbundle' };
+const SOURCES: Record<string, Source[]> = { android: ['file', 'play'], windows: ['file', 'managers'], ios: ['file', 'appstore'] };
 const JOBS = ['install_app', 'package_update', 'package_uninstall', 'install_manager', 'uninstall_app'];
 const STATE_COLORS: Record<string, string> = { suspended: 'red', blocked: 'orange', disabled: 'gray' };
 
 const result = <T,>(c?: Command) => c?.result as (T & { error?: string; message?: string }) | undefined;
 
-/** Sends installs and the like, and keeps the list of them fresh. */
+/** Sends installs and the like. What comes of them is told when they end, on whatever tab the person is by then. */
 function useJobs(id: string) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const [sent, setSent] = useState<string[]>([]);
   const commands = useQuery({
     queryKey: ['device-commands', id],
     queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/commands', { params: { path: { id } } })),
     refetchInterval: (q) => (q.state.data?.some((c) => JOBS.includes(c.kind) && !ended(c.status)) ? 3000 : 15_000),
   });
+  const list = commands.data ?? [];
+  const finished = list.filter((c) => JOBS.includes(c.kind) && ended(c.status)).length;
+  useEffect(() => {
+    for (const k of ['device-apps', 'required-software']) void qc.invalidateQueries({ queryKey: [k, id] });
+  }, [finished, id, qc]);
+  useEffect(() => {
+    const done = list.filter((c) => sent.includes(c.id) && ended(c.status));
+    if (!done.length) return;
+    setSent((l) => l.filter((x) => !done.some((c) => c.id === x)));
+    for (const c of done) {
+      const p = (c.payload ?? {}) as { name?: string; id?: string; package?: string; manager?: ManagerId };
+      const name = p.name || p.package || p.id || (p.manager ? MANAGERS[p.manager] : '');
+      notifications.hide(c.id);
+      notifications.show({ title: `${t(`inst.job.${c.kind as 'install_app'}`, { name })}: ${t(`inst.status.${c.status as 'done'}`)}`, message: result(c)?.error ?? result(c)?.message ?? '', color: c.status === 'done' ? 'green' : 'red', autoClose: c.status === 'done' ? 6000 : 20_000 });
+    }
+  }, [commands.data, sent, t]);
   const send = useMutation({
     mutationFn: (v: { kind: string; payload: unknown }) => sendCommand(id, v.kind, v.payload),
     onSuccess: (c) => {
-      notifications.show({ message: t(c.status === 'queued' ? 'dev.queued' : 'dev.sent'), color: 'green' });
-      void qc.invalidateQueries({ queryKey: ['device-commands', id] });
+      // The result takes the place of this one.
+      notifications.show({ id: c.id, message: t(c.status === 'queued' ? 'dev.queued' : 'dev.sent'), color: 'green' });
+      if (JOBS.includes(c.kind)) setSent((l) => [...l, c.id]);
+      for (const k of ['device-commands', 'required-software']) void qc.invalidateQueries({ queryKey: [k, id] });
     },
     onError: failed,
   });
-  return { commands: commands.data ?? [], send };
+  return { commands: list, send };
 }
 type Jobs = ReturnType<typeof useJobs>;
 
-/** The last installs, updates and removals, with what came of them. */
-function JobList({ id, commands }: { id: string; commands: Command[] }) {
+/** A software of the library, chosen or uploaded right here. */
+function Library({ os, jobs }: { os: string; jobs: Jobs }) {
   const { t } = useTranslation();
-  const fmt = useFormat();
-  const qc = useQueryClient();
-  const jobs = commands.filter((c) => JOBS.includes(c.kind)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
-  const finished = jobs.filter((c) => ended(c.status)).length;
-  useEffect(() => { void qc.invalidateQueries({ queryKey: ['device-apps', id] }); }, [finished, id, qc]);
-  if (!jobs.length) return null;
-  const what = (c: Command) => {
-    const p = (c.payload ?? {}) as { name?: string; id?: string; package?: string; manager?: ManagerId };
-    return p.name || p.id || p.package || (p.manager ? MANAGERS[p.manager] : '');
-  };
+  const [chosen, setChosen] = useState<string>();
+  const list = (useQuery(softwareQuery).data ?? []).filter((f) => f.os === os);
+  const several = (f: Software) => list.some((x) => x !== f && softwareKey(x) === softwareKey(f));
+  const options = [...list].sort((a, b) => byName(a.name, b.name) || Number(b.active) - Number(a.active)).map((f) => ({ value: f.id, label: titled(f), hint: f.active && several(f) ? t('sw.active') : undefined }));
   return (
-    <KtFieldset legend={t('inst.recent')}>
-      <Table>
-        <Table.Tbody>
-          {jobs.map((c) => (
-            <Table.Tr key={c.id}>
-              <Table.Td><Text size="sm">{t(`inst.job.${c.kind as 'install_app'}`, { name: what(c) })}</Text><Text size="xs" c="dimmed">{result(c)?.error ?? result(c)?.message ?? ''}</Text></Table.Td>
-              <Table.Td>
-                <Badge size="sm" variant="light" color={c.status === 'done' ? 'green' : c.status === 'failed' ? 'red' : 'blue'} leftSection={ended(c.status) || c.status === 'queued' ? undefined : <Loader size={8} />}>
-                  {t(`inst.status.${c.status as 'done'}`)}
-                </Badge>
-              </Table.Td>
-              <Table.Td><Text size="xs" c="dimmed">{fmt.relative(c.ackedAt ?? c.createdAt)}</Text></Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </KtFieldset>
-  );
-}
-
-/** Installers on the server: upload one, put any of them on this device. */
-function Files({ os, jobs }: { os: string; jobs: Jobs }) {
-  const { t } = useTranslation();
-  const fmt = useFormat();
-  const confirm = useConfirm();
-  const qc = useQueryClient();
-  const [file, setFile] = useState<File | null>(null);
-  const [args, setArgs] = useState('');
-  const q = useQuery({ queryKey: ['app-files'], queryFn: () => unwrap(api.GET('/api/v1/app-files')) });
-  const reload = () => void qc.invalidateQueries({ queryKey: ['app-files'] });
-  const install = (f: Schemas['AppfilesFile']) => jobs.send.mutate({ kind: 'install_app', payload: { source: 'file', id: f.id } });
-  const upload = useMutation({
-    mutationFn: () => {
-      const form = new FormData();
-      form.set('file', file!);
-      if (args.trim()) form.set('arguments', args.trim());
-      return unwrap(api.POST('/api/v1/app-files', { body: form as never, bodySerializer: (b) => b as unknown as FormData }));
-    },
-    onSuccess: (f) => { setFile(null); setArgs(''); reload(); if (f.os === os) install(f); },
-    onError: failed,
-  });
-  const drop = useMutation({ mutationFn: (id: string) => unwrap(api.DELETE('/api/v1/app-files/{id}', { params: { path: { id } } })), onSuccess: reload, onError: failed });
-  return (
-    <Stack gap="xs">
-      <Group align="flex-start" className="kt-row">
-        <FileInput {...info('installFile', t('inst.file'))} accept={FILES[os]} clearable value={file} onChange={setFile} style={{ flex: 1, minWidth: 200 }} />
-        {os === 'windows' && <KtTextInput rule={rules.any} {...info('installArguments', t('inst.arguments'))} value={args} maxLength={500} onChange={(e) => setArgs(e.currentTarget.value)} />}
-        <Button disabled={!file} loading={upload.isPending} onClick={() => upload.mutate()}>{t('inst.uploadInstall')}</Button>
-      </Group>
-      <KtDataTable
-        rows={(q.data ?? []).filter((f) => f.os === os)}
-        id={(f) => f.id}
-        loading={q.isLoading}
-        empty={t('inst.noFiles')}
-        startSort={{ key: 'createdAt', direction: 'desc' }}
-        columns={[
-          { key: 'name', title: t('f.name'), card: 'title', value: (f) => f.name },
-          { key: 'version', title: t('ops.version'), card: 'kv', value: (f) => f.version ?? '' },
-          { key: 'fileName', title: t('ops.file'), card: 'kv', value: (f) => f.fileName },
-          { key: 'size', title: t('inst.size'), card: 'kv', value: (f) => f.size, render: (f) => t('inst.mb', { n: fmt.number(Math.max(0.1, Math.round(f.size / 1e5) / 10)) }) },
-          { key: 'createdAt', title: t('f.when'), card: 'kv', value: (f) => f.createdAt, render: (f) => fmt.dateTime(f.createdAt) },
-        ]}
-        actions={[
-          { label: t('inst.install'), button: true, onClick: install },
-          { label: t('common.delete'), color: 'red', onClick: async (f) => { if (await confirm({ title: t('inst.deleteFile'), body: f.fileName, confirmLabel: t('common.delete'), danger: true })) drop.mutate(f.id); } },
-        ]}
-      />
-    </Stack>
+    <Group align="flex-start" className="kt-row">
+      <div style={{ flex: '1 1 260px' }}>
+        <PickLink kind="app-file" perm="devices.install" initial={{ os }} label={t('tabs.software')} placeholder={t(options.length ? 'sw.choose' : 'sw.none')} options={options} value={list.some((f) => f.id === chosen) ? chosen : undefined} onChange={setChosen} clearable ro={false} />
+      </div>
+      <Button disabled={!list.some((f) => f.id === chosen)} loading={jobs.send.isPending} onClick={() => jobs.send.mutate({ kind: 'install_app', payload: { source: 'file', id: chosen } })}>{t('inst.install')}</Button>
+    </Group>
   );
 }
 
@@ -247,7 +200,7 @@ function InstallCard({ id, os, jobs }: { id: string; os: string; jobs: Jobs }) {
     <KtFieldset legend={t('inst.title')}>
       <Stack gap="sm">
         {sources.length > 1 && <SegmentedControl aria-label={t('inst.title')} data={sources.map((s) => ({ value: s, label: t(`inst.from.${s}`) }))} value={chosen} onChange={(v) => setChosen(v as Source)} style={{ alignSelf: 'flex-start' }} />}
-        {chosen === 'file' && <Files os={os} jobs={jobs} />}
+        {chosen === 'file' && <Library os={os} jobs={jobs} />}
         {(chosen === 'play' || chosen === 'appstore') && <Store source={chosen} jobs={jobs} />}
         {chosen === 'managers' && <Managers id={id} jobs={jobs} />}
       </Stack>
@@ -255,40 +208,73 @@ function InstallCard({ id, os, jobs }: { id: string; os: string; jobs: Jobs }) {
   );
 }
 
-/** Installed apps with what holds them back, and ways to add, suspend or remove them. */
-export function DeviceAppsPanel({ id, os }: { id: string; os: string }) {
+type Installed = Schemas['DevicesInstalledApp'];
+type Required = Schemas['RequiredApp'];
+/** An app of the device, one that its software groups ask for, or both. */
+interface AppRow extends Installed { required?: Required; missing?: boolean }
+
+/** The apps on the device, and after them those its groups ask for that are not on it. */
+function merged(installed: Installed[], required: Required[], all: boolean): AppRow[] {
+  const by = new Map(required.map((r) => [r.package.toLowerCase(), r]));
+  const here = new Set(installed.map((a) => a.package.toLowerCase()));
+  const missing = required.filter((r) => !here.has(r.package.toLowerCase()) && !r.installedVersion && !['installed', 'outdated'].includes(r.state));
+  return [
+    ...missing.map((r) => ({ package: r.package, label: r.name, launchable: true, system: false, required: r, missing: true })),
+    ...installed.filter((a) => all || a.launchable || by.has(a.package.toLowerCase())).map((a) => ({ ...a, required: by.get(a.package.toLowerCase()) })),
+  ];
+}
+
+/** Installed apps with what holds them back, those that should be installed, and ways to add, suspend or remove them. */
+export function DeviceAppsPanel({ id, os, groups }: { id: string; os: string; /** Where the software groups of the device are chosen. */ groups?: ReactNode }) {
   const { t } = useTranslation();
+  const fmt = useFormat();
   const can = useCan();
   const confirm = useConfirm();
   const jobs = useJobs(id);
   const { send } = jobs;
   const [all, setAll] = useState(false);
   const q = useQuery({ queryKey: ['device-apps', id], queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/apps', { params: { path: { id } } })), refetchInterval: 15_000 });
-  const remove = async (a: Schemas['DevicesInstalledApp']) => {
-    if (await confirm({ title: t('dev.uninstall'), body: a.wakes ? t('dev.wakeAppRemove', { name: a.label || a.package }) : a.label || a.package, confirmLabel: t('dev.uninstall'), danger: true })) send.mutate({ kind: 'uninstall_app', payload: { package: a.package } });
+  const required = useQuery({ queryKey: ['required-software', id], queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/required-software', { params: { path: { id } } })), refetchInterval: 15_000 }).data ?? [];
+  const rows = useMemo(() => merged(q.data ?? [], required, all), [q.data, required, all]);
+  const remove = async (a: AppRow) => {
+    const name = a.label || a.package;
+    const body = [a.wakes ? t('dev.wakeAppRemove', { name }) : name, a.required && t('sw.comesBack', { groups: a.required.groups?.join(', ') })].filter(Boolean).join(' ');
+    if (await confirm({ title: t('dev.uninstall'), body, confirmLabel: t('dev.uninstall'), danger: true })) send.mutate({ kind: 'uninstall_app', payload: { package: a.package } });
   };
-  const state = (a: Schemas['DevicesInstalledApp']) => (a.state ? t(`dev.appState.${a.state as 'blocked'}`) : a.own ? t('dev.ownApp') : a.wakes ? t('dev.wakeApp') : '');
+  const install = (r: Required) => send.mutate({ kind: 'install_app', payload: { source: r.fileId ? 'file' : r.source, id: r.fileId ?? r.package, name: r.name } });
+  // An iPhone never tells what is on it.
+  const unsure = (a: AppRow) => a.required?.state === 'unknown' || os === 'ios';
+  const state = (a: AppRow) => (a.missing ? t(unsure(a) ? 'sw.notKnown' : 'sw.notInstalled') : a.state ? t(`dev.appState.${a.state as 'blocked'}`) : a.own ? t('dev.ownApp') : a.wakes ? t('dev.wakeApp') : '');
+  /** How far an app that a group asks for is. */
+  const why = (r?: Required) => r && r.state !== 'installed' && [
+    t(`sw.state.${r.state}`, { version: r.version }), r.state === 'failed' ? r.message?.replace(/([^.!?])$/, '$1.') : '', r.nextTry && r.state !== 'waiting' ? t('sw.nextTry', { when: fmt.relative(r.nextTry) }) : '',
+  ].filter(Boolean).join(' ');
+  const badge = (a: AppRow) => (a.missing ? <Badge size="sm" color={unsure(a) ? 'gray' : 'red'}>{state(a)}</Badge>
+    : a.state ? <Badge size="sm" variant="light" color={STATE_COLORS[a.state]}>{state(a)}</Badge> : (a.own || a.wakes) && <Badge size="sm" variant="light">{state(a)}</Badge>);
   return (
     <Stack>
       <InstallCard id={id} os={os} jobs={jobs} />
-      <JobList id={id} commands={jobs.commands} />
+      {groups}
       <Switch label={t('dev.backgroundApps')} checked={all} onChange={(e) => setAll(e.currentTarget.checked)} />
       <KtDataTable
-        rows={(q.data ?? []).filter((a) => all || a.launchable)}
+        rows={rows}
         id={(a) => a.package}
         loading={q.isLoading}
+        first={(a) => !!a.missing}
         columns={[
-          { key: 'label', title: t('f.name'), card: 'title', filter: 'text', search: (a) => `${a.label}\n${a.package}`, value: (a) => a.label || a.package, render: (a) => <AppName id={a.package} label={a.label} /> },
-          { key: 'state', title: t('dev.tab.status'), card: 'badge', filter: 'select', value: state, render: (a) => (a.state ? <Badge size="sm" variant="light" color={STATE_COLORS[a.state]}>{state(a)}</Badge> : (a.own || a.wakes) && <Badge size="sm" variant="light">{state(a)}</Badge>) },
+          { key: 'label', title: t('f.name'), card: 'title', filter: 'text', width: 200, search: (a) => `${a.label}\n${a.package}`, value: (a) => a.label || a.package, render: (a) => <AppName id={a.package} label={a.label} /> },
+          { key: 'state', title: t('dev.tab.status'), card: 'badge', filter: 'select', width: 190, value: state, render: (a) => <Stack gap={2} align="flex-start">{badge(a)}{why(a.required) && <Text size="xs" c="dimmed">{why(a.required)}</Text>}</Stack> },
+          ...(required.length ? [{ key: 'groups', title: t('sw.groupColumn'), card: 'kv' as const, filter: 'text' as const, value: (a: AppRow) => a.required?.groups?.join(', ') ?? '' }] : []),
           { key: 'package', title: t('f.packageName'), card: 'kv', filter: 'text', value: (a) => a.package },
           { key: 'version', title: t('ops.version'), card: 'kv', value: (a) => a.version ?? '' },
           { key: 'category', title: t('f.category'), card: 'kv', filter: 'select', value: (a) => (a.category ? t(`appCategory.${a.category}`) : '') },
           { key: 'system', title: t('dev.system'), card: 'badge', filter: 'select', value: (a) => (a.system ? t('dev.system') : '') },
         ]}
-        actions={can('devices.command') ? [
-          { label: t('dev.suspend'), hidden: (a) => !!a.own || !!a.wakes || a.state === 'suspended', onClick: (a) => send.mutate({ kind: 'suspend_app', payload: { package: a.package } }) },
-          { label: t('dev.unsuspend'), hidden: (a) => !!a.own && a.state !== 'suspended', onClick: (a) => send.mutate({ kind: 'unsuspend_app', payload: { package: a.package } }) },
-          { label: t('dev.uninstall'), color: 'red', hidden: (a) => !!a.own, onClick: (a) => void remove(a) },
+        actions={can('devices.command') || can('devices.install') ? [
+          { label: t('sw.installNow'), hidden: (a) => !can('devices.install') || !a.required?.source || ['installed', 'waiting', 'installing', 'too_old'].includes(a.required.state), onClick: (a) => install(a.required!) },
+          { label: t('dev.suspend'), hidden: (a) => !can('devices.command') || !!a.missing || !!a.own || !!a.wakes || a.state === 'suspended', onClick: (a) => send.mutate({ kind: 'suspend_app', payload: { package: a.package } }) },
+          { label: t('dev.unsuspend'), hidden: (a) => !can('devices.command') || !!a.missing || (!!a.own && a.state !== 'suspended'), onClick: (a) => send.mutate({ kind: 'unsuspend_app', payload: { package: a.package } }) },
+          { label: t('dev.uninstall'), color: 'red', hidden: (a) => !can('devices.command') || !!a.missing || !!a.own, onClick: (a) => void remove(a) },
         ] : undefined}
       />
     </Stack>

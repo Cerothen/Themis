@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -67,6 +68,8 @@ type Deps struct {
 	ListsDue chan struct{}
 	Now      func() time.Time
 	env      *crud.Env
+	// requiring keeps two rounds of InstallRequired from asking for the same app twice.
+	requiring sync.Mutex
 }
 
 // Register adds every /api/v1 route.
@@ -89,6 +92,7 @@ func Register(api huma.API, d *Deps) {
 	}
 	registerEntities(api, d)
 	registerInstalls(api, d)
+	registerRequired(api, d)
 	registerTerminal(api, d)
 	registerLogs(api, d)
 	registerBranding(api, d)
@@ -142,6 +146,9 @@ func (d *Deps) Changed(ctx context.Context, kind, id string) {
 		case d.ListsDue <- struct{}{}:
 		default:
 		}
+	}
+	if kind == "device" || kind == "software-group" {
+		d.InstallRequired(ctx, "")
 	}
 	if d.Hub != nil {
 		d.Hub.Event("entity.changed", map[string]string{"kind": kind, "id": id})

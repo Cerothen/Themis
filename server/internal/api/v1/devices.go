@@ -405,7 +405,7 @@ func registerDevices(api huma.API, d *Deps) {
 					}
 				}
 			}
-			if err := d.checkInstall(ctx, &in.Body); err != nil {
+			if err := d.checkInstall(ctx, in.ID, &in.Body); err != nil {
 				return nil, err
 			}
 			if in.Body.Kind == "start_logs" {
@@ -437,6 +437,9 @@ func registerDevices(api huma.API, d *Deps) {
 				}
 				_ = json.Unmarshal(in.Body.Payload, &f)
 				details["path"] = f.Path
+			}
+			if what := d.SoftwareOf(ctx, in.Body.Kind, in.Body.Payload); what != "" {
+				details["software"] = what
 			}
 			d.Audit(ctx, "device.command."+in.Body.Kind, "device/"+in.ID, details)
 			r := devices.Redacted(*cmd)

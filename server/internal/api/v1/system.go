@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -61,13 +62,36 @@ type LockoutSettings struct {
 // AuditEntry is one activity log row.
 type AuditEntry struct {
 	ID        string `json:"id"`
-	ActorKind string `json:"actorKind"`
+	ActorKind string `json:"actorKind" doc:"user, device, or server for what the server did by itself"`
 	ActorID   string `json:"actorId"`
 	ActorName string `json:"actorName"`
 	Action    string `json:"action"`
 	Target    string `json:"target"`
-	Details   string `json:"details" doc:"JSON"`
-	At        string `json:"at"`
+	// TargetName is what the target is called now; empty when it is gone or has no name.
+	TargetName string `json:"targetName,omitempty"`
+	Details    string `json:"details" doc:"JSON"`
+	At         string `json:"at"`
+}
+
+// nameTargets fills in what the targets of activity log entries are called.
+func (d *Deps) nameTargets(ctx context.Context, l []AuditEntry) {
+	names := map[string]string{}
+	for i, e := range l {
+		name, known := names[e.Target]
+		if kind, id, ok := strings.Cut(e.Target, "/"); ok && !known {
+			table := ""
+			if k, ok := entity.Get(kind); ok {
+				table = k.Table
+			} else if kind == "app-file" {
+				table = "app_file"
+			}
+			if table != "" {
+				_ = d.DB.QueryRowContext(ctx, `SELECT name FROM `+table+` WHERE id = ?`, id).Scan(&name)
+			}
+			names[e.Target] = name
+		}
+		l[i].TargetName = name
+	}
 }
 
 func (d *Deps) serverSettings(ctx context.Context) (ServerSettings, error) {
@@ -331,7 +355,12 @@ func registerSystem(api huma.API, d *Deps) {
 				}
 				out = append(out, e)
 			}
-			return &struct{ Body []AuditEntry }{out}, rows.Err()
+			if err := rows.Err(); err != nil {
+				return nil, err
+			}
+			rows.Close()
+			d.nameTargets(ctx, out)
+			return &struct{ Body []AuditEntry }{out}, nil
 		})
 
 	caTags := []string{"Certificate authority"}

@@ -20,6 +20,7 @@ type Info struct {
 	Size        int64  `json:"size"`
 	MinSDK      int    `json:"minSdk,omitempty"`
 	Debug       bool   `json:"debug"`
+	Label       string `json:"label,omitempty" doc:"The app's own name"`
 }
 
 // Inspect reads an APK's package, version and checksum.
@@ -46,6 +47,10 @@ func Inspect(path string) (*Info, error) {
 	name, _ := m.VersionName.String()
 	minSDK, _ := m.SDK.Min.Int32()
 	debug, _ := m.App.Debuggable.Bool()
+	label, err := pkg.Label(nil)
+	if err != nil {
+		label = "" // some apps name themselves in a way this can't read
+	}
 	h := sha256.New()
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return nil, err
@@ -54,5 +59,5 @@ func Inspect(path string) (*Info, error) {
 		return nil, err
 	}
 	return &Info{Package: pkg.PackageName(), VersionCode: int64(code), VersionName: name,
-		SHA256: hex.EncodeToString(h.Sum(nil)), Size: fi.Size(), MinSDK: int(minSDK), Debug: debug}, nil
+		SHA256: hex.EncodeToString(h.Sum(nil)), Size: fi.Size(), MinSDK: int(minSDK), Debug: debug, Label: label}, nil
 }

@@ -1,8 +1,9 @@
 import { Tabs, VisuallyHidden } from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemText, type Problem } from '../lib/problems';
+import { EDITOR_MAX_WIDTH, EDITOR_WIDE, EDITOR_WIDTH, useEditorLevel } from './KtEditorStack';
 
 type Values = Record<string, unknown>;
 
@@ -39,17 +40,45 @@ export interface FormTab {
   fields?: string[];
   /** For tabs that share a field: the part of the values this tab shows, and which paths are its. */
   part?: { of: (d: Values) => unknown; has: (path: string, d: Values) => boolean };
+  /** Uses all the width a window with many tabs has; forms stay as narrow as in other windows. */
+  wide?: boolean;
   content: () => ReactNode;
 }
 
 const pick = (tab: FormTab, d: Values) => JSON.stringify([(tab.fields ?? []).map((f) => d[f]), tab.part?.of(d)]);
 export const tabHas = (tab: FormTab, path: string, d: Values) => (tab.fields ?? []).some((f) => path === f || path.startsWith(`${f}.`) || path.startsWith(`${f}[`)) || !!tab.part?.has(path, d);
 
+/** What the window needs beside its tabs: the paddings of KtEditorShell. */
+const AROUND = 64;
+
+/** Widens the window when its tabs would otherwise have to be scrolled, or when one of them holds something wide. */
+function useRoomForTabs(wide: boolean) {
+  const list = useRef<HTMLDivElement>(null);
+  const lvl = useEditorLevel();
+  const setWidth = lvl?.setWidth;
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el || !setWidth) return;
+    const fit = () => {
+      const need = Math.ceil([...el.children].reduce((n, x) => n + x.getBoundingClientRect().width, 0)) + AROUND;
+      const width = Math.min(Math.max(need, wide ? EDITOR_WIDE : 0), EDITOR_MAX_WIDTH);
+      setWidth(width > EDITOR_WIDTH ? width : undefined);
+    };
+    fit();
+    // Labels change width with their marks and with the language.
+    const seen = new ResizeObserver(fit);
+    for (const x of el.children) seen.observe(x);
+    return () => seen.disconnect();
+  });
+  return list;
+}
+
 /** The tabs of an editor: red with an error on them, coloured with changes not yet saved. */
 export function KtFormTabs({ tabs, start }: { tabs: FormTab[]; start: string }) {
   const { t } = useTranslation();
   const s = useContext(Ctx);
   const [tab, setTab] = useState(start);
+  const list = useRoomForTabs(tabs.some((x) => x.wide));
   const wrong = (x: FormTab) => s.problems.some((p) => tabHas(x, p.path, s.d));
   useEffect(() => {
     const now = tabs.find((x) => x.id === tab);
@@ -63,7 +92,7 @@ export function KtFormTabs({ tabs, start }: { tabs: FormTab[]; start: string }) 
   useEffect(() => { if (shown) tell(shown); }, [shown, tell]);
   return (
     <Tabs value={shown} onChange={(v) => v && setTab(v)} keepMounted={false}>
-      <Tabs.List mb="md" style={{ overflowX: 'auto', overflowY: 'hidden', flexWrap: 'nowrap' }}>
+      <Tabs.List ref={list} mb="md" style={{ overflowX: 'auto', overflowY: 'hidden', flexWrap: 'nowrap' }}>
         {tabs.map((x) => {
           const state = wrong(x) ? 'error' : pick(x, s.d) !== pick(x, s.start) ? 'changed' : undefined;
           return (
@@ -76,7 +105,7 @@ export function KtFormTabs({ tabs, start }: { tabs: FormTab[]; start: string }) 
           );
         })}
       </Tabs.List>
-      {tabs.map((x) => <Tabs.Panel key={x.id} value={x.id}>{shown === x.id && x.content()}</Tabs.Panel>)}
+      {tabs.map((x) => <Tabs.Panel key={x.id} value={x.id}>{shown === x.id && <div style={{ maxWidth: x.wide ? undefined : EDITOR_WIDTH - AROUND }}>{x.content()}</div>}</Tabs.Panel>)}
     </Tabs>
   );
 }

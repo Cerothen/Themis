@@ -45,14 +45,17 @@ export interface KtDataTableProps<T> {
   openLabel?: string;
   /** More actions in the ⋯ menu. */
   actions?: KtRowAction<T>[];
-  /** Selection with a bulk bar. Omit both handlers to hide selection. */
+  /** Selection with a bulk bar. Omit all three to hide selection. */
   onBulkEdit?: (rows: T[]) => void;
   onBulkDelete?: (rows: T[]) => void;
+  bulkActions?: { label: string; onClick: (rows: T[]) => void }[];
   /** Report mode: CSV button, no selection. */
   csvName?: string;
   empty?: string;
   /** The column it is sorted by at first, instead of the first one upwards. */
   startSort?: { key: string; direction: 'asc' | 'desc' };
+  /** Rows that come before the others however the table is sorted. */
+  first?: (row: T) => boolean;
   /** Emphasis for a whole row: bold text, a colour behind it. */
   rowLook?: (row: T) => { bold?: boolean; color?: string } | undefined;
 }
@@ -80,6 +83,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
     );
     const sc = colByKey.get(String(sort.columnAccessor));
     if (sc) r = [...r].sort((a, b) => (sort.direction === 'asc' ? 1 : -1) * cmp(sc.value(a), sc.value(b)));
+    if (p.first) r = [...r.filter(p.first), ...r.filter((x) => !p.first!(x))];
     return r;
   }, [p.rows, filters, sort, colByKey]);
 
@@ -89,7 +93,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
   };
   const setFilter = (k: string, v: string) => setFilters((f) => ({ ...f, [k]: v }));
   const active = Object.entries(filters).filter(([, v]) => v);
-  const selectable = !p.csvName && (p.onBulkDelete || p.onBulkEdit);
+  const selectable = !p.csvName && (p.onBulkDelete || p.onBulkEdit || p.bulkActions?.length);
   const sel = selected.filter((s) => p.rows.some((r) => p.id(r) === p.id(s)));
   const totals = rows.length > 0 && p.columns.some((c) => c.total);
   const rowActions = (row: T) => {
@@ -153,6 +157,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
   const bulk = selectable && sel.length > 0 && (
     <Group gap="xs">
       <Text size="sm">{t('common.selected', { count: sel.length })}</Text>
+      {p.bulkActions?.map((a) => <Button key={a.label} size="compact-sm" onClick={() => a.onClick(sel)}>{a.label}</Button>)}
       {p.onBulkEdit && (
         <Button size="compact-sm" variant="light" onClick={() => p.onBulkEdit!(sel)}>
           {t('common.edit')}

@@ -1,5 +1,6 @@
-import { Autocomplete, Text, type AutocompleteProps, type ComboboxItem } from '@mantine/core';
+import { Autocomplete, Group, Text, Tooltip, type AutocompleteProps, type ComboboxItem } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
+import { IconServer } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 
@@ -11,6 +12,14 @@ export const nameOf = (a: Known) => (a.label || a.package) + (wholeFolder(a.pack
 
 /** Software seen on the devices, of one system or of all. */
 export const useKnownApps = (os?: string) => useQuery({ queryKey: ['apps', os ?? ''], queryFn: () => unwrap(api.GET('/api/v1/apps', { params: { query: { os: os as 'android' | undefined } } })) }).data ?? [];
+
+/** Says that the installer is on this server, and which version devices get. */
+export function StoredMark({ app }: { app?: Known }) {
+  const { t } = useTranslation();
+  if (!app?.stored) return null;
+  const text = app.storedVersion ? t('sw.stored', { version: app.storedVersion }) : t('sw.storedPlain');
+  return <Tooltip label={text} withinPortal zIndex={1100}><IconServer size={16} role="img" aria-label={text} color="var(--mantine-color-green-text)" style={{ flexShrink: 0 }} /></Tooltip>;
+}
 
 /** The id of a program: known ones are found by name or by id, anything else can be typed in. */
 export function AppField({ known, taken, value, ...rest }: { known: Known[]; /** Ids not to offer, in lower case. */ taken?: Set<string>; value: string } & Omit<AutocompleteProps, 'data' | 'value'>) {
@@ -28,7 +37,7 @@ export function AppField({ known, taken, value, ...rest }: { known: Known[]; /**
       }}
       renderOption={({ option }) => {
         const a = byId.get(option.value.toLowerCase());
-        return <div><Text size="sm">{a ? nameOf(a) : option.value}</Text><Text size="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>{option.value}</Text></div>;
+        return <Group gap="xs" wrap="nowrap" justify="space-between" w="100%"><div><Text size="sm">{a ? nameOf(a) : option.value}</Text><Text size="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>{option.value}</Text></div><StoredMark app={a} /></Group>;
       }} />
   );
 }

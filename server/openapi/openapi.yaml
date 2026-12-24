@@ -189,6 +189,9 @@ components:
           format: uri
           readOnly: true
           type: string
+        active:
+          description: The copy that devices get when a software group asks for this software
+          type: boolean
         arguments:
           description: "Windows: passed to the installer so that it asks no questions"
           type: string
@@ -206,15 +209,30 @@ components:
         os:
           enum:
             - android
+            - ios
             - windows
+            - macos
           type: string
         packageName:
+          description: The id that software groups and the lists of installed apps use. Android tells it; for a Windows program it is typed in
           type: string
         sha256:
           type: string
         size:
           format: int64
           type: integer
+        source:
+          description: "file: uploaded to this server. Otherwise devices get it from there"
+          enum:
+            - file
+            - play
+            - appstore
+            - winget
+            - chocolatey
+          type: string
+        storeId:
+          description: What the store or package manager calls it
+          type: string
         version:
           type: string
         versionCode:
@@ -224,9 +242,10 @@ components:
         - id
         - name
         - os
-        - fileName
+        - source
         - sha256
         - size
+        - active
         - createdAt
       type: object
     AppsResult:
@@ -305,6 +324,7 @@ components:
         actorId:
           type: string
         actorKind:
+          description: user, device, or server for what the server did by itself
           type: string
         actorName:
           type: string
@@ -316,6 +336,8 @@ components:
         id:
           type: string
         target:
+          type: string
+        targetName:
           type: string
       required:
         - id
@@ -1707,6 +1729,25 @@ components:
         - connection
         - state
       type: object
+    DeviceSoftware:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/DeviceSoftware.json
+          format: uri
+          readOnly: true
+          type: string
+        softwareGroupIds:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - softwareGroupIds
+      type: object
     DeviceStatus:
       additionalProperties: false
       properties:
@@ -1955,6 +1996,12 @@ components:
         label:
           type: string
         package:
+          type: string
+        stored:
+          description: Its installer is on this server
+          type: boolean
+        storedVersion:
+          description: The version of the active copy on this server
           type: string
         system:
           type: boolean
@@ -6067,6 +6114,22 @@ components:
       required:
         - publicKey
       type: object
+    PushResult:
+      additionalProperties: false
+      properties:
+        command:
+          description: The id of the command that was sent
+          type: string
+        deviceId:
+          type: string
+        error:
+          type: string
+        fileId:
+          type: string
+      required:
+        - fileId
+        - deviceId
+      type: object
     PwInBody:
       additionalProperties: false
       properties:
@@ -6248,6 +6311,62 @@ components:
         - time
         - apps
         - chores
+      type: object
+    RequiredApp:
+      additionalProperties: false
+      properties:
+        fileId:
+          description: The active copy in the library
+          type: string
+        groups:
+          description: Names of the software groups that ask for it
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        installedVersion:
+          type: string
+        message:
+          description: What the device last said
+          type: string
+        name:
+          type: string
+        nextTry:
+          format: date-time
+          type: string
+        package:
+          type: string
+        source:
+          description: "Where the device gets it: the active copy in the library, else Google Play on Android. Missing when there is no way"
+          enum:
+            - file
+            - play
+            - appstore
+            - winget
+            - chocolatey
+          type: string
+        state:
+          description: "waiting: the device hasn't fetched the command yet; asked: a person has to confirm on the device; no_source: nothing to install it from; too_old: needs a newer Android; unknown: the device hasn't listed its apps"
+          enum:
+            - installed
+            - outdated
+            - waiting
+            - installing
+            - failed
+            - asked
+            - no_source
+            - too_old
+            - unknown
+          type: string
+        version:
+          description: The version of the active copy
+          type: string
+      required:
+        - package
+        - name
+        - groups
+        - state
       type: object
     RetInBody:
       additionalProperties: false
@@ -6682,6 +6801,34 @@ components:
         - notBefore
         - notAfter
       type: object
+    SoftwareEdit:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/SoftwareEdit.json
+          format: uri
+          readOnly: true
+          type: string
+        arguments:
+          maxLength: 500
+          type: string
+        name:
+          maxLength: 120
+          minLength: 1
+          type: string
+        packageName:
+          description: Ignored for Android, where the app says it
+          maxLength: 255
+          type: string
+        version:
+          description: Ignored for Android, where the app says it
+          maxLength: 100
+          type: string
+      required:
+        - name
+      type: object
     SoftwareGroup:
       additionalProperties: false
       properties:
@@ -6738,6 +6885,69 @@ components:
         - os
         - packages
         - name
+      type: object
+    SoftwarePush:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/SoftwarePush.json
+          format: uri
+          readOnly: true
+          type: string
+        deviceIds:
+          items:
+            type: string
+          maxItems: 500
+          minItems: 1
+          type:
+            - array
+            - "null"
+        fileIds:
+          items:
+            type: string
+          maxItems: 100
+          minItems: 1
+          type:
+            - array
+            - "null"
+      required:
+        - fileIds
+        - deviceIds
+      type: object
+    StoreEntry:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/StoreEntry.json
+          format: uri
+          readOnly: true
+          type: string
+        name:
+          maxLength: 120
+          type: string
+        packageName:
+          description: The id that software groups use, where it is another one
+          maxLength: 255
+          type: string
+        source:
+          enum:
+            - play
+            - appstore
+            - winget
+            - chocolatey
+          type: string
+        storeId:
+          description: "What the store calls it: a package id, or the number from the App Store address"
+          maxLength: 255
+          minLength: 1
+          type: string
+      required:
+        - source
+        - storeId
       type: object
     TempWindow:
       additionalProperties: false
@@ -8881,9 +9091,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Uploaded installers for devices
+      summary: "The software library: uploaded installers, and apps of stores and package managers"
       tags:
-        - App files
+        - Software
     post:
       operationId: upload-app-file
       requestBody:
@@ -8895,6 +9105,12 @@ paths:
               file:
                 contentType: application/octet-stream
               name:
+                contentType: text/plain
+              os:
+                contentType: text/plain
+              packageName:
+                contentType: text/plain
+              version:
                 contentType: text/plain
             schema:
               properties:
@@ -8908,7 +9124,24 @@ paths:
                   format: binary
                   type: string
                 name:
+                  description: Without one it is read from the file
                   maxLength: 120
+                  type: string
+                os:
+                  description: Refuses a file for another system
+                  enum:
+                    - android
+                    - ios
+                    - windows
+                    - macos
+                  type: string
+                packageName:
+                  description: The id that software groups use, such as vlc.exe; read from an Android app
+                  maxLength: 255
+                  type: string
+                version:
+                  description: Read from an Android app, and from an .exe when left out
+                  maxLength: 100
                   type: string
               required:
                 - file
@@ -8926,9 +9159,63 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: "Upload an installer (.apk, .apks, .apkm, .xapk, .exe, .msi, .msix). Send install_app {source: file, id} to put it on a device"
+      summary: Upload an installer (.apk, .apks, .apkm, .xapk, .exe, .msi, .msix, .appx, .pkg, .dmg). The first copy of a software is the active one
       tags:
-        - App files
+        - Software
+  /api/v1/app-files/push:
+    post:
+      operationId: push-software
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftwarePush"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/PushResult"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Install software of the library on several devices. Each pair answers for itself
+      tags:
+        - Software
+  /api/v1/app-files/store:
+    post:
+      operationId: add-store-app
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StoreEntry"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppfilesFile"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Add an app of a store or a package manager to the library
+      tags:
+        - Software
   /api/v1/app-files/{id}:
     delete:
       operationId: delete-app-file
@@ -8947,9 +9234,64 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Delete an uploaded installer; devices keep the app
+      summary: Delete a software; devices keep the app. The active version goes last
       tags:
-        - App files
+        - Software
+    put:
+      operationId: update-app-file
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftwareEdit"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppfilesFile"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Change a software's name, id, version or arguments
+      tags:
+        - Software
+  /api/v1/app-files/{id}/active:
+    put:
+      operationId: activate-app-file
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppfilesFile"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Make this version the one devices get when a software group asks for the software
+      tags:
+        - Software
   /api/v1/apps:
     get:
       operationId: list-apps
@@ -11234,6 +11576,35 @@ paths:
       summary: Set a device's policies in order (needs the device's edit lock)
       tags:
         - Devices
+  /api/v1/devices/{id}/required-software:
+    get:
+      operationId: list-required-software
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/RequiredApp"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: What a device's software groups ask for and how far that is, for the user account on its screen
+      tags:
+        - Devices
   /api/v1/devices/{id}/screenshots:
     get:
       operationId: list-screenshots
@@ -11261,6 +11632,61 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: A device's screenshots, newest first
+      tags:
+        - Devices
+  /api/v1/devices/{id}/software-groups:
+    get:
+      operationId: get-device-software-groups
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceSoftware"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: The software groups whose apps are installed on a device by themselves
+      tags:
+        - Devices
+    put:
+      operationId: set-device-software-groups
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceSoftware"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceSoftware"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Set the software groups whose apps are installed on a device by themselves (needs the device's edit lock; a change also needs devices.install)
       tags:
         - Devices
   /api/v1/devices/{id}/status:

@@ -47,7 +47,7 @@ The app's code is in `agents/ios`, but it was written without a Mac, so no part 
 - Screenshots and live view need Android 11 or later with accessibility on. Android 8 to 10 ask on the device once.
 - Blocking calls needs Android 10 or later and one tap per role on the device.
 - Files need "All files access". Other apps' private folders stay hidden on Android 11 and later.
-- There is no remote install from the Play Store. Children ask for an app and a parent allows it.
+- Installing from the Play Store presses the store's own button, which was never tried with a real Google account. It can't buy apps.
 - Exported policies hold no Wi-Fi passwords. After an import, type them again.
 - Debug builds of the app accept the development PIN `123456`; release builds never do. They also keep a detailed log, shown in the device window's **Logs** tab. Use release builds for real use.
 

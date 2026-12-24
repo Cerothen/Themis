@@ -53,6 +53,8 @@ export const rules = {
   playApp: when((v) => !!playId(v), 'play'),
   appStoreApp: when((v) => !!appStoreId(v), 'app_store'),
   packageQuery: when((v) => isLength(v, { min: 2, max: 100 }) && !v.startsWith('-'), 'query'),
+  /** What winget and Chocolatey call a package. */
+  packageId: when((v) => matches(v, /^[A-Za-z0-9][A-Za-z0-9._+/@-]{0,254}$/), 'package_id'),
   ssid: when((v) => isByteLength(v, { min: 1, max: 32 }), 'ssid'),
   wpaPassword: when((v) => matches(v, /^[\x20-\x7e]{8,63}$/) || matches(v, /^[0-9a-f]{64}$/i), 'wpa'),
   color: when((v) => isHexColor(v) && isLength(v, { min: 7, max: 7 }), 'color'),

@@ -538,6 +538,30 @@ features:
       support: partial
       notes: App Store through the mas command line for apps the Apple account already has, Homebrew for the rest
 
+  - id: apps.keep_installed
+    category: apps
+    name: Keep the apps of software groups installed
+    verify: true
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: PackageInstaller session; the store's page
+          notes: The server sends the installs. The child confirms each file, and an app of Google Play as for a remote install.
+        - tier: device_owner
+          minSdk: 26
+          api: PackageInstaller session
+          notes: Files are silent. Google Play as on the other tiers.
+    ios:
+      support: partial
+      notes: 'One notification for each app. iOS tells no app what is installed.'
+    windows:
+      support: full
+      notes: From uploaded files, winget and Chocolatey
+    macos:
+      support: partial
+      notes: As for a remote install
+
   - id: apps.package_managers
     category: apps
     name: Package managers (winget, Chocolatey, UniGetUI)

@@ -4,6 +4,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 /** A child, its policy, the schedule, the earning, its game group and a game: nothing nests deeper by itself. */
 export const MAX_EDITOR_DEPTH = 8;
+/** Pixels: the usual width, that of a window with a wide tab, and how far many tabs may stretch one. Mantine keeps a margin on smaller screens. */
+export const EDITOR_WIDTH = 780;
+export const EDITOR_WIDE = 1040;
+export const EDITOR_MAX_WIDTH = 1440;
 
 export interface EditorProps {
   /** null: a new item. */
@@ -11,6 +15,8 @@ export interface EditorProps {
   onClose: () => void;
   /** Called after a save, e.g. so a parent editor can link the new item. */
   onSaved?: (id: string) => void;
+  /** What a new item starts with, such as the system of the list it is made for. */
+  initial?: Record<string, unknown>;
 }
 
 interface Registered {
@@ -29,16 +35,21 @@ interface Level {
   id: string | null;
   title: string;
   onSaved?: (id: string) => void;
+  initial?: Record<string, unknown>;
+  /** Pixels, where the usual width is too little. */
+  width?: number;
 }
 
 interface Api {
-  open: (kind: string, id: string | null, onSaved?: (id: string) => void) => void;
+  open: (kind: string, id: string | null, onSaved?: (id: string) => void, initial?: Record<string, unknown>) => void;
   depth: number;
 }
 
 const Ctx = createContext<Api>({ open: () => {}, depth: 0 });
 interface LevelApi {
   setTitle: (t: string) => void;
+  /** Makes the window wider than usual; undefined for the usual width. */
+  setWidth: (px?: number) => void;
   /** Asked before the level closes in any way (button, Escape, browser back); false keeps it open. */
   setGuard: (g: (() => Promise<boolean>) | null) => void;
   close: () => void;
@@ -57,11 +68,12 @@ export function KtEditorStack({ children }: { children: ReactNode }) {
   const ref = useRef(levels);
   ref.current = levels;
 
-  const open = useCallback((kind: string, id: string | null, onSaved?: (id: string) => void) => {
+  const open = useCallback((kind: string, id: string | null, onSaved?: (id: string) => void, initial?: Record<string, unknown>) => {
     if (ref.current.length >= MAX_EDITOR_DEPTH || !registry.has(kind)) return;
     history.pushState({ editor: ref.current.length + 1 }, '');
-    setLevels((l) => [...l, { kind, id, title: '', onSaved }]);
+    setLevels((l) => [...l, { kind, id, title: '', onSaved, initial }]);
   }, []);
+  const patch = (i: number, p: Partial<Level>) => setLevels((ls) => (!ls[i] || Object.entries(p).every(([k, v]) => ls[i][k as keyof Level] === v) ? ls : ls.map((x, j) => (j === i ? { ...x, ...p } : x))));
   const pop = useCallback(() => setLevels((l) => l.slice(0, -1)), []);
   const guards = useRef(new Map<number, () => Promise<boolean>>());
   const allowed = useRef(false);
@@ -115,7 +127,7 @@ export function KtEditorStack({ children }: { children: ReactNode }) {
               opened
               onClose={() => void tryClose()}
               fullScreen={full}
-              size="xl"
+              size={l.width ?? EDITOR_WIDTH}
               padding={0}
               withCloseButton={false}
               closeOnClickOutside={false}
@@ -125,9 +137,9 @@ export function KtEditorStack({ children }: { children: ReactNode }) {
               styles={{ body: { display: 'flex', flexDirection: 'column', height: full ? '100dvh' : '80vh' } }}
             >
               <LevelCtx.Provider
-                value={{ depth: i, titles, close: () => void tryClose(), setGuard: (g) => void (g ? guards.current.set(i, g) : guards.current.delete(i)), setTitle: (t) => setLevels((ls) => (ls[i]?.title === t || !ls[i] ? ls : ls.map((x, j) => (j === i ? { ...x, title: t } : x)))) }}
+                value={{ depth: i, titles, close: () => void tryClose(), setGuard: (g) => void (g ? guards.current.set(i, g) : guards.current.delete(i)), setTitle: (t) => patch(i, { title: t }), setWidth: (px) => patch(i, { width: px }) }}
               >
-                <E id={l.id} onClose={close} onSaved={l.onSaved} />
+                <E id={l.id} onClose={close} onSaved={l.onSaved} initial={l.initial} />
               </LevelCtx.Provider>
             </Modal>
           );

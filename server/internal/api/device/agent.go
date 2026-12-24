@@ -324,6 +324,7 @@ func registerAgent(api huma.API, d *Deps, tags []string) {
 			if err := d.Devices.SetApps(ctx, dev, in.Body.Apps); err != nil {
 				return nil, err
 			}
+			d.InstallRequired(ctx, dev)
 			missing, err := d.Devices.MissingIcons(ctx, dev)
 			if missing == nil {
 				missing = []string{}

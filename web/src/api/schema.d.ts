@@ -662,11 +662,45 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Uploaded installers for devices */
+        /** The software library: uploaded installers, and apps of stores and package managers */
         get: operations["list-app-files"];
         put?: never;
-        /** Upload an installer (.apk, .apks, .apkm, .xapk, .exe, .msi, .msix). Send install_app {source: file, id} to put it on a device */
+        /** Upload an installer (.apk, .apks, .apkm, .xapk, .exe, .msi, .msix, .appx, .pkg, .dmg). The first copy of a software is the active one */
         post: operations["upload-app-file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-files/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install software of the library on several devices. Each pair answers for itself */
+        post: operations["push-software"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-files/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add an app of a store or a package manager to the library */
+        post: operations["add-store-app"];
         delete?: never;
         options?: never;
         head?: never;
@@ -681,10 +715,28 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Change a software's name, id, version or arguments */
+        put: operations["update-app-file"];
         post?: never;
-        /** Delete an uploaded installer; devices keep the app */
+        /** Delete a software; devices keep the app. The active version goes last */
         delete: operations["delete-app-file"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-files/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Make this version the one devices get when a software group asks for the software */
+        put: operations["activate-app-file"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1633,6 +1685,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/{id}/required-software": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a device's software groups ask for and how far that is, for the user account on its screen */
+        get: operations["list-required-software"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/{id}/screenshots": {
         parameters: {
             query?: never;
@@ -1643,6 +1712,24 @@ export interface paths {
         /** A device's screenshots, newest first */
         get: operations["list-screenshots"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{id}/software-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The software groups whose apps are installed on a device by themselves */
+        get: operations["get-device-software-groups"];
+        /** Set the software groups whose apps are installed on a device by themselves (needs the device's edit lock; a change also needs devices.install) */
+        put: operations["set-device-software-groups"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3624,20 +3711,30 @@ export interface components {
              * @example https://example.com/api/schemas/AppfilesFile.json
              */
             readonly $schema?: string;
+            /** @description The copy that devices get when a software group asks for this software */
+            active: boolean;
             /** @description Windows: passed to the installer so that it asks no questions */
             arguments?: string;
             createdAt: string;
-            fileName: string;
+            fileName?: string;
             id: string;
             /** Format: int64 */
             minSdk?: number;
             name: string;
             /** @enum {string} */
-            os: "android" | "windows";
+            os: "android" | "ios" | "windows" | "macos";
+            /** @description The id that software groups and the lists of installed apps use. Android tells it; for a Windows program it is typed in */
             packageName?: string;
             sha256: string;
             /** Format: int64 */
             size: number;
+            /**
+             * @description file: uploaded to this server. Otherwise devices get it from there
+             * @enum {string}
+             */
+            source: "file" | "play" | "appstore" | "winget" | "chocolatey";
+            /** @description What the store or package manager calls it */
+            storeId?: string;
             version?: string;
             /** Format: int64 */
             versionCode?: number;
@@ -3675,6 +3772,7 @@ export interface components {
         AuditEntry: {
             action: string;
             actorId: string;
+            /** @description user, device, or server for what the server did by itself */
             actorKind: string;
             actorName: string;
             at: string;
@@ -3682,6 +3780,7 @@ export interface components {
             details: string;
             id: string;
             target: string;
+            targetName?: string;
         };
         AuthConfig: {
             /**
@@ -4320,6 +4419,15 @@ export interface components {
              */
             state: "awake" | "waking" | "asleep" | "no_answer" | "quiet" | "missing" | "new";
         };
+        DeviceSoftware: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/DeviceSoftware.json
+             */
+            readonly $schema?: string;
+            softwareGroupIds: string[] | null;
+        };
         DeviceStatus: {
             /**
              * Format: uri
@@ -4464,6 +4572,10 @@ export interface components {
             devices: number;
             label: string;
             package: string;
+            /** @description Its installer is on this server */
+            stored?: boolean;
+            /** @description The version of the active copy on this server */
+            storedVersion?: string;
             system: boolean;
         };
         DevicesDeviceInfo: {
@@ -6190,6 +6302,13 @@ export interface components {
             readonly $schema?: string;
             publicKey: string;
         };
+        PushResult: {
+            /** @description The id of the command that was sent */
+            command?: string;
+            deviceId: string;
+            error?: string;
+            fileId: string;
+        };
         PwInBody: {
             /**
              * Format: uri
@@ -6270,6 +6389,31 @@ export interface components {
             apps: components["schemas"]["AppRequest"][] | null;
             chores: components["schemas"]["ChoreRequest"][] | null;
             time: components["schemas"]["TimeRequest"][] | null;
+        };
+        RequiredApp: {
+            /** @description The active copy in the library */
+            fileId?: string;
+            /** @description Names of the software groups that ask for it */
+            groups: string[] | null;
+            installedVersion?: string;
+            /** @description What the device last said */
+            message?: string;
+            name: string;
+            /** Format: date-time */
+            nextTry?: string;
+            package: string;
+            /**
+             * @description Where the device gets it: the active copy in the library, else Google Play on Android. Missing when there is no way
+             * @enum {string}
+             */
+            source?: "file" | "play" | "appstore" | "winget" | "chocolatey";
+            /**
+             * @description waiting: the device hasn't fetched the command yet; asked: a person has to confirm on the device; no_source: nothing to install it from; too_old: needs a newer Android; unknown: the device hasn't listed its apps
+             * @enum {string}
+             */
+            state: "installed" | "outdated" | "waiting" | "installing" | "failed" | "asked" | "no_source" | "too_old" | "unknown";
+            /** @description The version of the active copy */
+            version?: string;
         };
         RetInBody: {
             /**
@@ -6494,6 +6638,20 @@ export interface components {
             provided: boolean;
             subject: string;
         };
+        SoftwareEdit: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/SoftwareEdit.json
+             */
+            readonly $schema?: string;
+            arguments?: string;
+            name: string;
+            /** @description Ignored for Android, where the app says it */
+            packageName?: string;
+            /** @description Ignored for Android, where the app says it */
+            version?: string;
+        };
         SoftwareGroup: {
             /**
              * Format: uri
@@ -6513,6 +6671,31 @@ export interface components {
             readonly updatedAt?: string;
             readonly updatedBy?: string;
             readonly usedBy?: components["schemas"]["UsedBy"];
+        };
+        SoftwarePush: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/SoftwarePush.json
+             */
+            readonly $schema?: string;
+            deviceIds: string[] | null;
+            fileIds: string[] | null;
+        };
+        StoreEntry: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/StoreEntry.json
+             */
+            readonly $schema?: string;
+            name?: string;
+            /** @description The id that software groups use, where it is another one */
+            packageName?: string;
+            /** @enum {string} */
+            source: "play" | "appstore" | "winget" | "chocolatey";
+            /** @description What the store calls it: a package id, or the number from the App Store address */
+            storeId: string;
         };
         TempWindow: {
             /**
@@ -8414,13 +8597,124 @@ export interface operations {
                     arguments?: string;
                     /** Format: binary */
                     file: string;
+                    /** @description Without one it is read from the file */
                     name?: string;
+                    /**
+                     * @description Refuses a file for another system
+                     * @enum {string}
+                     */
+                    os?: "android" | "ios" | "windows" | "macos";
+                    /** @description The id that software groups use, such as vlc.exe; read from an Android app */
+                    packageName?: string;
+                    /** @description Read from an Android app, and from an .exe when left out */
+                    version?: string;
                 };
             };
         };
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppfilesFile"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "push-software": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SoftwarePush"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushResult"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "add-store-app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreEntry"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppfilesFile"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-app-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SoftwareEdit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8456,6 +8750,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "activate-app-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppfilesFile"];
+                };
             };
             /** @description Error */
             default: {
@@ -11026,6 +11351,37 @@ export interface operations {
             };
         };
     };
+    "list-required-software": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequiredApp"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "list-screenshots": {
         parameters: {
             query?: never;
@@ -11044,6 +11400,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DevicesScreenshot"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-device-software-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSoftware"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-device-software-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceSoftware"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSoftware"];
                 };
             };
             /** @description Error */

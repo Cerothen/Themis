@@ -93,11 +93,13 @@ export function RowList({ rows, onChange, render, blank, addLabel, ro, ordered }
  * and makes a new one; for mixed lists `kindOf` splits a value into its kind and id, and `made`
  * turns a new item's id into a value.
  */
-export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, actions, ro, sorted, bulk, extra, at }: {
+export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, actions, ro, sorted, bulk, extra, at, initial }: {
   rows: Row[]; onChange: (r: Row[]) => void; field: string; options: Option[]; kind?: string; kindOf?: (v: string) => [string, string]; made?: (id: string) => string;
   actions?: { value: string; label: string }[]; ro: boolean; sorted?: boolean; bulk?: { label: string; options: Option[] }[]; extra?: (r: Row, set: (k: string, v: unknown) => void) => ReactNode;
   /** A row's path in the form, for its error text. */
   at?: (r: Row, i: number) => string;
+  /** What a new item starts with. */
+  initial?: Record<string, unknown>;
 }) {
   const ed = useEditor();
   const can = useCan();
@@ -126,23 +128,23 @@ export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, a
         return row && extra(row, (k, v) => onChange(rows.map((r) => (r === row ? { ...r, [k]: v } : r))));
       })}
       onOpen={open}
-      onCreateNew={kind && def && !def.noCreate && can(def.editPerm) ? () => ed.open(kind, null, (id) => onChange([...rows, { [field]: made ? made(id) : id, action: actions?.[0]?.value }])) : undefined}
+      onCreateNew={kind && def && !def.noCreate && can(def.editPerm) ? () => ed.open(kind, null, (id) => onChange([...rows, { [field]: made ? made(id) : id, action: actions?.[0]?.value }]), initial) : undefined}
       onChange={(next) => onChange(next.map((n) => ({ ...(rows.find((r) => String(r[field]) === n.key) ?? {}), [field]: n.key, ...(actions ? { action: n.action ?? actions[0].value } : {}), ...(n.limitMinutes !== undefined ? { limitMinutes: n.limitMinutes } : {}) })))}
     />
   );
 }
 
 /** A pick list of one kind of item, with buttons to open the chosen one and to make a new one. */
-export function PickLink({ label, explain, value, onChange, options, kind, ro, ...rest }: { label?: string; /** Its text under info in the catalogues. */ explain?: string; value?: string; onChange: (id: string | undefined) => void; options: Option[]; kind: string; ro: boolean } & Pick<SelectProps, 'description' | 'error' | 'placeholder' | 'clearable' | 'aria-label'>) {
+export function PickLink({ label, explain, value, onChange, options, kind, ro, perm, initial, ...rest }: { label?: string; /** Its text under info in the catalogues. */ explain?: string; value?: string; onChange: (id: string | undefined) => void; options: Option[]; kind: string; ro: boolean; /** Needed to make a new one, where the kind has no list of its own. */ perm?: string; /** What a new item starts with. */ initial?: Record<string, unknown> } & Pick<SelectProps, 'description' | 'error' | 'placeholder' | 'clearable' | 'aria-label'>) {
   const { t } = useTranslation();
   const ed = useEditor();
   const can = useCan();
-  const def = entityDefs.get(kind);
+  const makes = perm ?? entityDefs.get(kind)?.editPerm;
   return (
     <Group gap="xs" align="flex-start" className="kt-row" wrap="nowrap">
       <Select {...(explain && label ? info(explain, label) : { label })} searchable data={options.map((o) => ({ value: o.value, label: o.hint ? `${o.label} (${o.hint})` : o.label }))} value={value ?? null} onChange={(v) => onChange(v ?? undefined)} disabled={ro} style={{ flex: 1 }} {...rest} />
       {value && <ActionIcon variant="default" size="lg" aria-label={t('links.open')} title={t('links.open')} onClick={() => ed.open(kind, value)}><IconPencil size={16} /></ActionIcon>}
-      {!ro && def && can(def.editPerm) && <Button variant="light" leftSection={<IconPlus size={14} />} onClick={() => ed.open(kind, null, (id) => onChange(id))}>{t('links.new')}</Button>}
+      {!ro && makes && can(makes) && <Button variant="light" leftSection={<IconPlus size={14} />} onClick={() => ed.open(kind, null, (id) => onChange(id), initial)}>{t('links.new')}</Button>}
     </Group>
   );
 }

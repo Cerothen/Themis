@@ -424,7 +424,13 @@ func Register(api huma.API, d *Deps) {
 			if err := finishTransfer(ctx, d, cmd, in.Body.OK, in.Body.Result); err != nil {
 				return nil, err
 			}
-			audit(ctx, d, dev, "device.command_result", map[string]any{"command": in.ID, "kind": cmd.Kind, "ok": in.Body.OK})
+			details := map[string]any{"command": in.ID, "kind": cmd.Kind, "ok": in.Body.OK}
+			if what := d.SoftwareOf(ctx, cmd.Kind, cmd.Payload); what != "" {
+				var r struct{ Message, Error string }
+				_ = json.Unmarshal(in.Body.Result, &r)
+				details["software"], details["message"] = what, orDefault(r.Error, r.Message)
+			}
+			audit(ctx, d, dev, "device.command_result", details)
 			if d.Hub != nil {
 				d.Hub.Event("command.updated", map[string]string{"id": cmd.ID, "deviceId": dev, "status": cmd.Status})
 			}

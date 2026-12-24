@@ -42,7 +42,7 @@ func scanCommand(r interface{ Scan(...any) error }) (Command, error) {
 	return c, err
 }
 
-// Enqueue adds a command for a device.
+// Enqueue adds a command for a device. createdBy is empty when the server itself sends it.
 func (s *Service) Enqueue(ctx context.Context, deviceID, kind string, payload json.RawMessage, createdBy string) (*Command, error) {
 	if !slices.Contains(CommandKinds, kind) {
 		return nil, fmt.Errorf("unknown command kind %q", kind)
@@ -57,7 +57,7 @@ func (s *Service) Enqueue(ctx context.Context, deviceID, kind string, payload js
 		return nil, err
 	}
 	id := ids.New()
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO device_command (id, device_id, kind, payload_json, created_by) VALUES (?, ?, ?, ?, ?)`,
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO device_command (id, device_id, kind, payload_json, created_by) VALUES (?, ?, ?, ?, nullif(?, ''))`,
 		id, deviceID, kind, string(payload), createdBy); err != nil {
 		return nil, err
 	}

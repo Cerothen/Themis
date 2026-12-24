@@ -376,7 +376,8 @@
     "bundleId": "Bundle-ID",
     "packagesHintIos": "Welche Apps zu dieser Gruppe gehören, wählen Eltern direkt auf dem Gerät, in der App im Elternbereich, denn iOS verrät keiner App, was installiert ist. Einträge hier sind freiwillig: Eine App mit ihrer Bundle-ID, etwa com.example.game, verschwindet vom Home-Bildschirm, solange die Gruppe gesperrt ist.",
     "usedByShow": "Verwendet von {{count}}: {{name}}",
-    "deviceState": "Status"
+    "deviceState": "Status",
+    "auditDetails": "Einzelheiten"
   },
   "links": {
     "addAll": "Alle hinzufügen",
@@ -422,7 +423,8 @@
     "reports": "Berichte",
     "rules": "Regeln",
     "settings": "Einstellungen",
-    "help": "Hilfe"
+    "help": "Hilfe",
+    "software": "Software"
   },
   "os": {
     "android": "Android",
@@ -1285,7 +1287,8 @@
     "wireguard": "Das ist keine vollständige WireGuard-Datei: Nötig sind [Interface] mit PrivateKey und Address sowie [Peer] mit PublicKey und einem Endpoint mit Port.",
     "play": "Ein Link zu Google Play oder eine Paket-ID wie org.example.app",
     "app_store": "Ein Link zum App Store oder die Nummer darin",
-    "query": "2 bis 100 Zeichen, nicht mit einem Strich beginnend"
+    "query": "2 bis 100 Zeichen, nicht mit einem Strich beginnend",
+    "package_id": "Geben Sie die Paket-ID so ein, wie der Paketmanager sie zeigt, zum Beispiel Mozilla.Firefox."
   },
   "sso": {
     "oidc": "Einmalige Anmeldung (OIDC)",
@@ -1475,11 +1478,13 @@
     "brandLogin": "Das kann jeder lesen, der die Adresse öffnet, angemeldet oder nicht. Gut für einen Hinweis, wer Konten vergibt.",
     "brandColor": "Gilt für Schaltflächen und Links in jedem Design, egal welches jemand wählt. Leer behält jedes Design seine eigene Farbe.",
     "typeText": "Hier schreiben oder einfügen und auf Senden drücken: Der Text kommt dorthin, wo auf dem Gerät der Cursor steht. Tippen Sie das Feld dort zuerst an. Er wird nicht gespeichert.",
-    "installFile": "Android: .apk, .apks, .apkm oder .xapk. Windows: .exe, .msi, .msix oder .appx. Die Datei bleibt auf diesem Server und kann auch auf andere Geräte. Verwenden Sie nur Dateien von Anbietern, denen Sie vertrauen.",
+    "installFile": "Android: .apk, .apks, .apkm oder .xapk. Windows: .exe, .msi, .msix oder .appx. macOS: .pkg oder .dmg. Die Datei bleibt auf diesem Server und kann auch auf andere Geräte. Verwenden Sie nur Dateien von Anbietern, denen Sie vertrauen.",
     "installArguments": "Damit installiert eine .exe ohne Rückfragen, denn ihr Fenster sieht niemand. Oft /S, /silent oder /quiet; die Website des Herstellers nennt es. Eine .msi braucht nichts.",
     "playApp": "Kopieren Sie den Link mit „Teilen“ auf der Seite der App in Google Play, oder geben Sie die Paket-ID ein, etwa org.example.app.",
     "appStoreApp": "Kopieren Sie den Link mit „Teilen“ auf der Seite der App im App Store, oder geben Sie die Nummer nach „id“ ein.",
-    "packageQuery": "Der Computer sucht selbst; die Treffer sind das, was er installieren kann."
+    "packageQuery": "Der Computer sucht selbst; die Treffer sind das, was er installieren kann.",
+    "packageId": "Die ID, die der Paketmanager für das Paket zeigt, zum Beispiel Mozilla.Firefox bei winget oder firefox bei Chocolatey. Die Suche auf der Seite „Apps“ eines Computers findet sie.",
+    "softwareId": "So führen die Geräte die Software auf, wenn sie installiert ist. Windows: der Dateiname des Programms, etwa vlc.exe, nicht der Name der Installationsdatei. Apple: die Bundle-ID. Damit lässt sich die Software in Softwaregruppen auswählen, und der Server erkennt, ob ein Gerät sie hat. Beim Tippen erscheint Software, die Ihre Geräte gemeldet haben."
   },
   "brand": {
     "intro": "Geben Sie der App Ihren eigenen Namen und Ihr eigenes Aussehen. Leere Felder behalten, was {{name}} mitbringt.",
@@ -1498,20 +1503,17 @@
   "inst": {
     "title": "Software installieren",
     "from": {
-      "file": "Aus einer Datei",
+      "file": "Softwaresammlung",
       "play": "Google Play",
       "appstore": "App Store",
       "managers": "Paketmanager"
     },
     "file": "Installationsdatei",
     "arguments": "Argumente",
-    "uploadInstall": "Hochladen und installieren",
     "install": "Installieren",
     "update": "Aktualisieren",
     "size": "Größe",
     "mb": "{{n}} MB",
-    "noFiles": "Noch keine Dateien hochgeladen",
-    "deleteFile": "Diese Datei vom Server löschen? Die Geräte behalten die App.",
     "link": "Link oder ID",
     "playHint": "Auf dem Gerät öffnet sich die Seite im Store, und die App drückt dort auf „Installieren“. Dafür müssen der Bildschirm und die Bedienungshilfe eingeschaltet sein; sonst erscheint auf dem Gerät eine Benachrichtigung zum Antippen. Kostenpflichtige Apps lassen sich so nicht kaufen.",
     "appstoreHint": "Apple lässt nur Menschen Apps installieren. Das Gerät erhält eine Benachrichtigung; ein Tipp öffnet die Seite der App im App Store.",
@@ -1530,7 +1532,6 @@
     "packageId": "Paket-ID",
     "available": "Neue Version",
     "manager": "Manager",
-    "recent": "Letzte Installationen und Entfernungen",
     "job": {
       "install_app": "{{name}} installieren",
       "package_update": "{{name}} aktualisieren",
@@ -1603,5 +1604,57 @@
     "back": "Zurück zu den üblichen Regeln",
     "isBack": "es gelten wieder die üblichen Regeln",
     "given": "{{time}} extra"
+  },
+  "sw": {
+    "hint": "Installationsdateien und Store-Apps für Ihre Geräte. Jede Software hat eine aktive Version: Diese erhalten die Geräte, wenn eine Softwaregruppe die Software verlangt.",
+    "upload": "Software hochladen",
+    "add": "Software hinzufügen",
+    "new": "Neue Software für {{system}}",
+    "none": "Hier ist noch keine Software",
+    "choose": "Software auswählen",
+    "source": "Quelle",
+    "file": "Datei auf diesem Server",
+    "fromFile": "Leer lassen, um den Namen aus der Datei zu verwenden.",
+    "fromStore": "Leer lassen, um die ID zu verwenden.",
+    "versionHint": "Leer lassen, um sie aus einer .exe zu lesen.",
+    "idHint": "Nötig für Softwaregruppen.",
+    "noId": "Fehlt, daher nicht in Softwaregruppen",
+    "active": "Aktiv",
+    "makeActive": "Aktiv machen",
+    "newActiveTitle": "{{version}} zur aktiven Version machen?",
+    "newActiveBody": "Diese ist neuer als {{old}}. Geräte, deren Softwaregruppen {{name}} verlangen, aktualisieren dann von selbst.",
+    "deleteTitle": "Vom Server löschen?",
+    "deleteVersion": "Die Geräte behalten, was installiert ist.",
+    "deleteLast": "Die Geräte behalten sie, aber Softwaregruppen können sie nicht mehr von hier installieren.",
+    "noMac": "Für macOS gibt es noch keine App. Sie können hier schon Installationsdateien ablegen, aber noch nichts an einen Mac senden.",
+    "push": "Auf Geräten installieren",
+    "pushTitle": "Auf Geräten installieren",
+    "oneVersion": "Von jeder Software wird nur eine Version gesendet: die aktive oder die neueste der ausgewählten.",
+    "allDevices": "Alle Geräte",
+    "noDevices": "Es wurde noch kein Gerät mit diesem System hinzugefügt.",
+    "pushTo_one": "Auf {{count}} Gerät installieren",
+    "pushTo_other": "Auf {{count}} Geräten installieren",
+    "pushed": "Ein Gerät, das nicht verbunden ist, beginnt bei der nächsten Verbindung. Das Ergebnis steht im Aktivitätsprotokoll.",
+    "sent": "Gesendet",
+    "keep": "Immer installiert",
+    "keepHint": "Das Gerät installiert alle Apps dieser Softwaregruppen von selbst, aus der Softwaresammlung oder sonst aus Google Play, und erneut, wenn jemand sie entfernt. Es beginnt, wenn Sie speichern.",
+    "notInstalled": "Nicht installiert",
+    "notKnown": "Nicht bekannt",
+    "groupColumn": "Immer installiert durch",
+    "installNow": "Jetzt installieren",
+    "nextTry": "Nächster Versuch {{when}}.",
+    "comesBack": "Die App wird erneut installiert, weil das Gerät sie immer haben soll: {{groups}}.",
+    "stored": "Auf diesem Server: Version {{version}}",
+    "storedPlain": "Auf diesem Server",
+    "state": {
+      "outdated": "Version {{version}} steht an.",
+      "waiting": "Wartet auf das Gerät.",
+      "installing": "Wird gerade installiert.",
+      "failed": "Der letzte Versuch ist fehlgeschlagen.",
+      "asked": "Jemand muss es auf dem Gerät bestätigen.",
+      "no_source": "Es gibt keine Quelle dafür. Fügen Sie die Software unter „Software“ hinzu.",
+      "too_old": "Die aktive Version braucht ein neueres Android.",
+      "unknown": "Das Gerät hat seine Apps noch nicht gemeldet."
+    }
   }
 }

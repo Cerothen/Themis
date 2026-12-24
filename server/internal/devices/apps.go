@@ -42,6 +42,9 @@ type CatalogApp struct {
 	Label   string `json:"label"`
 	System  bool   `json:"system"`
 	Devices int    `json:"devices" doc:"How many devices have it installed"`
+	// Stored and StoredVersion are about the active copy among the app files.
+	Stored        bool   `json:"stored,omitempty" doc:"Its installer is on this server"`
+	StoredVersion string `json:"storedVersion,omitempty" doc:"The version of the active copy on this server"`
 }
 
 // SetApps replaces a device's installed-app list and updates the catalogue.
@@ -101,12 +104,21 @@ func (s *Service) WakesDevice(ctx context.Context, deviceID, pkg string) (wakes 
 	return wakes, err
 }
 
-// Catalog lists every app seen on any device, or only on devices of one operating system.
+// Catalog lists every app seen on any device or kept in the software library, or only those for one operating system.
 func (s *Service) Catalog(ctx context.Context, os string) ([]CatalogApp, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT a.package_name, a.label, a.is_system, count(d.device_id)
-		FROM app a LEFT JOIN device_app d ON d.package_name = a.package_name
-		WHERE ? = '' OR d.device_id IN (SELECT id FROM device WHERE os = ?)
-		GROUP BY a.package_name ORDER BY lower(a.label), a.package_name`, os, os)
+	rows, err := s.DB.QueryContext(ctx, `WITH lib AS (SELECT package_name, name, source, version FROM app_file WHERE is_active = 1 AND package_name <> '' AND (?1 = '' OR os = ?1))
+		SELECT * FROM (
+			SELECT a.package_name AS id, a.label AS label, a.is_system, count(d.device_id),
+				coalesce((SELECT max(source = 'file') FROM lib WHERE lower(lib.package_name) = lower(a.package_name)), 0),
+				coalesce((SELECT max(version) FROM lib WHERE lower(lib.package_name) = lower(a.package_name)), '')
+			FROM app a LEFT JOIN device_app d ON d.package_name = a.package_name
+			WHERE ?1 = '' OR d.device_id IN (SELECT id FROM device WHERE os = ?1)
+			GROUP BY a.package_name
+			UNION ALL
+			SELECT package_name, name, 0, 0, source = 'file', version FROM lib WHERE NOT EXISTS (SELECT 1 FROM app a JOIN device_app d ON d.package_name = a.package_name
+				WHERE lower(a.package_name) = lower(lib.package_name) AND (?1 = '' OR d.device_id IN (SELECT id FROM device WHERE os = ?1)))
+				AND (?1 <> '' OR NOT EXISTS (SELECT 1 FROM app a WHERE lower(a.package_name) = lower(lib.package_name)))
+		) ORDER BY lower(label), id`, os)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +126,7 @@ func (s *Service) Catalog(ctx context.Context, os string) ([]CatalogApp, error) 
 	out := []CatalogApp{}
 	for rows.Next() {
 		var a CatalogApp
-		if err := rows.Scan(&a.Package, &a.Label, &a.System, &a.Devices); err != nil {
+		if err := rows.Scan(&a.Package, &a.Label, &a.System, &a.Devices, &a.Stored, &a.StoredVersion); err != nil {
 			return nil, err
 		}
 		out = append(out, a)

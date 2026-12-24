@@ -11,6 +11,7 @@ A React single-page app (Vite, TypeScript, Mantine), embedded in the server bina
 | Dashboard | Getting started, counts, requests to answer, waiting to reconnect. Right now: each child's device, app, time left, time today and bank with a quick gift, and which devices can be reached |
 | Children | Children, Chores, Requests (time, apps, ticked chores) |
 | Devices | One tab per system. "Add device" on Android and Windows opens on that system's way: code, preconfigured app, USB, commands, or the Windows program |
+| Software | One tab per system: the library with every version, the active one in bold (asked after uploading a newer one). Selected rows go on many devices through a pop-up |
 | Policies | Child, Device, Defaults. Export from the row menu; import a file or start from a template. The default policies can only be edited: they can't be made, deleted or changed in bulk, and none of their settings can be unset |
 | Policy groups | Software, Hardware, Wi-Fi, Domains, Phone numbers, Schedules, Holidays, Places |
 | Learning | Games (every one can be tried and downloaded), Custom games (uploads, which also replace built-in games), Game groups, Earning |
@@ -55,6 +56,8 @@ Rows can be dragged only where the order decides something (policies, schedules,
 
 A software group's entries are picked from what the devices of that system reported (`GET /apps?os=`), by name or by package or path; anything else can be typed. A Windows program marked with * stands for its whole folder.
 
+A window is 780 px wide. One with many tabs grows until they fit, to 1440 px at most and never to the edges (`KtFormTabs`); forms in it stay as narrow as before, tabs marked `wide` (tables, pictures, terminal) use the room, and a window that has one is at least 1040 px wide.
+
 An editor takes the item's **edit lock**. When someone else holds it, the editor is read-only and says who and until when. When the lock runs out, the editor stops and offers to take it again. Lists show who is editing an item. Closing an editor with unsaved changes asks first, also with Escape or the browser's back button.
 
 The **policy editor** draws its fields from `GET /settings/registry`. Each setting is unset or set, shows the support badge of the capability it needs, and only appears for its systems.
@@ -69,7 +72,7 @@ The **policy editor** draws its fields from `GET /settings/registry`. Each setti
 | Rules | Who uses it, its policies |
 | Actions | One-tap commands, pause, message, screen lock password, override PIN, stop managing, erase, force delete |
 | Screen | Live view with optional control, screenshots |
-| Apps | Installed apps: suspend, uninstall |
+| Apps | Install from the library (a pick list with "New"), a store or a package manager; the software groups that are always installed; the installed apps (suspend, uninstall) with those missing on top. What came of a command is a notification and an entry of the activity log |
 | Files | After "Connect", which wakes the device: browse, fetch, send, delete |
 | Network | The device's own WireGuard tunnel |
 | Logs | Only for a debug build of the app, after "Connect": its log, live, with scroll-back, filter, copy all and download |

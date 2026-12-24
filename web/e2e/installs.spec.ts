@@ -40,7 +40,11 @@ test('an app from the store and a file go to a tablet, and the list says what is
     { package: 'org.example.push', label: 'Pusher', launchable: true, system: false, wakes: true },
   ] }));
   await page.route('**/api/v1/apps/*/icon', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
-  const files = [{ id: 'f1', name: 'Paint', os: 'android', fileName: 'paint.apk', version: '1.2', sha256: '', size: 2_500_000, createdAt: new Date().toISOString() }];
+  const files = [{ id: 'f1', name: 'Paint', os: 'android', source: 'file', active: true, fileName: 'paint.apk', packageName: 'org.example.paint', version: '1.2', sha256: '', size: 2_500_000, createdAt: new Date().toISOString() }];
+  await page.route('**/api/v1/devices/*/required-software', (route) => route.fulfill({ json: [
+    { package: 'org.example.three', name: 'Three', groups: ['School'], source: 'play', state: 'installed', installedVersion: '1' },
+    { package: 'org.example.four', name: 'Four', groups: ['School', 'Fun'], source: 'file', fileId: 'f4', version: '2.0', state: 'failed', message: 'Not enough space', nextTry: new Date(Date.now() + 3_600_000).toISOString() },
+  ] }));
   let uploads = 0;
   await page.route('**/api/v1/app-files', (route) => {
     if (route.request().method() === 'POST') { uploads++; return route.fulfill({ status: 201, json: files[0] }); }
@@ -68,9 +72,25 @@ test('an app from the store and a file go to a tablet, and the list says what is
   await expect(page.getByText('The server wakes this device through Pusher.', { exact: false })).toBeVisible();
   await page.getByRole('dialog').filter({ hasText: 'through Pusher' }).getByRole('button', { name: 'Cancel' }).first().click();
 
+  // An app that a group asks for and that is not there stands out, with the reason.
+  const four = page.getByRole('row', { name: /Four/ });
+  await expect(page.getByRole('dialog').getByRole('row').nth(1)).toContainText('Four');
+  await expect(four).toContainText('Not installed');
+  await expect(four).toContainText('The last try failed. Not enough space. Next try in ');
+  await expect(four).toContainText('School, Fun');
+  await four.getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Install now' }).click();
+  await page.getByRole('row', { name: /Three/ }).getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Uninstall' }).click();
+  await expect(page.getByText('Three It will be installed again, because the device should always have it: School.')).toBeVisible();
+  await page.getByRole('dialog').filter({ hasText: 'installed again' }).getByRole('button', { name: 'Cancel' }).first().click();
+
+  // Uploading from here chooses the new software, so that only Install is left.
+  await app.dialog().getByRole('button', { name: 'New', exact: true }).click();
   await page.locator('input[type=file]').setInputFiles({ name: 'paint.apk', mimeType: 'application/octet-stream', buffer: Buffer.from('PK') });
-  await app.button('Upload and install').click();
-  await expect(page.getByRole('row', { name: /paint\.apk/ })).toBeVisible();
+  await app.dialog().getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Software' })).toHaveValue('Paint 1.2');
+  await page.getByRole('button', { name: 'Install', exact: true }).click();
   await expect(page.getByText('Installed Paint')).toBeVisible();
 
   await page.getByText('Google Play', { exact: true }).click();
@@ -81,7 +101,7 @@ test('an app from the store and a file go to a tablet, and the list says what is
   await link.fill('https://play.google.com/store/apps/details?id=org.example.paint&hl=en');
   await app.button('Install').first().click();
   await expect(page.getByText('Installed org.example.paint')).toBeVisible();
-  expect(commands.map((c) => c.payload)).toEqual([{ source: 'file', id: 'f1' }, { source: 'play', id: 'org.example.paint' }]);
+  expect(commands.map((c) => c.payload)).toEqual([{ source: 'file', id: 'f4', name: 'Four' }, { source: 'file', id: 'f1' }, { source: 'play', id: 'org.example.paint' }]);
 });
 
 test('package managers of a Windows computer', async ({ app, page }) => {
@@ -93,6 +113,7 @@ test('package managers of a Windows computer', async ({ app, page }) => {
   }, 'windows');
   await open(page, 'windows');
   await app.tab('Apps');
+  await page.getByText('Package managers', { exact: true }).click();
   await app.button('Get the list').click();
   await expect(page.getByRole('row', { name: /Git\.Git/ })).toBeVisible();
   await app.button('Install Chocolatey').click();
@@ -100,11 +121,14 @@ test('package managers of a Windows computer', async ({ app, page }) => {
   await page.getByLabel('Name of the software').fill('firefox');
   await page.keyboard.press('Enter');
   await page.getByRole('row', { name: /Mozilla\.Firefox/ }).getByRole('button', { name: 'Install' }).click();
-  await expect(page.getByText('Install Mozilla Firefox')).toBeVisible();
+  await expect(page.getByText('Install Mozilla Firefox: Done')).toBeVisible();
   expect(commands.map((c) => [c.kind, c.payload.manager ?? c.payload.source, c.payload.id ?? c.payload.query])).toEqual([
     ['package_list', undefined, undefined], ['install_manager', 'chocolatey', undefined], ['package_update', 'winget', 'Git.Git'],
     ['package_search', 'winget', 'firefox'], ['install_app', 'winget', 'Mozilla.Firefox'],
   ]);
+  // Leaves the computer to the tests that change it.
+  await app.dialog().getByRole('button', { name: 'Close' }).first().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('a terminal shows what the shell prints and sends what is typed', async ({ app, page }) => {

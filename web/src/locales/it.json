@@ -376,7 +376,8 @@
     "bundleId": "ID bundle",
     "packagesHintIos": "Un genitore sceglie le app di questo gruppo sul dispositivo stesso, nell’app in Amministrazione, perché iOS non dice a nessuna app che cosa è installato. Le voci qui sono facoltative: un’app indicata con il suo ID bundle, come com.example.game, sparisce dalla schermata Home finché il gruppo è bloccato.",
     "usedByShow": "Usato da {{count}}: {{name}}",
-    "deviceState": "Stato"
+    "deviceState": "Stato",
+    "auditDetails": "Dettagli"
   },
   "links": {
     "addAll": "Aggiungi tutti",
@@ -422,7 +423,8 @@
     "reports": "Report",
     "rules": "Regole",
     "settings": "Impostazioni",
-    "help": "Aiuto"
+    "help": "Aiuto",
+    "software": "Software"
   },
   "os": {
     "android": "Android",
@@ -1285,7 +1287,8 @@
     "wireguard": "Questo non è un file WireGuard completo: servono [Interface] con PrivateKey e Address, e [Peer] con PublicKey e un Endpoint con porta.",
     "play": "Un link di Google Play o un ID come org.example.app",
     "app_store": "Un link dell’App Store o il numero che contiene",
-    "query": "Da 2 a 100 caratteri, senza trattino iniziale"
+    "query": "Da 2 a 100 caratteri, senza trattino iniziale",
+    "package_id": "Inserisci l’ID del pacchetto come lo mostra il gestore, ad esempio Mozilla.Firefox."
   },
   "sso": {
     "oidc": "Accesso unico (OIDC)",
@@ -1475,11 +1478,13 @@
     "brandLogin": "Può leggerlo chiunque apra l'indirizzo, anche senza accesso. Utile per dire a chi chiedere un account.",
     "brandColor": "Vale per pulsanti e link in ogni tema, qualunque sia quello scelto. Se vuoto ogni tema mantiene il suo colore.",
     "typeText": "Scrivi o incolla qui, poi premi Invia: il testo va dove si trova il cursore sul dispositivo, quindi tocca prima il campo. Non viene conservato.",
-    "installFile": "Android: .apk, .apks, .apkm o .xapk. Windows: .exe, .msi, .msix o .appx. Il file resta su questo server e può andare anche su altri dispositivi. Usa solo file di produttori fidati.",
+    "installFile": "Android: .apk, .apks, .apkm o .xapk. Windows: .exe, .msi, .msix o .appx. macOS: .pkg o .dmg. Il file resta su questo server e può andare anche su altri dispositivi. Usa solo file di produttori fidati.",
     "installArguments": "Ciò che fa installare un .exe senza domande, perché nessuno ne vede la finestra. Spesso /S, /silent o /quiet; lo dice il sito del produttore. Un .msi non ne ha bisogno.",
     "playApp": "Copia il link con Condividi nella pagina dell’app su Google Play, oppure scrivi l’ID del pacchetto, ad esempio org.example.app.",
     "appStoreApp": "Copia il link con Condividi nella pagina dell’app nell’App Store, oppure scrivi il numero dopo «id».",
-    "packageQuery": "È il computer a cercare: i risultati sono ciò che può installare."
+    "packageQuery": "È il computer a cercare: i risultati sono ciò che può installare.",
+    "packageId": "L’ID che il gestore mostra per il pacchetto, ad esempio Mozilla.Firefox per winget o firefox per Chocolatey. Lo trova la ricerca nella scheda App di un computer.",
+    "softwareId": "Come i dispositivi elencano il software una volta installato. Windows: il nome del file del programma, come vlc.exe, non quello dell’installatore. Apple: il bundle ID. Con questo il software si può scegliere nei gruppi di software e il server capisce se un dispositivo ce l’ha. Digita per trovare il software segnalato dai dispositivi."
   },
   "brand": {
     "intro": "Dia all'app un nome e un aspetto suoi. Un campo vuoto mantiene ciò che offre {{name}}.",
@@ -1498,20 +1503,17 @@
   "inst": {
     "title": "Installa software",
     "from": {
-      "file": "Da un file",
+      "file": "Raccolta software",
       "play": "Google Play",
       "appstore": "App Store",
       "managers": "Gestori di pacchetti"
     },
     "file": "Programma di installazione",
     "arguments": "Argomenti",
-    "uploadInstall": "Carica e installa",
     "install": "Installa",
     "update": "Aggiorna",
     "size": "Dimensione",
     "mb": "{{n}} MB",
-    "noFiles": "Nessun file caricato",
-    "deleteFile": "Eliminare questo file dal server? I dispositivi conservano l’app.",
     "link": "Link o ID",
     "playHint": "Sul dispositivo si apre la pagina dello store e l’app preme Installa. Servono lo schermo acceso e il servizio di accessibilità; altrimenti sul dispositivo compare una notifica da toccare. Le app a pagamento non si possono acquistare così.",
     "appstoreHint": "Apple consente solo a una persona di installare app. Il dispositivo riceve una notifica; un tocco apre la pagina dell’app nell’App Store.",
@@ -1530,7 +1532,6 @@
     "packageId": "ID pacchetto",
     "available": "Nuova versione",
     "manager": "Gestore",
-    "recent": "Installazioni e rimozioni recenti",
     "job": {
       "install_app": "Installare {{name}}",
       "package_update": "Aggiornare {{name}}",
@@ -1603,5 +1604,57 @@
     "back": "Torna alle regole abituali",
     "isBack": "valgono di nuovo le regole abituali",
     "given": "{{time}} extra"
+  },
+  "sw": {
+    "hint": "Programmi di installazione e app degli store per i tuoi dispositivi. Ogni software ha una versione attiva: è quella che i dispositivi ricevono quando un gruppo di software lo richiede.",
+    "upload": "Carica software",
+    "add": "Aggiungi software",
+    "new": "Nuovo software per {{system}}",
+    "none": "Ancora nessun software",
+    "choose": "Scegli il software",
+    "source": "Origine",
+    "file": "File su questo server",
+    "fromFile": "Lascia vuoto per usare il nome contenuto nel file.",
+    "fromStore": "Lascia vuoto per usare l’ID.",
+    "versionHint": "Lascia vuoto per leggerla da un .exe.",
+    "idHint": "Necessario per i gruppi di software.",
+    "noId": "Manca, quindi non nei gruppi di software",
+    "active": "Attiva",
+    "makeActive": "Rendi attiva",
+    "newActiveTitle": "Rendere {{version}} la versione attiva?",
+    "newActiveBody": "È più recente di {{old}}. I dispositivi i cui gruppi di software richiedono {{name}} si aggiorneranno da soli.",
+    "deleteTitle": "Eliminare dal server?",
+    "deleteVersion": "I dispositivi conservano ciò che è installato.",
+    "deleteLast": "I dispositivi lo conservano, ma i gruppi di software non potranno più installarlo da qui.",
+    "noMac": "Non c’è ancora un’app per macOS. Puoi già conservare qui i programmi di installazione, ma per ora non si può inviare nulla a un Mac.",
+    "push": "Installa sui dispositivi",
+    "pushTitle": "Installa sui dispositivi",
+    "oneVersion": "Di ogni software viene inviata una sola versione: quella attiva o la più recente tra le selezionate.",
+    "allDevices": "Tutti i dispositivi",
+    "noDevices": "Non è stato aggiunto alcun dispositivo con questo sistema.",
+    "pushTo_one": "Installa su {{count}} dispositivo",
+    "pushTo_other": "Installa su {{count}} dispositivi",
+    "pushed": "Un dispositivo non connesso inizierà alla prossima connessione. L’esito è nel registro attività.",
+    "sent": "Inviato",
+    "keep": "Sempre installati",
+    "keepHint": "Il dispositivo installa da solo tutte le app di questi gruppi di software, dalla raccolta o altrimenti da Google Play, e di nuovo se qualcuno le rimuove. Inizia quando salvi.",
+    "notInstalled": "Non installato",
+    "notKnown": "Non noto",
+    "groupColumn": "Sempre installato da",
+    "installNow": "Installa ora",
+    "nextTry": "Prossimo tentativo {{when}}.",
+    "comesBack": "Verrà reinstallata, perché il dispositivo deve sempre averla: {{groups}}.",
+    "stored": "Su questo server: versione {{version}}",
+    "storedPlain": "Su questo server",
+    "state": {
+      "outdated": "Versione {{version}} in arrivo.",
+      "waiting": "In attesa del dispositivo.",
+      "installing": "Installazione in corso.",
+      "failed": "L’ultimo tentativo non è riuscito.",
+      "asked": "Qualcuno deve confermare sul dispositivo.",
+      "no_source": "Non c’è da dove installarlo. Aggiungilo in Software.",
+      "too_old": "La versione attiva richiede un Android più recente.",
+      "unknown": "Il dispositivo non ha ancora elencato le sue app."
+    }
   }
 }

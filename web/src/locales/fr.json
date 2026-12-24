@@ -376,7 +376,8 @@
     "bundleId": "Identifiant de bundle",
     "packagesHintIos": "Un parent choisit les apps de ce groupe sur l’appareil même, dans l’app sous Administration, car iOS ne dit à aucune app ce qui est installé. Les entrées ici sont facultatives : une app désignée par son identifiant de bundle, comme com.example.game, disparaît de l’écran d’accueil tant que le groupe est bloqué.",
     "usedByShow": "Utilisé par {{count}} : {{name}}",
-    "deviceState": "État"
+    "deviceState": "État",
+    "auditDetails": "Détails"
   },
   "links": {
     "addAll": "Tout ajouter",
@@ -422,7 +423,8 @@
     "reports": "Rapports",
     "rules": "Règles",
     "settings": "Réglages",
-    "help": "Aide"
+    "help": "Aide",
+    "software": "Logiciels"
   },
   "os": {
     "android": "Android",
@@ -1285,7 +1287,8 @@
     "wireguard": "Ce fichier WireGuard est incomplet : il faut [Interface] avec PrivateKey et Address, et [Peer] avec PublicKey et un Endpoint avec port.",
     "play": "Un lien Google Play ou un identifiant comme org.example.app",
     "app_store": "Un lien App Store ou le numéro qu’il contient",
-    "query": "2 à 100 caractères, sans tiret au début"
+    "query": "2 à 100 caractères, sans tiret au début",
+    "package_id": "Saisissez l’identifiant du paquet tel que le gestionnaire l’affiche, par exemple Mozilla.Firefox."
   },
   "sso": {
     "oidc": "Authentification unique (OIDC)",
@@ -1475,11 +1478,13 @@
     "brandLogin": "Toute personne qui ouvre l'adresse peut le lire, connectée ou non. Utile pour dire à qui demander un compte.",
     "brandColor": "Pour les boutons et les liens dans tous les thèmes, quel que soit le choix de chacun. Vide : chaque thème garde sa couleur.",
     "typeText": "Écrivez ou collez ici, puis appuyez sur Envoyer : le texte s’insère à l’endroit du curseur sur l’appareil. Touchez d’abord le champ là-bas. Il n’est pas conservé.",
-    "installFile": "Android : .apk, .apks, .apkm ou .xapk. Windows : .exe, .msi, .msix ou .appx. Le fichier reste sur ce serveur et peut servir à d’autres appareils. N’utilisez que des fichiers d’un éditeur de confiance.",
+    "installFile": "Android : .apk, .apks, .apkm ou .xapk. Windows : .exe, .msi, .msix ou .appx. macOS : .pkg ou .dmg. Le fichier reste sur ce serveur et peut servir à d’autres appareils. N’utilisez que des fichiers d’un éditeur de confiance.",
     "installArguments": "Ce qui permet à un .exe de s’installer sans question, car personne ne voit sa fenêtre. Souvent /S, /silent ou /quiet ; le site de l’éditeur le précise. Un .msi n’en a pas besoin.",
     "playApp": "Copiez le lien avec Partager sur la page de l’appli dans Google Play, ou saisissez l’identifiant, par exemple org.example.app.",
     "appStoreApp": "Copiez le lien avec Partager sur la page de l’appli dans l’App Store, ou saisissez le numéro qui suit « id ».",
-    "packageQuery": "L’ordinateur cherche lui-même : les résultats sont ce qu’il peut installer."
+    "packageQuery": "L’ordinateur cherche lui-même : les résultats sont ce qu’il peut installer.",
+    "packageId": "L’identifiant que le gestionnaire affiche pour le paquet, par exemple Mozilla.Firefox pour winget ou firefox pour Chocolatey. La recherche dans l’onglet Applis d’un ordinateur le trouve.",
+    "softwareId": "Le nom sous lequel les appareils listent le logiciel une fois installé. Windows : le nom de fichier du programme, comme vlc.exe, pas celui de l’installateur. Apple : l’identifiant de bundle. Il permet de choisir le logiciel dans les groupes de logiciels, et au serveur de savoir si un appareil l’a. Tapez pour trouver les logiciels signalés par vos appareils."
   },
   "brand": {
     "intro": "Donnez à l'application votre nom et votre apparence. Un champ vide garde ce que {{name}} propose.",
@@ -1498,20 +1503,17 @@
   "inst": {
     "title": "Installer un logiciel",
     "from": {
-      "file": "Depuis un fichier",
+      "file": "Logithèque",
       "play": "Google Play",
       "appstore": "App Store",
       "managers": "Gestionnaires de paquets"
     },
     "file": "Installateur",
     "arguments": "Arguments",
-    "uploadInstall": "Envoyer et installer",
     "install": "Installer",
     "update": "Mettre à jour",
     "size": "Taille",
     "mb": "{{n}} Mo",
-    "noFiles": "Aucun fichier envoyé",
-    "deleteFile": "Supprimer ce fichier du serveur ? Les appareils gardent l’appli.",
     "link": "Lien ou identifiant",
     "playHint": "La page de la boutique s’ouvre sur l’appareil et l’appli y appuie sur Installer. Il faut l’écran allumé et le service d’accessibilité ; sinon, l’appareil affiche une notification à toucher. Les applis payantes ne peuvent pas être achetées ainsi.",
     "appstoreHint": "Apple ne permet qu’à une personne d’installer des applis. L’appareil reçoit une notification ; un toucher ouvre la page de l’appli dans l’App Store.",
@@ -1530,7 +1532,6 @@
     "packageId": "Identifiant",
     "available": "Nouvelle version",
     "manager": "Gestionnaire",
-    "recent": "Installations et suppressions récentes",
     "job": {
       "install_app": "Installer {{name}}",
       "package_update": "Mettre à jour {{name}}",
@@ -1603,5 +1604,57 @@
     "back": "Revenir aux règles habituelles",
     "isBack": "les règles habituelles s’appliquent de nouveau",
     "given": "{{time}} en plus"
+  },
+  "sw": {
+    "hint": "Installateurs et applis de boutiques pour vos appareils. Chaque logiciel a une version active : c’est celle que les appareils reçoivent quand un groupe de logiciels le demande.",
+    "upload": "Envoyer un logiciel",
+    "add": "Ajouter un logiciel",
+    "new": "Nouveau logiciel pour {{system}}",
+    "none": "Aucun logiciel pour l’instant",
+    "choose": "Choisir un logiciel",
+    "source": "Source",
+    "file": "Fichier sur ce serveur",
+    "fromFile": "Laissez vide pour utiliser le nom contenu dans le fichier.",
+    "fromStore": "Laissez vide pour utiliser l’identifiant.",
+    "versionHint": "Laissez vide pour la lire dans un .exe.",
+    "idHint": "Nécessaire pour les groupes de logiciels.",
+    "noId": "Manquant, donc absent des groupes de logiciels",
+    "active": "Active",
+    "makeActive": "Rendre active",
+    "newActiveTitle": "Faire de {{version}} la version active ?",
+    "newActiveBody": "Elle est plus récente que {{old}}. Les appareils dont les groupes de logiciels demandent {{name}} se mettront alors à jour tout seuls.",
+    "deleteTitle": "Supprimer du serveur ?",
+    "deleteVersion": "Les appareils gardent ce qui est installé.",
+    "deleteLast": "Les appareils le gardent, mais les groupes de logiciels ne pourront plus l’installer d’ici.",
+    "noMac": "Il n’y a pas encore d’appli pour macOS. Vous pouvez déjà déposer des installateurs ici, mais rien ne peut encore être envoyé à un Mac.",
+    "push": "Installer sur des appareils",
+    "pushTitle": "Installer sur des appareils",
+    "oneVersion": "Une seule version de chaque logiciel est envoyée : la version active, ou la plus récente parmi la sélection.",
+    "allDevices": "Tous les appareils",
+    "noDevices": "Aucun appareil avec ce système n’a été ajouté.",
+    "pushTo_one": "Installer sur {{count}} appareil",
+    "pushTo_other": "Installer sur {{count}} appareils",
+    "pushed": "Un appareil non connecté commencera à sa prochaine connexion. Le résultat figure dans le journal d’activité.",
+    "sent": "Envoyé",
+    "keep": "Toujours installés",
+    "keepHint": "L’appareil installe de lui-même toutes les applis de ces groupes de logiciels, depuis la logithèque ou sinon Google Play, et de nouveau si quelqu’un les supprime. Il commence quand vous enregistrez.",
+    "notInstalled": "Non installé",
+    "notKnown": "Inconnu",
+    "groupColumn": "Toujours installé par",
+    "installNow": "Installer maintenant",
+    "nextTry": "Prochain essai {{when}}.",
+    "comesBack": "Elle sera réinstallée, car l’appareil doit toujours l’avoir : {{groups}}.",
+    "stored": "Sur ce serveur : version {{version}}",
+    "storedPlain": "Sur ce serveur",
+    "state": {
+      "outdated": "Version {{version}} à venir.",
+      "waiting": "En attente de l’appareil.",
+      "installing": "Installation en cours.",
+      "failed": "Le dernier essai a échoué.",
+      "asked": "Quelqu’un doit confirmer sur l’appareil.",
+      "no_source": "Aucune source pour l’installer. Ajoutez-le dans Logiciels.",
+      "too_old": "La version active exige un Android plus récent.",
+      "unknown": "L’appareil n’a pas encore listé ses applis."
+    }
   }
 }

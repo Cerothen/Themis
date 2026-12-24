@@ -10,7 +10,7 @@ Apps or programs that belong together, for one system. In a policy the group is 
 
 ![A software group](images/software-group.webp)
 
-The field above the list searches the software your devices have reported, by name and by ID; picking one adds it. Anything else can be typed in and added with **Add app** or Enter. To correct an entry, remove it and add the right one. What to enter:
+The field above the list searches the software your devices have reported, by name and by ID; picking one adds it. A green server symbol marks software that is in your [software library](software.md); point at it for the version. Anything else can be typed in and added with **Add app** or Enter. To correct an entry, remove it and add the right one. What to enter:
 
 | System | What to enter |
 | --- | --- |
@@ -18,7 +18,7 @@ The field above the list searches the software your devices have reported, by na
 | Windows | A program's file name (`minecraft.exe`; renaming the file doesn't help), the package name of a Store app, a whole folder (`C:\Games\*`), or `publisher:Name` for everything signed by one company |
 | iPhone, iPad | A parent picks the apps on the device itself, under Admin. An entry here is optional: an app named by its bundle ID disappears from the Home Screen while the group is blocked |
 
-A Windows program marked with * stands for its whole folder. A software group can also be the only apps allowed in one [user account](devices.md#rules) of a device.
+A Windows program marked with * stands for its whole folder. A software group can also be the only apps allowed in one [user account](devices.md#rules) of a device, or the apps a device [always has installed](devices.md#always-installed). For that, name each app by itself: a publisher can't be installed, and a folder only when it is in the library under that same entry.
 
 ## Hardware groups
 

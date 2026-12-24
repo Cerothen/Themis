@@ -30,6 +30,7 @@ New here? Read [Getting started](getting-started.md) and [How rules work](how-ru
 ## Devices
 
 - [Devices](devices.md)
+- [Software](software.md)
 - [Windows computers](windows.md)
 - [iPhone and iPad](ios.md)
 

@@ -1,4 +1,4 @@
-import { IconChartBar, IconDevices, IconHelpCircle, IconLayoutDashboard, IconPuzzle, IconSchool, IconSettings, IconShieldCheck, IconUsers } from '@tabler/icons-react';
+import { IconChartBar, IconDevices, IconHelpCircle, IconLayoutDashboard, IconPackage, IconPuzzle, IconSchool, IconSettings, IconShieldCheck, IconUsers } from '@tabler/icons-react';
 import { Stack } from '@mantine/core';
 import { tk } from '../i18n';
 import * as E from '../entities';
@@ -17,6 +17,7 @@ import { ReconnectCard } from '../pages/ReconnectCard';
 import { SignInSettings } from '../pages/SignIn';
 import { BrandingSettings } from '../pages/BrandingSettings';
 import { ServerSettings } from '../pages/ServerSettings';
+import { SoftwareTab } from '../pages/Software';
 import { UpdateSettings } from '../pages/Updates';
 import { UsersTab } from '../pages/UsersTab';
 import type { TreeGroup, TreeTab } from './types';
@@ -43,6 +44,13 @@ export const appTree: TreeGroup[] = [
         icon: IconDevices,
         perm: 'devices.view',
         tabs: [osTab('android'), osTab('windows'), osTab('macos'), osTab('ios')],
+      },
+      {
+        id: 'software',
+        labelKey: tk('nav.software'),
+        icon: IconPackage,
+        perm: 'devices.install',
+        tabs: ['android', 'windows', 'macos', 'ios'].map((os) => tab(os, tk(`os.${os}`), undefined, () => <SoftwareTab key={os} os={os} />)),
       },
     ],
   },

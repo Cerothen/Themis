@@ -43,6 +43,9 @@ function reported() {
   for (const [number, direction, seconds] of [['555-0142', 'incoming', 312], ['555-0187', 'blocked', 0], ['555-0110', 'outgoing', 95]]) run('INSERT INTO call_log (id, device_id, device_call_id, child_id, number, direction, started_at, duration_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', `call${n}`, tablet, n, alex, number, direction, iso(-61 * ++n), seconds);
   run(`INSERT INTO time_ledger (id, child_id, device_id, kind, seconds, occurred_at, device_seq) VALUES ('l1', ?, ?, 'used', 5400, ?, 9001), ('l2', ?, ?, 'bank_spent', 600, ?, 9002)`, alex, tablet, iso(-90), alex, tablet, iso(-80));
   for (const [i, os, version, on] of [[4, 'android', 'd26.12.230326', 0], [3, 'windows', 'w26.12.220942', 1], [2, 'android', 'd26.12.221347', 1], [1, 'android', 'd26.12.200915', 0]]) run(`INSERT INTO agent_package (id, name, created_at, os, version, version_code, min_sdk, sha256, size, is_default) VALUES (?, ?, ?, ?, ?, ?, 26, ?, 34567890, ?)`, `pkg${i}`, version, iso(-1440 * (5 - i)), os, version, i, String(i).repeat(64), on);
+  for (const [i, os, name, file, pkg, version, args, size, on] of [[1, 'android', 'Story Reader', 'story-reader.apk', 'org.example.reader', '4.2', '', 23, 0], [2, 'android', 'Story Reader', 'story-reader-5.apk', 'org.example.reader', '5.0', '', 24, 1], [3, 'android', 'Number Garden', 'number-garden.xapk', 'org.example.numbers', '2.1', '', 61, 1], [4, 'windows', 'Paint Box', 'paintbox-setup.exe', 'paintbox.exe', '7.3', '/S', 88, 1]])
+    run(`INSERT INTO app_file (id, name, created_at, os, file_name, package_name, version, arguments, sha256, size, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, `file${i}`, name, iso(-1440 * (6 - i)), os, file, pkg, version, args, String(i).repeat(64), size * 1e6, on);
+  run(`INSERT INTO app_file (id, name, created_at, os, source, store_id, package_name, is_active) VALUES ('file5', 'Star Map', ?, 'android', 'play', 'org.example.stars', 'org.example.stars', 1)`, iso(-300));
   db.close();
 }
 reported();
@@ -130,6 +133,8 @@ try {
   await shot('chore', open('/children/chores', 'Empty the dishwasher'));
   await plain('devices', '/devices');
   for (const [name, label] of [['device-status', 'Status'], ['device-rules', 'Rules'], ['device-actions', 'Actions'], ['device-screen', 'Screen']]) await shot(name, then(open('/devices', 'Kitchen tablet'), () => tab(label)));
+  await shot('device-apps', then(open('/devices', 'Kitchen tablet'), () => tab('Apps'), () => page.getByText('Not installed').first().waitFor(), () => page.getByText('Always installed', { exact: true }).evaluate((e) => { e.scrollIntoView(); })));
+  await plain('software', '/software');
   await shot('add-device', then(at('/devices'), () => button('Add device').click(), () => button('Create a code').click()));
   await shot('policy-editor', then(open('/policies', 'School child'), () => tab('Time')));
   await shot('policy-import', then(at('/policies'), () => button('Import or use a template').click()));
@@ -219,6 +224,11 @@ async function seed(game) {
   const { policy } = await api('POST', '/policies/import', { template: 'young-child' }).then((r) => ({ policy: r }));
   void policy;
   const video = await make('/software-groups', { name: 'Video apps', os: 'android', color: '#e8590c', packages: [{ packageName: 'org.example.video' }, { packageName: 'org.example.music' }] });
+  const learn = await make('/software-groups', { name: 'School apps', os: 'android', color: '#2f9e44', packages: ['org.example.reader', 'org.example.numbers', 'org.example.stars'].map((packageName) => ({ packageName })) });
+  const tablet = (await list('/devices')).find((d) => d.name === 'Kitchen tablet').id;
+  await api('POST', '/locks', { kind: 'device', id: tablet, takeOver: false });
+  await api('PUT', `/devices/${tablet}/software-groups`, { softwareGroupIds: [learn] });
+  await api('DELETE', `/locks/device/${tablet}`).catch(() => {});
   await make('/hardware-groups', { name: 'Nothing risky', os: 'android', features: [{ featureId: 'camera', action: 'allow' }, { featureId: 'usb_file_transfer', action: 'block' }, { featureId: 'tethering', action: 'block' }] });
   await make('/wifi-groups', { name: 'Home', networks: [{ ssid: 'Our house', action: 'add', security: 'wpa2_wpa3', hidden: false, autoJoin: true, password: 'made-up-password' }] });
   const ads = await make('/domain-groups', { name: 'Ads and trackers', sourceUrl: 'https://lists.example.org/hosts.txt', sourceFormat: 'hosts', refreshHours: 24, domains: [{ domain: 'ads.example.net' }] });

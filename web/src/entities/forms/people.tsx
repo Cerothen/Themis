@@ -37,6 +37,29 @@ const policyLinks = (path: string): Related => ({
 export const childPolicyLinks = policyLinks('/children');
 export const devicePolicyLinks = policyLinks('/devices');
 
+export const deviceSoftware: Related = {
+  key: 'softwareGroupIds',
+  url: (id) => `/devices/${id}/software-groups`,
+  fromServer: (b) => (b.softwareGroupIds as string[] | null) ?? [],
+  toServer: (v) => ({ softwareGroupIds: v }),
+  empty: [],
+};
+
+/** The software groups whose apps the device installs by itself. */
+function SoftwareLinks({ p }: { p: FormProps }) {
+  const { t } = useTranslation();
+  const can = useCan();
+  const os = String(p.d.os ?? '');
+  const opts = useOptions('/software-groups', (e) => e.os === os);
+  const ids = (p.d.softwareGroupIds as string[]) ?? [];
+  return (
+    <KtFieldset legend={t('sw.keep')}>
+      <Text size="xs" c="dimmed">{t('sw.keepHint')}</Text>
+      <LinkRows sorted ro={p.ro || !can('devices.install')} field="softwareGroupId" kind="software-group" initial={{ os }} options={opts} rows={ids.map((x) => ({ softwareGroupId: x }))} onChange={(r) => p.set('softwareGroupIds', r.map((x) => String(x.softwareGroupId)))} />
+    </KtFieldset>
+  );
+}
+
 type Assignment = { loginMode: string; defaultChildId?: string; childIds: string[]; users: DeviceUser[] };
 
 export const deviceAssignment: Related = {
@@ -160,6 +183,9 @@ export function useDeviceTabs(p: FormProps): FormTab[] {
     </Stack>
   );
   const id = p.id ?? '';
+  const fields: Record<string, string[]> = { rules: ['assignment', 'policyIds'], apps: ['softwareGroupIds'] };
+  // These hold a table, a picture or a terminal.
+  const wide = ['screen', 'apps', 'files', 'terminal', 'logs'];
   // These show the user on the device's screen, and start again when that changes.
   const own = ['screen', 'apps', 'files', 'logs'];
   const active = status.data?.inUse;
@@ -169,14 +195,14 @@ export function useDeviceTabs(p: FormProps): FormTab[] {
     ['rules', true, () => rules],
     ['actions', true, () => <DeviceActionsPanel id={id} name={String(p.d.name ?? '')} />],
     ['screen', can('devices.screen'), () => <DeviceScreenPanel key={who} id={id} />],
-    ['apps', true, () => <DeviceAppsPanel key={who} id={id} os={String(p.d.os ?? '')} />],
+    ['apps', true, () => <DeviceAppsPanel key={who} id={id} os={String(p.d.os ?? '')} groups={!p.d.parentId && ['android', 'windows', 'ios'].includes(String(p.d.os)) && <SoftwareLinks p={p} />} />],
     ['files', can('devices.files'), () => <ConnectFirst key={who} hint={t('files.connectHint')}>{() => <DeviceFiles id={id} />}</ConnectFirst>],
     ['terminal', ['android', 'windows'].includes(String(p.d.os)) && can('devices.terminal'), () => <ConnectFirst hint={t('term.hint')}>{() => <Suspense fallback={<Loader size="sm" />}><DeviceTerminal id={id} /></Suspense>}</ConnectFirst>],
     ['network', true, () => <DeviceNetworkPanel id={id} />],
     ['logs', !!status.data?.debugBuild && can('devices.logs'), () => <ConnectFirst key={who} hint={t('dev.logs.connectHint')}>{() => <DeviceLogsPanel id={id} name={String(p.d.name ?? '')} />}</ConnectFirst>],
   ];
   return panels.filter(([, ok]) => ok).map(([k, , body]) => ({
-    id: k, label: t(`dev.tab.${k}`), fields: k === 'rules' ? ['assignment', 'policyIds'] : undefined,
+    id: k, label: t(`dev.tab.${k}`), fields: fields[k], wide: wide.includes(k),
     content: () => <>{own.includes(k) && active && !active.main && <ActiveUser id={id} active={active} />}{body()}</>,
   }));
 }

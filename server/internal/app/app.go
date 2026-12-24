@@ -327,6 +327,7 @@ func (a *App) housekeeping(ctx context.Context) {
 		if err := a.Deps.BackupIfDue(ctx); err != nil {
 			slog.Warn("scheduled backup", "err", err)
 		}
+		a.Deps.InstallRequired(ctx, "")
 		if err := a.Deps.WeeklySummary(ctx); err != nil {
 			slog.Warn("weekly summary", "err", err)
 		}

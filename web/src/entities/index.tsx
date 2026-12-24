@@ -9,7 +9,7 @@ import { useFormat } from '../lib/format';
 import { rules } from '../lib/validate';
 import { defineEntity } from './define';
 import type { Ent } from './rest';
-import { ChildGeneral, ChoreForm, IdpClaim, UserForm, childPolicyLinks, deviceAssignment, devicePolicyLinks, useChildTabs, useDeviceTabs, useGroupTabs } from './forms/people';
+import { ChildGeneral, ChoreForm, IdpClaim, UserForm, childPolicyLinks, deviceAssignment, devicePolicyLinks, deviceSoftware, useChildTabs, useDeviceTabs, useGroupTabs } from './forms/people';
 import { BEHAVIORS, HolidayForm, OsField, holidayProblems, placeProblems, rowProblems, appProblems, sourceProblems, wifiProblems, useDomainTabs, useHardwareTabs, usePhoneTabs, usePlaceTabs, useScheduleTabs, useSoftwareTabs, useWifiTabs, windowProblems } from './forms/groups';
 import { useGameTabs, useEarningTabs, useGameGroupTabs } from './forms/learning';
 import { gameHelp } from '../help/topics';
@@ -37,7 +37,7 @@ export const child = defineEntity({
 });
 
 /** What the dashboard knows about each device, renewed with every event of a device. */
-function useDeviceStates() {
+export function useDeviceStates() {
   const live = useQuery({ queryKey: ['live'], queryFn: () => unwrap(api.GET('/api/v1/live')), refetchInterval: 60_000 }).data;
   return useMemo(() => {
     const by = new Map(live?.devices?.map((d) => [d.id, d.state]));
@@ -48,7 +48,7 @@ function useDeviceStates() {
 export const device = defineEntity({
   kind: 'device', path: '/devices', useMore: useDeviceStates, one: tk('e.device.one'), many: tk('e.device.many'), viewPerm: 'devices.view', editPerm: 'devices.edit', noCreate: true, noDelete: true,
   columns: (t) => [{ key: 'state', title: t('f.deviceState'), card: 'badge', filter: 'select', value: (r) => str(r.state) && t(`devState.${r.state}`), render: (r) => (r.state ? <KtDeviceState state={r.state as DeviceState} /> : null) }, osCol(t), { key: 'model', title: t('f.model'), card: 'kv', filter: 'text', value: (r) => `${str(r.manufacturer)} ${str(r.model)}`.trim() }, { key: 'agentVersion', title: t('f.agentVersion'), card: 'kv', filter: 'text', value: (r) => str(r.agentVersion), render: (r) => <KtAgentVersion os={str(r.os)} version={str(r.agentVersion)} /> }, { key: 'lastSeenAt', title: t('f.lastSeen'), card: 'kv', value: (r) => str(r.lastSeenAt), render: (r) => <Ago at={str(r.lastSeenAt)} /> }],
-  blank: () => ({ name: '' }), useTabs: useDeviceTabs, Footer: DeviceFooter, related: [deviceAssignment, devicePolicyLinks],
+  blank: () => ({ name: '' }), useTabs: useDeviceTabs, Footer: DeviceFooter, related: [deviceAssignment, devicePolicyLinks, deviceSoftware],
   serverKeys: ['os', 'parentId', 'model', 'manufacturer', 'osVersion', 'sdk', 'agentVersion', 'controlTier', 'timezone', 'battery', 'phoneNumber', 'enrolledAt', 'lastSeenAt'],
 });
 

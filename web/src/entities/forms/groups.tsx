@@ -6,7 +6,7 @@ import { useRegistry } from '../../api/hooks';
 import { tk } from '../../i18n';
 import { useRegistryText } from '../../lib/registryText';
 import { Info, info } from '../../help/help';
-import { AppField, nameOf, useKnownApps, wholeFolder } from '../../kit/AppField';
+import { AppField, StoredMark, nameOf, useKnownApps, wholeFolder } from '../../kit/AppField';
 import { AppName } from '../../kit/AppName';
 import { KtDataTable } from '../../kit/KtDataTable';
 import { useProblem, type FormTab } from '../../kit/KtFormState';
@@ -141,7 +141,7 @@ function SoftwareList(p: FormProps) {
   const rows = rowsOf(p.d, 'packages').map((r, i) => {
     const id = String(r.packageName ?? '');
     const app = known.find((a) => a.package.toLowerCase() === id.toLowerCase());
-    return { id, name: app ? nameOf(app) : id, wrong: problem(`packages[${i}].packageName`) };
+    return { id, name: app ? nameOf(app) : id, app, wrong: problem(`packages[${i}].packageName`) };
   });
   const taken = new Set(rows.map((r) => r.id.toLowerCase()));
   const pc = os === 'windows', apple = os === 'ios';
@@ -181,7 +181,7 @@ function SoftwareList(p: FormProps) {
       <KtDataTable
         rows={rows} id={(r) => r.id}
         columns={[
-          { key: 'name', title: t('f.name'), card: 'title', filter: 'text', search: (r) => `${r.name}\n${r.id}`, value: (r) => r.name, render: (r) => <AppName id={r.id} label={r.name} /> },
+          { key: 'name', title: t('f.name'), card: 'title', filter: 'text', search: (r) => `${r.name}\n${r.id}`, value: (r) => r.name, render: (r) => <Group gap={6} wrap="nowrap"><AppName id={r.id} label={r.name} /><StoredMark app={r.app} /></Group> },
           { key: 'id', title: t(os === 'android' ? 'f.packageName' : apple ? 'f.bundleId' : 'f.programName'), card: 'kv', value: (r) => r.id, render: (r) => <><Text size="sm" style={{ wordBreak: 'break-all' }}>{r.id}</Text>{r.wrong && <Text size="xs" c="red">{r.wrong}</Text>}</> },
         ]}
         actions={p.ro ? undefined : [{ label: t('links.remove'), button: true, color: 'red', onClick: (r) => { picked.current = undefined; p.set('packages', rowsOf(p.d, 'packages').filter((x) => x.packageName !== r.id)); } }]}
