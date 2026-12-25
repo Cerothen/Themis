@@ -162,10 +162,7 @@ func registerLinks(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "get-child-policies", Method: http.MethodGet, Path: Prefix + "/children/{id}/policies", Tags: ch, Summary: "A child's policies in order"},
 		func(ctx context.Context, in *idPath) (*struct{ Body PolicyLinks }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "children.view"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeChild(p, in.ID); err != nil {
+			if err := d.mayChild(p, "children.view", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			return d.readLinks(ctx, "child_id", in.ID)
@@ -173,10 +170,7 @@ func registerLinks(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "set-child-policies", Method: http.MethodPut, Path: Prefix + "/children/{id}/policies", Tags: ch, Summary: "Set a child's policies in order (needs the child's edit lock)"},
 		func(ctx context.Context, in *linksIn) (*struct{ Body PolicyLinks }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "children.edit"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeChild(p, in.ID); err != nil {
+			if err := d.mayChild(p, "children.edit", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			return d.writeLinks(ctx, p, "child", "child_id", in.ID, in.Body.PolicyIDs)
@@ -184,10 +178,7 @@ func registerLinks(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "get-device-policies", Method: http.MethodGet, Path: Prefix + "/devices/{id}/policies", Tags: dv, Summary: "A device's policies in order (its OS default always comes last)"},
 		func(ctx context.Context, in *idPath) (*struct{ Body PolicyLinks }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "devices.view"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+			if err := d.mayDevice(ctx, p, "devices.view", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			return d.readLinks(ctx, "device_id", in.ID)
@@ -195,10 +186,7 @@ func registerLinks(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "set-device-policies", Method: http.MethodPut, Path: Prefix + "/devices/{id}/policies", Tags: dv, Summary: "Set a device's policies in order (needs the device's edit lock)"},
 		func(ctx context.Context, in *linksIn) (*struct{ Body PolicyLinks }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "devices.edit"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+			if err := d.mayDevice(ctx, p, "devices.edit", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			return d.writeLinks(ctx, p, "device", "device_id", in.ID, in.Body.PolicyIDs)
@@ -249,10 +237,7 @@ func registerLinks(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "get-device-assignment", Method: http.MethodGet, Path: Prefix + "/devices/{id}/assignment", Tags: dv, Summary: "Who uses a device"},
 		func(ctx context.Context, in *idPath) (*struct{ Body Assignment }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "devices.view"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+			if err := d.mayDevice(ctx, p, "devices.view", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			return readAssignment(ctx, in.ID)
@@ -263,11 +248,7 @@ func registerLinks(api huma.API, d *Deps) {
 			Body Assignment
 		}) (*struct{ Body Assignment }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "devices.edit"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
-				// Unassigned devices are only visible to administrators.
+			if err := d.mayDevice(ctx, p, "devices.edit", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			if err := crud.CheckLock(ctx, d.env, p, "device", in.ID); err != nil {
@@ -334,10 +315,7 @@ func registerLinks(api huma.API, d *Deps) {
 			Body Credential
 		}) (*struct{}, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "children.edit"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeChild(p, in.ID); err != nil {
+			if err := d.mayChild(p, "children.edit", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			hash := ""
@@ -362,10 +340,7 @@ func registerLinks(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "list-temp-windows", Method: http.MethodGet, Path: Prefix + "/children/{id}/temp-windows", Tags: ch, Summary: "A child's temporary windows that have not ended"},
 		func(ctx context.Context, in *idPath) (*struct{ Body []TempWindow }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "children.view"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeChild(p, in.ID); err != nil {
+			if err := d.mayChild(p, "children.view", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			rows, err := d.DB.QueryContext(ctx, `SELECT id, mode, limit_minutes, earning_allowed, allow_bank, starts_at, ends_at, device_id, created_by
@@ -390,10 +365,7 @@ func registerLinks(api huma.API, d *Deps) {
 			Body TempWindow
 		}) (*struct{ Body TempWindow }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "children.time"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeChild(p, in.ID); err != nil {
+			if err := d.mayChild(p, "children.time", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			t := in.Body
@@ -420,10 +392,7 @@ func registerLinks(api huma.API, d *Deps) {
 			Window string `path:"window"`
 		}) (*struct{}, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "children.time"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeChild(p, in.ID); err != nil {
+			if err := d.mayChild(p, "children.time", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			if _, err := d.DB.ExecContext(ctx, `DELETE FROM temp_window WHERE id = ? AND child_id = ?`, in.Window, in.ID); err != nil {

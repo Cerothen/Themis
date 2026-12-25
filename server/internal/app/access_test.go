@@ -23,7 +23,7 @@ func TestAccessFile(t *testing.T) {
 		for _, p := range perms {
 			rules = append(rules, obj{"permission": p, "effect": "allow"})
 		}
-		group := createdID(admin, "/api/v1/groups", obj{"name": name, "idpClaim": "", "rules": rules, "children": []obj{}})
+		group := createdID(admin, "/api/v1/groups", obj{"name": name, "idpClaim": "", "rules": rules, "children": []obj{}, "devices": []obj{}})
 		admin.do("POST", "/api/v1/users/builtin", obj{"username": name, "name": name, "email": "", "password": "correct horse", "isAdmin": false, "groups": []string{group}}, 201, nil)
 		jar, _ := cookiejar.New(nil)
 		c := &client{t: t, base: admin.base, http: &http.Client{Transport: admin.http.Transport, Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}

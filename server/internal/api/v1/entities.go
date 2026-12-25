@@ -291,6 +291,11 @@ type ChildLink struct {
 	ChildID string `json:"childId" db:"child_id"`
 }
 
+// DeviceLink names a device.
+type DeviceLink struct {
+	DeviceID string `json:"deviceId" db:"device_id"`
+}
+
 // User is a parent or other adult. Users are created with POST /users/builtin
 // or at first sign-in.
 type User struct {
@@ -317,11 +322,13 @@ type Group struct {
 	entity.Meta
 	IdpClaim string       `json:"idpClaim" db:"idp_claim" doc:"Members are synced from this IdP group claim at each sign-in"`
 	Rules    []GroupRule  `json:"rules" child:"perm_group_rule,group_id"`
-	Children []ChildLink  `json:"children" child:"group_child,group_id" doc:"Children members of this group can see"`
+	Children []ChildLink  `json:"children" child:"group_child,group_id" doc:"The children that the group's child permissions are about; members see only these"`
+	Devices  []DeviceLink `json:"devices" child:"group_device,group_id" doc:"The devices that the group's device permissions are about; members see only these"`
 	UsedBy   *crud.UsedBy `json:"usedBy,omitempty" readOnly:"true"`
 }
 
-// GroupRule allows or denies one permission.
+// GroupRule allows or denies one permission. What a group has no rule for is unset: the
+// person's next group decides.
 type GroupRule struct {
 	Permission string `json:"permission" db:"permission"`
 	Effect     string `json:"effect" db:"effect" enum:"allow,deny"`

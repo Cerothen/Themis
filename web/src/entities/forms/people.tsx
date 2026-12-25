@@ -1,15 +1,14 @@
-import { Button, Checkbox, Group, Loader, SegmentedControl, Select, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Button, Checkbox, Group, Loader, SimpleGrid, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation } from '@tanstack/react-query';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../../api/client';
-import { useCan, usePermissions } from '../../api/hooks';
+import { useCan } from '../../api/hooks';
 import { tk } from '../../i18n';
 import { useConfirm } from '../../kit/KtConfirm';
 import type { FormTab } from '../../kit/KtFormState';
 import { KtFieldset } from '../../kit/KtFieldset';
-import { info } from '../../help/help';
 import { ChildAvatar, ChildSignIn, ChildTempWindows, ChildTime } from '../../pages/ChildWindow';
 import { DeviceFiles } from '../../pages/DeviceFiles';
 import { DeviceAppsPanel } from '../../pages/DeviceApps';
@@ -19,9 +18,9 @@ import { ConnectFirst, DeviceActionsPanel, DeviceNetworkPanel, DeviceScreenPanel
 import type { FormProps, Related } from '../define';
 import { useOptions } from '../rest';
 import { errorText } from '../../api/errors';
-import { permissionOptions, useRegistryText } from '../../lib/registryText';
+import { PermissionTable } from './permissions';
 import { ResetPassword } from './resetPassword';
-import { LinkRows, PickLink, RowList, useBind, type Row } from './ui';
+import { LinkRows, PickLink, useBind, type Row } from './ui';
 import { useGameRefs } from './learning';
 
 /** The terminal is big and rarely needed, so it is only loaded when it is opened. */
@@ -55,7 +54,7 @@ function SoftwareLinks({ p }: { p: FormProps }) {
   return (
     <KtFieldset legend={t('sw.keep')}>
       <Text size="xs" c="dimmed">{t('sw.keepHint')}</Text>
-      <LinkRows sorted ro={p.ro || !can('devices.install')} field="softwareGroupId" kind="software-group" initial={{ os }} options={opts} rows={ids.map((x) => ({ softwareGroupId: x }))} onChange={(r) => p.set('softwareGroupIds', r.map((x) => String(x.softwareGroupId)))} />
+      <LinkRows sorted ro={p.ro || !can('devices.install', p.id)} field="softwareGroupId" kind="software-group" initial={{ os }} options={opts} rows={ids.map((x) => ({ softwareGroupId: x }))} onChange={(r) => p.set('softwareGroupIds', r.map((x) => String(x.softwareGroupId)))} />
     </KtFieldset>
   );
 }
@@ -194,12 +193,12 @@ export function useDeviceTabs(p: FormProps): FormTab[] {
     ['status', true, () => <><ActiveUser id={id} active={active} /><DeviceStatusPanel id={id} /></>],
     ['rules', true, () => rules],
     ['actions', true, () => <DeviceActionsPanel id={id} name={String(p.d.name ?? '')} />],
-    ['screen', can('devices.screen'), () => <DeviceScreenPanel key={who} id={id} />],
+    ['screen', can('devices.screen', id), () => <DeviceScreenPanel key={who} id={id} />],
     ['apps', true, () => <DeviceAppsPanel key={who} id={id} os={String(p.d.os ?? '')} groups={!p.d.parentId && ['android', 'windows', 'ios'].includes(String(p.d.os)) && <SoftwareLinks p={p} />} />],
-    ['files', can('devices.files'), () => <ConnectFirst key={who} hint={t('files.connectHint')}>{() => <DeviceFiles id={id} />}</ConnectFirst>],
-    ['terminal', ['android', 'windows'].includes(String(p.d.os)) && can('devices.terminal'), () => <ConnectFirst hint={t('term.hint')}>{() => <Suspense fallback={<Loader size="sm" />}><DeviceTerminal id={id} /></Suspense>}</ConnectFirst>],
+    ['files', can('devices.files', id), () => <ConnectFirst key={who} hint={t('files.connectHint')}>{() => <DeviceFiles id={id} />}</ConnectFirst>],
+    ['terminal', ['android', 'windows'].includes(String(p.d.os)) && can('devices.terminal', id), () => <ConnectFirst hint={t('term.hint')}>{() => <Suspense fallback={<Loader size="sm" />}><DeviceTerminal id={id} /></Suspense>}</ConnectFirst>],
     ['network', true, () => <DeviceNetworkPanel id={id} />],
-    ['logs', !!status.data?.debugBuild && can('devices.logs'), () => <ConnectFirst key={who} hint={t('dev.logs.connectHint')}>{() => <DeviceLogsPanel id={id} name={String(p.d.name ?? '')} />}</ConnectFirst>],
+    ['logs', !!status.data?.debugBuild && can('devices.logs', id), () => <ConnectFirst key={who} hint={t('dev.logs.connectHint')}>{() => <DeviceLogsPanel id={id} name={String(p.d.name ?? '')} />}</ConnectFirst>],
   ];
   return panels.filter(([, ok]) => ok).map(([k, , body]) => ({
     id: k, label: t(`dev.tab.${k}`), fields: fields[k], wide: wide.includes(k),
@@ -257,30 +256,20 @@ export function UserForm(p: FormProps) {
 
 export function useGroupTabs(p: FormProps): FormTab[] {
   const { t } = useTranslation();
-  const perms = usePermissions().data ?? [];
-  const reg = useRegistryText();
   const children = useOptions('/children');
-  const rules = (p.d.rules as Row[] | null) ?? [];
+  const devices = useOptions('/devices');
   return [
+    { id: 'rules', label: t('f.permissions'), fields: ['rules'], content: () => <PermissionTable p={p} /> },
     {
-      id: 'rules', label: t('f.rules'), fields: ['rules'], content: () => (
-        <Stack gap="xs">
-          <Text size="xs" c="dimmed">{t('f.rulesHint')}</Text>
-          <RowList ro={p.ro} rows={rules} onChange={(r) => p.set('rules', r)} addLabel={t('f.addRule')} blank={() => ({ permission: perms.find((x) => !rules.some((r) => r.permission === x.id))?.id ?? '', effect: 'allow' })}
-            render={(r, set) => (
-              <>
-                <Select {...info('permission', t('f.permission'))} searchable data={permissionOptions(perms, reg)} value={String(r.permission ?? '')} onChange={(v) => v && set('permission', v)} disabled={p.ro} style={{ flex: 1 }} allowDeselect={false} />
-                <SegmentedControl size="xs" disabled={p.ro} value={String(r.effect)} onChange={(v) => set('effect', v)} data={[{ value: 'allow', label: t('f.allow') }, { value: 'deny', label: t('f.deny') }]} />
-              </>
-            )} />
-        </Stack>
-      ),
-    },
-    {
-      id: 'children', label: t('f.visibleChildren'), fields: ['children'], content: () => (
-        <Stack gap="xs">
-          <Text size="xs" c="dimmed">{t('f.visibleChildrenHint')}</Text>
-          <LinkRows sorted ro={p.ro} field="childId" kind="child" options={children} rows={(p.d.children as Row[] | null) ?? []} onChange={(r) => p.set('children', r.map((x) => ({ childId: x.childId })))} />
+      id: 'links', label: t('f.childrenAndDevices'), fields: ['children', 'devices'], content: () => (
+        <Stack>
+          <Text size="xs" c="dimmed">{t('f.groupLinksHint')}</Text>
+          <KtFieldset legend={t('nav.children')}>
+            <LinkRows sorted bulk={[{ label: t('links.addAll'), options: children }]} ro={p.ro} field="childId" kind="child" options={children} rows={(p.d.children as Row[] | null) ?? []} onChange={(r) => p.set('children', r.map((x) => ({ childId: x.childId })))} />
+          </KtFieldset>
+          <KtFieldset legend={t('nav.devices')}>
+            <LinkRows sorted bulk={[{ label: t('links.addAll'), options: devices }]} ro={p.ro} field="deviceId" kind="device" options={devices} rows={(p.d.devices as Row[] | null) ?? []} onChange={(r) => p.set('devices', r.map((x) => ({ deviceId: x.deviceId })))} />
+          </KtFieldset>
         </Stack>
       ),
     },

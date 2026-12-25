@@ -56,7 +56,7 @@ func registerDashboard(api huma.API, d *Deps) {
 			}
 			out := Live{Children: []ChildLive{}, Devices: []DeviceLive{}}
 			if p.Can("children.view") {
-				w, args := childScope(p)
+				w, args := childScope(p, "children.view")
 				if w != "" {
 					w = "WHERE " + w
 				}
@@ -81,7 +81,7 @@ func registerDashboard(api huma.API, d *Deps) {
 				}
 			}
 			if p.Can("devices.view") {
-				w, args := deviceScope(p)
+				w, args := deviceScope(p, "devices.view")
 				if w != "" {
 					w = "WHERE " + w
 				}

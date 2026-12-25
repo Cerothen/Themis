@@ -170,7 +170,7 @@ func registerCustomGames(api huma.API, d *Deps) {
 			}
 			out := []games.Session{}
 			for _, x := range l {
-				if p.CanSeeChild(x.ChildID) {
+				if p.CanChild("reports.view", x.ChildID) {
 					out = append(out, x)
 				}
 			}

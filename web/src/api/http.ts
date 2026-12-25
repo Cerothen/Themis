@@ -25,7 +25,13 @@ const LONGEST_PAUSE_MS = 30_000;
 /** How often one request is sent again before the page hears of the refusal. */
 const AGAIN = 3;
 
-export interface Person { isAdmin: boolean; permissions?: string[] | null }
+export interface Person { isAdmin: boolean; permissions?: string[] | null; itemPermissions?: Record<string, string[] | null> }
+
+/**
+ * The permissions a person holds, or those for one child or device. An item that the answer of
+ * /me doesn't know yet, because it was just added, goes by all of them.
+ */
+export const held = (p: Person, id?: string | null) => (id && !p.isAdmin && p.itemPermissions?.[id]) || p.permissions;
 
 const rules = Object.entries(access as Record<string, string[]>).map(([path, any]) => ({ parts: path.split('/'), any }));
 let who: Person | undefined;
@@ -46,14 +52,17 @@ export function mayRead(p: Person, path: string): boolean {
   const fits = rules.filter((r) => r.parts.length === parts.length && r.parts.every((x, i) => x === parts[i] || x === '{}'));
   // An exact name comes before a placeholder: /custom-games/sessions is not a game.
   const best = fits.sort((a, b) => a.parts.filter((x) => x === '{}').length - b.parts.filter((x) => x === '{}').length)[0];
-  return !best || best.any.some((perm) => p.permissions?.includes(perm));
+  if (!best) return true;
+  const id = parts[1] === 'children' || parts[1] === 'devices' ? parts[2] : undefined;
+  const mine = held(p, id);
+  return best.any.some((perm) => mine?.includes(perm));
 }
 
 /** Told by useMe who is signed in, null for nobody. */
 export function setPerson(p: Person | null) {
   signedOut = !p;
   who = p ?? undefined;
-  const now = JSON.stringify([p?.isAdmin, p?.permissions]);
+  const now = JSON.stringify([p?.isAdmin, p?.permissions, p?.itemPermissions]);
   if (now !== known) refused.clear();
   known = now;
 }

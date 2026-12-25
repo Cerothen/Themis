@@ -402,7 +402,7 @@ func TestSignInWithProvider(t *testing.T) {
 		c.Auth.OIDC.AutoCreateUsers, c.Auth.OIDC.EndSessionLogout = true, true
 	})
 	front.Config.Handler = a.Handler
-	admin.do("POST", "/api/v1/groups", obj{"name": "Parents", "idpClaim": "parents", "rules": []obj{{"permission": "children.view", "effect": "allow"}}, "children": []obj{}}, 201, nil)
+	admin.do("POST", "/api/v1/groups", obj{"name": "Parents", "idpClaim": "parents", "rules": []obj{{"permission": "children.view", "effect": "allow"}}, "children": []obj{}, "devices": []obj{}}, 201, nil)
 
 	person := func() *client {
 		c := &client{t: t, base: front.URL, http: &http.Client{Transport: front.Client().Transport}}

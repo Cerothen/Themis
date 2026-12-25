@@ -15,7 +15,7 @@ A React single-page app (Vite, TypeScript, Mantine), embedded in the server bina
 | Policies | Child, Device, Defaults. Export from the row menu; import a file or start from a template. The default policies can only be edited: they can't be made, deleted or changed in bulk, and none of their settings can be unset |
 | Policy groups | Software, Hardware, Wi-Fi, Domains, Phone numbers, Schedules, Holidays, Places |
 | Learning | Games (every one can be tried and downloaded), Custom games (uploads, which also replace built-in games), Game groups, Earning |
-| Reports | Usage, Activity, Learning, Policy, Location. The last 7 days unless changed. Usage adds up several children and leaves out parts of the system unless **Show system** is on |
+| Reports | Usage, Activity, Learning, Policy, Location. The last 7 days unless changed. Usage adds up several children and leaves out parts of the system unless **Show system** is on. Every table has its filters in a row above it, a dropdown for each column with categories, and pages of 10, 25, 50, 100 or 250 rows (`KtDataTable report`); totals and CSV cover all filtered rows |
 | Settings | Server, Users and groups, Sign-in (administrators: OIDC and forward auth, read-only when the configuration file sets them), Notifications, Agents (newest first; the latest of each system in bold, the default highlighted in the theme's colour; ticked rows are deleted together, the default can't be ticked; uploading a newer one asks whether it becomes the default), Activity log |
 | Help | The documents of `docs/guide`, with contents and search. Also readable signed out |
 
@@ -95,13 +95,13 @@ Text that doesn't fit ends in "…" and shows in full under the mouse, at the ke
 
 ## Live
 
-One WebSocket. An event makes the page fetch what is on screen again, at most every 2 seconds, and only what it can have changed (`touches` in `web/src/app/live.ts`): the lists of policies, groups and games only after `entity.changed`, the person's own account only after a user or group changed. `lock.changed` only refreshes the lists' lock column. A lost connection is tried again after 5 seconds, then ever later up to a minute, and not while the page is in the background; after it, what is older than the connection is fetched again.
+One WebSocket. An event makes the page fetch what is on screen again, at most every 2 seconds, and only what it can have changed (`touches` in `web/src/app/live.ts`): the lists of policies, groups and games only after `entity.changed`, the person's own account and permissions only after a user, group, child or device changed. `lock.changed` only refreshes the lists' lock column. A lost connection is tried again after 5 seconds, then ever later up to a minute, and not while the page is in the background; after it, what is older than the connection is fetched again.
 
 ## No refused requests
 
 Many servers stand behind something that blocks whoever makes requests that are refused (fail2ban, CrowdSec). In normal use the app must not cause any, whatever the person may do. All requests go through `web/src/api/http.ts`:
 
-- `web/src/api/access.json` names the permissions that open each `GET`. A read the person may not make is answered in the page and never sent. The file is made from the server's routes by `UPDATE_ACCESS=1 go test ./internal/app -run TestAccessFile`, and that test fails when it is out of date.
+- `web/src/api/access.json` names the permissions that open each `GET`. A read the person may not make is answered in the page and never sent; below one child or device, the permissions for that one count (`itemPermissions` of `/me`). The file is made from the server's routes by `UPDATE_ACCESS=1 go test ./internal/app -run TestAccessFile`, and that test fails when it is out of date.
 - A read that is refused all the same isn't repeated until the person's permissions change. Only an unreachable server is asked again by itself.
 - Once a request says that nobody is signed in, only the sign-in is asked.
 - After 20 quiet seconds, or when the page comes back to the front, the first read goes alone and the others follow its answer. A page of requests sent while an HTTP/3 connection opens gets `425 Too Early` from some proxies.

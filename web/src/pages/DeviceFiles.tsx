@@ -25,7 +25,7 @@ export function DeviceFiles({ id }: { id: string }) {
   const can = useCan();
   const confirm = useConfirm();
   const qc = useQueryClient();
-  const write = can('devices.files.write');
+  const write = can('devices.files.write', id);
   const [dir, setDir] = useState(HOME);
   const [list, setList] = useState<string | null>(null);
   const [folder, setFolder] = useState('');

@@ -1,8 +1,9 @@
-import { Card, Group, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Group, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
+import { useCan } from '../api/hooks';
 import { useOptions } from '../entities/rest';
 import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
@@ -16,11 +17,13 @@ const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000
 export function LocationReport() {
   const { t } = useTranslation();
   const fmt = useFormat();
-  const devices = useOptions('/devices');
+  const can = useCan();
+  // Where a device was belongs to the reports of the children who use it.
+  const devices = useOptions('/devices', (d) => can('reports.view', d.id));
   const [picked, setDevice] = useState(() => linkParam('device'));
   const [from, setFrom] = useState(() => local(new Date(Date.now() - 86400_000)));
   const [to, setTo] = useState(() => local(new Date()));
-  const id = picked ?? devices[0]?.value;
+  const id = devices.some((d) => d.value === picked) ? picked : devices[0]?.value;
   const q = useQuery({
     queryKey: ['locations', id, from, to],
     enabled: !!id && !!from && !!to,
@@ -37,13 +40,11 @@ export function LocationReport() {
       <KtMap height={420} path dots={points.map((p) => ({ lat: p.lat, lon: p.lon, label: fmt.dateTime(p.at) }))} />
       {!q.isLoading && points.length === 0 && <Text size="sm" c="dimmed">{t('loc.none')}</Text>}
       <KtFieldset legend={t('loc.places')}>
-        <Card withBorder>
-          <KtDataTable csvName="places" loading={q.isLoading} rows={q.data?.events ?? []} id={(r) => r.at + r.place + r.kind} columns={[
-            { key: 'at', title: t('f.when'), card: 'kv', value: (r) => r.at, render: (r) => fmt.dateTime(r.at) },
-            { key: 'place', title: t('loc.place'), card: 'title', filter: 'select', value: (r) => r.place },
-            { key: 'kind', title: t('loc.event'), card: 'badge', value: (r) => t(`loc.kind.${r.kind}`) },
-          ]} />
-        </Card>
+        <KtDataTable report csvName="places" loading={q.isLoading} rows={q.data?.events ?? []} id={(r) => r.at + r.place + r.kind} startSort={{ key: 'at', direction: 'desc' }} columns={[
+          { key: 'at', title: t('f.when'), card: 'kv', value: (r) => r.at, render: (r) => fmt.dateTime(r.at) },
+          { key: 'place', title: t('loc.place'), card: 'title', filter: 'select', value: (r) => r.place },
+          { key: 'kind', title: t('loc.event'), card: 'badge', filter: 'select', value: (r) => t(`loc.kind.${r.kind}`) },
+        ]} />
       </KtFieldset>
     </Stack>
   );

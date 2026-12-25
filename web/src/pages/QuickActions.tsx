@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
+import { useCan } from '../api/hooks';
 import { Info } from '../help/help';
 import { KtColorDot } from '../kit/KtColorBadge';
 import { useFormat } from '../lib/format';
@@ -28,11 +29,12 @@ function endOf(lasts: string): Date {
 /** Extra time and changed rules for several children at once, in two or three taps. */
 export function QuickActions() {
   const { t } = useTranslation();
+  const can = useCan();
   const fmt = useFormat();
   const qc = useQueryClient();
   const [picked, setPicked] = useState<string[]>([]);
   const [lasts, setLasts] = useState(String(LASTS[1]));
-  const children = useQuery({ queryKey: ['live'], queryFn: () => unwrap(api.GET('/api/v1/live')), refetchInterval: 60_000 }).data?.children ?? [];
+  const children = useQuery({ queryKey: ['live'], queryFn: () => unwrap(api.GET('/api/v1/live')), refetchInterval: 60_000 }).data?.children?.filter((c) => can('children.time', c.id)) ?? [];
   const chosen = children.length === 1 ? children : children.filter((c) => picked.includes(c.id));
 
   const run = useMutation({

@@ -54,7 +54,12 @@ func TestPermissionsFirstMatchAndChildScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Can("children.edit") || !p.Can("children.view") || p.Can("users.manage") {
+	// The first group isn't linked to the child, so its rule isn't about it.
+	if !p.CanChild("children.edit", "c1") || !p.Can("children.edit") || !p.Can("children.view") || p.Can("users.manage") {
+		t.Fatal("a rule reached a child that its group isn't linked to")
+	}
+	exec(t, d, `INSERT INTO group_child VALUES ('g1', 'c1')`)
+	if p, _ = s.Load(ctx, uid); p.Can("children.edit") || p.CanChild("children.edit", "c1") || !p.CanChild("children.view", "c1") || p.CanChild("children.view", "c2") {
 		t.Fatal("first match wrong")
 	}
 	if !p.CanSeeChild("c1") || p.CanSeeChild("c2") || p.AllChildren() {
@@ -63,6 +68,24 @@ func TestPermissionsFirstMatchAndChildScope(t *testing.T) {
 	exec(t, d, `UPDATE user_group SET position = 2 WHERE group_id = 'g1'`)
 	if p, _ = s.Load(ctx, uid); !p.Can("children.edit") {
 		t.Fatal("reorder ignored")
+	}
+	// Device permissions are about the linked devices and the accounts on them; the rest about neither.
+	exec(t, d, `INSERT INTO device (id, name, os, public_key, parent_id, user_key) VALUES ('d1', 'D', 'android', x'', NULL, ''), ('d1a', 'D a', 'android', x'', 'd1', '10'), ('d2', 'E', 'android', x'', NULL, '')`)
+	exec(t, d, `INSERT INTO device_assignment (device_id) VALUES ('d2')`)
+	exec(t, d, `INSERT INTO device_assignment_child VALUES ('d2', 'c1')`)
+	exec(t, d, `INSERT INTO group_device VALUES ('g1', 'd1')`)
+	exec(t, d, `INSERT INTO perm_group_rule VALUES ('g1', 'devices.view', 'allow'), ('g1', 'audit.view', 'deny'), ('g2', 'audit.view', 'allow')`)
+	p, _ = s.Load(ctx, uid)
+	if !p.CanDevice("devices.view", "d1") || !p.CanDevice("devices.view", "d1a") || p.CanDevice("devices.view", "d2") || p.CanDevice("devices.edit", "d1") {
+		t.Fatal("device scope wrong")
+	}
+	if !p.Can("audit.view") {
+		t.Fatal("g2 comes first and allows audit.view")
+	}
+	exec(t, d, `UPDATE user_group SET position = 0 WHERE group_id = 'g1'`)
+	exec(t, d, `UPDATE user_group SET position = 1 WHERE group_id = 'g2'`)
+	if p, _ = s.Load(ctx, uid); p.Can("audit.view") {
+		t.Fatal("links don't matter for a permission about the server")
 	}
 	if Require(nil, "") != ErrUnauthenticated || Require(p, "users.manage") != ErrForbidden || Require(p, "children.view") != nil {
 		t.Fatal("Require")

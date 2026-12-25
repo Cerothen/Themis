@@ -99,7 +99,7 @@ export const EDITOR_HELP: Record<string, string> = {
   'earning/mix': 'learning.md#question-mix',
   user: 'users.md#accounts',
   group: 'users.md#permission-groups',
-  'group/children': 'users.md#children-a-group-can-see',
+  'group/links': 'users.md#children-and-devices-of-a-group',
 };
 
 /** Windows that are neither a page nor an editor. */

@@ -36,7 +36,7 @@ A child's data can be downloaded and deleted under [Data](children.md#data).
 - **Between device and server:** each device has a certificate from the server's own authority. The device also checks every answer's signature, so nobody in between can send it other rules, even with a certificate the device would trust.
 - **Secrets**, such as Wi-Fi passwords, notification tokens and the signing key, are encrypted in the database with a key in the data folder. Whoever has the whole folder, or a backup without a passphrase, has everything.
 - **Passwords** are stored as argon2id hashes; children's PINs and passwords reach the device only as a salted hash.
-- **Adults** see only the children their groups name ([Users](users.md)). What they do is in the [activity log](activity-log.md).
+- **Adults** see only the children and devices linked to their groups ([Users](users.md)). What they do is in the [activity log](activity-log.md).
 - **Lost device:** press **Lock** or **Erase** in its window. **Force delete** alone leaves its data on it.
 
 ## Your part

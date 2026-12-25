@@ -191,6 +191,8 @@ function UsedBy({ path, row }: { path: string; row: Ent }) {
   );
 }
 
+const scoped = (kind: string) => kind === 'child' || kind === 'device';
+
 export function defineEntity(def: EntityDef) {
   entityDefs.set(def.kind, def);
   const invalidate = (qc: ReturnType<typeof useQueryClient>) => qc.invalidateQueries({ queryKey: [def.path] });
@@ -199,6 +201,8 @@ export function defineEntity(def: EntityDef) {
     const { t } = useTranslation();
     const qc = useQueryClient();
     const can = useCan();
+    // Children and devices are the items that somebody can hold a permission for one by one.
+    const may = can(def.editPerm, scoped(def.kind) ? id : undefined);
     const loaded = useQuery({
       queryKey: [def.path, 'one', id],
       enabled: !!id,
@@ -289,10 +293,10 @@ export function defineEntity(def: EntityDef) {
     const title = d?.name ? String(d.name) : id ? '…' : t('f.newItem', { what: t(def.one) });
     const problems = useMemo(() => (d ? stillWrong(d, marked.list) : []), [d, marked]);
     return (
-      <KtEditorShell kind={def.kind} id={id} help={d ? def.help?.(d) : undefined} title={title} dirty={dirty} saving={save.isPending} onSave={trySave} onClose={onClose} canSave={!!d && can(def.editPerm)} mayEdit={can(def.editPerm)}
+      <KtEditorShell kind={def.kind} id={id} help={d ? def.help?.(d) : undefined} title={title} dirty={dirty} saving={save.isPending} onSave={trySave} onClose={onClose} canSave={!!d && may} mayEdit={may}
         extraFooter={id && d && def.Footer && <def.Footer id={id} d={d} />}>
         {(lockRO) => {
-          const ro = lockRO || !can(def.editPerm);
+          const ro = lockRO || !may;
           // What is open stays open when a later refresh fails.
           if (loaded.error && !d) return <Text c="red">{errorText(loaded.error)}</Text>;
           if (!d) return null;
@@ -320,6 +324,7 @@ export function defineEntity(def: EntityDef) {
     const locks = useQuery({ queryKey: ['locks', def.kind], queryFn: () => rest<Schemas['LockInfo'][] | null>('GET', `${API}/locks?kind=${def.kind}`) }).data;
     const [bulkColor, setBulkColor] = useState<{ ids: string[]; color: string } | null>(null);
     const canEdit = can(def.editPerm);
+    const mayEdit = (r: Ent) => can(def.editPerm, scoped(def.kind) ? r.id : undefined);
     const cols = useMemo<KtColumn<Ent>[]>(() => {
       const name: KtColumn<Ent> = {
         key: 'name', title: t('f.name'), card: 'title', filter: 'text', value: (r) => r.name,
@@ -385,7 +390,7 @@ export function defineEntity(def: EntityDef) {
           columns={cols}
           onOpen={(r) => ed.open(def.kind, r.id)}
           openLabel={canEdit ? t('common.edit') : t('common.open')}
-          actions={[...actions, ...(def.rowActions?.(t) ?? []), ...(def.noDelete || fixed || !canEdit ? [] : [{ label: t('common.delete'), color: 'red', hidden: def.keep, onClick: (r: Ent) => void remove([r]) }])]}
+          actions={[...actions, ...(def.rowActions?.(t) ?? []), ...(def.noDelete || fixed || !canEdit ? [] : [{ label: t('common.delete'), color: 'red', hidden: (r: Ent) => !mayEdit(r) || !!def.keep?.(r), onClick: (r: Ent) => void remove([r]) }])]}
           onBulkEdit={canEdit && !fixed ? (rows) => setBulkColor({ ids: rows.map((r) => r.id), color: '' }) : undefined}
           onBulkDelete={canEdit && !fixed && !def.noDelete ? (rows) => void remove(rows) : undefined}
         />

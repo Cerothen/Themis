@@ -89,11 +89,7 @@ func (d *Deps) Avatar(ctx context.Context, childID string) (*Image, error) {
 func registerAvatars(api huma.API, d *Deps) {
 	tags := []string{"Children"}
 	can := func(ctx context.Context, perm, id string) error {
-		p := auth.FromContext(ctx)
-		if err := auth.Require(p, perm); err != nil {
-			return crud.Err(err)
-		}
-		return crud.Err(d.canSeeChild(p, id))
+		return crud.Err(d.mayChild(auth.FromContext(ctx), perm, id))
 	}
 	huma.Register(api, huma.Operation{OperationID: "get-child-avatar", Method: http.MethodGet, Path: Prefix + "/children/{id}/avatar", Tags: tags, Summary: "A child's profile picture (256 x 256 PNG)", Responses: imageResponse("image/png")},
 		func(ctx context.Context, in *idPath) (*Image, error) {

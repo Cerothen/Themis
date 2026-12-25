@@ -183,7 +183,7 @@ func registerReports(api huma.API, d *Deps) {
 			return daySpan{}, crud.Err(err)
 		}
 		for _, id := range children {
-			if err := d.canSeeChild(p, id); err != nil {
+			if err := d.mayChild(p, "reports.view", id); err != nil {
 				return daySpan{}, crud.Err(err)
 			}
 		}

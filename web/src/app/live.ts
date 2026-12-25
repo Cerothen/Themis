@@ -15,7 +15,7 @@ type News = { type?: string; data?: { kind?: string } };
 export function touches(news: News, key: unknown): boolean {
   if (typeof key !== 'string' || FIXED.has(key)) return false;
   const kind = news.type === 'entity.changed' ? news.data?.kind : undefined;
-  if (key === 'me') return kind === 'user' || kind === 'group';
+  if (key === 'me') return ['user', 'group', 'child', 'device'].includes(kind ?? '');
   if (key === 'branding') return kind === 'settings';
   // The lists of policies, groups, games and so on only change when somebody edits them.
   if (key.startsWith('/') && key !== '/devices') return news.type === 'entity.changed';

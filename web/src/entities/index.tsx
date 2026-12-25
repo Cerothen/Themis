@@ -134,6 +134,6 @@ export const user = defineEntity({
 });
 export const group = defineEntity({
   kind: 'group', path: '/groups', one: tk('e.group.one'), many: tk('e.group.many'), viewPerm: 'users.manage', editPerm: 'users.manage',
-  columns: (t) => [{ key: 'rules', title: t('f.rules'), card: 'kv', value: count('rules') }],
-  blank: () => ({ name: '', idpClaim: '', rules: [], children: [] }), useTabs: useGroupTabs, General: IdpClaim, generalFields: ['idpClaim'], sorted: { rules: 'permission' },
+  columns: (t) => [{ key: 'rules', title: t('f.permissions'), card: 'kv', value: count('rules') }, { key: 'children', title: t('nav.children'), card: 'kv', value: count('children') }, { key: 'devices', title: t('nav.devices'), card: 'kv', value: count('devices') }],
+  blank: () => ({ name: '', idpClaim: '', rules: [], children: [], devices: [] }), useTabs: useGroupTabs, General: IdpClaim, generalFields: ['idpClaim'], sorted: { rules: 'permission' },
 });

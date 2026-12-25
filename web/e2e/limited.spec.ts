@@ -6,11 +6,16 @@ import { Themis } from './app';
  * server for something it refuses: a guard such as fail2ban would block them for it.
  */
 const PAGES = ['dashboard', 'children', 'devices', 'software', 'policies', 'groups', 'learning', 'reports', 'settings'];
-const KINDS: [string, string[]][] = [
+const RELATIVE = ['audit.view', 'children.time', 'children.view', 'chores.manage', 'devices.control', 'devices.pin', 'devices.screen', 'devices.view', 'reports.view'];
+/** Name, permissions, and for how many children and devices they count (all when left out). */
+const KINDS: [string, string[], number?, number?][] = [
   ['nothing', []],
   ['view', ['children.view', 'devices.view']],
   ['time', ['children.view', 'children.time', 'requests.decide', 'chores.manage', 'devices.view', 'devices.command']],
-  ['relative', ['audit.view', 'children.time', 'children.view', 'chores.manage', 'devices.control', 'devices.pin', 'devices.screen', 'devices.view', 'reports.view']],
+  ['relative', RELATIVE],
+  ['relative-one-child', RELATIVE, 1, 0],
+  ['relative-one-device', RELATIVE, 0, 1],
+  ['relative-one-each', RELATIVE, 1, 1],
   ['screen', ['children.view', 'devices.view', 'devices.screen', 'devices.control', 'reports.view']],
   ['policies', ['policies.view', 'primitives.edit']],
   ['learning', ['learning.edit']],
@@ -41,13 +46,14 @@ async function walk(page: Page) {
   }
 }
 
-for (const [name, perms] of KINDS) {
+for (const [name, perms, kids, tablets] of KINDS) {
   test(`with the permissions "${name}" nothing is refused`, async ({ browser }) => {
     test.setTimeout(90_000);
     const admin = new Themis(await (await browser.newContext()).newPage());
     await admin.signIn();
     const children = (await admin.api('GET', '/children')) as { id: string }[];
-    const group = await admin.api('POST', '/groups', { name: `limited-${name}`, idpClaim: '', rules: perms.map((permission) => ({ permission, effect: 'allow' })), children: children.map((c) => ({ childId: c.id })) });
+    const devices = (await admin.api('GET', '/devices')) as { id: string }[];
+    const group = await admin.api('POST', '/groups', { name: `limited-${name}`, idpClaim: '', rules: perms.map((permission) => ({ permission, effect: 'allow' })), children: children.slice(0, kids).map((c) => ({ childId: c.id })), devices: devices.slice(0, tablets).map((d) => ({ deviceId: d.id })) });
     await admin.api('POST', '/users/builtin', { username: `limited-${name}`, name, email: '', password: 'demo-demo-demo', isAdmin: false, groups: [group.id] });
     const page = await (await browser.newContext()).newPage();
     const refused: string[] = [];

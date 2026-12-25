@@ -107,20 +107,19 @@ func registerRequests(api huma.API, d *Deps) {
 				return nil, crud.Err(auth.ErrForbidden)
 			}
 			// where limits rows to the caller's children and, unless all, to pending ones.
-			where := func(alias string) (string, []any) {
+			where := func(alias, perm string) (string, []any) {
 				q, args := " WHERE 1 = 1", []any{}
 				if !in.All {
 					q += " AND " + alias + ".status = 'pending'"
 				}
-				if !p.AllChildren() {
-					q += " AND " + alias + ".child_id IN (" + scopedChildren + ")"
-					args = append(args, p.UserID)
+				if w, a := theirs(p, alias+".child_id", p.ChildrenWith(perm)); w != "" {
+					q, args = q+" AND "+w, append(args, a...)
 				}
 				return q, args
 			}
 			out := Requests{Time: []TimeRequest{}, Apps: []AppRequest{}, Chores: []ChoreRequest{}}
 			if canTime {
-				w, args := where("r")
+				w, args := where("r", "requests.decide")
 				if out.Time, err = query(ctx, d, func(v *TimeRequest) []any {
 					return []any{&v.ID, &v.ChildID, &v.ChildName, &v.Minutes, &v.Reason, &v.Status, &v.Granted, &v.CreatedAt}
 				}, `SELECT r.id, r.child_id, c.name, r.minutes, r.reason, r.status, r.granted_minutes, r.created_at FROM time_request r JOIN child c ON c.id = r.child_id`+w+` ORDER BY r.created_at DESC LIMIT 200`, args...); err != nil {
@@ -134,7 +133,7 @@ func registerRequests(api huma.API, d *Deps) {
 				}
 			}
 			if canChore {
-				w, args := where("r")
+				w, args := where("r", "chores.manage")
 				if out.Chores, err = query(ctx, d, func(v *ChoreRequest) []any {
 					return []any{&v.ID, &v.ChildID, &v.ChildName, &v.Chore, &v.Day, &v.RewardSeconds, &v.Status}
 				}, `SELECT r.id, r.child_id, c.name, h.name, r.day, h.reward_seconds, r.status FROM chore_done r JOIN child c ON c.id = r.child_id
@@ -161,7 +160,7 @@ func registerRequests(api huma.API, d *Deps) {
 		if err != nil {
 			return nil, "", "", err
 		}
-		if err := d.canSeeChild(p, child); err != nil {
+		if err := d.mayChild(p, perm, child); err != nil {
 			return nil, "", "", crud.Err(err)
 		}
 		return p, child, device.String, nil

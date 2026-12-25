@@ -147,6 +147,14 @@ func TestWhoHears(t *testing.T) {
 	if n := names(hook.take()); n != "admin,high,house,mum,quiet" {
 		t.Fatalf("emergency went to %s", n)
 	}
+	// News of a device goes to the groups that it is linked to, also from an account on it.
+	s.exec(t, `INSERT INTO device (id, name, os, public_key, parent_id, user_key) VALUES ('tab', 'T', 'android', x'', NULL, ''), ('tab2', 'T 2', 'android', x'', 'tab', '10')`)
+	s.exec(t, `INSERT INTO group_device (group_id, device_id) VALUES ('g2', 'tab')`)
+	s.Notify(Message{Event: "time.requested", DeviceID: "tab2", Args: Args{"child": "Sam", "time": Count{5, "minutes"}, "reason": ""}})
+	s.Wait()
+	if n := names(hook.take()); n != "admin,aunt,house" {
+		t.Fatalf("news of a device went to %s", n)
+	}
 	if ok, e := s.status(t, "mum"); !ok || e != "" {
 		t.Errorf("mum: %v %q", ok, e)
 	}

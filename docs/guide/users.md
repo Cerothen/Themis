@@ -18,14 +18,23 @@ Anyone who isn't an administrator can do nothing until they are in a permission 
 
 ![A permission group](images/group.webp)
 
-A group has rules, each allowing or denying one [permission](permissions.md), and the children its members see. A person can be in several groups, in order: the first group with a rule for a permission decides. What no group mentions isn't allowed.
+A group lists every [permission](permissions.md) in one table. Set each to **Allow**, **Deny** or **Unset**; the choice in a heading's row sets everything below it at once. The mark beside a permission says what it applies to:
 
-To make an exception, put a group that denies something above one that allows it.
+- **Children** and **Devices**: only the children or devices linked to this group. *Lock devices* in a group with one tablet allows locking that tablet and no other.
+- **Whole server**: neither, such as changing policies or server settings.
+
+A person can be in several groups, in order. For each child, each device and the server, the first group that allows or denies a permission decides; a group that isn't linked to a child or device has no say about it. What stays unset in every group isn't allowed.
+
+To make an exception, put a group that denies something above one that allows it, and link the same children or devices to both.
 
 **Identity provider group claim:** the name of a group at your identity provider. Its members join this group when they sign in there and leave it when they no longer are ([Sign-in](sign-in.md#groups-from-the-provider)).
 
-## Children a group can see
+## Children and devices of a group
 
-Members see only these children, and the devices they use. Leave the list empty for all children.
+Members see only the children and devices linked to their groups. With an empty list they see none.
 
-> **Example:** A grandparent looks after Alex on Fridays. Make the group *Grandparents* that allows *View children, their time and activity* and *Approve or deny requests for more time*, choose Alex, and add the grandparent. They see Alex and can give more time, and nothing else.
+A child's devices don't come along by themselves: link a new device to every group that should see it. What a member who isn't an administrator adds is linked to their groups at once.
+
+> **After an update:** Groups used to have children only, and their members saw the devices those children used. The update linked those devices, and everyone kept the access they had. Where people with different children shared a group, it may have made a group *Access of …* for one of them. You can take it apart once the other groups are set up the way you want. Somebody in a group that follows an identity provider gets only the denied permissions that way, so check what they can still do.
+
+> **Example:** A grandparent looks after Alex on Fridays. Make the group *Grandparents* that allows *View children, their time and activity* and *Approve or deny requests for more time*, link Alex, and add the grandparent. They see Alex and can give more time, and nothing else. To let them lock Alex's tablet too, link the tablet and allow *Sync, lock, unlock, ring and update devices*.

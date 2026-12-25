@@ -462,11 +462,7 @@ func registerOps(api huma.API, d *Deps) {
 	ch := []string{"Children"}
 	huma.Register(api, huma.Operation{OperationID: "export-child", Method: http.MethodGet, Path: Prefix + "/children/{id}/export", Tags: ch, Summary: "Everything collected about a child, as a ZIP of JSON files"},
 		func(ctx context.Context, in *idPath) (*fileOut, error) {
-			p, err := require(ctx, "children.edit")
-			if err != nil {
-				return nil, err
-			}
-			if err := d.canSeeChild(p, in.ID); err != nil {
+			if err := d.mayChild(auth.FromContext(ctx), "children.edit", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			b, err := exportChild(ctx, d.DB, in.ID)
@@ -478,11 +474,7 @@ func registerOps(api huma.API, d *Deps) {
 		})
 	huma.Register(api, huma.Operation{OperationID: "delete-child-data", Method: http.MethodDelete, Path: Prefix + "/children/{id}/data", Tags: ch, Summary: "Delete everything collected about a child (the child and settings stay)", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *idPath) (*struct{}, error) {
-			p, err := require(ctx, "children.edit")
-			if err != nil {
-				return nil, err
-			}
-			if err := d.canSeeChild(p, in.ID); err != nil {
+			if err := d.mayChild(auth.FromContext(ctx), "children.edit", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			tx, err := d.DB.BeginTx(ctx, nil)

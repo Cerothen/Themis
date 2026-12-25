@@ -195,17 +195,17 @@ func (s *Service) always(event string) bool {
 }
 
 // audience is the SQL condition for "the user in column u.id may hear about
-// this message": administrators, and people whose groups list the child, or a
-// child on the device. A message about neither goes to everyone.
+// this message": administrators, and people with a group that is linked to
+// the child or the device. A message about neither goes to everyone.
 func (m Message) audience() (string, []any) {
-	const grouped = `(u.is_admin = 1 OR EXISTS (SELECT 1 FROM user_group ug JOIN group_child gc ON gc.group_id = ug.group_id WHERE ug.user_id = u.id AND gc.child_id `
 	switch {
 	case m.Admins:
 		return "u.is_admin = 1", nil
 	case m.ChildID != "":
-		return grouped + "= ?))", []any{m.ChildID}
+		return `(u.is_admin = 1 OR EXISTS (SELECT 1 FROM user_group ug JOIN group_child g ON g.group_id = ug.group_id WHERE ug.user_id = u.id AND g.child_id = ?))`, []any{m.ChildID}
 	case m.DeviceID != "":
-		return grouped + "IN (SELECT child_id FROM device_assignment_child WHERE device_id = ?)))", []any{m.DeviceID}
+		return `(u.is_admin = 1 OR EXISTS (SELECT 1 FROM user_group ug JOIN group_device g ON g.group_id = ug.group_id WHERE ug.user_id = u.id
+			AND g.device_id = (SELECT coalesce(parent_id, id) FROM device WHERE id = ?)))`, []any{m.DeviceID}
 	}
 	return "1 = 1", nil
 }

@@ -160,10 +160,7 @@ func registerChildTime(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "get-child-time", Method: http.MethodGet, Path: Prefix + "/children/{id}/time", Tags: tags, Summary: "A child's bank and time used today"},
 		func(ctx context.Context, in *idPath) (*struct{ Body ChildTime }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "children.view"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeChild(p, in.ID); err != nil {
+			if err := d.mayChild(p, "children.view", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			var out ChildTime
@@ -187,10 +184,7 @@ func registerChildTime(api huma.API, d *Deps) {
 			Body TimeChange
 		}) (*struct{}, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "children.time"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeChild(p, in.ID); err != nil {
+			if err := d.mayChild(p, "children.time", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			n := in.Body.Seconds

@@ -243,7 +243,7 @@ const KEY_ICONS = { back: IconArrowLeft, home: IconHome, recents: IconSquares, n
 export function LiveScreenPage({ id, wantsControl }: { id: string; wantsControl: boolean }) {
   const { t } = useTranslation();
   const can = useCan();
-  const control = wantsControl && can('devices.control');
+  const control = wantsControl && can('devices.control', id);
   const [open, setOpen] = useState(true);
   const name = useDeviceStatus(id).data?.name;
   useEffect(() => { if (name) document.title = name; }, [name]);

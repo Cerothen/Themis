@@ -1703,6 +1703,14 @@ components:
       required:
         - keepOpen
       type: object
+    DeviceLink:
+      additionalProperties: false
+      properties:
+        deviceId:
+          type: string
+      required:
+        - deviceId
+      type: object
     DeviceLive:
       additionalProperties: false
       properties:
@@ -3500,7 +3508,7 @@ components:
           readOnly: true
           type: string
         children:
-          description: Children members of this group can see
+          description: The children that the group's child permissions are about; members see only these
           items:
             $ref: "#/components/schemas/ChildLink"
           type:
@@ -3515,6 +3523,13 @@ components:
         createdBy:
           readOnly: true
           type: string
+        devices:
+          description: The devices that the group's device permissions are about; members see only these
+          items:
+            $ref: "#/components/schemas/DeviceLink"
+          type:
+            - array
+            - "null"
         id:
           readOnly: true
           type: string
@@ -3548,6 +3563,7 @@ components:
         - idpClaim
         - rules
         - children
+        - devices
         - name
       type: object
     GroupLink:
@@ -4377,12 +4393,21 @@ components:
           type: string
         isAdmin:
           type: boolean
+        itemPermissions:
+          additionalProperties:
+            items:
+              type: string
+            type:
+              - array
+              - "null"
+          description: By the id of a child or device, the permissions held for it. A device has reports.view when a child who uses it has. Empty for administrators, who hold theirs for all
+          type: object
         language:
           type: string
         name:
           type: string
         permissions:
-          description: Every permission this user holds
+          description: Every permission this user holds; those about children or devices for at least one of them
           items:
             type: string
           type:
@@ -4404,6 +4429,7 @@ components:
         - isAdmin
         - provider
         - permissions
+        - itemPermissions
         - allChildren
         - childIds
         - theme
@@ -5961,6 +5987,13 @@ components:
     PolicyspecPermission:
       additionalProperties: false
       properties:
+        applies:
+          description: "What a group's allow or deny is about: only the children or devices linked to that group, or the whole server"
+          enum:
+            - child
+            - device
+            - server
+          type: string
         group:
           type: string
         id:
@@ -5970,6 +6003,7 @@ components:
       required:
         - id
         - group
+        - applies
         - name
       type: object
     PolicyspecService:

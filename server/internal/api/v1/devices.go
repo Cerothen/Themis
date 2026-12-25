@@ -323,10 +323,7 @@ func registerDevices(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "get-device-status", Method: http.MethodGet, Path: Prefix + "/devices/{id}/status", Tags: tags, Summary: "Everything the device reports: hardware, capabilities, connection, now, location"},
 		func(ctx context.Context, in *idPath) (*struct{ Body *devices.Device }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "devices.view"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+			if err := d.mayDevice(ctx, p, "devices.view", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			if d.Devices == nil {
@@ -345,10 +342,7 @@ func registerDevices(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "list-device-commands", Method: http.MethodGet, Path: Prefix + "/devices/{id}/commands", Tags: tags, Summary: "Recent commands for a device and the user accounts on it"},
 		func(ctx context.Context, in *idPath) (*struct{ Body []devices.Command }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "devices.view"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+			if err := d.mayDevice(ctx, p, "devices.view", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			list, err := d.Devices.DeviceCommands(ctx, in.ID, 100)
@@ -373,7 +367,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if adminOnlyCommands[in.Body.Kind] && !p.IsAdmin {
 				return nil, huma.Error403Forbidden("administrators only")
 			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+			if err := d.mayDevice(ctx, p, perm, in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			if strings.HasPrefix(in.Body.Kind, "file_") {
@@ -490,10 +484,7 @@ func registerDevices(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "get-device-pin", Method: http.MethodGet, Path: Prefix + "/devices/{id}/pin", Tags: tags, Summary: "Show the override PIN"},
 		func(ctx context.Context, in *idPath) (*struct{ Body OverridePIN }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "devices.pin"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+			if err := d.mayDevice(ctx, p, "devices.pin", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			o, err := d.readPIN(ctx, in.ID)
@@ -506,10 +497,7 @@ func registerDevices(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "rotate-device-pin", Method: http.MethodPost, Path: Prefix + "/devices/{id}/pin/rotate", Tags: tags, Summary: "Set a new override PIN (the device gets it with its next bundle)"},
 		func(ctx context.Context, in *idPath) (*struct{ Body OverridePIN }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "devices.pin"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+			if err := d.mayDevice(ctx, p, "devices.pin", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			var of string
@@ -532,13 +520,10 @@ func registerDevices(api huma.API, d *Deps) {
 			PIN string `query:"pin" required:"true" doc:"The device's override PIN"`
 		}) (*struct{ Body crud.DeleteResult }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "devices.remove"); err != nil {
+			if err := d.mayDevice(ctx, p, "devices.remove", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
-			if err := auth.Require(p, "devices.pin"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+			if err := d.mayDevice(ctx, p, "devices.pin", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			o, err := d.readPIN(ctx, in.ID)

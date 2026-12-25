@@ -145,8 +145,8 @@ test('phone group', ({ app, page }) => app.create('/groups/phones', 'phone group
   await page.getByLabel('Number', { exact: true }).fill('4165550100');
 }));
 test('permission group', ({ app }) => app.create('/settings/users', 'permission group', 'Babysitters', async () => {
-  await app.tab('Rules');
-  await app.button('Add rule').click();
+  await app.tab('Permissions');
+  await app.dialog().getByText('Allow', { exact: true }).last().click();
 }));
 
 test('policy: every tab opens and links items', ({ app, page }) => app.create('/policies/child', 'policy', 'Everything', async () => {

@@ -2,7 +2,8 @@
 // Built-in accounts, OIDC, forward-auth headers and personal access tokens
 // all resolve to one user. Permissions come from the user's permission
 // groups, checked in order: the first allow or deny wins, no answer is deny,
-// and application administrators bypass every check.
+// and application administrators bypass every check. A permission about children
+// or devices counts only for those linked to the group that has the rule.
 package auth
 
 import (
@@ -11,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -24,6 +26,7 @@ import (
 	"github.com/alexedwards/scs/v2"
 
 	"github.com/Cerothen/themis/server/internal/config"
+	"github.com/Cerothen/themis/server/internal/policyspec"
 )
 
 // Errors for the API layer to map to 401 and 403.
@@ -32,7 +35,11 @@ var (
 	ErrForbidden       = errors.New("auth: permission denied")
 )
 
-type rule struct{ perm, effect string }
+// group is one of a person's permission groups.
+type group struct {
+	rules             map[string]bool // permission: allowed; missing when unset
+	children, devices map[string]bool // what its child and device permissions are about
+}
 
 // Principal is the signed-in user behind a request.
 type Principal struct {
@@ -46,28 +53,66 @@ type Principal struct {
 	SessionID string // user_session id for cookie sessions
 	TokenID   string // personal_token id for token requests
 
-	rules      []rule
+	groups     []group  // in order
 	tokenPerms []string // nil: everything the user may do
-	children   map[string]bool
 }
 
-// Can reports whether the principal holds perm.
-func (p *Principal) Can(perm string) bool {
-	if p == nil {
-		return false
+// applies is what each permission is about: child, device or server.
+var applies = sync.OnceValue(func() map[string]string {
+	spec, err := policyspec.Load()
+	if err != nil {
+		panic(err) // embedded in the program
 	}
-	if p.tokenPerms != nil && !slices.Contains(p.tokenPerms, perm) {
+	m := map[string]string{}
+	for _, p := range spec.Permissions {
+		m[p.ID] = p.Applies
+	}
+	return m
+})
+
+// check gives the answer of the first group that is about the subject and has a rule for perm.
+func (p *Principal) check(perm string, about func(group) bool) bool {
+	if p == nil || (p.tokenPerms != nil && !slices.Contains(p.tokenPerms, perm)) {
 		return false
 	}
 	if p.IsAdmin {
 		return true
 	}
-	for _, r := range p.rules {
-		if r.perm == perm {
-			return r.effect == "allow"
+	for _, g := range p.groups {
+		if allow, ok := g.rules[perm]; ok && about(g) {
+			return allow
 		}
 	}
 	return false
+}
+
+// Can reports whether the principal holds perm. For a permission about children or devices that
+// means for at least one of them, or by a group that has none yet; ask CanChild or CanDevice
+// before touching a particular one.
+func (p *Principal) Can(perm string) bool {
+	if p.check(perm, func(group) bool { return true }) {
+		return true
+	}
+	if p == nil || p.IsAdmin {
+		return false
+	}
+	switch applies()[perm] {
+	case "child":
+		return len(p.ChildrenWith(perm)) > 0
+	case "device":
+		return len(p.DevicesWith(perm)) > 0
+	}
+	return false
+}
+
+// CanChild reports whether the principal holds perm for a child.
+func (p *Principal) CanChild(perm, id string) bool {
+	return p.check(perm, func(g group) bool { return g.children[id] })
+}
+
+// CanDevice reports whether the principal holds perm for a device.
+func (p *Principal) CanDevice(perm, id string) bool {
+	return p.check(perm, func(g group) bool { return g.devices[id] })
 }
 
 // Require returns ErrUnauthenticated or ErrForbidden unless p holds perm.
@@ -82,21 +127,47 @@ func Require(p *Principal, perm string) error {
 	return nil
 }
 
-// AllChildren reports whether the principal sees every child (administrators).
+// AllChildren reports whether the principal sees every child and device (administrators).
 func (p *Principal) AllChildren() bool { return p != nil && p.IsAdmin }
 
 // CanSeeChild reports whether a child is linked to one of the user's groups.
 func (p *Principal) CanSeeChild(id string) bool {
-	return p != nil && (p.IsAdmin || p.children[id])
+	return p != nil && (p.IsAdmin || slices.ContainsFunc(p.groups, func(g group) bool { return g.children[id] }))
+}
+
+// CanSeeDevice reports whether a device is linked to one of the user's groups.
+func (p *Principal) CanSeeDevice(id string) bool {
+	return p != nil && (p.IsAdmin || slices.ContainsFunc(p.groups, func(g group) bool { return g.devices[id] }))
 }
 
 // ChildIDs lists the children the user's groups link to (sorted); check
 // AllChildren first for administrators.
 func (p *Principal) ChildIDs() []string {
-	out := make([]string, 0, len(p.children))
-	for id := range p.children {
-		out = append(out, id)
+	return p.linked(func(g group) map[string]bool { return g.children })
+}
+
+// DeviceIDs lists the devices the user's groups link to (sorted), with the user accounts on
+// them; check AllChildren first for administrators.
+func (p *Principal) DeviceIDs() []string {
+	return p.linked(func(g group) map[string]bool { return g.devices })
+}
+
+// ChildrenWith lists the children the user holds perm for; check AllChildren first.
+func (p *Principal) ChildrenWith(perm string) []string {
+	return slices.DeleteFunc(p.ChildIDs(), func(id string) bool { return !p.CanChild(perm, id) })
+}
+
+// DevicesWith lists the devices the user holds perm for; check AllChildren first.
+func (p *Principal) DevicesWith(perm string) []string {
+	return slices.DeleteFunc(p.DeviceIDs(), func(id string) bool { return !p.CanDevice(perm, id) })
+}
+
+func (p *Principal) linked(of func(group) map[string]bool) []string {
+	all := map[string]bool{}
+	for _, g := range p.groups {
+		maps.Copy(all, of(g))
 	}
+	out := slices.AppendSeq(make([]string, 0, len(all)), maps.Keys(all))
 	slices.Sort(out)
 	return out
 }
@@ -281,10 +352,10 @@ func splitGroups(h string) []string {
 	return strings.FieldsFunc(h, func(r rune) bool { return r == ',' || r == ' ' || r == ';' })
 }
 
-// Load builds the principal for a user: their groups' rules in order and the
-// children those groups link to.
+// Load builds the principal for a user: their groups in order, each with its rules and the
+// children and devices it links to. The user accounts on a device go with the device.
 func (s *Service) Load(ctx context.Context, userID string) (*Principal, error) {
-	p := &Principal{UserID: userID, children: map[string]bool{}}
+	p := &Principal{UserID: userID}
 	var disabled bool
 	err := s.DB.QueryRowContext(ctx, `SELECT name, username, email, is_admin, disabled FROM user WHERE id = ?`, userID).
 		Scan(&p.Name, &p.Username, &p.Email, &p.IsAdmin, &disabled)
@@ -294,34 +365,33 @@ func (s *Service) Load(ctx context.Context, userID string) (*Principal, error) {
 	if disabled {
 		return nil, ErrDisabled
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT r.permission, r.effect FROM user_group ug
-		JOIN perm_group_rule r ON r.group_id = ug.group_id WHERE ug.user_id = ? ORDER BY ug.position, ug.group_id`, userID)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var r rule
-		if err := rows.Scan(&r.perm, &r.effect); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		p.rules = append(p.rules, r)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows, err = s.DB.QueryContext(ctx, `SELECT DISTINCT gc.child_id FROM user_group ug JOIN group_child gc ON gc.group_id = ug.group_id WHERE ug.user_id = ?`, userID)
+	rows, err := s.DB.QueryContext(ctx, `WITH mine AS (SELECT group_id, row_number() OVER (ORDER BY position, group_id) - 1 AS n FROM user_group WHERE user_id = ?)
+		SELECT n, 'group', '', '' FROM mine
+		UNION ALL SELECT n, 'rule', r.permission, r.effect FROM mine JOIN perm_group_rule r USING (group_id)
+		UNION ALL SELECT n, 'child', c.child_id, '' FROM mine JOIN group_child c USING (group_id)
+		UNION ALL SELECT n, 'device', d.id, '' FROM mine JOIN group_device g USING (group_id) JOIN device d ON g.device_id IN (d.id, d.parent_id)
+		ORDER BY n`, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var n int
+		var what, id, effect string
+		if err := rows.Scan(&n, &what, &id, &effect); err != nil {
 			return nil, err
 		}
-		p.children[id] = true
+		if n == len(p.groups) {
+			p.groups = append(p.groups, group{map[string]bool{}, map[string]bool{}, map[string]bool{}})
+		}
+		switch what {
+		case "rule":
+			p.groups[n].rules[id] = effect == "allow"
+		case "child":
+			p.groups[n].children[id] = true
+		case "device":
+			p.groups[n].devices[id] = true
+		}
 	}
 	return p, rows.Err()
 }

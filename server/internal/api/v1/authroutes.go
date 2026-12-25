@@ -26,19 +26,20 @@ type AuthConfig struct {
 
 // Me is the signed-in user with their effective permissions.
 type Me struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Username    string   `json:"username"`
-	Email       string   `json:"email"`
-	IsAdmin     bool     `json:"isAdmin"`
-	Provider    string   `json:"provider"`
-	Permissions []string `json:"permissions" doc:"Every permission this user holds"`
-	AllChildren bool     `json:"allChildren"`
-	ChildIDs    []string `json:"childIds"`
-	Theme       string   `json:"theme"`
-	Language    string   `json:"language"`
-	Timezone    string   `json:"timezone"`
-	DateFormat  string   `json:"dateFormat"`
+	ID              string              `json:"id"`
+	Name            string              `json:"name"`
+	Username        string              `json:"username"`
+	Email           string              `json:"email"`
+	IsAdmin         bool                `json:"isAdmin"`
+	Provider        string              `json:"provider"`
+	Permissions     []string            `json:"permissions" doc:"Every permission this user holds; those about children or devices for at least one of them"`
+	ItemPermissions map[string][]string `json:"itemPermissions" doc:"By the id of a child or device, the permissions held for it. A device has reports.view when a child who uses it has. Empty for administrators, who hold theirs for all"`
+	AllChildren     bool                `json:"allChildren"`
+	ChildIDs        []string            `json:"childIds"`
+	Theme           string              `json:"theme"`
+	Language        string              `json:"language"`
+	Timezone        string              `json:"timezone"`
+	DateFormat      string              `json:"dateFormat"`
 }
 
 // Preferences are a user's personal settings.
@@ -55,10 +56,33 @@ type meOut struct{ Body Me }
 
 func (d *Deps) me(ctx context.Context, p *auth.Principal) (*meOut, error) {
 	m := Me{ID: p.UserID, Name: p.Name, Username: p.Username, Email: p.Email, IsAdmin: p.IsAdmin, Provider: p.Provider,
-		AllChildren: p.AllChildren(), ChildIDs: p.ChildIDs(), Permissions: []string{}}
+		AllChildren: p.AllChildren(), ChildIDs: p.ChildIDs(), Permissions: []string{}, ItemPermissions: map[string][]string{}}
 	for _, perm := range d.Spec.Permissions {
 		if p.Can(perm.ID) {
 			m.Permissions = append(m.Permissions, perm.ID)
+		}
+		if p.AllChildren() {
+			continue
+		}
+		var held []string
+		switch perm.Applies {
+		case "child":
+			held = p.ChildrenWith(perm.ID)
+		case "device":
+			held = p.DevicesWith(perm.ID)
+		}
+		for _, id := range held {
+			m.ItemPermissions[id] = append(m.ItemPermissions[id], perm.ID)
+		}
+	}
+	if kids := p.ChildrenWith("reports.view"); !p.AllChildren() && len(kids) > 0 {
+		w, args := theirs(p, "child_id", kids)
+		devices, err := query(ctx, d, func(id *string) []any { return []any{id} }, `SELECT DISTINCT device_id FROM device_assignment_child WHERE `+w, args...)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range devices {
+			m.ItemPermissions[id] = append(m.ItemPermissions[id], "reports.view")
 		}
 	}
 	err := d.DB.QueryRowContext(ctx, `SELECT theme, language, timezone, date_format FROM user WHERE id = ?`, p.UserID).Scan(&m.Theme, &m.Language, &m.Timezone, &m.DateFormat)

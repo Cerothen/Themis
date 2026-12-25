@@ -54,7 +54,7 @@ export function DeviceFooter({ id }: { id: string }) {
   const { t } = useTranslation();
   const can = useCan();
   const qc = useQueryClient();
-  const command = can('devices.command');
+  const command = can('devices.command', id);
   const send = useSend(id);
   const recent = useQuery({ queryKey: ['device-commands', id], enabled: command, queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/commands', { params: { path: { id } } })), refetchInterval: 15_000 });
   const wake = useMutation({
@@ -243,7 +243,7 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
   const quick = ['lock', 'unlock_screen', 'locate', 'update_app'] as const;
   return (
     <Stack>
-      {can('devices.command') && (
+      {can('devices.command', id) && (
         <>
           <Group gap="xs">{quick.map((k) => <Button key={k} variant="light" size="compact-md" onClick={() => send.mutate({ kind: k })}>{t(`dev.cmd.${k}`)}</Button>)}</Group>
           <KtFieldset legend={t('dev.pause')}>
@@ -274,7 +274,7 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
           )}
         </>
       )}
-      {can('devices.pin') && (
+      {can('devices.pin', id) && (
         <KtFieldset legend={t('dev.pin')}>
           <Text size="xs" c="dimmed">{t('dev.pinHint')}</Text>
           <Group>
@@ -283,12 +283,12 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
           </Group>
         </KtFieldset>
       )}
-      {(can('devices.remove') || can('devices.erase')) && (
+      {(can('devices.remove', id) || can('devices.erase', id)) && (
         <KtFieldset legend={t('dev.stop')}>
           <Group>
-            {can('devices.remove') && <Button color="red" variant="light" onClick={() => void end('offboard')}>{t('dev.offboard')}</Button>}
-            {can('devices.erase') && <Button color="red" onClick={() => void end('wipe')}>{t('dev.wipe')}</Button>}
-            {can('devices.remove') && can('devices.pin') && <Button color="red" variant="subtle" onClick={() => void forget()}>{t('dev.forget')}</Button>}
+            {can('devices.remove', id) && <Button color="red" variant="light" onClick={() => void end('offboard')}>{t('dev.offboard')}</Button>}
+            {can('devices.erase', id) && <Button color="red" onClick={() => void end('wipe')}>{t('dev.wipe')}</Button>}
+            {can('devices.remove', id) && can('devices.pin', id) && <Button color="red" variant="subtle" onClick={() => void forget()}>{t('dev.forget')}</Button>}
           </Group>
         </KtFieldset>
       )}
@@ -335,7 +335,7 @@ function Screenshots({ id }: { id: string }) {
             <Image src={shotUrl(current.id)} alt={fmt.dateTime(current.takenAt)} mah={520} fit="contain" radius="sm" />
             <Group gap="xs">
               <Text size="xs" c="dimmed">{fmt.dateTime(current.takenAt)}</Text>
-              {can('screenshots.delete') && <Button size="compact-xs" variant="subtle" color="red" onClick={() => void remove()}>{t('common.delete')}</Button>}
+              {can('screenshots.delete', id) && <Button size="compact-xs" variant="subtle" color="red" onClick={() => void remove()}>{t('common.delete')}</Button>}
             </Group>
           </Stack>
         ) : <Text size="sm" c="dimmed">{t('common.empty')}</Text>}
@@ -363,7 +363,7 @@ export function DeviceScreenPanel({ id }: { id: string }) {
         {live ? <LiveSession id={id} control={live === 'control'} onClose={() => setLive(null)} /> : (
           <Group>
             <Button variant="light" onClick={() => setLive('view')}>{t('dev.watch')}</Button>
-            {can('devices.control') && <Button variant="light" onClick={() => setLive('control')}>{t('dev.control')}</Button>}
+            {can('devices.control', id) && <Button variant="light" onClick={() => setLive('control')}>{t('dev.control')}</Button>}
           </Group>
         )}
       </KtFieldset>
@@ -390,7 +390,7 @@ export function DeviceNetworkPanel({ id }: { id: string }) {
       <Stack gap="xs">
         <Text size="xs" c="dimmed">{t('dev.wireguardHint')}</Text>
         {q.data?.configured && <Text size="sm">{t('dev.wireguardSet', { when: fmt.dateTime(q.data.updatedAt) })}</Text>}
-        {can('devices.edit') && (
+        {can('devices.edit', id) && (
           <>
             <KtTextarea rule={rules.wireguard} {...info('wireguardConfig', t('dev.wireguardConfig'))} value={config} onChange={(e) => setConfig(e.currentTarget.value)} autosize minRows={6} maxRows={16} styles={{ input: { fontFamily: 'monospace' } }} />
             <Group>

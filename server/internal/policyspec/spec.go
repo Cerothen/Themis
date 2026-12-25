@@ -73,9 +73,10 @@ type HardwareFeature struct {
 
 // Permission is one id in the permission catalogue.
 type Permission struct {
-	ID    string `yaml:"id" json:"id"`
-	Group string `yaml:"group" json:"group"`
-	Name  string `yaml:"name" json:"name"`
+	ID      string `yaml:"id" json:"id"`
+	Group   string `yaml:"group" json:"group"`
+	Applies string `yaml:"applies" json:"applies" enum:"child,device,server" doc:"What a group's allow or deny is about: only the children or devices linked to that group, or the whole server"`
+	Name    string `yaml:"name" json:"name"`
 }
 
 // ServiceField is one input of a notification service form.

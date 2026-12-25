@@ -29,6 +29,17 @@ test('knows what a person may read', () => {
   expect(mayRead({ isAdmin: true }, '/settings/sign-in')).toBe(true);
 });
 
+test('goes by the permissions for the one child or device', () => {
+  const aunt = { isAdmin: false, permissions: ['children.view', 'devices.view', 'devices.screen', 'reports.view'], itemPermissions: { A: ['devices.view', 'devices.screen'], B: ['devices.view'], C: ['devices.view', 'reports.view'] } };
+  expect(mayRead(aunt, '/devices/A/live')).toBe(true);
+  expect(mayRead(aunt, '/devices/B/live')).toBe(false);
+  expect(mayRead(aunt, '/devices/B/status')).toBe(true);
+  expect(mayRead(aunt, '/devices/B/locations')).toBe(false);
+  expect(mayRead(aunt, '/devices/C/locations')).toBe(true); // a child who uses it has it
+  expect(mayRead(aunt, '/devices/JustAdded/live')).toBe(true);
+  expect(mayRead(aunt, '/devices')).toBe(true);
+});
+
 test('what is not allowed never reaches the server', async () => {
   expect((await get('/games')).status).toBe(403);
   expect(asked).toEqual([]);

@@ -92,10 +92,7 @@ func registerFiles(api huma.API, d *Deps) {
 	tags := []string{"Files"}
 	allowed := func(ctx context.Context, perm, deviceID string) (*auth.Principal, error) {
 		p := auth.FromContext(ctx)
-		if err := auth.Require(p, perm); err != nil {
-			return nil, crud.Err(err)
-		}
-		if err := d.canSeeDevice(ctx, p, deviceID); err != nil {
+		if err := d.mayDevice(ctx, p, perm, deviceID); err != nil {
 			return nil, crud.Err(err)
 		}
 		return p, nil
@@ -151,8 +148,8 @@ func registerFiles(api huma.API, d *Deps) {
 			}
 			// Folder listings show file names.
 			if strings.HasPrefix(c.Kind, "file_") {
-				if err := auth.Require(p, "devices.files"); err != nil {
-					return nil, crud.Err(err)
+				if !p.CanDevice("devices.files", in.ID) {
+					return nil, crud.Err(auth.ErrForbidden)
 				}
 			}
 			r := devices.Redacted(*c)
