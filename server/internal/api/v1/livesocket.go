@@ -21,8 +21,6 @@ const (
 	// liveAhead is how many pictures may be on their way to a viewer, so that a slow connection
 	// skips pictures instead of falling behind.
 	liveAhead = 2
-	// liveRecheck is how often an open live view is asked whether its viewer may still watch.
-	liveRecheck = 10 * time.Second
 )
 
 // liveMessage is what a viewer sends ("next", "input", "sound") and gets besides pictures, sound
@@ -84,7 +82,7 @@ type viewer struct {
 func (v *viewer) may(perm string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if now := v.d.Now(); now.Sub(v.checked) >= liveRecheck {
+	if now := v.d.Now(); now.Sub(v.checked) >= v.d.LiveRecheck {
 		p, err := v.d.Auth.Resolve(v.r)
 		if err != nil {
 			return err
@@ -153,6 +151,16 @@ func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
 				if err := v.input(ctx, m.Data); err != nil {
 					_ = wsjson.Write(ctx, ws, liveMessage{Type: "input_failed", Error: err.Error()})
 				}
+			}
+		}
+	}()
+	go func() { // a group that changed, or somebody who was signed out
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(v.d.LiveRecheck):
+				v.recheckControl(ctx)
 			}
 		}
 	}()

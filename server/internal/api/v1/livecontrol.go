@@ -27,7 +27,7 @@ type liveStart struct {
 
 // liveCommand turns what one viewer asks for into what the device has to do for all of them: one
 // person at most is in control, and it goes on sharing while anybody watches. The caller holds
-// Rooms.Order until the command is on its way.
+// Rooms.Lock until the command is on its way.
 func (d *Deps) liveCommand(ctx context.Context, p *auth.Principal, device string, c *CommandRequest, details map[string]string) error {
 	if c.Kind == "resume_restrictions" {
 		d.Rooms.Pause(device, false)
@@ -67,7 +67,7 @@ func (d *Deps) liveCommand(ctx context.Context, p *auth.Principal, device string
 		}
 		details["rules"] = "paused"
 	}
-	switch user, held, _ := d.Rooms.Control(device); {
+	switch user, held, paused := d.Rooms.Control(device); {
 	case v.Viewer == "":
 		// A program without a live view of its own. It can't take control away.
 		if v.Control && held && user != p.UserID {
@@ -76,6 +76,10 @@ func (d *Deps) liveCommand(ctx context.Context, p *auth.Principal, device string
 	case v.Control:
 		if err := d.Rooms.Take(device, v.Viewer, p.UserID, cmp.Or(p.Name, p.Username), v.TakeOver); err != nil {
 			return huma.Error409Conflict(err.Error())
+		}
+		// Whoever takes over keeps the rules paused only if they could have paused them.
+		if paused && user != p.UserID && d.mayDevice(ctx, p, commandPermission["pause_restrictions"], device) != nil {
+			d.Rooms.Pause(device, false)
 		}
 	default:
 		d.Rooms.Give(device, v.Viewer)
@@ -102,13 +106,43 @@ func (d *Deps) livePayload(device string, v liveStart) json.RawMessage {
 // LiveLost tells a device that whoever was in control is gone, which brings back rules that were
 // paused for it. A device that isn't connected ends its live view by itself.
 func (d *Deps) LiveLost(device, user string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	d.Rooms.Order.Lock()
-	defer d.Rooms.Order.Unlock()
+	defer d.Rooms.Lock(device)()
 	if _, held, _ := d.Rooms.Control(device); held {
 		return // somebody else has it by now
 	}
+	d.tellControl(device, user)
+}
+
+// recheckControl takes control, or the pause of the rules, from a viewer whose person may not have
+// it any more.
+func (v *viewer) recheckControl(ctx context.Context) {
+	s := v.d.Rooms.State(v.in)
+	if !s.Mine {
+		return
+	}
+	control := v.may("devices.control") == nil
+	pause := !s.Paused || v.may(commandPermission["pause_restrictions"]) == nil
+	if control && pause || ctx.Err() != nil {
+		return
+	}
+	defer v.d.Rooms.Lock(v.id)()
+	if !v.d.Rooms.State(v.in).Mine {
+		return
+	}
+	user, _, _ := v.d.Rooms.Control(v.id)
+	if control {
+		v.d.Rooms.Pause(v.id, false)
+	} else {
+		v.d.Rooms.Give(v.id, v.name)
+	}
+	v.d.tellControl(v.id, user)
+}
+
+// tellControl tells a device who is in control now and that the rules aren't paused for it. The
+// caller holds Rooms.Lock.
+func (d *Deps) tellControl(device, user string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 	use, err := d.Devices.InUse(ctx, device)
 	if err != nil || d.Hub == nil || !d.Hub.Online(use) {
 		return

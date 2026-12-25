@@ -67,6 +67,18 @@ func TestStuckPageStopsNobody(t *testing.T) {
 	for range perPerson {
 		dial("greedy")
 	}
+	for all := func() (n int) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		for c := range h.admins {
+			if c.who.Load().UserID == "greedy" {
+				n++
+			}
+		}
+		return n
+	}; all() < perPerson; { // each is counted a moment after it connected
+		time.Sleep(time.Millisecond)
+	}
 	over := dial("greedy")
 	if _, _, err := over.Read(ctx); websocket.CloseStatus(err) != websocket.StatusTryAgainLater {
 		t.Errorf("one more page than allowed: %v", err)

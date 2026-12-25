@@ -40,14 +40,20 @@ type Watcher struct {
 // Rooms know who watches each device and which one of them is in control. They live in memory only,
 // and the zero value is ready.
 type Rooms struct {
-	// Order is held while a decision here turns into a command, so that a device gets the commands
-	// in the order of the decisions.
-	Order sync.Mutex
 	// Lost is called when whoever was in control stayed away.
 	Lost func(device, user string)
 
 	mu    sync.Mutex
 	rooms map[string]*room
+	order sync.Map // *sync.Mutex by device
+}
+
+// Lock is held while a decision here turns into a command, so that a device gets the commands in the
+// order of the decisions. Each device has its own: one that takes in nothing holds up no other.
+func (r *Rooms) Lock(device string) (unlock func()) {
+	m, _ := r.order.LoadOrStore(device, &sync.Mutex{})
+	m.(*sync.Mutex).Lock()
+	return m.(*sync.Mutex).Unlock
 }
 
 func (r *Rooms) get(device string) *room {

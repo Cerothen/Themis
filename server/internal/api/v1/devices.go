@@ -414,8 +414,7 @@ func registerDevices(api huma.API, d *Deps) {
 			details, kind := map[string]string{}, in.Body.Kind
 			switch kind {
 			case "start_live_share", "stop_live_share", "resume_restrictions":
-				d.Rooms.Order.Lock()
-				defer d.Rooms.Order.Unlock()
+				defer d.Rooms.Lock(in.ID)()
 				if err := d.liveCommand(ctx, p, in.ID, &in.Body, details); err != nil {
 					return nil, err
 				}

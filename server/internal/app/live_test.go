@@ -729,7 +729,8 @@ func TestLiveViewOverSockets(t *testing.T) {
 // One person at most is in control of a device, and what they ask of it is put together with what
 // everybody else who watches needs.
 func TestOneControlsOthersWatch(t *testing.T) {
-	_, c := startWithAdmin(t)
+	srv, c := startWithAdmin(t)
+	srv.Deps.LiveRecheck = 100 * time.Millisecond
 	d := enrolTablet(t, c)
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
@@ -793,8 +794,10 @@ func TestOneControlsOthersWatch(t *testing.T) {
 			}
 		}
 	}
+	groups := map[string]obj{}
 	member := func(name string, rules ...obj) *client {
 		var g obj
+		defer func() { groups[name] = g }()
 		c.do("POST", "/api/v1/groups", obj{"name": name, "idpClaim": "", "rules": rules, "children": []obj{}, "devices": []obj{{"deviceId": d.id}}}, 201, &g)
 		c.do("POST", "/api/v1/users/builtin", obj{"username": name, "name": name, "email": "", "password": "correct horse", "isAdmin": false, "groups": []any{g["id"]}}, 201, nil)
 		jar, _ := cookiejar.New(nil)
@@ -837,13 +840,13 @@ func TestOneControlsOthersWatch(t *testing.T) {
 	send(c, 201, "start_live_share", obj{"control": true, "pause": true, "viewer": "a"})
 	told("start_live_share", obj{"control": true, "pause": true})
 	send(bob, 201, "start_live_share", obj{"control": true, "viewer": "b", "takeOver": true})
-	told("start_live_share", obj{"control": true, "pause": true})
-	state(a, "2 Bob false true")
-	state(b, "2 Bob true true")
+	// Bob couldn't have paused the rules, so they don't stay paused for him.
+	told("start_live_share", obj{"control": true, "pause": false})
+	state(a, "2 Bob false false")
+	state(b, "2 Bob true false")
 	send(bob, 403, "start_live_share", obj{"control": true, "pause": true, "viewer": "b"})
 	c.do("POST", path+"/commands", obj{"kind": "resume_restrictions"}, 201, nil)
 	told("resume_restrictions", nil)
-	state(b, "2 Bob true false")
 	// Closing one window doesn't end what the other one sees, but it ends its own control.
 	send(bob, 201, "stop_live_share", obj{"viewer": "b"})
 	told("start_live_share", obj{"control": false, "pause": false})
@@ -855,6 +858,25 @@ func TestOneControlsOthersWatch(t *testing.T) {
 	told("start_live_share", obj{"control": true, "pause": true})
 	_ = b.CloseNow()
 	told("start_live_share", obj{"control": false, "pause": false})
+	state(a, "1  false false")
+	// Whoever loses the permission while in control loses the pause, or control.
+	ann := member("Ann", allow("devices.view"), allow("devices.screen"), allow("devices.control"), allow("devices.command"))
+	may := func(rules ...obj) {
+		if code, got := c.edit("group", "/api/v1/groups", groups["Ann"]["id"].(string), obj{"rules": rules}); code != 200 {
+			t.Fatal(code, got)
+		}
+	}
+	n := dial(path+"/live/ws?viewer=n", ann)
+	send(ann, 201, "start_live_share", obj{"control": true, "pause": true, "viewer": "n"})
+	told("start_live_share", obj{"control": true, "pause": true})
+	state(n, "2 Ann true true")
+	may(allow("devices.view"), allow("devices.screen"), allow("devices.control"))
+	told("start_live_share", obj{"control": true, "pause": false})
+	state(n, "2 Ann true false")
+	may(allow("devices.view"), allow("devices.screen"))
+	told("start_live_share", obj{"control": false, "pause": false})
+	state(n, "2  false false")
+	_ = n.CloseNow()
 	state(a, "1  false false")
 	send(c, 201, "stop_live_share", obj{"viewer": "a"})
 	told("stop_live_share", nil)

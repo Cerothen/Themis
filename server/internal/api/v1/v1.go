@@ -61,8 +61,10 @@ type Deps struct {
 	Wake    *wake.Service
 	Live    *live.Frames
 	Rooms   *live.Rooms // who watches and controls each device
-	Updates *updater.Manager
-	Logs    *devlog.Logs
+	// LiveRecheck is how often an open live view is asked whether its viewer may still watch.
+	LiveRecheck time.Duration
+	Updates     *updater.Manager
+	Logs        *devlog.Logs
 	// AppFiles are installers for devices, Terminals the open shells on them.
 	AppFiles  *appfiles.Store
 	Terminals *terminal.Sessions
