@@ -97,7 +97,7 @@ export function SoftwareTab({ os }: { os: string }) {
   const [pushing, setPushing] = useState<Software[] | null>(null);
   const rows = (q.data ?? []).filter((f) => f.os === os);
   const versions = (f: Software) => rows.filter((x) => softwareKey(x) === softwareKey(f));
-  const newest = (f: Software) => { const l = versions(f); return l.length > 1 && l.every((x) => x === f || newerSoftware(f, x)); };
+  const newest = (f: Software) => versions(f).every((x) => x === f || newerSoftware(f, x));
   const drop = useMutation({ mutationFn: (id: string) => unwrap(api.DELETE('/api/v1/app-files/{id}', { params: { path: { id } } })), onSuccess: reload, onError: failed });
   const remove = async (f: Software) => {
     const last = versions(f).length === 1;
@@ -120,12 +120,12 @@ export function SoftwareTab({ os }: { os: string }) {
         empty={t('sw.none')}
         onOpen={(f) => ed.open('app-file', f.id)}
         openLabel={t('common.edit')}
-        rowLook={(f) => ({ bold: f.active })}
+        rowLook={(f) => ({ bold: newest(f), highlight: f.active })}
         bulkActions={pushes ? [{ label: t('sw.push'), onClick: setPushing }] : undefined}
         columns={[
           { key: 'name', title: t('f.name'), card: 'title', filter: 'text', width: 210, search: (f) => `${f.name}\n${f.packageName ?? ''}\n${f.fileName ?? ''}`, value: (f) => f.name, render: (f) => <AppName id={f.packageName || f.name} label={f.name} /> },
           { key: 'packageName', title: t(os === 'android' ? 'f.packageName' : os === 'windows' ? 'f.programName' : 'f.bundleId'), card: 'kv', filter: 'text', value: (f) => f.packageName ?? '', render: (f) => f.packageName ? <Text size="sm" fw="inherit" style={{ wordBreak: 'break-all' }}>{f.packageName}</Text> : <Text size="xs" c="dimmed">{t('sw.noId')}</Text> },
-          { key: 'version', title: t('ops.version'), card: 'kv', width: 140, value: (f) => f.version ?? '', render: (f) => <Group component="span" gap={6} wrap="nowrap">{f.version}{newest(f) && <Badge component="span" size="xs" color="teal">{t('ops.latest')}</Badge>}</Group> },
+          { key: 'version', title: t('ops.version'), card: 'kv', width: 140, value: (f) => f.version ?? '', render: (f) => <Group component="span" gap={6} wrap="nowrap">{f.version}{versions(f).length > 1 && newest(f) && <Badge component="span" size="xs" color="teal">{t('ops.latest')}</Badge>}</Group> },
           { key: 'active', title: t('dev.tab.status'), card: 'badge', filter: 'select', value: (f) => (f.active ? t('sw.active') : ''), render: (f) => f.active && <Badge size="sm" variant="light" color="green">{t('sw.active')}</Badge> },
           { key: 'source', title: t('sw.source'), card: 'kv', filter: 'select', value: (f) => (f.source === 'file' ? t('sw.file') : STORE_NAMES[f.source]) },
           { key: 'size', title: t('inst.size'), card: 'kv', value: (f) => f.size, render: (f) => (f.source === 'file' ? t('inst.mb', { n: fmt.number(Math.max(0.1, Math.round(f.size / 1e5) / 10)) }) : '') },

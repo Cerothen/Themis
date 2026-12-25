@@ -27,7 +27,7 @@ An Android file says itself what it is called, its package name and version. For
 
 Several versions of the same software can be kept. One is **active**: that is what devices get when a software group asks for the software. When you upload a newer one you are asked whether it becomes the active one; **Make active** in the row's menu changes it at any time. Devices that always have this software then update to it. They don't go back to an older version by themselves.
 
-*Latest* marks the newest. The active version can only be deleted last. Deleting takes nothing off a device.
+The newest version is in **bold** and marked *Latest*; the active one is highlighted. The active version can only be deleted last. Deleting takes nothing off a device.
 
 ## Install on many devices
 

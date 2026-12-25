@@ -4,9 +4,14 @@
   z-index: -1;
 }
 
-/* A row that stands out, such as the latest version. */
-.kt-coloured { background: var(--kt-row); }
-.mantine-datatable tr.kt-coloured td { background: linear-gradient(var(--kt-row), var(--kt-row)), var(--mantine-color-body); }
+/*
+ * The row that counts, such as the version devices get. Mixed from the theme's text colour for
+ * tinted surfaces, which stands out from the stripes in every theme; the bar tells it from a ticked row.
+ */
+.kt-highlight { --kt-mark: var(--mantine-primary-color-light-color); --kt-row: color-mix(in srgb, var(--kt-mark) 18%, var(--mantine-color-body)); }
+.kt-highlight:not(tr) { background: var(--kt-row); box-shadow: inset 4px 0 var(--kt-mark); }
+.mantine-datatable tr.kt-highlight td { background: var(--kt-row); }
+.mantine-datatable tr.kt-highlight td:first-of-type { box-shadow: inset 4px 0 var(--kt-mark); }
 
 /*
  * Fields and buttons in one row: every box starts at the same height, whatever stands above or

@@ -19,6 +19,7 @@ const VERSIONED = ['android', 'windows'];
 const OSES = ['android', 'windows', 'macos', 'ios'] as const;
 
 type Package = Schemas['AgentsPackage'];
+const named = (p: Package) => (p.debug ? `${p.name} (DEBUG)` : p.name);
 /** Which of two packages of a system is newer: by version, and by upload when that is the same. */
 const newer = (a: Package, b: Package) => (compareVersions(a.version, b.version) || a.createdAt.localeCompare(b.createdAt)) > 0;
 
@@ -114,7 +115,17 @@ export function Agents() {
     onError: failed,
   });
   const setDefault = useMutation({ mutationFn: (id: string) => unwrap(api.PUT('/api/v1/agents/{id}/default', { params: { path: { id } } })), onSuccess: reload, onError: failed });
-  const remove = useMutation({ mutationFn: (id: string) => unwrap(api.DELETE('/api/v1/agents/{id}', { params: { path: { id } } })), onSuccess: reload, onError: failed });
+  const drop = useMutation({
+    mutationFn: async (rows: Package[]) => { for (const { id } of rows) await unwrap(api.DELETE('/api/v1/agents/{id}', { params: { path: { id } } })); },
+    onSuccess: () => notifications.show({ message: t('f.deleted'), color: 'green' }),
+    onError: failed,
+    // Those before a failed one are gone.
+    onSettled: reload,
+  });
+  const remove = async (rows: Package[]) => {
+    const list = rows.map((r) => ({ id: r.id, label: [t(`os.${r.os as (typeof OSES)[number]}`), r.version, named(r)].join(' · ') }));
+    if (await confirm({ title: t('ops.deletePackages', { count: rows.length }), list, listTitle: t('ops.packages'), confirmLabel: t('common.delete'), danger: true })) drop.mutate(rows);
+  };
   const all = q.data ?? [];
   const newest = new Set(OSES.flatMap((o) => all.filter((r) => r.os === o).reduce<Package[]>((top, r) => (!top[0] || newer(r, top[0]) ? [r] : top), []).map((r) => r.id)));
   return (
@@ -132,11 +143,14 @@ export function Agents() {
         <KtDataTable
           rows={all}
           startSort={{ key: 'createdAt', direction: 'desc' }}
-          rowLook={(r) => ({ bold: r.isDefault, color: newest.has(r.id) ? 'teal' : undefined })}
+          rowLook={(r) => ({ bold: newest.has(r.id), highlight: r.isDefault })}
+          // What devices get stays when all rows are ticked.
+          fixed={(r) => r.isDefault}
+          onBulkDelete={(rows) => void remove(rows)}
           id={(r) => r.id}
           loading={q.isLoading}
           columns={[
-            { key: 'name', title: t('f.name'), card: 'title', value: (r) => (r.debug ? `${r.name} (DEBUG)` : r.name) },
+            { key: 'name', title: t('f.name'), card: 'title', value: named },
             { key: 'os', title: t('ops.system'), card: 'kv', filter: 'select', value: (r) => t(`os.${r.os as (typeof OSES)[number]}`) },
             { key: 'version', title: t('ops.version'), card: 'kv', value: (r) => r.version, render: (r) => <Group component="span" gap={6} wrap="nowrap">{r.version}{newest.has(r.id) && <Badge component="span" size="xs" color="teal">{t('ops.latest')}</Badge>}</Group> },
             { key: 'createdAt', title: t('f.when'), card: 'kv', value: (r) => r.createdAt, render: (r) => fmt.dateTime(r.createdAt) },
@@ -144,7 +158,7 @@ export function Agents() {
           ]}
           actions={[
             { label: t('ops.makeDefault'), hidden: (r) => r.isDefault, onClick: (r) => setDefault.mutate(r.id) },
-            { label: t('common.delete'), color: 'red', onClick: async (r) => { if (await confirm({ title: t('ops.deletePackage'), body: r.debug ? `${r.name} (DEBUG)` : r.name, confirmLabel: t('common.delete'), danger: true })) remove.mutate(r.id); } },
+            { label: t('common.delete'), color: 'red', onClick: (r) => void remove([r]) },
           ]}
         />
       </Card>

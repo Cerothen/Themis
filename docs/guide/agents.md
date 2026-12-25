@@ -4,10 +4,11 @@ The **agent** is the app on the devices. **Settings › Agents** holds the app f
 
 ![Agents](images/agents.webp)
 
-- The list starts with the newest. [Versions](versions.md) explains the numbers. The **latest** version of each system is coloured, and the row in **bold** is the **default**: the one devices get.
+- The list starts with the newest. [Versions](versions.md) explains the numbers. The **latest** version of each system is in **bold**, and the highlighted row is the **default**: the one devices get.
 - **Upload** a file from the release: the `.apk` for Android, the `.exe` for Windows, or the `.zip` it came in. If it is newer than the default, you are asked whether it should become the default.
 - **Make default** in the row menu changes it later, also back to an older one for devices you add from now on. Devices never go back to an older version.
 - The default of each system is what `https://<your server>/app` offers.
+- To clear out old versions, tick them, or the box at the top for all, and press **Delete**. The default of each system can't be ticked, so devices always have something to install.
 
 If an upload is refused although the file is right, update the server first: an older one may not know a new kind of version.
 

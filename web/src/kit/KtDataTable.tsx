@@ -57,8 +57,10 @@ export interface KtDataTableProps<T> {
   startSort?: { key: string; direction: 'asc' | 'desc' };
   /** Rows that come before the others however the table is sorted. */
   first?: (row: T) => boolean;
-  /** Emphasis for a whole row: bold text, a colour behind it. */
-  rowLook?: (row: T) => { bold?: boolean; color?: string } | undefined;
+  /** Rows that can't be ticked. */
+  fixed?: (row: T) => boolean;
+  /** Emphasis for a whole row: bold text, the theme's colour behind it. */
+  rowLook?: (row: T) => { bold?: boolean; highlight?: boolean };
 }
 
 const cmp = (a: unknown, b: unknown) =>
@@ -88,14 +90,12 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
     return r;
   }, [p.rows, filters, sort, colByKey]);
 
-  const look = (row: T) => {
-    const l = p.rowLook?.(row);
-    return l && { fontWeight: l.bold ? 700 : undefined, ...(l.color ? { '--kt-row': `var(--mantine-color-${l.color}-light)` } : {}) };
-  };
+  const look = (row: T) => ({ fontWeight: p.rowLook?.(row).bold ? 700 : undefined });
+  const lit = (row: T) => (p.rowLook?.(row).highlight ? 'kt-highlight' : undefined);
   const setFilter = (k: string, v: string) => setFilters((f) => ({ ...f, [k]: v }));
   const active = Object.entries(filters).filter(([, v]) => v);
   const selectable = !p.csvName && (p.onBulkDelete || p.onBulkEdit || p.bulkActions?.length);
-  const sel = selected.filter((s) => p.rows.some((r) => p.id(r) === p.id(s)));
+  const sel = p.rows.filter((r) => !p.fixed?.(r) && selected.some((s) => p.id(r) === p.id(s)));
   const totals = rows.length > 0 && p.columns.some((c) => c.total);
   const rowActions = (row: T) => {
     const all = (p.actions ?? []).filter((a) => !a.hidden?.(row));
@@ -207,7 +207,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
         {rows.length === 0 && !p.loading && <Nothing>{p.empty ?? t('common.empty')}</Nothing>}
         {rows.length === 0 && p.loading && <Center py="md"><Loader size="sm" /></Center>}
         {rows.map((row) => (
-          <Card key={p.id(row)} withBorder padding="sm" onClick={() => p.onOpen?.(row)} className={p.rowLook?.(row)?.color ? 'kt-coloured' : undefined} style={{ cursor: p.onOpen ? 'pointer' : undefined, ...look(row) }}>
+          <Card key={p.id(row)} withBorder padding="sm" onClick={() => p.onOpen?.(row)} className={lit(row)} style={{ cursor: p.onOpen ? 'pointer' : undefined, ...look(row) }}>
             <Group justify="space-between" wrap="nowrap" align="flex-start">
               <Stack gap={2} style={{ minWidth: 0 }}>
                 <Text fw={600}>{title.render ? title.render(row) : String(title.value(row) ?? '')}</Text>
@@ -252,11 +252,12 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
         pinFirstColumn
         pinLastColumn
         rowStyle={p.rowLook && look}
-        rowClassName={(r) => (p.rowLook?.(r)?.color ? 'kt-coloured' : undefined)}
+        rowClassName={lit}
         sortStatus={sort}
         onSortStatusChange={setSort}
         selectedRecords={selectable ? sel : undefined}
         onSelectedRecordsChange={selectable ? setSelected : undefined}
+        isRecordSelectable={p.fixed && ((r) => !p.fixed!(r))}
         onRowClick={p.onOpen ? ({ record }) => p.onOpen!(record) : undefined}
         columns={[
           ...p.columns.map((c) => ({

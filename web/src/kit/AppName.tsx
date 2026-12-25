@@ -6,7 +6,7 @@ export function AppName({ id, label }: { id: string; label?: string }) {
   return (
     <Group gap={8} wrap="nowrap">
       <Avatar src={`/api/v1/apps/${encodeURIComponent(id)}/icon`} alt="" size={24} radius="sm" imageProps={{ loading: 'lazy' }}>{/[\p{L}\p{N}]/u.exec(label || id.split('.').pop() || id)?.[0]?.toUpperCase()}</Avatar>
-      <Text size="sm" span style={{ overflowWrap: 'anywhere' }}>{name}</Text>
+      <Text size="sm" fw="inherit" span style={{ overflowWrap: 'anywhere' }}>{name}</Text>
     </Group>
   );
 }

@@ -89,7 +89,7 @@ test.describe('signed out', () => {
   });
 });
 
-test('agents: newest first, latest coloured, default bold, a newer upload asks', async ({ page, app }) => {
+test('agents: newest first, latest bold, default highlighted, a newer upload asks, old ones go together', async ({ page, app }) => {
   const agent = (id: string, version: string, day: number, isDefault: boolean) => ({ id, name: version, note: '', color: '', os: 'android', version, versionCode: day, packageName: 'x', sha256: id, size: 1, isDefault, createdAt: `2026-12-${day}T10:00:00Z`, updatedAt: `2026-12-${day}T10:00:00Z` });
   const all = [agent('a', 'd26.12.200000', 20, false), agent('b', 'd26.12.210000', 21, true)];
   let chosen = '';
@@ -106,6 +106,8 @@ test('agents: newest first, latest coloured, default bold, a newer upload asks',
   await expect(rows.first()).toContainText('Latest');
   await expect(rows.first()).toHaveCSS('font-weight', '700');
   await expect(rows.last()).toHaveCSS('font-weight', '400');
+  await expect(rows.first()).toHaveClass(/kt-highlight/);
+  await expect(rows.last()).not.toHaveClass(/kt-highlight/);
   await page.locator('input[type=file]').first().setInputFiles({ name: 'app.apk', mimeType: 'application/octet-stream', buffer: Buffer.from('x') });
   await app.button('Upload').click();
   await expect(page.getByText('Make d26.12.220000 the default?')).toBeVisible();
@@ -113,4 +115,22 @@ test('agents: newest first, latest coloured, default bold, a newer upload asks',
   await expect.poll(() => chosen).toContain('/agents/c/default');
   await expect(rows.first()).toContainText('d26.12.220000');
   await expect(rows.first()).toHaveCSS('font-weight', '700');
+  await expect(rows.first()).toHaveClass(/kt-highlight/);
+
+  // Ticking all leaves out the default.
+  const gone: string[] = [];
+  await page.route('**/api/v1/agents/*', (r) => {
+    const id = r.request().url().split('/').pop()!;
+    gone.push(`${r.request().method()} ${id}`);
+    all.splice(all.findIndex((a) => a.id === id), 1);
+    return r.fulfill({ status: 204 });
+  });
+  await expect(rows.first().getByRole('checkbox')).toBeDisabled();
+  await page.locator('thead').getByRole('checkbox').check();
+  await expect(page.getByText('2 selected')).toBeVisible();
+  await app.button('Delete').click();
+  await expect(app.dialog()).toContainText('Delete 2 packages?');
+  await app.dialog().getByRole('button', { name: 'Delete' }).click();
+  await expect(rows).toHaveCount(1);
+  expect(gone.sort()).toEqual(['DELETE a', 'DELETE b']);
 });

@@ -11,12 +11,12 @@ A React single-page app (Vite, TypeScript, Mantine), embedded in the server bina
 | Dashboard | Getting started, counts, requests to answer, waiting to reconnect. Right now: each child's device, app, time left, time today and bank with a quick gift, and which devices can be reached |
 | Children | Children, Chores, Requests (time, apps, ticked chores) |
 | Devices | One tab per system. "Add device" on Android and Windows opens on that system's way: code, preconfigured app, USB, commands, or the Windows program |
-| Software | One tab per system: the library with every version, the active one in bold (asked after uploading a newer one). Selected rows go on many devices through a pop-up |
+| Software | One tab per system: the library with every version, the latest in bold, the active one highlighted in the theme's colour (asked after uploading a newer one). Selected rows go on many devices through a pop-up |
 | Policies | Child, Device, Defaults. Export from the row menu; import a file or start from a template. The default policies can only be edited: they can't be made, deleted or changed in bulk, and none of their settings can be unset |
 | Policy groups | Software, Hardware, Wi-Fi, Domains, Phone numbers, Schedules, Holidays, Places |
 | Learning | Games (every one can be tried and downloaded), Custom games (uploads, which also replace built-in games), Game groups, Earning |
 | Reports | Usage, Activity, Learning, Policy, Location. The last 7 days unless changed. Usage adds up several children and leaves out parts of the system unless **Show system** is on |
-| Settings | Server, Users and groups, Sign-in (administrators: OIDC and forward auth, read-only when the configuration file sets them), Notifications, Agents (newest first; the latest of each system coloured, the default in bold; uploading a newer one asks whether it becomes the default), Activity log |
+| Settings | Server, Users and groups, Sign-in (administrators: OIDC and forward auth, read-only when the configuration file sets them), Notifications, Agents (newest first; the latest of each system in bold, the default highlighted in the theme's colour; ticked rows are deleted together, the default can't be ticked; uploading a newer one asks whether it becomes the default), Activity log |
 | Help | The documents of `docs/guide`, with contents and search. Also readable signed out |
 
 Personal settings (language, theme, time zone, sessions, tokens, password, notifications) are under the account menu. The app wears a theme while it is pointed at in the list. Ctrl+K searches pages, items and the help.
