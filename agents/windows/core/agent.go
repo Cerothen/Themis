@@ -645,6 +645,9 @@ func (a *Agent) report(p *rules.Policy, front string) *api.Now {
 		if a.Client.Handshake().BankedNow { // an older server refuses the whole report
 			n.Banked = p.Planned
 		}
+		if a.Client.Handshake().UsedNow {
+			n.Used = &p.UsedOfTotal
+		}
 	default:
 		n.State = "unlimited"
 	}

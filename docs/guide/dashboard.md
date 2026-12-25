@@ -10,8 +10,13 @@ The page you land on: what is happening now, and what waits for you.
   - **Back to the usual rules** ends the changes early. It shows when a child you chose has any.
   - **Send a message** to the device each of them is using at that moment. The window names those devices, and the children who are using none and won't get it.
 - **Getting started** lists the first steps until each is done.
-- **Counts** of children, devices and policies open their pages. Policies are the ones you made; the default policies every household has are not counted.
-- **Right now** has a card for each child: the device in use and the app in front, time left (with a piggy bank when it holds banked time), time used today, what is in the bank, and any changed rules with their end. The badge says whether each device is [in touch](devices.md). The **+** button gives that child time at once.
+- **Counts** of children, devices and policies open their pages. Under the children a bar shows how many are on a device now, and under the devices how many are awake, asleep or missing. Policies are the ones you made; the default policies every household has are not counted.
+- **Right now** has a card for each child: the device in use and the app in front, time left (with a piggy bank when it holds banked time), time used today, what is in the bank, and any changed rules with their end. The **+** button gives that child time at once.
+  - **Time left** has a bar that shrinks as the time is used. It is green, orange below 15 minutes and red below 5, with banked time in yellow. Without a limit there is no bar, nor with an app on the device from before this was added.
+  - **Used today** is measured against what is usual for the child: the average of the days they used a device in the last week. The bar is full on a usual day, and what goes beyond is orange.
+  - **In the bank** is measured against the child who has the most, or 2 hours if nobody has that much.
+  - **Message** writes to the device the child is using. **View screen** opens its [live screen](devices.md) to watch; if the child uses more than one device, you choose which. Both are grey while the child uses none, and iPhones and iPads can't show their screen.
+- **Devices** below have a bar for the battery and a badge that says whether each is [in touch](devices.md).
 - **Requests** from children can be approved or refused right here ([Requests](chores-and-requests.md#requests)).
 - **Waiting to reconnect** shows devices that ask to come back, for example after *Force delete*. Approve only a device you know.
 - A warning appears when a scheduled backup is overdue.

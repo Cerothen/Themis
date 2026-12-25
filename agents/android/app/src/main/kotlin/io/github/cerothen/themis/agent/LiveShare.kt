@@ -32,6 +32,18 @@ class LiveShare(private val ctx: Context, private val scope: CoroutineScope, pri
     @Volatile private var sound = false
     val active get() = job?.isActive == true
 
+    private class Wanted(val control: Boolean, val sound: Boolean)
+
+    /** What the last accepted command asked for, which a live view that is still ending doesn't touch. */
+    private var wanted = Wanted(control = false, sound = false)
+
+    @Synchronized
+    private fun show() {
+        control = wanted.control
+        sound = wanted.sound
+        notices.live(control, sound)
+    }
+
     /** The newest command to start or stop. Ids sort by time, and commands sent together can arrive in any order. */
     private var newest = ""
 
@@ -41,21 +53,19 @@ class LiveShare(private val ctx: Context, private val scope: CoroutineScope, pri
         if (command < newest) return
         newest = command
         val loud = when (sound) {
-            null -> active && this.sound
+            null -> active && wanted.sound
             else -> sound && ScreenSound.prepare(ctx)
         }
-        this.control = control
-        this.sound = loud
-        notices.live(control, loud)
+        wanted = Wanted(control, loud)
+        show()
         if (active) return
         DebugLog.i(TAG, "started, control: $control")
         val before = job
         job = scope.launch(Dispatchers.Default) {
             // One that was only just stopped still tidies up, which must not end this one.
             before?.join()
-            this@LiveShare.control = control
-            this@LiveShare.sound = loud
-            notices.live(control, loud)
+            // The end of the old one reset both, and a newer command may have changed what is wanted.
+            show()
             val light = Light()
             try {
                 light.on()

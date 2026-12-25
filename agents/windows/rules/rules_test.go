@@ -232,6 +232,9 @@ func TestBankedTimeAddedToAWindowIsPartOfTheTimeLeft(t *testing.T) {
 		if got, want := [5]int64{*p.Total, p.Banked, p.Free, p.Added, p.Planned}, [5]int64{x.total, x.banked, x.free, x.added, x.plan_}; got != want {
 			t.Errorf("%+v: %v, want %v", x, got, want)
 		}
+		if p.UsedOfTotal != x.es[0].Seconds {
+			t.Errorf("%+v: used %v of it", x, p.UsedOfTotal)
+		}
 	}
 	// An iPhone measured ten minutes of banked time while the agent didn't run.
 	s := &Slot{Ref: ref, Segment: Segment{Mode: TimeLimited, LimitMinutes: 60, AllowBank: true}}

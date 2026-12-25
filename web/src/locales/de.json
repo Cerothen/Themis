@@ -1344,7 +1344,14 @@
     "today": "Heute genutzt",
     "bank": "Auf dem Zeitkonto",
     "temp": "{{mode}} bis {{when}}",
-    "waiting": "Wartet auf Ihre Antwort"
+    "waiting": "Wartet auf Ihre Antwort",
+    "usual": "sonst {{time}}",
+    "leftOf": "noch {{time}} von {{all}}",
+    "using": "{{n}} von {{all}} gerade an einem Gerät",
+    "message": "Nachricht",
+    "screen": "Bildschirm ansehen",
+    "pickScreen": "{{name}} benutzt mehrere Geräte. Welchen Bildschirm möchten Sie sehen?",
+    "battery": "Akku: {{n}} %"
   },
   "ret": {
     "screenshots": "Bildschirmfotos",

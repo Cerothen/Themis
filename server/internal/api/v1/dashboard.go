@@ -20,6 +20,7 @@ import (
 type DeviceLive struct {
 	ID         string             `json:"id"`
 	Name       string             `json:"name"`
+	OS         string             `json:"os"`
 	Connection string             `json:"connection" enum:"online,asleep,offline"`
 	State      string             `json:"state" enum:"awake,waking,asleep,no_answer,quiet,missing,new" doc:"See the status of a device"`
 	LastSeenAt *string            `json:"lastSeenAt,omitempty" format:"date-time"`
@@ -34,6 +35,7 @@ type ChildLive struct {
 	Color        string  `json:"color"`
 	BankSeconds  int64   `json:"bankSeconds"`
 	TodaySeconds int64   `json:"todaySeconds"`
+	UsualSeconds int64   `json:"usualSeconds" doc:"Average of the last 7 days before today on which the child used a device; 0 without any"`
 	TempUntil    *string `json:"tempUntil,omitempty" format:"date-time" doc:"End of the temporary window running now"`
 	TempMode     *string `json:"tempMode,omitempty" enum:"unlimited,time_limited,no_access,pause" doc:"What the temporary window running now allows"`
 }
@@ -71,6 +73,10 @@ func registerDashboard(api huma.API, d *Deps) {
 						return nil, err
 					}
 					if err := d.DB.QueryRowContext(ctx, `SELECT coalesce(sum(seconds), 0) FROM usage_daily WHERE child_id = ? AND day = ?`, c.ID, d.Now().Format(time.DateOnly)).Scan(&c.TodaySeconds); err != nil {
+						return nil, err
+					}
+					if err := d.DB.QueryRowContext(ctx, `SELECT coalesce(cast(avg(n) AS INTEGER), 0) FROM (SELECT sum(seconds) n FROM usage_daily WHERE child_id = ? AND day < ? AND day >= ? GROUP BY day HAVING n > 0)`,
+						c.ID, d.Now().Format(time.DateOnly), d.Now().AddDate(0, 0, -7).Format(time.DateOnly)).Scan(&c.UsualSeconds); err != nil {
 						return nil, err
 					}
 					if err := d.DB.QueryRowContext(ctx, `SELECT ends_at, mode FROM temp_window WHERE child_id = ? AND starts_at <= ? AND ends_at > ? ORDER BY starts_at DESC, id DESC LIMIT 1`,
@@ -114,7 +120,7 @@ func registerDashboard(api huma.API, d *Deps) {
 						v.Merge(&u)
 					}
 					v.SetState(d.Now())
-					out.Devices = append(out.Devices, DeviceLive{v.ID, v.Name, v.Connection, v.State, v.LastSeenAt, v.Battery, v.Now})
+					out.Devices = append(out.Devices, DeviceLive{v.ID, v.Name, v.OS, v.Connection, v.State, v.LastSeenAt, v.Battery, v.Now})
 				}
 			}
 			return &struct{ Body Live }{out}, nil

@@ -4495,6 +4495,11 @@ export interface components {
             tempUntil?: string;
             /** Format: int64 */
             todaySeconds: number;
+            /**
+             * Format: int64
+             * @description Average of the last 7 days before today on which the child used a device; 0 without any
+             */
+            usualSeconds: number;
         };
         ChildTime: {
             /**
@@ -4806,6 +4811,7 @@ export interface components {
             name: string;
             /** @description Who is using it, the app in front and the time left */
             now?: components["schemas"]["DevicesDeviceNow"];
+            os: string;
             /**
              * @description See the status of a device
              * @enum {string}
@@ -5006,6 +5012,11 @@ export interface components {
             /** Format: date-time */
             reportedAt: string;
             state: string;
+            /**
+             * Format: int64
+             * @description What was used so far of the time that remainingSeconds is the rest of. Missing from older apps
+             */
+            usedSeconds?: number;
         };
         DevicesInstalledApp: {
             /**
@@ -5075,6 +5086,11 @@ export interface components {
             remainingSeconds?: number;
             /** @enum {string} */
             state: "screen_off" | "choose_child" | "no_rules" | "paused" | "locked" | "limited" | "unlimited" | "released";
+            /**
+             * Format: int64
+             * @description What was used so far of the time that remainingSeconds is the rest of
+             */
+            usedSeconds?: number;
         };
         DevicesPushApp: {
             /** @description Android's battery saving may cut it off while the device sleeps */
@@ -7596,6 +7612,8 @@ export interface components {
             server: string;
             updateAgent: boolean;
             updateServer: boolean;
+            /** @description This server takes usedSeconds in that report */
+            usedNow: boolean;
         };
         Visit: {
             at: string;

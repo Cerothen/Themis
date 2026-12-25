@@ -25,7 +25,7 @@ import { useFormat } from '../lib/format';
 
 export const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
 export const sendCommand = (id: string, kind: string, payload?: unknown) => unwrap(api.POST('/api/v1/devices/{id}/commands', { params: { path: { id } }, body: { kind, payload } }));
-/** The live screen, always in a tab of its own: one for each device, which comes to the front when it is open already. */
+/** The live screen, always in a tab of its own: one for each device, which comes to the front when it is open already. It starts with only watching. */
 export function openScreen(id: string) {
   const tab = window.open(`/screen/${id}`, `screen-${id}`);
   if (tab) tab.focus();

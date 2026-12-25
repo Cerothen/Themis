@@ -104,6 +104,8 @@ data class NowReport(
     val away: Boolean? = null,
     /** How much of [remainingSeconds] is banked time that is still in the bank. */
     val bankedSeconds: Long? = null,
+    /** What was used so far of the time that [remainingSeconds] is the rest of. */
+    val usedSeconds: Long? = null,
 )
 
 @Serializable
@@ -317,10 +319,14 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     private data class SessionBody(val certificate: String, val nonce: String? = null, val signature: String? = null, val info: Info)
 
     @Serializable
-    data class Handshake(val server: String = "", val minAgent: String = "", val updateAgent: Boolean = false, val updateServer: Boolean = false, val bankedNow: Boolean = false)
+    data class Handshake(val server: String = "", val minAgent: String = "", val updateAgent: Boolean = false, val updateServer: Boolean = false, val bankedNow: Boolean = false, val usedNow: Boolean = false)
 
     /** The server knows [NowReport.bankedSeconds]. One from before it refuses the whole report. */
     @Volatile var takesBanked = false
+        private set
+
+    /** The same for [NowReport.usedSeconds]. */
+    @Volatile var takesUsed = false
         private set
 
     @Serializable
@@ -368,6 +374,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
 
     fun noteHandshake(h: Handshake) {
         takesBanked = h.bankedNow
+        takesUsed = h.usedNow
         store.handshake = when { h.updateAgent -> "update_agent"; h.updateServer -> "update_server"; else -> null }
     }
 

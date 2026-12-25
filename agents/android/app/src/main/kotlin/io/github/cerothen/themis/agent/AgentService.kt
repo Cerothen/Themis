@@ -443,10 +443,11 @@ class AgentService : Service(), Commands.Host {
         }
         val remaining = policy?.totalSeconds?.takeIf { state == "limited" }?.coerceAtLeast(0)
         val now = NowReport(child, state, remaining, fg?.takeIf { it != packageName }, true.takeIf { !DeviceUsers.inFront(this) },
-            policy?.plannedBank?.takeIf { remaining != null && it > 0 && app.client.takesBanked })
+            policy?.plannedBank?.takeIf { remaining != null && it > 0 && app.client.takesBanked },
+            policy?.usedOfRemaining?.takeIf { remaining != null && app.client.takesUsed })
         val last = lastNow
         val elapsed = SystemClock.elapsedRealtime() - lastNowAt
-        val changed = last == null || last.copy(remainingSeconds = null, bankedSeconds = null) != now.copy(remainingSeconds = null, bankedSeconds = null)
+        val changed = last == null || last.copy(remainingSeconds = null, bankedSeconds = null, usedSeconds = null) != now.copy(remainingSeconds = null, bankedSeconds = null, usedSeconds = null)
         val minuteTick = last?.remainingSeconds != null && remaining != null && last.remainingSeconds / 60 != remaining / 60 && elapsed >= 55_000
         if (!changed && !minuteTick && elapsed < 10 * 60_000L) return
         lastNow = now

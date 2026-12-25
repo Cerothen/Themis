@@ -52,6 +52,10 @@ test('live control: one steady session, keyboard, special keys and text', async 
   page.on('request', (r) => { if (r.url().endsWith('/api/v1/me')) asked++; if (/\/live(\/|\?|$)/.test(new URL(r.url()).pathname.replace('/api/v1/live', ''))) requests.push(r.url()); });
   const button = (name: string) => page.getByRole('button', { name });
   const screen = page.getByRole('textbox', { name: 'Device screen, takes mouse and keyboard' });
+  // It opens for watching only.
+  await expect(page.getByRole('switch', { name: 'View only' })).toBeChecked();
+  await expect(screen).toHaveCount(0);
+  await page.getByRole('toolbar').getByText('View only').click();
   await expect(screen).toBeFocused();
   const drawn = () => page.getByAltText('Live screen').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0);
 
@@ -64,7 +68,7 @@ test('live control: one steady session, keyboard, special keys and text', async 
   // One connection carries them all.
   expect(sockets).toBe(1);
   expect(requests).toEqual([]);
-  expect(commands).toEqual(['start_live_share']);
+  expect(commands).toEqual(['start_live_share', 'start_live_share']);
   // A broken picture doesn't take the place of the last good one.
   broken = true;
   const then = frames;
@@ -110,12 +114,12 @@ test('live control: one steady session, keyboard, special keys and text', async 
   // A device that stopped sending is asked to start again, once.
   gone = true;
   await expect(page.getByTitle(/The device stopped sending/)).toBeVisible({ timeout: 15_000 });
-  await expect.poll(() => commands, { timeout: 25_000 }).toEqual(['start_live_share', 'start_live_share']);
+  await expect.poll(() => commands, { timeout: 25_000 }).toEqual(['start_live_share', 'start_live_share', 'start_live_share']);
   gone = false;
   await expect(page.getByTitle(/pictures? a second/)).toBeVisible();
 
   await button('Disconnect').click();
-  await expect.poll(() => commands).toEqual(['start_live_share', 'start_live_share', 'stop_live_share']);
+  await expect.poll(() => commands).toEqual(['start_live_share', 'start_live_share', 'start_live_share', 'stop_live_share']);
 });
 
 /** The live screen in its own tab: as large as the window allows, whichever way the device is held. */
@@ -169,23 +173,27 @@ test('live screen in a tab of its own follows the window and the device', async 
   await looks(562, 900, 'vertical');
   if (process.env.SHOT) await tab.screenshot({ path: `${process.env.SHOT}-tall.png` });
 
+  // It opens for watching only, and the switch gives and takes control within the same session.
+  const viewOnly = bar.getByRole('switch', { name: 'View only' });
+  await expect(viewOnly).toBeChecked();
+  await expect(tab.getByRole('textbox')).toHaveCount(0);
+  await bar.getByText('View only').click();
   await tab.getByRole('textbox', { name: 'Device screen, takes mouse and keyboard' }).click();
   await expect.poll(() => input).toEqual([{ kind: 'tap', x: expect.closeTo(0.5, 1), y: expect.closeTo(0.5, 1) }]);
   await bar.getByRole('button', { name: 'Home' }).click();
   await expect.poll(() => input.at(-1)).toEqual({ kind: 'home' });
-  // View only takes mouse and keyboard away within the same session, also after loading the page again.
-  const viewOnly = bar.getByRole('switch', { name: 'View only' });
+  // Loading the page again keeps what was chosen.
   await expect(viewOnly).not.toBeChecked();
   await bar.getByText('View only').click();
   await expect(viewOnly).toBeChecked();
   await expect(tab.getByRole('textbox')).toHaveCount(0);
   await expect(bar.getByRole('button', { name: 'Home' })).toHaveCount(0);
-  await expect.poll(() => controls).toEqual([true, false]);
-  expect(commands).toEqual(['start_live_share', 'start_live_share']);
+  await expect.poll(() => controls).toEqual([false, true, false]);
+  expect(commands).toEqual(['start_live_share', 'start_live_share', 'start_live_share']);
   if (process.env.SHOT) await tab.screenshot({ path: `${process.env.SHOT}-view.png` });
   await tab.reload();
   await expect(viewOnly).toBeChecked();
-  await expect.poll(() => controls).toEqual([true, false, false]);
+  await expect.poll(() => controls).toEqual([false, true, false, false]);
   await bar.getByText('View only').click();
   await expect(tab.getByRole('textbox', { name: 'Device screen, takes mouse and keyboard' })).toBeFocused();
   await expect.poll(() => controls.at(-1)).toBe(true);
@@ -195,7 +203,8 @@ test('live screen in a tab of its own follows the window and the device', async 
 });
 
 /** Sound is off until the button is pressed, and the button says why there is none. */
-test('live screen with sound', async ({ app: _signedIn, page, context }) => {
+test('live screen with sound', async ({ app, page, context }) => {
+  await expect(app.page.getByRole('main')).toBeVisible();
   const picture = readFileSync(new URL('../../docs/guide/images/device-screen.webp', import.meta.url));
   const starts: unknown[] = [];
   const told: unknown[] = [];
@@ -235,7 +244,9 @@ test('live screen with sound', async ({ app: _signedIn, page, context }) => {
   const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Open the screen' }).click()]);
   const button = (name: string) => tab.getByRole('button', { name });
   await expect(tab.getByAltText('Live screen')).toBeVisible();
-  expect(starts).toEqual([{ control: true }]);
+  expect(starts).toEqual([{ control: false }]);
+  await tab.getByRole('toolbar').getByText('View only').click();
+  await expect.poll(() => starts).toEqual([{ control: false }, { control: true }]);
   await button('Turn sound on').click();
   await expect.poll(() => starts.at(-1)).toEqual({ control: true, sound: true });
   await expect.poll(() => played()).toBeGreaterThan(5);
@@ -270,8 +281,10 @@ test('live screen falls back to view only', async ({ app, page, context, allow }
   await page.goto('/devices');
   await page.locator('tbody tr').first().getByRole('button', { name: 'More actions' }).click();
   const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Open the screen' }).click()]);
+  await expect.poll(() => controls).toEqual([false]);
+  await tab.getByRole('toolbar').getByText('View only').click();
+  await expect.poll(() => controls).toEqual([false, true, false]);
   await expect(tab.getByRole('switch', { name: 'View only' })).toBeChecked();
-  await expect.poll(() => controls).toEqual([true, false]);
   await expect(app.dialog()).toHaveCount(0);
 });
 

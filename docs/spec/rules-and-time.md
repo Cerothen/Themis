@@ -68,7 +68,7 @@ iOS works its steps out ahead, when nobody can know how much of the granted time
 
 **Putting it back.** Until it is drawn, the child can put any part back; the ledger doesn't change, as it never left the bank. Used time can't go back. What is left of a minute already drawn returns when the window ends, like any unused draw. Earned time that can't be kept passes through the bank and doesn't count as drawn.
 
-An iPhone can't draw while the app is closed, so its plan holds the total, and what was used of it is drawn when the agent next runs. Devices report the total to the dashboard as `remainingSeconds`, and what is set aside as `bankedSeconds`, only to a server whose handshake says `bankedNow`. The web app takes that off the bank it shows.
+An iPhone can't draw while the app is closed, so its plan holds the total, and what was used of it is drawn when the agent next runs. Devices report the total to the dashboard as `remainingSeconds`, and what is set aside as `bankedSeconds`, only to a server whose handshake says `bankedNow`. With `usedNow` they also send `usedSeconds`, what was used so far of the time that `remainingSeconds` is the rest of, for the bar on the dashboard. The web app takes that off the bank it shows.
 
 ## Requests
 

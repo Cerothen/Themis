@@ -14,10 +14,12 @@ import { MessageForm, sendCommand, type Message } from './DeviceWindow';
 type Can = ReturnType<typeof useCan>;
 interface Target { id: string; name: string }
 
-/** The devices each child is using right now, and the children who use none that can get a message. */
+/** The devices a child is using right now. */
+export const usedBy = (child: string, devices: Schemas['DeviceLive'][]) => devices.filter((d) => d.connection === 'online' && !d.now?.away && d.now?.childId === child);
+
+/** The same for several children, and the children who use none that can get a message. */
 export function inUseBy(children: Target[], devices: Schemas['DeviceLive'][], may: (device: string) => boolean) {
-  const used = devices.filter((d) => d.connection === 'online' && !d.now?.away && may(d.id));
-  const on = children.map((c) => ({ child: c, devices: used.filter((d) => d.now?.childId === c.id) }));
+  const on = children.map((c) => ({ child: c, devices: usedBy(c.id, devices).filter((d) => may(d.id)) }));
   return {
     targets: on.flatMap((x) => x.devices.map((d) => ({ id: d.id, name: `${x.child.name} (${d.name})` }))),
     missed: on.filter((x) => !x.devices.length).map((x) => x.child.name),

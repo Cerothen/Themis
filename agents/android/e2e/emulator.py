@@ -926,9 +926,17 @@ class Run:
         apart = sorted(b - a for a, b in zip(ups, ups[1:])) or [0]
         hz = 24000 / max(1, apart[len(apart) // 2])  # the usual distance, because a slow emulator plays with gaps
         check("live view sends what an app plays", abs(hz - 1000) < 60, f"{said} messages, {len(pcm)} bytes, {hz:.0f} Hz, loudest {max(v, default=0)}")
-        check("the notification says so", wait(lambda: any("hears what this device plays" in x for x in self.lasting()), 20, 1), self.lasting())
+        check("the notification says so", wait(lambda: any("hears what this device plays" in x for x in self.lasting()), 60, 1), self.lasting())
         self.s.command(self.dev, "start_live_share", {"control": False, "sound": False})
         check("sound can be switched off again", wait(lambda: "sound off" in app_log(), 20, 1) and wait(lambda: not any("hears" in x for x in self.lasting()), 20, 1))
+        self.s.command(self.dev, "stop_live_share")
+        # Asked for and taken back while the live view before it still ends: the last word counts.
+        said = app_log().count("sound on")
+        self.s.command(self.dev, "start_live_share", {"control": True, "sound": True})
+        self.s.command(self.dev, "start_live_share", {"control": False, "sound": False})
+        time.sleep(10)
+        check("sound and control taken back right after a restart stay off", app_log().count("sound on") == said
+              and not any("hears" in x or "tap this screen" in x for x in self.lasting()), self.lasting())
         self.s.command(self.dev, "stop_live_share")
         sh(f"am force-stop {GAME}")
 

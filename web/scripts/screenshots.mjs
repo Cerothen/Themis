@@ -35,8 +35,8 @@ function reported() {
     run('INSERT OR REPLACE INTO app (package_name, label, is_system, category) VALUES (?, ?, ?, ?)', p, label, system, category);
     run(`INSERT OR REPLACE INTO device_app (device_id, package_name, version) VALUES (?, ?, '4.2')`, tablet, p);
   }
-  run(`INSERT INTO device_now (device_id, child_id, state, remaining_seconds, banked_seconds, package_name, reported_at) VALUES (?, ?, 'limited', 2520, 600, 'org.example.draw', ?)`, tablet, alex, iso());
-  run(`INSERT INTO device_now (device_id, child_id, state, remaining_seconds, package_name, reported_at) VALUES (?, ?, 'limited', 4260, '', ?)`, pc, sam, iso());
+  run(`INSERT INTO device_now (device_id, child_id, state, remaining_seconds, banked_seconds, used_seconds, package_name, reported_at) VALUES (?, ?, 'limited', 2520, 600, 4680, 'org.example.draw', ?)`, tablet, alex, iso());
+  run(`INSERT INTO device_now (device_id, child_id, state, remaining_seconds, used_seconds, package_name, reported_at) VALUES (?, ?, 'limited', 4260, 2940, '', ?)`, pc, sam, iso());
   let n = 0;
   for (const [day, domain, queries, blocked] of [[0, 'videos.example.com', 84, 0], [0, 'ads.example.net', 61, 61], [1, 'school.example.org', 40, 0], [1, 'games.example.com', 33, 0], [2, 'tracker.example.net', 25, 25]]) run('INSERT INTO dns_daily (device_id, child_id, day, domain, queries, blocked) VALUES (?, ?, ?, ?, ?, ?)', tablet, alex, iso(-1440 * day).slice(0, 10), domain, queries, blocked);
   for (const url of ['https://school.example.org/homework/week-51', 'https://videos.example.com/watch/how-volcanoes-work', 'https://games.example.com/chess']) run('INSERT INTO web_visit (id, child_id, device_id, device_seq, url, host, browser, visited_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', `visit${n}`, alex, tablet, 9000 + n, url, new URL(url).host, 'Browser', iso(-37 * ++n));

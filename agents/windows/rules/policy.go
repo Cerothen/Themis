@@ -115,6 +115,9 @@ type Policy struct {
 	// how much of Total comes from the bank; it is used last.
 	Planned, Free, Added, Banked int64
 
+	// UsedOfTotal is what the child used so far of the time that Total is the rest of.
+	UsedOfTotal int64
+
 	// Reason is why apps that follow the schedule are blocked right now; empty when they may run.
 	Reason string
 
@@ -186,6 +189,13 @@ func Decide(in Input) *Policy {
 			}
 			p.Banked = min(p.Planned+UnusedDraw(p.Slot, in.Entries, profile), *p.Total)
 		}
+	}
+	switch {
+	case p.Total == nil:
+	case p.WindowRemaining != nil && *p.Total == *p.WindowRemaining+p.Planned:
+		p.UsedOfTotal = UsedIn(p.Slot, in.Entries)
+	default:
+		p.UsedOfTotal = UsedOn(p.Today, in.Zone, in.Entries)
 	}
 	switch {
 	case p.Paused:

@@ -162,6 +162,36 @@ func Remaining(s *Slot, es []Entry) *int64 {
 	return &n
 }
 
+// UsedIn is the seconds used in a slot.
+func UsedIn(s *Slot, es []Entry) int64 {
+	var n int64
+	for _, e := range es {
+		if e.Kind == Used && e.Ref == s.Ref {
+			n += e.Seconds
+		}
+	}
+	return n
+}
+
+// UsedOn is the seconds used on a day, as the whole-day limit counts them.
+func UsedOn(day string, zone *time.Location, es []Entry) int64 {
+	var n int64
+	for _, e := range es {
+		if e.Kind == Used && dayOf(e, zone) == day {
+			n += e.Seconds
+		}
+	}
+	return n
+}
+
+// dayOf is the day that an entry counts for.
+func dayOf(e Entry, zone *time.Location) string {
+	if d := refDay(e.Ref); d != "" {
+		return d
+	}
+	return e.At.In(zone).Format(time.DateOnly)
+}
+
 // OverBy is the seconds past the limit: devices that were offline could not see each other's time.
 func OverBy(s *Slot, es []Entry) int64 {
 	if s.Mode != TimeLimited {
@@ -174,11 +204,7 @@ func OverBy(s *Slot, es []Entry) int64 {
 func DailyRemaining(limitMinutes int, day string, zone *time.Location, es []Entry) int64 {
 	n := int64(limitMinutes) * 60
 	for _, e := range es {
-		d := refDay(e.Ref)
-		if d == "" {
-			d = e.At.In(zone).Format(time.DateOnly)
-		}
-		if d != day {
+		if dayOf(e, zone) != day {
 			continue
 		}
 		switch e.Kind {

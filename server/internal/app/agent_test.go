@@ -159,9 +159,22 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 	c.do("PUT", v+"/children/"+child+"/policies", obj{"policyIds": []string{had}}, 200, nil)
 
 	// Now, apps, icons.
-	dc.do("PUT", d+"/now", obj{"childId": child, "state": "limited", "remainingSeconds": 60, "bankedSeconds": 40, "package": "com.example.game"}, 204, nil)
-	if b := c.raw("GET", v+"/live", "", nil, 200); !bytes.Contains(b, []byte(`"bankedSeconds":40`)) {
-		t.Errorf("the dashboard doesn't know about banked time: %s", b)
+	dc.do("PUT", d+"/now", obj{"childId": child, "state": "limited", "remainingSeconds": 60, "bankedSeconds": 40, "usedSeconds": 90, "package": "com.example.game"}, 204, nil)
+	if b := c.raw("GET", v+"/live", "", nil, 200); !bytes.Contains(b, []byte(`"bankedSeconds":40,"usedSeconds":90`)) || !bytes.Contains(b, []byte(`"usualSeconds":0`)) {
+		t.Errorf("the dashboard doesn't know about banked and used time: %s", b)
+	}
+	// What is usual is the average of the days with any use, without today and what is long ago.
+	today := time.Now()
+	for days, n := range map[int]int{0: 9000, 1: 600, 3: 1200, 9: 9000} {
+		if _, err := a.DB.Exec(`INSERT INTO usage_daily (device_id, child_id, day, package_name, seconds) VALUES (?, ?, ?, 'com.example.usual', ?)`, dev, child, today.AddDate(0, 0, -days).Format(time.DateOnly), n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if b := c.raw("GET", v+"/live", "", nil, 200); !bytes.Contains(b, []byte(`"usualSeconds":900`)) {
+		t.Errorf("the usual day should be 900 s: %s", b)
+	}
+	if _, err := a.DB.Exec(`DELETE FROM usage_daily WHERE package_name = 'com.example.usual'`); err != nil {
+		t.Fatal(err)
 	}
 	var apps obj
 	dc.do("PUT", d+"/apps", obj{"apps": []obj{{"package": "com.example.game", "label": "Game", "launchable": true}}}, 200, &apps)

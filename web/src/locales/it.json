@@ -1344,7 +1344,14 @@
     "today": "Usato oggi",
     "bank": "In banca",
     "temp": "{{mode}} fino alle {{when}}",
-    "waiting": "In attesa della tua risposta"
+    "waiting": "In attesa della tua risposta",
+    "usual": "di solito {{time}}",
+    "leftOf": "{{time}} rimasti su {{all}}",
+    "using": "{{n}} su {{all}} su un dispositivo ora",
+    "message": "Messaggio",
+    "screen": "Vedi lo schermo",
+    "pickScreen": "{{name}} sta usando più dispositivi. Quale schermo vuoi vedere?",
+    "battery": "Batteria: {{n}}%"
   },
   "ret": {
     "screenshots": "Schermate",
