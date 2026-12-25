@@ -64,7 +64,7 @@ func TestSpecExamples(t *testing.T) {
 		t.Fatalf("found %d manifests and %d pages", len(manifests), len(pages))
 	}
 	for _, mf := range manifests {
-		m, _, err := Unpack(zipOf(t, file{"manifest.json", mf}, file{"index.html", pages[0]}))
+		m, _, err := Unpack(zipOf(t, file{"manifest.json", mf}, file{"index.html", pages[0]}, file{"preview.png", testPNG(t, 960, 720)}))
 		if err != nil {
 			t.Fatal(err)
 		}

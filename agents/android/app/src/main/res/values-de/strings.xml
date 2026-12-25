@@ -181,8 +181,8 @@
     <string name="use_it">Nutzen</string>
     <string name="save_it">Für später sparen</string>
     <string name="no_games">Hier gibt es noch keine Spiele. Ein Elternteil kann welche hinzufügen.</string>
-    <string name="pick_grade">Wie schwer?</string>
-    <string name="play">Spielen</string>
+    <string name="pick_grade">Wähle eine Stufe, dann geht es los</string>
+    <string name="your_grade">deine Stufe</string>
     <string name="ask_parent_change">Das kann nur ein Elternteil ändern.</string>
     <string name="needs_server">Der Server ist nicht erreichbar. Versuche es später noch einmal.</string>
     <string name="sign_in_now">Melde dich zuerst wie bisher an.</string>

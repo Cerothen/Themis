@@ -541,7 +541,11 @@
     "unsetHint": "Not set here. If no other policy sets it: {{value}}.",
     "on": "On",
     "off": "Off",
-    "support": { "full": "Yes", "partial": "In part", "none": "No" },
+    "support": {
+      "full": "Yes",
+      "partial": "In part",
+      "none": "No"
+    },
     "onlyDevice": "Only in device policies. A child policy doesn't have this option.",
     "onlyChild": "Only in child policies. A device policy doesn't have this option."
   },
@@ -1119,8 +1123,8 @@
   "cg": {
     "needs": "Needs",
     "minChrome": "Runs with Chrome or Android System WebView {{version}} and later. Older devices don't offer it.",
-    "hint": "Your own games: a .zip, .tar, .tar.gz, .tar.zst, .tar.xz or .tar.bz2 with the game’s files. The specification tells you, or an AI assistant such as Claude, Gemini or Grok, how to make one. You can also download a built-in game, change it and upload it here to replace it. An upload becomes the active version; earlier ones are kept. Rounds played are under Reports, Learning.",
-    "spec": "Specification for making games",
+    "hint": "Your own games, packed as .zip or .tar (also .gz, .zst, .xz or .bz2). The game specification tells you, or an AI assistant, how to make one.\n\nTo change a built-in game, download it, change it and upload it here. An upload becomes the active version, and earlier ones are kept.",
+    "spec": "Game Specification",
     "upload": "Upload a game",
     "delete": "Delete this version?",
     "sessions": "Rounds played",
@@ -1179,7 +1183,16 @@
     "deleteUnplayed": "No round in the learning report was played with this version.",
     "otherVersion": "The version this round was played with was deleted. This is version {{version}}, which may ask something else or judge the answer differently.",
     "noVoice": "This browser has no voice that can read this game aloud. Add an English voice in the system’s speech settings, or try another browser.",
-    "reset": "Reset"
+    "reset": "Reset",
+    "picture": {
+      "title": "Picture",
+      "of": "Picture of {{name}}",
+      "hint": "Children see it where they pick a free-time game. The middle of the picture is kept, 4 wide by 3 high.",
+      "none": "No picture",
+      "upload": "Upload a picture",
+      "reset": "Use the game’s own",
+      "remove": "Remove"
+    }
   },
   "add": {
     "title": "Add device",

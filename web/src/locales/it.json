@@ -541,7 +541,11 @@
     "unsetHint": "Non impostato qui. Se nessun'altra politica lo imposta: {{value}}.",
     "on": "Attivo",
     "off": "Disattivo",
-    "support": { "full": "Sì", "partial": "In parte", "none": "No" },
+    "support": {
+      "full": "Sì",
+      "partial": "In parte",
+      "none": "No"
+    },
     "onlyDevice": "Solo nelle politiche del dispositivo. Una politica del bambino non ha questa opzione.",
     "onlyChild": "Solo nelle politiche del bambino. Una politica del dispositivo non ha questa opzione."
   },
@@ -1119,8 +1123,8 @@
   "cg": {
     "needs": "Richiede",
     "minChrome": "Funziona con Chrome o Android System WebView {{version}} e successivi. I dispositivi più vecchi non lo offrono.",
-    "hint": "I tuoi giochi: un file .zip, .tar, .tar.gz, .tar.zst, .tar.xz o .tar.bz2 con i file del gioco. La specifica spiega a te, o a un assistente IA come Claude, Gemini o Grok, come crearne uno. Puoi anche scaricare un gioco integrato, modificarlo e caricarlo qui per sostituirlo. Un caricamento diventa la versione attiva; le precedenti restano. Le partite giocate sono in Rapporti, Apprendimento.",
-    "spec": "Specifica per creare giochi",
+    "hint": "I tuoi giochi, in un file .zip o .tar (anche .gz, .zst, .xz o .bz2). La specifica del gioco spiega a te, o a un assistente IA, come crearne uno.\n\nPer modificare un gioco integrato, scaricalo, modificalo e caricalo qui. Un caricamento diventa la versione attiva; le precedenti restano.",
+    "spec": "Specifica del gioco",
     "upload": "Carica un gioco",
     "delete": "Eliminare questa versione?",
     "sessions": "Partite giocate",
@@ -1179,7 +1183,16 @@
     "deleteUnplayed": "Nessuna partita nel rapporto sull’apprendimento è stata giocata con questa versione.",
     "otherVersion": "La versione con cui è stata giocata questa partita è stata eliminata. Questa è la versione {{version}}, che può fare un’altra domanda o valutare la risposta in modo diverso.",
     "noVoice": "Questo browser non ha una voce in grado di leggere questo gioco. Aggiungi una voce inglese nelle impostazioni vocali del sistema o prova un altro browser.",
-    "reset": "Ricomincia"
+    "reset": "Ricomincia",
+    "picture": {
+      "title": "Immagine",
+      "of": "Immagine di {{name}}",
+      "hint": "I bambini la vedono dove scelgono un gioco per il tempo libero. Resta la parte centrale, in formato 4:3.",
+      "none": "Nessuna immagine",
+      "upload": "Carica un’immagine",
+      "reset": "Usa quella del gioco",
+      "remove": "Rimuovi"
+    }
   },
   "add": {
     "title": "Aggiungi dispositivo",

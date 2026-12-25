@@ -3112,6 +3112,12 @@ components:
         name:
           description: From the active version
           type: string
+        preview:
+          description: Changes with its picture; missing when it has none
+          type: string
+        previewOwn:
+          description: The picture was uploaded, not taken from the package
+          type: boolean
         undecided:
           description: Asked for by the active version, off until decided
           items:
@@ -3131,6 +3137,7 @@ components:
         - builtin
         - name
         - versions
+        - previewOwn
         - allowed
         - undecided
       type: object
@@ -3220,6 +3227,9 @@ components:
           type:
             - array
             - "null"
+        preview:
+          description: The picture in the package that children see where they pick a game
+          type: string
         replay:
           enum:
             - EXACT
@@ -5380,6 +5390,8 @@ components:
           type:
             - array
             - "null"
+        preview:
+          type: string
         requiresAudio:
           type: boolean
         settings:
@@ -8512,6 +8524,37 @@ paths:
       summary: A child's saved progress in every game that has some
       tags:
         - Device API
+  /api/device/v1/custom-games/{id}/preview:
+    get:
+      operationId: device-custom-game-preview
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+      responses:
+        "200":
+          content:
+            image/jpeg: {}
+          description: The file
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: The picture of a game (480 x 360 JPEG)
+      tags:
+        - Device API
   /api/device/v1/custom-games/{id}/state:
     get:
       operationId: device-get-game-state
@@ -11251,6 +11294,87 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Decide what a game may do beyond a browser page
+      tags:
+        - Custom games
+  /api/v1/custom-games/{id}/preview:
+    delete:
+      operationId: delete-custom-game-preview
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Go back to the picture in the package
+      tags:
+        - Custom games
+    get:
+      operationId: get-custom-game-preview
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+      responses:
+        "200":
+          content:
+            image/jpeg: {}
+          description: The image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: The picture of a game (480 x 360 JPEG)
+      tags:
+        - Custom games
+    put:
+      operationId: set-custom-game-preview
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Set the picture of a game (PNG, JPEG or WebP; the middle 4 by 3 is kept). It comes before the one in the package
       tags:
         - Custom games
   /api/v1/custom-games/{id}/versions/{version}:

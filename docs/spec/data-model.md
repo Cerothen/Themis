@@ -23,7 +23,7 @@ Every table a parent edits has `name`, `note`, `color`, and when and by whom it 
 
 Groups: `software_group`, `hardware_group`, `wifi_group` › `wifi_network` (password sealed), `domain_group`, `phone_group`, `schedule` › `schedule_window` and `schedule_holiday` (ordered), `holiday`, `place`.
 
-Learning: `game` (built-in and custom; `arcade` is the kind of the active version; `settings_json` holds a custom game's settings that differ from its defaults), `game_group` (`auto_add_education`, `auto_add_arcade`: a trigger on `game` adds every game of that kind that is new to the server, uploaded or built in; new versions keep their row and change nothing), `earning` › `earning_item` (game or group; weight, level shift and time multiplier, NULL where the next entry with the game decides), `custom_game` › `custom_game_version`, `custom_game_state`, `custom_game_session`. Chores: `chore`, `chore_child`, `chore_done`.
+Learning: `game` (built-in and custom; `arcade` is the kind of the active version; `settings_json` holds a custom game's settings that differ from its defaults), `game_group` (`auto_add_education`, `auto_add_arcade`: a trigger on `game` adds every game of that kind that is new to the server, uploaded or built in; new versions keep their row and change nothing), `earning` › `earning_item` (game or group; weight, level shift and time multiplier, NULL where the next entry with the game decides), `custom_game` › `custom_game_version`, `custom_game_preview` (a parent's picture), `custom_game_state`, `custom_game_session`. Chores: `chore`, `chore_child`, `chore_done`.
 
 ## Time
 

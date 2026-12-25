@@ -6,7 +6,7 @@ You can add your own games under **Learning › Custom games**. A game is a web 
 
 ## With an AI assistant
 
-1. In the web app, open **Learning › Custom games** and press **Specification for making games**. That saves one file, `game-packages-3.0.md` ([the same as here](../spec/game-packages.md)).
+1. In the web app, open **Learning › Custom games** and press **Game Specification**. That saves one file, `game-packages-3.0.md` ([the same as here](../spec/game-packages.md)).
 2. Give the file to Claude, Gemini, Grok or another assistant and say what you want, for example: *"Follow the attached specification and make a game for grade 2 about telling time on an analog clock. Give me the .zip."*
 3. Upload what you get under **Learning › Custom games**, decide what the game may do, and press **Try**. If something is wrong, tell the assistant what you saw and ask for a higher version.
 
@@ -31,6 +31,10 @@ A game only has its own page: no internet, no camera, nothing about the child be
 - Until you allow something, the game runs without it.
 - A new version that asks for more has to wait for you again. **Needs** in the list shows *Waiting for you*.
 - Each permission can be changed at any time.
+
+## Picture
+
+Children pick a free-time game by its picture. A game can bring one in its package. If it doesn't, or you want another, open **Picture** in the game's menu under **Learning › Custom games** and upload a PNG, JPEG or WebP. The middle of it is kept, 4 wide by 3 high. Your picture stays when a new version of the game is uploaded, until you remove it.
 
 ## Versions
 

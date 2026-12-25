@@ -117,6 +117,7 @@ export const WINDOW_HELP = {
   tryGame: 'learning.md#try-a-game',
   replay: 'reports.md#replay',
   gamePermissions: 'custom-games.md#permissions',
+  gamePicture: 'custom-games.md#picture',
   approveTime: 'chores-and-requests.md#requests',
   search: 'getting-started.md#finding-your-way',
 } as const;

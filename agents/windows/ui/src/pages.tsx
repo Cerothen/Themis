@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { Brand, Logo, Stage, Waiting } from './brand.tsx';
-import { BankLines, clock, say, send, Sheet, Slider, span, t, tellApp, useSend, type Admin, type View } from './kit.tsx';
+import { BankLines, clock, key, say, send, Sheet, Slider, span, t, tellApp, useSend, type Admin, type View } from './kit.tsx';
 import { Secret } from './signin.tsx';
 
 const WHY: Record<string, string> = {
@@ -77,18 +77,23 @@ export function Chores({ chores }: { chores: NonNullable<View['chores']> }) {
 }
 
 export function Games({ games }: { games: NonNullable<View['games']> }) {
-  const [picked, setPicked] = useState(''), [grade, setGrade] = useState('');
+  const [picked, setPicked] = useState('');
   const g = games.find((x) => x.key === picked);
-  if (!g) return <div class="tiles">{games.map((x) => <button key={x.key} onClick={() => { setPicked(x.key); setGrade(x.own); }}>{x.name}</button>)}</div>;
   return (
-    <div>
-      <h2>{g.name}</h2>
-      <p>{t('pick_grade')}</p>
-      <div class="row wrap">{g.grades.map((x) => <button key={x} class={x === grade ? 'main' : ''} onClick={() => setGrade(x)}>{x}</button>)}</div>
-      <div class="row"><button onClick={() => setPicked('')}>{t('back')}</button><button class="main" onClick={() => void send('play', { key: g.key, grade, ...room() })}>{t('play')}</button></div>
-    </div>
+    <>
+      <div class="games">{games.map((x) => <button key={x.key} onClick={() => setPicked(x.key)}><GamePicture g={x} /><span>{x.name}</span></button>)}</div>
+      {g && (
+        <Sheet title={g.name} onClose={() => setPicked('')}>
+          <div class="picked"><GamePicture g={g} /></div>
+          <p>{t('pick_grade')}</p>
+          <div class="grades">{g.grades.map((x) => <button key={x} class={x === g.own ? 'own' : ''} aria-label={x === g.own ? `${x}, ${t('your_grade')}` : x} onClick={() => void send('play', { key: g.key, grade: x, ...room() })}>{x}</button>)}</div>
+        </Sheet>
+      )}
+    </>
   );
 }
+/** The first letter of its name stands in for a picture that is missing. */
+const GamePicture = ({ g }: { g: NonNullable<View['games']>[number] }) => (g.picture ? <img src={`/api/avatar/${g.picture}?k=${key}`} alt="" /> : <i aria-hidden="true">{g.name.slice(0, 1).toUpperCase()}</i>);
 /** What a game gets to draw on. */
 export const room = () => ({ width: window.innerWidth, height: window.innerHeight - 56 });
 

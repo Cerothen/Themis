@@ -444,6 +444,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     /** Whether a child's sign-in, or with an empty [childId] the device PIN, is right by what the server knows now. */
     suspend fun checkSecret(childId: String, secret: String): Boolean = json.decodeFromString<SecretAnswer>(send("POST", "/sign-in/check", SecretBody(childId, secret))).ok
 
+    suspend fun gamePreview(id: String): ByteArray? = orNull { call("GET", "/custom-games/${enc(id)}/preview").bytes }
     suspend fun avatar(childId: String): ByteArray? = orNull { call("GET", "/children/${enc(childId)}/avatar").bytes }
 
     suspend fun logo(): ByteArray? = orNull { call("GET", "/logo").bytes }

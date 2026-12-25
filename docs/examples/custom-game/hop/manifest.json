@@ -2,9 +2,10 @@
   "specVersion": "3.0",
   "id": "number-line-hop",
   "name": "Number Line Hop",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Set the jump size, then run the frog along the number line to land on the lily pad.",
   "kind": "LEARNING",
+  "preview": "preview.png",
   "supportedGrades": [
     "SK",
     "G1",

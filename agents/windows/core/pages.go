@@ -404,6 +404,8 @@ type arcade struct {
 	Name string   `json:"name"`
 	At   []string `json:"grades"`
 	Own  string   `json:"own"`
+	// Picture is a file of /api/avatar/, or empty.
+	Picture string `json:"picture"`
 }
 
 type banking struct {
@@ -654,6 +656,9 @@ func (p *pages) view(session uint32, key string) *view {
 		}
 		if len(x.At) == 0 {
 			continue
+		}
+		if _, err := os.Stat(a.path("avatars", pkg.Preview)); hex64(pkg.Preview) && err == nil {
+			x.Picture = pkg.Preview
 		}
 		x.Own = x.At[0]
 		for _, grade := range x.At {

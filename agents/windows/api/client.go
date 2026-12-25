@@ -640,6 +640,10 @@ func (c *Client) CheckSecret(ctx context.Context, child, secret string) (bool, e
 	return out.OK && err == nil, err
 }
 
+func (c *Client) GamePreview(ctx context.Context, id string) ([]byte, error) {
+	return c.call(ctx, http.MethodGet, "/custom-games/"+url.PathEscape(id)+"/preview", nil, "", nil)
+}
+
 func (c *Client) Avatar(ctx context.Context, child string) ([]byte, error) {
 	return c.call(ctx, http.MethodGet, "/children/"+url.PathEscape(child)+"/avatar", nil, "", nil)
 }

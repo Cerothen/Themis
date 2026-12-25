@@ -40,8 +40,9 @@ type CustomGame struct {
 	RequiresAudio   bool     `json:"requiresAudio"`
 	Arcade          bool     `json:"arcade"` // no learning goal: earns only with arcadeToLearning
 	MinSeconds      int      `json:"minSeconds"`
-	MinChrome       int      `json:"minChrome"` // a web view with an older engine doesn't offer the game; 0 is any
-	FreeSkips       bool     `json:"freeSkips"` // a parent's choice: skipping it costs no skip
+	MinChrome       int      `json:"minChrome"`         // a web view with an older engine doesn't offer the game; 0 is any
+	FreeSkips       bool     `json:"freeSkips"`         // a parent's choice: skipping it costs no skip
+	Preview         string   `json:"preview,omitempty"` // names its picture; fetch with GET /custom-games/{id}/preview
 	// Settings are the game's own settings with their defaults filled in.
 	Settings map[string]any `json:"settings"`
 }

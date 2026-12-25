@@ -1,24 +1,16 @@
 // Opens the built games in Chromium at the sizes children have and fails when one doesn't fit:
 // `node layout.mjs [game,game]`. Leaves a picture per game in out/ (rows: grades, columns: sizes).
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { fileURLToPath } from 'node:url';
+import { page } from './page.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const packages = `${here}../server/internal/games/builtin`;
-const host = readFileSync(`${here}../shared/games/host.js`, 'utf8');
 const only = process.argv[2]?.split(',');
 const GRADES = ['JK', 'G1', 'G3', 'G5', 'G8'];
 const SIZES = [[360, 560], [640, 300], [1100, 640], [760, 1040]];
 const SEEDS = ['11', '12', '13'];
-
-/** The page in a package: its second file. */
-function page(key) {
-  const tar = readFileSync(`${packages}/${key}.tar`);
-  const size = (at) => parseInt(tar.subarray(at + 124, at + 135).toString(), 8);
-  const at = 512 + Math.ceil(size(0) / 512) * 512;
-  return tar.subarray(at + 512, at + 512 + size(at)).toString().replace('<head>', () => `<head><script>${host}</script>`);
-}
 
 /** Everything a child must see or touch is inside the window, and big enough to touch. */
 function problems() {

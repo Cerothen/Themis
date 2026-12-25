@@ -93,7 +93,7 @@ func (a *Agent) list(hash string) []string {
 	return out
 }
 
-// syncAvatars keeps the children's pictures and the server's logo, each named by its hash.
+// syncAvatars keeps the pictures of children, games and the server's look, each named by its hash.
 func (a *Agent) syncAvatars(ctx context.Context, r *rules.Bundle) error {
 	want := map[string]bool{}
 	var errs []error
@@ -115,6 +115,9 @@ func (a *Agent) syncAvatars(ctx context.Context, r *rules.Bundle) error {
 	}
 	for _, c := range r.Children {
 		keep(c.Avatar, func() ([]byte, error) { return a.Client.Avatar(ctx, c.ID) })
+	}
+	for _, g := range r.CustomGames {
+		keep(g.Preview, func() ([]byte, error) { return a.Client.GamePreview(ctx, g.ID) })
 	}
 	if b := r.Device.Branding; b != nil {
 		keep(b.Logo, func() ([]byte, error) { return a.Client.Logo(ctx) })

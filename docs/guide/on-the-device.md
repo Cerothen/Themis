@@ -37,7 +37,7 @@ Warnings come 10, 5 and 1 minutes before the time is up. In the last minutes (5,
 
 ![Free-time games](images/app-games.webp)
 
-**Free-time games** use screen time. **Earn time** starts [learning games](learning.md). Each right answer says what it earned.
+**Free-time games** shows a picture of each game. Tapping one asks for a grade, with the child's own outlined, and the grade starts the game. These games use screen time. **Earn time** starts [learning games](learning.md). Each right answer says what it earned.
 
 ## Signing in
 
