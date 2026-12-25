@@ -282,7 +282,7 @@ func registerOps(api huma.API, d *Deps) {
 			return &struct{ Body []agents.Package }{l}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "upload-agent", Method: http.MethodPost, Path: Prefix + "/agents", Tags: ag, Summary: "Upload an agent package", DefaultStatus: http.StatusCreated,
-		MaxBodyBytes: agents.MaxSize + 1<<20, BodyReadTimeout: -1},
+		MaxBodyBytes: agents.MaxSize + 1<<20, BodyReadTimeout: -1, Metadata: holding("agents.manage")},
 		func(ctx context.Context, in *struct {
 			RawBody huma.MultipartFormFiles[agentUpload]
 		}) (*struct{ Body *agents.Package }, error) {

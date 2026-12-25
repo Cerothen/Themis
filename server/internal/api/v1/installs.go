@@ -222,7 +222,7 @@ func registerInstalls(api huma.API, d *Deps) {
 		})
 	huma.Register(api, huma.Operation{OperationID: "upload-app-file", Method: http.MethodPost, Path: Prefix + "/app-files", Tags: tags,
 		Summary:       "Upload an installer (.apk, .apks, .apkm, .xapk, .exe, .msi, .msix, .appx, .pkg, .dmg). The first copy of a software is the active one",
-		DefaultStatus: http.StatusCreated, MaxBodyBytes: appfiles.MaxSize + 1<<20, BodyReadTimeout: -1},
+		DefaultStatus: http.StatusCreated, MaxBodyBytes: appfiles.MaxSize + 1<<20, BodyReadTimeout: -1, Metadata: holding("devices.install")},
 		func(ctx context.Context, in *struct {
 			RawBody huma.MultipartFormFiles[appUpload]
 		}) (*struct{ Body *appfiles.File }, error) {

@@ -37,7 +37,32 @@ type Env struct {
 	api  huma.API
 }
 
-// UsedBy summarises what links to a row: the count and up to three names.
+// Known leaves out the items whose names p may not learn: a rule that somebody may read can be
+// used by children, devices and people that they may not see.
+func Known(p *auth.Principal, uses []entity.Use) []entity.Use {
+	out := []entity.Use{}
+	for _, u := range uses {
+		var may bool
+		switch u.Kind {
+		case "child":
+			may = p.CanSeeChild(u.ID)
+		case "device":
+			may = p.CanSeeDevice(u.ID)
+		case "user", "group":
+			may = p.Can("users.manage")
+		case "chore":
+			may = p.Can("children.view")
+		default:
+			may = p.Can("policies.view")
+		}
+		if may {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// UsedBy summarises what links to a row: how many items, and up to three names the reader may know.
 type UsedBy struct {
 	Count int          `json:"count"`
 	First []entity.Use `json:"first"`
@@ -159,7 +184,8 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 				if err != nil {
 					return err
 				}
-				u := UsedBy{Count: len(uses), First: uses[:min(3, len(uses))]}
+				named := Known(auth.FromContext(ctx), uses)
+				u := UsedBy{Count: len(uses), First: named[:min(3, len(named))]}
 				if u.First == nil {
 					u.First = []entity.Use{}
 				}
@@ -247,10 +273,7 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 				return nil, Err(err)
 			}
 			uses, err := entity.Usage(ctx, env.DB, d.Kind, in.ID)
-			if uses == nil {
-				uses = []entity.Use{}
-			}
-			return &usageOutput{Body: uses}, Err(err)
+			return &usageOutput{Body: Known(p, uses)}, Err(err)
 		})
 
 	// save writes an item: a new one without an id. bulk only needs that nobody else is editing it.
@@ -443,7 +466,7 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			if err != nil {
 				return nil, Err(err)
 			}
-			return &deleteOutput{Body: DeleteResult{RemovedFrom: uses}}, nil
+			return &deleteOutput{Body: DeleteResult{RemovedFrom: Known(p, uses)}}, nil
 		})
 	huma.Register(api, huma.Operation{OperationID: "bulk-delete-" + d.Plural, Method: http.MethodDelete, Path: d.Path, Tags: tags, Summary: "Delete several " + d.Plural},
 		func(ctx context.Context, in *bulkDeleteInput) (*bulkOutput, error) {
@@ -454,7 +477,7 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			res := BulkResult{Failed: []BulkError{}}
 			for _, id := range in.IDs {
 				if _, err := del(ctx, p, id); err != nil {
-					res.Failed = append(res.Failed, BulkError{id, err.Error()})
+					res.Failed = append(res.Failed, BulkError{id, Err(err).Error()})
 					continue
 				}
 				res.Done++

@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
 	"slices"
 	"syscall"
 	"time"
@@ -63,6 +64,17 @@ func CheckHost(ctx context.Context, host string) error {
 	return nil
 }
 
+func publicOnly(_, address string, _ syscall.RawConn) error {
+	ap, err := netip.ParseAddrPort(address)
+	if err != nil {
+		return fmt.Errorf("%w: %s", ErrBlocked, address)
+	}
+	if Blocked(ap.Addr()) {
+		return fmt.Errorf("%w: %s is a private address", ErrBlocked, ap.Addr())
+	}
+	return nil
+}
+
 // NewClient returns a guarded client.
 func NewClient(o Options) *http.Client {
 	if o.Timeout == 0 {
@@ -74,16 +86,7 @@ func NewClient(o Options) *http.Client {
 	d := &net.Dialer{Timeout: 10 * time.Second}
 	if !o.AllowPrivate {
 		// Checked on the resolved address at connect time, so DNS rebinding cannot slip past.
-		d.Control = func(network, address string, _ syscall.RawConn) error {
-			ap, err := netip.ParseAddrPort(address)
-			if err != nil {
-				return fmt.Errorf("%w: %s", ErrBlocked, address)
-			}
-			if Blocked(ap.Addr()) {
-				return fmt.Errorf("%w: %s is a private address", ErrBlocked, ap.Addr())
-			}
-			return nil
-		}
+		d.Control = publicOnly
 	}
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.Proxy = nil
@@ -98,6 +101,20 @@ func NewClient(o Options) *http.Client {
 			return checkScheme(req)
 		},
 	}
+}
+
+// Default puts the check of NewClient on http.DefaultTransport, which libraries use for their own
+// connections (the notification services do), so that a redirect or a changed DNS answer can't
+// lead them into the home network. A proxy for outgoing requests is left to decide by itself.
+func Default() {
+	tr := http.DefaultTransport.(*http.Transport)
+	for _, v := range []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"} {
+		if os.Getenv(v) != "" {
+			return
+		}
+	}
+	d := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second, Control: publicOnly}
+	tr.DialContext = d.DialContext
 }
 
 type schemeCheck struct{ next http.RoundTripper }

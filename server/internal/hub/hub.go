@@ -30,6 +30,39 @@ type conn struct {
 	ws  *websocket.Conn
 	mu  sync.Mutex
 	who atomic.Pointer[auth.Principal] // of a guardian, as looked up last
+	out chan Message                   // what goes to everybody, on its way to this one
+}
+
+// waiting is how many messages may wait for a connection that reads slowly.
+const waiting = 256
+
+// newConn starts sending what post is given, until ctx ends.
+func newConn(ctx context.Context, ws *websocket.Conn) *conn {
+	c := &conn{ws: ws, out: make(chan Message, waiting)}
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case m := <-c.out:
+				if c.send(ctx, m) != nil {
+					_ = ws.CloseNow()
+					return
+				}
+			}
+		}
+	}()
+	return c
+}
+
+// post sends a message in the background, so that nobody waits for a connection that doesn't
+// read. One that falls too far behind is closed; it connects again and asks for everything.
+func (c *conn) post(m Message) {
+	select {
+	case c.out <- m:
+	default:
+		go c.ws.CloseNow()
+	}
 }
 
 func (c *conn) send(ctx context.Context, m Message) error {
@@ -113,7 +146,7 @@ func (h *Hub) EventFor(typ string, data any, may func(*auth.Principal) bool) {
 	}
 	h.mu.Unlock()
 	for _, c := range targets {
-		_ = c.send(context.Background(), Message{Type: typ, Data: b})
+		c.post(Message{Type: typ, Data: b})
 	}
 }
 
@@ -131,7 +164,7 @@ func (h *Hub) NotifyOtherDevices(typ, except string) {
 	}
 	h.mu.Unlock()
 	for _, c := range targets {
-		_ = c.send(context.Background(), Message{Type: typ})
+		c.post(Message{Type: typ})
 	}
 }
 
@@ -218,9 +251,9 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 		return
 	}
 	ws.SetReadLimit(1 << 20)
-	c := &conn{ws: ws}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	c := newConn(ctx, ws)
 
 	h.mu.Lock()
 	old := h.devConn[deviceID]
@@ -297,6 +330,9 @@ func CheckEvery(d time.Duration) func() {
 	return func() { recheck = old }
 }
 
+// perPerson is how many pages one person may have open at once.
+const perPerson = 100
+
 // ServeGuardian streams events to a signed-in guardian until the socket closes. who looks the
 // person up; it is asked again now and then, so that a sign-out or a changed group counts for
 // connections that are already open.
@@ -310,9 +346,21 @@ func (h *Hub) ServeGuardian(w http.ResponseWriter, r *http.Request, who func() *
 	if err != nil {
 		return
 	}
-	c := &conn{ws: ws}
+	ctx := ws.CloseRead(r.Context())
+	c := newConn(ctx, ws)
 	c.who.Store(p)
 	h.mu.Lock()
+	n := 0
+	for o := range h.admins {
+		if o.who.Load().UserID == p.UserID {
+			n++
+		}
+	}
+	if n >= perPerson {
+		h.mu.Unlock()
+		_ = ws.Close(websocket.StatusTryAgainLater, "too many open pages")
+		return
+	}
 	h.admins[c] = struct{}{}
 	h.mu.Unlock()
 	defer func() {
@@ -320,7 +368,6 @@ func (h *Hub) ServeGuardian(w http.ResponseWriter, r *http.Request, who func() *
 		delete(h.admins, c)
 		h.mu.Unlock()
 	}()
-	ctx := ws.CloseRead(r.Context())
 	keepalive(ctx, ws, func() bool {
 		p := who()
 		if p != nil {

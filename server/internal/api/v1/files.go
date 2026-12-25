@@ -27,6 +27,12 @@ import (
 // TransferTTL is how long a transferred file stays on the server.
 const TransferTTL = 24 * time.Hour
 
+// Needs names, in an operation's Metadata, the permission that is checked before the request's
+// body is read.
+const Needs = "needs"
+
+func holding(perm string) map[string]any { return map[string]any{Needs: perm} }
+
 // Transfer is one file moving between a device and a parent.
 type Transfer struct {
 	ID        string `json:"id"`
@@ -185,7 +191,7 @@ func registerFiles(api huma.API, d *Deps) {
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "upload-to-device", Method: http.MethodPost, Path: Prefix + "/devices/{id}/uploads", Tags: tags, Summary: "Send a file to a device", DefaultStatus: http.StatusCreated,
-		MaxBodyBytes: 2 << 30, BodyReadTimeout: -1},
+		MaxBodyBytes: 2 << 30, BodyReadTimeout: -1, Metadata: holding("devices.files.write")},
 		func(ctx context.Context, in *struct {
 			ID      string `path:"id"`
 			RawBody huma.MultipartFormFiles[fileUpload]

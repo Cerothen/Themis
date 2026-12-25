@@ -34,11 +34,15 @@ func sendFile(path, contentType string) (*huma.StreamResponse, error) {
 		return nil, huma.Error404NotFound("the file is missing")
 	}
 	return &huma.StreamResponse{Body: func(hc huma.Context) {
-		defer f.Close()
 		if fi, err := f.Stat(); err == nil {
 			hc.SetHeader("Content-Length", strconv.FormatInt(fi.Size(), 10))
 		}
 		hc.SetHeader("Content-Type", contentType)
+		if b, ok := hc.BodyWriter().(*bufferedWriter); ok {
+			b.file = f // Middleware signs, sends and closes it
+			return
+		}
+		defer f.Close()
 		_, _ = io.Copy(hc.BodyWriter(), f)
 	}}, nil
 }

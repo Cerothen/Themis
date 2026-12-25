@@ -23,6 +23,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/backup"
 	"github.com/Cerothen/themis/server/internal/config"
 	"github.com/Cerothen/themis/server/internal/db"
+	"github.com/Cerothen/themis/server/internal/guard"
 	"github.com/Cerothen/themis/server/internal/policyspec"
 	"github.com/Cerothen/themis/server/internal/store"
 	"github.com/Cerothen/themis/server/internal/updater"
@@ -82,6 +83,9 @@ func serveCmd() *cobra.Command {
 			}
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
+			if !cfg.Security.AllowPrivateFetch {
+				guard.Default()
+			}
 			exe := updater.Executable() // before an update moves it
 			a, err := app.Open(ctx, cfg)
 			if err != nil {

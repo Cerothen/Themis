@@ -50,3 +50,19 @@ func TestClient(t *testing.T) {
 		t.Error("ftp must be refused")
 	}
 }
+
+// Libraries that open their own connections are held to the same rule.
+func TestDefault(t *testing.T) {
+	tr := http.DefaultTransport.(*http.Transport)
+	old := tr.DialContext
+	defer func() { tr.DialContext = old }()
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	for _, v := range []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"} {
+		t.Setenv(v, "")
+	}
+	Default()
+	if res, err := http.Get(srv.URL); !errors.Is(err, ErrBlocked) {
+		t.Errorf("loopback must be refused: %v %v", res, err)
+	}
+}

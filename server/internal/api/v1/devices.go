@@ -540,6 +540,6 @@ func registerDevices(api huma.API, d *Deps) {
 			d.Logs.Forget(in.ID)
 			d.Audit(ctx, "device.force_deleted", "device/"+in.ID, map[string]any{"removedFrom": uses})
 			d.Changed(ctx, "device", in.ID)
-			return &struct{ Body crud.DeleteResult }{crud.DeleteResult{RemovedFrom: uses}}, nil
+			return &struct{ Body crud.DeleteResult }{crud.DeleteResult{RemovedFrom: crud.Known(p, uses)}}, nil
 		})
 }

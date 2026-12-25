@@ -181,16 +181,24 @@ func VerifyChallengeB64(der []byte, nonce, sigB64 string) error {
 
 // ResponseMessage is what the server signs for every response to a device.
 func ResponseMessage(method, path string, body []byte, nonce string, at time.Time) []byte {
-	h := sha256.Sum256(body)
-	return []byte(strings.Join([]string{"themis-response-v1", method, path, hex.EncodeToString(h[:]), nonce, strconv.FormatInt(at.Unix(), 10)}, "\n"))
+	return responseMessage(method, path, sha256.Sum256(body), nonce, at)
+}
+
+func responseMessage(method, path string, body [sha256.Size]byte, nonce string, at time.Time) []byte {
+	return []byte(strings.Join([]string{"themis-response-v1", method, path, hex.EncodeToString(body[:]), nonce, strconv.FormatInt(at.Unix(), 10)}, "\n"))
 }
 
 // SignResponse signs a response with the server identity key.
 func (a *Authority) SignResponse(method, path string, body []byte, nonce string, at time.Time) ([]byte, error) {
+	return a.SignHashed(method, path, sha256.Sum256(body), nonce, at)
+}
+
+// SignHashed is SignResponse for a body of which only the SHA-256 is at hand.
+func (a *Authority) SignHashed(method, path string, body [sha256.Size]byte, nonce string, at time.Time) ([]byte, error) {
 	a.mu.RLock()
 	key := a.serverKey
 	a.mu.RUnlock()
-	h := sha256.Sum256(ResponseMessage(method, path, body, nonce, at))
+	h := sha256.Sum256(responseMessage(method, path, body, nonce, at))
 	return key.Sign(rand.Reader, h[:], crypto.SHA256)
 }
 

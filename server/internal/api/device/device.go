@@ -8,12 +8,15 @@ package device
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/x509"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -67,9 +70,17 @@ func Middleware(d *Deps) func(http.Handler) http.Handler {
 			}
 			buf := &bufferedWriter{header: http.Header{}, status: http.StatusOK}
 			next.ServeHTTP(buf, r)
+			if buf.file != nil {
+				defer buf.file.Close()
+			}
 			at := d.Now()
 			nonce := r.Header.Get("X-Request-Nonce")
-			if sig, err := d.CA.SignResponse(r.Method, r.URL.Path, buf.body.Bytes(), nonce, at); err == nil {
+			sum, err := buf.sum()
+			if err != nil {
+				http.Error(w, "the file can't be read", http.StatusInternalServerError)
+				return
+			}
+			if sig, err := d.CA.SignHashed(r.Method, r.URL.Path, sum, nonce, at); err == nil {
 				buf.header.Set("X-Themis-Time", strconv.FormatInt(at.Unix(), 10))
 				buf.header.Set("X-Themis-Nonce", nonce)
 				buf.header.Set("X-Themis-Signature", base64.StdEncoding.EncodeToString(sig))
@@ -78,15 +89,33 @@ func Middleware(d *Deps) func(http.Handler) http.Handler {
 				w.Header()[k] = v
 			}
 			w.WriteHeader(buf.status)
+			if buf.file != nil {
+				_, _ = io.Copy(w, buf.file)
+				return
+			}
 			_, _ = w.Write(buf.body.Bytes())
 		})
 	}
 }
 
+// bufferedWriter holds an answer back until it is signed. A file stays on the disk: apps can be
+// two gigabytes, and several devices may fetch one at once.
 type bufferedWriter struct {
 	header http.Header
 	status int
 	body   bytes.Buffer
+	file   *os.File
+}
+
+func (b *bufferedWriter) sum() (out [sha256.Size]byte, err error) {
+	if b.file == nil {
+		return sha256.Sum256(b.body.Bytes()), nil
+	}
+	h := sha256.New()
+	if _, err = io.Copy(h, b.file); err == nil {
+		_, err = b.file.Seek(0, io.SeekStart)
+	}
+	return [sha256.Size]byte(h.Sum(nil)), err
 }
 
 func (b *bufferedWriter) Header() http.Header         { return b.header }

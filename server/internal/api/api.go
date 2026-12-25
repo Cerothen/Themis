@@ -3,6 +3,7 @@
 package api
 
 import (
+	"net/http"
 	"reflect"
 	"strings"
 
@@ -12,6 +13,7 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/api/device"
 	v1 "github.com/Cerothen/themis/server/internal/api/v1"
+	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/version"
 )
 
@@ -34,9 +36,41 @@ func New(r chi.Router, d *v1.Deps) huma.API {
 	}
 	cfg.Components.Schemas = huma.NewMapRegistry("#/components/schemas/", schemaNamer)
 	a := humachi.New(r, cfg)
+	a.UseMiddleware(gate(a))
 	v1.Register(a, d)
 	device.Register(a, d)
 	return a
+}
+
+// open names the operations that answer without a sign-in or a device's token.
+var open = map[string]bool{
+	"first-run": true, "login": true, "login-second-step": true, "login-passkey": true, "login-passkey-start": true,
+	"oidc-start": true, "oidc-callback": true, "logout": true,
+	"get-auth-config": true, "get-branding": true, "get-branding-logo": true, "get-branding-wordmark": true, "get-branding-background": true,
+	"device-server-identity": true, "device-enroll": true, "device-session": true, "device-logo": true, "device-branding-picture": true,
+}
+
+// gate turns away strangers before their request's body is read, so that nobody without an
+// account or an enrolled device can fill the disk or the memory. An operation that takes large
+// files names its permission in Metadata[v1.Needs], which is checked here for the same reason.
+// The operations still check for themselves.
+func gate(a huma.API) func(huma.Context, func(huma.Context)) {
+	return func(c huma.Context, next func(huma.Context)) {
+		op := c.Operation()
+		if !open[op.OperationID] {
+			p := auth.FromContext(c.Context())
+			perm, _ := op.Metadata[v1.Needs].(string)
+			switch {
+			case p == nil && device.FromContext(c.Context()) == "":
+				_ = huma.WriteErr(a, c, http.StatusUnauthorized, "sign in required")
+				return
+			case perm != "" && !p.Can(perm):
+				_ = huma.WriteErr(a, c, http.StatusForbidden, "not allowed")
+				return
+			}
+		}
+		next(c)
+	}
 }
 
 var renamed = map[string]string{"devices.Device": "DeviceStatus", "devices.Command": "Command", "devices.Capability": "ReportedCapability"}

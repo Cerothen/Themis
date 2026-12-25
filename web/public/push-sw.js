@@ -40,7 +40,8 @@ async function answer(n, action) {
 }
 
 function openPage(path) {
-  const url = new URL(path || '/', self.location.origin).href;
+  const to = new URL(path || '/', self.location.origin);
+  const url = to.origin === self.location.origin ? to.href : self.location.origin;
   return (
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const c of list) {

@@ -2,19 +2,24 @@ package app
 
 import (
 	"bytes"
+	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket/wsjson"
 
+	"github.com/Cerothen/themis/server/internal/ca"
 	"github.com/Cerothen/themis/server/internal/config"
 	"github.com/Cerothen/themis/server/internal/hub"
 )
@@ -451,5 +456,113 @@ func TestSharedDeviceKeepsOtherChildren(t *testing.T) {
 	admin.do("GET", path, nil, 200, &now)
 	if len(now.ChildIDs) != 2 {
 		t.Errorf("children on the device: %v", now.ChildIDs)
+	}
+}
+
+// A stranger can't make the server store what they send: the answer comes before the body is
+// read, for uploads of gigabytes most of all. The same for somebody without the permission.
+func TestBigBodiesAreRefusedUnread(t *testing.T) {
+	_, admin, ids := household(t)
+	stranger := anonymous(admin)
+	guest, _ := signInAs(admin, "guest")
+	uploads := []string{"upload-to-device", "upload-app-file", "upload-agent", "upload-custom-game"}
+	unread := func(who string, c *client, r route, want int) {
+		sent := &countingBody{left: 64 << 20}
+		req, _ := http.NewRequest(r.method, c.base+param.ReplaceAllStringFunc(r.path, func(string) string { return ids(r.path) }), sent)
+		req.Header.Set("Content-Type", r.kind)
+		res, err := c.http.Do(req)
+		if err != nil {
+			t.Errorf("%s: %s: %v", who, r.id, err)
+			return
+		}
+		res.Body.Close()
+		if res.StatusCode != want || sent.read.Load() > 8<<20 {
+			t.Errorf("%s: %s answered %d after %d bytes", who, r.id, res.StatusCode, sent.read.Load())
+		}
+	}
+	n := 0
+	for _, r := range routes(t) {
+		if r.body == nil || slices.Contains(public, r.id) || r.id == "logout" {
+			continue
+		}
+		unread("a stranger", stranger, r, 401)
+		if slices.Contains(uploads, r.id) {
+			n++
+			unread("a guest", guest, r, 403)
+		}
+	}
+	if n != len(uploads) {
+		t.Errorf("only %d uploads tried", n)
+	}
+}
+
+type countingBody struct {
+	left int
+	read atomic.Int64
+}
+
+func (b *countingBody) Read(p []byte) (int, error) {
+	if b.left == 0 {
+		return 0, io.EOF
+	}
+	n := min(len(p), b.left)
+	b.left -= n
+	b.read.Add(int64(n))
+	return n, nil
+}
+
+// Files for devices are signed and sent from the disk, and their signature is right.
+func TestLargeFilesAreSignedFromTheDisk(t *testing.T) {
+	a, admin := startWithAdmin(t)
+	content := bytes.Repeat([]byte("0123456789abcdef"), 1<<20)
+	f := putSoftware(t, admin, "tool.exe", content, map[string]string{"os": "windows", "name": "Tool"}, 201)
+	d := enrolAs(t, admin, "windows")
+	path := "/api/device/v1/app-files/" + f["id"].(string)
+	admin.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "install_app", "payload": obj{"source": "file", "id": f["id"]}}, 201, nil)
+	req, _ := http.NewRequest("GET", d.base+path, nil)
+	req.Header.Set("Authorization", "Bearer "+d.token)
+	req.Header.Set("X-Request-Nonce", "n1")
+	res, err := d.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	got, _ := io.ReadAll(res.Body)
+	if res.StatusCode != 200 || !bytes.Equal(got, content) {
+		t.Fatalf("%d with %d bytes: %.200s", res.StatusCode, len(got), got)
+	}
+	at, _ := strconv.ParseInt(res.Header.Get("X-Themis-Time"), 10, 64)
+	sig, _ := base64.StdEncoding.DecodeString(res.Header.Get("X-Themis-Signature"))
+	chain := a.Deps.CA.ServerChain()
+	root, _ := x509.ParseCertificate(chain[1])
+	if err := ca.VerifyResponse(chain, root, "GET", path, got, "n1", time.Unix(at, 0), time.Now(), sig); err != nil {
+		t.Error(err)
+	}
+}
+
+func enrolAs(t *testing.T, c *client, os string) *tablet {
+	t.Helper()
+	var ticket obj
+	c.do("POST", "/api/v1/enrollments", obj{"os": os}, 201, &ticket)
+	return enrolWith(t, c, ticket["token"], obj{"name": "PC", "os": os})
+}
+
+// Who may read the rules learns that something uses them, but not the names of children, devices
+// and people outside their groups.
+func TestUsageNamesOnlyWhatOneMaySee(t *testing.T) {
+	_, admin, ids := household(t)
+	child := ids("/children/")
+	policy := createdID(admin, "/api/v1/policies", obj{"name": "Evenings", "kind": "child", "os": "android", "settings": obj{}, "items": []obj{}})
+	admin.do("POST", "/api/v1/locks", obj{"kind": "child", "id": child}, 200, nil)
+	admin.do("PUT", "/api/v1/children/"+child+"/policies", obj{"policyIds": []string{policy}}, 200, nil)
+	editor, _ := signInAs(admin, "editor", permGroup(admin, "Editors", allow("policies.view", "policies.edit"), nil, nil))
+	for _, c := range []*client{admin, editor} {
+		_, uses := c.code("GET", "/api/v1/policies/"+policy+"/usage", nil)
+		_, one := c.code("GET", "/api/v1/policies/"+policy, nil)
+		sees := strings.Contains(uses, "Sam") && strings.Contains(one, "Sam")
+		hidden := !strings.Contains(uses, "Sam") && !strings.Contains(one, "Sam") && strings.Contains(one, `"count":1`)
+		if c == admin && !sees || c == editor && !hidden {
+			t.Errorf("uses: %s\nitem: %s", uses, one)
+		}
 	}
 }
