@@ -123,7 +123,7 @@ export const gameGroup = defineEntity({
 export const earning = defineEntity({
   kind: 'earning', path: '/earnings', one: tk('e.earning.one'), many: tk('e.earning.many'), viewPerm: 'policies.view', editPerm: 'learning.edit',
   columns: (t) => [num('secondsPerCorrect', t('f.secondsPerCorrect')), num('maxMinutesPerWindow', t('f.maxMinutes')), { key: 'items', title: t('f.mix'), card: 'kv', value: count('items') }],
-  blank: () => ({ name: '', secondsPerCorrect: 60, maxMinutesPerWindow: 30, skips: 3, skipWindowMinutes: 60, minSeconds: 3, bankable: true, timeMultiplierPct: 100, arcadeToLearning: false, repeatPenaltyPct: 10, repeatForgetAfter: 15, items: [] }), useTabs: useEarningTabs,
+  blank: () => ({ name: '', secondsPerCorrect: 60, maxMinutesPerWindow: 30, skips: 3, skipWindowMinutes: 60, minSeconds: 3, bankable: true, arcadeToLearning: false, repeatPenaltyPct: 10, repeatForgetAfter: 15, items: [] }), useTabs: useEarningTabs,
 });
 
 

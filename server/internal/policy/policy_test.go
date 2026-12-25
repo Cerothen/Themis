@@ -71,9 +71,9 @@ func lib() Library {
 			"sat":   {ID: "sat", Name: "Like Saturday", StartDate: "2026-12-22", EndDate: "2026-12-22", Behavior: "as_day", Weekday: 6},
 		},
 		Earnings: map[string]Earning{
-			"math": {ID: "math", Name: "Math", SecondsPerCorrect: 60, MaxMinutesPerWindow: 30, Bankable: true, TimeMultiplierPct: 100,
+			"math": {ID: "math", Name: "Math", SecondsPerCorrect: 60, MaxMinutesPerWindow: 30, Bankable: true,
 				Items: []EarningItem{{GameGroupID: "gg", Weight: new(1), GradeOffset: new(-1), TimeMultiplierPct: new(200)}, {GameID: "g1", Weight: new(3), GradeOffset: new(0)}}},
-			"words": {ID: "words", Name: "Words", SecondsPerCorrect: 30, TimeMultiplierPct: 200, Items: []EarningItem{{GameID: "g3", Weight: new(2)}}},
+			"words": {ID: "words", Name: "Words", SecondsPerCorrect: 30, Items: []EarningItem{{GameID: "g3", Weight: new(2)}}},
 		},
 		Games: map[string]Game{
 			"g1": {ID: "g1", Key: "arithmetic", Name: "Arithmetic", Type: "builtin", GradeMin: -1, GradeMax: 8},

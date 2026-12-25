@@ -484,7 +484,7 @@ class Run:
 
         spelling = next(g["id"] for g in listed if g["key"] == "spelling")
         e = s.call("POST", "/earnings", {"name": "Spelling only", "secondsPerCorrect": 60, "maxMinutesPerWindow": 30, "skips": 0, "skipWindowMinutes": 60, "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "minSeconds": 0, "bankable": False,
-                   "timeMultiplierPct": 100, "arcadeToLearning": False, "items": [{"gameId": spelling, "weight": 1, "gradeOffset": 0}]})
+                   "arcadeToLearning": False, "items": [{"gameId": spelling, "weight": 1, "gradeOffset": 0}]})
         s.edit("child", self.kid, f"/children/{self.kid}", {**mine, "earningOverrideId": e["id"]})
         self.policy("Earn", {"time.outside_windows": "unlimited"})
         end = self.window("unlimited", earning=True)
@@ -509,7 +509,7 @@ class Run:
                 with open(d + "/game.tar", "rb") as f:
                     s.call("POST", "/custom-games", f.read(), "application/x-tar")
             game = next(g["id"] for g in s.items("/games") if g["key"] == f"custom:{name}")
-            body = {k: v for k, v in s.call("GET", f"/earnings/{e['id']}").items() if k in ("name", "secondsPerCorrect", "maxMinutesPerWindow", "skips", "skipWindowMinutes", "repeatPenaltyPct", "repeatForgetAfter", "minSeconds", "bankable", "timeMultiplierPct", "arcadeToLearning")}
+            body = {k: v for k, v in s.call("GET", f"/earnings/{e['id']}").items() if k in ("name", "secondsPerCorrect", "maxMinutesPerWindow", "skips", "skipWindowMinutes", "repeatPenaltyPct", "repeatForgetAfter", "minSeconds", "bankable", "arcadeToLearning")}
             s.edit("earning", e["id"], f"/earnings/{e['id']}", {**body, "items": [{"gameId": game, "weight": 1, "gradeOffset": 0}]})
             s.command(self.dev, "sync")
             wait(lambda: f"custom_games/{name}" in sh(f"run-as {PKG} find files/custom_games -name .package_hash"), 90, 3)
@@ -546,7 +546,7 @@ class Run:
                 s.call("POST", "/custom-games", f.read(), "application/x-tar")
         game = next(g["id"] for g in s.items("/games") if g["key"] == "custom:plain")
         e = s.call("POST", "/earnings", {"name": "Plain only", "secondsPerCorrect": 60, "maxMinutesPerWindow": 30, "skips": 2, "skipWindowMinutes": 60, "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "minSeconds": 0, "bankable": False,
-                   "timeMultiplierPct": 100, "arcadeToLearning": False, "items": [{"gameId": game, "weight": 1, "gradeOffset": 0}]})
+                   "arcadeToLearning": False, "items": [{"gameId": game, "weight": 1, "gradeOffset": 0}]})
         kid = s.call("GET", f"/children/{self.kid}")
         mine = {k: v for k, v in kid.items() if k not in ("$schema", "id", "createdAt", "updatedAt", "createdBy", "updatedBy", "usedBy")}
         s.edit("child", self.kid, f"/children/{self.kid}", {**mine, "earningOverrideId": e["id"], "arcade": [{"gameId": game}]})

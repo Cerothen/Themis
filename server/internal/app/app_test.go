@@ -111,7 +111,7 @@ func TestSmokeEveryEntityAndDeviceFlow(t *testing.T) {
 	wf := create("wifi-groups", with(meta("Home"), "networks", []obj{{"ssid": "HomeNet", "action": "add", "security": "wpa2", "hidden": false, "autoJoin": true, "password": "secret123"}}))
 	hol := create("holidays", with(meta("Winter break"), "startDate", "2026-12-24", "endDate", "2027-01-02", "behavior", "as_day", "weekday", 6))
 	earn := create("earnings", with(meta("Math"), "secondsPerCorrect", 60, "maxMinutesPerWindow", 30, "skips", 3, "skipWindowMinutes", 60, "repeatPenaltyPct", 10, "repeatForgetAfter", 15, "minSeconds", 3,
-		"bankable", true, "timeMultiplierPct", 100, "arcadeToLearning", false, "items", []obj{}))
+		"bankable", true, "arcadeToLearning", false, "items", []obj{}))
 	sched := create("schedules", with(meta("School days"), "windows", []obj{{"daysMask": 31, "start": "15:00", "end": "20:00", "mode": "time_limited", "limitMinutes": 60,
 		"earningAllowed": true, "earningId": earn, "allowBank": true, "lockStatusBar": false}}, "holidays", []obj{{"holidayId": hol}}))
 	dom := create("domain-groups", with(meta("Blocked"), "sourceUrl", "", "sourceFormat", "plain", "refreshHours", 24, "domains", []obj{{"domain": "Example.COM."}}))

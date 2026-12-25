@@ -13,7 +13,6 @@ An earning profile (Learning › Earning) is linked to a schedule window. A chil
 | Skips, and the period they count over | 3 per 60 minutes |
 | Shortest time before an answer counts | 3 s |
 | Bankable: earned time is kept after the window, or lost with it | Kept |
-| Time multiplier (25, 50, 100 or 200 %) | 100 % |
 | Free-time games may earn | No |
 | Variety: less likely each time a game comes up (0 to 90 %, 0 is off) | 10 % |
 | Variety: forgotten after so many questions without the game | 15 |
@@ -35,7 +34,7 @@ Each entry of a profile is a game group or a single game and can set three value
 | --- | --- | --- |
 | Weight: how often a game comes up compared with the others | 1 to 10 | 1 |
 | Level shift: plays the game as an easier or harder grade | -2 to +2 | 0 |
-| Time multiplier: what a right answer is worth, on top of the profile's own multiplier | 25 to 1000 % in steps of 25 | 100 % |
+| Time multiplier: what a right answer is worth, as a share of the profile's time | 25 to 1000 % in steps of 25 | 100 % |
 
 - A game is in the mix once, however many entries it is in.
 - Its own entry decides first, wherever that stands in the list.
@@ -106,8 +105,8 @@ Ranges follow the strands of the Ontario curriculum: Mathematics 2020, Language 
 
 ## What a round earns
 
-- The game only says whether the round was right. The app pays the profile's time, times the profile's multiplier, times the game's, when the round took at least the shortest time, the child didn't leave the screen, and the window's cap has room.
-- `shared/fixtures/game-credit.json` has the cases every agent is tested with (`EarningProfile.creditSeconds`, Go `EarningProfile.Credit`). An app from before the multiplier for games pays the profile's time without it.
+- The game only says whether the round was right. The app pays the profile's time, times the game's multiplier, when the round took at least the shortest time, the child didn't leave the screen, and the window's cap has room.
+- `shared/fixtures/game-credit.json` has the cases every agent is tested with (`EarningProfile.creditSeconds`, Go `EarningProfile.Credit`). An app from before the multiplier for games pays the profile's time without it. The bundle still has `timeMultiplierPct: 100` on the profile, because older apps multiply by it.
 - After a miss the child may try the same puzzle once more for half; later tries earn nothing.
 - Skips are counted on the device over the profile's period.
 - Credits are `earned` ledger entries on the current window and go to the bank.

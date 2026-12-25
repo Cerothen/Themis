@@ -264,7 +264,7 @@ class PolicyTest {
 
     @Test
     fun earningGoesToTheBankUpToTheCap() {
-        val e = EarningProfile("e", secondsPerCorrect = 60, maxMinutesPerWindow = 2, timeMultiplierPct = 150, minSeconds = 3, skips = 2, skipWindowMinutes = 60)
+        val e = EarningProfile("e", secondsPerCorrect = 90, maxMinutesPerWindow = 2, minSeconds = 3, skips = 2, skipWindowMinutes = 60)
         val b = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 10, earn = "e")), earnings = listOf(e))
         val p = policy(b, at(16))
         assertEquals(e, p.earning)

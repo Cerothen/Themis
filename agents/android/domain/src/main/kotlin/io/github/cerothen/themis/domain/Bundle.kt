@@ -109,7 +109,7 @@ data class WeightedGame(
     val key: String,
     val weight: Int = 1,
     val gradeOffset: Int = 0,
-    /** On top of the profile's own multiplier. */
+    /** Percent of the profile's time per right answer. */
     val timeMultiplierPct: Int = 100,
 )
 
@@ -125,7 +125,6 @@ data class EarningProfile(
     val minSeconds: Int = 3,
     /** Unused earned time stays in the bank after the window; otherwise it is lost. */
     val bankable: Boolean = true,
-    val timeMultiplierPct: Int = 100,
     /** Games with no learning goal may be in the mix and earn too. */
     val arcadeToLearning: Boolean = false,
     /** Each time a game comes up in a window it gets this much less likely; 0 from a server that doesn't know it. */
@@ -134,9 +133,9 @@ data class EarningProfile(
     val repeatForgetAfter: Int = 15,
     val games: List<WeightedGame> = emptyList(),
 ) {
-    /** Seconds one correct answer in [game] is worth, with the profile's multiplier and the game's own. */
+    /** Seconds one correct answer in [game] is worth, with the game's multiplier. */
     fun creditSeconds(game: String): Long =
-        secondsPerCorrect.toLong() * timeMultiplierPct * (games.firstOrNull { it.key == game }?.timeMultiplierPct ?: 100) / 10_000
+        secondsPerCorrect.toLong() * (games.firstOrNull { it.key == game }?.timeMultiplierPct ?: 100) / 100
 }
 
 /** A free-time game. Grades run from -1 (JK) to 8. */

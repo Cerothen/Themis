@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"mime"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
 	"gopkg.in/yaml.v3"
@@ -94,7 +96,7 @@ var blocks = []block{
 	newBlock("game-group", "", func(d *policyspec.Document) *[]policyspec.Item { return &d.GameGroups }, GameGroup{},
 		blockRef{"games", "gameId", "game", gameKind}),
 	newBlock("earning", "", func(d *policyspec.Document) *[]policyspec.Item { return &d.Earnings },
-		Earning{SecondsPerCorrect: 60, MaxMinutesPerWindow: 30, Skips: 3, SkipWindowMinutes: 60, MinSeconds: 3, Bankable: true, TimeMultiplierPct: 100, RepeatPenaltyPct: 10, RepeatForgetAfter: 15},
+		Earning{SecondsPerCorrect: 60, MaxMinutesPerWindow: 30, Skips: 3, SkipWindowMinutes: 60, MinSeconds: 3, Bankable: true, RepeatPenaltyPct: 10, RepeatForgetAfter: 15},
 		blockRef{"items", "gameId", "game", gameKind}, blockRef{"items", "gameGroupId", "gameGroup", "game-group"}),
 	newBlock("schedule", "scheduleId", func(d *policyspec.Document) *[]policyspec.Item { return &d.Schedules }, Schedule{},
 		blockRef{"windows", "earningId", "earning", "earning"}, blockRef{"windows", "softwareGroupId", "softwareGroup", "software-group"},
@@ -335,6 +337,16 @@ func (m *importer) block(ctx context.Context, b block, v policyspec.Item) error 
 			// Files from before the choice was split by kind.
 			v["autoAddArcade"], v["autoAddEducation"] = all, all
 			delete(v, "autoAdd")
+		}
+		if pct, ok := v["timeMultiplierPct"]; ok && b.kind == "earning" {
+			// Files from before the profile's multiplier went into its time per right answer.
+			p, _ := strconv.ParseFloat(fmt.Sprint(pct), 64)
+			s, err := strconv.ParseFloat(fmt.Sprint(v["secondsPerCorrect"]), 64)
+			if err != nil {
+				s = 60
+			}
+			v["secondsPerCorrect"] = min(3600, max(15, int(math.Round(s*p/1500))*15))
+			delete(v, "timeMultiplierPct")
 		}
 		if id, err = b.create(ctx, m.env, m.tx, m.p, v); err != nil {
 			return err

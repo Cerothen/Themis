@@ -663,7 +663,7 @@
             "skipWindowMinutes": 0,
             "minSeconds": 0,
             "bankable": false,
-            "timeMultiplierPct": 200,
+            "timeMultiplierPct": 100,
             "arcadeToLearning": false,
             "repeatPenaltyPct": 0,
             "repeatForgetAfter": 0,

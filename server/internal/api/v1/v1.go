@@ -409,9 +409,6 @@ func registerEntities(api huma.API, d *Deps) {
 					pr.add("required", "items[%d]", i)
 				}
 			}
-			if e.TimeMultiplierPct == 0 {
-				e.TimeMultiplierPct = 100
-			}
 			return pr.err()
 		}})
 	huma.Register(api, huma.Operation{OperationID: "preview-earning-mix", Method: http.MethodPost, Path: Prefix + "/earnings/mix", Tags: []string{"Learning"}, Summary: "The games of a list of games and game groups, each with the weight, level shift and time multiplier that apply",

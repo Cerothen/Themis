@@ -4934,8 +4934,6 @@ export interface components {
             skipWindowMinutes: number;
             /** Format: int64 */
             skips: number;
-            /** Format: int64 */
-            timeMultiplierPct: number;
             readonly updatedAt?: string;
             readonly updatedBy?: string;
             readonly usedBy?: components["schemas"]["UsedBy"];
@@ -4952,7 +4950,7 @@ export interface components {
             readonly position: number;
             /**
              * Format: int64
-             * @description Makes a right answer worth more or less, on top of the profile's own multiplier; left out, the next entry with the game decides, and 100 when none does
+             * @description Makes a right answer worth more or less than the profile's time; left out, the next entry with the game decides, and 100 when none does
              */
             timeMultiplierPct?: number;
             /**

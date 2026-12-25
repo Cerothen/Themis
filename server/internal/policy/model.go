@@ -130,7 +130,6 @@ type Earning struct {
 	SkipWindowMinutes   int
 	MinSeconds          int
 	Bankable            bool
-	TimeMultiplierPct   int
 	ArcadeToLearning    bool
 	RepeatPenaltyPct    int
 	RepeatForgetAfter   int
