@@ -80,6 +80,7 @@ type Client struct {
 	token    string
 	expires  time.Time
 	shake    Handshake
+	cooldown cooldown
 
 	socket       *websocket.Conn // the open one, which also takes live pictures
 	answers      chan bool       // to live pictures sent over it
@@ -126,6 +127,7 @@ func (c *Client) Use(l Link) {
 	defer c.mu.Unlock()
 	c.link, c.http, c.identity = l, &http.Client{Transport: t}, nil
 	c.token = ""
+	c.cooldown.reset()
 }
 
 // pinned: each certificate up to the pinned one must be signed by the next, or anyone could append it.
@@ -210,11 +212,29 @@ func (c *Client) exchange(ctx context.Context, method, path string, body []byte,
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
+	sent := time.Now()
+	if !c.cooldown.allows(sent) {
+		return 0, nil, errors.New("the server could not be reached; the next try waits")
+	}
 	res, err := client.Do(req)
 	if err != nil {
+		if !errors.Is(err, context.Canceled) {
+			c.cooldown.failed(time.Now())
+		}
 		return 0, nil, err
 	}
 	defer res.Body.Close()
+	// Only a signed answer is the server's; another comes from what stands in front of it.
+	switch {
+	case res.Header.Get("X-Themis-Signature") != "":
+		c.cooldown.answered(sent)
+	case res.StatusCode == http.StatusTooEarly || res.StatusCode == http.StatusTooManyRequests:
+		wait, _ := strconv.Atoi(res.Header.Get("Retry-After"))
+		c.cooldown.slower(time.Now(), time.Duration(wait)*time.Second)
+		return 0, nil, fmt.Errorf("asked to slow down (HTTP %d)", res.StatusCode)
+	default:
+		c.cooldown.failed(time.Now())
+	}
 	sum := sha256.New()
 	var buf bytes.Buffer
 	var to io.Writer = &buf

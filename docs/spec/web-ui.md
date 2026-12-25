@@ -105,6 +105,7 @@ Many servers stand behind something that blocks whoever makes requests that are 
 - A read that is refused all the same isn't repeated until the person's permissions change. Only an unreachable server is asked again by itself.
 - Once a request says that nobody is signed in, only the sign-in is asked.
 - After 20 quiet seconds, or when the page comes back to the front, the first read goes alone and the others follow its answer. A page of requests sent while an HTTP/3 connection opens gets `425 Too Early` from some proxies.
+- After a `425` (or a `429` to a read) everything pauses for 1 second, or as long as `Retry-After` says. Then one request goes alone; if it is refused too the pause doubles, up to 30 seconds, else the rest follow. Each request is sent again at most three times, changes too after a `425`, because it means that nothing was done with them.
 - An editor takes a lock only for somebody who may save.
 
 On the server, "there is none" of something that is asked for in bulk (an app's icon, a child's saved game) is no error. `web/e2e/limited.spec.ts` opens every page, tab and editor with several sets of permissions and fails on any refusal.

@@ -68,6 +68,56 @@ test('after a pause the first read goes alone, then the rest together', async ()
   expect(asked).toEqual(['/children', '/devices', '/live']);
 });
 
+test('told "too early", everything pauses and then one request goes alone', async () => {
+  vi.useFakeTimers();
+  try {
+    await get('/me'); // the connection stands
+    asked.length = 0;
+    let early = true;
+    reply = () => new Response(early ? '' : '[]', { status: early ? 425 : 200 });
+    const all = Promise.all([...['/children', '/devices', '/live'].map(get), http(new Request('http://themis.test/api/v1/chores', { method: 'POST', body: '{"a":1}' }))]);
+    await vi.advanceTimersByTimeAsync(900);
+    expect(asked).toHaveLength(4);
+    const later = get('/children/01X/time'); // new ones wait too
+    await vi.advanceTimersByTimeAsync(300);
+    expect(asked).toHaveLength(5); // one try, refused again: now two seconds
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(asked).toHaveLength(5);
+    early = false;
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect((await all).map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    await vi.advanceTimersByTimeAsync(500);
+    expect((await later).status).toBe(200);
+    expect(asked).toHaveLength(10);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a proxy that never stops saying "too early" is asked a few times only', async () => {
+  vi.useFakeTimers();
+  try {
+    reply = () => new Response('', { status: 425 });
+    const r = get('/children');
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect((await r).status).toBe(425);
+    expect(asked).toHaveLength(4);
+    reply = () => new Response('[]');
+    const ok = get('/children'); // ends the pause for the tests that follow
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect((await ok).status).toBe(200);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('wrong passwords too often is told at once', async () => {
+  reply = () => new Response('{}', { status: 429 });
+  const r = await http(new Request('http://themis.test/api/v1/auth/login', { method: 'POST', body: '{}' }));
+  expect(r.status).toBe(429);
+  expect(asked).toEqual(['/auth/login']);
+});
+
 test('an unreachable server gets one try, not a page of them', async () => {
   reply = () => Promise.reject(new TypeError('Failed to fetch'));
   const all = await Promise.allSettled(['/children', '/devices', '/live'].map(get));

@@ -169,10 +169,20 @@ class ServerClient(private val store: Store, private val appVersion: String) {
             .apply { bearer?.let { header("Authorization", "Bearer $it") } }
             .build()
         val client = if (sink == null) http else http.newBuilder().readTimeout(120, TimeUnit.SECONDS).build()
-        if (!cooldown.allows(SystemClock.elapsedRealtime())) throw IOException("the server could not be reached; the next try waits")
+        val sent = SystemClock.elapsedRealtime()
+        if (!cooldown.allows(sent)) throw IOException("the server could not be reached; the next try waits")
         val answer = try { client.newCall(req).execute() } catch (e: IOException) { cooldown.failed(SystemClock.elapsedRealtime()); throw e }
-        cooldown.reset()
         answer.use { r ->
+            // Only a signed answer is the server's; another comes from what stands in front of it.
+            val now = SystemClock.elapsedRealtime()
+            when {
+                r.header("X-Themis-Signature") != null -> cooldown.answered(sent)
+                r.code == 425 || r.code == 429 -> {
+                    cooldown.slower(now, (r.header("Retry-After")?.toLongOrNull() ?: 0) * 1000)
+                    throw IOException("asked to slow down (HTTP ${r.code})")
+                }
+                else -> cooldown.failed(now)
+            }
             val md = MessageDigest.getInstance("SHA-256")
             var bytes = ByteArray(0)
             if (sink != null && r.isSuccessful) {

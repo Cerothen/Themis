@@ -11,12 +11,19 @@ import access from './access.json';
  * - After a pause the first read goes alone. The connection is gone by then, and a whole page of
  *   requests sent while a new one opens is answered "425 Too Early" by some proxies; while the
  *   server can't be reached there is one try instead of a page of them.
+ * - Told "too early" (425) or "too many" (429), everything pauses, then one request goes alone.
  */
 const PREFIX = '/api/v1';
 /** Browsers and servers give an idle HTTP/3 connection up after about 30 seconds. */
 const QUIET_MS = 20_000;
 /** A read that takes long, such as one that waits for news, doesn't hold up the others. */
 const ALONE_MS = 3_000;
+
+/** The pause after "too early" doubles from the first to the longest. */
+const FIRST_PAUSE_MS = 1_000;
+const LONGEST_PAUSE_MS = 30_000;
+/** How often one request is sent again before the page hears of the refusal. */
+const AGAIN = 3;
 
 export interface Person { isAdmin: boolean; permissions?: string[] | null }
 
@@ -26,6 +33,9 @@ let known = '';
 let signedOut = false;
 const refused = new Set<string>();
 let heard = 0;
+let pauses = 0;
+let pausedUntil = 0;
+let trying = 0;
 let alone: Promise<boolean> | undefined;
 let onSignedOut = () => {};
 
@@ -59,7 +69,7 @@ export async function http(req: Request): Promise<Response> {
   const path = url.pathname.startsWith(PREFIX) ? url.pathname.slice(PREFIX.length) : url.pathname;
   if (signedOut && !open(path)) return answer(401, 'unauthenticated');
   if (req.method !== 'GET') {
-    const r = await fetch(req);
+    const r = await paced(req);
     heard = Date.now();
     if (r.ok && path.startsWith('/auth/')) signedOut = false;
     return r;
@@ -67,7 +77,7 @@ export async function http(req: Request): Promise<Response> {
   if (refused.has(path) || (who && !mayRead(who, path))) return answer(403, 'forbidden');
   return inTurn(async () => {
     if (signedOut && !open(path)) return answer(401, 'unauthenticated'); // found out while this one waited
-    const r = await fetch(req);
+    const r = await paced(req);
     if (r.status === 403) refused.add(path);
     if (r.status === 401 && !open(path) && !signedOut) {
       signedOut = true;
@@ -75,6 +85,38 @@ export async function http(req: Request): Promise<Response> {
     }
     return r;
   }, req.signal);
+}
+
+/**
+ * Sends a request, and again after a pause when it came too early or too often. A 425 says that
+ * nothing was done with it (RFC 8470), so a change may go again too. A 429 to a change is the
+ * server's own word, about wrong passwords, and is for the page.
+ */
+async function paced(req: Request): Promise<Response> {
+  for (let n = 0; ; n++) {
+    while (pauses && (Date.now() < pausedUntil || Date.now() - trying < ALONE_MS)) {
+      await new Promise((r) => { setTimeout(r, Math.max(pausedUntil - Date.now(), 100)); });
+      req.signal.throwIfAborted();
+    }
+    const sent = Date.now();
+    const first = pauses > 0;
+    if (first) trying = sent;
+    try {
+      const r = await fetch(n < AGAIN ? req.clone() : req);
+      const slower = r.status === 425 || (r.status === 429 && req.method === 'GET');
+      // Answers to what was sent before the pause say nothing new.
+      if (sent >= pausedUntil) {
+        if (slower) {
+          const asked = Number(r.headers.get('Retry-After')) * 1000 || 0;
+          pausedUntil = Date.now() + Math.min(Math.max(asked, FIRST_PAUSE_MS * 2 ** pauses), LONGEST_PAUSE_MS);
+          pauses++;
+        } else pauses = 0;
+      }
+      if (!slower || n >= AGAIN) return r;
+    } finally {
+      if (first) trying = 0;
+    }
+  }
 }
 
 /** Sends a read; after a pause or a failure only one at first. */
