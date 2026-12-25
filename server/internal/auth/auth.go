@@ -28,6 +28,7 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/config"
 	"github.com/Cerothen/themis/server/internal/policyspec"
+	"github.com/Cerothen/themis/server/internal/seal"
 )
 
 // Errors for the API layer to map to 401 and 403.
@@ -200,6 +201,7 @@ type Service struct {
 	Sessions    *scs.SessionManager
 	Client      *http.Client // for the identity provider
 	Now         func() time.Time
+	Sealer      *seal.Sealer // for the secrets of authenticator apps
 	proxies     []netip.Prefix
 	crossOrigin *http.CrossOriginProtection
 	fwdCache    sync.Map // forward-auth header tuple -> fwdEntry

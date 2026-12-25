@@ -12,6 +12,7 @@ import { rules } from '../lib/validate';
 import { useMe } from '../api/hooks';
 import { LANGUAGES, setLanguage } from '../i18n';
 import { NotificationSettings } from '../pages/Notifications';
+import { SecondStep } from './SecondStep';
 import { PasswordForm, SessionsTab, TokensTab } from './SecurityTabs';
 
 import { previewTheme, themeById, THEMES } from './themes';
@@ -97,6 +98,7 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
         <Tabs.Panel value="sessions">
           <Stack>
             {!!me?.username && <PasswordForm />}
+            {!!me?.username && <SecondStep />}
             <SessionsTab />
           </Stack>
         </Tabs.Panel>

@@ -9,10 +9,13 @@
 - **New user** makes a built-in account with a username and password. People from your [identity provider](sign-in.md) get theirs when they first sign in, if you allow that.
 - **Administrator** can do and see everything, for every child, whatever the groups say. Keep at least two, so that one can help the other back in.
 - **Disabled** stops somebody from signing in. What they made stays.
-- **Reset password** sets a new one and signs them out everywhere.
+- **Reset password** sets a new one, signs them out everywhere and revokes their access tokens.
+- **Second step** appears for those who have [one](personal-settings.md#second-step). Turn it off for somebody who lost the phone and the recovery codes.
 - The **email** links the account to single sign-on when that is allowed.
 
 Anyone who isn't an administrator can do nothing until they are in a permission group.
+
+Somebody with *Manage users* who isn't an administrator can only give what they have themselves: no groups, permissions, children or devices beyond their own, and no changes to people who may do more.
 
 ## Permission groups
 

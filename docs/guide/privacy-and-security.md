@@ -44,7 +44,7 @@ A child's data can be downloaded and deleted under [Data](children.md#data).
 1. Use HTTPS, with a real certificate if the server is reachable from the internet.
 2. Set a passphrase for backups and keep a copy elsewhere.
 3. Install updates.
-4. Give each adult an account of their own.
+4. Give each adult an account of their own, with a [second step](personal-settings.md#second-step).
 5. Use release builds of the app, never debug builds, on a child's device.
 
 ## Ways around it

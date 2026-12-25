@@ -106,6 +106,7 @@ func (s *Service) StartOIDC(r *http.Request, returnTo string) (string, error) {
 		return "", err
 	}
 	state, nonce, verifier := randomString(), randomString(), oauth2.GenerateVerifier()
+	s.brief(ctx)
 	s.Sessions.Put(ctx, sessOIDCState, state)
 	s.Sessions.Put(ctx, sessOIDCNonce, nonce)
 	s.Sessions.Put(ctx, sessOIDCVerifier, verifier)

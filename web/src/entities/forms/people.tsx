@@ -19,7 +19,7 @@ import type { FormProps, Related } from '../define';
 import { useOptions } from '../rest';
 import { errorText } from '../../api/errors';
 import { PermissionTable } from './permissions';
-import { ResetPassword } from './resetPassword';
+import { ResetPassword, ResetSecondStep } from './resetPassword';
 import { LinkRows, PickLink, useBind, type Row } from './ui';
 import { useGameRefs } from './learning';
 
@@ -246,6 +246,7 @@ export function UserForm(p: FormProps) {
       {b.bool('isAdmin', t('f.isAdmin'))}
       {b.bool('disabled', t('f.disabled'))}
       {p.id && !p.ro && !!p.d.username && <ResetPassword id={p.id} />}
+      {p.id && !p.ro && !!p.d.secondStep && <ResetSecondStep id={p.id} />}
       <KtFieldset legend={t('f.permissionGroups')}>
         <Text size="xs" c="dimmed">{t('f.permissionGroupsHint')}</Text>
         <LinkRows ro={p.ro} field="groupId" kind="group" options={groups} rows={(p.d.groups as Row[] | null) ?? []} onChange={(r) => p.set('groups', r.map((x) => ({ groupId: x.groupId })))} />

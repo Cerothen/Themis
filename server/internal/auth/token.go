@@ -38,6 +38,12 @@ func (s *Service) RevokeToken(ctx context.Context, userID, id string) error {
 	return err
 }
 
+// RevokeTokens revokes all of a user's tokens.
+func (s *Service) RevokeTokens(ctx context.Context, userID string) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE personal_token SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`, ts(s.Now()), userID)
+	return err
+}
+
 func (s *Service) resolveToken(ctx context.Context, token string) (*Principal, error) {
 	if !strings.HasPrefix(token, TokenPrefix) {
 		return nil, ErrUnauthenticated

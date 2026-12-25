@@ -370,11 +370,72 @@ components:
           type: boolean
         oidcLabel:
           type: string
+        passkeyHost:
+          description: The host name at which passkeys work; none without HTTPS and a domain name
+          type: string
       required:
         - builtin
         - oidc
         - forwardAuth
         - firstRun
+      type: object
+    AuthPasskey:
+      additionalProperties: false
+      properties:
+        createdAt:
+          type: string
+        host:
+          description: The web address it works at
+          type: string
+        id:
+          type: string
+        lastUsedAt:
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - name
+        - host
+        - createdAt
+      type: object
+    AuthSecondStep:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/AuthSecondStep.json
+          format: uri
+          readOnly: true
+          type: string
+        available:
+          description: The account has a password, so it can have a second step
+          type: boolean
+        confirmed:
+          description: The password was given a moment ago, so changes are allowed
+          type: boolean
+        "on":
+          type: boolean
+        passkeys:
+          items:
+            $ref: "#/components/schemas/AuthPasskey"
+          type:
+            - array
+            - "null"
+        recoveryCodes:
+          description: How many are left
+          format: int64
+          type: integer
+        totp:
+          type: boolean
+      required:
+        - available
+        - confirmed
+        - "on"
+        - totp
+        - passkeys
+        - recoveryCodes
       type: object
     AuthSessionInfo:
       additionalProperties: false
@@ -577,6 +638,21 @@ components:
         - shortName
         - color
         - loginText
+      type: object
+    BrowserAnswerBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/BrowserAnswerBody.json
+          format: uri
+          readOnly: true
+          type: string
+        answer:
+          description: The browser's PublicKeyCredential as JSON
+      required:
+        - answer
       type: object
     BulkError:
       additionalProperties: false
@@ -875,6 +951,21 @@ components:
         - summary
         - grantedBy
         - factoryReset
+      type: object
+    Ceremony:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Ceremony.json
+          format: uri
+          readOnly: true
+          type: string
+        options:
+          description: PublicKeyCredentialCreationOptions or PublicKeyCredentialRequestOptions as JSON
+      required:
+        - options
       type: object
     Checkin:
       additionalProperties: false
@@ -1251,6 +1342,24 @@ components:
         - day
         - status
       type: object
+    CodeInBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/CodeInBody.json
+          format: uri
+          readOnly: true
+          type: string
+        code:
+          description: A code from the authenticator app, or a recovery code
+          maxLength: 40
+          minLength: 6
+          type: string
+      required:
+        - code
+      type: object
     Command:
       additionalProperties: false
       properties:
@@ -1329,6 +1438,23 @@ components:
         result: {}
       required:
         - ok
+      type: object
+    ConfirmInBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/ConfirmInBody.json
+          format: uri
+          readOnly: true
+          type: string
+        password:
+          maxLength: 1024
+          minLength: 1
+          type: string
+      required:
+        - password
       type: object
     Credential:
       additionalProperties: false
@@ -4841,6 +4967,26 @@ components:
       required:
         - packageName
       type: object
+    PasskeyInBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/PasskeyInBody.json
+          format: uri
+          readOnly: true
+          type: string
+        answer:
+          description: The browser's PublicKeyCredential as JSON
+        name:
+          maxLength: 120
+          minLength: 1
+          type: string
+      required:
+        - name
+        - answer
+      type: object
     PhoneEntry:
       additionalProperties: false
       properties:
@@ -6363,6 +6509,26 @@ components:
       required:
         - received
       type: object
+    RecoveryCodes:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/RecoveryCodes.json
+          format: uri
+          readOnly: true
+          type: string
+        recoveryCodes:
+          description: New recovery codes, shown once; empty when the ones the person has still count
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - recoveryCodes
+      type: object
     Registry:
       additionalProperties: false
       properties:
@@ -6681,6 +6847,19 @@ components:
         - holidays
         - name
       type: object
+    SecondStepAsked:
+      additionalProperties: false
+      properties:
+        code:
+          description: Codes from an authenticator app; a recovery code always works
+          type: boolean
+        passkey:
+          description: A passkey for this web address
+          type: boolean
+      required:
+        - code
+        - passkey
+      type: object
     SecretAnswer:
       additionalProperties: false
       properties:
@@ -6955,6 +7134,24 @@ components:
         - forwardAuth
         - forwardLocked
         - serverProxies
+      type: object
+    SignedIn:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/SignedIn.json
+          format: uri
+          readOnly: true
+          type: string
+        secondStep:
+          $ref: "#/components/schemas/SecondStepAsked"
+          description: The password was right, and a second step is needed within ten minutes
+        signedIn:
+          type: boolean
+      required:
+        - signedIn
       type: object
     SigningKey:
       additionalProperties: false
@@ -7426,6 +7623,26 @@ components:
         - permissions
         - createdAt
       type: object
+    TotpOutBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/TotpOutBody.json
+          format: uri
+          readOnly: true
+          type: string
+        secret:
+          description: To type into the app
+          type: string
+        uri:
+          description: For the QR code
+          type: string
+      required:
+        - secret
+        - uri
+      type: object
     Transfer:
       additionalProperties: false
       properties:
@@ -7730,6 +7947,10 @@ components:
         note:
           maxLength: 4000
           type: string
+        secondStep:
+          description: Signing in with the password also takes a code or a passkey
+          readOnly: true
+          type: boolean
         updatedAt:
           readOnly: true
           type: string
@@ -7748,6 +7969,7 @@ components:
         - email
         - isAdmin
         - disabled
+        - secondStep
         - groups
         - name
       type: object
@@ -9763,7 +9985,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Me"
+                $ref: "#/components/schemas/SignedIn"
           description: OK
         default:
           content:
@@ -9851,6 +10073,75 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Start single sign-on (browser redirect)
+      tags:
+        - Sign-in
+  /api/v1/auth/passkey:
+    post:
+      operationId: login-passkey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrowserAnswerBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignedIn"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Sign in with a passkey
+      tags:
+        - Sign-in
+  /api/v1/auth/passkey/start:
+    post:
+      operationId: login-passkey-start
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ceremony"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Ask to sign in with a passkey
+      tags:
+        - Sign-in
+  /api/v1/auth/second-step:
+    post:
+      operationId: login-second-step
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeInBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignedIn"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Finish signing in with a code, after the password
       tags:
         - Sign-in
   /api/v1/backups:
@@ -14541,6 +14832,92 @@ paths:
       summary: Change personal settings
       tags:
         - Me
+  /api/v1/me/confirm:
+    post:
+      operationId: confirm-my-password
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmInBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Give your password again, which allows changes to the second step for ten minutes
+      tags:
+        - Me
+  /api/v1/me/passkeys:
+    post:
+      operationId: save-my-passkey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyInBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Add the passkey that the browser made
+      tags:
+        - Me
+  /api/v1/me/passkeys/start:
+    post:
+      operationId: new-my-passkey
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ceremony"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Ask to add a passkey
+      tags:
+        - Me
+  /api/v1/me/passkeys/{id}:
+    delete:
+      operationId: remove-my-passkey
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Remove a passkey
+      tags:
+        - Me
   /api/v1/me/password:
     put:
       operationId: change-my-password
@@ -14560,6 +14937,101 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Change your password (signs out your other sessions)
+      tags:
+        - Me
+  /api/v1/me/second-step:
+    get:
+      operationId: get-my-second-step
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSecondStep"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: How your second step at sign-in is set up
+      tags:
+        - Me
+  /api/v1/me/second-step/recovery-codes:
+    post:
+      operationId: new-my-recovery-codes
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Replace your recovery codes
+      tags:
+        - Me
+  /api/v1/me/second-step/totp:
+    delete:
+      operationId: remove-my-totp
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Switch codes from the authenticator app off
+      tags:
+        - Me
+    post:
+      operationId: new-my-totp
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpOutBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Get a secret for an authenticator app; it counts once a code was sent back
+      tags:
+        - Me
+    put:
+      operationId: save-my-totp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeInBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Switch codes from the authenticator app on
       tags:
         - Me
   /api/v1/me/sessions:
@@ -17346,7 +17818,28 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Set a user's password (signs them out everywhere)
+      summary: Set a user's password (signs them out everywhere and revokes their access tokens)
+      tags:
+        - Users
+  /api/v1/users/{id}/second-step:
+    delete:
+      operationId: reset-user-second-step
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Take away the second step of somebody who lost it
       tags:
         - Users
   /api/v1/users/{id}/usage:

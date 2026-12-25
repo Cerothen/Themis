@@ -12,6 +12,15 @@
 
 **An identity provider can't stop the server.** It is looked up when first needed, not at the start. A provider that is down, a wrong issuer or an unreadable `clientSecretFile` shows on the settings page and in the log, and the sign-in page says that it didn't work. A missing or extra slash in the issuer is put right, scopes that the provider doesn't list are left out, and claims missing from the ID token are read from the userinfo endpoint. Without `publicUrl` the return address is the one the browser used.
 
+**Second step.** Built-in accounts can add an authenticator app (TOTP, `pquerna/otp`) and passkeys (WebAuthn, `go-webauthn/webauthn` and `@simplewebauthn/browser`). People from an identity provider have theirs there.
+
+- With either, `POST /auth/login` answers `secondStep` and signs nobody in. The session remembers for ten minutes whose password was right; `POST /auth/second-step` takes a code from the app or a recovery code. Every code works once, and wrong ones count per account like wrong passwords.
+- A passkey is two things already (`userVerification: required`), so `POST /auth/passkey` signs in with or without the password. It belongs to the host of `publicUrl`, or the one the browser uses; `passkeyHost` in `/auth/config` says which, and is empty without HTTPS or at an IP address.
+- The first of them brings ten recovery codes and signs the other browsers out. Removing the last one ends the second step.
+- Changing any of it takes the password again (`POST /me/confirm`, good for ten minutes) and never works with an access token.
+- `DELETE /users/{id}/second-step` helps somebody who lost everything, under the same rule as setting their password, and so does `themis user reset-second-step`.
+- App secrets are sealed, recovery codes hashed.
+
 Sessions are kept on the server (cookie `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS). Personal settings list them and can sign the others out.
 
 **Requests from other pages.** A request that changes something and comes with a session must come from the web app's own origin (`Sec-Fetch-Site` or `Origin`, also for the WebSocket). A reverse proxy that changes the host name must send `X-Forwarded-Host`, or `publicUrl` must be set.

@@ -103,6 +103,7 @@ func Register(api huma.API, d *Deps) {
 	registerLogs(api, d)
 	registerBranding(api, d)
 	registerAuth(api, d)
+	registerSecondStep(api, d)
 	registerSignIn(api, d)
 	registerUpdates(api, d)
 	registerLinks(api, d)

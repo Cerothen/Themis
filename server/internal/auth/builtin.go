@@ -113,6 +113,10 @@ func (s *Service) attempt(ctx context.Context, keys []string) error {
 			}
 		}
 	}
+	// Names that nobody has would pile up otherwise.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM login_attempt WHERE updated_at < ?`, ts(now.Add(-24*time.Hour))); err != nil {
+		return err
+	}
 	for _, k := range keys {
 		var n int
 		if err := tx.QueryRowContext(ctx, `INSERT INTO login_attempt (key, failures, updated_at) VALUES (?, 1, ?)

@@ -23,6 +23,7 @@ type AuthConfig struct {
 	OIDC        bool   `json:"oidc"`
 	OIDCLabel   string `json:"oidcLabel,omitempty"`
 	ForwardAuth bool   `json:"forwardAuth"`
+	PasskeyHost string `json:"passkeyHost,omitempty" doc:"The host name at which passkeys work; none without HTTPS and a domain name"`
 	FirstRun    bool   `json:"firstRun" doc:"No users yet: show the first-run wizard"`
 }
 
@@ -123,7 +124,7 @@ func registerAuth(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
-			c := AuthConfig{Builtin: d.Cfg.Auth.Builtin.Enabled, FirstRun: n == 0}
+			c := AuthConfig{Builtin: d.Cfg.Auth.Builtin.Enabled, FirstRun: n == 0, PasskeyHost: d.Auth.PasskeyHost(requestFrom(ctx))}
 			in := d.Auth.SignInSettings()
 			c.ForwardAuth, c.OIDC = in.Forward.Enabled, in.OIDC.Enabled
 			if c.OIDC {
@@ -139,22 +140,25 @@ func registerAuth(api huma.API, d *Deps) {
 		}
 	}
 	huma.Register(api, huma.Operation{OperationID: "login", Method: http.MethodPost, Path: Prefix + "/auth/login", Tags: tags, Summary: "Sign in with a username and password"},
-		func(ctx context.Context, in *loginIn) (*meOut, error) {
+		func(ctx context.Context, in *loginIn) (*signedInOut, error) {
 			r := requestFrom(ctx)
 			p, err := d.Auth.LoginBuiltin(ctx, in.Body.Username, in.Body.Password, d.Auth.ClientIP(r))
-			var le *auth.LockedError
-			switch {
-			case errors.As(err, &le):
-				return nil, huma.NewError(http.StatusTooManyRequests, "too_many_attempts", &huma.ErrorDetail{Location: "retryAt", Value: le.Until})
-			case errors.Is(err, auth.ErrBadLogin), errors.Is(err, auth.ErrDisabled):
-				return nil, huma.Error401Unauthorized("bad_login")
-			case err != nil:
+			if err != nil {
+				return nil, secondErr(err)
+			}
+			st, err := d.Auth.SecondStepOf(ctx, p.UserID)
+			if err != nil {
 				return nil, err
+			}
+			if st.On {
+				host := d.Auth.PasskeyHost(r)
+				asked := &SecondStepAsked{Code: st.TOTP, Passkey: slices.ContainsFunc(st.Passkeys, func(k auth.Passkey) bool { return k.Host == host })}
+				return &signedInOut{SignedIn{SecondStep: asked}}, d.Auth.AwaitSecond(ctx, p.UserID)
 			}
 			if err := d.Auth.StartSession(r, p.UserID, "builtin"); err != nil {
 				return nil, err
 			}
-			return d.me(ctx, p)
+			return &signedInOut{SignedIn{SignedIn: true}}, nil
 		})
 
 	type firstRunIn struct {
@@ -450,29 +454,16 @@ func registerAuth(api huma.API, d *Deps) {
 			Password string `json:"password" minLength:"8" maxLength:"1024"`
 		}
 	}
-	huma.Register(api, huma.Operation{OperationID: "set-user-password", Method: http.MethodPut, Path: Prefix + "/users/{id}/password", Tags: users, Summary: "Set a user's password (signs them out everywhere)", DefaultStatus: http.StatusNoContent},
+	huma.Register(api, huma.Operation{OperationID: "set-user-password", Method: http.MethodPut, Path: Prefix + "/users/{id}/password", Tags: users, Summary: "Set a user's password (signs them out everywhere and revokes their access tokens)", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *setPwIn) (*struct{}, error) {
-			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "users.manage"); err != nil {
-				return nil, crud.Err(err)
-			}
-			var isAdmin bool
-			if err := d.DB.QueryRowContext(ctx, `SELECT is_admin FROM user WHERE id = ?`, in.ID).Scan(&isAdmin); err != nil {
-				return nil, crud.Err(err)
-			}
-			if isAdmin && !p.Admin() {
-				return nil, huma.Error403Forbidden("only administrators can reset an administrator's password")
-			}
-			// Who sets a password can sign in with it.
-			theirs, err := auth.UserRights(ctx, d.DB, in.ID)
-			if err == nil {
-				err = p.Covers(nil, theirs)
-			}
-			if err != nil {
-				return nil, crud.Err(err)
+			if err := d.mayHelp(ctx, in.ID); err != nil {
+				return nil, err
 			}
 			if err := d.Auth.SetPassword(ctx, in.ID, in.Body.Password, ""); err != nil {
 				return nil, huma.Error422UnprocessableEntity(err.Error())
+			}
+			if err := d.Auth.RevokeTokens(ctx, in.ID); err != nil {
+				return nil, err
 			}
 			d.Audit(ctx, "user.password_set", "user/"+in.ID, nil)
 			return nil, nil

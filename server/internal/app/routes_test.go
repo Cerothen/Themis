@@ -211,6 +211,7 @@ func writeFile(t *testing.T, path string) {
 // Routes that must answer without a sign-in.
 var public = []string{
 	"first-run", "get-auth-config", "get-branding", "get-branding-background", "get-branding-logo", "get-branding-wordmark", "login",
+	"login-passkey", "login-passkey-start", "login-second-step",
 	"oidc-callback", "oidc-start",
 }
 
@@ -218,7 +219,7 @@ var public = []string{
 // lists that hold nothing they may not see.
 var personal = []string{
 	// Their account.
-	"create-my-token", "get-me", "list-my-sessions", "list-my-tokens", "revoke-my-token", "sign-out-session", "update-me",
+	"create-my-token", "get-me", "get-my-second-step", "list-my-sessions", "list-my-tokens", "revoke-my-token", "sign-out-session", "update-me",
 	"create-notify-target", "delete-notify-target", "list-notify-targets", "test-notify-target", "update-notify-target",
 	// Names, texts and public keys that the pages need.
 	"download-ca", "get-app-icon", "get-capabilities", "get-map-config", "get-notify-services", "get-push-key",
@@ -263,7 +264,7 @@ func TestEveryRouteChecksWhoAsks(t *testing.T) {
 	}
 	slices.Sort(allowed)
 	slices.Sort(personal)
-	open = append(open, "login") // refused with 401 for its own reason
+	open = append(open, "login", "login-passkey", "login-second-step") // refused with 401 for their own reason
 	slices.Sort(open)
 	if !slices.Equal(open, public) {
 		t.Errorf("routes open without a sign-in:\n%s", strings.Join(open, "\n"))

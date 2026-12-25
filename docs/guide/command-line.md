@@ -7,6 +7,7 @@ The server is one program, `themis`. With the .deb, run commands as the service'
 | `themis serve` | Runs the server |
 | `themis user create <name>` | Makes a built-in account and asks for the password. `--name "Display name"`, `--admin=false` for one without administrator rights |
 | `themis user reset-password <name>` | Sets a new password. For when nobody can sign in |
+| `themis user reset-second-step <name>` | Takes away the authenticator app, passkeys and recovery codes of somebody who lost them |
 | `themis backup` | Writes a backup, also while the server runs |
 | `themis restore <file>` | Puts a backup back |
 | `themis update` | Installs the newest release |

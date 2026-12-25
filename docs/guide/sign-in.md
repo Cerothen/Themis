@@ -1,6 +1,6 @@
 # Sign-in
 
-**Settings › Sign-in**, for administrators. Built-in accounts always work; here you add single sign-on. Changes count at once.
+**Settings › Sign-in**, for administrators. Built-in accounts always work, and each person can add a [second step or passkeys](personal-settings.md#second-step) to theirs; here you add single sign-on. Changes count at once.
 
 ![Sign-in settings](images/sign-in-settings.webp)
 

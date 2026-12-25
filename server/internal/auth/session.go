@@ -48,6 +48,8 @@ func (s *Service) StartSession(r *http.Request, userID, provider string) error {
 	if _, err := s.DB.ExecContext(ctx, `UPDATE user SET last_login_at = ? WHERE id = ?`, ts(now), userID); err != nil {
 		return err
 	}
+	s.Sessions.Remove(ctx, sessPending)
+	s.Sessions.Remove(ctx, sessConfirmed)
 	s.Sessions.Put(ctx, sessUser, userID)
 	s.Sessions.Put(ctx, sessSecret, secret)
 	return nil

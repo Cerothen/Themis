@@ -15,6 +15,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/Cerothen/themis/server/internal/api"
 	v1 "github.com/Cerothen/themis/server/internal/api/v1"
@@ -166,18 +167,42 @@ func userCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var id string
-			if err := a.DB.QueryRowContext(cmd.Context(), `SELECT id FROM user WHERE username = lower(?)`, args[0]).Scan(&id); err != nil {
-				return fmt.Errorf("no user %q", args[0])
+			id, err := userID(cmd.Context(), a, args[0])
+			if err != nil {
+				return err
 			}
 			if err := a.Auth.SetPassword(cmd.Context(), id, pw, ""); err != nil {
+				return err
+			}
+			if err := a.Auth.RevokeTokens(cmd.Context(), id); err != nil {
 				return err
 			}
 			fmt.Println("password updated for", args[0])
 			return nil
 		},
 	}
-	cmd.AddCommand(create, reset)
+	second := &cobra.Command{
+		Use:   "reset-second-step <username>",
+		Short: "Take away the authenticator app, passkeys and recovery codes of somebody who lost them",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			a, err := openForCLI(cmd)
+			if err != nil {
+				return err
+			}
+			defer a.Close()
+			id, err := userID(cmd.Context(), a, args[0])
+			if err != nil {
+				return err
+			}
+			if err := a.Auth.ResetSecondStep(cmd.Context(), id); err != nil {
+				return err
+			}
+			fmt.Println(args[0], "signs in with the password alone now")
+			return nil
+		},
+	}
+	cmd.AddCommand(create, reset, second)
 	return cmd
 }
 
@@ -264,10 +289,22 @@ func openForCLI(cmd *cobra.Command) (*app.App, error) {
 	return app.Open(cmd.Context(), cfg)
 }
 
+func userID(ctx context.Context, a *app.App, username string) (id string, err error) {
+	if err := a.DB.QueryRowContext(ctx, `SELECT id FROM user WHERE username = lower(?)`, username).Scan(&id); err != nil {
+		return "", fmt.Errorf("no user %q", username)
+	}
+	return id, nil
+}
+
 func readPassword() (string, error) {
-	fi, _ := os.Stdin.Stat()
-	if fi.Mode()&os.ModeCharDevice != 0 {
-		fmt.Fprint(os.Stderr, "Password (input is shown): ")
+	if fd := int(os.Stdin.Fd()); term.IsTerminal(fd) {
+		fmt.Fprint(os.Stderr, "Password (not shown): ")
+		b, err := term.ReadPassword(fd)
+		fmt.Fprintln(os.Stderr)
+		if err != nil {
+			return "", fmt.Errorf("read password: %w", err)
+		}
+		return string(b), nil
 	}
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 	if err != nil && line == "" {

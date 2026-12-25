@@ -134,6 +134,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	if a.Auth, err = auth.New(d, cfg, secure); err != nil {
 		return fail(err)
 	}
+	a.Auth.Sealer = sealer
 	// Only administrators name the identity provider, and at home it often has a private address.
 	a.Auth.Client = guard.NewClient(guard.Options{AllowPrivate: true, Timeout: 15 * time.Second})
 	a.notify = &notify.Service{DB: d, Spec: spec, Sealer: sealer, Push: a.push, AllowPrivate: cfg.Security.AllowPrivateFetch,

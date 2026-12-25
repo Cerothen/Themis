@@ -311,6 +311,7 @@ type User struct {
 	Email       string       `json:"email" db:"email"`
 	IsAdmin     bool         `json:"isAdmin" db:"is_admin" doc:"Application administrator: bypasses every permission"`
 	Disabled    bool         `json:"disabled" db:"disabled"`
+	SecondStep  bool         `json:"secondStep" db:"second_step,ro" readOnly:"true" doc:"Signing in with the password also takes a code or a passkey"`
 	LastLoginAt *string      `json:"lastLoginAt,omitempty" db:"last_login_at,ro" readOnly:"true"`
 	Groups      []GroupLink  `json:"groups" child:"user_group,user_id,order=position" doc:"Checked in order; first allow or deny wins"`
 	UsedBy      *crud.UsedBy `json:"usedBy,omitempty" readOnly:"true"`
