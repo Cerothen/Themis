@@ -20,6 +20,7 @@
     { "id": "secure_settings", "label": "Allow changing secure settings, needed to remove the app remotely without a tap (some brands refuse this)", "command": "pm grant {{package}} android.permission.WRITE_SECURE_SETTINGS", "required": false },
     { "id": "keep_pairing", "label": "Keep trusting paired computers and the app's own wireless debugging (Android forgets them after 7 days otherwise)", "command": "settings put global adb_allowed_connection_time 0", "required": false },
     { "id": "screen_capture", "label": "Allow screen capture without asking each time (a fluent live view, and screenshots on Android 9 and 10)", "command": "appops set {{package}} PROJECT_MEDIA allow", "required": false },
+    { "id": "screen_sound", "label": "Allow the sound of a live view (Android 10+; Android calls this the microphone permission, but only what the device plays is sent)", "command": "pm grant {{package}} android.permission.RECORD_AUDIO", "required": false },
     { "id": "battery", "label": "Keep the app running in the background (battery optimisation off)", "command": "dumpsys deviceidle whitelist +{{package}}", "required": false },
     { "id": "vpn", "label": "Allow the DNS filter and WireGuard to start without asking", "command": "appops set {{package}} ACTIVATE_VPN allow", "required": false },
     { "id": "notifications", "label": "Allow notifications (Android 13+)", "command": "pm grant {{package}} android.permission.POST_NOTIFICATIONS", "required": false },

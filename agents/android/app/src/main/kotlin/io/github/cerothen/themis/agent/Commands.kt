@@ -144,7 +144,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
                 else AlertActivity.notify(ctx, text("title"), text("body"))
             }
             "start_live_share" -> {
-                host.live.start(flag("control"), cmd.id)
+                host.live.start(flag("control"), value("sound")?.booleanOrNull, cmd.id)
                 if (flag("control") && !SelfHelp.accessibility(ctx)) return message("View only until the accessibility service is on")
             }
             "stop_live_share" -> host.live.stop(cmd.id)

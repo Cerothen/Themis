@@ -151,6 +151,11 @@ func (c *Computer) Screenshot(core.Seat, core.Picture) ([]byte, error) {
 	return b.Bytes(), err
 }
 
+// Sound is a tenth of a second that isn't silent.
+func (c *Computer) Sound(core.Seat) ([]byte, error) {
+	return bytes.Repeat([]byte{0, 16, 0, 240}, core.SoundRate/20), nil
+}
+
 func (c *Computer) Ring(on bool) {
 	if on {
 		_ = c.note("ring")

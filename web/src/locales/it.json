@@ -990,6 +990,12 @@
     "viewOnlyHint": "Attivo: guardi soltanto. Spento: mouse e tastiera agiscono sul dispositivo.",
     "disconnect": "Disconnetti",
     "liveQuiet": "Il dispositivo non invia più. Nuovo tentativo di connessione.",
+    "soundOn": "Attiva l’audio",
+    "soundOff": "Disattiva l’audio",
+    "soundHint": "Ascolta quello che riproduce il dispositivo. Il microfono non viene mai usato e il bambino vede un avviso.",
+    "soundCannot": "Qui non c’è audio: {{reason}}",
+    "soundOldApp": "Per l’audio serve una versione più recente dell’app su questo dispositivo.",
+    "soundMissing": "Al momento il dispositivo non invia audio.",
     "controlHint": "Si apre in una nuova scheda, dove «Solo vista» disattiva mouse e tastiera. Clic per toccare, tieni premuto per una pressione lunga, trascina per scorrere, usa la rotella per far scorrere la pagina. Dopo un clic sull’immagine la tastiera scrive sul dispositivo. Il bambino vede che hai il controllo.",
     "key": {
       "back": "Indietro",

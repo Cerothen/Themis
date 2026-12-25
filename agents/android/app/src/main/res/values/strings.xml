@@ -20,6 +20,7 @@
     <string name="live_control_text">A parent can see and tap this screen.</string>
     <string name="live_view">Your screen is being shared</string>
     <string name="live_view_text">A parent is watching this screen.</string>
+    <string name="live_sound_text">A parent hears what this device plays.</string>
     <string name="files_title">A parent is viewing files</string>
     <string name="files_text">A parent can see, copy and change files on this device.</string>
     <string name="why_no_child">Choose who is using this device first.</string>
@@ -198,7 +199,7 @@
     <string name="privacy_text">This device belongs to your family’s parental controls. This is what it sends to your family’s own server.</string>
     <string name="privacy_kept">What is collected and how long it is kept</string>
     <string name="privacy_live">When a parent asks</string>
-    <string name="privacy_live_text">A parent can take a screenshot, watch or control the screen, find or ring this device, and look at its files. You see a notice when they look at the screen or files.</string>
+    <string name="privacy_live_text">A parent can take a screenshot, watch or control the screen and hear what it plays, find or ring this device, and look at its files. You see a notice when they look at the screen or files.</string>
     <string name="not_collected">not collected</string>
     <string name="collected">collected</string>
     <string name="kept_forever">until a parent deletes it</string>
@@ -255,6 +256,7 @@
     <string name="perm_push">Let %1$s run without battery limits (Battery, Unrestricted), so that the server can wake this device</string>
     <string name="perm_location">Location</string>
     <string name="perm_files">All files access</string>
+    <string name="perm_sound">Send the sound of the screen (Android calls it the microphone; that is never used for this)</string>
     <string name="perm_notifications">Notifications</string>
     <string name="perm_calls">Call log and phone number</string>
     <string name="perm_screening">Check incoming calls</string>

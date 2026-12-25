@@ -1,7 +1,7 @@
 import { ActionIcon, Alert, Button, Center, Chip, Group, Menu, Popover, Stack, Switch, Text, Textarea, Tooltip } from '@mantine/core';
 import { useFullscreenDocument, useViewportSize } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { IconArrowLeft, IconBell, IconCursorText, IconHome, IconKeyboard, IconMaximize, IconMinimize, IconPlugOff, IconSquares } from '@tabler/icons-react';
+import { IconArrowLeft, IconBell, IconCursorText, IconHome, IconKeyboard, IconMaximize, IconMinimize, IconPlugOff, IconSquares, IconVolume, IconVolumeOff } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
@@ -10,6 +10,7 @@ import { codeFor } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { info } from '../help/help';
 import { BAR, fitScreen } from '../lib/fitScreen';
+import { readSound, SoundPlayer } from '../lib/liveSound';
 import { fromKey, inputTo, MAX_TEXT, type LiveInput, type Mod } from '../lib/remoteKeys';
 import { failed, sendCommand, useAnswer, useDeviceStatus } from './DeviceWindow';
 
@@ -17,6 +18,8 @@ import { failed, sendCommand, useAnswer, useDeviceStatus } from './DeviceWindow'
 const QUIET_MS = 9_000;
 /** How long a device gets to start again before it is asked once more. */
 const AGAIN_MS = 20_000;
+/** A device with sound on tells so every 2 seconds, also when nothing plays. */
+const SILENT_MS = 8_000;
 /** A window nobody touches ends the session, which would keep the device's screen on. */
 const IDLE_MS = 30 * 60_000;
 /** Between two tries to connect, at first and at most. */
@@ -42,7 +45,8 @@ const COMBOS: { id: string; key: LiveInput['key']; mods: Mod[] }[] = [
 /**
  * A live view: one connection that brings every picture as soon as the server has it and takes input
  * the other way. Sharing starts at once and stops when the caller goes away. When a device stops
- * sending, it is asked to start again. Taking control or giving it up goes on with the same session.
+ * sending, it is asked to start again. Taking control or giving it up goes on with the same session,
+ * and so does sound, which is off until it is asked for.
  */
 function useLive(id: string, control: boolean, onClose: () => void, onNoControl: () => void) {
   const { t } = useTranslation();
@@ -51,6 +55,10 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
   const [src, setSrc] = useState<string | null>(null);
   const [quiet, setQuiet] = useState(false);
   const [rate, setRate] = useState(0);
+  const [sound, setSound] = useState(false);
+  const [noSound, setNoSound] = useState(false);
+  /** Plays while sound is on; heard is when the device last sent some, or that nothing plays. */
+  const speaker = useRef<{ player: SoundPlayer; heard: number }>(undefined);
   const answer = useAnswer(id, src && !quiet ? null : command).data;
   const refused = answer?.status === 'failed' ? ((answer.result as { error?: string } | undefined)?.error ?? t('files.failed')) : null;
   const answered = useRef<string>(undefined);
@@ -88,7 +96,8 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
     const start = () => {
       asked = Date.now();
       const control = controls.current;
-      return sendCommand(id, 'start_live_share', { control }).then((c) => (stopped ? stop() : setCommand(c.id)), (e: unknown) => {
+      // Not a word about sound that is off here: somebody else may be listening.
+      return sendCommand(id, 'start_live_share', { control, ...(speaker.current && { sound: true }) }).then((c) => (stopped ? stop() : setCommand(c.id)), (e: unknown) => {
         // Whoever is on the device can't be controlled, but watching still works.
         if (stopped || !control || !(e instanceof ApiError) || e.status !== 409) throw e;
         failed(e);
@@ -133,13 +142,22 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
       const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/devices/${id}/live/ws`);
       let last = Promise.resolve();
       socket.current = ws;
-      ws.binaryType = 'blob';
-      ws.onopen = () => { wait = RETRY_MS; };
-      ws.onmessage = (e: MessageEvent<Blob | string>) => {
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = () => {
+        wait = RETRY_MS;
+        if (speaker.current) ws.send('{"type":"sound","on":true}');
+      };
+      ws.onmessage = (e: MessageEvent<ArrayBuffer | string>) => {
         const { data } = e;
-        // One after the other, so that none overtakes another.
-        if (typeof data !== 'string') last = last.then(() => take(ws, data));
-        else {
+        if (typeof data !== 'string') {
+          const sound = readSound(data);
+          // One after the other, so that none overtakes another.
+          if (!sound) last = last.then(() => take(ws, new Blob([data])));
+          else if (speaker.current) {
+            speaker.current.heard = Date.now();
+            speaker.current.player.play(sound);
+          }
+        } else {
           const m = JSON.parse(data) as { type: string; error?: string };
           if (m.type === 'input_failed') failed(new ApiError(409, codeFor(409, m.error), m.error ?? ''));
         }
@@ -157,6 +175,7 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
         notifications.show({ message: t('dev.liveIdle'), color: 'yellow', autoClose: false });
         return closing.current();
       }
+      setNoSound(!!speaker.current && Date.now() - speaker.current.heard > SILENT_MS);
       if (Date.now() - good > QUIET_MS) {
         setQuiet(true);
         // The device ended the session or lost its network. A request that still waits for it is enough.
@@ -172,6 +191,9 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
       clearTimeout(retry);
       socket.current?.close();
       if (shown) URL.revokeObjectURL(shown);
+      speaker.current?.player.close();
+      speaker.current = undefined;
+      setSound(false);
       stop();
     };
   }, [id]);
@@ -182,6 +204,16 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
     told.current = control;
     void restart.current?.().catch(failed);
   }, [control]);
+
+  const toggleSound = () => {
+    const on = !speaker.current;
+    speaker.current?.player.close();
+    speaker.current = on ? { player: new SoundPlayer(), heard: Date.now() } : undefined;
+    setSound(on);
+    setNoSound(false);
+    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify({ type: 'sound', on }));
+    void sendCommand(id, 'start_live_share', { control: controls.current, sound: on }).catch(failed);
+  };
 
   const input = useMemo(() => inputTo(() => socket.current, failed), []);
   const down = useRef<{ x: number; y: number; at: number } | null>(null);
@@ -202,7 +234,7 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
   const paste = (text: string) => {
     for (let i = 0; i < text.length; i += MAX_TEXT) input({ kind: 'text', text: text.slice(i, i + MAX_TEXT) });
   };
-  return { src, size, quiet, rate, refused, input, paste, up, down: (e: PointerEvent<HTMLElement>) => { down.current = { ...at(e), at: Date.now() }; } };
+  return { src, size, quiet, rate, refused, sound, noSound, toggleSound, input, paste, up, down: (e: PointerEvent<HTMLElement>) => { down.current = { ...at(e), at: Date.now() }; } };
 }
 type Live = ReturnType<typeof useLive>;
 
@@ -241,11 +273,15 @@ function LiveScreen({ id, control, onViewOnly, onClose }: { id: string; control:
   const view = useViewportSize();
   const { toggle, fullscreen } = useFullscreenDocument();
   const { src, size, refused, input } = live;
+  const status = useDeviceStatus(id).data;
+  const can = status?.capabilities?.find((c) => c.feature === 'screen.live_sound');
+  /** Why there is no sound, or null. */
+  const noSound = !status || can?.available ? null : can ? t('dev.soundCannot', { reason: can.reason }) : t('dev.soundOldApp');
   const fit = fitScreen(view.width, view.height, size.w, size.h);
   const side = fit.bar === 'side';
-  const button = (label: string, icon: ReactNode, onClick?: () => void, color = 'gray') => (
-    <Tooltip key={label} label={label} position={side ? 'left' : 'top'}>
-      <ActionIcon size="lg" variant="subtle" color={color} aria-label={label} onClick={onClick}>{icon}</ActionIcon>
+  const button = (label: string, icon: ReactNode, onClick?: () => void, color = 'gray', hint = label) => (
+    <Tooltip key={label} label={hint} position={side ? 'left' : 'top'} multiline maw={260}>
+      <ActionIcon size="lg" variant="subtle" color={color} aria-label={label} title={hint === label ? undefined : hint} data-disabled={!onClick || undefined} aria-disabled={!onClick || undefined} onClick={onClick}>{icon}</ActionIcon>
     </Tooltip>
   );
   return (
@@ -273,6 +309,8 @@ function LiveScreen({ id, control, onViewOnly, onClose }: { id: string; control:
             <Popover.Dropdown><TypeText onSend={live.paste} /></Popover.Dropdown>
           </Popover>
         )}
+        {live.sound ? button(t('dev.soundOff'), <IconVolume size={20} />, live.toggleSound, live.noSound ? 'orange' : 'var(--mantine-primary-color-filled)', live.noSound ? t('dev.soundMissing') : undefined)
+          : button(t('dev.soundOn'), <IconVolumeOff size={20} />, noSound ? undefined : live.toggleSound, 'gray', noSound ?? t('dev.soundHint'))}
         {document.fullscreenEnabled && button(t('dev.fullScreen'), fullscreen ? <IconMinimize size={20} /> : <IconMaximize size={20} />, () => void toggle())}
         {button(t('dev.disconnect'), <IconPlugOff size={20} />, onClose, 'red')}
         {src && <Text size="xs" ta="center" c={live.quiet ? 'orange' : 'dimmed'} title={live.quiet ? t('dev.liveQuiet') : t('dev.liveRate', { count: Math.max(1, live.rate) })}>{live.quiet ? '…' : `${Math.max(1, live.rate)}/s`}</Text>}

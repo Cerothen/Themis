@@ -90,6 +90,8 @@ type helper struct {
 	held    int
 	bar     bar
 
+	ears ears
+
 	mu    sync.Mutex
 	cover bool
 	stop  *time.Timer // of the ringing
@@ -178,6 +180,8 @@ func (h *helper) handle(kind string, data json.RawMessage) (any, error) {
 			return nil, err
 		}
 		return screenshot(p)
+	case "sound":
+		return h.ears.take()
 	case "input":
 		var i input
 		if err := read(&i); err != nil {

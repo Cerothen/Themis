@@ -67,6 +67,7 @@ type Agent struct {
 	play          *round // the game on the screen
 	playing       playState
 	live, sharing bool // a parent controls, or sees, the screen
+	loud          bool // and hears what the computer plays
 	adding        bool // something is being installed for a parent
 	shells        int  // open terminals
 	shares        int  // counts the live views, so that one that ends leaves a newer one alone
@@ -455,6 +456,9 @@ func (a *Agent) watched() string {
 		out = append(out, a.pages.text(a.seat.Lang, "live_control_text"))
 	case a.sharing:
 		out = append(out, a.pages.text(a.seat.Lang, "live_view_text"))
+	}
+	if a.sharing && a.loud {
+		out = append(out, a.pages.text(a.seat.Lang, "live_sound_text"))
 	}
 	if time.Now().Before(a.filesUntil) {
 		out = append(out, a.pages.text(a.seat.Lang, "files_text"))

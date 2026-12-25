@@ -119,6 +119,16 @@ type Platform interface {
 	Uptime() time.Duration
 }
 
+// Listener is a Platform that can also give what the computer plays; never the microphone.
+type Listener interface {
+	// Sound returns what was played since it was last asked, as one channel of 16-bit samples, lowest
+	// byte first, SoundRate a second. The first call starts it; it ends by itself soon after the last.
+	Sound(s Seat) ([]byte, error)
+}
+
+// SoundRate is how many samples a second of a live view's sound has.
+const SoundRate = 24000
+
 // Picture says how to take a picture of the screen, as JPEG.
 type Picture struct {
 	Width, Quality int  // at most this wide; quality is 1 to 100

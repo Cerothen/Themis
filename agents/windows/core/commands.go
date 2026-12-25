@@ -88,6 +88,7 @@ type payload struct {
 	Seconds                                        int64
 	Size                                           int64
 	Approved, FullScreen, Control                  bool
+	Sound                                          *bool
 	Package, Password, Name, Key                   string
 	ID, Source, Manager, Query, TerminalID, Prompt string
 	File                                           *api.AppFile
@@ -255,7 +256,7 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 		if !seat.Active() {
 			return nil, errNoSeat
 		}
-		a.share(p.Control)
+		a.share(p.Control, p.Sound)
 		return said(""), nil
 	case "stop_live_share":
 		return set(func() { a.sharing = false })
@@ -284,11 +285,19 @@ func (a *Agent) toldNow() {
 	a.mu.Unlock()
 }
 
-// share sends pictures of the screen until nobody watches any more.
-func (a *Agent) share(control bool) {
+// share sends pictures of the screen until nobody watches any more. sound switches sound on or off;
+// nil leaves it as it is, which is off when a live view begins.
+func (a *Agent) share(control bool, sound *bool) {
 	a.mu.Lock()
 	already, same := a.sharing, a.sharing && a.live == control
 	a.sharing, a.live = true, control
+	was := already && a.loud
+	a.loud = was
+	if sound != nil {
+		_, can := a.os.(Listener)
+		a.loud = *sound && can
+	}
+	louder := a.loud && !was
 	if !already {
 		a.shares++
 	}
@@ -301,16 +310,20 @@ func (a *Agent) share(control bool) {
 	default:
 		a.tell("live_view", "live_view_text")
 	}
+	if louder {
+		a.tell("live_view", "live_sound_text")
+	}
 	if already {
 		return
 	}
 	a.log.Info("live view started", "account", seat.Name, "control", control)
 	go func() {
+		go a.sounds(mine)
 		a.pictures(mine)
 		a.mu.Lock()
 		newer := a.shares != mine // stopped and started again at once
 		if !newer {
-			a.sharing, a.live = false, false
+			a.sharing, a.live, a.loud = false, false, false
 		}
 		a.mu.Unlock()
 		if newer {

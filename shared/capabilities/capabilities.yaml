@@ -536,6 +536,25 @@ features:
       support: partial
       notes: Same permission as screenshots
 
+  - id: screen.live_sound
+    category: screen
+    name: Sound in the live view
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 29
+          api: AudioPlaybackCaptureConfiguration
+          notes: Only what apps play, never the microphone, although Android asks for the microphone permission. Works only while MediaProjection takes the pictures. Apps can keep their sound to themselves, and calls and alarms are left out.
+    ios:
+      support: none
+    windows:
+      support: full
+      notes: Everything the computer plays, except protected content
+    macos:
+      support: partial
+      notes: ScreenCaptureKit; same permission as screenshots
+    verify: true
+
   # ----------------------------------------------------------------- apps
   - id: screen.remote_control
     category: screen

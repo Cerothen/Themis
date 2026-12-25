@@ -73,8 +73,8 @@ class Notices(private val ctx: Context) {
 
     fun offerBank() = tell(ctx.getString(R.string.use_bank_q), ctx.getString(R.string.use_bank_tap), BANK_ID, MainActivity.intent(ctx, Page.BANK))
 
-    /** A parent sees ([control] false) or controls the screen, or has stopped (null). The permanent notice says so. */
-    fun live(control: Boolean?) { liveNow = control; AgentService.poke(ctx) }
+    /** A parent sees ([control] false) or controls the screen, or has stopped (null), and may hear it. The permanent notice says so. */
+    fun live(control: Boolean?, sound: Boolean = false) { liveNow = control; soundNow = control != null && sound; AgentService.poke(ctx) }
 
     /** A parent looks through files; that ends by itself two minutes after the last request. */
     fun files() { filesUntil = SystemClock.elapsedRealtime() + FILES_MS; AgentService.poke(ctx) }
@@ -85,6 +85,7 @@ class Notices(private val ctx: Context) {
     /** What a parent is doing on this device right now. */
     private fun watched(): String? = listOfNotNull(
         liveNow?.let { ctx.getString(if (it) R.string.live_control_text else R.string.live_view_text) },
+        ctx.getString(R.string.live_sound_text).takeIf { soundNow },
         ctx.getString(R.string.files_text).takeIf { SystemClock.elapsedRealtime() < filesUntil },
         ctx.getString(R.string.terminal_text).takeIf { terminals > 0 },
     ).joinToString(" ").ifEmpty { null }
@@ -94,6 +95,7 @@ class Notices(private val ctx: Context) {
         const val STATUS_ID = 1
         private const val FILES_MS = 120_000L
         @Volatile private var liveNow: Boolean? = null
+        @Volatile private var soundNow = false
         @Volatile private var terminals = 0
         @Volatile private var filesUntil = 0L
         private const val WARN_ID = 2

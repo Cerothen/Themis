@@ -990,6 +990,12 @@
     "viewOnlyHint": "Activé : vous regardez seulement. Désactivé : votre souris et votre clavier agissent sur l’appareil.",
     "disconnect": "Déconnecter",
     "liveQuiet": "L’appareil n’envoie plus rien. Nouvelle tentative de connexion.",
+    "soundOn": "Activer le son",
+    "soundOff": "Couper le son",
+    "soundHint": "Écoutez ce que joue l’appareil. Le micro n’est jamais utilisé, et l’enfant voit un avis.",
+    "soundCannot": "Pas de son ici : {{reason}}",
+    "soundOldApp": "Le son demande une version plus récente de l’application sur cet appareil.",
+    "soundMissing": "L’appareil n’envoie pas de son pour le moment.",
     "controlHint": "S’ouvre dans un nouvel onglet, où « Vue seule » coupe votre souris et votre clavier. Cliquez pour toucher, maintenez pour un appui long, glissez pour balayer, tournez la molette pour faire défiler. Après un clic sur l’image, votre clavier écrit sur l’appareil. L’enfant voit que vous avez le contrôle.",
     "key": {
       "back": "Retour",

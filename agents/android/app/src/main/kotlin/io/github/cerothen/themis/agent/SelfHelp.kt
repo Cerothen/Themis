@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.PowerManager
 import android.os.UserManager
 import android.provider.Settings
@@ -26,6 +27,7 @@ object SelfHelp {
 
     private fun missing(ctx: Context): List<String> = buildList {
         if (!ScreenCapture.projectionAllowed(ctx)) add("appops set ${ctx.packageName} PROJECT_MEDIA allow") // a fluent live view
+        if (Build.VERSION.SDK_INT >= 29 && !ScreenSound.permitted(ctx)) add("pm grant ${ctx.packageName} ${Manifest.permission.RECORD_AUDIO}") // its sound
         val push = WakePush.keep(ctx)
         // In deep sleep Android cuts off a push app that isn't exempt from battery saving.
         if (push != null && !ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(push)) add("dumpsys deviceidle whitelist +$push")

@@ -14,6 +14,7 @@ An emulated plain Android passes setup with the guide's commands, blocking, time
 - USB setup from the browser with a cable, and the app promoting itself over wireless debugging.
 - Calls with a real SIM, and a real emergency call. Check the call rules with an ordinary number; never test with an emergency number.
 - The picture of live view on a real screen, and protected apps in it.
+- The sound of live view with real games and video apps.
 - Reconnecting and certificate renewal on real keystores.
 - WireGuard; SafeSearch; domains per app.
 - Games on Android 9 and older with an old web view (Chrome 66). The emulated Android 9 gets basic sums wrong in its browser, so games can't be judged there. Setup, connection, lockdowns and game downloads pass on it.
@@ -33,6 +34,7 @@ The rules, time, games, web filter logic and pages are tested against a real ser
 7. Accounts: adding, removing, a password; an account that belongs to Microsoft.
 8. An update from Settings, and removal in all three ways. Nothing of it may stay behind.
 9. The game permissions: camera, microphone, speech.
+10. The sound of live view: with speakers, with headphones plugged in meanwhile, and with nothing playing.
 
 If a computer gets stuck, start it in safe mode with an administrator account and remove the app under Installed apps.
 

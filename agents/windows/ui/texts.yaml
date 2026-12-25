@@ -71,10 +71,10 @@ one_moment:
   de: Einen Moment …
   it: Un momento…
 privacy_live_text:
-  en: A parent can take a screenshot, watch or control the screen, ring this computer, and look at its files. You see a notice when they look at the screen or files.
-  fr: Un parent peut faire une capture d’écran, regarder ou contrôler l’écran, faire sonner cet ordinateur et consulter ses fichiers. Tu vois un message quand il regarde l’écran ou les fichiers.
-  de: Ein Elternteil kann ein Bildschirmfoto machen, den Bildschirm ansehen oder steuern, diesen Computer klingeln lassen und seine Dateien ansehen. Du siehst einen Hinweis, wenn jemand den Bildschirm oder die Dateien ansieht.
-  it: Un genitore può fare uno screenshot, guardare o controllare lo schermo, far suonare questo computer e vedere i suoi file. Vedi un avviso quando guarda lo schermo o i file.
+  en: A parent can take a screenshot, watch or control the screen and hear what it plays, ring this computer, and look at its files. You see a notice when they look at the screen or files.
+  fr: Un parent peut faire une capture d’écran, regarder ou contrôler l’écran et entendre ce qu’il joue, faire sonner cet ordinateur et consulter ses fichiers. Tu vois un message quand il regarde l’écran ou les fichiers.
+  de: Ein Elternteil kann ein Bildschirmfoto machen, den Bildschirm ansehen oder steuern und hören, was er abspielt, diesen Computer klingeln lassen und seine Dateien ansehen. Du siehst einen Hinweis, wenn jemand den Bildschirm oder die Dateien ansieht.
+  it: Un genitore può fare uno screenshot, guardare o controllare lo schermo e sentire quello che riproduce, far suonare questo computer e vedere i suoi file. Vedi un avviso quando guarda lo schermo o i file.
 other_apps:
   en: Other apps
   fr: Autres applications

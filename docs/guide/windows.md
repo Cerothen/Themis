@@ -24,7 +24,7 @@ Give each child an account of the type **Standard user**. An administrator can r
 | Websites | With the DNS filter the app answers the computer's name lookups. Encrypted DNS in Chrome, Edge, Firefox, Brave and Vivaldi is turned off for the child |
 | Web history | Read from the address bar of the browser in front; no titles |
 | Private windows, Task Manager, command windows, Registry Editor | Closed to children unless a policy allows them ([settings](settings-reference.md#windows)) |
-| Screen | Screenshots, live view and control |
+| Screen | Screenshots, live view with sound, and control |
 | Games | All of them, in the app's own window |
 | Updates | Installed without asking. A version that doesn't run is replaced by the one before |
 

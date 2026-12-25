@@ -97,6 +97,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("usage.per_app_time", hasUsageAccess || hasAccessibility, "needs Usage access or Accessibility"),
             cap("usage.web_history_browser", hasAccessibility, "needs Accessibility"),
             cap("screen.remote_control", hasAccessibility, "needs Accessibility"),
+            ScreenSound.missing(ctx).let { cap("screen.live_sound", it == null, it.orEmpty()) },
             cap("calls.log", ctx.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) == android.content.pm.PackageManager.PERMISSION_GRANTED, "needs the call log permission (granted automatically with full control)"),
             cap("calls.incoming_rules", Build.VERSION.SDK_INT >= 29 && CallControl.holds(ctx, android.app.role.RoleManager.ROLE_CALL_SCREENING), "needs Android 10 and the call screening role (one tap in admin mode)"),
             cap("calls.outgoing_rules", Build.VERSION.SDK_INT >= 29 && CallControl.holds(ctx, android.app.role.RoleManager.ROLE_CALL_REDIRECTION), "needs Android 10 and the call redirection role (one tap in admin mode)"),

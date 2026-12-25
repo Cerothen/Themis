@@ -25,6 +25,9 @@ object ScreenCapture {
         ops.checkOpNoThrow("android:project_media", Process.myUid(), ctx.packageName) == AppOpsManager.MODE_ALLOWED
     }.getOrDefault(false)
 
+    /** Whether a live view does without MediaProjection from the start, and so without sound. */
+    fun withoutProjection(ctx: Context) = viaAccessibility() && !projectionAllowed(ctx)
+
     /** MediaProjection failed or was stopped during this live view: go on without it. */
     @Volatile private var projectionOut = false
     @Volatile private var began = false

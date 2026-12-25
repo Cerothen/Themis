@@ -506,7 +506,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     @Volatile private var socket: WebSocket? = null
     private val pictureAnswers = Channel<Boolean>(Channel.CONFLATED)
     /** Until when pictures may go over the socket: its answers aren't signed, so every few seconds one goes as a request. */
-    private var socketUntil = 0L
+    @Volatile private var socketUntil = 0L
 
     /** Sends one live-share frame; false means nobody is watching and sharing should stop. */
     suspend fun sendLiveFrame(jpeg: ByteArray): Boolean {
@@ -520,6 +520,18 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         socketUntil = if (a.socket) SystemClock.elapsedRealtime() + SIGNED_EVERY_MS else 0
         return a.keepSharing
     }
+
+    /**
+     * Sends sound of a live view, which goes over the socket or not at all. It has no answer; whether
+     * anyone watches is known from the pictures. What a slow connection can't carry is left out.
+     */
+    fun sendLiveSound(message: ByteArray) {
+        val ws = socket ?: return
+        // While the signed answer to a picture is under way, sound goes on for a moment.
+        if (SystemClock.elapsedRealtime() > socketUntil + SOCKET_ANSWER_MS || ws.queueSize() > SOUND_QUEUE) return
+        ws.send(message.toByteString())
+    }
+
     @Serializable
     private data class LogLines(val restart: Boolean, val lines: List<String>)
 
@@ -605,6 +617,8 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         private const val SOCKET_ANSWER_MS = 10_000L
         /** The server takes messages of up to 1 MiB. */
         private const val SOCKET_BYTES = 1_000_000
+        /** More than this waiting, a picture included, and sound would only come later and later. */
+        private const val SOUND_QUEUE = 300_000L
     }
 }
 

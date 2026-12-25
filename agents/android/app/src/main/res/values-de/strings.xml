@@ -20,6 +20,7 @@
     <string name="live_control_text">Ein Elternteil kann diesen Bildschirm sehen und antippen.</string>
     <string name="live_view">Dein Bildschirm wird geteilt</string>
     <string name="live_view_text">Ein Elternteil sieht diesen Bildschirm.</string>
+    <string name="live_sound_text">Ein Elternteil hört, was dieses Gerät abspielt.</string>
     <string name="files_title">Ein Elternteil sieht Dateien an</string>
     <string name="files_text">Ein Elternteil kann Dateien auf diesem Gerät sehen, kopieren und ändern.</string>
     <string name="why_no_child">Wähle zuerst, wer dieses Gerät benutzt.</string>
@@ -198,7 +199,7 @@
     <string name="privacy_text">Dieses Gerät gehört zur Kindersicherung deiner Familie. Das sendet es an den eigenen Server deiner Familie.</string>
     <string name="privacy_kept">Was gesammelt wird und wie lange</string>
     <string name="privacy_live">Wenn ein Elternteil es anfordert</string>
-    <string name="privacy_live_text">Ein Elternteil kann einen Screenshot machen, den Bildschirm ansehen oder steuern, dieses Gerät orten oder klingeln lassen und seine Dateien ansehen. Du siehst einen Hinweis, wenn Bildschirm oder Dateien angesehen werden.</string>
+    <string name="privacy_live_text">Ein Elternteil kann einen Screenshot machen, den Bildschirm ansehen oder steuern und hören, was er abspielt, dieses Gerät orten oder klingeln lassen und seine Dateien ansehen. Du siehst einen Hinweis, wenn Bildschirm oder Dateien angesehen werden.</string>
     <string name="not_collected">nicht gesammelt</string>
     <string name="collected">gesammelt</string>
     <string name="kept_forever">bis ein Elternteil es löscht</string>
@@ -255,6 +256,7 @@
     <string name="perm_push">%1$s ohne Akkulimit laufen lassen (Akku, Uneingeschränkt), damit der Server dieses Gerät wecken kann</string>
     <string name="perm_location">Standort</string>
     <string name="perm_files">Zugriff auf alle Dateien</string>
+    <string name="perm_sound">Den Ton des Bildschirms senden (Android nennt es Mikrofon; das wird dafür nie benutzt)</string>
     <string name="perm_notifications">Benachrichtigungen</string>
     <string name="perm_calls">Anrufliste und Telefonnummer</string>
     <string name="perm_screening">Eingehende Anrufe prüfen</string>

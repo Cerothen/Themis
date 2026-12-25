@@ -20,6 +20,7 @@
     <string name="live_control_text">Un parent peut voir et toucher cet écran.</string>
     <string name="live_view">Ton écran est partagé</string>
     <string name="live_view_text">Un parent regarde cet écran.</string>
+    <string name="live_sound_text">Un parent entend ce que joue cet appareil.</string>
     <string name="files_title">Un parent consulte les fichiers</string>
     <string name="files_text">Un parent peut voir, copier et modifier les fichiers de cet appareil.</string>
     <string name="why_no_child">Choisis d’abord qui utilise cet appareil.</string>
@@ -198,7 +199,7 @@
     <string name="privacy_text">Cet appareil fait partie du contrôle parental de ta famille. Voici ce qu’il envoie au serveur de ta famille.</string>
     <string name="privacy_kept">Ce qui est recueilli et pour combien de temps</string>
     <string name="privacy_live">Quand un parent le demande</string>
-    <string name="privacy_live_text">Un parent peut faire une capture d’écran, regarder ou contrôler l’écran, localiser ou faire sonner cet appareil et consulter ses fichiers. Tu vois un avis quand il regarde l’écran ou les fichiers.</string>
+    <string name="privacy_live_text">Un parent peut faire une capture d’écran, regarder ou contrôler l’écran et entendre ce qu’il joue, localiser ou faire sonner cet appareil et consulter ses fichiers. Tu vois un avis quand il regarde l’écran ou les fichiers.</string>
     <string name="not_collected">non recueilli</string>
     <string name="collected">recueilli</string>
     <string name="kept_forever">jusqu’à ce qu’un parent l’efface</string>
@@ -255,6 +256,7 @@
     <string name="perm_push">Laisser %1$s sans limite de batterie (Batterie, Sans restriction), pour que le serveur puisse réveiller cet appareil</string>
     <string name="perm_location">Localisation</string>
     <string name="perm_files">Accès à tous les fichiers</string>
+    <string name="perm_sound">Envoyer le son de l’écran (Android parle du micro ; il n’est jamais utilisé pour cela)</string>
     <string name="perm_notifications">Notifications</string>
     <string name="perm_calls">Journal d’appels et numéro</string>
     <string name="perm_screening">Vérifier les appels entrants</string>

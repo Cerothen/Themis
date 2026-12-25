@@ -61,6 +61,15 @@ func TestPicturesOverSocket(t *testing.T) {
 	if len(got) != 3 || posts != 0 {
 		t.Errorf("over the socket: %v; requests: %d", got, posts)
 	}
+	if err := c.PutSound(ctx, 24000, []byte{1, 2}); err != nil {
+		t.Error(err)
+	}
+	if keep, err := c.PutFrame(ctx, []byte("four")); err != nil || !keep { // the server has read what came before
+		t.Errorf("after sound: %v, %v", keep, err)
+	}
+	if len(got) != 5 || got[3] != "SND1\xc0\x5d\x00\x00\x01\x02" {
+		t.Errorf("sound over the socket: %q", got)
+	}
 	c.mu.Lock()
 	c.picturesOver = time.Now().Add(-time.Second)
 	c.mu.Unlock()

@@ -20,6 +20,7 @@
     <string name="live_control_text">Un genitore può vedere e toccare questo schermo.</string>
     <string name="live_view">Il tuo schermo è condiviso</string>
     <string name="live_view_text">Un genitore sta guardando questo schermo.</string>
+    <string name="live_sound_text">Un genitore sente quello che riproduce questo dispositivo.</string>
     <string name="files_title">Un genitore sta guardando i file</string>
     <string name="files_text">Un genitore può vedere, copiare e modificare i file su questo dispositivo.</string>
     <string name="why_no_child">Scegli prima chi usa questo dispositivo.</string>
@@ -198,7 +199,7 @@
     <string name="privacy_text">Questo dispositivo fa parte del controllo genitori della tua famiglia. Ecco cosa invia al server della tua famiglia.</string>
     <string name="privacy_kept">Cosa viene raccolto e per quanto tempo</string>
     <string name="privacy_live">Quando un genitore lo chiede</string>
-    <string name="privacy_live_text">Un genitore può fare uno screenshot, guardare o controllare lo schermo, trovare o far suonare questo dispositivo e guardare i suoi file. Vedi un avviso quando guarda lo schermo o i file.</string>
+    <string name="privacy_live_text">Un genitore può fare uno screenshot, guardare o controllare lo schermo e sentire quello che riproduce, trovare o far suonare questo dispositivo e guardare i suoi file. Vedi un avviso quando guarda lo schermo o i file.</string>
     <string name="not_collected">non raccolto</string>
     <string name="collected">raccolto</string>
     <string name="kept_forever">finché un genitore non lo elimina</string>
@@ -255,6 +256,7 @@
     <string name="perm_push">Lascia %1$s senza limiti di batteria (Batteria, Senza limitazioni), così il server può riattivare questo dispositivo</string>
     <string name="perm_location">Posizione</string>
     <string name="perm_files">Accesso a tutti i file</string>
+    <string name="perm_sound">Inviare l’audio dello schermo (Android lo chiama microfono, che però non viene mai usato per questo)</string>
     <string name="perm_notifications">Notifiche</string>
     <string name="perm_calls">Registro chiamate e numero</string>
     <string name="perm_screening">Controlla le chiamate in arrivo</string>

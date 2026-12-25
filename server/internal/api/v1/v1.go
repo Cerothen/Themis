@@ -95,6 +95,7 @@ func Register(api huma.API, d *Deps) {
 	}
 	if d.Hub != nil {
 		d.Hub.Frame = d.PutFrame
+		d.Hub.Sound = func(device string, b []byte) { d.Live.PutSound(device, b, d.Now()) }
 	}
 	registerEntities(api, d)
 	registerInstalls(api, d)

@@ -990,6 +990,12 @@
     "viewOnlyHint": "On: you only watch. Off: your mouse and keyboard work on the device.",
     "disconnect": "Disconnect",
     "liveQuiet": "The device stopped sending. Trying to connect again.",
+    "soundOn": "Turn sound on",
+    "soundOff": "Turn sound off",
+    "soundHint": "Hear what the device plays. The microphone is never used, and the child sees a notice.",
+    "soundCannot": "No sound here: {{reason}}",
+    "soundOldApp": "Sound needs a newer version of the app on this device.",
+    "soundMissing": "The device sends no sound at the moment.",
     "controlHint": "Opens in a new tab, where View only switches your mouse and keyboard off. Click to tap, hold for a long press, drag to swipe, turn the mouse wheel to scroll. After a click on the picture your keyboard types on the device. The child sees that you are in control.",
     "key": {
       "back": "Back",

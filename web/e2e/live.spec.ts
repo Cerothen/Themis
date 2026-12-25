@@ -194,6 +194,67 @@ test('live screen in a tab of its own follows the window and the device', async 
   await expect.poll(() => commands.at(-1)).toBe('stop_live_share');
 });
 
+/** Sound is off until the button is pressed, and the button says why there is none. */
+test('live screen with sound', async ({ app: _signedIn, page, context }) => {
+  const picture = readFileSync(new URL('../../docs/guide/images/device-screen.webp', import.meta.url));
+  const starts: unknown[] = [];
+  const told: unknown[] = [];
+  let sound: { feature: string; available: boolean; reason?: string } | undefined = { feature: 'screen.live_sound', available: true };
+  let silent = false;
+  await context.route('**/api/v1/devices/*/status', async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, json: { ...(await r.json()), capabilities: sound ? [sound] : [] } });
+  });
+  await context.route('**/api/v1/devices/*/commands', (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const { kind, payload } = route.request().postDataJSON() as { kind: string; payload?: unknown };
+    if (kind === 'start_live_share') starts.push(payload);
+    return route.fulfill({ status: 201, json: { id: 'x', status: 'done' } });
+  });
+  await context.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
+  await context.routeWebSocket('**/api/v1/devices/*/live/ws', (ws) => {
+    let on = false;
+    const pcm = Buffer.alloc(8 + 4800);
+    pcm.write('SND1');
+    pcm.writeUInt32LE(24000, 4);
+    for (let i = 0; i < 2400; i++) pcm.writeInt16LE(Math.round(9000 * Math.sin((2 * Math.PI * 440 * i) / 24000)), 8 + 2 * i);
+    const timer = setInterval(() => { ws.send(picture); if (on && !silent) ws.send(pcm); }, 100);
+    ws.onMessage((m) => { const v = JSON.parse(String(m)) as { type: string; on: boolean }; if (v.type === 'sound') { on = v.on; told.push(v.on); } });
+    ws.onClose(() => clearInterval(timer));
+  });
+  // Counts what the browser is given to play.
+  await context.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    const w = window as unknown as { played: number };
+    w.played = 0;
+    AudioBufferSourceNode.prototype.start = function (...a: Parameters<typeof start>) { if (this.buffer!.getChannelData(0).some((v) => v > 0.2)) w.played++; return start.apply(this, a); };
+  });
+  const played = (p = tab) => p.evaluate(() => (window as unknown as { played: number }).played);
+  await page.goto('/devices');
+  await page.locator('tbody tr').first().getByRole('button', { name: 'More actions' }).click();
+  const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Open the screen' }).click()]);
+  const button = (name: string) => tab.getByRole('button', { name });
+  await expect(tab.getByAltText('Live screen')).toBeVisible();
+  expect(starts).toEqual([{ control: true }]);
+  await button('Turn sound on').click();
+  await expect.poll(() => starts.at(-1)).toEqual({ control: true, sound: true });
+  await expect.poll(() => played()).toBeGreaterThan(5);
+  await tab.getByRole('toolbar').getByText('View only').click();
+  await expect.poll(() => starts.at(-1)).toEqual({ control: false, sound: true });
+  if (process.env.SHOT) await tab.screenshot({ path: `${process.env.SHOT}-sound.png` });
+  silent = true;
+  await expect(tab.getByTitle('The device sends no sound at the moment.')).toBeVisible({ timeout: 15_000 });
+  await button('Turn sound off').click();
+  await expect.poll(() => starts.at(-1)).toEqual({ control: false, sound: false });
+  expect(told).toEqual([true, false]);
+  sound = { feature: 'screen.live_sound', available: false, reason: 'needs Android 10' };
+  await tab.reload();
+  await expect(tab.getByTitle('No sound here: needs Android 10')).toHaveAttribute('aria-disabled', 'true');
+  sound = undefined;
+  await tab.reload();
+  await expect(tab.getByTitle('Sound needs a newer version of the app on this device.')).toBeVisible();
+});
+
 /** Somebody is on the device who can't be controlled: the screen is shown all the same. */
 test('live screen falls back to view only', async ({ app, page, context, allow }) => {
   allow.push(/^409 POST .*\/commands$/);

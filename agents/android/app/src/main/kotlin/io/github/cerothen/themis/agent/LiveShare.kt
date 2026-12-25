@@ -21,24 +21,32 @@ import kotlinx.coroutines.withContext
  * Sends pictures of the screen as fast as Android and the connection allow, until the server says
  * nobody is watching, a stop command arrives, the server is out of reach for [PATIENCE_MS] or
  * [MAX_MS] passes. The screen is turned on and kept on meanwhile. The permanent notice says so the
- * whole time.
+ * whole time, also when sound goes along.
  */
 class LiveShare(private val ctx: Context, private val scope: CoroutineScope, private val notices: Notices) {
     private val app = AgentApp.from(ctx)
     private var job: Job? = null
     @Volatile var control = false
         private set
+    /** Whether parents hear what the device plays, too. Off until one asks for it. */
+    @Volatile private var sound = false
     val active get() = job?.isActive == true
 
     /** The newest command to start or stop. Ids sort by time, and commands sent together can arrive in any order. */
     private var newest = ""
 
+    /** [sound] switches sound on or off; without it a running live view keeps what it has. */
     @Synchronized
-    fun start(control: Boolean, command: String) {
+    fun start(control: Boolean, sound: Boolean?, command: String) {
         if (command < newest) return
         newest = command
+        val loud = when (sound) {
+            null -> active && this.sound
+            else -> sound && ScreenSound.prepare(ctx)
+        }
         this.control = control
-        notices.live(control)
+        this.sound = loud
+        notices.live(control, loud)
         if (active) return
         DebugLog.i(TAG, "started, control: $control")
         val before = job
@@ -46,15 +54,22 @@ class LiveShare(private val ctx: Context, private val scope: CoroutineScope, pri
             // One that was only just stopped still tidies up, which must not end this one.
             before?.join()
             this@LiveShare.control = control
-            notices.live(control)
+            this@LiveShare.sound = loud
+            notices.live(control, loud)
             val light = Light()
             try {
                 light.on()
-                app.enforcer.device.capturing { stream(light) }
+                app.enforcer.device.capturing {
+                    coroutineScope {
+                        val ears = launch(Dispatchers.IO) { ScreenSound.stream(ctx, { this@LiveShare.sound }) { app.client.sendLiveSound(it) } }
+                        try { stream(light) } finally { ears.cancel() }
+                    }
+                }
             } finally {
                 DebugLog.i(TAG, "stopped")
                 light.off()
                 this@LiveShare.control = false
+                this@LiveShare.sound = false
                 notices.live(null)
                 ScreenCapture.done(ctx)
                 withContext(NonCancellable) { runCatching { app.client.stopLive() } }

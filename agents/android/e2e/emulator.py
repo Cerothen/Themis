@@ -184,6 +184,38 @@ class Server:
         finally:
             self.call("DELETE", f"/locks/{kind}/{id}")
 
+    def watch(self, path):
+        """A small WebSocket client: gives a function that sends an object, and one that reads the next binary message."""
+        jar = next(h for h in self.http.handlers if isinstance(h, urllib.request.HTTPCookieProcessor)).cookiejar
+        trust = ssl.create_default_context()
+        trust.check_hostname, trust.verify_mode = False, ssl.CERT_NONE  # this run's own server
+        ws = trust.wrap_socket(socket.create_connection(("127.0.0.1", PORT), 30))
+        cookies = "; ".join(f"{c.name}={c.value}" for c in jar)
+        ws.sendall((f"GET /api/v1{path} HTTP/1.1\r\nHost: 10.0.2.2:{PORT}\r\nOrigin: https://10.0.2.2:{PORT}\r\nCookie: {cookies}\r\nConnection: Upgrade\r\n"
+                    f"Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\n\r\n").encode())
+        f = ws.makefile("rb")
+        if b" 101 " not in f.readline():
+            raise RuntimeError(f"{path}: no WebSocket")
+        while f.readline() != b"\r\n":
+            pass
+
+        def frame(kind, b):
+            ws.sendall(bytes([0x80 | kind, 0x80 | 126]) + len(b).to_bytes(2, "big") + bytes(4) + b)  # masked with zeros
+
+        def read():
+            whole = b""
+            while True:
+                a, n = f.read(2)
+                n = int.from_bytes(f.read(2), "big") if n == 126 else int.from_bytes(f.read(8), "big") if n == 127 else n
+                b = f.read(n)
+                if a & 15 == 9:
+                    frame(10, b)
+                elif a & 15 in (0, 2):
+                    whole += b
+                    if a & 0x80:
+                        return whole
+        return lambda o: frame(1, json.dumps(o).encode()), read
+
     def command(self, device, kind, payload=None, seconds=60):
         c = self.call("POST", f"/devices/{device}/commands", {"kind": kind, "payload": payload or {}})
         done = lambda: (lambda x: x if x["status"] in ("done", "failed") else None)(self.call("GET", f"/devices/{device}/commands/{c['id']}"))
@@ -866,6 +898,38 @@ class Run:
         check("live view stops", wait(lambda: "LiveShare: stopped" in app_log(), 20, 1))
         check("and the notification is as before", wait(lambda: len(self.lasting()) == 1 and "A parent" not in self.lasting()[0], 20, 1), self.lasting())
 
+    def live_sound(self):
+        """What an app plays reaches a viewer that asked for it, and nobody before that."""
+        if int(sh("getprop ro.build.version.sdk")) < 29:
+            has = next(c for c in self.status()["capabilities"] if c["feature"] == "screen.live_sound")
+            return check("live sound: this Android can't, and says so", not has["available"], has)
+        sh(f"am force-stop {GAME}; am start -W -n {GAME}/com.example.game.Main --es tone 1")
+        self.s.command(self.dev, "start_live_share", {"control": False})
+        wait(lambda: self.s.raw("GET", f"/devices/{self.dev}/live")[0] == 200, 60, 1)
+        send, read = self.s.watch(f"/devices/{self.dev}/live/ws")
+        send({"type": "sound", "on": True})
+
+        def listen(seconds):
+            pcm, said, end = b"", 0, time.time() + seconds
+            while time.time() < end and len(pcm) < 48000:
+                b = read()
+                if b[:4] == b"SND1":
+                    said, pcm = said + 1, pcm + b[8:]
+                else:
+                    send({"type": "next"})
+            return pcm, said
+        check("live view has no sound until it is asked for", listen(6) == (b"", 0) and "sound on" not in app_log())
+        self.s.command(self.dev, "start_live_share", {"control": False, "sound": True})
+        pcm, said = listen(40)
+        v = [int.from_bytes(pcm[i:i + 2], "little", signed=True) for i in range(0, len(pcm) - 1, 2)][-12000:]
+        hz = sum(1 for a, b in zip(v, v[1:]) if a < 0 <= b) * 24000 / max(1, len(v))
+        check("live view sends what an app plays", abs(hz - 1000) < 60, f"{said} messages, {len(pcm)} bytes, {hz:.0f} Hz, loudest {max(v, default=0)}")
+        check("the notification says so", wait(lambda: any("hears what this device plays" in x for x in self.lasting()), 20, 1), self.lasting())
+        self.s.command(self.dev, "start_live_share", {"control": False, "sound": False})
+        check("sound can be switched off again", wait(lambda: "sound off" in app_log(), 20, 1) and wait(lambda: not any("hears" in x for x in self.lasting()), 20, 1))
+        self.s.command(self.dev, "stop_live_share")
+        sh(f"am force-stop {GAME}")
+
     def typing(self):
         """A text box takes text and keys like from a keyboard."""
         self.s.command(self.dev, "pause_restrictions", {"minutes": 5})
@@ -1028,7 +1092,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "countdown", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "installs", "launcher", "launcher_reboot", "sleep", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "countdown", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "launcher", "launcher_reboot", "sleep", "reboot", "offboard", "fallback"]
 
 
 def main():

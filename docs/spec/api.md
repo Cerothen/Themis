@@ -36,7 +36,7 @@ Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets
 | Permission | Kinds |
 | --- | --- |
 | `devices.command` | `lock`, `unlock_screen`, `sync`, `pause_restrictions {minutes}`, `resume_restrictions`, `ring`, `stop_ring`, `locate`, `message {title, body, fullScreen}`, `suspend_app`, `unsuspend_app`, `uninstall_app {package}` (409 `own_app` for the app that manages the device; suspending the push app that wakes it is 409 `wake_app`), `update_app`, `set_lock_password {password}` (administrators) |
-| `devices.screen` | `screenshot`, `start_live_share {control}`, `stop_live_share` |
+| `devices.screen` | `screenshot`, `start_live_share {control, sound}`, `stop_live_share` |
 | `devices.logs` | `start_logs` (debug builds only) |
 | `devices.files`, `devices.files.write` | `file_list {path}`; `file_delete`, `file_mkdir` |
 | `devices.install` | `install_app {source, id, name}`, `package_search {manager, query}`, `package_update`, `package_uninstall {manager, id}`, `install_manager {manager}`; `package_list` needs only `devices.view` |
@@ -70,7 +70,9 @@ The command carries `prompt`, the product's and the device's name reduced to let
 
 `GET /devices/{id}/live/ws` is a WebSocket. The server sends each new picture as a binary message (JPEG). The viewer answers each with `{"type":"next"}`; at most two are on their way, so a slow viewer skips pictures. `{"type":"input","data":…}` takes the same body as `POST …/live/input`, and `{"type":"input_failed","error":…}` comes back only when it didn't work. The permissions are checked again every 10 seconds.
 
-The device sends its first picture with `POST /live/frame`. When the signed answer says `socket`, the next ones go as binary messages over its own WebSocket, each answered with `live_ack {keepSharing}`. Those answers aren't signed, so one picture every 10 seconds still goes as a request.
+**Sound** is off until somebody asks for it, which takes two things: `start_live_share` with `sound: true` has the device send it, and `{"type":"sound","on":true}` on the viewer's WebSocket has the server pass it on to that viewer. Without `sound` in the command a running live view keeps what it has, so a second viewer doesn't switch it off for the first. Sound comes as binary messages too: `SND1`, the samples per second (4 bytes, lowest first), then the samples (one channel, 16 bits, lowest byte first), about a tenth of a second in each. Silence isn't sent, only a message without samples every 2 seconds, so a viewer can tell a quiet device from one that sends no sound. The server keeps the last 20 messages, in memory only; whoever is further behind loses the oldest. Sound doesn't keep a live view going.
+
+The device sends its first picture with `POST /live/frame`. When the signed answer says `socket`, the next ones go as binary messages over its own WebSocket, each answered with `live_ack {keepSharing}`. Those answers aren't signed, so one picture every 10 seconds still goes as a request. Sound goes only over that WebSocket and gets no answer.
 
 ### Device logs
 
@@ -104,4 +106,4 @@ Every request carries `X-Request-Nonce`. Every answer carries `X-Themis-Time`, `
 | `GET /custom-games/{id}/versions/{version}/package`, `POST /custom-games/sessions`, `GET /custom-games/states?childId=`, `GET/PUT /custom-games/{id}/state` | Custom games; a child's saved progress in all of them, or in one (empty and from 1970 when there is none) |
 | `GET /app/latest`, `GET /app/package` | Updates |
 | `PUT/DELETE /wake` | Wake-up address (UnifiedPush or FCM) |
-| `GET /ws` | Hints (`command`, `rules.changed`, `time.changed`) live input, and the pictures of a live view |
+| `GET /ws` | Hints (`command`, `rules.changed`, `time.changed`) live input, and the pictures and sound of a live view |

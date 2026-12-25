@@ -9,7 +9,9 @@ import (
 const (
 	liveGap     = 80 * time.Millisecond // at most about 12 pictures a second
 	liveRepeat  = 3 * time.Second       // a screen that stays the same is still sent this often
-	livePatient = 30 * time.Second      // without a picture for so long, the live view ends
+	soundGap    = 100 * time.Millisecond
+	soundRepeat = 2 * time.Second  // that sound is on is still told this often while nothing plays
+	livePatient = 30 * time.Second // without a picture for so long, the live view ends
 )
 
 // liveSteps are the pictures of a live view, from the best to what a slow connection carries.
@@ -101,4 +103,43 @@ func (a *Agent) pictures(mine int) {
 		time.Sleep(liveGap - time.Since(began))
 	}
 	arrived()
+}
+
+// sounds sends what the computer plays while live view number mine goes on and a parent wants to hear it.
+func (a *Agent) sounds(mine int) {
+	os, ok := a.os.(Listener)
+	if !ok {
+		return
+	}
+	var said time.Time
+	for ; ; time.Sleep(soundGap) {
+		a.mu.Lock()
+		on, loud, seat := a.sharing && a.shares == mine, a.loud && a.seat.Active(), a.seat
+		a.mu.Unlock()
+		if !on {
+			return
+		}
+		if !loud {
+			continue
+		}
+		b, err := os.Sound(seat)
+		if err != nil {
+			a.log.Debug("live sound", "err", err)
+			time.Sleep(time.Second)
+			continue
+		}
+		if len(bytes.Trim(b, "\x00")) == 0 {
+			if time.Since(said) < soundRepeat {
+				continue
+			}
+			b = nil
+		}
+		said = time.Now()
+		// Long, because giving up in the middle of a message closes the connection.
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		if err := a.Client.PutSound(ctx, SoundRate, b); err != nil {
+			a.log.Debug("live sound", "err", err)
+		}
+		cancel()
+	}
 }

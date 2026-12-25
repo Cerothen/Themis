@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
@@ -670,6 +671,44 @@ func TestLiveViewOverSockets(t *testing.T) {
 		if m := message(view, "input_failed"); m.Error == "" {
 			t.Errorf("%v: %v", bad, m)
 		}
+	}
+
+	// Sound goes only to a viewer that asked for it, and the device gets no answer to it.
+	sound := func(n byte) []byte { return []byte{'S', 'N', 'D', '1', 0xc0, 0x5d, 0, 0, n, 0} }
+	noise := func(n byte) {
+		t.Helper()
+		if err := dev.Write(ctx, websocket.MessageBinary, sound(n)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	noise(1)
+	send(6)
+	_ = wsjson.Write(ctx, view, obj{"type": "next"})
+	picture(view, 6)
+	_ = wsjson.Write(ctx, view, obj{"type": "sound", "on": true})
+	// When it arrives there isn't known here, so it is made until some comes back.
+	heard := make(chan []byte)
+	go func() {
+		for {
+			kind, b, err := view.Read(ctx)
+			if err != nil {
+				return
+			}
+			if kind == websocket.MessageBinary {
+				heard <- b
+			}
+		}
+	}()
+	var got []byte
+	for n := byte(2); got == nil && n < 100; n++ {
+		noise(n)
+		select {
+		case got = <-heard:
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	if len(got) != 10 || !bytes.HasPrefix(got, sound(0)[:8]) || got[8] < 2 {
+		t.Errorf("sound: %v", got)
 	}
 
 	// Without the permission there is no connection.

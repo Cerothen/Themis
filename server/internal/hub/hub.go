@@ -17,6 +17,7 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
+	"github.com/Cerothen/themis/server/internal/live"
 )
 
 // Message is the envelope used in both directions.
@@ -85,6 +86,8 @@ type Hub struct {
 	Waker interface{ Wake(deviceID string) }
 	// Frame, if set, takes a live-view picture that a device sent, and reports whether anyone still watches.
 	Frame func(deviceID string, jpeg []byte) bool
+	// Sound, if set, takes the sound of a live view that a device sent. The device gets no answer.
+	Sound func(deviceID string, b []byte)
 
 	mu      sync.Mutex
 	devConn map[string]*conn
@@ -291,6 +294,12 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 		}
 		if kind == websocket.MessageBinary {
 			if h.Frame == nil || len(b) == 0 {
+				continue
+			}
+			if live.IsSound(b) {
+				if h.Sound != nil {
+					h.Sound(deviceID, b)
+				}
 				continue
 			}
 			answer, _ := json.Marshal(map[string]bool{"keepSharing": h.Frame(deviceID, b)})

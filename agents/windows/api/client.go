@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -714,12 +715,29 @@ func (c *Client) PutFrame(ctx context.Context, jpeg []byte) (bool, error) {
 		err = json.Unmarshal(answer, &r)
 	}
 	c.mu.Lock()
-	c.picturesOver = time.Time{}
+	if err != nil || !r.Socket {
+		c.picturesOver = time.Time{}
+	}
 	if r.Socket {
 		c.picturesOver = time.Now().Add(signedEvery)
 	}
 	c.mu.Unlock()
 	return r.KeepSharing, err
+}
+
+// PutSound sends sound of a live view: one channel of 16-bit samples, rate a second. None says that
+// sound is on, but nothing plays. It goes over the open socket or not at all, and has no answer:
+// whether anybody watches is known from the pictures.
+func (c *Client) PutSound(ctx context.Context, rate uint32, samples []byte) error {
+	c.mu.Lock()
+	ws := c.socket
+	// While the signed answer to a picture is under way, sound goes on for a moment.
+	over := ws != nil && time.Now().Before(c.picturesOver.Add(signedEvery))
+	c.mu.Unlock()
+	if !over {
+		return nil
+	}
+	return ws.Write(ctx, websocket.MessageBinary, append(binary.LittleEndian.AppendUint32([]byte("SND1"), rate), samples...))
 }
 
 func (c *Client) EndFrames(ctx context.Context) error {

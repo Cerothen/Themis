@@ -990,6 +990,12 @@
     "viewOnlyHint": "Ein: Sie sehen nur zu. Aus: Maus und Tastatur wirken auf dem Gerät.",
     "disconnect": "Trennen",
     "liveQuiet": "Das Gerät sendet nicht mehr. Die Verbindung wird neu aufgebaut.",
+    "soundOn": "Ton einschalten",
+    "soundOff": "Ton ausschalten",
+    "soundHint": "Hören Sie, was das Gerät abspielt. Das Mikrofon wird nie benutzt, und das Kind sieht einen Hinweis.",
+    "soundCannot": "Hier gibt es keinen Ton: {{reason}}",
+    "soundOldApp": "Für Ton braucht dieses Gerät eine neuere Version der App.",
+    "soundMissing": "Das Gerät sendet gerade keinen Ton.",
     "controlHint": "Öffnet einen neuen Tab; dort schaltet „Nur ansehen“ Maus und Tastatur ab. Klicken tippt, Halten drückt lange, Ziehen wischt, das Mausrad blättert. Nach einem Klick auf das Bild schreibt Ihre Tastatur auf dem Gerät. Das Kind sieht, dass Sie steuern.",
     "key": {
       "back": "Zurück",

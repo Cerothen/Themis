@@ -24,10 +24,12 @@ const (
 	liveRecheck = 10 * time.Second
 )
 
-// liveMessage is what a viewer sends ("next", "input") and gets besides pictures ("input_failed").
+// liveMessage is what a viewer sends ("next", "input", "sound") and gets besides pictures and
+// sound ("input_failed").
 type liveMessage struct {
 	Type  string          `json:"type"`
 	Data  json.RawMessage `json:"data,omitempty"`
+	On    bool            `json:"on,omitempty"` // with sound: send it to this viewer
 	Error string          `json:"error,omitempty"`
 }
 
@@ -91,7 +93,8 @@ func (v *viewer) may(perm string) error {
 
 // ServeLive is a live view over one WebSocket: every new picture as a binary message, input the
 // other way. The viewer answers each picture with "next"; without answers no more are sent, and
-// the device stops by itself.
+// the device stops by itself. Whoever sends "sound" also gets what the device plays, once a
+// start_live_share command turned that on there.
 func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
 	v := &viewer{d: d, r: r, id: id}
 	if err := v.may("devices.screen"); err != nil {
@@ -117,6 +120,8 @@ func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
 	}
 	go func() {
 		defer cancel()
+		mute := func() {}
+		defer func() { mute() }()
 		for {
 			var m liveMessage
 			if wsjson.Read(ctx, ws, &m) != nil {
@@ -127,6 +132,11 @@ func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
 				select {
 				case ready <- struct{}{}:
 				default:
+				}
+			case "sound":
+				mute()
+				if m.On {
+					mute = v.listen(ctx, ws)
 				}
 			case "input":
 				if err := v.input(ctx, m.Data); err != nil {
@@ -184,6 +194,42 @@ func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
 				return
 			}
 			seen, sent = seq, true
+		}
+	}
+}
+
+// listen starts sound; what it returns ends that.
+func (v *viewer) listen(ctx context.Context, ws *websocket.Conn) (mute func()) {
+	on, mute := context.WithCancel(ctx)
+	go v.sound(on, ctx, ws)
+	return mute
+}
+
+// sound sends what the device plays until on ends. ctx is the connection's: ending a message half
+// way would close that.
+func (v *viewer) sound(on, ctx context.Context, ws *websocket.Conn) {
+	var seen int64
+	for on.Err() == nil {
+		if v.may("devices.screen") != nil {
+			_ = ws.Close(websocket.StatusPolicyViolation, "not allowed any more")
+			return
+		}
+		use, err := v.d.Devices.InUse(ctx, v.id)
+		if err != nil {
+			return
+		}
+		wait, done := context.WithTimeout(on, liveWait)
+		b, seq := v.d.Live.NextSound(wait, use, seen)
+		done()
+		seen = seq
+		if b == nil || on.Err() != nil {
+			continue
+		}
+		wctx, done := context.WithTimeout(ctx, 30*time.Second)
+		err = ws.Write(wctx, websocket.MessageBinary, b)
+		done()
+		if err != nil {
+			return
 		}
 	}
 }

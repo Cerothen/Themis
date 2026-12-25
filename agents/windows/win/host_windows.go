@@ -530,6 +530,11 @@ func (h *host) Screenshot(s core.Seat, p core.Picture) (b []byte, err error) {
 	return b, h.see(s, "shot", p, &b)
 }
 
+// Sound comes from the helper: the service itself hears nothing of an account's programs.
+func (h *host) Sound(s core.Seat) (b []byte, err error) {
+	return b, h.ask(s, "sound", nil, &b)
+}
+
 func (h *host) Input(s core.Seat, event json.RawMessage) error {
 	var i input
 	if err := json.Unmarshal(event, &i); err != nil {

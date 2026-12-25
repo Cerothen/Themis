@@ -34,7 +34,7 @@ import java.io.ByteArrayOutputStream
  * icon while it runs, and it stops after each screenshot or live session.
  */
 class ScreenProjection : Service() {
-    private var projection: MediaProjection? = null
+    @Volatile private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
     private var width = 0
@@ -221,6 +221,9 @@ class ScreenProjection : Service() {
         fun next(maxSide: Int, quality: Int): ByteArray? = active?.frame(maxSide, quality)
 
         val running: Boolean get() = active != null
+
+        /** The projection of a running capture, which also gives sound. */
+        val current: MediaProjection? get() = active?.projection
 
         fun stop(ctx: Context) {
             if (active != null) ctx.startService(Intent(ctx, ScreenProjection::class.java).setAction(ACTION_STOP))
