@@ -20,15 +20,16 @@ type bar struct {
 	runs   bool
 	left   time.Duration // while time stands still
 	ends   time.Time     // while it runs
+	held   bool          // it is being dragged
+	grip   point         // where
 }
 
 const (
-	barName               = Product + "Countdown"
-	barWidth, barHeight   = 210, 32
-	wmHitTest, wmExitMove = 0x84, 0x232
-	wmMouseActivate       = 0x21
-	wmTitleDoubleClick    = 0xa3
-	swpNoSize, swpNoFocus = 0x1, 0x10
+	barName                          = Product + "Countdown"
+	barWidth, barHeight              = 210, 32
+	wmMouseActivate, wmCaptureChange = 0x21, 0x215
+	wmMouseMove, wmPress, wmRelease  = 0x200, 0x201, 0x202
+	swpNoSize, swpNoFocus            = 0x1, 0x10
 )
 
 // theBar is the one its window procedure works for: a helper has a single one.
@@ -120,18 +121,43 @@ func (b *bar) place() {
 }
 
 func barProc(w, m, wp, lp uintptr) uintptr {
-	const caption, noActivate = 2, 3
+	const noActivate = 3
+	mouse := func() (p point) {
+		u32("GetCursorPos", uintptr(unsafe.Pointer(&p)))
+		return p
+	}
+	corner := func() (r rect) {
+		u32("GetWindowRect", w, uintptr(unsafe.Pointer(&r)))
+		return r
+	}
 	switch m {
-	case wmHitTest:
-		return caption // Windows moves it by itself then
 	case wmMouseActivate:
 		return noActivate
-	case wmTitleDoubleClick, wmClose:
+	case wmClose:
 		return 0
-	case wmExitMove:
-		var r rect
-		if u32("GetWindowRect", w, uintptr(unsafe.Pointer(&r))) != 0 {
+	// Moved by hand: when Windows does it, the bar takes the keyboard from the program in front.
+	case wmPress:
+		p, r := mouse(), corner()
+		theBar.held, theBar.grip = true, point{p.X - r.Left, p.Y - r.Top}
+		u32("SetCapture", w)
+		return 0
+	case wmMouseMove:
+		if theBar.held {
+			p := mouse()
+			u32("SetWindowPos", w, topmost, uintptr(p.X-theBar.grip.X), uintptr(p.Y-theBar.grip.Y), 0, 0, swpNoSize|swpNoFocus)
+		}
+		return 0
+	case wmRelease:
+		u32("ReleaseCapture")
+		return 0
+	case wmCaptureChange:
+		if theBar.held {
+			theBar.held = false
+			r := corner()
 			_ = os.WriteFile(barFile(), fmt.Appendf(nil, "%d %d", r.Left, r.Top), 0o600)
+			if u32("IsWindowVisible", w) != 0 {
+				theBar.place() // all of it on the monitor it is on
+			}
 		}
 		return 0
 	case wmDisplayChange:
