@@ -343,7 +343,7 @@ type EarningProfile struct {
 	SkipWindowMinutes   int            `json:"skipWindowMinutes"`
 	MinSeconds          int            `json:"minSeconds"`
 	Bankable            bool           `json:"bankable"`
-	TimeMultiplierPct   int            `json:"timeMultiplierPct"`
+	TimeMultiplierPct   int            `json:"timeMultiplierPct"` // always 100, for apps from before 2026-12-25 that multiply by it
 	ArcadeToLearning    bool           `json:"arcadeToLearning"`
 	RepeatPenaltyPct    int            `json:"repeatPenaltyPct"`  // each time a game comes up it gets this much less likely
 	RepeatForgetAfter   int            `json:"repeatForgetAfter"` // until so many questions came without it
@@ -355,7 +355,7 @@ type WeightedGame struct {
 	Key               string `json:"key"`
 	Weight            int    `json:"weight"`
 	GradeOffset       int    `json:"gradeOffset"`
-	TimeMultiplierPct int    `json:"timeMultiplierPct"` // on top of the profile's own
+	TimeMultiplierPct int    `json:"timeMultiplierPct"` // of the time per right answer
 }
 
 func earningProfile(lib Library, id string) (EarningProfile, bool) {
@@ -365,7 +365,7 @@ func earningProfile(lib Library, id string) (EarningProfile, bool) {
 	}
 	p := EarningProfile{ID: e.ID, Name: e.Name, SecondsPerCorrect: e.SecondsPerCorrect, MaxMinutesPerWindow: e.MaxMinutesPerWindow,
 		Skips: e.Skips, SkipWindowMinutes: e.SkipWindowMinutes, MinSeconds: e.MinSeconds, Bankable: e.Bankable,
-		TimeMultiplierPct: e.TimeMultiplierPct, ArcadeToLearning: e.ArcadeToLearning,
+		TimeMultiplierPct: 100, ArcadeToLearning: e.ArcadeToLearning,
 		RepeatPenaltyPct: e.RepeatPenaltyPct, RepeatForgetAfter: e.RepeatForgetAfter}
 	for _, g := range Mix(lib, e.Items) {
 		p.Games = append(p.Games, WeightedGame{Key: g.Key, Weight: g.Weight.Value, GradeOffset: g.GradeOffset.Value, TimeMultiplierPct: g.TimeMultiplierPct.Value})

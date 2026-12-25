@@ -64,7 +64,7 @@ type WeightedGame struct {
 	Key         string `json:"key"`
 	Weight      int    `json:"weight"`
 	GradeOffset int    `json:"gradeOffset"`
-	// Percent on top of the profile's own; 0 from a server that doesn't know it counts as 100.
+	// Percent of the profile's time per right answer; 0 from a server that doesn't know it counts as 100.
 	TimeMultiplierPct int64 `json:"timeMultiplierPct"`
 }
 
@@ -78,7 +78,6 @@ type EarningProfile struct {
 	SkipWindowMinutes   int            `json:"skipWindowMinutes"`
 	MinSeconds          int            `json:"minSeconds"`
 	Bankable            bool           `json:"bankable"`
-	TimeMultiplierPct   int64          `json:"timeMultiplierPct"`
 	ArcadeToLearning    bool           `json:"arcadeToLearning"`
 	RepeatPenaltyPct    int            `json:"repeatPenaltyPct"`  // each time a game comes up it gets this much less likely
 	RepeatForgetAfter   int            `json:"repeatForgetAfter"` // until so many questions came without it

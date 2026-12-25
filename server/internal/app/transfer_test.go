@@ -39,7 +39,7 @@ func TestPolicyExportAndImport(t *testing.T) {
 	apps := createdID(c, "/api/v1/software-groups", obj{"name": "School apps", "os": "android", "packages": []obj{{"packageName": "org.school"}}})
 	wifi := createdID(c, "/api/v1/wifi-groups", obj{"name": "Home", "networks": []obj{{"ssid": "home", "action": "add", "security": "wpa2", "hidden": false, "autoJoin": true, "password": "secret-wifi"}}})
 	hol := createdID(c, "/api/v1/holidays", obj{"name": "Break", "startDate": "2027-03-15", "endDate": "2027-03-19", "behavior": "unlimited", "weekday": 0})
-	earn := createdID(c, "/api/v1/earnings", obj{"name": "Maths", "secondsPerCorrect": 60, "maxMinutesPerWindow": 30, "skips": 3, "skipWindowMinutes": 60, "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "minSeconds": 3, "bankable": true, "timeMultiplierPct": 100, "arcadeToLearning": false, "items": []obj{}})
+	earn := createdID(c, "/api/v1/earnings", obj{"name": "Maths", "secondsPerCorrect": 60, "maxMinutesPerWindow": 30, "skips": 3, "skipWindowMinutes": 60, "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "minSeconds": 3, "bankable": true, "arcadeToLearning": false, "items": []obj{}})
 	sch := createdID(c, "/api/v1/schedules", obj{"name": "Week", "holidays": []obj{{"holidayId": hol}}, "windows": []obj{
 		{"daysMask": 31, "start": "15:00", "end": "20:00", "mode": "time_limited", "limitMinutes": 60, "earningAllowed": true, "earningId": earn, "allowBank": true, "lockStatusBar": false},
 		{"daysMask": 127, "start": "20:00", "end": "24:00", "mode": "no_access", "limitMinutes": 0, "earningAllowed": false, "allowBank": false, "lockStatusBar": true, "softwareGroupId": apps}}})
@@ -81,6 +81,14 @@ func TestPolicyExportAndImport(t *testing.T) {
 	other.do("GET", "/api/v1/game-groups?q=Every", nil, 200, &groups)
 	if len(groups) != 1 || groups[0]["autoAddArcade"] != true || groups[0]["autoAddEducation"] != true {
 		t.Fatalf("game group of an older file: %v", groups)
+	}
+
+	// And one from before a profile's multiplier went into its time.
+	other.do("POST", "/api/v1/policies/import", obj{"document": "name: Older\nkind: child\nsettings: {}\nitems: []\nearnings: [{name: Doubled, secondsPerCorrect: 45, timeMultiplierPct: 200}]"}, 201, nil)
+	var earnings []obj
+	other.do("GET", "/api/v1/earnings?q=Doubled", nil, 200, &earnings)
+	if len(earnings) != 1 || earnings[0]["secondsPerCorrect"] != 90.0 {
+		t.Fatalf("earning of an older file: %v", earnings)
 	}
 
 	var ts []struct{ ID string }

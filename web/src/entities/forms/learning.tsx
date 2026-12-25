@@ -3,7 +3,6 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../../api/client';
-import { info } from '../../help/help';
 import { KtDataTable, type KtColumn } from '../../kit/KtDataTable';
 import type { FormTab } from '../../kit/KtFormState';
 import { useFormat } from '../../lib/format';
@@ -77,7 +76,7 @@ export function useGameRefs() {
 export function useEarningTabs(p: FormProps): FormTab[] {
   const { t } = useTranslation();
   return [
-    { id: 'rewards', label: t('f.rewards'), fields: ['secondsPerCorrect', 'maxMinutesPerWindow', 'skips', 'skipWindowMinutes', 'minSeconds', 'timeMultiplierPct', 'bankable', 'arcadeToLearning'], content: () => <Rewards {...p} /> },
+    { id: 'rewards', label: t('f.rewards'), fields: ['secondsPerCorrect', 'maxMinutesPerWindow', 'skips', 'skipWindowMinutes', 'minSeconds', 'bankable', 'arcadeToLearning'], content: () => <Rewards {...p} /> },
     { id: 'mix', label: t('f.mix'), fields: ['repeatPenaltyPct', 'repeatForgetAfter', 'items'], content: () => <Mix {...p} /> },
     { id: 'preview', label: t('f.preview'), content: () => <MixPreview {...p} /> },
   ];
@@ -94,7 +93,6 @@ function Rewards(p: FormProps) {
         {b.num('skips', t('f.skips'), { min: 0, max: 50 })}
         {b.num('skipWindowMinutes', t('f.skipWindow'), { min: 1, max: 1440 })}
         {b.num('minSeconds', t('f.minSeconds'), { min: 0, max: 120 })}
-        <Select {...info('timeMultiplierPct', t('f.multiplierPct'))} disabled={p.ro} allowDeselect={false} value={String(p.d.timeMultiplierPct ?? 100)} data={['25', '50', '100', '200']} onChange={(v) => p.set('timeMultiplierPct', Number(v))} />
       </SimpleGrid>
       {b.bool('bankable', t('f.bankable'))}
       {b.bool('arcadeToLearning', t('f.arcadeToLearning'))}
@@ -195,7 +193,7 @@ function MixPreview(p: FormProps) {
   };
   const total = games.reduce((n, x) => n + (out(x) ? 0 : x.weight.value), 0);
   const share = (x: MixGame) => (out(x) ? 0 : (x.weight.value * 100) / total);
-  const seconds = (x: MixGame) => Math.floor((Number(p.d.secondsPerCorrect ?? 0) * Number(p.d.timeMultiplierPct ?? 100) * x.timeMultiplierPct.value) / 10000);
+  const seconds = (x: MixGame) => Math.floor((Number(p.d.secondsPerCorrect ?? 0) * x.timeMultiplierPct.value) / 100);
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const from = (m: Modifier) => (m.source === 'game' ? t('f.fromGame') : m.source === 'group' ? groups.find((o) => o.value === m.gameGroupId)?.label ?? '…' : t('f.fromNone'));
   const modifier = (k: (typeof MODIFIERS)[number], title: string): KtColumn<MixGame> => ({

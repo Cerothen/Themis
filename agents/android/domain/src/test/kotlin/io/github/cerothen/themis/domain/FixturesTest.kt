@@ -85,7 +85,7 @@ class FixturesTest {
     }
 
     @Serializable
-    private data class CreditCase(val name: String, val secondsPerCorrect: Int, val timeMultiplierPct: Int, val games: List<WeightedGame>, val game: String, val seconds: Long)
+    private data class CreditCase(val name: String, val secondsPerCorrect: Int, val games: List<WeightedGame>, val game: String, val seconds: Long)
 
     @Serializable
     private data class CreditCases(val description: String, val cases: List<CreditCase>)
@@ -93,7 +93,7 @@ class FixturesTest {
     @Test
     fun aGameIsWorthTheSameInEveryAgent() {
         for (c in RulesBundle.json.decodeFromString(CreditCases.serializer(), File(dir, "game-credit.json").readText()).cases) {
-            val profile = EarningProfile("e", secondsPerCorrect = c.secondsPerCorrect, timeMultiplierPct = c.timeMultiplierPct, games = c.games)
+            val profile = EarningProfile("e", secondsPerCorrect = c.secondsPerCorrect, games = c.games)
             assertEquals(c.seconds, profile.creditSeconds(c.game), c.name)
         }
     }

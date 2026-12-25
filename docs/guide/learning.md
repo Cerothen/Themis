@@ -44,7 +44,6 @@ An earning profile says what a right answer is worth.
 | Most minutes per window | After this nothing more can be earned until the next window | 30 |
 | Skips, and skip window | How many puzzles may be passed over in that time | 3 in 60 minutes |
 | Shortest answer | A faster answer earns nothing | 3 seconds |
-| Time multiplier | Makes everything worth more or less, such as double on weekends | 100 % |
 | Earned time can be banked | On: unused time stays in the [bank](time-and-bank.md#the-bank). Off: it is lost with the window | On |
 | Free-time games can also earn time | Lets games without a learning goal pay out | Off |
 
@@ -56,7 +55,7 @@ Which games come up. Leave it empty for every learning game that comes with the 
 
 - **Weight** 1 to 10: how often it comes up compared with the others.
 - **Level** -2 to +2: easier or harder than the child's grade, for a child who is ahead in math but not in spelling.
-- **Time** ×0.25 to ×10: what a right answer is worth, on top of the profile's own time multiplier. Use it to make a hard or unpopular game pay more.
+- **Time** ×0.25 to ×10: what a right answer is worth compared with the profile's seconds per answer: at 60 seconds, ×2 earns 2 minutes. Use it to make a hard or unpopular game pay more.
 
 A game can be linked in several ways at once. Then this decides, for each of the three on its own:
 

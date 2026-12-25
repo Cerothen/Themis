@@ -266,7 +266,7 @@ func TestLive(t *testing.T) {
 			sums = g["id"].(string)
 		}
 	}
-	earning, err := s.Create("/earnings", obj{"name": "Sums", "secondsPerCorrect": 60, "maxMinutesPerWindow": 30, "skips": 1, "skipWindowMinutes": 60, "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "minSeconds": 0, "bankable": true, "timeMultiplierPct": 100,
+	earning, err := s.Create("/earnings", obj{"name": "Sums", "secondsPerCorrect": 60, "maxMinutesPerWindow": 30, "skips": 1, "skipWindowMinutes": 60, "repeatPenaltyPct": 10, "repeatForgetAfter": 15, "minSeconds": 0, "bankable": true,
 		"arcadeToLearning": false, "items": []obj{{"gameId": sums, "timeMultiplierPct": 200}}})
 	must(err)
 	var me obj

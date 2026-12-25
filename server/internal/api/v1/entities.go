@@ -257,7 +257,6 @@ type Earning struct {
 	SkipWindowMinutes   int           `json:"skipWindowMinutes" db:"skip_window_minutes" minimum:"1" maximum:"1440"`
 	MinSeconds          int           `json:"minSeconds" db:"min_seconds" minimum:"0" maximum:"120"`
 	Bankable            bool          `json:"bankable" db:"bankable"`
-	TimeMultiplierPct   int           `json:"timeMultiplierPct" db:"time_multiplier_pct"`
 	ArcadeToLearning    bool          `json:"arcadeToLearning" db:"arcade_to_learning"`
 	RepeatPenaltyPct    int           `json:"repeatPenaltyPct" db:"repeat_penalty_pct" minimum:"0" maximum:"90" doc:"Each time a game comes up in a window it gets this much less likely, down to a tenth of its weight; 0 is off"`
 	RepeatForgetAfter   int           `json:"repeatForgetAfter" db:"repeat_forget_after" minimum:"1" maximum:"100" doc:"Questions without the game after which it is as likely as before"`
@@ -273,7 +272,7 @@ type EarningItem struct {
 	// What it changes. A game's own entry decides before all groups, and the groups from top to bottom.
 	Weight            *int `json:"weight,omitempty" db:"weight" minimum:"1" maximum:"10" doc:"How often it comes up compared with the others; left out, the next entry with the game decides, and 1 when none does"`
 	GradeOffset       *int `json:"gradeOffset,omitempty" db:"grade_offset" minimum:"-2" maximum:"2" doc:"Grades easier or harder than the child's; left out, the next entry with the game decides, and 0 when none does"`
-	TimeMultiplierPct *int `json:"timeMultiplierPct,omitempty" db:"time_multiplier_pct" minimum:"25" maximum:"1000" multipleOf:"25" doc:"Makes a right answer worth more or less, on top of the profile's own multiplier; left out, the next entry with the game decides, and 100 when none does"`
+	TimeMultiplierPct *int `json:"timeMultiplierPct,omitempty" db:"time_multiplier_pct" minimum:"25" maximum:"1000" multipleOf:"25" doc:"Makes a right answer worth more or less than the profile's time; left out, the next entry with the game decides, and 100 when none does"`
 }
 
 // EarningMixRequest is a list of games and game groups to work out.

@@ -2549,9 +2549,6 @@ components:
           maximum: 50
           minimum: 0
           type: integer
-        timeMultiplierPct:
-          format: int64
-          type: integer
         updatedAt:
           readOnly: true
           type: string
@@ -2569,7 +2566,6 @@ components:
         - skipWindowMinutes
         - minSeconds
         - bankable
-        - timeMultiplierPct
         - arcadeToLearning
         - repeatPenaltyPct
         - repeatForgetAfter
@@ -2594,7 +2590,7 @@ components:
           readOnly: true
           type: integer
         timeMultiplierPct:
-          description: Makes a right answer worth more or less, on top of the profile's own multiplier; left out, the next entry with the game decides, and 100 when none does
+          description: Makes a right answer worth more or less than the profile's time; left out, the next entry with the game decides, and 100 when none does
           format: int64
           maximum: 1000
           minimum: 25

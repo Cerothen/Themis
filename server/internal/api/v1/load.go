@@ -153,7 +153,7 @@ func LoadLibrary(ctx context.Context, q entity.Querier, s *seal.Sealer, withSecr
 	lib.Earnings = map[string]policy.Earning{}
 	for _, e := range er {
 		x := policy.Earning{ID: e.ID, Name: e.Name, SecondsPerCorrect: e.SecondsPerCorrect, MaxMinutesPerWindow: e.MaxMinutesPerWindow, Skips: e.Skips,
-			SkipWindowMinutes: e.SkipWindowMinutes, MinSeconds: e.MinSeconds, Bankable: e.Bankable, TimeMultiplierPct: e.TimeMultiplierPct, ArcadeToLearning: e.ArcadeToLearning,
+			SkipWindowMinutes: e.SkipWindowMinutes, MinSeconds: e.MinSeconds, Bankable: e.Bankable, ArcadeToLearning: e.ArcadeToLearning,
 			RepeatPenaltyPct: e.RepeatPenaltyPct, RepeatForgetAfter: e.RepeatForgetAfter}
 		x.Items = earningItems(e.Items)
 		lib.Earnings[e.ID] = x
