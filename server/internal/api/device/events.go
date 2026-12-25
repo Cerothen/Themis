@@ -127,7 +127,7 @@ func registerEvents(api huma.API, d *Deps, tags []string) {
 			if res.Accepted > 0 {
 				d.Devices.Uploaded(ctx, dev)
 				if d.Hub != nil {
-					d.Hub.Event("device.events", map[string]string{"deviceId": dev})
+					d.Hub.EventDevice("device.events", map[string]string{"deviceId": dev}, dev)
 				}
 			}
 			return &struct{ Body EventsResult }{res}, nil

@@ -234,15 +234,24 @@ func cmpStr(a, b string) int {
 // Link tables cascade in the schema; windows using a deleted Earning lose
 // earning through a trigger.
 func Delete(ctx context.Context, db *sql.DB, kindID, id string) ([]Use, error) {
-	k, ok := Get(kindID)
-	if !ok {
-		return nil, fmt.Errorf("entity: unknown kind %q", kindID)
-	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
+	uses, err := DeleteIn(ctx, tx, kindID, id)
+	if err != nil {
+		return uses, err
+	}
+	return uses, tx.Commit()
+}
+
+// DeleteIn is Delete inside the caller's transaction.
+func DeleteIn(ctx context.Context, tx *sql.Tx, kindID, id string) ([]Use, error) {
+	k, ok := Get(kindID)
+	if !ok {
+		return nil, fmt.Errorf("entity: unknown kind %q", kindID)
+	}
 	uses, err := Usage(ctx, tx, kindID, id)
 	if err != nil {
 		return nil, err
@@ -259,7 +268,7 @@ func Delete(ctx context.Context, db *sql.DB, kindID, id string) ([]Use, error) {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil, ErrNotFound
 	}
-	return uses, tx.Commit()
+	return uses, nil
 }
 
 func protectDefaultPolicy(ctx context.Context, q Querier, id string) error {

@@ -13,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	v1 "github.com/Cerothen/themis/server/internal/api/v1"
+	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/ids"
@@ -307,7 +308,9 @@ func registerAgent(api huma.API, d *Deps, tags []string) {
 				return nil, err
 			}
 			if d.Hub != nil {
-				d.Hub.EventAbout("device.now", map[string]any{"deviceId": dev, "now": in.Body}, in.Body.ChildID)
+				d.Hub.EventFor("device.now", map[string]any{"deviceId": dev, "now": in.Body}, func(p *auth.Principal) bool {
+					return p.CanSeeDevice(dev) && (in.Body.ChildID == "" || p.CanSeeChild(in.Body.ChildID))
+				})
 			}
 			return nil, nil
 		})

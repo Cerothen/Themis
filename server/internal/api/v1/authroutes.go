@@ -2,10 +2,12 @@ package v1
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -94,6 +96,25 @@ func signedIn(ctx context.Context) (*auth.Principal, error) {
 	return p, crud.Err(auth.Require(p, ""))
 }
 
+// own is signedIn for what a person does with their own account: not with a token that was
+// narrowed to a few permissions.
+func own(ctx context.Context) (*auth.Principal, error) {
+	p, err := signedIn(ctx)
+	if err == nil && p.Narrowed() {
+		err = huma.Error403Forbidden("this access token holds only some permissions")
+	}
+	return p, err
+}
+
+// inBrowser is own, and not with a token at all: for what decides how somebody signs in.
+func inBrowser(ctx context.Context) (*auth.Principal, error) {
+	p, err := signedIn(ctx)
+	if err == nil && p.TokenID != "" {
+		err = huma.Error403Forbidden("sign in to do this; an access token can't")
+	}
+	return p, err
+}
+
 func registerAuth(api huma.API, d *Deps) {
 	tags := []string{"Sign-in"}
 	huma.Register(api, huma.Operation{OperationID: "get-auth-config", Method: http.MethodGet, Path: Prefix + "/auth/config", Tags: tags, Summary: "What the sign-in page offers"},
@@ -152,7 +173,10 @@ func registerAuth(api huma.API, d *Deps) {
 			if n > 0 {
 				return nil, huma.Error409Conflict("already set up")
 			}
-			id, err := d.Auth.CreateBuiltinUser(ctx, in.Body.Username, in.Body.Name, in.Body.Password, true)
+			id, err := d.Auth.CreateFirstUser(ctx, in.Body.Username, in.Body.Name, in.Body.Password)
+			if errors.Is(err, auth.ErrSetUp) {
+				return nil, huma.Error409Conflict("already set up")
+			}
 			if err != nil {
 				return nil, huma.Error422UnprocessableEntity(err.Error())
 			}
@@ -235,7 +259,7 @@ func registerAuth(api huma.API, d *Deps) {
 		})
 	huma.Register(api, huma.Operation{OperationID: "update-me", Method: http.MethodPut, Path: Prefix + "/me", Tags: me, Summary: "Change personal settings"},
 		func(ctx context.Context, in *struct{ Body Preferences }) (*meOut, error) {
-			p, err := signedIn(ctx)
+			p, err := own(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -244,6 +268,11 @@ func registerAuth(api huma.API, d *Deps) {
 				if _, err := time.LoadLocation(b.Timezone); err != nil {
 					return nil, huma.Error422UnprocessableEntity("unknown time zone")
 				}
+			}
+			// Single sign-on finds an account by its address when that is switched on, so nobody may take
+			// somebody else's.
+			if !strings.EqualFold(strings.TrimSpace(b.Email), strings.TrimSpace(p.Email)) && !p.Admin() && d.Auth.SignInSettings().OIDC.LinkByEmail {
+				return nil, huma.Error403Forbidden("email_by_admin: ask an administrator to change your address")
 			}
 			if _, err := d.DB.ExecContext(ctx, `UPDATE user SET name = ?, email = ?, theme = ?, language = ?, timezone = ?, date_format = ? WHERE id = ?`,
 				b.Name, b.Email, b.Theme, b.Language, b.Timezone, b.DateFormat, p.UserID); err != nil {
@@ -260,7 +289,7 @@ func registerAuth(api huma.API, d *Deps) {
 	}
 	huma.Register(api, huma.Operation{OperationID: "change-my-password", Method: http.MethodPut, Path: Prefix + "/me/password", Tags: me, Summary: "Change your password (signs out your other sessions)", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *pwIn) (*struct{}, error) {
-			p, err := signedIn(ctx)
+			p, err := inBrowser(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -277,7 +306,7 @@ func registerAuth(api huma.API, d *Deps) {
 		})
 	huma.Register(api, huma.Operation{OperationID: "list-my-sessions", Method: http.MethodGet, Path: Prefix + "/me/sessions", Tags: me, Summary: "Your signed-in sessions"},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body []auth.SessionInfo }, error) {
-			p, err := signedIn(ctx)
+			p, err := own(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -286,7 +315,7 @@ func registerAuth(api huma.API, d *Deps) {
 		})
 	huma.Register(api, huma.Operation{OperationID: "sign-out-session", Method: http.MethodDelete, Path: Prefix + "/me/sessions/{id}", Tags: me, Summary: "Sign out one session; id 'others' signs out every other session", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *idPath) (*struct{}, error) {
-			p, err := signedIn(ctx)
+			p, err := own(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -306,7 +335,7 @@ func registerAuth(api huma.API, d *Deps) {
 	}
 	huma.Register(api, huma.Operation{OperationID: "list-my-tokens", Method: http.MethodGet, Path: Prefix + "/me/tokens", Tags: me, Summary: "Your personal access tokens"},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body []token }, error) {
-			p, err := signedIn(ctx)
+			p, err := own(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -343,12 +372,9 @@ func registerAuth(api huma.API, d *Deps) {
 	}
 	huma.Register(api, huma.Operation{OperationID: "create-my-token", Method: http.MethodPost, Path: Prefix + "/me/tokens", Tags: me, Summary: "Create a personal access token", DefaultStatus: http.StatusCreated},
 		func(ctx context.Context, in *newTokenIn) (*newTokenOut, error) {
-			p, err := signedIn(ctx)
+			p, err := inBrowser(ctx)
 			if err != nil {
 				return nil, err
-			}
-			if p.TokenID != "" {
-				return nil, huma.Error403Forbidden("tokens cannot create tokens")
 			}
 			for _, perm := range in.Body.Permissions {
 				if !p.Can(perm) {
@@ -364,7 +390,7 @@ func registerAuth(api huma.API, d *Deps) {
 		})
 	huma.Register(api, huma.Operation{OperationID: "revoke-my-token", Method: http.MethodDelete, Path: Prefix + "/me/tokens/{id}", Tags: me, Summary: "Revoke a personal access token", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *idPath) (*struct{}, error) {
-			p, err := signedIn(ctx)
+			p, err := own(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -389,18 +415,30 @@ func registerAuth(api huma.API, d *Deps) {
 			if err := auth.Require(p, "users.manage"); err != nil {
 				return nil, crud.Err(err)
 			}
-			if in.Body.IsAdmin && !p.IsAdmin {
+			if in.Body.IsAdmin && !p.Admin() {
 				return nil, huma.Error403Forbidden("only administrators can create administrators")
 			}
-			id, err := d.Auth.CreateBuiltinUser(ctx, in.Body.Username, in.Body.Name, in.Body.Password, in.Body.IsAdmin)
-			if err != nil {
-				return nil, crud.Err(huma.Error422UnprocessableEntity(err.Error()))
-			}
-			_, _ = d.DB.ExecContext(ctx, `UPDATE user SET email = ?, created_by = ?, updated_by = ? WHERE id = ?`, in.Body.Email, p.UserID, p.UserID, id)
-			for i, g := range in.Body.Groups {
-				if _, err := d.DB.ExecContext(ctx, `INSERT INTO user_group (user_id, group_id, position) VALUES (?, ?, ?)`, id, g, i); err != nil {
-					return nil, crud.Err(err)
+			id, err := d.Auth.CreateBuiltinUserWith(ctx, in.Body.Username, in.Body.Name, in.Body.Password, in.Body.IsAdmin, func(tx *sql.Tx, id string) error {
+				if _, err := tx.ExecContext(ctx, `UPDATE user SET email = ?, created_by = ?, updated_by = ? WHERE id = ?`, in.Body.Email, p.UserID, p.UserID, id); err != nil {
+					return err
 				}
+				for i, g := range in.Body.Groups {
+					if _, err := tx.ExecContext(ctx, `INSERT INTO user_group (user_id, group_id, position) VALUES (?, ?, ?)`, id, g, i); err != nil {
+						return crud.Err(err)
+					}
+				}
+				after, err := auth.UserRights(ctx, tx, id)
+				if err != nil {
+					return err
+				}
+				return crud.Err(p.Covers(nil, after))
+			})
+			var said huma.StatusError
+			if errors.As(err, &said) {
+				return nil, err
+			}
+			if err != nil {
+				return nil, huma.Error422UnprocessableEntity(err.Error())
 			}
 			d.Audit(ctx, "user.created", "user/"+id, nil)
 			u, err := crud.Get[User](ctx, d.DB, "user", id)
@@ -422,8 +460,16 @@ func registerAuth(api huma.API, d *Deps) {
 			if err := d.DB.QueryRowContext(ctx, `SELECT is_admin FROM user WHERE id = ?`, in.ID).Scan(&isAdmin); err != nil {
 				return nil, crud.Err(err)
 			}
-			if isAdmin && !p.IsAdmin {
+			if isAdmin && !p.Admin() {
 				return nil, huma.Error403Forbidden("only administrators can reset an administrator's password")
+			}
+			// Who sets a password can sign in with it.
+			theirs, err := auth.UserRights(ctx, d.DB, in.ID)
+			if err == nil {
+				err = p.Covers(nil, theirs)
+			}
+			if err != nil {
+				return nil, crud.Err(err)
 			}
 			if err := d.Auth.SetPassword(ctx, in.ID, in.Body.Password, ""); err != nil {
 				return nil, huma.Error422UnprocessableEntity(err.Error())

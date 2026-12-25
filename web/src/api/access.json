@@ -16,7 +16,7 @@
     "settings.server"
   ],
   "/backups/{}/download": [
-    "settings.server"
+    "admin"
   ],
   "/ca": [
     "devices.view"

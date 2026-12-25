@@ -82,7 +82,7 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 				return nil, err
 			}
 			if d.Hub != nil {
-				d.Hub.Event("screenshot.created", sh)
+				d.Hub.EventDevice("screenshot.created", map[string]string{"id": sh.ID, "deviceId": sh.DeviceID}, dev)
 			}
 			return &struct{ Body devices.Screenshot }{*sh}, nil
 		})
@@ -107,7 +107,7 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 			}
 			d.Live.Stop(dev)
 			if d.Hub != nil {
-				d.Hub.Event("live.stopped", map[string]string{"deviceId": dev})
+				d.Hub.EventDevice("live.stopped", map[string]string{"deviceId": dev}, dev)
 			}
 			return nil, nil
 		})

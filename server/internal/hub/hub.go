@@ -9,11 +9,13 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
+	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
 )
 
@@ -25,10 +27,9 @@ type Message struct {
 }
 
 type conn struct {
-	ws *websocket.Conn
-	mu sync.Mutex
-	// sees limits child-specific events for guardians who only look after some children; nil sees all.
-	sees func(childID string) bool
+	ws  *websocket.Conn
+	mu  sync.Mutex
+	who atomic.Pointer[auth.Principal] // of a guardian, as looked up last
 }
 
 func (c *conn) send(ctx context.Context, m Message) error {
@@ -89,16 +90,24 @@ func (c *conn) alive(ctx context.Context) bool {
 	return true
 }
 
-// Event sends an event to every connected guardian.
-func (h *Hub) Event(typ string, data any) { h.EventAbout(typ, data, "") }
+// Event sends an event to every connected guardian. It must not hold anything that not everybody
+// may know: use EventDevice or EventFor for what is about a device or a child.
+func (h *Hub) Event(typ string, data any) {
+	h.EventFor(typ, data, func(*auth.Principal) bool { return true })
+}
 
-// EventAbout sends an event about one child only to guardians who may see that child.
-func (h *Hub) EventAbout(typ string, data any, childID string) {
+// EventDevice sends an event to the guardians who may see a device.
+func (h *Hub) EventDevice(typ string, data any, deviceID string) {
+	h.EventFor(typ, data, func(p *auth.Principal) bool { return p.CanSeeDevice(deviceID) })
+}
+
+// EventFor sends an event to the guardians that may accepts.
+func (h *Hub) EventFor(typ string, data any, may func(*auth.Principal) bool) {
 	b, _ := json.Marshal(data)
 	h.mu.Lock()
 	targets := make([]*conn, 0, len(h.admins))
 	for c := range h.admins {
-		if childID == "" || c.sees == nil || c.sees(childID) {
+		if may(c.who.Load()) {
 			targets = append(targets, c)
 		}
 	}
@@ -173,19 +182,24 @@ func (h *Hub) Deliver(ctx context.Context, cmd *devices.Command) {
 		}
 		_ = h.Devices.MarkDelivered(ctx, cmd.ID)
 		if updated, err := h.Devices.Command(ctx, cmd.ID); err == nil {
-			h.Event("command.updated", updated)
+			h.EventDevice("command.updated", map[string]string{"id": updated.ID, "deviceId": updated.DeviceID, "status": updated.Status}, updated.DeviceID)
 		}
 	}
 }
 
-func keepalive(ctx context.Context, ws *websocket.Conn) {
-	t := time.NewTicker(30 * time.Second)
+// keepalive pings until the connection is gone, or still says that it should be closed.
+func keepalive(ctx context.Context, ws *websocket.Conn, still func() bool) {
+	t := time.NewTicker(recheck)
 	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			if still != nil && !still() {
+				_ = ws.Close(websocket.StatusPolicyViolation, "signed out")
+				return
+			}
 			pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			err := ws.Ping(pctx)
 			cancel()
@@ -217,17 +231,17 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 		go old.ws.Close(websocket.StatusPolicyViolation, "replaced by a newer connection")
 	}
 	h.Devices.Touch(ctx, deviceID)
-	h.Event("device.status", map[string]any{"id": deviceID, "online": true})
+	h.EventDevice("device.status", map[string]any{"id": deviceID, "online": true}, deviceID)
 	defer func() {
 		h.mu.Lock()
 		if h.devConn[deviceID] == c {
 			delete(h.devConn, deviceID)
 		}
 		h.mu.Unlock()
-		h.Event("device.status", map[string]any{"id": deviceID, "online": false})
+		h.EventDevice("device.status", map[string]any{"id": deviceID, "online": false}, deviceID)
 	}()
 
-	go keepalive(ctx, ws)
+	go keepalive(ctx, ws, nil)
 
 	// Flush anything queued while the device was away, oldest first.
 	if pending, err := h.Devices.Commands(ctx, deviceID, true, 200); err == nil {
@@ -263,7 +277,7 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 			if json.Unmarshal(m.Data, &st) == nil {
 				st.Users = nil // accounts come and go with the check-in
 				if _, _, err := h.Devices.Checkin(ctx, deviceID, st); err == nil {
-					h.Event("device.status", map[string]any{"id": deviceID, "online": true, "controlTier": st.ControlTier, "battery": st.Battery})
+					h.EventDevice("device.status", map[string]any{"id": deviceID, "online": true, "controlTier": st.ControlTier, "battery": st.Battery}, deviceID)
 				}
 			}
 		case "pong", "ping":
@@ -273,14 +287,31 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 	}
 }
 
-// ServeGuardian streams events to a signed-in guardian until the socket closes.
-// sees is nil for guardians who see every child.
-func (h *Hub) ServeGuardian(w http.ResponseWriter, r *http.Request, sees func(childID string) bool) {
+// recheck is how often an open connection of a guardian is asked who it belongs to.
+var recheck = 30 * time.Second
+
+// CheckEvery changes that for a test; call what it returns to set it back.
+func CheckEvery(d time.Duration) func() {
+	old := recheck
+	recheck = d
+	return func() { recheck = old }
+}
+
+// ServeGuardian streams events to a signed-in guardian until the socket closes. who looks the
+// person up; it is asked again now and then, so that a sign-out or a changed group counts for
+// connections that are already open.
+func (h *Hub) ServeGuardian(w http.ResponseWriter, r *http.Request, who func() *auth.Principal) {
+	p := who()
+	if p == nil {
+		http.Error(w, "sign in required", http.StatusUnauthorized)
+		return
+	}
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: h.OriginPatterns})
 	if err != nil {
 		return
 	}
-	c := &conn{ws: ws, sees: sees}
+	c := &conn{ws: ws}
+	c.who.Store(p)
 	h.mu.Lock()
 	h.admins[c] = struct{}{}
 	h.mu.Unlock()
@@ -290,5 +321,11 @@ func (h *Hub) ServeGuardian(w http.ResponseWriter, r *http.Request, sees func(ch
 		h.mu.Unlock()
 	}()
 	ctx := ws.CloseRead(r.Context())
-	keepalive(ctx, ws)
+	keepalive(ctx, ws, func() bool {
+		p := who()
+		if p != nil {
+			c.who.Store(p)
+		}
+		return p != nil
+	})
 }

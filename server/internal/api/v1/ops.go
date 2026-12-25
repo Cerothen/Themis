@@ -362,12 +362,15 @@ func registerOps(api huma.API, d *Deps) {
 		func(ctx context.Context, in *struct {
 			Body struct {
 				BackupSettings
-				Passphrase *string `json:"passphrase,omitempty" doc:"Left out keeps it; empty removes encryption"`
+				Passphrase *string `json:"passphrase,omitempty" doc:"Left out keeps it; empty removes encryption (administrators)"`
 			}
 		}) (*struct{}, error) {
 			p, err := require(ctx, "settings.server")
 			if err != nil {
 				return nil, err
+			}
+			if in.Body.Passphrase != nil && !p.Admin() {
+				return nil, huma.Error403Forbidden("only administrators can change the passphrase")
 			}
 			s, err := d.backupSettings(ctx)
 			if err != nil {
@@ -398,9 +401,9 @@ func registerOps(api huma.API, d *Deps) {
 			d.Audit(ctx, "backup.run", "backup/"+run.ID, nil)
 			return &struct{ Body BackupRun }{run}, nil
 		})
-	huma.Register(api, huma.Operation{OperationID: "download-backup", Method: http.MethodGet, Path: Prefix + "/backups/{id}/download", Tags: srv, Summary: "Download a backup file"},
+	huma.Register(api, huma.Operation{OperationID: "download-backup", Method: http.MethodGet, Path: Prefix + "/backups/{id}/download", Tags: srv, Summary: "Download a backup file (administrators: it holds every key and password hash of the server)"},
 		func(ctx context.Context, in *idPath) (*huma.StreamResponse, error) {
-			if _, err := require(ctx, "settings.server"); err != nil {
+			if _, err := adminOnly(ctx); err != nil {
 				return nil, err
 			}
 			var name string

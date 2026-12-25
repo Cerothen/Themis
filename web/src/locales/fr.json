@@ -131,11 +131,13 @@
     "notSaved": "Pas encore enregistré"
   },
   "errors": {
+    "email_by_admin": "Seul un administrateur peut modifier l'adresse e-mail ici, car elle détermine qui se connecte via le fournisseur d'identité.",
     "bad_login": "Nom d'utilisateur ou mot de passe incorrect.",
     "conflict": "Cela entre en conflit avec un élément enregistré.",
     "forbidden": "Vous n'êtes pas autorisé à faire cela.",
     "invalid": "Vérifiez les valeurs saisies.",
     "locked": "Quelqu'un d'autre modifie ceci.",
+    "more_than_yours": "Cela donnerait plus de droits que vous n'en avez vous-même.",
     "no_lock": "Ouvrez d'abord l'élément en modification.",
     "not_found": "Introuvable.",
     "too_many_attempts": "Trop de tentatives. Réessayez plus tard.",

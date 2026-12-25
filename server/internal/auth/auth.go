@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -127,6 +128,13 @@ func Require(p *Principal, perm string) error {
 	return nil
 }
 
+// Admin reports whether the principal may do what only application administrators can. An access
+// token that was narrowed to some permissions never may, whoever made it.
+func (p *Principal) Admin() bool { return p != nil && p.IsAdmin && p.tokenPerms == nil }
+
+// Narrowed reports whether the request came with a token that holds only some permissions.
+func (p *Principal) Narrowed() bool { return p != nil && p.tokenPerms != nil }
+
 // AllChildren reports whether the principal sees every child and device (administrators).
 func (p *Principal) AllChildren() bool { return p != nil && p.IsAdmin }
 
@@ -187,14 +195,15 @@ func WithPrincipal(ctx context.Context, p *Principal) context.Context {
 
 // Service holds the auth state.
 type Service struct {
-	DB       *sql.DB
-	Cfg      config.Config
-	Sessions *scs.SessionManager
-	Client   *http.Client // for the identity provider
-	Now      func() time.Time
-	proxies  []netip.Prefix
-	fwdCache sync.Map // forward-auth header tuple -> fwdEntry
-	signIn   atomic.Pointer[signInState]
+	DB          *sql.DB
+	Cfg         config.Config
+	Sessions    *scs.SessionManager
+	Client      *http.Client // for the identity provider
+	Now         func() time.Time
+	proxies     []netip.Prefix
+	crossOrigin *http.CrossOriginProtection
+	fwdCache    sync.Map // forward-auth header tuple -> fwdEntry
+	signIn      atomic.Pointer[signInState]
 
 	oidcMu    sync.Mutex
 	oidc      *OIDCProvider
@@ -219,7 +228,12 @@ func New(db *sql.DB, cfg config.Config, secureCookies bool) (*Service, error) {
 	sm.Cookie.SameSite = http.SameSiteLaxMode
 	sm.Cookie.Secure = secureCookies
 	sm.Cookie.Path = "/"
-	s := &Service{DB: db, Cfg: cfg, Sessions: sm, Now: time.Now}
+	s := &Service{DB: db, Cfg: cfg, Sessions: sm, Now: time.Now, crossOrigin: http.NewCrossOriginProtection()}
+	if u, err := url.Parse(cfg.PublicURL); err == nil && u.Scheme != "" && u.Host != "" {
+		if err := s.crossOrigin.AddTrustedOrigin(u.Scheme + "://" + u.Host); err != nil {
+			return nil, fmt.Errorf("publicUrl: %w", err)
+		}
+	}
 	var err error
 	if s.proxies, err = ParseProxies(cfg.TrustedProxies); err != nil {
 		return nil, fmt.Errorf("trustedProxies: %w", err)
@@ -277,8 +291,7 @@ func (s *Service) ClientIP(r *http.Request) string {
 func (s *Service) Middleware(next http.Handler) http.Handler {
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		bearer := strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !bearer && r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions &&
-			r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		if !bearer && !s.sameSite(r) {
 			http.Error(w, "cross-site request refused", http.StatusForbidden)
 			return
 		}
@@ -297,6 +310,19 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 	return s.Sessions.LoadAndSave(inner)
+}
+
+// sameSite reports whether a request that changes something comes from the web app itself. Other
+// pages of the same machine or domain count as strangers too: browsers send them the cookie's
+// site, not its origin. Scripts, which send neither header, pass.
+func (s *Service) sameSite(r *http.Request) bool {
+	if s.crossOrigin.Check(r) == nil {
+		return true
+	}
+	// Over plain HTTP browsers only send Origin, and a proxy may have changed the host it is
+	// compared with. A foreign page can't set this header.
+	o, err := url.Parse(r.Header.Get("Origin"))
+	return err == nil && o.Host != "" && r.Header.Get("Sec-Fetch-Site") == "" && strings.EqualFold(o.Host, r.Header.Get("X-Forwarded-Host"))
 }
 
 // Resolve finds out who sent a request, as Middleware does; for connections that stay open.
@@ -355,9 +381,20 @@ func splitGroups(h string) []string {
 // Load builds the principal for a user: their groups in order, each with its rules and the
 // children and devices it links to. The user accounts on a device go with the device.
 func (s *Service) Load(ctx context.Context, userID string) (*Principal, error) {
+	return Load(ctx, s.DB, userID)
+}
+
+// Querier is a database or a transaction.
+type Querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// Load is Service.Load, also inside a transaction.
+func Load(ctx context.Context, q Querier, userID string) (*Principal, error) {
 	p := &Principal{UserID: userID}
 	var disabled bool
-	err := s.DB.QueryRowContext(ctx, `SELECT name, username, email, is_admin, disabled FROM user WHERE id = ?`, userID).
+	err := q.QueryRowContext(ctx, `SELECT name, username, email, is_admin, disabled FROM user WHERE id = ?`, userID).
 		Scan(&p.Name, &p.Username, &p.Email, &p.IsAdmin, &disabled)
 	if err != nil {
 		return nil, err
@@ -365,35 +402,42 @@ func (s *Service) Load(ctx context.Context, userID string) (*Principal, error) {
 	if disabled {
 		return nil, ErrDisabled
 	}
-	rows, err := s.DB.QueryContext(ctx, `WITH mine AS (SELECT group_id, row_number() OVER (ORDER BY position, group_id) - 1 AS n FROM user_group WHERE user_id = ?)
+	p.groups, err = userGroups(ctx, q, userID)
+	return p, err
+}
+
+// loadGroups reads the groups that mine names, numbered from 0.
+func loadGroups(ctx context.Context, q Querier, mine string, args ...any) ([]group, error) {
+	rows, err := q.QueryContext(ctx, `WITH mine AS (`+mine+`)
 		SELECT n, 'group', '', '' FROM mine
 		UNION ALL SELECT n, 'rule', r.permission, r.effect FROM mine JOIN perm_group_rule r USING (group_id)
 		UNION ALL SELECT n, 'child', c.child_id, '' FROM mine JOIN group_child c USING (group_id)
 		UNION ALL SELECT n, 'device', d.id, '' FROM mine JOIN group_device g USING (group_id) JOIN device d ON g.device_id IN (d.id, d.parent_id)
-		ORDER BY n`, userID)
+		ORDER BY n`, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
+	var out []group
 	for rows.Next() {
 		var n int
 		var what, id, effect string
 		if err := rows.Scan(&n, &what, &id, &effect); err != nil {
 			return nil, err
 		}
-		if n == len(p.groups) {
-			p.groups = append(p.groups, group{map[string]bool{}, map[string]bool{}, map[string]bool{}})
+		if n == len(out) {
+			out = append(out, group{map[string]bool{}, map[string]bool{}, map[string]bool{}})
 		}
 		switch what {
 		case "rule":
-			p.groups[n].rules[id] = effect == "allow"
+			out[n].rules[id] = effect == "allow"
 		case "child":
-			p.groups[n].children[id] = true
+			out[n].children[id] = true
 		case "device":
-			p.groups[n].devices[id] = true
+			out[n].devices[id] = true
 		}
 	}
-	return p, rows.Err()
+	return out, rows.Err()
 }
 
 func ts(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }

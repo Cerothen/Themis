@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -270,9 +271,19 @@ func registerLinks(api huma.API, d *Deps) {
 					kids = append(kids, *u.ChildID)
 				}
 			}
+			// Children that this person doesn't see can neither be added nor be taken away.
+			now, err := query(ctx, d, func(v *string) []any { return []any{v} }, `SELECT child_id FROM device_assignment_child WHERE device_id = ?`, in.ID)
+			if err != nil {
+				return nil, err
+			}
 			for _, c := range kids {
-				if !p.CanSeeChild(c) {
+				if !p.CanSeeChild(c) && !slices.Contains(now, c) {
 					return nil, unprocessable("unknown child %q", c)
+				}
+			}
+			for _, c := range now {
+				if !p.CanSeeChild(c) {
+					kids = append(kids, c)
 				}
 			}
 			tx, err := d.DB.BeginTx(ctx, nil)
@@ -369,6 +380,11 @@ func registerLinks(api huma.API, d *Deps) {
 				return nil, crud.Err(err)
 			}
 			t := in.Body
+			if t.DeviceID != nil {
+				if err := d.canSeeDevice(ctx, p, *t.DeviceID); err != nil {
+					return nil, crud.Err(err)
+				}
+			}
 			s, err1 := time.Parse(time.RFC3339, t.StartsAt)
 			e, err2 := time.Parse(time.RFC3339, t.EndsAt)
 			if err1 != nil || err2 != nil || !e.After(s) {

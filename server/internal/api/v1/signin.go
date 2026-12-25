@@ -141,7 +141,7 @@ func adminOnly(ctx context.Context) (*auth.Principal, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !p.IsAdmin {
+	if !p.Admin() {
 		return nil, huma.Error403Forbidden("only administrators can do this")
 	}
 	return p, nil

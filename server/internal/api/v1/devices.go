@@ -364,7 +364,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if err := auth.Require(p, perm); err != nil {
 				return nil, crud.Err(err)
 			}
-			if adminOnlyCommands[in.Body.Kind] && !p.IsAdmin {
+			if adminOnlyCommands[in.Body.Kind] && !p.Admin() {
 				return nil, huma.Error403Forbidden("administrators only")
 			}
 			if err := d.mayDevice(ctx, p, perm, in.ID); err != nil {
