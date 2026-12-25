@@ -292,11 +292,11 @@ class EarningActivity : ComponentActivity() {
         return CustomRound(pkg, pg, seed, config.toString(), features)
     }
 
-    /** Records what [seconds] a right answer earns now and returns them. */
-    private fun pay(correct: Boolean, since: Instant, now: Instant): Long {
+    /** Records what a right answer in [game] earns now and returns the seconds. */
+    private fun pay(game: String, correct: Boolean, since: Instant, now: Instant): Long {
         val (child, slot, profile) = earning() ?: return 0
         earnable = TimeAccount.earnable(slot, profile, app.enforcer.entriesFor(child))
-        val credit = (EarningRules.credit(profile, correct, since, now, leftScreen, earnable) * creditFactor).toLong()
+        val credit = (EarningRules.credit(profile, game, correct, since, now, leftScreen, earnable) * creditFactor).toLong()
         if (credit > 0) {
             app.enforcer.earn(child, slot, profile, credit)
             AgentService.poke(this)
@@ -319,7 +319,7 @@ class EarningActivity : ComponentActivity() {
         round.features.release()
         val graded = CustomResult.parse(state)
         val now = Instant.now()
-        val credit = if (single == null && CustomReward.eligible(passed, round.loadedAt, now, round.pkg.minSeconds, leftScreen)) pay(true, round.loadedAt, now) else 0L
+        val credit = if (single == null && CustomReward.eligible(passed, round.loadedAt, now, round.pkg.minSeconds, leftScreen)) pay(round.pkg.key, true, round.loadedAt, now) else 0L
         val id = log(round, passed, state, credit, graded)
         val score = if (single == null) null else listOfNotNull(
             graded.score?.let { s -> getString(R.string.score, s.toLong().toString() + (graded.maxScore?.let { " / ${it.toLong()}" } ?: "")) },

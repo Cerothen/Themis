@@ -148,6 +148,21 @@ try {
   await plain('games', '/learning');
   await shot('try-game', then(at('/learning'), () => page.locator('tr', { hasText: 'Scale Balancer' }).first().getByRole('button', { name: 'Try' }).click(), () => page.waitForTimeout(2500)));
   await shot('earning', then(open('/learning/earning', 'Starter earning'), () => tab('Rewards')));
+  if (wanted('earning-mix') || wanted('earning-preview')) {
+    await page.goto('/learning');
+    await page.evaluate(async () => {
+      const call = async (path, body) => (await fetch(`/api/v1${path}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+      const games = await call('/games');
+      const group = async (name, color, names) => (await call('/game-groups', { name, color, games: names.map((n) => ({ gameId: games.find((g) => g.name === n).id })) })).id;
+      const reading = await group('Reading', '#2f9e44', ['Word Forge', 'Spelling']);
+      const hard = await group('Hard games', '#e8590c', ['Spelling', 'Scale Balancer', 'Tangram']);
+      const { id, usedBy, ...starter } = (await call('/earnings')).find((e) => e.name === 'Starter earning');
+      await call('/earnings', { name: 'Weekend earning', ...Object.fromEntries(Object.entries(starter).filter(([k]) => !/^(name|created|updated|\$)/.test(k))),
+        items: [{ gameGroupId: reading, timeMultiplierPct: 200 }, { gameGroupId: hard, gradeOffset: 1, timeMultiplierPct: 300 }, { gameId: games.find((g) => g.name === 'Tangram').id, weight: 3 }] });
+    });
+  }
+  await shot('earning-mix', then(open('/learning/earning', 'Weekend earning'), () => tab('Question mix')));
+  await shot('earning-preview', then(open('/learning/earning', 'Weekend earning'), () => tab('Preview'), () => page.locator('tr', { hasText: 'Spelling' }).waitFor()));
   await plain('custom-games', '/learning/customGames');
   await plain('report-usage', '/reports');
   await plain('report-activity', '/reports/activity');

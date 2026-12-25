@@ -105,7 +105,13 @@ data class Segment(
 }
 
 @Serializable
-data class WeightedGame(val key: String, val weight: Int = 1, val gradeOffset: Int = 0)
+data class WeightedGame(
+    val key: String,
+    val weight: Int = 1,
+    val gradeOffset: Int = 0,
+    /** On top of the profile's own multiplier. */
+    val timeMultiplierPct: Int = 100,
+)
 
 /** How answers earn time in the windows that name this profile. */
 @Serializable
@@ -128,8 +134,9 @@ data class EarningProfile(
     val repeatForgetAfter: Int = 15,
     val games: List<WeightedGame> = emptyList(),
 ) {
-    /** Seconds one correct answer is worth. */
-    val creditSeconds: Long get() = secondsPerCorrect.toLong() * timeMultiplierPct / 100
+    /** Seconds one correct answer in [game] is worth, with the profile's multiplier and the game's own. */
+    fun creditSeconds(game: String): Long =
+        secondsPerCorrect.toLong() * timeMultiplierPct * (games.firstOrNull { it.key == game }?.timeMultiplierPct ?: 100) / 10_000
 }
 
 /** A free-time game. Grades run from -1 (JK) to 8. */

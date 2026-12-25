@@ -270,8 +270,15 @@ type EarningItem struct {
 	Position    int     `json:"position" db:"position" readOnly:"true"`
 	GameID      *string `json:"gameId,omitempty" db:"game_id"`
 	GameGroupID *string `json:"gameGroupId,omitempty" db:"game_group_id"`
-	Weight      int     `json:"weight" db:"weight" minimum:"1" maximum:"10"`
-	GradeOffset int     `json:"gradeOffset" db:"grade_offset" minimum:"-2" maximum:"2"`
+	// What it changes. A game's own entry decides before all groups, and the groups from top to bottom.
+	Weight            *int `json:"weight,omitempty" db:"weight" minimum:"1" maximum:"10" doc:"How often it comes up compared with the others; left out, the next entry with the game decides, and 1 when none does"`
+	GradeOffset       *int `json:"gradeOffset,omitempty" db:"grade_offset" minimum:"-2" maximum:"2" doc:"Grades easier or harder than the child's; left out, the next entry with the game decides, and 0 when none does"`
+	TimeMultiplierPct *int `json:"timeMultiplierPct,omitempty" db:"time_multiplier_pct" minimum:"25" maximum:"1000" multipleOf:"25" doc:"Makes a right answer worth more or less, on top of the profile's own multiplier; left out, the next entry with the game decides, and 100 when none does"`
+}
+
+// EarningMixRequest is a list of games and game groups to work out.
+type EarningMixRequest struct {
+	Items []EarningItem `json:"items"`
 }
 
 // Chore is a task children tick off for a reward.

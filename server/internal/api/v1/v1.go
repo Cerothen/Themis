@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -32,6 +33,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/ids"
 	"github.com/Cerothen/themis/server/internal/live"
 	"github.com/Cerothen/themis/server/internal/notify"
+	"github.com/Cerothen/themis/server/internal/policy"
 	"github.com/Cerothen/themis/server/internal/policyspec"
 	"github.com/Cerothen/themis/server/internal/seal"
 	"github.com/Cerothen/themis/server/internal/terminal"
@@ -412,6 +414,18 @@ func registerEntities(api huma.API, d *Deps) {
 			}
 			return pr.err()
 		}})
+	huma.Register(api, huma.Operation{OperationID: "preview-earning-mix", Method: http.MethodPost, Path: Prefix + "/earnings/mix", Tags: []string{"Learning"}, Summary: "The games of a list of games and game groups, each with the weight, level shift and time multiplier that apply",
+		Description: "Nothing is saved, so a list can be tried before it is. A game's own entry decides before all game groups, and those from top to bottom. An empty list stands for every learning game that comes with the server."},
+		func(ctx context.Context, in *struct{ Body EarningMixRequest }) (*struct{ Body []policy.MixGame }, error) {
+			if err := auth.Require(auth.FromContext(ctx), "policies.view"); err != nil {
+				return nil, crud.Err(err)
+			}
+			var lib policy.Library
+			if err := loadGames(ctx, d.DB, &lib); err != nil {
+				return nil, err
+			}
+			return &struct{ Body []policy.MixGame }{append([]policy.MixGame{}, policy.Mix(lib, earningItems(in.Body.Items))...)}, nil
+		})
 	crud.Register(api, env, crud.Def[Chore]{Kind: "chore", Path: Prefix + "/chores", Tag: "Children", Plural: "chores", View: "children.view",
 		Scope: func(p *auth.Principal, perm string) (string, []any) {
 			w, args := theirs(p, "child_id", p.ChildrenWith(perm))

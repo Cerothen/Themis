@@ -10,11 +10,11 @@ import kotlin.random.Random
  * the child left the screen, and never more than the window's cap.
  */
 object EarningRules {
-    /** Seconds to credit for an answer. [earnable] comes from [TimeAccount.earnable]. */
-    fun credit(profile: EarningProfile, correct: Boolean, shownAt: Instant, answeredAt: Instant, leftScreen: Boolean, earnable: Long): Long {
+    /** Seconds to credit for an answer in [game]. [earnable] comes from [TimeAccount.earnable]. */
+    fun credit(profile: EarningProfile, game: String, correct: Boolean, shownAt: Instant, answeredAt: Instant, leftScreen: Boolean, earnable: Long): Long {
         if (!correct || leftScreen) return 0
         if (Duration.between(shownAt, answeredAt).seconds < profile.minSeconds) return 0
-        return minOf(profile.creditSeconds, earnable).coerceAtLeast(0)
+        return minOf(profile.creditSeconds(game), earnable).coerceAtLeast(0)
     }
 
     /** Skips the child has left, given when earlier skips happened. */

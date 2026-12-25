@@ -72,8 +72,8 @@ func lib() Library {
 		},
 		Earnings: map[string]Earning{
 			"math": {ID: "math", Name: "Math", SecondsPerCorrect: 60, MaxMinutesPerWindow: 30, Bankable: true, TimeMultiplierPct: 100,
-				Items: []EarningItem{{GameID: "g1", Weight: 3}, {GameGroupID: "gg", Weight: 1, GradeOffset: -1}}},
-			"words": {ID: "words", Name: "Words", SecondsPerCorrect: 30, TimeMultiplierPct: 200, Items: []EarningItem{{GameID: "g3", Weight: 2}}},
+				Items: []EarningItem{{GameGroupID: "gg", Weight: new(1), GradeOffset: new(-1), TimeMultiplierPct: new(200)}, {GameID: "g1", Weight: new(3), GradeOffset: new(0)}}},
+			"words": {ID: "words", Name: "Words", SecondsPerCorrect: 30, TimeMultiplierPct: 200, Items: []EarningItem{{GameID: "g3", Weight: new(2)}}},
 		},
 		Games: map[string]Game{
 			"g1": {ID: "g1", Key: "arithmetic", Name: "Arithmetic", Type: "builtin", GradeMin: -1, GradeMax: 8},
@@ -343,7 +343,7 @@ func TestEarningOverrideTempWindowsAndOutside(t *testing.T) {
 		t.Errorf("window earning: %+v", s)
 	}
 	p := e.Earnings["math"]
-	if len(p.Games) != 2 || p.Games[0].Key != "arithmetic" || p.Games[0].Weight != 3 || p.Games[1].Key != "balance" || p.Games[1].GradeOffset != -1 {
+	if len(p.Games) != 2 || p.Games[0].Key != "arithmetic" || p.Games[0].Weight != 3 || p.Games[0].GradeOffset != 0 || p.Games[0].TimeMultiplierPct != 200 || p.Games[1].Key != "balance" || p.Games[1].GradeOffset != -1 {
 		t.Errorf("profile games: %+v", p.Games)
 	}
 	if s := seg(t, e, "18:00", 0); s.Mode != "unlimited" || !strings.HasPrefix(s.WindowRef, "outside/") {
@@ -364,6 +364,54 @@ func TestEarningOverrideTempWindowsAndOutside(t *testing.T) {
 	}
 	if s := seg(t, e, "12:30", 0); s.WindowRef != "high/0/2026-12-21" {
 		t.Errorf("after the temp window: %+v", s)
+	}
+}
+
+func TestMix(t *testing.T) {
+	lib := in(nil, nil).Library
+	lib.GameGroups = map[string]GameGroup{
+		"numbers": {ID: "numbers", Games: []string{"g1", "g2"}},
+		"double":  {ID: "double", Games: []string{"g2", "g3"}},
+	}
+	lib.Games["fun"] = Game{ID: "fun", Key: "puzzle", Arcade: true}
+	lib.Games["own"] = Game{ID: "own", Key: "custom:own"}
+	none := func(v int) Modifier { return Modifier{Value: v} }
+	from := func(g string, v int) Modifier { return Modifier{Value: v, Source: "group", GameGroupID: g} }
+	own := func(v int) Modifier { return Modifier{Value: v, Source: "game"} }
+	numbers := EarningItem{GameGroupID: "numbers", Weight: new(4), GradeOffset: new(1)}
+	double := EarningItem{GameGroupID: "double", Weight: new(2), TimeMultiplierPct: new(200)}
+	type want struct{ weight, offset, pct Modifier }
+	for _, c := range []struct {
+		name  string
+		items []EarningItem
+		want  map[string]want
+	}{
+		{"the upper group decides, what it leaves out comes from the next", []EarningItem{numbers, double}, map[string]want{
+			"arithmetic": {from("numbers", 4), from("numbers", 1), none(100)},
+			"balance":    {from("numbers", 4), from("numbers", 1), from("double", 200)},
+			"word_forge": {from("double", 2), none(0), from("double", 200)}}},
+		{"the other way round", []EarningItem{double, numbers}, map[string]want{
+			"balance": {from("double", 2), from("numbers", 1), from("double", 200)}}},
+		{"a game's own values go first wherever it stands", []EarningItem{numbers, double, {GameID: "g2", Weight: new(1), TimeMultiplierPct: new(50)}}, map[string]want{
+			"balance": {own(1), from("numbers", 1), own(50)}}},
+		{"no list is every learning game of the server", nil, map[string]want{
+			"arithmetic": {none(1), none(0), none(100)}, "balance": {none(1), none(0), none(100)}, "word_forge": {none(1), none(0), none(100)}}},
+	} {
+		got := map[string]want{}
+		for _, g := range Mix(lib, c.items) {
+			if _, twice := got[g.Key]; twice {
+				t.Errorf("%s: %s is there twice", c.name, g.Key)
+			}
+			got[g.Key] = want{g.Weight, g.GradeOffset, g.TimeMultiplierPct}
+		}
+		if len(got) != 3 {
+			t.Errorf("%s: %d games, want 3", c.name, len(got))
+		}
+		for k, w := range c.want {
+			if got[k] != w {
+				t.Errorf("%s: %s is %+v, want %+v", c.name, k, got[k], w)
+			}
+		}
 	}
 }
 

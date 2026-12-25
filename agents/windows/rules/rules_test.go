@@ -366,6 +366,28 @@ func TestVaried(t *testing.T) {
 	}
 }
 
+func TestCredit(t *testing.T) {
+	b, err := os.ReadFile("../../../shared/fixtures/game-credit.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Cases []struct {
+			EarningProfile
+			Game    string
+			Seconds int64
+		}
+	}
+	if err := json.Unmarshal(b, &f); err != nil || len(f.Cases) == 0 {
+		t.Fatal(err)
+	}
+	for _, c := range f.Cases {
+		if got := c.Credit(c.Game); got != c.Seconds {
+			t.Errorf("%s: %d s, want %d", c.Name, got, c.Seconds)
+		}
+	}
+}
+
 func TestRevoke(t *testing.T) {
 	s := &Slot{Ref: "w", Segment: Segment{Mode: TimeLimited, LimitMinutes: 10, EarningAllowed: true}}
 	bankable, lost := &EarningProfile{MaxMinutesPerWindow: 30, Bankable: true}, &EarningProfile{MaxMinutesPerWindow: 30}

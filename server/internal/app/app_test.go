@@ -125,6 +125,26 @@ func TestSmokeEveryEntityAndDeviceFlow(t *testing.T) {
 	gg := create("game-groups", with(meta("Fun"), "games", []obj{{"gameId": games[0]["id"]}}))
 	child := create("children", with(meta("Sam"), "grade", "3", "avatarKind", "symbol", "avatarSymbol", "star", "reducedMotion", false, "colorblindMode", false,
 		"highContrast", false, "arcade", []obj{{"gameGroupId": gg}}))
+	// A game's own values go before its group's; what it leaves out comes from the group.
+	mix := []obj{{"gameGroupId": gg, "weight": 5, "gradeOffset": 1}, {"gameId": games[0]["id"], "timeMultiplierPct": 200}}
+	var mixed []obj
+	c.do("POST", "/api/v1/earnings/mix", obj{"items": mix}, 200, &mixed)
+	if len(mixed) != 1 || mixed[0]["weight"].(obj)["gameGroupId"] != gg || mixed[0]["gradeOffset"].(obj)["value"] != 1.0 || mixed[0]["timeMultiplierPct"].(obj)["value"] != 200.0 || mixed[0]["timeMultiplierPct"].(obj)["source"] != "game" {
+		t.Fatalf("mix: %v", mixed)
+	}
+	var mathProfile obj
+	c.do("GET", "/api/v1/earnings/"+earn, nil, 200, &mathProfile)
+	c.do("POST", "/api/v1/locks", obj{"kind": "earning", "id": earn}, 200, nil)
+	mathProfile["items"] = mix
+	for _, k := range []string{"id", "usedBy", "createdAt", "updatedAt", "createdBy", "updatedBy"} {
+		delete(mathProfile, k)
+	}
+	c.do("PUT", "/api/v1/earnings/"+earn, mathProfile, 200, nil)
+	c.do("DELETE", "/api/v1/locks/earning/"+earn, nil, 204, nil)
+	c.do("GET", "/api/v1/earnings/"+earn, nil, 200, &mathProfile)
+	if items := mathProfile["items"].([]any); items[0].(obj)["weight"] != 5.0 || items[1].(obj)["weight"] != nil || items[1].(obj)["timeMultiplierPct"] != 200.0 {
+		t.Fatalf("saved mix: %v", items)
+	}
 	create("chores", with(meta("Dishes"), "rewardSeconds", 600, "days", 127, "kind", "repeat", "children", []obj{{"childId": child}}))
 	create("groups", with(meta("Parents"), "idpClaim", "parents", "rules", []obj{{"permission": "children.view", "effect": "allow"}}, "children", []obj{{"childId": child}}, "devices", []obj{}))
 	cp := create("policies", with(meta("Sam weekdays"), "kind", "child", "settings", obj{"time.request_max_minutes": 30}, "items", []obj{

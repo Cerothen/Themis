@@ -1,0 +1,8 @@
+{"description": "Seconds a right answer at the first try is worth in a game: the profile's time, times the profile's multiplier, times the game's (docs/spec/earning.md, What a round earns). Every agent is held to these.", "cases": [
+  {"name": "a server that doesn't know multipliers for games", "secondsPerCorrect": 60, "timeMultiplierPct": 100, "games": [{"key": "a", "weight": 1, "gradeOffset": 0}], "game": "a", "seconds": 60},
+  {"name": "worth double", "secondsPerCorrect": 60, "timeMultiplierPct": 100, "games": [{"key": "a", "weight": 1, "gradeOffset": 0, "timeMultiplierPct": 200}, {"key": "b", "weight": 1, "gradeOffset": 0, "timeMultiplierPct": 50}], "game": "a", "seconds": 120},
+  {"name": "worth half", "secondsPerCorrect": 60, "timeMultiplierPct": 100, "games": [{"key": "a", "weight": 1, "gradeOffset": 0, "timeMultiplierPct": 200}, {"key": "b", "weight": 1, "gradeOffset": 0, "timeMultiplierPct": 50}], "game": "b", "seconds": 30},
+  {"name": "both multipliers count", "secondsPerCorrect": 60, "timeMultiplierPct": 50, "games": [{"key": "a", "weight": 1, "gradeOffset": 0, "timeMultiplierPct": 300}], "game": "a", "seconds": 90},
+  {"name": "whole seconds, rounded down once", "secondsPerCorrect": 15, "timeMultiplierPct": 25, "games": [{"key": "a", "weight": 1, "gradeOffset": 0, "timeMultiplierPct": 150}], "game": "a", "seconds": 5},
+  {"name": "the game played when nothing else can be has no multiplier", "secondsPerCorrect": 60, "timeMultiplierPct": 100, "games": [{"key": "a", "weight": 1, "gradeOffset": 0, "timeMultiplierPct": 200}], "game": "arithmetic", "seconds": 60}
+]}

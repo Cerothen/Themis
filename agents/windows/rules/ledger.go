@@ -290,8 +290,16 @@ func EarnedKinds(s *Slot, p *EarningProfile, seconds int64) []string {
 	return nil
 }
 
-// Credit is what a right answer is worth.
-func (p *EarningProfile) Credit() int64 { return p.SecondsPerCorrect * p.TimeMultiplierPct / 100 }
+// Credit is what a right answer in a game is worth: the profile's time with its own multiplier and the game's.
+func (p *EarningProfile) Credit(game string) int64 {
+	pct := int64(100)
+	for _, g := range p.Games {
+		if g.Key == game && g.TimeMultiplierPct > 0 {
+			pct = g.TimeMultiplierPct
+		}
+	}
+	return p.SecondsPerCorrect * p.TimeMultiplierPct * pct / 10000
+}
 
 // SkipsLeft counts the skips the child has left, given when earlier ones happened.
 func (p *EarningProfile) SkipsLeft(skips []time.Time, now time.Time) int {

@@ -606,7 +606,7 @@ func (a *Agent) pay(r *round, open time.Duration) int64 {
 	if e == nil || open < time.Duration(max(e.MinSeconds, r.game.MinSeconds))*time.Second {
 		return 0
 	}
-	n := min(e.Credit(), rules.Earnable(p.Slot, e, a.entries(r.child)))
+	n := min(e.Credit(r.game.Key), rules.Earnable(p.Slot, e, a.entries(r.child)))
 	switch r.retries {
 	case 0:
 	case 1:

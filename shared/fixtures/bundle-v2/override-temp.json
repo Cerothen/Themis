@@ -671,7 +671,8 @@
               {
                 "key": "word_forge",
                 "weight": 2,
-                "gradeOffset": 0
+                "gradeOffset": 0,
+                "timeMultiplierPct": 100
               }
             ]
           }

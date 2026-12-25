@@ -17,15 +17,33 @@ An earning profile (Learning › Earning) is linked to a schedule window. A chil
 | Free-time games may earn | No |
 | Variety: less likely each time a game comes up (0 to 90 %, 0 is off) | 10 % |
 | Variety: forgotten after so many questions without the game | 15 |
-| Games and game groups, each with a weight 1 to 10 and a level shift from -2 to +2 | Every built-in game |
+| Game groups in order and single games, each with an optional weight, level shift and time multiplier ([The mix](#the-mix)) | Every learning game that comes with the server |
 
-The child's **grade** (JK to 8) is on the child. The level shift plays a game as an easier or harder grade. Built-in games are listed in `shared/games/registry.yaml`; uploaded ones sit beside them.
+The child's **grade** (JK to 8) is on the child. Built-in games are listed in `shared/games/registry.yaml`; uploaded ones sit beside them.
 
 Time spent answering is never charged. The same games can also be put on a child's free-time list: then they use screen time and earn nothing.
 
 A game can have **Free skips** (Learning › Games): skipping it then costs none of the profile's skips and works with none left. It is on from the start for games that must be heard (Spelling, Word Forge, uploaded games with `requiresAudio`), because a device's voice doesn't say every word clearly. Skipping is also free when a game breaks down ([custom-games.md](custom-games.md#device)).
 
-**There is always a game.** When a profile leaves a device with nothing to play, because of grades, browser versions, free-time games that may not earn or an empty list, the device offers the built-in Arithmetic. The same goes for a free-time list of which no game runs on the device; an empty list stays empty.
+**There is always a game.** When a profile leaves a device with nothing to play, because of grades, browser versions, or free-time games that may not earn, the device offers the built-in Arithmetic. The same goes for a free-time list of which no game runs on the device; an empty list stays empty.
+
+### The mix
+
+Each entry of a profile is a game group or a single game and can set three values. Every one of them can stay unset.
+
+| Value | Range | When no entry sets it |
+| --- | --- | --- |
+| Weight: how often a game comes up compared with the others | 1 to 10 | 1 |
+| Level shift: plays the game as an easier or harder grade | -2 to +2 | 0 |
+| Time multiplier: what a right answer is worth, on top of the profile's own multiplier | 25 to 1000 % in steps of 25 | 100 % |
+
+- A game is in the mix once, however many entries it is in.
+- Its own entry decides first, wherever that stands in the list.
+- Then come the game groups it is in, from top to bottom.
+- Each value is taken from the first entry that sets it. One that is left unset comes from the next entry, so one group can set the level and another the time.
+- An empty list stands for every learning (not arcade) game that comes with the server. The server fills it in, so devices always get a list.
+
+The server works this out (`policy.Mix`) and sends each device plain values per game (`games` of the profile in the bundle). `POST /earnings/mix` gives the same result with the entry each value came from for a list that needn't be saved; the **Preview** tab of the editor shows it.
 
 ### Variety
 
@@ -88,7 +106,8 @@ Ranges follow the strands of the Ontario curriculum: Mathematics 2020, Language 
 
 ## What a round earns
 
-- The game only says whether the round was right. The app pays the profile's usual time when the round took at least the shortest time, the child didn't leave the screen, and the window's cap has room.
+- The game only says whether the round was right. The app pays the profile's time, times the profile's multiplier, times the game's, when the round took at least the shortest time, the child didn't leave the screen, and the window's cap has room.
+- `shared/fixtures/game-credit.json` has the cases every agent is tested with (`EarningProfile.creditSeconds`, Go `EarningProfile.Credit`). An app from before the multiplier for games pays the profile's time without it.
 - After a miss the child may try the same puzzle once more for half; later tries earn nothing.
 - Skips are counted on the device over the profile's period.
 - Credits are `earned` ledger entries on the current window and go to the bank.

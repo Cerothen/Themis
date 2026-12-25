@@ -137,17 +137,19 @@ type Earning struct {
 	Items               []EarningItem
 }
 
-// EarningItem is a game or a game group with its weight and grade offset.
+// EarningItem is a game or a game group with what it changes; nil leaves a value to the next entry.
 type EarningItem struct {
 	GameID, GameGroupID string
-	Weight              int
-	GradeOffset         int
+	Weight              *int
+	GradeOffset         *int
+	TimeMultiplierPct   *int
 }
 
 // Game is any game; Key is what the agent runs (question type or custom:<id>).
 type Game struct {
 	ID, Key, Name, Type string
 	GradeMin, GradeMax  int
+	Arcade              bool
 }
 
 // GameGroup is an ordered list of games.

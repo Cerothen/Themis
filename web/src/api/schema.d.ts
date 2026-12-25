@@ -2023,6 +2023,26 @@ export interface paths {
         patch: operations["bulk-update-earnings"];
         trace?: never;
     };
+    "/api/v1/earnings/mix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The games of a list of games and game groups, each with the weight, level shift and time multiplier that apply
+         * @description Nothing is saved, so a list can be tried before it is. A game's own entry decides before all game groups, and those from top to bottom. An empty list stands for every learning game that comes with the server.
+         */
+        post: operations["preview-earning-mix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/earnings/{id}": {
         parameters: {
             query?: never;
@@ -4923,12 +4943,32 @@ export interface components {
         EarningItem: {
             gameGroupId?: string;
             gameId?: string;
-            /** Format: int64 */
-            gradeOffset: number;
+            /**
+             * Format: int64
+             * @description Grades easier or harder than the child's; left out, the next entry with the game decides, and 0 when none does
+             */
+            gradeOffset?: number;
             /** Format: int64 */
             readonly position: number;
-            /** Format: int64 */
-            weight: number;
+            /**
+             * Format: int64
+             * @description Makes a right answer worth more or less, on top of the profile's own multiplier; left out, the next entry with the game decides, and 100 when none does
+             */
+            timeMultiplierPct?: number;
+            /**
+             * Format: int64
+             * @description How often it comes up compared with the others; left out, the next entry with the game decides, and 1 when none does
+             */
+            weight?: number;
+        };
+        EarningMixRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/EarningMixRequest.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["EarningItem"][] | null;
         };
         EnrollRequest: {
             /**
@@ -6211,6 +6251,30 @@ export interface components {
             reason: string;
             source?: components["schemas"]["PolicySource"];
         };
+        PolicyMixGame: {
+            arcade: boolean;
+            gameId: string;
+            /** Format: int64 */
+            gradeMax: number;
+            /** Format: int64 */
+            gradeMin: number;
+            gradeOffset: components["schemas"]["PolicyModifier"];
+            key: string;
+            name: string;
+            timeMultiplierPct: components["schemas"]["PolicyModifier"];
+            weight: components["schemas"]["PolicyModifier"];
+        };
+        PolicyModifier: {
+            /** @description The game group that sets it */
+            gameGroupId?: string;
+            /**
+             * @description The entry that sets it: the game's own or one of a game group; left out when none does
+             * @enum {string}
+             */
+            source?: "game" | "group";
+            /** Format: int64 */
+            value: number;
+        };
         PolicyNotApplied: {
             feature: string;
             /** Format: int64 */
@@ -6293,6 +6357,8 @@ export interface components {
             /** Format: int64 */
             gradeOffset: number;
             key: string;
+            /** Format: int64 */
+            timeMultiplierPct: number;
             /** Format: int64 */
             weight: number;
         };
@@ -12570,6 +12636,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "preview-earning-mix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EarningMixRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyMixGame"][] | null;
                 };
             };
             /** @description Error */

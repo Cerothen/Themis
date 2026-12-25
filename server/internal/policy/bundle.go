@@ -1,7 +1,6 @@
 package policy
 
 import (
-	"strings"
 	"time"
 
 	"github.com/Cerothen/themis/server/internal/capabilities"
@@ -260,7 +259,7 @@ func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (B
 		}
 		b.Children = append(b.Children, c)
 	}
-	used, everyOwn := map[string]bool{}, false
+	used := map[string]bool{}
 	for _, c := range b.Children {
 		// A device that can't run any of the chosen games falls back on this one.
 		if len(c.Arcade)+len(c.Earnings) > 0 {
@@ -270,15 +269,13 @@ func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (B
 			used[a.Key] = true
 		}
 		for _, e := range c.Earnings {
-			// No list means every game that comes with the server.
-			everyOwn = everyOwn || len(e.Games) == 0
 			for _, g := range e.Games {
 				used[g.Key] = true
 			}
 		}
 	}
 	for _, g := range bi.CustomGames {
-		if used[g.Key] || (everyOwn && !strings.HasPrefix(g.Key, "custom:")) {
+		if used[g.Key] {
 			b.CustomGames = append(b.CustomGames, g)
 		}
 	}

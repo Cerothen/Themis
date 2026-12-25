@@ -52,10 +52,25 @@ The time spent on games isn't charged. A profile is linked to a schedule window;
 
 ## Question mix
 
-Which games come up. Leave it empty for every built-in game that suits the grade, or link games and game groups:
+Which games come up. Leave it empty for every learning game that comes with the server, or link game groups and single games with **Link**. Each of them can set:
 
 - **Weight** 1 to 10: how often it comes up compared with the others.
 - **Level** -2 to +2: easier or harder than the child's grade, for a child who is ahead in math but not in spelling.
+- **Time** ×0.25 to ×10: what a right answer is worth, on top of the profile's own time multiplier. Use it to make a hard or unpopular game pay more.
+
+A game can be linked in several ways at once. Then this decides, for each of the three on its own:
+
+1. What is set on the game itself, under **Single games**.
+2. Otherwise the **game groups**, from top to bottom. Drag them or use the arrows to change the order.
+3. Otherwise the usual value: weight 1, the child's own level, time ×1.
+
+![Game groups above single games](images/earning-mix.webp)
+
+"Not set" passes a value on to the next in line. For example, *Reading* sets Time ×2 and *Hard games* below it sets Level +1 and Time ×3. A game in both plays one level up and pays double.
+
+The **Preview** tab lists every game with the values that apply, where each comes from, what a right answer earns and how often the game comes up. It follows your changes before you save them. Pick a grade to see which games suit it.
+
+![The preview of a question mix](images/earning-preview.webp)
 
 Two settings above the list keep it varied:
 

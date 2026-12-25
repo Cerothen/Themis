@@ -1085,12 +1085,14 @@
               {
                 "key": "arithmetic",
                 "weight": 3,
-                "gradeOffset": 0
+                "gradeOffset": 0,
+                "timeMultiplierPct": 200
               },
               {
                 "key": "balance",
                 "weight": 1,
-                "gradeOffset": -1
+                "gradeOffset": -1,
+                "timeMultiplierPct": 200
               }
             ]
           }

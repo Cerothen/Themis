@@ -3,7 +3,7 @@ import { IconArrowDown, IconArrowUp, IconPencil, IconPlus, IconTrash } from '@ta
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { info } from '../../help/help';
-import { KtOrderedLinks, type LinkItem } from '../../kit/KtOrderedLinks';
+import { KtOrderedLinks, type LinkItem, type LinkSection } from '../../kit/KtOrderedLinks';
 import { useEditor } from '../../kit/KtEditorStack';
 import { useCan } from '../../api/hooks';
 import { useProblem } from '../../kit/KtFormState';
@@ -93,9 +93,9 @@ export function RowList({ rows, onChange, render, blank, addLabel, ro, ordered }
  * and makes a new one; for mixed lists `kindOf` splits a value into its kind and id, and `made`
  * turns a new item's id into a value.
  */
-export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, actions, ro, sorted, bulk, extra, at, initial }: {
+export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, actions, ro, sorted, bulk, sections, extra, at, initial }: {
   rows: Row[]; onChange: (r: Row[]) => void; field: string; options: Option[]; kind?: string; kindOf?: (v: string) => [string, string]; made?: (id: string) => string;
-  actions?: { value: string; label: string }[]; ro: boolean; sorted?: boolean; bulk?: { label: string; options: Option[] }[]; extra?: (r: Row, set: (k: string, v: unknown) => void) => ReactNode;
+  actions?: { value: string; label: string }[]; ro: boolean; sorted?: boolean; bulk?: { label: string; options: Option[] }[]; sections?: LinkSection[]; extra?: (r: Row, set: (k: string, v: unknown) => void) => ReactNode;
   /** A row's path in the form, for its error text. */
   at?: (r: Row, i: number) => string;
   /** What a new item starts with. */
@@ -123,6 +123,7 @@ export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, a
       actions={actions}
       sorted={sorted}
       bulk={bulk}
+      sections={sections}
       extra={extra && ((key) => {
         const row = rows.find((r) => String(r[field]) === key);
         return row && extra(row, (k, v) => onChange(rows.map((r) => (r === row ? { ...r, [k]: v } : r))));

@@ -270,3 +270,57 @@ test('a game group takes only the education games', async ({ app, page }) => {
   await expect(rows).toHaveCount(games.length);
   await expect(app.dialog().getByText('Arcade', { exact: true }).first()).toBeVisible();
 });
+
+test('an earning mix: groups decide from top to bottom, a game’s own values first, and the preview shows it', async ({ app, page }) => {
+  const games = (await app.api('GET', '/games')) as { id: string; name: string }[];
+  const id = (name: string) => games.find((g) => g.name === name)!.id;
+  await app.api('POST', '/game-groups', { name: 'Mix numbers', autoAddArcade: false, autoAddEducation: false, games: [{ gameId: id('Tangram') }, { gameId: id('Scale Balancer') }] });
+  await app.api('POST', '/game-groups', { name: 'Mix double', autoAddArcade: false, autoAddEducation: false, games: [{ gameId: id('Tangram') }] });
+  const dialog = app.dialog;
+  const link = async (name: string) => {
+    await dialog().getByRole('button', { name: 'Link', exact: true }).click();
+    await page.getByPlaceholder('Find').fill(name);
+    await page.getByRole('menuitem', { name }).click();
+  };
+  const part = (name: string) => dialog().getByRole('group', { name });
+  const set = async (inside: ReturnType<typeof part>, row: number, label: string, option: string) => {
+    await inside.getByRole('combobox', { name: label }).nth(row).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
+  const row = (name: string) => dialog().locator('tbody tr', { hasText: name });
+  await app.create('/learning/earning', 'earning', 'Mixed up', async () => {
+    await app.tab('Preview');
+    await expect(dialog().getByText(/No games are linked/)).toBeVisible();
+    await expect(row('Arithmetic')).toBeVisible();
+    await app.tab('Question mix');
+    await link('Scale Balancer');
+    await link('Mix numbers');
+    await link('Mix double');
+    const groups = part('Game groups');
+    const single = part('Single games');
+    await set(groups, 0, 'Weight', 'Weight 3');
+    await set(groups, 0, 'Time', 'Time ×0.5');
+    await set(groups, 1, 'Time', 'Time ×2');
+    await set(single, 0, 'Time', 'Time ×3');
+    await app.tab('Preview');
+    await expect(row('Tangram')).toContainText('×0.5Mix numbers');
+    await expect(row('Tangram')).toContainText('0:30');
+    await expect(row('Scale Balancer')).toContainText('3Mix numbers');
+    await expect(row('Scale Balancer')).toContainText('×3this game');
+    await expect(row('Scale Balancer')).toContainText('50 %');
+    // The other group goes first now and sets only the time.
+    await app.tab('Question mix');
+    await groups.getByRole('button', { name: 'Move down' }).first().click();
+    await app.tab('Preview');
+    await expect(row('Tangram')).toContainText('×2Mix double');
+    await expect(row('Tangram')).toContainText('3Mix numbers');
+    await expect(row('Tangram')).toContainText('2:00');
+  });
+  const made = ((await app.api('GET', '/earnings')) as { name: string; items: object[] }[]).find((e) => e.name === 'Mixed up')!;
+  expect(made.items).toEqual([
+    expect.objectContaining({ timeMultiplierPct: 200 }),
+    expect.objectContaining({ weight: 3, timeMultiplierPct: 50 }),
+    expect.objectContaining({ gameId: id('Scale Balancer'), timeMultiplierPct: 300 }),
+  ]);
+  expect(made.items[2]).not.toHaveProperty('weight');
+});

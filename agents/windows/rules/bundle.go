@@ -64,6 +64,8 @@ type WeightedGame struct {
 	Key         string `json:"key"`
 	Weight      int    `json:"weight"`
 	GradeOffset int    `json:"gradeOffset"`
+	// Percent on top of the profile's own; 0 from a server that doesn't know it counts as 100.
+	TimeMultiplierPct int64 `json:"timeMultiplierPct"`
 }
 
 // EarningProfile says how answers earn time in the windows that name it.

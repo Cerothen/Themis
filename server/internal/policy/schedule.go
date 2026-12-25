@@ -352,9 +352,10 @@ type EarningProfile struct {
 
 // WeightedGame is one game in an earning mix.
 type WeightedGame struct {
-	Key         string `json:"key"`
-	Weight      int    `json:"weight"`
-	GradeOffset int    `json:"gradeOffset"`
+	Key               string `json:"key"`
+	Weight            int    `json:"weight"`
+	GradeOffset       int    `json:"gradeOffset"`
+	TimeMultiplierPct int    `json:"timeMultiplierPct"` // on top of the profile's own
 }
 
 func earningProfile(lib Library, id string) (EarningProfile, bool) {
@@ -366,29 +367,89 @@ func earningProfile(lib Library, id string) (EarningProfile, bool) {
 		Skips: e.Skips, SkipWindowMinutes: e.SkipWindowMinutes, MinSeconds: e.MinSeconds, Bankable: e.Bankable,
 		TimeMultiplierPct: e.TimeMultiplierPct, ArcadeToLearning: e.ArcadeToLearning,
 		RepeatPenaltyPct: e.RepeatPenaltyPct, RepeatForgetAfter: e.RepeatForgetAfter}
-	seen := map[string]bool{}
-	addGame := func(gid string, it EarningItem) {
-		g, ok := lib.Games[gid]
-		if !ok || seen[g.Key] {
-			return
-		}
-		seen[g.Key] = true
-		w := it.Weight
-		if w < 1 {
-			w = 1
-		}
-		p.Games = append(p.Games, WeightedGame{Key: g.Key, Weight: w, GradeOffset: it.GradeOffset})
-	}
-	for _, it := range e.Items {
-		if it.GameID != "" {
-			addGame(it.GameID, it)
-		} else if gg, ok := lib.GameGroups[it.GameGroupID]; ok {
-			for _, gid := range gg.Games {
-				addGame(gid, it)
-			}
-		}
+	for _, g := range Mix(lib, e.Items) {
+		p.Games = append(p.Games, WeightedGame{Key: g.Key, Weight: g.Weight.Value, GradeOffset: g.GradeOffset.Value, TimeMultiplierPct: g.TimeMultiplierPct.Value})
 	}
 	return p, true
+}
+
+// Modifier is a value that applies to a game and the entry it comes from.
+type Modifier struct {
+	Value int `json:"value"`
+	// Both empty: nothing sets it, so the usual value applies.
+	Source      string `json:"source,omitempty" enum:"game,group" doc:"The entry that sets it: the game's own or one of a game group; left out when none does"`
+	GameGroupID string `json:"gameGroupId,omitempty" doc:"The game group that sets it"`
+}
+
+// MixGame is a game of an earning mix with all that applies to it.
+type MixGame struct {
+	GameID            string   `json:"gameId"`
+	Key               string   `json:"key"`
+	Name              string   `json:"name"`
+	GradeMin          int      `json:"gradeMin"`
+	GradeMax          int      `json:"gradeMax"`
+	Arcade            bool     `json:"arcade"`
+	Weight            Modifier `json:"weight"`
+	GradeOffset       Modifier `json:"gradeOffset"`
+	TimeMultiplierPct Modifier `json:"timeMultiplierPct"`
+}
+
+// Mix is every game of an earning's list once. A game's own entry decides before all game groups,
+// and those go from top to bottom; each value comes from the first entry that sets it. An empty
+// list stands for every learning game that comes with the server.
+func Mix(lib Library, items []EarningItem) []MixGame {
+	var own, groups []EarningItem
+	for _, it := range items {
+		if it.GameID != "" {
+			own = append(own, it)
+		} else {
+			groups = append(groups, it)
+		}
+	}
+	if len(items) == 0 {
+		for id, g := range lib.Games {
+			if !g.Arcade && !strings.HasPrefix(g.Key, "custom:") {
+				own = append(own, EarningItem{GameID: id})
+			}
+		}
+		slices.SortFunc(own, func(a, b EarningItem) int { return strings.Compare(lib.Games[a.GameID].Key, lib.Games[b.GameID].Key) })
+	}
+	var out []MixGame
+	at := map[string]int{}
+	add := func(gameID string, it EarningItem) {
+		g, ok := lib.Games[gameID]
+		if !ok {
+			return
+		}
+		i, ok := at[g.Key]
+		if !ok {
+			i = len(out)
+			at[g.Key] = i
+			out = append(out, MixGame{GameID: g.ID, Key: g.Key, Name: g.Name, GradeMin: g.GradeMin, GradeMax: g.GradeMax, Arcade: g.Arcade,
+				Weight: Modifier{Value: 1}, TimeMultiplierPct: Modifier{Value: 100}})
+		}
+		set := func(m *Modifier, v *int) {
+			switch {
+			case v == nil || m.Source != "":
+			case it.GameID != "":
+				*m = Modifier{Value: *v, Source: "game"}
+			default:
+				*m = Modifier{Value: *v, Source: "group", GameGroupID: it.GameGroupID}
+			}
+		}
+		set(&out[i].Weight, it.Weight)
+		set(&out[i].GradeOffset, it.GradeOffset)
+		set(&out[i].TimeMultiplierPct, it.TimeMultiplierPct)
+	}
+	for _, it := range own {
+		add(it.GameID, it)
+	}
+	for _, it := range groups {
+		for _, id := range lib.GameGroups[it.GameGroupID].Games {
+			add(id, it)
+		}
+	}
+	return out
 }
 
 // ArcadeGame is a free-time game the child can start.

@@ -2584,6 +2584,7 @@ components:
         gameId:
           type: string
         gradeOffset:
+          description: Grades easier or harder than the child's; left out, the next entry with the game decides, and 0 when none does
           format: int64
           maximum: 2
           minimum: -2
@@ -2592,15 +2593,40 @@ components:
           format: int64
           readOnly: true
           type: integer
+        timeMultiplierPct:
+          description: Makes a right answer worth more or less, on top of the profile's own multiplier; left out, the next entry with the game decides, and 100 when none does
+          format: int64
+          maximum: 1000
+          minimum: 25
+          multipleOf: 25
+          type: integer
         weight:
+          description: How often it comes up compared with the others; left out, the next entry with the game decides, and 1 when none does
           format: int64
           maximum: 10
           minimum: 1
           type: integer
       required:
         - position
-        - weight
-        - gradeOffset
+      type: object
+    EarningMixRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/EarningMixRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/EarningItem"
+          type:
+            - array
+            - "null"
+      required:
+        - items
       type: object
     EnrollRequest:
       additionalProperties: false
@@ -5713,6 +5739,58 @@ components:
         - action
         - reason
       type: object
+    PolicyMixGame:
+      additionalProperties: false
+      properties:
+        arcade:
+          type: boolean
+        gameId:
+          type: string
+        gradeMax:
+          format: int64
+          type: integer
+        gradeMin:
+          format: int64
+          type: integer
+        gradeOffset:
+          $ref: "#/components/schemas/PolicyModifier"
+        key:
+          type: string
+        name:
+          type: string
+        timeMultiplierPct:
+          $ref: "#/components/schemas/PolicyModifier"
+        weight:
+          $ref: "#/components/schemas/PolicyModifier"
+      required:
+        - gameId
+        - key
+        - name
+        - gradeMin
+        - gradeMax
+        - arcade
+        - weight
+        - gradeOffset
+        - timeMultiplierPct
+      type: object
+    PolicyModifier:
+      additionalProperties: false
+      properties:
+        gameGroupId:
+          description: The game group that sets it
+          type: string
+        source:
+          description: "The entry that sets it: the game's own or one of a game group; left out when none does"
+          enum:
+            - game
+            - group
+          type: string
+        value:
+          format: int64
+          type: integer
+      required:
+        - value
+      type: object
     PolicyNotApplied:
       additionalProperties: false
       properties:
@@ -5913,6 +5991,9 @@ components:
           type: integer
         key:
           type: string
+        timeMultiplierPct:
+          format: int64
+          type: integer
         weight:
           format: int64
           type: integer
@@ -5920,6 +6001,7 @@ components:
         - key
         - weight
         - gradeOffset
+        - timeMultiplierPct
       type: object
     PolicyWifiDecision:
       additionalProperties: false
@@ -12675,6 +12757,36 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Create one of earnings
+      tags:
+        - Learning
+  /api/v1/earnings/mix:
+    post:
+      description: Nothing is saved, so a list can be tried before it is. A game's own entry decides before all game groups, and those from top to bottom. An empty list stands for every learning game that comes with the server.
+      operationId: preview-earning-mix
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EarningMixRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/PolicyMixGame"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: The games of a list of games and game groups, each with the weight, level shift and time multiplier that apply
       tags:
         - Learning
   /api/v1/earnings/{id}:

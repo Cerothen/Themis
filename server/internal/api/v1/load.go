@@ -155,22 +155,33 @@ func LoadLibrary(ctx context.Context, q entity.Querier, s *seal.Sealer, withSecr
 		x := policy.Earning{ID: e.ID, Name: e.Name, SecondsPerCorrect: e.SecondsPerCorrect, MaxMinutesPerWindow: e.MaxMinutesPerWindow, Skips: e.Skips,
 			SkipWindowMinutes: e.SkipWindowMinutes, MinSeconds: e.MinSeconds, Bankable: e.Bankable, TimeMultiplierPct: e.TimeMultiplierPct, ArcadeToLearning: e.ArcadeToLearning,
 			RepeatPenaltyPct: e.RepeatPenaltyPct, RepeatForgetAfter: e.RepeatForgetAfter}
-		for _, it := range e.Items {
-			x.Items = append(x.Items, policy.EarningItem{GameID: deref(it.GameID), GameGroupID: deref(it.GameGroupID), Weight: it.Weight, GradeOffset: it.GradeOffset})
-		}
+		x.Items = earningItems(e.Items)
 		lib.Earnings[e.ID] = x
 	}
+	return lib, loadGames(ctx, q, &lib)
+}
+
+func earningItems(items []EarningItem) []policy.EarningItem {
+	var out []policy.EarningItem
+	for _, it := range items {
+		out = append(out, policy.EarningItem{GameID: deref(it.GameID), GameGroupID: deref(it.GameGroupID), Weight: it.Weight, GradeOffset: it.GradeOffset, TimeMultiplierPct: it.TimeMultiplierPct})
+	}
+	return out
+}
+
+// loadGames reads the games and game groups into lib.
+func loadGames(ctx context.Context, q entity.Querier, lib *policy.Library) error {
 	gm, err := crud.List[Game](ctx, q, "game", "")
 	if err != nil {
-		return lib, err
+		return err
 	}
 	lib.Games = map[string]policy.Game{}
 	for _, g := range gm {
-		lib.Games[g.ID] = policy.Game{ID: g.ID, Key: g.Key, Name: g.Name, Type: g.Type, GradeMin: g.GradeMin, GradeMax: g.GradeMax}
+		lib.Games[g.ID] = policy.Game{ID: g.ID, Key: g.Key, Name: g.Name, Type: g.Type, GradeMin: g.GradeMin, GradeMax: g.GradeMax, Arcade: g.Arcade}
 	}
 	gg, err := crud.List[GameGroup](ctx, q, "game_group", "")
 	if err != nil {
-		return lib, err
+		return err
 	}
 	lib.GameGroups = map[string]policy.GameGroup{}
 	for _, g := range gg {
@@ -180,7 +191,7 @@ func LoadLibrary(ctx context.Context, q entity.Querier, s *seal.Sealer, withSecr
 		}
 		lib.GameGroups[g.ID] = x
 	}
-	return lib, nil
+	return nil
 }
 
 func linkedPolicies(ctx context.Context, q entity.Querier, col, id string) ([]string, error) {

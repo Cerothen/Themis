@@ -1,8 +1,12 @@
-import { Group, Stack, Text, Badge, NumberInput, Select, SimpleGrid } from '@mantine/core';
+import { Group, Stack, Text, Badge, Select, SimpleGrid } from '@mantine/core';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Schemas } from '../../api/client';
+import { api, unwrap, type Schemas } from '../../api/client';
 import { info } from '../../help/help';
+import { KtDataTable, type KtColumn } from '../../kit/KtDataTable';
 import type { FormTab } from '../../kit/KtFormState';
+import { useFormat } from '../../lib/format';
 import { GameVersions } from '../../pages/GameVersions';
 import type { FormProps } from '../define';
 import { useOptions, type Ent } from '../rest';
@@ -75,6 +79,7 @@ export function useEarningTabs(p: FormProps): FormTab[] {
   return [
     { id: 'rewards', label: t('f.rewards'), fields: ['secondsPerCorrect', 'maxMinutesPerWindow', 'skips', 'skipWindowMinutes', 'minSeconds', 'timeMultiplierPct', 'bankable', 'arcadeToLearning'], content: () => <Rewards {...p} /> },
     { id: 'mix', label: t('f.mix'), fields: ['repeatPenaltyPct', 'repeatForgetAfter', 'items'], content: () => <Mix {...p} /> },
+    { id: 'preview', label: t('f.preview'), content: () => <MixPreview {...p} /> },
   ];
 }
 
@@ -97,12 +102,40 @@ function Rewards(p: FormProps) {
   );
 }
 
-/** Games and groups with how often each comes up and how much easier or harder it is. */
+/** The three values an entry can set; one left unset comes from the next entry with the game. */
+const MODIFIERS = ['weight', 'gradeOffset', 'timeMultiplierPct'] as const;
+const TIMES = [25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 1000];
+
+function useModifierText() {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const short = {
+    weight: (n: number) => String(n),
+    gradeOffset: (n: number) => (n === 0 ? t('f.levelSame') : `${n > 0 ? '+' : '−'}${Math.abs(n)}`),
+    timeMultiplierPct: (n: number) => `×${fmt.number(n / 100)}`,
+  };
+  const long = {
+    weight: (n: number) => `${t('f.weight')} ${short.weight(n)}`,
+    gradeOffset: (n: number) => (n === 0 ? short.gradeOffset(n) : `${t('f.level')} ${short.gradeOffset(n)}`),
+    timeMultiplierPct: (n: number) => `${t('f.timeShort')} ${short.timeMultiplierPct(n)}`,
+  };
+  return { short, long };
+}
+
+/** The entries as the server takes them, in the order they are saved. */
+const mixItems = (g: ReturnType<typeof useGameRefs>, rows: Row[]) =>
+  rows.map((x) => ({ ...g.item(x.ref ?? g.ref(x)), ...Object.fromEntries(MODIFIERS.filter((k) => x[k] != null).map((k) => [k, Number(x[k])])) }));
+
+/** Game groups in the order they decide, and single games, each with what they change. */
 function Mix(p: FormProps) {
   const { t } = useTranslation();
   const b = useBind(p);
   const g = useGameRefs();
-  const items = rowsOf(p.d, 'items');
+  const text = useModifierText().long;
+  const choices = { weight: Array.from({ length: 10 }, (_, i) => i + 1), gradeOffset: [-2, -1, 0, 1, 2], timeMultiplierPct: TIMES };
+  const names = { weight: t('f.weight'), gradeOffset: t('f.level'), timeMultiplierPct: t('f.timeShort') };
+  const hints = { weight: t('f.weightHint'), gradeOffset: t('f.levelShiftHint'), timeMultiplierPct: t('f.gameTimesHint') };
+  const isGroup = (key: string) => key.startsWith('gg:');
   return (
     <Stack gap="xs">
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
@@ -111,24 +144,82 @@ function Mix(p: FormProps) {
       </SimpleGrid>
       <Text size="xs" c="dimmed">{t('f.mixHint')}</Text>
       <LinkRows
-        sorted
+        sections={[
+          { title: t('f.mixGroups'), hint: t('f.mixGroupsHint'), has: isGroup },
+          { title: t('f.mixGames'), hint: t('f.mixGamesHint'), sorted: true, has: (key) => !isGroup(key) },
+        ]}
         ro={p.ro}
         field="ref"
         kind="game-group"
         kindOf={g.kindOf}
         made={g.made}
         options={g.options}
-        rows={items.map((r) => ({ ...r, ref: g.ref(r) }))}
+        rows={rowsOf(p.d, 'items').map((r) => ({ ...r, ref: g.ref(r) }))}
         at={(_, i) => `items[${i}]`}
-        onChange={(r) => p.set('items', r.map((x) => ({ ...g.item(x.ref), weight: Number(x.weight ?? 1), gradeOffset: Number(x.gradeOffset ?? 0) })))}
-        extra={(r, set) => (
-          <>
-            <NumberInput size="xs" w={112} prefix={`${t('f.weight')} `} aria-label={t('f.weight')} title={t('f.weightHint')} min={1} max={10} clampBehavior="strict" allowDecimal={false} allowNegative={false} value={Number(r.weight ?? 1)} disabled={p.ro} onChange={(v) => set('weight', Number(v) || 1)} />
-            <Select size="xs" w={132} aria-label={t('f.levelShift')} title={t('f.levelShiftHint')} allowDeselect={false} disabled={p.ro} value={String(r.gradeOffset ?? 0)} onChange={(v) => set('gradeOffset', Number(v))}
-              data={[-2, -1, 0, 1, 2].map((n) => ({ value: String(n), label: n === 0 ? t('f.levelSame') : `${t('f.level')} ${n > 0 ? '+' : '−'}${Math.abs(n)}` }))} />
-          </>
-        )}
+        onChange={(r) => p.set('items', mixItems(g, r))}
+        extra={(r, set) => MODIFIERS.map((k) => {
+          const now = r[k] == null ? undefined : Number(r[k]);
+          const all = now === undefined || choices[k].includes(now) ? choices[k] : [...choices[k], now].sort((x, y) => x - y);
+          return (
+            <Select key={k} size="xs" w={112} rightSectionWidth={16} styles={{ input: { paddingInlineStart: 6, paddingInlineEnd: 14 } }} aria-label={names[k]} title={hints[k]} allowDeselect={false} disabled={p.ro} value={String(now ?? 'unset')} onChange={(v) => set(k, v === 'unset' ? undefined : Number(v))}
+              data={[{ value: 'unset', label: t('f.notSet', { what: names[k] }) }, ...all.map((n) => ({ value: String(n), label: text[k](n) }))]} />
+          );
+        })}
       />
+    </Stack>
+  );
+}
+
+type MixGame = Schemas['PolicyMixGame'];
+type Modifier = Schemas['PolicyModifier'];
+
+/** Every game of the list, also before it is saved, with the values that apply and where they come from. */
+function MixPreview(p: FormProps) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const g = useGameRefs();
+  const text = useModifierText().short;
+  const groups = useOptions('/game-groups');
+  const [grade, setGrade] = useState('');
+  const items = mixItems(g, rowsOf(p.d, 'items'));
+  const q = useQuery({
+    queryKey: ['/earnings', 'mix', items],
+    queryFn: () => unwrap(api.POST('/api/v1/earnings/mix', { body: { items: items as Schemas['EarningItem'][] } })),
+    placeholderData: keepPreviousData,
+  });
+  const games = q.data ?? [];
+  const level = (x: MixGame) => Math.min(8, Math.max(-1, Number(grade) + x.gradeOffset.value));
+  const out = (x: MixGame) => {
+    if (x.arcade && !p.d.arcadeToLearning) return t('f.outArcade');
+    return grade !== '' && (level(x) < x.gradeMin || level(x) > x.gradeMax) ? t('f.outGrade') : '';
+  };
+  const total = games.reduce((n, x) => n + (out(x) ? 0 : x.weight.value), 0);
+  const share = (x: MixGame) => (out(x) ? 0 : (x.weight.value * 100) / total);
+  const seconds = (x: MixGame) => Math.floor((Number(p.d.secondsPerCorrect ?? 0) * Number(p.d.timeMultiplierPct ?? 100) * x.timeMultiplierPct.value) / 10000);
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const from = (m: Modifier) => (m.source === 'game' ? t('f.fromGame') : m.source === 'group' ? groups.find((o) => o.value === m.gameGroupId)?.label ?? '…' : t('f.fromNone'));
+  const modifier = (k: (typeof MODIFIERS)[number], title: string): KtColumn<MixGame> => ({
+    key: k, title, card: 'kv', value: (x) => x[k].value,
+    render: (x) => <><Text size="sm">{text[k](x[k].value)}</Text><Text size="xs" c="dimmed">{from(x[k])}</Text></>,
+  });
+  const columns: KtColumn<MixGame>[] = [
+    { key: 'name', title: t('f.name'), card: 'title', filter: 'text', value: (x) => x.name },
+    modifier('weight', t('f.weight')),
+    modifier('gradeOffset', t('f.level')),
+    modifier('timeMultiplierPct', t('f.timeShort')),
+    { key: 'worth', title: t('f.worth'), card: 'kv', value: seconds, render: (x) => clock(seconds(x)) },
+    { key: 'share', title: t('f.comesUp'), card: 'kv', value: share, render: (x) => out(x) ? <Text size="xs" c="dimmed">{out(x)}</Text> : `${fmt.number(Math.round(share(x) * 10) / 10)} %` },
+    { key: 'grades', title: t('f.grades'), card: 'kv', value: (x) => x.gradeMin, render: (x) => `${gradeName(x.gradeMin)} – ${gradeName(x.gradeMax)}` },
+  ];
+  return (
+    <Stack gap="xs">
+      <Text size="sm" c="dimmed">{t('f.previewHint')}</Text>
+      {items.length === 0 && <Text size="sm">{t('f.previewEmpty')}</Text>}
+      <Select w={220} label={t('f.previewGrade')} value={grade} allowDeselect={false} onChange={(v) => setGrade(v ?? '')}
+        data={[{ value: '', label: t('f.anyGrade') }, ...Array.from({ length: 10 }, (_, i) => ({ value: String(i - 1), label: gradeName(i - 1) }))]} />
+      {q.isError && <Text size="sm" c="red">{t('f.previewFailed')}</Text>}
+      {!q.isPending && games.length > 0 && total === 0 && <Text size="sm" c="orange">{t('f.previewNothing')}</Text>}
+      <KtDataTable rows={games} columns={columns} id={(x) => x.key} loading={q.isPending} empty={t('f.previewNothing')} />
     </Stack>
   );
 }
