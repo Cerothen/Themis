@@ -3095,6 +3095,23 @@ components:
         - allowed
         - undecided
       type: object
+    GamesGameState:
+      additionalProperties: false
+      properties:
+        gameId:
+          type: string
+        state:
+          description: The JSON text the game saved
+          maxLength: 65536
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - gameId
+        - state
+        - updatedAt
+      type: object
     GamesHostChrome:
       additionalProperties: false
       properties:
@@ -4136,8 +4153,12 @@ components:
           type: string
         keepSharing:
           type: boolean
+        socket:
+          description: The next pictures can go over the WebSocket, each as a binary message that is answered with live_ack
+          type: boolean
       required:
         - keepSharing
+        - socket
       type: object
     LocationHistory:
       additionalProperties: false
@@ -8330,6 +8351,36 @@ paths:
       summary: Upload played rounds (a repeated id is ignored)
       tags:
         - Device API
+  /api/device/v1/custom-games/states:
+    get:
+      operationId: device-list-game-states
+      parameters:
+        - explode: false
+          in: query
+          name: childId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/GamesGameState"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: A child's saved progress in every game that has some
+      tags:
+        - Device API
   /api/device/v1/custom-games/{id}/state:
     get:
       operationId: device-get-game-state
@@ -8359,7 +8410,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: A child's saved progress in a game; 404 when there is none
+      summary: A child's saved progress in a game; an empty one from 1970 when there is none
       tags:
         - Device API
     put:
@@ -9430,7 +9481,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: An app's icon
+      summary: An app's icon; 204 when there is none
       tags:
         - Devices
   /api/v1/audit:

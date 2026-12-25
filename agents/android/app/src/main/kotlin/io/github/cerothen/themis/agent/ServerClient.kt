@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.os.Build
 import android.os.SystemClock
 import android.util.Base64
+import io.github.cerothen.themis.domain.Cooldown
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.LedgerEntry
 import io.github.cerothen.themis.domain.LocalTempWindow
@@ -13,11 +14,14 @@ import io.github.cerothen.themis.domain.SharedState
 import io.github.cerothen.themis.domain.UntrustedServerException
 import io.github.cerothen.themis.domain.games.CustomSession
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -27,8 +31,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okio.ByteString.Companion.toByteString
 import java.io.File
 import java.io.IOException
 import java.security.KeyStore
@@ -119,7 +125,12 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     @Volatile private var http: OkHttpClient = build()
 
     /** Rebuilds the client after the server address, a pin or a trust setting changes. */
-    fun reconfigure() { http = build(); token = null; identity = null }
+    fun reconfigure() { http = build(); token = null; identity = null; cooldown.reset() }
+
+    private val cooldown = Cooldown()
+
+    /** The device has a network again, so the server may be in reach at once. */
+    fun networkBack() = cooldown.reset()
 
     private fun build(): OkHttpClient {
         val b = OkHttpClient.Builder()
@@ -158,7 +169,10 @@ class ServerClient(private val store: Store, private val appVersion: String) {
             .apply { bearer?.let { header("Authorization", "Bearer $it") } }
             .build()
         val client = if (sink == null) http else http.newBuilder().readTimeout(120, TimeUnit.SECONDS).build()
-        client.newCall(req).execute().use { r ->
+        if (!cooldown.allows(SystemClock.elapsedRealtime())) throw IOException("the server could not be reached; the next try waits")
+        val answer = try { client.newCall(req).execute() } catch (e: IOException) { cooldown.failed(SystemClock.elapsedRealtime()); throw e }
+        cooldown.reset()
+        answer.use { r ->
             val md = MessageDigest.getInstance("SHA-256")
             var bytes = ByteArray(0)
             if (sink != null && r.isSuccessful) {
@@ -468,10 +482,26 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         json.decodeFromString<WithId>(call("POST", "/screenshots?command=" + enc(commandId), jpeg, "image/jpeg").text).id
 
     @Serializable
-    private data class LiveAnswer(val keepSharing: Boolean = false)
+    private data class LiveAnswer(val keepSharing: Boolean = false, val socket: Boolean = false)
+
+    /** The open web socket, and its answers to live pictures. */
+    @Volatile private var socket: WebSocket? = null
+    private val pictureAnswers = Channel<Boolean>(Channel.CONFLATED)
+    /** Until when pictures may go over the socket: its answers aren't signed, so every few seconds one goes as a request. */
+    private var socketUntil = 0L
 
     /** Sends one live-share frame; false means nobody is watching and sharing should stop. */
-    suspend fun sendLiveFrame(jpeg: ByteArray): Boolean = json.decodeFromString<LiveAnswer>(call("POST", "/live/frame", jpeg, "image/jpeg").text).keepSharing
+    suspend fun sendLiveFrame(jpeg: ByteArray): Boolean {
+        val ws = socket
+        if (ws != null && jpeg.size < SOCKET_BYTES && SystemClock.elapsedRealtime() < socketUntil) {
+            pictureAnswers.tryReceive() // one that came too late for the last picture
+            val keep = if (ws.send(jpeg.toByteString())) withTimeoutOrNull(SOCKET_ANSWER_MS) { pictureAnswers.receive() } else null
+            if (keep != null) return keep
+        }
+        val a = json.decodeFromString<LiveAnswer>(call("POST", "/live/frame", jpeg, "image/jpeg").text)
+        socketUntil = if (a.socket) SystemClock.elapsedRealtime() + SIGNED_EVERY_MS else 0
+        return a.keepSharing
+    }
     @Serializable
     private data class LogLines(val restart: Boolean, val lines: List<String>)
 
@@ -480,7 +510,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
 
     /** Debug builds only. False when nobody reads the log any more. */
     suspend fun sendLogs(restart: Boolean, lines: List<String>): Boolean = json.decodeFromString<LogsAnswer>(send("POST", "/logs", LogLines(restart, lines))).keepSending
-    suspend fun stopLive() { call("DELETE", "/live/frame") }
+    suspend fun stopLive() { socketUntil = 0; call("DELETE", "/live/frame") }
 
     // --- Terminal ------------------------------------------------------------------------------------
 
@@ -522,20 +552,42 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     @Serializable
     data class GameState(val state: String, val updatedAt: String)
 
-    /** A child's saved state for a custom game, or null when there is none. */
-    suspend fun gameState(gameId: String, childId: String): GameState? = orNull { get("/custom-games/${enc(gameId)}/state?childId=${enc(childId)}") }
+    @Serializable
+    data class SavedGame(val gameId: String, val state: String, val updatedAt: String)
+
+    /** A child's saved states of all games. A server from before 2026-12-25 can't tell them together. */
+    suspend fun gameStates(childId: String): List<SavedGame> = orNull { get("/custom-games/states?childId=${enc(childId)}") } ?: emptyList()
     suspend fun putGameState(gameId: String, childId: String, s: GameState) { send("PUT", "/custom-games/${enc(gameId)}/state?childId=${enc(childId)}", s) }
 
     /** Only tells the device that something changed; what changed is fetched with signed answers. */
     suspend fun openSocket(listener: WebSocketListener): WebSocket = withContext(Dispatchers.IO) {
         val url = store.serverUrl!!.trimEnd('/').replaceFirst("http", "ws") + "$PREFIX/ws"
         // A connection that died without a word is noticed within 40 seconds.
-        http.newBuilder().pingInterval(20, TimeUnit.SECONDS).build().newWebSocket(Request.Builder().url(url).header("Authorization", "Bearer ${bearer()}").build(), listener)
+        http.newBuilder().pingInterval(20, TimeUnit.SECONDS).build().newWebSocket(Request.Builder().url(url).header("Authorization", "Bearer ${bearer()}").build(), Listening(listener))
+    }
+
+    /** Keeps the answers to live pictures here and passes everything else on. */
+    private inner class Listening(private val to: WebSocketListener) : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) { socket = webSocket; to.onOpen(webSocket, response) }
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            val env = if ("live_ack" in text) runCatching { json.decodeFromString<Envelope>(text) }.getOrNull() else null
+            if (env?.type == "live_ack") pictureAnswers.trySend(env.data?.let { json.decodeFromJsonElement<LiveAnswer>(it) }?.keepSharing == true)
+            else to.onMessage(webSocket, text)
+        }
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { gone(webSocket); to.onClosed(webSocket, code, reason) }
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { gone(webSocket); to.onFailure(webSocket, t, response) }
+        private fun gone(ws: WebSocket) { if (socket === ws) socket = null }
     }
 
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-    companion object { private const val PREFIX = "/api/device/v1" }
+    companion object {
+        private const val PREFIX = "/api/device/v1"
+        private const val SIGNED_EVERY_MS = 10_000L
+        private const val SOCKET_ANSWER_MS = 10_000L
+        /** The server takes messages of up to 1 MiB. */
+        private const val SOCKET_BYTES = 1_000_000
+    }
 }
 
 /**

@@ -17,13 +17,13 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 | Sign-in | `/auth/config`, `/auth/first-run`, `/auth/login`, `/auth/logout`, `/auth/oidc/*`, `/me`, `/me/password`, `/me/sessions`, `/me/tokens` |
 | Entities | `/children`, `/devices` (no create), `/policies`, `/software-groups`, `/hardware-groups`, `/wifi-groups`, `/domain-groups` (`/{id}/refresh`), `/phone-groups`, `/schedules`, `/holidays`, `/places`, `/games`, `/game-groups`, `/earnings`, `/chores`, `/users` (`/builtin`, `/{id}/password`), `/groups` |
 | Child | `/children/{id}/policies`, `/credential`, `/avatar`, `/time` (read; give or take `seconds` for `now` or the `bank`), `/temp-windows`, `/export`, `/data` (delete what was collected) |
-| Device | `/devices/{id}/policies`, `/assignment` (default children, and the child and app list of each account), `/status` (everything it reports), `/apps`, `/pin`, `/pin/rotate`, `/commands` (sent to a device; with several user accounts the server picks which carries it out, 409 `switch_user` when the one on the screen can't), `/wake` (a push so that it connects now; the answer says `online`, `sent`, `no_target` or `failed`), `/screenshots`, `/live` (the newest picture with its number in `X-Frame`; `?wait=true&after=` answers as soon as there is another one), `/live/input`, `/logs` (debug builds), `/locations`, `/transfers`, `/uploads`, `/wireguard`; `DELETE ?pin=` is force delete |
+| Device | `/devices/{id}/policies`, `/assignment` (default children, and the child and app list of each account), `/status` (everything it reports), `/apps`, `/pin`, `/pin/rotate`, `/commands` (sent to a device; with several user accounts the server picks which carries it out, 409 `switch_user` when the one on the screen can't), `/wake` (a push so that it connects now; the answer says `online`, `sent`, `no_target` or `failed`), `/screenshots`, `/live` (the newest picture with its number in `X-Frame`; `?wait=true&after=` answers as soon as there is another one), `/live/ws` (the same over one connection, used by the web app), `/live/input`, `/logs` (debug builds), `/locations`, `/transfers`, `/uploads`, `/wireguard`; `DELETE ?pin=` is force delete |
 | Adding devices | `/enrollments` (ticket), `/enrollments/app` (app with a ticket built in), `/reconnect-requests`, `/agents` (packages), `/signing-key` (the key every app is signed with) |
 | Requests | `/requests`, `/requests/time/{id}`, `/requests/apps/{id}`, `/requests/chores/{id}` |
 | What applies | `/settings/registry`, `/templates`, `/policies/{id}/export`, `/policies/import` (a file or a template; missing building blocks are created, same names reused), `/preview`, `/capabilities`, `/live` (who is using what right now) |
 | Custom games | `/custom-games` (`/{id}/active` chooses the version devices get), `…/versions/{version}/package` (a .zip to change and upload again), `/custom-games/sessions`, `…/versions/{version}`, `…/replay-url`, `/children/{child}/custom-games/{id}/state` |
 | Notifications | `/notify/services`, `/notify/targets` (`/{id}/test`), `/notify/push` (the key a browser needs to subscribe; the result is saved as a target of the service `browser`) |
-| Reports | `/reports/usage` (`childId` can repeat: the children are added up; parts of the system are marked `system`), `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps` (software seen on the devices, `os` for one system), `/apps/{id}/icon`, `/maps`, `/maps/search` |
+| Reports | `/reports/usage` (`childId` can repeat: the children are added up; parts of the system are marked `system`), `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps` (software seen on the devices, `os` for one system), `/apps/{id}/icon` (204 when there is none), `/maps`, `/maps/search` |
 | Server | `/settings/server`, `/settings/sign-in` (`/oidc`, `/oidc/test`, `/forward-auth`; administrators), `/updates` (`/check`, `/settings`, `/install`; administrators), `/retention`, `/ca`, `/ca/rotate`, `/backups`, `/health`, `/audit`, `/permissions`, `/locks` |
 | Live | `/ws`: events that tell the page to fetch again; data always comes from REST |
 
@@ -66,6 +66,12 @@ Only the user who opened a session can use it. It ends when either side closes i
 
 The command carries `prompt`, the product's and the device's name reduced to letters, digits and `._-`, such as `themis@Kitchen-tablet`. The device's shell starts each prompt with a symbol for its kind and an arrow: `🤖 ❯ themis@Kitchen-tablet:/storage/emulated/0 # `. The symbols are 🤖 for Android's shell with adb's rights, 📱 for one with only the app's rights and ⊞ for PowerShell on Windows.
 
+### Live view
+
+`GET /devices/{id}/live/ws` is a WebSocket. The server sends each new picture as a binary message (JPEG). The viewer answers each with `{"type":"next"}`; at most two are on their way, so a slow viewer skips pictures. `{"type":"input","data":…}` takes the same body as `POST …/live/input`, and `{"type":"input_failed","error":…}` comes back only when it didn't work. The permissions are checked again every 10 seconds.
+
+The device sends its first picture with `POST /live/frame`. When the signed answer says `socket`, the next ones go as binary messages over its own WebSocket, each answered with `live_ack {keepSharing}`. Those answers aren't signed, so one picture every 10 seconds still goes as a request.
+
 ### Device logs
 
 A debug build of the app keeps a detailed log of what it does and why. `start_logs` asks the device to send it: first everything it kept, then new lines about once a second to `POST /api/device/v1/logs`. `GET /devices/{id}/logs?epoch&after` returns the lines after a position; a new `epoch` means that the device started over. Reading keeps the device sending, and it stops 30 seconds after the last read. The server holds at most 4 MB per device, in memory only. A release build has no log, and every one of these calls answers 409 `not_debug_build`.
@@ -95,7 +101,7 @@ Every request carries `X-Request-Nonce`. Every answer carries `X-Themis-Time`, `
 | `PUT /apps`, `PUT /apps/{package}/icon` | Installed apps; `home` marks those that can be the home screen |
 | `POST /logs` | Log lines of a debug build while somebody reads them |
 | `POST /screenshots`, `POST/DELETE /live/frame`, `GET/PUT /transfers/{id}` | Screen and files |
-| `GET /custom-games/{id}/versions/{version}/package`, `POST /custom-games/sessions`, `GET/PUT /custom-games/{id}/state` | Custom games |
+| `GET /custom-games/{id}/versions/{version}/package`, `POST /custom-games/sessions`, `GET /custom-games/states?childId=`, `GET/PUT /custom-games/{id}/state` | Custom games; a child's saved progress in all of them, or in one (empty and from 1970 when there is none) |
 | `GET /app/latest`, `GET /app/package` | Updates |
 | `PUT/DELETE /wake` | Wake-up address (UnifiedPush or FCM) |
-| `GET /ws` | Hints (`command`, `rules.changed`, `time.changed`) and live input |
+| `GET /ws` | Hints (`command`, `rules.changed`, `time.changed`) live input, and the pictures of a live view |

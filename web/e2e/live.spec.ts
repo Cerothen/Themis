@@ -10,7 +10,6 @@ test('live control: one steady session, keyboard, special keys and text', async 
   let frames = 0;
   let broken = false;
   let gone = false;
-  let good = 0; // the last picture the page can show
   let asked = 0;
   await page.routeWebSocket('**/api/v1/ws', () => {}); // what tests beside this one do stays out
   await page.route('**/api/v1/devices/*/status', async (route) => {
@@ -23,20 +22,25 @@ test('live control: one steady session, keyboard, special keys and text', async 
     return route.fulfill({ status: 201, json: { id: 'x', status: 'sent' } });
   });
   await page.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
-  await page.route('**/api/v1/devices/*/live?*', async (route) => {
-    const after = new URL(route.request().url()).searchParams.get('after');
-    if (gone) return route.fulfill({ status: 204 });
-    if (!broken) expect(after).toBe(String(good));
-    await new Promise((r) => { setTimeout(r, 100); });
-    frames++;
-    if (!broken) good = frames;
-    return route.fulfill({ contentType: 'image/jpeg', headers: { 'X-Frame': String(frames) }, body: broken ? Buffer.from('half a pic') : picture });
+  const requests: string[] = [];
+  let sockets = 0;
+  await page.routeWebSocket('**/api/v1/devices/*/live/ws', (ws) => {
+    sockets++;
+    let ahead = 2;
+    const timer = setInterval(() => {
+      if (gone || !ahead) return;
+      ahead--;
+      frames++;
+      ws.send(broken ? Buffer.from('half a pic') : picture);
+    }, 100);
+    ws.onMessage((m) => {
+      const { type, data } = JSON.parse(String(m)) as { type: string; data: Record<string, unknown> };
+      if (type === 'next') ahead++;
+      else input.push(data);
+    });
+    ws.onClose(() => clearInterval(timer));
   });
-  await page.route('**/api/v1/devices/*/live/input', (route) => {
-    input.push(route.request().postDataJSON() as Record<string, unknown>);
-    return route.fulfill({ status: 204 });
-  });
-  page.on('request', (r) => { if (r.url().endsWith('/api/v1/me')) asked++; });
+  page.on('request', (r) => { if (r.url().endsWith('/api/v1/me')) asked++; if (/\/live(\/|\?|$)/.test(new URL(r.url()).pathname.replace('/api/v1/live', ''))) requests.push(r.url()); });
 
   await page.goto('/devices');
   await page.locator('tbody tr').first().getByRole('button', { name: /Open|Edit/ }).first().click();
@@ -52,6 +56,9 @@ test('live control: one steady session, keyboard, special keys and text', async 
   await expect.poll(() => frames, { timeout: 10_000 }).toBeGreaterThan(before + 10);
   await expect(page.getByText(/\d+ pictures a second/)).toBeVisible();
   expect(asked).toBe(0);
+  // One connection carries them all.
+  expect(sockets).toBe(1);
+  expect(requests).toEqual([]);
   expect(commands).toEqual(['start_live_share']);
   // A broken picture doesn't take the place of the last good one.
   broken = true;
@@ -60,7 +67,7 @@ test('live control: one steady session, keyboard, special keys and text', async 
   expect(await drawn()).toBe(true);
   broken = false;
 
-  // The mouse wheel goes along as steps, several of them in one request.
+  // The mouse wheel goes along as steps, several of them in one message.
   await screen.hover();
   await page.mouse.wheel(0, 300);
   await expect.poll(() => input.map((i) => [i.kind, i.notches])).toEqual([['scroll', 3]]);
@@ -118,7 +125,6 @@ test('live screen in a tab of its own follows the window and the device', async 
   const wide = Buffer.from(await draw(1280, 800), 'base64');
   const tall = Buffer.from(await draw(800, 1280), 'base64');
   let picture = wide;
-  let n = 0;
   const commands: string[] = [];
   await context.route('**/api/v1/devices/*/commands', (route) => {
     if (route.request().method() !== 'POST') return route.continue();
@@ -127,10 +133,10 @@ test('live screen in a tab of its own follows the window and the device', async 
   });
   await context.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
   const input: unknown[] = [];
-  await context.route('**/api/v1/devices/*/live/input', (route) => { input.push(route.request().postDataJSON()); return route.fulfill({ status: 204 }); });
-  await context.route('**/api/v1/devices/*/live?*', async (route) => {
-    await new Promise((r) => { setTimeout(r, 100); });
-    return route.fulfill({ contentType: 'image/jpeg', headers: { 'X-Frame': String(++n) }, body: picture }).catch(() => {});
+  await context.routeWebSocket('**/api/v1/devices/*/live/ws', (ws) => {
+    const timer = setInterval(() => ws.send(picture), 100);
+    ws.onMessage((m) => { const { type, data } = JSON.parse(String(m)) as { type: string; data: unknown }; if (type === 'input') input.push(data); });
+    ws.onClose(() => clearInterval(timer));
   });
   await page.goto('/devices');
   await page.locator('tbody tr').first().getByRole('button', { name: /Open|Edit/ }).first().click();

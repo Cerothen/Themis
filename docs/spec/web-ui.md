@@ -83,7 +83,7 @@ The **policy editor** draws its fields from `GET /settings/registry`. Each setti
 | Network | The device's own WireGuard tunnel |
 | Logs | Only for a debug build of the app, after "Connect": its log, live, with scroll-back, filter, copy all and download |
 
-Its footer has Wake, Sync and Ring (Stop while it rings). Wake waits for the device and says how long it took, or that it did not answer. Live view asks for the next picture as soon as it has one; the server answers when there is another, so the rate is the device's. Sharing stops 30 seconds after the last request, so a closed tab can't leave it running, and after 30 minutes without anybody touching the page, because it keeps the device's screen on. A device that sent nothing for 9 seconds is asked to start again. "Open in new tab" hands the session to `/screen/ID`, a page without the shell: `fitScreen` makes the picture as large as the window allows and puts the bar of buttons beside or below it, whichever costs the picture less, again whenever the window or the picture changes shape. With control on, a click taps, holding presses long, dragging swipes and the mouse wheel scrolls (`kind: scroll`). An unseen text box over the picture has the keyboard: text goes out as the browser composed it (`kind: text`), other keys and combinations as `kind: key`, one request after another so that letters keep their order. Special keys has what a browser can't pass on, such as Ctrl+Alt+Del, and a text box sends longer text at once. A picture replaces the last one only when it is decoded. `live.*` events on the web socket refresh nothing. When a part of the page can't be loaded because the server was updated since, the page loads itself again (`vite:preloadError`).
+Its footer has Wake, Sync and Ring (Stop while it rings). Wake waits for the device and says how long it took, or that it did not answer. Live view has one WebSocket of its own (`/devices/{id}/live/ws`, see [api.md](api.md#live-view)) for pictures and input, so the rate is the device's. Sharing stops 30 seconds after the last picture was asked for, so a closed tab can't leave it running, and after 30 minutes without anybody touching the page, because it keeps the device's screen on. A device that sent nothing for 9 seconds is asked to start again. "Open in new tab" hands the session to `/screen/ID`, a page without the shell: `fitScreen` makes the picture as large as the window allows and puts the bar of buttons beside or below it, whichever costs the picture less, again whenever the window or the picture changes shape. With control on, a click taps, holding presses long, dragging swipes and the mouse wheel scrolls (`kind: scroll`). An unseen text box over the picture has the keyboard: text goes out as the browser composed it (`kind: text`), other keys and combinations as `kind: key`, in the order it was made, letters typed at once together. Special keys has what a browser can't pass on, such as Ctrl+Alt+Del, and a text box sends longer text at once. A picture replaces the last one only when it is decoded. `live.*` events on the web socket refresh nothing. When a part of the page can't be loaded because the server was updated since, the page loads itself again (`vite:preloadError`).
 
 ## Kit
 
@@ -95,4 +95,16 @@ Text that doesn't fit ends in "…" and shows in full under the mouse, at the ke
 
 ## Live
 
-One WebSocket. Any event makes the page fetch what is on screen again, and so does reconnecting. `lock.changed` only refreshes the lists' lock column.
+One WebSocket. An event makes the page fetch what is on screen again, at most every 2 seconds, and only what it can have changed (`touches` in `web/src/app/live.ts`): the lists of policies, groups and games only after `entity.changed`, the person's own account only after a user or group changed. `lock.changed` only refreshes the lists' lock column. A lost connection is tried again after 5 seconds, then ever later up to a minute, and not while the page is in the background; after it, what is older than the connection is fetched again.
+
+## No refused requests
+
+Many servers stand behind something that blocks whoever makes requests that are refused (fail2ban, CrowdSec). In normal use the app must not cause any, whatever the person may do. All requests go through `web/src/api/http.ts`:
+
+- `web/src/api/access.json` names the permissions that open each `GET`. A read the person may not make is answered in the page and never sent. The file is made from the server's routes by `UPDATE_ACCESS=1 go test ./internal/app -run TestAccessFile`, and that test fails when it is out of date.
+- A read that is refused all the same isn't repeated until the person's permissions change. Only an unreachable server is asked again by itself.
+- Once a request says that nobody is signed in, only the sign-in is asked.
+- After 20 quiet seconds, or when the page comes back to the front, the first read goes alone and the others follow its answer. A page of requests sent while an HTTP/3 connection opens gets `425 Too Early` from some proxies.
+- An editor takes a lock only for somebody who may save.
+
+On the server, "there is none" of something that is asked for in bulk (an app's icon, a child's saved game) is no error. `web/e2e/limited.spec.ts` opens every page, tab and editor with several sets of permissions and fails on any refusal.

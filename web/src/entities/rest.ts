@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, codeFor } from '../api/errors';
+import { http } from '../api/http';
 
 /** Fields every entity has. Anything else is read by the entity's own form. */
 export interface Ent {
@@ -15,12 +16,12 @@ export interface Ent {
 
 /** Entity calls share one shape, so they use plain fetch with the same error codes as the typed client. */
 export async function rest<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, {
+  const r = await http(new Request(url, {
     method,
     credentials: 'same-origin',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  }));
   if (!r.ok) {
     let detail = r.statusText;
     let errors: unknown;

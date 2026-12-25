@@ -594,3 +594,90 @@ func TestLiveView(t *testing.T) {
 	}
 	c.do("POST", "/api/v1/devices/"+d.id+"/live/input", obj{"kind": "home"}, 409, nil) // no connection to send it over
 }
+
+// The web app and the device each keep one WebSocket for a live view, instead of a request per picture.
+func TestLiveViewOverSockets(t *testing.T) {
+	_, c := startWithAdmin(t)
+	d := enrolTablet(t, c)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	dial := func(path string, by *client) *websocket.Conn {
+		h := http.Header{}
+		if by.token != "" {
+			h.Set("Authorization", "Bearer "+by.token)
+		}
+		ws, _, err := websocket.Dial(ctx, "wss"+strings.TrimPrefix(c.base, "https")+path, &websocket.DialOptions{HTTPClient: by.http, HTTPHeader: h})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = ws.CloseNow() })
+		return ws
+	}
+	// message reads until one of a kind comes; the device also hears of commands and rules.
+	message := func(ws *websocket.Conn, kind string) (m struct {
+		Type, Error string
+		Data        obj
+	}) {
+		t.Helper()
+		for m.Type != kind {
+			if err := wsjson.Read(ctx, ws, &m); err != nil {
+				t.Fatal(kind, err)
+			}
+		}
+		return m
+	}
+	jpeg := func(n int) []byte { return append([]byte{0xff, 0xd8, 0xff}, make([]byte, n)...) }
+	picture := func(ws *websocket.Conn, want int) {
+		t.Helper()
+		kind, b, err := ws.Read(ctx)
+		if err != nil || kind != websocket.MessageBinary || len(b) != want+3 {
+			t.Fatalf("got %v, %d bytes, %v; want %d", kind, len(b), err, want+3)
+		}
+	}
+	var first obj
+	if err := json.Unmarshal(d.raw("POST", "/api/device/v1/live/frame", "image/jpeg", jpeg(1), 200), &first); err != nil || first["socket"] != true {
+		t.Fatalf("got %v, %v", first, err)
+	}
+	dev := dial("/api/device/v1/ws", d.client)
+	view := dial("/api/v1/devices/"+d.id+"/live/ws", c)
+	picture(view, 1)
+	send := func(n int) {
+		t.Helper()
+		if err := dev.Write(ctx, websocket.MessageBinary, jpeg(n)); err != nil {
+			t.Fatal(err)
+		}
+		if a := message(dev, "live_ack"); a.Data["keepSharing"] != true {
+			t.Errorf("answer to a picture: %v", a)
+		}
+	}
+	send(2)
+	picture(view, 2)
+	// Two are on their way. Whoever is slow gets the newest next, not every one in between.
+	for n := 3; n < 6; n++ {
+		send(n)
+	}
+	if err := wsjson.Write(ctx, view, obj{"type": "next"}); err != nil {
+		t.Fatal(err)
+	}
+	picture(view, 5)
+
+	_ = wsjson.Write(ctx, view, obj{"type": "input", "data": obj{"kind": "tap", "x": 0.5, "y": 0.25}})
+	if m := message(dev, "live_input"); m.Data["kind"] != "tap" || m.Data["y"] != 0.25 {
+		t.Errorf("input: %v", m)
+	}
+	for _, bad := range []obj{{"kind": "explode"}, {"kind": "tap", "x": 7}, {"kind": "text"}} {
+		_ = wsjson.Write(ctx, view, obj{"type": "input", "data": bad})
+		if m := message(view, "input_failed"); m.Error == "" {
+			t.Errorf("%v: %v", bad, m)
+		}
+	}
+
+	// Without the permission there is no connection.
+	c.do("POST", "/api/v1/users/builtin", obj{"username": "guest", "name": "Guest", "email": "", "password": "correct horse", "isAdmin": false, "groups": []string{}}, 201, nil)
+	jar, _ := cookiejar.New(nil)
+	guest := &client{t: t, base: c.base, http: &http.Client{Transport: c.http.Transport, Jar: jar}}
+	guest.do("POST", "/api/v1/auth/login", obj{"username": "guest", "password": "correct horse"}, 200, nil)
+	if _, res, err := websocket.Dial(ctx, "wss"+strings.TrimPrefix(c.base, "https")+"/api/v1/devices/"+d.id+"/live/ws", &websocket.DialOptions{HTTPClient: guest.http}); err == nil || res.StatusCode != 403 {
+		t.Errorf("guest: %v, %v", res, err)
+	}
+}

@@ -80,7 +80,18 @@ type Client struct {
 	token    string
 	expires  time.Time
 	shake    Handshake
+
+	socket       *websocket.Conn // the open one, which also takes live pictures
+	answers      chan bool       // to live pictures sent over it
+	picturesOver time.Time       // until when they may go there
 }
+
+const (
+	// signedEvery is how often a live picture goes as a request, because only that answer is signed.
+	signedEvery = 10 * time.Second
+	// socketBytes is below the 1 MiB that the server takes in one message.
+	socketBytes = 1_000_000
+)
 
 // New makes a client. save and contact may be nil.
 func New(l Link, info func() Info, save func(Link), contact func(time.Time)) *Client {
@@ -654,11 +665,36 @@ func (c *Client) Screenshot(ctx context.Context, command string, jpeg []byte) (s
 
 // PutFrame sends one picture of a live view; false means that nobody watches any more.
 func (c *Client) PutFrame(ctx context.Context, jpeg []byte) (bool, error) {
-	var r struct{ KeepSharing bool }
+	c.mu.Lock()
+	ws, answers := c.socket, c.answers
+	over := ws != nil && len(jpeg) < socketBytes && time.Now().Before(c.picturesOver)
+	c.mu.Unlock()
+	if over {
+		select {
+		case <-answers: // one that came too late for the last picture
+		default:
+		}
+		if ws.Write(ctx, websocket.MessageBinary, jpeg) == nil {
+			select {
+			case keep := <-answers:
+				return keep, nil
+			case <-time.After(5 * time.Second):
+			case <-ctx.Done():
+				return false, ctx.Err()
+			}
+		}
+	}
+	var r struct{ KeepSharing, Socket bool }
 	answer, err := c.call(ctx, http.MethodPost, "/live/frame", jpeg, "image/jpeg", nil)
 	if err == nil {
 		err = json.Unmarshal(answer, &r)
 	}
+	c.mu.Lock()
+	c.picturesOver = time.Time{}
+	if r.Socket {
+		c.picturesOver = time.Now().Add(signedEvery)
+	}
+	c.mu.Unlock()
 	return r.KeepSharing, err
 }
 
@@ -743,14 +779,14 @@ func (c *Client) PutSessions(ctx context.Context, s []Session, revoked []string)
 	return c.json(ctx, http.MethodPost, "/custom-games/sessions", in, nil)
 }
 
-// GameState is a child's saved progress, or nil when there is none.
-func (c *Client) GameState(ctx context.Context, game, child string) (*GameState, error) {
-	var s GameState
-	err := c.json(ctx, http.MethodGet, statePath(game, child), nil, &s)
+// GameStates is a child's saved progress in all games. A server from before 2026-12-25 can't tell it.
+func (c *Client) GameStates(ctx context.Context, child string) ([]SavedGame, error) {
+	var s []SavedGame
+	err := c.json(ctx, http.MethodGet, "/custom-games/states?childId="+url.QueryEscape(child), nil, &s)
 	if IsCode(err, http.StatusNotFound) {
 		return nil, nil
 	}
-	return &s, err
+	return s, err
 }
 
 func (c *Client) PutGameState(ctx context.Context, game, child string, s GameState) error {
@@ -778,6 +814,17 @@ func (c *Client) Socket(ctx context.Context, on func(kind string, data json.RawM
 	}
 	defer ws.CloseNow()
 	ws.SetReadLimit(1 << 20)
+	answers := make(chan bool, 1)
+	c.mu.Lock()
+	c.socket, c.answers = ws, answers
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		if c.socket == ws {
+			c.socket = nil
+		}
+		c.mu.Unlock()
+	}()
 	on("open", nil)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -814,6 +861,15 @@ func (c *Client) Socket(ctx context.Context, on func(kind string, data json.RawM
 			pong, _ := json.Marshal(map[string]string{"type": "pong", "id": m.ID})
 			if err := ws.Write(ctx, websocket.MessageText, pong); err != nil {
 				return err
+			}
+			continue
+		}
+		if m.Type == "live_ack" {
+			var r struct{ KeepSharing bool }
+			_ = json.Unmarshal(m.Data, &r)
+			select {
+			case answers <- r.KeepSharing:
+			default:
 			}
 			continue
 		}

@@ -242,6 +242,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/custom-games/states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A child's saved progress in every game that has some */
+        get: operations["device-list-game-states"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/custom-games/{id}/state": {
         parameters: {
             query?: never;
@@ -249,7 +266,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A child's saved progress in a game; 404 when there is none */
+        /** A child's saved progress in a game; an empty one from 1970 when there is none */
         get: operations["device-get-game-state"];
         /** Save a child's progress in a game (the newest save wins) */
         put: operations["device-put-game-state"];
@@ -783,7 +800,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** An app's icon */
+        /** An app's icon; 204 when there is none */
         get: operations["get-app-icon"];
         put?: never;
         post?: never;
@@ -5137,6 +5154,13 @@ export interface components {
             undecided: string[] | null;
             versions: components["schemas"]["GamesVersion"][] | null;
         };
+        GamesGameState: {
+            gameId: string;
+            /** @description The JSON text the game saved */
+            state: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         GamesHostChrome: {
             showMute: boolean;
             showPause: boolean;
@@ -5563,6 +5587,8 @@ export interface components {
              */
             readonly $schema?: string;
             keepSharing: boolean;
+            /** @description The next pictures can go over the WebSocket, each as a binary message that is answered with live_ack */
+            socket: boolean;
         };
         LocationHistory: {
             /**
@@ -7686,6 +7712,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventsResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-list-game-states": {
+        parameters: {
+            query: {
+                childId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesGameState"][] | null;
                 };
             };
             /** @description Error */

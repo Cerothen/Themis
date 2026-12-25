@@ -2,6 +2,7 @@ package device
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -18,6 +19,7 @@ import (
 // LiveResult tells the device whether to go on sharing.
 type LiveResult struct {
 	KeepSharing bool `json:"keepSharing"`
+	Socket      bool `json:"socket" doc:"The next pictures can go over the WebSocket, each as a binary message that is answered with live_ack"`
 }
 
 // LogsResult tells the device whether anyone still reads its log.
@@ -95,11 +97,7 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 			if len(in.RawBody) == 0 {
 				return nil, huma.Error422UnprocessableEntity("empty image")
 			}
-			keep := d.Live.Put(dev, in.RawBody, d.Now())
-			if !keep && d.Hub != nil {
-				d.Hub.Event("live.stopped", map[string]string{"deviceId": dev})
-			}
-			return &struct{ Body LiveResult }{LiveResult{keep}}, nil
+			return &struct{ Body LiveResult }{LiveResult{KeepSharing: d.PutFrame(dev, in.RawBody), Socket: d.Hub != nil}}, nil
 		})
 	huma.Register(api, huma.Operation{OperationID: "device-live-stopped", Method: http.MethodDelete, Path: Prefix + "/live/frame", Tags: tags, Summary: "Live sharing stopped", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, _ *struct{}) (*struct{}, error) {
@@ -196,16 +194,31 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 		ID    string `path:"id" maxLength:"64"`
 		Child string `query:"childId" required:"true"`
 	}
-	huma.Register(api, huma.Operation{OperationID: "device-get-game-state", Method: http.MethodGet, Path: Prefix + "/custom-games/{id}/state", Tags: tags, Summary: "A child's saved progress in a game; 404 when there is none"},
+	huma.Register(api, huma.Operation{OperationID: "device-get-game-state", Method: http.MethodGet, Path: Prefix + "/custom-games/{id}/state", Tags: tags, Summary: "A child's saved progress in a game; an empty one from 1970 when there is none"},
 		func(ctx context.Context, in *stateIn) (*struct{ Body games.SavedState }, error) {
 			if _, err := ownChild(ctx, d, in.Child); err != nil {
 				return nil, err
 			}
 			st, err := d.Games.State(ctx, in.Child, in.ID)
+			if errors.Is(err, games.ErrNotFound) {
+				// Not an error: apps ask for every game at once, and so many refusals look like an attack
+				// to a guard in front of the server.
+				return &struct{ Body games.SavedState }{games.SavedState{State: "{}", UpdatedAt: "1970-01-01T00:00:00.000Z"}}, nil
+			}
 			if err != nil {
 				return nil, v1.GameErr(err)
 			}
 			return &struct{ Body games.SavedState }{*st}, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "device-list-game-states", Method: http.MethodGet, Path: Prefix + "/custom-games/states", Tags: tags, Summary: "A child's saved progress in every game that has some"},
+		func(ctx context.Context, in *struct {
+			Child string `query:"childId" required:"true"`
+		}) (*struct{ Body []games.GameState }, error) {
+			if _, err := ownChild(ctx, d, in.Child); err != nil {
+				return nil, err
+			}
+			l, err := d.Games.States(ctx, in.Child)
+			return &struct{ Body []games.GameState }{l}, err
 		})
 	huma.Register(api, huma.Operation{OperationID: "device-put-game-state", Method: http.MethodPut, Path: Prefix + "/custom-games/{id}/state", Tags: tags, Summary: "Save a child's progress in a game (the newest save wins)", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *struct {

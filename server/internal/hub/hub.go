@@ -49,6 +49,8 @@ type Hub struct {
 	OriginPatterns []string
 	// Waker, if set, is asked to wake a device that has a command but no live connection.
 	Waker interface{ Wake(deviceID string) }
+	// Frame, if set, takes a live-view picture that a device sent, and reports whether anyone still watches.
+	Frame func(deviceID string, jpeg []byte) bool
 
 	mu      sync.Mutex
 	devConn map[string]*conn
@@ -236,8 +238,22 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 	}
 
 	for {
+		kind, b, err := ws.Read(ctx)
+		if err != nil {
+			return
+		}
+		if kind == websocket.MessageBinary {
+			if h.Frame == nil || len(b) == 0 {
+				continue
+			}
+			answer, _ := json.Marshal(map[string]bool{"keepSharing": h.Frame(deviceID, b)})
+			if c.send(ctx, Message{Type: "live_ack", Data: answer}) != nil {
+				return
+			}
+			continue
+		}
 		var m Message
-		if err := wsjson.Read(ctx, ws, &m); err != nil {
+		if json.Unmarshal(b, &m) != nil {
 			return
 		}
 		h.Devices.Touch(ctx, deviceID)

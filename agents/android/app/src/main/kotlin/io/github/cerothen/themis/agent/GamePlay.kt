@@ -79,11 +79,11 @@ object GameStates {
 
     /** Fetches newer saves for [games] from the server and sends this device's unsent ones. */
     suspend fun sync(ctx: Context, client: ServerClient, child: String, games: Collection<String>) {
-        for (g in games) {
-            val k = key(child, g)
+        for (remote in runCatching { client.gameStates(child) }.getOrDefault(emptyList())) {
+            if (remote.gameId !in games) continue
+            val k = key(child, remote.gameId)
             val local = all(ctx)[k]
-            val remote = runCatching { client.gameState(g, child) }.getOrNull()
-            if (remote != null && (local == null || Instant.parse(remote.updatedAt) > Instant.parse(local.updatedAt))) {
+            if (local == null || Instant.parse(remote.updatedAt) > Instant.parse(local.updatedAt)) {
                 put(ctx, k, Entry(remote.state, remote.updatedAt, uploaded = true))
             }
         }

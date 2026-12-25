@@ -30,6 +30,14 @@ type LiveFrame struct {
 	Body         []byte
 }
 
+// AppIcon is a picture, or nothing with status 204.
+type AppIcon struct {
+	Status       int
+	ContentType  string `header:"Content-Type"`
+	CacheControl string `header:"Cache-Control"`
+	Body         []byte
+}
+
 // LiveInput is one remote-control action. Coordinates are fractions of the frame.
 type LiveInput struct {
 	Kind       string  `json:"kind" enum:"tap,long_press,swipe,scroll,back,home,recents,notifications,text,key"`
@@ -158,17 +166,7 @@ func registerMedia(api huma.API, d *Deps) {
 			if _, err := d.device(ctx, "devices.control", in.ID); err != nil {
 				return nil, err
 			}
-			use, err := d.Devices.InUse(ctx, in.ID)
-			if err != nil {
-				return nil, err
-			}
-			if !d.Live.Sharing(use, d.Now()) {
-				return nil, huma.Error409Conflict("the device is not sharing its screen")
-			}
-			if err := d.Hub.SendDevice(ctx, use, "live_input", in.Body); err != nil {
-				return nil, huma.Error409Conflict(err.Error())
-			}
-			return nil, nil
+			return nil, d.sendInput(ctx, in.ID, in.Body)
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "list-device-apps", Method: http.MethodGet, Path: Prefix + "/devices/{id}/apps", Tags: tags, Summary: "Apps installed on a device, for the user account on its screen"},
@@ -194,16 +192,17 @@ func registerMedia(api huma.API, d *Deps) {
 			l, err := d.Devices.Catalog(ctx, in.OS)
 			return &struct{ Body []devices.CatalogApp }{l}, err
 		})
-	huma.Register(api, huma.Operation{OperationID: "get-app-icon", Method: http.MethodGet, Path: Prefix + "/apps/{id}/icon", Tags: tags, Summary: "An app's icon", Responses: imageResponse("image/png")},
-		func(ctx context.Context, in *idPath) (*Image, error) {
+	huma.Register(api, huma.Operation{OperationID: "get-app-icon", Method: http.MethodGet, Path: Prefix + "/apps/{id}/icon", Tags: tags, Summary: "An app's icon; 204 when there is none", Responses: imageResponse("image/png")},
+		func(ctx context.Context, in *idPath) (*AppIcon, error) {
 			if _, err := signedIn(ctx); err != nil {
 				return nil, err
 			}
 			b, err := d.Devices.Icon(ctx, in.ID)
 			if errors.Is(err, devices.ErrNotFound) {
-				return nil, huma.Error404NotFound("no icon")
+				// Pages ask for the icon of every app they list; a 404 for each would look like an attack.
+				return &AppIcon{Status: http.StatusNoContent, CacheControl: "private, max-age=3600"}, nil
 			}
-			return &Image{ContentType: "image/png", CacheControl: "private, max-age=86400", Body: b}, err
+			return &AppIcon{Status: http.StatusOK, ContentType: "image/png", CacheControl: "private, max-age=86400", Body: b}, err
 		})
 
 	readWG := func(ctx context.Context, id string) (*struct{ Body WireGuard }, error) {

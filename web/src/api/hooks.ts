@@ -1,15 +1,21 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, unwrap } from './client';
 import { ApiError } from './errors';
+import { setPerson } from './http';
 
 export function useMe() {
   return useQuery({
     queryKey: ['me'],
     queryFn: async () => {
       try {
-        return await unwrap(api.GET('/api/v1/me'));
+        const me = await unwrap(api.GET('/api/v1/me'));
+        setPerson(me);
+        return me;
       } catch (e) {
-        if (e instanceof ApiError && e.status === 401) return null;
+        if (e instanceof ApiError && e.status === 401) {
+          setPerson(null);
+          return null;
+        }
         throw e;
       }
     },

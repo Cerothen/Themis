@@ -203,6 +203,30 @@ func (s *Store) State(ctx context.Context, childID, gameID string) (*SavedState,
 	return &st, err
 }
 
+// GameState is the saved state of one game.
+type GameState struct {
+	GameID string `json:"gameId"`
+	SavedState
+}
+
+// States returns a child's saved states of all games.
+func (s *Store) States(ctx context.Context, childID string) ([]GameState, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT game_id, state_json, updated_at FROM custom_game_state WHERE child_id = ? ORDER BY game_id`, childID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []GameState{}
+	for rows.Next() {
+		var g GameState
+		if err := rows.Scan(&g.GameID, &g.State, &g.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
+
 // SetState stores a child's saved state unless a newer one is already stored (the newest save wins).
 func (s *Store) SetState(ctx context.Context, deviceID, childID, gameID string, st SavedState) error {
 	if len(st.State) > 65536 || !json.Valid([]byte(st.State)) {

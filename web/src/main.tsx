@@ -12,7 +12,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode, useEffect, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ApiError } from './api/errors';
 import { useMe } from './api/hooks';
+import { whenSignedOut } from './api/http';
 import { useBranding, useTabIcon } from './app/branding';
 import { router } from './app/router';
 import { ABOVE_WINDOWS, applyThemeVars, mantineTheme, themeById, usePreviewedTheme } from './app/themes';
@@ -20,7 +22,10 @@ import { HelpProvider } from './help/help';
 import { ConfirmProvider } from './kit/KtConfirm';
 import { KtFullText } from './kit/KtFullText';
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, refetchOnWindowFocus: true } } });
+// Asking again helps when the server could not be reached, never when it said no.
+const retry = (failures: number, e: unknown) => failures < 3 && !(e instanceof ApiError && e.status < 500);
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, refetchOnWindowFocus: true, retry } } });
+whenSignedOut(() => void queryClient.invalidateQueries({ queryKey: ['me'] }));
 
 /** Applies the signed-in person's theme. */
 function Themed() {

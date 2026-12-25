@@ -4,12 +4,13 @@ import { notifications } from '@mantine/notifications';
 import { IconArrowLeft, IconBell, IconCursorText, IconExternalLink, IconHome, IconKeyboard, IconMaximize, IconMinimize, IconPlugOff, IconSquares } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, unwrap } from '../api/client';
+import { ApiError } from '../api/client';
 import { Waiting } from '../brand/Brand';
+import { codeFor } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { info } from '../help/help';
 import { BAR, fitScreen } from '../lib/fitScreen';
-import { fromKey, inputQueue, MAX_TEXT, type LiveInput, type Mod } from '../lib/remoteKeys';
+import { fromKey, inputTo, MAX_TEXT, type LiveInput, type Mod } from '../lib/remoteKeys';
 import { failed, sendCommand, useAnswer, useDeviceStatus } from './DeviceWindow';
 
 /** Without a picture for so long the device counts as quiet: one with a still screen repeats it every 3 seconds. */
@@ -18,6 +19,9 @@ const QUIET_MS = 9_000;
 const AGAIN_MS = 20_000;
 /** A window nobody touches ends the session, which would keep the device's screen on. */
 const IDLE_MS = 30 * 60_000;
+/** Between two tries to connect, at first and at most. */
+const RETRY_MS = 1_000;
+const RETRY_MAX_MS = 30_000;
 /** The pictures of this time make the rate shown. */
 const RATE_MS = 3_000;
 
@@ -36,7 +40,8 @@ const COMBOS: { id: string; key: LiveInput['key']; mods: Mod[] }[] = [
 ];
 
 /**
- * A live view: every picture as soon as the server has it, and ways to send input. Sharing starts
+ * A live view: one connection that brings every picture as soon as the server has it and takes input
+ * the other way. Sharing starts
  * at once and stops when the caller goes away, unless [handOver] was called. When a device stops
  * sending, it is asked to start again.
  */
@@ -55,18 +60,17 @@ function useLive(id: string, control: boolean, onClose: () => void) {
   // A new function on every draw; the session must not restart for it.
   const closing = useRef(onClose);
   closing.current = onClose;
+  const socket = useRef<WebSocket>(undefined);
   const words = useRef(t); // new once the language has loaded
   words.current = t;
   useEffect(() => {
     let stopped = false;
     let shown: string | null = null;
-    let frame = '0';
     let good = Date.now();
     let asked = 0;
     let moved = Date.now();
     let times: number[] = [];
     const abort = new AbortController();
-    const wait = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
     const visible = () => new Promise<void>((r) => {
       if (!document.hidden) return r();
       document.addEventListener('visibilitychange', () => r(), { once: true, signal: abort.signal });
@@ -100,47 +104,69 @@ function useLive(id: string, control: boolean, onClose: () => void) {
       setSize((was) => (was.w === img.naturalWidth && was.h === img.naturalHeight ? was : { w: img.naturalWidth, h: img.naturalHeight }));
       if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
     };
-    const watch = async () => {
-      while (!stopped) {
-        await visible();
+    /** Shows a picture and asks for the next, which a page in the background doesn't. */
+    const take = async (ws: WebSocket, picture: Blob) => {
+      try {
+        await show(picture);
         if (stopped) return;
-        try {
-          const r = await fetch(`/api/v1/devices/${id}/live?wait=true&after=${frame}`, { cache: 'no-store', signal: abort.signal });
-          if (r.status !== 200) throw new Error(String(r.status));
-          const n = r.headers.get('X-Frame') ?? '0';
-          await show(await r.blob());
-          frame = n;
-          good = Date.now();
-          setQuiet(false);
-          times = [...times.filter((at) => at > good - RATE_MS), good];
-          setRate(Math.round((times.length * 1000) / RATE_MS));
-        } catch {
-          if (stopped) return;
-          await wait(500);
-        }
-        if (Date.now() - moved > IDLE_MS) {
-          const t = words.current;
-          notifications.show({ message: t('dev.liveIdle'), color: 'yellow', autoClose: false });
-          return closing.current();
-        }
-        if (Date.now() - good > QUIET_MS) {
-          setQuiet(true);
-          // The device ended the session or lost its network. A request that still waits for it is enough.
-          if (Date.now() - asked > AGAIN_MS && answered.current !== 'queued' && answered.current !== 'failed') void start().catch(() => {});
-        }
-      }
+        good = Date.now();
+        setQuiet(false);
+        times = [...times.filter((at) => at > good - RATE_MS), good];
+        setRate(Math.round((times.length * 1000) / RATE_MS));
+      } catch { /* half a picture; the next one will do */ }
+      await visible();
+      if (ws.readyState === WebSocket.OPEN) ws.send('{"type":"next"}');
     };
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let wait = RETRY_MS;
+    const connect = () => {
+      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/devices/${id}/live/ws`);
+      let last = Promise.resolve();
+      socket.current = ws;
+      ws.binaryType = 'blob';
+      ws.onopen = () => { wait = RETRY_MS; };
+      ws.onmessage = (e: MessageEvent<Blob | string>) => {
+        const { data } = e;
+        // One after the other, so that none overtakes another.
+        if (typeof data !== 'string') last = last.then(() => take(ws, data));
+        else {
+          const m = JSON.parse(data) as { type: string; error?: string };
+          if (m.type === 'input_failed') failed(new ApiError(409, codeFor(409, m.error), m.error ?? ''));
+        }
+      };
+      ws.onclose = () => {
+        if (stopped) return;
+        retry = setTimeout(() => void visible().then(() => { if (!stopped) connect(); }), wait);
+        wait = Math.min(wait * 2, RETRY_MAX_MS);
+      };
+    };
+    const check = setInterval(() => {
+      if (document.hidden) return;
+      if (Date.now() - moved > IDLE_MS) {
+        const t = words.current;
+        notifications.show({ message: t('dev.liveIdle'), color: 'yellow', autoClose: false });
+        return closing.current();
+      }
+      if (Date.now() - good > QUIET_MS) {
+        setQuiet(true);
+        // The device ended the session or lost its network. A request that still waits for it is enough.
+        if (Date.now() - asked > AGAIN_MS && answered.current !== 'queued' && answered.current !== 'failed') void start().catch(() => {});
+      }
+    }, 1000);
     start().catch((e) => { if (!stopped) { failed(e); closing.current(); } });
-    void watch();
+    connect();
     return () => {
       stopped = true;
       abort.abort();
+      clearInterval(check);
+      clearTimeout(retry);
+      socket.current?.close();
       if (shown) URL.revokeObjectURL(shown);
       stop();
     };
   }, [id, control]);
 
-  const input = useMemo(() => inputQueue((v) => unwrap(api.POST('/api/v1/devices/{id}/live/input', { params: { path: { id } }, body: v })), failed), [id]);
+  const input = useMemo(() => inputTo(() => socket.current, failed), []);
   const down = useRef<{ x: number; y: number; at: number } | null>(null);
   const at = (e: PointerEvent<HTMLElement>) => {
     const b = e.currentTarget.getBoundingClientRect();

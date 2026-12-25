@@ -27,30 +27,32 @@ export function fromKey(e: Pressed): LiveInput | null {
   return { kind: 'key', key, ...(mods.length ? { mods } : {}) };
 }
 
-/**
- * Sends input one after another, because requests that overtake each other would mix up the letters.
- * Letters typed while one is on its way go together in the next.
- */
-export function inputQueue(send: (v: LiveInput) => Promise<unknown>, failed: (e: unknown) => void) {
-  const waiting: LiveInput[] = [];
-  let busy = false;
-  const pump = async () => {
-    if (busy) return;
-    busy = true;
-    for (let v = waiting.shift(); v; v = waiting.shift()) {
-      try {
-        await send(v);
-      } catch (e) {
-        waiting.length = 0; // what comes after would land in the wrong place
-        failed(e);
-      }
-    }
-    busy = false;
+/** Letters typed within this time go together in one message. */
+const TOGETHER_MS = 40;
+
+/** Sends input over the live view's connection, in the order it was made. */
+export function inputTo(socket: () => Pick<WebSocket, 'readyState' | 'send'> | undefined, failed: (e: unknown) => void) {
+  let text = '';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const send = (data: LiveInput) => {
+    const ws = socket();
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'input', data }));
+    else failed(new TypeError('not connected'));
+  };
+  const flush = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    if (text) send({ kind: 'text', text });
+    text = '';
   };
   return (v: LiveInput) => {
-    const last = waiting.at(-1);
-    if (v.kind === 'text' && last?.kind === 'text' && last.text!.length + v.text!.length <= MAX_TEXT) waiting[waiting.length - 1] = { ...last, text: last.text! + v.text! };
-    else waiting.push(v);
-    void pump();
+    if (v.kind === 'text' && text.length + v.text!.length > MAX_TEXT) flush();
+    if (v.kind === 'text') {
+      text += v.text!;
+      timer ??= setTimeout(flush, TOGETHER_MS);
+      return;
+    }
+    flush();
+    send(v);
   };
 }

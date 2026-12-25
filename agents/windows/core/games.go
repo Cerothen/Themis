@@ -728,18 +728,19 @@ func (a *Agent) uploadGames(ctx context.Context) error {
 
 // fetchSaves gets a child's newer progress from their other devices before they play. (a.mu not held)
 func (a *Agent) fetchSaves(ctx context.Context, child string, games []string) {
-	for _, g := range games {
-		s, err := a.Client.GameState(ctx, g, child)
-		if err != nil {
-			return
-		}
-		if s == nil {
+	saves, err := a.Client.GameStates(ctx, child)
+	if err != nil {
+		return
+	}
+	for _, s := range saves {
+		g := s.GameID
+		if !slices.Contains(games, g) {
 			continue
 		}
 		a.mu.Lock()
 		old := a.s.Saves[child+"|"+g]
 		if old == nil || later(s.UpdatedAt, old.UpdatedAt) {
-			a.s.Saves[child+"|"+g], a.dirty = &gameSave{*s, true}, true
+			a.s.Saves[child+"|"+g], a.dirty = &gameSave{s.GameState, true}, true
 		}
 		a.mu.Unlock()
 	}

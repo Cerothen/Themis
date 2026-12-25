@@ -231,6 +231,7 @@ func Router(d *v1.Deps) http.Handler {
 			}
 			d.Hub.ServeGuardian(w, r, sees)
 		})
+		r.Get(v1.Prefix+"/devices/{id}/live/ws", func(w http.ResponseWriter, r *http.Request) { d.ServeLive(w, r, chi.URLParam(r, "id")) })
 	}
 	r.Get("/manifest.webmanifest", d.WebManifest)
 	r.Get("/app-icon", d.AppIcon)

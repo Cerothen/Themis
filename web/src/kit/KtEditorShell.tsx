@@ -25,6 +25,8 @@ export interface EditorShellProps {
   onClose: () => void;
   /** Disable save, e.g. validation errors. */
   canSave?: boolean;
+  /** False: the person may only look, so no lock is asked for. */
+  mayEdit?: boolean;
   /** Receives readOnly: true when somebody else holds the lock or it expired. */
   children: (readOnly: boolean) => ReactNode;
   extraFooter?: ReactNode;
@@ -37,7 +39,7 @@ export function KtEditorShell(p: EditorShellProps) {
   const fmt = useFormat();
   const isAdmin = useMe().data?.isAdmin;
   const lvl = useEditorLevel();
-  const lock = useEditLock(p.kind, p.id, p.dirty);
+  const lock = useEditLock(p.kind, p.mayEdit === false ? null : p.id, p.dirty);
   const [tab, setTab] = useState<string>();
   const help = editorHelp(p.kind, tab, p.help);
   useEffect(() => lvl?.setTitle(p.title), [lvl, p.title]);

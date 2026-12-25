@@ -104,6 +104,7 @@ class AgentService : Service(), Commands.Host {
                 addAction(Intent.ACTION_POWER_DISCONNECTED)
             }
         })
+        runCatching { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkBack) }
         scope.launch { runCatching { LockPassword.ensureToken(this@AgentService) } }
         scope.launch {
             LocationReporter.selfGrant(app.enforcer)
@@ -153,12 +154,17 @@ class AgentService : Service(), Commands.Host {
     override fun onDestroy() {
         DebugLog.w(TAG, "service destroyed")
         runCatching { unregisterReceiver(screenReceiver) }
+        runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkBack) }
         runCatching { unregisterReceiver(appsReceiver) }
         location.follow(null)
         running = null
         scope.cancel()
         socket?.close(1001, null)
         super.onDestroy()
+    }
+
+    private val networkBack = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) { app.client.networkBack() }
     }
 
     override fun checkin() {

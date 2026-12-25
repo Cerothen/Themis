@@ -221,3 +221,9 @@ type GameState struct {
 	State     string `json:"state"`
 	UpdatedAt string `json:"updatedAt"`
 }
+
+// SavedGame is the progress in one game.
+type SavedGame struct {
+	GameID string `json:"gameId"`
+	GameState
+}

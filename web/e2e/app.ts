@@ -54,9 +54,8 @@ export class Themis {
 export const test = base.extend<{ app: Themis; allow: RegExp[] }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture names from the pattern
   allow: async ({}, use) => { 
-    // Asking who is signed in before the sign-in, an item that a test beside this one has open, and
-    // an app without an icon, which shows its first letter.
-    await use([/^401 GET \/api\/v1\/me$/, /^409 POST \/api\/v1\/locks$/, /^404 GET \/api\/v1\/apps\/[^/]+\/icon$/]);
+    // Asking who is signed in before the sign-in, and an item that a test beside this one has open.
+    await use([/^401 GET \/api\/v1\/me$/, /^409 POST \/api\/v1\/locks$/]);
   },
   app: async ({ page, allow }, use) => {
     const errors: string[] = [];

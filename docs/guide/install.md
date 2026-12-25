@@ -36,6 +36,7 @@ There are no macOS server builds; use Docker or build from source (`make`).
 Devices talk to the server over HTTPS and a WebSocket, so it must be reachable from wherever they go (home Wi-Fi, mobile data).
 
 - **Recommended:** put your own reverse proxy (Caddy, nginx, Traefik) with a real certificate in front, forward WebSockets, and set `publicUrl` and `trustedProxies` in the config.
+- **With fail2ban or CrowdSec:** count only `401` and `403`, not every `4xx`. `425 Too Early` in particular comes from the proxy itself when a browser reconnects over HTTP/3 (0-RTT) and says nothing about the visitor. Themis locks out wrong passwords by itself (`security.loginMaxFailures`).
 - **Quick LAN setup:** set `listen.tls: self-signed`. The server makes its own certificate, and the setup code tells the app to trust it.
 
 An example for Caddy, which gets a certificate by itself and forwards WebSockets:

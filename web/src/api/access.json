@@ -1,0 +1,306 @@
+{
+  "/agents": [
+    "devices.view"
+  ],
+  "/app-files": [
+    "devices.install"
+  ],
+  "/apps": [
+    "devices.view",
+    "policies.view"
+  ],
+  "/audit": [
+    "audit.view"
+  ],
+  "/backups": [
+    "settings.server"
+  ],
+  "/backups/{}/download": [
+    "settings.server"
+  ],
+  "/ca": [
+    "devices.view"
+  ],
+  "/children": [
+    "children.view"
+  ],
+  "/children/{}": [
+    "children.view"
+  ],
+  "/children/{}/avatar": [
+    "children.view"
+  ],
+  "/children/{}/export": [
+    "children.edit"
+  ],
+  "/children/{}/policies": [
+    "children.view"
+  ],
+  "/children/{}/temp-windows": [
+    "children.view"
+  ],
+  "/children/{}/time": [
+    "children.view"
+  ],
+  "/children/{}/usage": [
+    "children.view"
+  ],
+  "/chores": [
+    "children.view"
+  ],
+  "/chores/{}": [
+    "children.view"
+  ],
+  "/chores/{}/usage": [
+    "children.view"
+  ],
+  "/custom-games": [
+    "learning.edit",
+    "policies.view",
+    "reports.view"
+  ],
+  "/custom-games/sessions": [
+    "reports.view"
+  ],
+  "/custom-games/{}/versions/{}/package": [
+    "learning.edit",
+    "policies.view",
+    "reports.view"
+  ],
+  "/devices": [
+    "devices.view"
+  ],
+  "/devices/{}": [
+    "devices.view"
+  ],
+  "/devices/{}/apps": [
+    "devices.view"
+  ],
+  "/devices/{}/assignment": [
+    "devices.view"
+  ],
+  "/devices/{}/commands": [
+    "devices.view"
+  ],
+  "/devices/{}/commands/{}": [
+    "devices.view"
+  ],
+  "/devices/{}/live": [
+    "devices.screen"
+  ],
+  "/devices/{}/locations": [
+    "reports.view"
+  ],
+  "/devices/{}/logs": [
+    "devices.logs"
+  ],
+  "/devices/{}/pin": [
+    "devices.pin"
+  ],
+  "/devices/{}/policies": [
+    "devices.view"
+  ],
+  "/devices/{}/required-software": [
+    "devices.view"
+  ],
+  "/devices/{}/screenshots": [
+    "devices.screen"
+  ],
+  "/devices/{}/software-groups": [
+    "devices.view"
+  ],
+  "/devices/{}/status": [
+    "devices.view"
+  ],
+  "/devices/{}/transfers": [
+    "devices.files"
+  ],
+  "/devices/{}/usage": [
+    "devices.view"
+  ],
+  "/devices/{}/wireguard": [
+    "devices.view"
+  ],
+  "/domain-groups": [
+    "policies.view"
+  ],
+  "/domain-groups/{}": [
+    "policies.view"
+  ],
+  "/domain-groups/{}/usage": [
+    "policies.view"
+  ],
+  "/earnings": [
+    "policies.view"
+  ],
+  "/earnings/{}": [
+    "policies.view"
+  ],
+  "/earnings/{}/usage": [
+    "policies.view"
+  ],
+  "/game-groups": [
+    "policies.view"
+  ],
+  "/game-groups/{}": [
+    "policies.view"
+  ],
+  "/game-groups/{}/usage": [
+    "policies.view"
+  ],
+  "/games": [
+    "policies.view"
+  ],
+  "/games/{}": [
+    "policies.view"
+  ],
+  "/games/{}/usage": [
+    "policies.view"
+  ],
+  "/groups": [
+    "users.manage"
+  ],
+  "/groups/{}": [
+    "users.manage"
+  ],
+  "/groups/{}/usage": [
+    "users.manage"
+  ],
+  "/hardware-groups": [
+    "policies.view"
+  ],
+  "/hardware-groups/{}": [
+    "policies.view"
+  ],
+  "/hardware-groups/{}/usage": [
+    "policies.view"
+  ],
+  "/health": [
+    "settings.server"
+  ],
+  "/holidays": [
+    "policies.view"
+  ],
+  "/holidays/{}": [
+    "policies.view"
+  ],
+  "/holidays/{}/usage": [
+    "policies.view"
+  ],
+  "/live": [
+    "children.view",
+    "devices.view"
+  ],
+  "/maps/search": [
+    "primitives.edit"
+  ],
+  "/phone-groups": [
+    "policies.view"
+  ],
+  "/phone-groups/{}": [
+    "policies.view"
+  ],
+  "/phone-groups/{}/usage": [
+    "policies.view"
+  ],
+  "/places": [
+    "policies.view"
+  ],
+  "/places/{}": [
+    "policies.view"
+  ],
+  "/places/{}/usage": [
+    "policies.view"
+  ],
+  "/policies": [
+    "policies.view"
+  ],
+  "/policies/{}": [
+    "policies.view"
+  ],
+  "/policies/{}/export": [
+    "policies.view"
+  ],
+  "/policies/{}/usage": [
+    "policies.view"
+  ],
+  "/reconnect-requests": [
+    "devices.enroll"
+  ],
+  "/reports/activity": [
+    "reports.view"
+  ],
+  "/reports/learning": [
+    "reports.view"
+  ],
+  "/reports/usage": [
+    "reports.view"
+  ],
+  "/requests": [
+    "chores.manage",
+    "requests.decide"
+  ],
+  "/retention": [
+    "settings.server"
+  ],
+  "/schedules": [
+    "policies.view"
+  ],
+  "/schedules/{}": [
+    "policies.view"
+  ],
+  "/schedules/{}/usage": [
+    "policies.view"
+  ],
+  "/screenshots/{}": [
+    "devices.screen"
+  ],
+  "/settings/server": [
+    "settings.server"
+  ],
+  "/settings/sign-in": [
+    "admin"
+  ],
+  "/signing-key": [
+    "devices.view"
+  ],
+  "/signing-key/certificate": [
+    "devices.view"
+  ],
+  "/software-groups": [
+    "policies.view"
+  ],
+  "/software-groups/{}": [
+    "policies.view"
+  ],
+  "/software-groups/{}/usage": [
+    "policies.view"
+  ],
+  "/terminals/{}/output": [
+    "devices.terminal"
+  ],
+  "/transfers/{}/content": [
+    "devices.files"
+  ],
+  "/updates": [
+    "admin"
+  ],
+  "/users": [
+    "users.manage"
+  ],
+  "/users/{}": [
+    "users.manage"
+  ],
+  "/users/{}/usage": [
+    "users.manage"
+  ],
+  "/wifi-groups": [
+    "policies.view"
+  ],
+  "/wifi-groups/{}": [
+    "policies.view"
+  ],
+  "/wifi-groups/{}/usage": [
+    "policies.view"
+  ]
+}

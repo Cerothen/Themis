@@ -194,8 +194,15 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 		t.Fatal("no game row for the upload", err)
 	}
 	dc.raw("GET", d+"/custom-games/"+id+"/versions/"+ver+"/package", "", nil, 200)
-	dc.do("GET", d+"/custom-games/"+id+"/state?childId="+child, nil, 404, nil)
+	var none, states = obj{}, []obj{}
+	dc.do("GET", d+"/custom-games/"+id+"/state?childId="+child, nil, 200, &none) // nothing yet is no error: apps ask for every game
+	if none["state"] != "{}" || none["updatedAt"] != "1970-01-01T00:00:00.000Z" {
+		t.Errorf("no saved state: %v", none)
+	}
 	dc.do("PUT", d+"/custom-games/"+id+"/state?childId="+child, obj{"state": "{}", "updatedAt": at}, 204, nil)
+	if dc.do("GET", d+"/custom-games/states?childId="+child, nil, 200, &states); len(states) != 1 || states[0]["gameId"] != id || states[0]["state"] != "{}" {
+		t.Errorf("saved states: %v", states)
+	}
 	var link obj
 	c.do("POST", v+"/custom-games/"+id+"/versions/"+ver+"/replay-url", nil, 200, &link)
 	c.raw("GET", link["url"].(string), "", nil, 200)

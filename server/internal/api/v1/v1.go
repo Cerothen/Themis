@@ -91,6 +91,9 @@ func Register(api huma.API, d *Deps) {
 	if d.Terminals == nil {
 		d.Terminals = &terminal.Sessions{Now: d.Now}
 	}
+	if d.Hub != nil {
+		d.Hub.Frame = d.PutFrame
+	}
 	registerEntities(api, d)
 	registerInstalls(api, d)
 	registerRequired(api, d)

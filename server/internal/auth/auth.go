@@ -228,6 +228,9 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 	return s.Sessions.LoadAndSave(inner)
 }
 
+// Resolve finds out who sent a request, as Middleware does; for connections that stay open.
+func (s *Service) Resolve(r *http.Request) (*Principal, error) { return s.resolve(r) }
+
 func (s *Service) resolve(r *http.Request) (*Principal, error) {
 	ctx := r.Context()
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {

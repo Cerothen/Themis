@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fromKey, inputQueue, type LiveInput } from './remoteKeys';
+import { fromKey, inputTo, type LiveInput } from './remoteKeys';
 
 const press = (key: string, o: Partial<KeyboardEvent> & { altGr?: boolean } = {}) =>
   fromKey({ key, code: '', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, getModifierState: (k) => k === 'AltGraph' && !!o.altGr, ...o });
@@ -18,22 +18,20 @@ test('keys and combinations; text is left to the browser', () => {
   expect(press('v', { metaKey: true })).toBeNull();
 });
 
-test('input goes out in order, letters together, and stops after a failure', async () => {
+test('input goes out in order, letters together', async () => {
   const sent: LiveInput[] = [];
-  const go: (() => void)[] = [];
   const errors: unknown[] = [];
-  let fail = false;
-  const put = inputQueue((v) => new Promise((ok, no) => { sent.push(v); go.push(() => (fail ? no(new Error('x')) : ok(null))); }), (e) => errors.push(e));
-  const next = async () => { go.shift()!(); await new Promise((r) => setTimeout(r)); };
+  let readyState: number = WebSocket.OPEN;
+  const put = inputTo(() => ({ readyState, send: (m) => sent.push(JSON.parse(m as string).data) }), (e) => errors.push(e));
   for (const c of 'abc') put({ kind: 'text', text: c });
+  expect(sent).toEqual([]);
   put({ kind: 'key', key: 'enter' });
-  expect(sent).toEqual([{ kind: 'text', text: 'a' }]);
-  await next();
-  expect(sent.at(-1)).toEqual({ kind: 'text', text: 'bc' });
-  fail = true;
-  await next();
-  expect(sent).toHaveLength(2);
-  expect(errors).toHaveLength(1);
+  put({ kind: 'text', text: 'd' });
+  await expect.poll(() => sent).toEqual([{ kind: 'text', text: 'abc' }, { kind: 'key', key: 'enter' }, { kind: 'text', text: 'd' }]);
+  put({ kind: 'text', text: 'x'.repeat(3000) });
+  put({ kind: 'text', text: 'y'.repeat(3000) });
+  await expect.poll(() => sent.slice(3).map((v) => v.text!.length)).toEqual([3000, 3000]);
+  readyState = WebSocket.CLOSED;
   put({ kind: 'home' });
-  expect(sent.at(-1)).toEqual({ kind: 'home' });
+  expect(errors).toHaveLength(1);
 });

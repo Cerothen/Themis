@@ -141,8 +141,26 @@ class LiveServerTest {
         assertEquals(hash, app.client.bundle().child(child)!!.credential!!.hash)
 
         app.client.putNow(NowReport(child, "limited", 60, "com.example.game"))
-        assertNull(app.client.gameState("none", child))
+        assertTrue(app.client.gameStates(child).none { it.gameId == "none" })
         app.client.latestApp()
+    }
+
+    /** Pictures of a live view go over the open web socket once a signed answer allowed it. */
+    @Test
+    fun sendsPicturesOverTheSocket(): Unit = runBlocking {
+        val id = enrol()
+        val open = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val ws = app.client.openSocket(object : okhttp3.WebSocketListener() {
+            override fun onOpen(webSocket: okhttp3.WebSocket, response: okhttp3.Response) { open.complete(Unit) }
+        })
+        open.await()
+        assertTrue(app.client.sendLiveFrame(byteArrayOf(1)))
+        app.store.serverUrl = "http://127.0.0.1:1" // a request would fail now
+        assertTrue(app.client.sendLiveFrame(byteArrayOf(1, 2)))
+        app.store.serverUrl = base
+        assertEquals(2, send("GET", "/devices/$id/live", null).size)
+        app.client.stopLive()
+        ws.cancel()
     }
 
     @Test

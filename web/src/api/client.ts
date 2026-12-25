@@ -1,9 +1,10 @@
 import createClient from 'openapi-fetch';
 import type { components, paths } from './schema';
 import { ApiError, codeFor } from './errors';
+import { http } from './http';
 
 /** Typed client for the server API, generated from server/openapi/openapi.yaml. */
-export const api = createClient<paths>({ baseUrl: '', credentials: 'same-origin' });
+export const api = createClient<paths>({ baseUrl: '', credentials: 'same-origin', fetch: http });
 
 export type Schemas = components['schemas'];
 export { ApiError };

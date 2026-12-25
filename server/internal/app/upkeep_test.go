@@ -274,7 +274,9 @@ func TestCustomGameRounds(t *testing.T) {
 	}
 	d.do("PUT", "/api/device/v1/custom-games/"+game+"/state?childId="+other, obj{"state": `{}`, "updatedAt": "2026-12-21T10:00:00Z"}, 404, nil)
 	c.do("DELETE", "/api/v1/children/"+sam+"/custom-games/"+game+"/state", nil, 204, nil)
-	d.do("GET", "/api/device/v1/custom-games/"+game+"/state?childId="+sam, nil, 404, nil)
+	if d.do("GET", "/api/device/v1/custom-games/"+game+"/state?childId="+sam, nil, 200, &st); st["state"] != "{}" {
+		t.Errorf("after the reset: %v", st)
+	}
 
 	// The version that was played goes only when asked for with its rounds, and not as the last one.
 	at := "/api/v1/custom-games/" + game + "/versions/" + v["version"].(string)
