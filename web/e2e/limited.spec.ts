@@ -41,7 +41,8 @@ async function walk(page: Page) {
         await inside.nth(j).click();
         await page.waitForTimeout(150);
       }
-      await page.getByRole('dialog').last().getByRole('button', { name: 'Close' }).first().click();
+      // Gone already when another test deleted the item meanwhile.
+      if (await page.getByRole('dialog').count()) await page.getByRole('dialog').last().getByRole('button', { name: 'Close' }).first().click();
     }
   }
 }
