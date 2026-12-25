@@ -225,6 +225,25 @@ class LauncherTest {
         app.store.rules = null; shot("no-rules")
     }
 
+    @Test
+    fun `the apps stay where they are, whatever the time says`() {
+        for (size in listOf("w411dp-h891dp-port", "w800dp-h1280dp-port", "w1280dp-h800dp-land", "w800dp-h360dp-land")) for (text in listOf(1f, 1.3f, 2f)) {
+            RuntimeEnvironment.setFontScale(text)
+            RuntimeEnvironment.setQualifiers("$size-mdpi")
+            app.store.ledger = emptyList()
+            val used = listOf(LedgerEntry(LedgerKind.USED, 5400, "s/w/1", "c", 1, Instant.now().toString()))
+            val states = mapOf("limited" to (Mode.TIME_LIMITED to emptyList()), "used up" to (Mode.TIME_LIMITED to used), "no limit" to (Mode.UNLIMITED to emptyList()), "locked" to (Mode.NO_ACCESS to emptyList<LedgerEntry>()))
+            val at = states.mapValues { (_, s) ->
+                app.store.rules = rules(s.first)
+                app.store.ledger = s.second
+                val c = Robolectric.buildActivity(LauncherActivity::class.java).setup()
+                settle(c)
+                listOf("time", "app.blocks", "app.browser").map(::bounds).also { c.pause().stop().destroy() }
+            }
+            assertEquals("$size, text $text: $at", 1, at.values.toSet().size)
+        }
+    }
+
     // --- Which home screen -------------------------------------------------------------------------------
 
     private fun enabled(c: ComponentName) = app.packageManager.getComponentEnabledSetting(c) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED

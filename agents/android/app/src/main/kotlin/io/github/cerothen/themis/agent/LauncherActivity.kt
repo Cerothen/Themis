@@ -297,13 +297,14 @@ class LauncherActivity : ComponentActivity() {
                 val dock = @Composable { m: Modifier -> if (shown.isNotEmpty()) Dock(shown, v, layout, m) { if (it == DockButton.MORE) menu = MENU_MORE else press(it) } }
                 Row(Modifier.fillMaxSize().padding(horizontal = HomeLayout.EDGE.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Top(v, layout, Modifier.width(layout.gridWidth.dp).padding(top = HomeLayout.EDGE.dp)) { menu = MENU_CHILD }
+                        Top(v, layout, Modifier.padding(top = HomeLayout.EDGE.dp).width(layout.gridWidth.dp).height(HomeLayout.topHeight(layout.dockAtSide, text).dp)) { menu = MENU_CHILD }
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = if (layout.dockAtSide) 6.dp else 14.dp), contentAlignment = Alignment.TopCenter) {
                             if (v.apps.isEmpty() || v.lockout == Lockout.State.LOCKED) Empty(v) else Apps(v, layout, maxHeight, first, pressed) { first = it }
                         }
-                        if (!layout.dockAtSide) dock(Modifier.padding(bottom = HomeLayout.EDGE.dp))
+                        // The bar keeps its room without a button in it, so that the apps stay where they are.
+                        if (!layout.dockAtSide) Box(Modifier.padding(bottom = HomeLayout.EDGE.dp).height(HomeLayout.dockHeight(text).dp)) { dock(Modifier) }
                     }
-                    if (layout.dockAtSide) Box(Modifier.fillMaxHeight().padding(start = HomeLayout.EDGE.dp), contentAlignment = Alignment.Center) { dock(Modifier.width(HomeLayout.SIDE.dp)) }
+                    if (layout.dockAtSide) Box(Modifier.fillMaxHeight().padding(start = HomeLayout.EDGE.dp).width(HomeLayout.SIDE.dp), contentAlignment = Alignment.Center) { dock(Modifier.width(HomeLayout.SIDE.dp)) }
                 }
                 when (menu) {
                     MENU_CHILD -> ChildMenu(v) { menu = "" }
@@ -330,7 +331,7 @@ class LauncherActivity : ComponentActivity() {
                 else Box(Modifier.size(if (low) 40.dp else 48.dp).clip(CircleShape).background(Glass), contentAlignment = Alignment.Center) { BrandLogo(26.dp) }
                 if (wide) Text(if (child != null) stringResource(R.string.hi, child.name) else brandName(this@LauncherActivity), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Time(v, low, if (wide) Modifier.width(400.dp) else Modifier.weight(1f))
+            Time(v, low, (if (wide) Modifier.width(400.dp) else Modifier.weight(1f)).fillMaxHeight())
         }
     }
 
@@ -355,11 +356,11 @@ class LauncherActivity : ComponentActivity() {
         Column(
             modifier.clip(RoundedCornerShape(16.dp)).background(Glass).clickable(role = Role.Button) { open(Page.HOME) }
                 .semantics(mergeDescendants = true) { }.testTag("time").padding(horizontal = 14.dp, vertical = if (low) 6.dp else 11.dp),
-            verticalArrangement = Arrangement.spacedBy(if (low) 4.dp else 8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (low) 4.dp else 8.dp, Alignment.CenterVertically),
         ) {
             // Where both don't fit, the time left is what counts.
             FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, maxLines = 1) {
-                Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), maxLines = if (bar == null) 2 else 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), maxLines = if (bar == null && !low) 2 else 1, overflow = TextOverflow.Ellipsis)
                 if (side.isNotEmpty()) Text(side, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             if (bar != null) Bar(bar, if (low) 12.dp else 16.dp)
@@ -410,7 +411,7 @@ class LauncherActivity : ComponentActivity() {
             snapshotFlow { state.settledPage }.collect { if (it != layout.pageOf(inView)) onFirst(it * layout.perPage) }
         }
         LaunchedEffect(pressed) { if (pressed > 0) state.animateScrollToPage(0) }
-        val dots = if (pages > 1) 20.dp else 0.dp
+        val dots = 20.dp // kept free with a single page too
         val cell = minOf((height - dots) / layout.rows, (HomeLayout.cellHeight(layout.icon, LocalDensity.current.fontScale) * 1.35f).dp)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             HorizontalPager(state, Modifier.weight(1f).width(layout.gridWidth.dp).testTag("apps"), verticalAlignment = Alignment.Top) { page ->
@@ -422,7 +423,7 @@ class LauncherActivity : ComponentActivity() {
                     }
                 }
             }
-            if (pages > 1) {
+            if (pages <= 1) Spacer(Modifier.height(dots)) else {
                 val at = stringResource(R.string.home_page, state.currentPage + 1, pages)
                 Row(Modifier.height(dots).clearAndSetSemantics { contentDescription = at }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     repeat(pages) { Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (it == state.currentPage) 1f else 0.35f))) }
@@ -437,8 +438,8 @@ class LauncherActivity : ComponentActivity() {
         val said = if (closed) stringResource(R.string.home_closed, a.label) else a.label
         val picture by produceState(HomeApps.iconNow(a.component), a.component) { if (value == null) value = withContext(Dispatchers.IO) { HomeApps.icon(this@LauncherActivity, a.component) } }
         Column(
-            modifier.clip(RoundedCornerShape(16.dp)).testTag(a.component.packageName).clickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = said }.padding(top = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier.clip(RoundedCornerShape(16.dp)).testTag(a.component.packageName).clickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = said }.padding(top = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(Modifier.size(icon)) {
                 val m = Modifier.fillMaxSize()
@@ -450,8 +451,8 @@ class LauncherActivity : ComponentActivity() {
                 ) { Icon(painterResource(R.drawable.ic_home_lock), null, Modifier.size(icon * 0.24f), tint = MaterialTheme.colorScheme.background) }
             }
             Text(
-                a.label, Modifier.fillMaxWidth().padding(horizontal = 4.dp).alpha(if (closed) 0.6f else 1f), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelMedium.copy(fontSize = if (icon > 60.dp) 14.sp else 12.sp, lineHeight = 16.sp, shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 6f)),
+                a.label, Modifier.fillMaxWidth().padding(horizontal = 2.dp).alpha(if (closed) 0.6f else 1f), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = if (icon >= 60.dp) 14.sp else 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 6f)),
                 color = MaterialTheme.colorScheme.onBackground,
             )
         }

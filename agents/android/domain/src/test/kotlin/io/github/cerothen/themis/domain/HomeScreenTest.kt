@@ -76,7 +76,9 @@ class HomeScreenTest {
             assertTrue(l.columns >= if (text > 1.5f) 1 else if (l.dockAtSide) 2 else 3, at)
             assertTrue(l.dockRoom >= 3, at)
         }
-        assertEquals(listOf(4, false), HomeLayout.of(360, 760).let { listOf(it.columns, it.dockAtSide) })
+        assertEquals(listOf(5, 5), HomeLayout.of(360, 760).let { listOf(it.columns, it.rows) })
+        assertEquals(listOf(9, 5), HomeLayout.of(1280, 752).let { listOf(it.columns, it.rows) })
+        assertEquals(listOf(5, false), HomeLayout.of(360, 760).let { listOf(it.columns, it.dockAtSide) })
         assertEquals(true, HomeLayout.of(800, 340).dockAtSide)
         assertEquals(1080, HomeLayout.of(1920, 1100).gridWidth)
     }

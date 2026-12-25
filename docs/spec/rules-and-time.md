@@ -122,7 +122,7 @@ Fixtures in `shared/fixtures/bundle-v2/` hold bundles with expected decisions. T
 - **Locked down** puts the device in lock task mode with the allowed apps, through the same code as **Must sign in** (`SignInHold`), so only one of the two owns it at a time.
 - **Which apps** (`HomeScreen.tile`): what the software groups and `software.unmatched` allow. An app the device can't block is hidden unless a group names it. What is always blocked, suspended by a parent or outside the account's app list never appears. What is closed only by time is shown grey or hidden (`home.closed_apps`).
 - **Time bar** (`TimeBar`): what is left of what the child got so far. It changes on whole minutes and only while it is on the screen. No bar without a limit.
-- **Layout** (`HomeLayout`) goes by the space alone: columns, rows, icon size and whether the buttons stand below or at the side. After a turn the page that holds the first app in view is shown.
+- **Layout** (`HomeLayout`) goes by the space alone: columns, rows, icon size and whether the buttons stand below or at the side. The time card, the page dots and the button bar keep the same room in every state, so the apps never move when the time does. After a turn the page that holds the first app in view is shown.
 - **Safeguard:** the app marks while its home screen is on the screen. If it ends three times in 5 minutes with the mark set, the device gets its own home screen back and reports `home_failed` once a day. It is tried again after an update of the app or when the setting goes back to `free`.
 - Its time counts like that of any home screen, only with `time.count_system_apps`.
 

@@ -107,14 +107,14 @@ data class HomeLayout(
         fun of(width: Int, height: Int, text: Float = 1f): HomeLayout {
             val side = height < LOW && width > height
             val big = minOf(width, height) >= BIG
-            val icon = if (big) 72 else if (minOf(width, height) < 340) 48 else 56
+            val icon = if (big) 60 else if (minOf(width, height) < 340) 44 else 48
             val w = (width - 2 * EDGE - if (side) SIDE + EDGE else 0).coerceIn(1, WIDEST)
             val h = height - EDGE - topHeight(side, text) - DOTS - (if (side) 6 else 14) - if (side) EDGE else dockHeight(text) + 2 * EDGE
-            val cellWidth = maxOf(icon + 20, (if (big) 128 else 76).let { (it * text.coerceAtMost(1.6f)).toInt() })
+            val cellWidth = maxOf(icon + 16, (if (big) 110 else 64).let { (it * text.coerceAtMost(1.6f)).toInt() })
             return HomeLayout(
                 dockAtSide = side,
-                columns = (w / cellWidth).coerceIn(1, 8),
-                rows = (h / cellHeight(icon, text)).coerceIn(1, 8),
+                columns = (w / cellWidth).coerceIn(1, 10),
+                rows = (h / cellHeight(icon, text)).coerceIn(1, 10),
                 icon = icon,
                 gridWidth = w,
                 dockRoom = if (side) ((height - 2 * EDGE) / (BUTTON_HEIGHT * text.coerceIn(1f, 1.3f))).toInt().coerceAtLeast(2)
@@ -123,11 +123,12 @@ data class HomeLayout(
         }
 
         const val SIDE = 84
-        fun topHeight(low: Boolean, text: Float): Int = if (low) (48 * maxOf(1f, text)).toInt() else (76 * maxOf(1f, text)).toInt()
+        /** The same with and without a time bar, so that the apps below never move. */
+        fun topHeight(low: Boolean, text: Float): Int = if (low) (52 * maxOf(1f, text)).toInt() else (76 * maxOf(1f, text)).toInt()
         fun dockHeight(text: Float): Int = (BAR * maxOf(1f, (1 + text) / 2)).toInt()
 
-        /** Icon, a gap and two lines of name. */
-        fun cellHeight(icon: Int, text: Float): Int = icon + 18 + (32 * text).toInt()
+        /** Icon, small gaps and two lines of name. */
+        fun cellHeight(icon: Int, text: Float): Int = icon + 10 + (32 * text).toInt()
 
         /**
          * The [wanted] buttons that fit in [room]. Switching child and the bank also open from the
