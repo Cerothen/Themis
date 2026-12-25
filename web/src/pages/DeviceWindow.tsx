@@ -252,6 +252,26 @@ export function DeviceStatusPanel({ id }: { id: string }) {
   );
 }
 
+export interface Message { title: string; body: string; fullScreen: boolean }
+
+/** What to write in a message to a device. Call `sent` to empty it for the next one. */
+export function MessageForm({ onSend, sending, disabled }: { onSend: (m: Message, sent: () => void) => void; sending?: boolean; disabled?: boolean }) {
+  const { t } = useTranslation();
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [full, setFull] = useState(false);
+  return (
+    <Stack gap="xs">
+      <TextInput label={t('dev.messageTitle')} value={title} maxLength={100} onChange={(e) => setTitle(e.currentTarget.value)} />
+      <Textarea label={t('dev.messageBody')} value={body} maxLength={1000} autosize minRows={2} onChange={(e) => setBody(e.currentTarget.value)} />
+      <Group>
+        <Switch {...info('fullScreen', t('dev.fullScreen'))} checked={full} onChange={(e) => setFull(e.currentTarget.checked)} />
+        <Button loading={sending} disabled={disabled || !body.trim()} onClick={() => onSend({ title, body, fullScreen: full }, () => { setTitle(''); setBody(''); })}>{t('dev.send')}</Button>
+      </Group>
+    </Stack>
+  );
+}
+
 /** One-tap commands, a message, the override PIN, and ways to stop managing the device. */
 export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
   const { t } = useTranslation();
@@ -262,9 +282,6 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
   const qc = useQueryClient();
   const send = useSend(id);
   const [minutes, setMinutes] = useState('15');
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [full, setFull] = useState(false);
   const [password, setPassword] = useState('');
   const [pin, setPin] = useState<Schemas['OverridePIN'] | null>(null);
   const show = useMutation({ mutationFn: () => unwrap(api.GET('/api/v1/devices/{id}/pin', { params: { path: { id } } })), onSuccess: setPin, onError: failed });
@@ -298,14 +315,7 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
             </Group>
           </KtFieldset>
           <KtFieldset legend={t('dev.message')}>
-            <Stack gap="xs">
-              <TextInput label={t('dev.messageTitle')} value={title} maxLength={100} onChange={(e) => setTitle(e.currentTarget.value)} />
-              <Textarea label={t('dev.messageBody')} value={body} maxLength={1000} autosize minRows={2} onChange={(e) => setBody(e.currentTarget.value)} />
-              <Group>
-                <Switch {...info('fullScreen', t('dev.fullScreen'))} checked={full} onChange={(e) => setFull(e.currentTarget.checked)} />
-                <Button disabled={!body.trim()} onClick={() => send.mutate({ kind: 'message', payload: { title, body, fullScreen: full } }, { onSuccess: () => { setTitle(''); setBody(''); } })}>{t('dev.send')}</Button>
-              </Group>
-            </Stack>
+            <MessageForm onSend={(payload, sent) => send.mutate({ kind: 'message', payload }, { onSuccess: sent })} />
           </KtFieldset>
           {admin && (
             <KtFieldset legend={t('dev.lockPassword')}>

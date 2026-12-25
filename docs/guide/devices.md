@@ -20,6 +20,8 @@ Click a device to open its window. The bar at the bottom has **Wake** (make it c
 
 The **⋯** menu of a row does the common things without opening the window: open the screen, wake, sync, ring, locate, turn the screen off or unlock it, pause the rules for 15 minutes or turn them back on, and update the app. It lists only what that system can do and you may do.
 
+To send one message to several devices, tick them and press **Send a message**. A device that is asleep gets it when it connects.
+
 > **Note:** The child always sees a notice when you look at the screen or at files or open a terminal, and a permanent one that the device is managed.
 
 ## Status

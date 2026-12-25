@@ -1,6 +1,6 @@
 import { Button, Card, Chip, Group, Menu, SegmentedControl, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconChevronDown } from '@tabler/icons-react';
+import { IconChevronDown, IconMessage } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,7 @@ import { useCan } from '../api/hooks';
 import { Info } from '../help/help';
 import { KtColorDot } from '../kit/KtColorBadge';
 import { useFormat } from '../lib/format';
+import { ToChildren } from './SendMessage';
 
 type Child = Schemas['ChildLive'];
 type Mode = Schemas['TempWindow']['mode'];
@@ -33,6 +34,7 @@ export function QuickActions() {
   const fmt = useFormat();
   const qc = useQueryClient();
   const [picked, setPicked] = useState<string[]>([]);
+  const [writing, setWriting] = useState(false);
   const [lasts, setLasts] = useState(String(LASTS[1]));
   const children = useQuery({ queryKey: ['live'], queryFn: () => unwrap(api.GET('/api/v1/live')), refetchInterval: 60_000 }).data?.children?.filter((c) => can('children.time', c.id)) ?? [];
   const chosen = children.length === 1 ? children : children.filter((c) => picked.includes(c.id));
@@ -114,6 +116,8 @@ export function QuickActions() {
             {chosen.some((c) => c.tempUntil) && <Button variant="default" disabled={off} onClick={back}>{t('quick.back')}</Button>}
           </Group>
         </Stack>
+        {can('devices.command') && <Group><Button variant="light" leftSection={<IconMessage size={16} />} disabled={off} onClick={() => setWriting(true)}>{t('dev.message')}</Button></Group>}
+        {writing && <ToChildren rows={chosen} onClose={() => setWriting(false)} />}
       </Stack>
     </Card>
   );

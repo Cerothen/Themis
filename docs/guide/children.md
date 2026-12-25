@@ -6,6 +6,8 @@ A child is a person with rules, a grade, a time bank and a sign-in. Rules, time 
 
 **New child** needs only a name. Click a child to open the editor; each tab is described below.
 
+To tell several children something, tick them and press **Send a message**, or use the [dashboard](dashboard.md); for one child it is in the **⋯** menu of the row. The message goes to the device each child is using at that moment. The window names those devices, and the children who are using none and won't get it.
+
 **General** has the name, colour and note, a picture or symbol, the school **grade** (JK to 8, about 4 to 14 years) that sets how hard learning games are, and three aids that games follow: *Reduce motion*, *Color-blind friendly* and *High contrast*.
 
 ## Time

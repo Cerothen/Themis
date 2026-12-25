@@ -41,6 +41,15 @@ export interface Related {
   empty: unknown;
 }
 
+export interface Together {
+  /** Translation key (use tk). */
+  label: string;
+  icon?: ReactNode;
+  may: (can: ReturnType<typeof useCan>) => boolean;
+  mayRow?: (can: ReturnType<typeof useCan>, r: Ent) => boolean;
+  Dialog: ComponentType<{ rows: Ent[]; onClose: () => void }>;
+}
+
 export interface EntityDef {
   /** Entity kind for locks and the editor registry, e.g. child. */
   kind: string;
@@ -79,6 +88,8 @@ export interface EntityDef {
   query?: Record<string, string>;
   /** More actions in the row menu; called as a hook. */
   useRowActions?: () => KtRowAction<Ent>[];
+  /** What can be done with one item or with all that are ticked, in a dialog. */
+  together?: Together[];
   /** Items that can't be deleted. */
   keep?: (r: Ent) => boolean;
 }
@@ -325,6 +336,8 @@ export function defineEntity(def: EntityDef) {
     const rows = useMemo(() => (list.data ?? []).filter((r) => !filter || filter(r)).map(more), [list.data, filter, more]);
     const locks = useQuery({ queryKey: ['locks', def.kind], queryFn: () => rest<Schemas['LockInfo'][] | null>('GET', `${API}/locks?kind=${def.kind}`) }).data;
     const [bulkColor, setBulkColor] = useState<{ ids: string[]; color: string } | null>(null);
+    const [doing, setDoing] = useState<{ what: Together; rows: Ent[] } | null>(null);
+    const together = (def.together ?? []).filter((x) => x.may(can));
     const canEdit = can(def.editPerm);
     const mayEdit = (r: Ent) => can(def.editPerm, scoped(def.kind) ? r.id : undefined);
     const cols = useMemo<KtColumn<Ent>[]>(() => {
@@ -392,10 +405,12 @@ export function defineEntity(def: EntityDef) {
           columns={cols}
           onOpen={(r) => ed.open(def.kind, r.id)}
           openLabel={canEdit ? t('common.edit') : t('common.open')}
-          actions={[...actions, ...rowActions, ...(def.noDelete || fixed || !canEdit ? [] : [{ label: t('common.delete'), color: 'red', hidden: (r: Ent) => !mayEdit(r) || !!def.keep?.(r), onClick: (r: Ent) => void remove([r]) }])]}
+          actions={[...actions, ...rowActions, ...together.map((x) => ({ group: 'together', label: t(x.label), icon: x.icon, hidden: (r: Ent) => !!x.mayRow && !x.mayRow(can, r), onClick: (r: Ent) => setDoing({ what: x, rows: [r] }) })), ...(def.noDelete || fixed || !canEdit ? [] : [{ label: t('common.delete'), color: 'red', hidden: (r: Ent) => !mayEdit(r) || !!def.keep?.(r), onClick: (r: Ent) => void remove([r]) }])]}
+          bulkActions={together.map((x) => ({ label: t(x.label), onClick: (rows: Ent[]) => setDoing({ what: x, rows }) }))}
           onBulkEdit={canEdit && !fixed ? (rows) => setBulkColor({ ids: rows.map((r) => r.id), color: '' }) : undefined}
           onBulkDelete={canEdit && !fixed && !def.noDelete ? (rows) => void remove(rows) : undefined}
         />
+        {doing && <doing.what.Dialog rows={doing.rows} onClose={() => setDoing(null)} />}
         <Modal opened={!!bulkColor} onClose={() => setBulkColor(null)} title={t('f.bulkColor')}>
           <Stack>
             <ColorInput label={t('f.color')} value={bulkColor?.color ?? ''} onChange={(v) => setBulkColor((b) => b && { ...b, color: v })} swatches={PALETTE} withPicker={false} format="hex" />

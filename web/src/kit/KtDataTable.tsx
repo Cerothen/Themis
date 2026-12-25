@@ -1,4 +1,4 @@
-import { ActionIcon, Badge, Button, Card, Center, CloseButton, Group, Loader, Menu, Pagination, Select, Stack, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Badge, Button, Card, Center, Checkbox, CloseButton, Group, Loader, Menu, Pagination, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { IconDotsVertical, IconDownload, IconFilter } from '@tabler/icons-react';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
@@ -245,7 +245,11 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
         {shown.map((row) => (
           <Card key={p.id(row)} withBorder padding="sm" onClick={() => p.onOpen?.(row)} className={lit(row)} style={{ cursor: p.onOpen ? 'pointer' : undefined, ...look(row) }}>
             <Group justify="space-between" wrap="nowrap" align="flex-start">
-              <Stack gap={2} style={{ minWidth: 0 }}>
+              {selectable && !p.fixed?.(row) && (
+                <Checkbox aria-label={t('common.select')} checked={sel.some((s) => p.id(s) === p.id(row))} onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => setSelected(e.currentTarget.checked ? [...sel, row] : sel.filter((s) => p.id(s) !== p.id(row)))} />
+              )}
+              <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
                 <Text fw={600}>{title.render ? title.render(row) : String(title.value(row) ?? '')}</Text>
                 {kv.map((c) => (
                   <Text key={c.key} size="sm" c="dimmed" fw="inherit">
