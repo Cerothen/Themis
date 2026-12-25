@@ -3,6 +3,8 @@
 package api
 
 import (
+	"errors"
+	"log/slog"
 	"net/http"
 	"reflect"
 	"strings"
@@ -35,11 +37,21 @@ func New(r chi.Router, d *v1.Deps) huma.API {
 		"device":  {Type: "http", Scheme: "bearer", Description: "Short-lived device token from POST /api/device/v1/session"},
 	}
 	cfg.Components.Schemas = huma.NewMapRegistry("#/components/schemas/", schemaNamer)
+	huma.NewErrorWithContext = hideInternals
 	a := humachi.New(r, cfg)
 	a.UseMiddleware(gate(a))
 	v1.Register(a, d)
 	device.Register(a, d)
 	return a
+}
+
+// hideInternals keeps the database's and the system's own words out of answers; the log has them.
+func hideInternals(c huma.Context, status int, msg string, errs ...error) huma.StatusError {
+	if status == http.StatusInternalServerError {
+		slog.Error("a request failed", "operation", c.Operation().OperationID, "error", errors.Join(errs...))
+		errs = nil
+	}
+	return huma.NewError(status, msg, errs...)
 }
 
 // open names the operations that answer without a sign-in or a device's token.

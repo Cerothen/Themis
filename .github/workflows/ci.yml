@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/go
         with:
           cache: test
@@ -56,16 +56,32 @@ jobs:
           go vet ./...
           go test ./...
 
+  security:
+    # Attacks on a running server, races in what stays open, and known holes in the libraries.
+    # CodeQL has its own workflow.
+    if: inputs.version || inputs.what == 'everything' || inputs.what == 'checks'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/go
+        with:
+          cache: security
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: make test-security
+
   web:
     if: inputs.version || inputs.what == 'everything' || inputs.what == 'checks'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/go
         with:
           cache: linux-amd64
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -106,8 +122,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -130,11 +146,11 @@ jobs:
           - { name: arm64, targets: linux/arm64 windows/arm64 }
           - { name: armv7, targets: linux/arm/7 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/go
         with:
           cache: packages-${{ matrix.name }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -162,7 +178,7 @@ jobs:
           # Without a release: the commit time, so every build of one commit gets the same version.
           export VERSION="${VERSION:-s$(TZ=UTC git log -1 --date=format-local:%y.%m.%d%H%M --format=%cd)}"
           deploy/release-server.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: server-${{ matrix.name }}
           path: dist/release/*
@@ -175,11 +191,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/go
         with:
           cache: windows-app
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -203,7 +219,7 @@ jobs:
           export version="${VERSION:-s$(TZ=UTC git log -1 --date=format-local:%y.%m.%d%H%M --format=%cd)}"
           agents/windows/build.sh "w${version#s}" dist/windows/app-setup.exe
           test -n "$VERSION" || agents/windows/build.sh "w${version#s}" dist/windows/app-setup-debug.exe debug
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-app
           path: dist/windows/*.exe
@@ -216,13 +232,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/android
       - working-directory: agents/android
         run: >
           ./gradlew :domain:test :app:testDebugUnitTest :app:assembleDebug :app:lintVitalRelease
           --console=plain -PthemisBuildTime="$(git log -1 --format=%cI)"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android-debug
           path: agents/android/app/build/outputs/apk/debug/*.apk
@@ -235,7 +251,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/android
       - name: Build
         working-directory: agents/android
@@ -249,7 +265,7 @@ jobs:
         run: |
           n=$(unzip -p agents/android/app/build/outputs/apk/release/app-release-unsigned.apk 'classes*.dex' | grep -c -a -P '\x06123456\x00' || true)
           test "$n" = 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android-release
           path: agents/android/app/build/outputs/apk/release/*.apk

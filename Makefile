@@ -7,7 +7,7 @@ LDFLAGS := -s -w \
 	-X github.com/Cerothen/themis/server/internal/version.Commit=$(COMMIT) \
 	-X github.com/Cerothen/themis/server/internal/version.BuiltAt=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
-.PHONY: all web games server openapi test generate test-agent test-agent-live test-browser test-emulator test-games windows-app test-windows test-ios
+.PHONY: all web games server openapi test generate test-agent test-agent-live test-browser test-emulator test-games windows-app test-windows test-ios test-security
 all: web games server
 
 web:
@@ -33,6 +33,18 @@ openapi:
 test:
 	cd server && go vet ./... && go test ./...
 	cd web && npm run typecheck && npm test
+
+# Security only: attacks on a running server (docs/spec/security.md), races in the connections that
+# stay open, and libraries with known holes. The race detector needs a C compiler.
+VULNDB ?= https://vuln.go.dev
+VULNCHECK := $(CURDIR)/dist/tools/govulncheck -db $(VULNDB)
+test-security:
+	GOBIN=$(CURDIR)/dist/tools go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+	cd server && go test ./internal/app ./internal/auth ./internal/ca ./internal/guard ./internal/seal
+	cd server && CGO_ENABLED=1 go test -race ./internal/hub ./internal/terminal
+	cd server && $(VULNCHECK) ./...
+	cd agents/windows && $(VULNCHECK) ./... && GOOS=windows $(VULNCHECK) ./...
+	for d in web games agents/windows/ui; do (cd $$d && npm audit --omit=dev) || exit 1; done
 
 # The web app in a browser against a server with sample data. Run `make web server SERVER_VERSION=dev` first (a
 # test expects a development build), and once

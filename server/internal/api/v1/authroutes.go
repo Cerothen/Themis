@@ -390,7 +390,7 @@ func registerAuth(api huma.API, d *Deps) {
 			if err == nil {
 				d.Audit(ctx, "token.created", "token/"+out.Body.ID, map[string]any{"name": in.Body.Name})
 			}
-			return out, err
+			return out, crud.Err(err)
 		})
 	huma.Register(api, huma.Operation{OperationID: "revoke-my-token", Method: http.MethodDelete, Path: Prefix + "/me/tokens/{id}", Tags: me, Summary: "Revoke a personal access token", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *idPath) (*struct{}, error) {

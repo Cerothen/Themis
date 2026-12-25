@@ -1,0 +1,61 @@
+name: CodeQL
+# GitHub's own search for security holes. Like CI it is started by hand, to stay within the
+# account's Actions limit, and a release calls it too.
+# Results appear under Security > Code scanning. GitHub offers that for public repositories (or with
+# a paid plan), so in a private one nothing runs.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: ${{ matrix.language }}
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Everything written in Go: the server, the Windows app and the bridge of the iOS app.
+          - { language: go, build-mode: manual }
+          # The web app, the games, the pages of the Windows app.
+          - { language: javascript-typescript, build-mode: none }
+          # The Android app. Kotlin has to be compiled while CodeQL watches.
+          - { language: java-kotlin, build-mode: manual }
+          # These workflows themselves.
+          - { language: actions, build-mode: none }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/go
+        if: matrix.language == 'go'
+        with:
+          cache: codeql
+      - uses: ./.github/actions/android
+        if: matrix.language == 'java-kotlin'
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+      - name: Build the Go programs
+        if: matrix.language == 'go'
+        env:
+          CGO_ENABLED: 0
+        run: |
+          (cd server && go build ./...)
+          (cd agents/windows && go build ./... && GOOS=windows go build -o /dev/null ./cmd/agent)
+          (cd agents/ios/bridge && go build ./...)
+      - name: Build the Android app
+        if: matrix.language == 'java-kotlin'
+        working-directory: agents/android
+        run: ./gradlew :app:compileDebugKotlin --no-daemon --no-build-cache --rerun-tasks --console=plain
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

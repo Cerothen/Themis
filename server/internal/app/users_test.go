@@ -91,10 +91,10 @@ func TestDeviceUsers(t *testing.T) {
 	if len(listed) != 1 || listed[0]["id"] != d.id {
 		t.Errorf("devices: %v", listed)
 	}
-	u.do("PUT", "/api/device/v1/now", obj{"childId": sam, "state": "unlimited", "package": "org.school"}, 204, nil)
+	u.do("PUT", "/api/device/v1/now", obj{"childId": ana, "state": "unlimited", "package": "org.school"}, 204, nil)
 	var live struct{ Devices []obj }
 	c.do("GET", "/api/v1/live", nil, 200, &live)
-	if len(live.Devices) != 1 || live.Devices[0]["id"] != d.id || live.Devices[0]["name"] != "Tablet" || live.Devices[0]["now"].(obj)["childId"] != sam {
+	if len(live.Devices) != 1 || live.Devices[0]["id"] != d.id || live.Devices[0]["name"] != "Tablet" || live.Devices[0]["now"].(obj)["childId"] != ana {
 		t.Errorf("dashboard: %v", live.Devices)
 	}
 
@@ -151,7 +151,7 @@ func TestDeviceUsers(t *testing.T) {
 		t.Errorf("commands of the device: %v", sent)
 	}
 	in, _ := status()["inUse"].(obj)
-	if in["name"] != "Sam" || in["main"] != false || in["deviceId"] != u.id || status()["now"].(obj)["childId"] != sam {
+	if in["name"] != "Sam" || in["main"] != false || in["deviceId"] != u.id || status()["now"].(obj)["childId"] != ana {
 		t.Errorf("the account on the screen: %v", status())
 	}
 	// What only the main account allows is refused with the way out.

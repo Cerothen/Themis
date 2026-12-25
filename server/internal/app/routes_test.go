@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -24,7 +25,7 @@ import (
 
 // sample makes the smallest body a schema accepts, so that a request gets past validation and
 // reaches the permission check.
-func sample(api *huma.OpenAPI, s *huma.Schema, name string, depth int) any {
+func sample(api *huma.OpenAPI, s *huma.Schema, name string, depth int, all ...bool) any {
 	if s.Ref != "" {
 		s = api.Components.Schemas.SchemaFromRef(s.Ref)
 	}
@@ -36,7 +37,14 @@ func sample(api *huma.OpenAPI, s *huma.Schema, name string, depth int) any {
 		out := obj{}
 		for _, r := range s.Required {
 			if depth < 6 {
-				out[r] = sample(api, s.Properties[r], r, depth+1)
+				out[r] = sample(api, s.Properties[r], r, depth+1, all...)
+			}
+		}
+		if len(all) > 0 && depth < 4 {
+			for k, v := range s.Properties {
+				if _, ok := out[k]; !ok && k != "$schema" && !v.ReadOnly {
+					out[k] = sample(api, v, k, depth+1, all...)
+				}
 			}
 		}
 		return out
@@ -44,8 +52,10 @@ func sample(api *huma.OpenAPI, s *huma.Schema, name string, depth int) any {
 		out := []any{}
 		if s.MinItems != nil {
 			for range *s.MinItems {
-				out = append(out, sample(api, s.Items, name, depth+1))
+				out = append(out, sample(api, s.Items, name, depth+1, all...))
 			}
+		} else if len(all) > 0 && depth < 4 {
+			out = append(out, sample(api, s.Items, name, depth+1, all...))
 		}
 		return out
 	case "integer", "number":
@@ -80,11 +90,14 @@ func sample(api *huma.OpenAPI, s *huma.Schema, name string, depth int) any {
 type route struct {
 	id, method, path string
 	body             []byte
+	full             []byte // with the optional fields too
 	kind             string
 }
 
 // routes lists every documented route of the web API with a body it accepts.
-func routes(t *testing.T) []route {
+func routes(t *testing.T) []route { return routesOf(t, "/api/v1/") }
+
+func routesOf(t *testing.T, prefix string) []route {
 	spec, err := policyspec.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +105,7 @@ func routes(t *testing.T) []route {
 	api := api.New(chi.NewRouter(), &v1.Deps{Spec: spec}).OpenAPI()
 	var out []route
 	for path, item := range api.Paths {
-		if !strings.HasPrefix(path, "/api/v1/") {
+		if !strings.HasPrefix(path, prefix) {
 			continue
 		}
 		for method, op := range map[string]*huma.Operation{"GET": item.Get, "POST": item.Post, "PUT": item.Put, "PATCH": item.Patch, "DELETE": item.Delete} {
@@ -103,6 +116,7 @@ func routes(t *testing.T) []route {
 			if op.RequestBody != nil {
 				if m := op.RequestBody.Content["application/json"]; m != nil && m.Schema != nil {
 					r.body, _ = json.Marshal(sample(api, m.Schema, "", 0))
+					r.full, _ = json.Marshal(sample(api, m.Schema, "", 0, true))
 				} else {
 					for r.kind = range op.RequestBody.Content {
 					}
@@ -144,6 +158,9 @@ func (c *client) try(r route, ids func(string) string) (int, string) {
 	}
 	if r.body != nil {
 		req.Header.Set("Content-Type", r.kind)
+	}
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
@@ -288,4 +305,80 @@ func TestNoRouteBreaks(t *testing.T) {
 			}
 		}
 	}
+}
+
+// odd are values that break careless code: quotes for SQL and shells, control characters, text
+// that looks like a path, numbers at the edge.
+var odd = []any{
+	"' OR 1=1 --", "\x00\u202e\u2028", "../../../../etc/passwd", "$(reboot)`reboot`", "<script>alert(1)</script>", "%s%n{{7*7}}", strings.Repeat("ü", 70),
+	"9999-12-31T23:59:59Z", "0001-01-01", "", nil, true, -1, 1 << 53, 1e300, []any{}, []any{nil}, obj{}, obj{"__proto__": obj{}},
+}
+
+// mutate calls try with a body for each value in it, changed to each odd one.
+func mutate(root any, at func(any) any, try func(body any)) {
+	switch v := at(root).(type) {
+	case map[string]any:
+		for k, old := range v {
+			mutate(root, func(r any) any { return at(r).(map[string]any)[k] }, try)
+			for _, o := range odd {
+				v[k] = o
+				try(root)
+			}
+			v[k] = old
+		}
+	case []any:
+		for i, old := range v {
+			mutate(root, func(r any) any { return at(r).([]any)[i] }, try)
+			for _, o := range odd {
+				v[i] = o
+				try(root)
+			}
+			v[i] = old
+		}
+	}
+}
+
+// Nothing that somebody types, or sends past the web app, makes the server fail: not in a body,
+// not in a path.
+func TestOddInputBreaksNothing(t *testing.T) {
+	_, admin, ids := household(t)
+	skip := []string{"search-address", "logout", "force-delete-device", "delete-children", "delete-child-data", "login", "login-second-step", "first-run",
+		"device-terminal-input", "run-backup", "install-update", "check-updates", "test-oidc-settings"}
+	d := enrolTablet(t, admin)
+	d.assign(admin, ids("/children/"))
+	n := 0
+	for _, r := range append(routes(t), routesOf(t, "/api/device/v1/")...) {
+		who := admin
+		if strings.HasPrefix(r.path, "/api/device/") {
+			who = d.client
+		}
+		if slices.Contains(skip, r.id) || strings.HasPrefix(r.id, "delete-") || strings.HasPrefix(r.id, "bulk-delete-") {
+			continue
+		}
+		check := func(r route, id func(string) string) {
+			n++
+			if code, body := who.try(r, id); code >= 500 && code != 503 {
+				t.Errorf("%s %s (%s): %d %s\nsent: %.300s", r.method, r.path, r.id, code, body, r.body)
+			}
+		}
+		if strings.Contains(r.path, "{") {
+			for _, o := range odd[:7] {
+				check(r, func(string) string { return url.PathEscape(o.(string)) })
+			}
+		}
+		if r.kind != "application/json" {
+			continue
+		}
+		for _, start := range [][]byte{r.body, r.full} {
+			var body any
+			if json.Unmarshal(start, &body) != nil {
+				continue
+			}
+			mutate(body, func(x any) any { return x }, func(b any) {
+				r.body, _ = json.Marshal(b)
+				check(r, ids)
+			})
+		}
+	}
+	t.Logf("%d requests", n)
 }

@@ -293,6 +293,10 @@ func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int,
 		return 0, nil, err
 	}
 	defer tx.Rollback()
+	// An unknown one would keep the rules from being worked out; the last good one stays.
+	if _, err := time.LoadLocation(st.Timezone); err != nil {
+		st.Timezone = ""
+	}
 	var next *string
 	if st.NextCheckin > 0 {
 		at := ts(s.now().Add(time.Duration(st.NextCheckin) * time.Minute))

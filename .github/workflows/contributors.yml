@@ -15,7 +15,7 @@ jobs:
     steps:
       # The script comes from this repository's own branch, never from the pull request, so a pull
       # request can't change its own check. Its commits are only read, not checked out or run.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
