@@ -15,6 +15,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/entity"
+	"github.com/Cerothen/themis/server/internal/live"
 )
 
 // liveWait is how long a request for the next live frame stays open. A waiting request also keeps
@@ -162,6 +163,9 @@ func registerMedia(api huma.API, d *Deps) {
 		}) (*struct{}, error) {
 			if _, err := d.device(ctx, "devices.control", in.ID); err != nil {
 				return nil, err
+			}
+			if user, held, _ := d.Rooms.Control(in.ID); held && user != auth.FromContext(ctx).UserID {
+				return nil, huma.Error409Conflict(live.ErrInControl.Error())
 			}
 			return nil, d.sendInput(ctx, in.ID, in.Body)
 		})

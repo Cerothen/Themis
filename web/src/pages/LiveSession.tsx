@@ -1,16 +1,18 @@
-import { ActionIcon, Alert, Button, Center, Chip, Group, Menu, Popover, Stack, Switch, Text, Textarea, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Button, Center, Chip, Group, Menu, Paper, Popover, Stack, Switch, Text, Textarea, Tooltip } from '@mantine/core';
 import { useFullscreenDocument, useViewportSize } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { IconArrowLeft, IconBell, IconCursorText, IconHome, IconKeyboard, IconMaximize, IconMinimize, IconPlugOff, IconSquares, IconVolume, IconVolumeOff } from '@tabler/icons-react';
+import { IconArrowLeft, IconBell, IconCursorText, IconDeviceDesktopOff, IconEye, IconHome, IconKeyboard, IconMaximize, IconMinimize, IconPlayerPause, IconPlayerPlay, IconPlugConnectedX, IconPlugOff, IconSquares, IconVolume, IconVolumeOff } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
+import { useLiveEvents } from '../app/live';
 import { Waiting } from '../brand/Brand';
 import { codeFor } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { info } from '../help/help';
 import { BAR, fitScreen } from '../lib/fitScreen';
 import { readSound, SoundPlayer } from '../lib/liveSound';
+import { useConfirm } from '../kit/KtConfirm';
 import { fromKey, inputTo, MAX_TEXT, type LiveInput, type Mod } from '../lib/remoteKeys';
 import { failed, sendCommand, useAnswer, useDeviceStatus } from './DeviceWindow';
 
@@ -27,6 +29,12 @@ const RETRY_MS = 1_000;
 const RETRY_MAX_MS = 30_000;
 /** The pictures of this time make the rate shown. */
 const RATE_MS = 3_000;
+
+/** Who watches a device: how many, the name of whoever is in control, if that is this viewer, and if the rules are paused for it. */
+interface Room { viewers: number; controller?: string; mine: boolean; paused: boolean }
+
+/** Why there is nothing to see: the device isn't connected, its screen is off, or neither. */
+type Dark = 'away' | 'off' | null;
 
 /** Keys that a browser keeps for itself, or that a phone's keyboard doesn't have. */
 const KEYS = ['enter', 'tab', 'escape', 'backspace', 'delete', 'up', 'down', 'left', 'right', 'home', 'end', 'page_up', 'page_down'] as const;
@@ -46,9 +54,10 @@ const COMBOS: { id: string; key: LiveInput['key']; mods: Mod[] }[] = [
  * A live view: one connection that brings every picture as soon as the server has it and takes input
  * the other way. Sharing starts at once and stops when the caller goes away. When a device stops
  * sending, it is asked to start again. Taking control or giving it up goes on with the same session,
- * and so does sound, which is off until it is asked for.
+ * and so does sound, which is off until it is asked for. The server knows who is in control, one viewer at
+ * most, and whether the rules are paused for it; the device ends that pause itself when control ends.
  */
-function useLive(id: string, control: boolean, onClose: () => void, onNoControl: () => void) {
+function useLive(id: string, want: boolean, dark: Dark, onClose: () => void, onNoControl: () => void) {
   const { t } = useTranslation();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [command, setCommand] = useState<string | null>(null);
@@ -57,6 +66,11 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
   const [rate, setRate] = useState(0);
   const [sound, setSound] = useState(false);
   const [noSound, setNoSound] = useState(false);
+  /** Who watches and who is in control, as the server says; null before it did. */
+  const [room, setRoom] = useState<Room | null>(null);
+  const viewer = useRef('');
+  /** The next request for control takes it away from whoever has it. */
+  const over = useRef(false);
   /** Plays while sound is on; heard is when the device last sent some, or that nothing plays. */
   const speaker = useRef<{ player: SoundPlayer; heard: number }>(undefined);
   const answer = useAnswer(id, src && !quiet ? null : command).data;
@@ -68,8 +82,10 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
   closing.current = onClose;
   const noControl = useRef(onNoControl);
   noControl.current = onNoControl;
-  const controls = useRef(control);
-  controls.current = control;
+  const controls = useRef(want);
+  controls.current = want;
+  const isDark = useRef(dark);
+  isDark.current = dark;
   const restart = useRef<() => Promise<void>>(undefined);
   const socket = useRef<WebSocket>(undefined);
   const words = useRef(t); // new once the language has loaded
@@ -81,6 +97,9 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
     let asked = 0;
     let moved = Date.now();
     let times: number[] = [];
+    let mine = false;
+    const name = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    viewer.current = name;
     const abort = new AbortController();
     const visible = () => new Promise<void>((r) => {
       if (!document.hidden) return r();
@@ -88,16 +107,18 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
     });
     const here = () => { moved = Date.now(); };
     for (const e of ['pointermove', 'pointerdown', 'keydown'] as const) window.addEventListener(e, here, { signal: abort.signal, passive: true });
-    const stop = () => void sendCommand(id, 'stop_live_share').catch(() => {});
+    const stop = () => void sendCommand(id, 'stop_live_share', { viewer: name }).catch(() => {});
     // A closed tab runs no clean-up; this request outlives it.
     window.addEventListener('pagehide', () => {
-      void fetch(`/api/v1/devices/${id}/commands`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'stop_live_share' }) });
+      void fetch(`/api/v1/devices/${id}/commands`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'stop_live_share', payload: { viewer: name } }) });
     }, { signal: abort.signal });
     const start = () => {
       asked = Date.now();
       const control = controls.current;
+      const takeOver = control && over.current;
+      over.current = false;
       // Not a word about sound that is off here: somebody else may be listening.
-      return sendCommand(id, 'start_live_share', { control, ...(speaker.current && { sound: true }) }).then((c) => (stopped ? stop() : setCommand(c.id)), (e: unknown) => {
+      return sendCommand(id, 'start_live_share', { control, viewer: name, ...(takeOver && { takeOver }), ...(speaker.current && { sound: true }) }).then((c) => (stopped ? stop() : setCommand(c.id)), (e: unknown) => {
         // Whoever is on the device can't be controlled, but watching still works.
         if (stopped || !control || !(e instanceof ApiError) || e.status !== 409) throw e;
         failed(e);
@@ -138,13 +159,17 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
     };
     let retry: ReturnType<typeof setTimeout> | undefined;
     let wait = RETRY_MS;
+    let again = false;
     const connect = () => {
-      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/devices/${id}/live/ws`);
+      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/devices/${id}/live/ws?viewer=${name}`);
       let last = Promise.resolve();
       socket.current = ws;
       ws.binaryType = 'arraybuffer';
       ws.onopen = () => {
         wait = RETRY_MS;
+        // After a break the server may have ended control, or started anew itself.
+        if (again && controls.current) void start().catch(() => {});
+        again = true;
         if (speaker.current) ws.send('{"type":"sound","on":true}');
       };
       ws.onmessage = (e: MessageEvent<ArrayBuffer | string>) => {
@@ -158,12 +183,22 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
             speaker.current.player.play(sound);
           }
         } else {
-          const m = JSON.parse(data) as { type: string; error?: string };
+          const m = JSON.parse(data) as { type: 'input_failed'; error?: string } | ({ type: 'state' } & Room);
+          if (m.type === 'state') {
+            if (mine && !m.mine && m.controller && controls.current) {
+              const t = words.current;
+              notifications.show({ message: t('dev.controlTaken', { name: m.controller }), color: 'yellow', autoClose: 10_000 });
+              noControl.current();
+            }
+            mine = m.mine;
+            setRoom(m);
+          }
           if (m.type === 'input_failed') failed(new ApiError(409, codeFor(409, m.error), m.error ?? ''));
         }
       };
       ws.onclose = () => {
         if (stopped) return;
+        setRoom(null);
         retry = setTimeout(() => void visible().then(() => { if (!stopped) connect(); }), wait);
         wait = Math.min(wait * 2, RETRY_MAX_MS);
       };
@@ -178,6 +213,8 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
       setNoSound(!!speaker.current && Date.now() - speaker.current.heard > SILENT_MS);
       if (Date.now() - good > QUIET_MS) {
         setQuiet(true);
+        // A screen that is off stays so while nobody is in control.
+        if (isDark.current === 'off' && !controls.current) return;
         // The device ended the session or lost its network. A request that still waits for it is enough.
         if (Date.now() - asked > AGAIN_MS && answered.current !== 'queued' && answered.current !== 'failed') void start().catch(() => {});
       }
@@ -194,16 +231,24 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
       speaker.current?.player.close();
       speaker.current = undefined;
       setSound(false);
+      setRoom(null);
       stop();
     };
   }, [id]);
   // The device goes on sharing and only changes what it allows and what it tells the child.
-  const told = useRef(control);
+  const told = useRef(want);
   useEffect(() => {
-    if (told.current === control) return;
-    told.current = control;
+    if (told.current === want) return;
+    told.current = want;
     void restart.current?.().catch(failed);
-  }, [control]);
+  }, [want]);
+
+  // The screen came on or the device is back: it may have ended the session meanwhile.
+  const wasDark = useRef(dark);
+  useEffect(() => {
+    if (wasDark.current && !dark) void restart.current?.().catch(() => {});
+    wasDark.current = dark;
+  }, [dark]);
 
   const toggleSound = () => {
     const on = !speaker.current;
@@ -212,8 +257,11 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
     setSound(on);
     setNoSound(false);
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify({ type: 'sound', on }));
-    void sendCommand(id, 'start_live_share', { control: controls.current, sound: on }).catch(failed);
+    void sendCommand(id, 'start_live_share', { control: controls.current, viewer: viewer.current, sound: on }).catch(failed);
   };
+
+  const pauseRules = (pause: boolean) => void sendCommand(id, 'start_live_share', { control: true, viewer: viewer.current, pause }).catch(failed);
+  const takeOver = () => { over.current = true; };
 
   const input = useMemo(() => inputTo(() => socket.current, failed), []);
   const down = useRef<{ x: number; y: number; at: number } | null>(null);
@@ -234,9 +282,10 @@ function useLive(id: string, control: boolean, onClose: () => void, onNoControl:
   const paste = (text: string) => {
     for (let i = 0; i < text.length; i += MAX_TEXT) input({ kind: 'text', text: text.slice(i, i + MAX_TEXT) });
   };
-  return { src, size, quiet, rate, refused, sound, noSound, toggleSound, input, paste, up, down: (e: PointerEvent<HTMLElement>) => { down.current = { ...at(e), at: Date.now() }; } };
+  return { src, size, quiet, rate, refused, sound, noSound, toggleSound, room, control: want && !!room?.mine, pauseRules, takeOver, input, paste, up, down: (e: PointerEvent<HTMLElement>) => { down.current = { ...at(e), at: Date.now() }; } };
 }
 type Live = ReturnType<typeof useLive>;
+
 
 /** The picture, which takes mouse and keyboard while in control. */
 function LivePicture({ live, control, style }: { live: Live; control: boolean; style: CSSProperties }) {
@@ -257,26 +306,71 @@ const KEY_ICONS = { back: IconArrowLeft, home: IconHome, recents: IconSquares, n
 /** The live screen in a tab of its own, as large as the window allows. */
 export function LiveScreenPage({ id, viewOnly, onViewOnly }: { id: string; viewOnly: boolean; onViewOnly: (v: boolean) => void }) {
   const { t } = useTranslation();
+  // This tab has no shell, which listens for them elsewhere: they tell at once that the screen went off or came on.
+  useLiveEvents();
   const may = useCan()('devices.control', id);
   const [open, setOpen] = useState(true);
   const name = useDeviceStatus(id).data?.name;
   useEffect(() => { if (name) document.title = name; }, [name]);
-  return open ? <LiveScreen id={id} control={may && !viewOnly} onViewOnly={may ? onViewOnly : undefined} onClose={() => setOpen(false)} /> : (
+  return open ? <LiveScreen id={id} want={may && !viewOnly} onViewOnly={may ? onViewOnly : undefined} onClose={() => setOpen(false)} /> : (
     <Center h="100dvh"><Stack align="center"><Text>{t('dev.liveEnded')}</Text><Button onClick={() => setOpen(true)}>{t('dev.connect')}</Button></Stack></Center>
   );
 }
 
-/** Without [onViewOnly] the person may only watch. */
-function LiveScreen({ id, control, onViewOnly, onClose }: { id: string; control: boolean; onViewOnly?: (v: boolean) => void; onClose: () => void }) {
+/** Says over the last picture why no new one comes, and what helps. The mouse still reaches the picture below. */
+function Nothing({ why, windows, waking, may }: { why: 'away' | 'off'; windows: boolean; waking: boolean; may: boolean }) {
   const { t } = useTranslation();
-  const live = useLive(id, control, onClose, () => onViewOnly?.(true));
+  // A computer says "off" when it is locked or nobody is signed in, which control can't change.
+  const locked = why === 'off' && windows;
+  const title = why === 'away' ? t('dev.notConnected') : locked ? t('dev.screenLocked') : t('dev.screenOff');
+  const hint = why === 'away' ? (waking ? t('dev.notConnectedWaking') : t('dev.notConnectedHint'))
+    : locked ? t('dev.screenLockedHint') : waking ? t('dev.screenOffWaking') : may ? t('dev.screenOffHint') : t('dev.screenOffWait');
+  const Icon = why === 'away' ? IconPlugConnectedX : IconDeviceDesktopOff;
+  return (
+    <Center p="md" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+      <Paper role="status" aria-label={title} withBorder shadow="md" p="lg" maw={420}>
+        <Stack align="center" gap="xs">
+          <Icon size={40} color="var(--mantine-color-dimmed)" />
+          <Text fw={600} ta="center">{title}</Text>
+          <Text size="sm" ta="center" c="dimmed">{hint}</Text>
+        </Stack>
+      </Paper>
+    </Center>
+  );
+}
+
+/** Without [onViewOnly] the person may only watch. */
+function LiveScreen({ id, want, onViewOnly, onClose }: { id: string; want: boolean; onViewOnly?: (v: boolean) => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  const status = useDeviceStatus(id).data;
+  const dark: Dark = !status ? null : status.connection !== 'online' ? 'away' : status.now?.state === 'screen_off' ? 'off' : null;
+  const live = useLive(id, want, dark, onClose, () => onViewOnly?.(true));
+  const { room, control } = live;
   const view = useViewportSize();
   const { toggle, fullscreen } = useFullscreenDocument();
   const { src, size, refused, input } = live;
-  const status = useDeviceStatus(id).data;
+  // Pictures that still arrive are newer than what is known about the connection.
+  const nothing = dark === 'away' && src && !live.quiet ? null : dark;
   const can = status?.capabilities?.find((c) => c.feature === 'screen.live_sound');
   /** Why there is no sound, or null. */
   const noSound = !status || can?.available ? null : can ? t('dev.soundCannot', { reason: can.reason }) : t('dev.soundOldApp');
+  const confirm = useConfirm();
+  const mayPause = useCan()('devices.command', id);
+  const canPause = status?.capabilities?.find((c) => c.feature === 'screen.live_pause');
+  /** Why the rules can't be paused from here, or null. */
+  const noPause = !status || canPause?.available ? null : canPause ? t('dev.livePauseCannot', { reason: canPause.reason }) : t('dev.livePauseOldApp');
+  const pause = async () => {
+    if (await confirm({ title: t('dev.livePauseTitle'), body: t('dev.livePauseText', { name: status?.name ?? '' }), confirmLabel: t('dev.pause') })) live.pauseRules(true);
+  };
+  const viewOnly = async (on: boolean) => {
+    // Whoever is in control loses it only to somebody who was asked.
+    if (!on && room?.controller && !room.mine) {
+      if (!(await confirm({ title: t('dev.takeOverTitle'), body: t('dev.takeOverText', { name: room.controller }), confirmLabel: t('dev.takeOver') }))) return;
+      live.takeOver();
+    }
+    onViewOnly?.(on);
+  };
+  const watching = room && [t('dev.viewers', { n: room.viewers }), room.controller && (room.mine ? t('dev.youControl') : t('dev.controls', { name: room.controller }))].filter(Boolean).join(' ');
   const fit = fitScreen(view.width, view.height, size.w, size.h);
   const side = fit.bar === 'side';
   const button = (label: string, icon: ReactNode, onClick?: () => void, color = 'gray', hint = label) => (
@@ -286,17 +380,18 @@ function LiveScreen({ id, control, onViewOnly, onClose }: { id: string; control:
   );
   return (
     <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: side ? 'row' : 'column', overflow: 'hidden', background: 'var(--mantine-color-body)' }}>
-      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ position: 'relative', flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
         {refused && <Alert color="red">{refused}</Alert>}
-        {!src && !refused && <Waiting>{t('files.waiting')}</Waiting>}
-        {src && <LivePicture live={live} control={control} style={{ width: fit.w, height: fit.h }} />}
+        {!src && !refused && !nothing && <Waiting>{t('files.waiting')}</Waiting>}
+        {src && <LivePicture live={live} control={control} style={{ width: fit.w, height: fit.h, opacity: nothing ? 0.25 : undefined }} />}
+        {nothing && <Nothing why={nothing} windows={status?.os === 'windows'} waking={nothing === 'away' ? status?.state === 'waking' : want && !refused} may={!!onViewOnly && !want} />}
       </div>
       <div role="toolbar" aria-label={t('dev.live')} aria-orientation={side ? 'vertical' : 'horizontal'}
         style={{ flex: 'none', [side ? 'width' : 'height']: BAR, display: 'flex', flexDirection: side ? 'column' : 'row', alignItems: 'center', justifyContent: 'safe center', gap: 4, overflow: 'auto' }}>
         {onViewOnly && (
           <Tooltip label={t('dev.viewOnlyHint')} position={side ? 'left' : 'top'} multiline maw={260}>
             <label style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: BAR, cursor: 'pointer' }}>
-              <Switch size="xs" checked={!control} onChange={(e) => onViewOnly(e.currentTarget.checked)} />
+              <Switch size="xs" checked={!want} onChange={(e) => void viewOnly(e.currentTarget.checked)} />
               <Text span fz={10} lh={1.1} ta="center">{t('dev.viewOnly')}</Text>
             </label>
           </Tooltip>
@@ -309,10 +404,17 @@ function LiveScreen({ id, control, onViewOnly, onClose }: { id: string; control:
             <Popover.Dropdown><TypeText onSend={live.paste} /></Popover.Dropdown>
           </Popover>
         )}
+        {control && mayPause && (room?.paused ? button(t('dev.resume'), <IconPlayerPlay size={20} />, () => live.pauseRules(false), 'orange', t('dev.livePaused'))
+          : button(t('dev.pause'), <IconPlayerPause size={20} />, noPause ? undefined : () => void pause(), 'gray', noPause ?? t('dev.livePauseHint')))}
         {live.sound ? button(t('dev.soundOff'), <IconVolume size={20} />, live.toggleSound, live.noSound ? 'orange' : 'var(--mantine-primary-color-filled)', live.noSound ? t('dev.soundMissing') : undefined)
           : button(t('dev.soundOn'), <IconVolumeOff size={20} />, noSound ? undefined : live.toggleSound, 'gray', noSound ?? t('dev.soundHint'))}
         {document.fullscreenEnabled && button(t('dev.fullScreen'), fullscreen ? <IconMinimize size={20} /> : <IconMaximize size={20} />, () => void toggle())}
         {button(t('dev.disconnect'), <IconPlugOff size={20} />, onClose, 'red')}
+        {watching && (
+          <Tooltip label={watching} position={side ? 'left' : 'top'} multiline maw={260}>
+            <Group role="status" aria-label={watching} title={watching} gap={2} wrap="nowrap" c={room.controller && !room.mine ? 'orange' : 'dimmed'} style={{ flex: 'none' }}><IconEye size={16} /><Text span size="xs">{room.viewers}</Text></Group>
+          </Tooltip>
+        )}
         {src && <Text size="xs" ta="center" c={live.quiet ? 'orange' : 'dimmed'} title={live.quiet ? t('dev.liveQuiet') : t('dev.liveRate', { count: Math.max(1, live.rate) })}>{live.quiet ? '…' : `${Math.max(1, live.rate)}/s`}</Text>}
       </div>
     </div>

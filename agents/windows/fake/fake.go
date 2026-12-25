@@ -42,6 +42,7 @@ type Computer struct {
 	Zone      string
 	Events    []string
 	upstreams []string
+	awake     bool
 }
 
 // Program makes an installed program.
@@ -100,6 +101,13 @@ func (c *Computer) note(what string) error {
 	return nil
 }
 
+// Awake reports whether the last picture kept the display on.
+func (c *Computer) Awake() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.awake
+}
+
 // Did reports whether something happened.
 func (c *Computer) Did(what string) bool {
 	c.mu.Lock()
@@ -143,7 +151,10 @@ func (c *Computer) Lock(core.Seat) error                       { return c.note("
 func (c *Computer) SignOut(core.Seat) error                    { return c.note("signout") }
 func (c *Computer) Input(_ core.Seat, e json.RawMessage) error { return c.note("input " + string(e)) }
 
-func (c *Computer) Screenshot(core.Seat, core.Picture) ([]byte, error) {
+func (c *Computer) Screenshot(_ core.Seat, p core.Picture) ([]byte, error) {
+	c.mu.Lock()
+	c.awake = p.Awake
+	c.mu.Unlock()
 	m := image.NewRGBA(image.Rect(0, 0, 320, 180))
 	draw.Draw(m, m.Bounds(), image.NewUniform(color.RGBA{40, 90, 160, 255}), image.Point{}, draw.Src)
 	var b bytes.Buffer

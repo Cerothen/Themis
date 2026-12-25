@@ -15,7 +15,10 @@ const (
 )
 
 // liveSteps are the pictures of a live view, from the best to what a slow connection carries.
-var liveSteps = []Picture{{1600, 70, true}, {1280, 60, true}, {1024, 50, true}, {800, 45, true}, {640, 40, true}}
+var liveSteps = []Picture{
+	{Width: 1600, Quality: 70, Live: true}, {Width: 1280, Quality: 60, Live: true}, {Width: 1024, Quality: 50, Live: true},
+	{Width: 800, Quality: 45, Live: true}, {Width: 640, Quality: 40, Live: true},
+}
 
 // livePace picks the step by how long pictures take to send.
 type livePace struct {
@@ -73,11 +76,13 @@ func (a *Agent) pictures(mine int) {
 		began := time.Now()
 		a.mu.Lock()
 		on, seat := a.sharing && a.shares == mine && a.seat.Active(), a.seat
+		how := liveSteps[pace.step]
+		how.Awake = a.live // whoever only watches leaves the display as it is
 		a.mu.Unlock()
 		if !on {
 			break
 		}
-		jpeg, err := a.os.Screenshot(seat, liveSteps[pace.step])
+		jpeg, err := a.os.Screenshot(seat, how)
 		if !arrived() {
 			return
 		}

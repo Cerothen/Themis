@@ -1068,7 +1068,7 @@ func (p *pages) doAdmin(ctx context.Context, name, key string, in action, child 
 		a.log.Info("rules paused with the PIN", "until", until)
 		return set(func() { a.s.Paused = until })
 	case "resume":
-		return set(func() { a.s.Paused = time.Time{} })
+		return set(func() { a.s.Paused, a.lifted = time.Time{}, false })
 	case "window":
 		if child == nil || !slices.Contains([]string{rules.Unlimited, rules.TimeLimited, rules.NoAccess}, in.Mode) || in.Minutes < 1 || in.Minutes > 1440 {
 			return errNo

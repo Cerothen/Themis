@@ -232,6 +232,7 @@ fun MainActivity.PausePage() {
         }
         if (app.enforcer.pausedNow()) OutlinedButton(onClick = {
             app.store.pausedUntil = 0
+            app.enforcer.pausedLive = false
             val now = Instant.now()
             // Local windows not on the server yet are simply dropped; the rest end there.
             val mine = app.store.localTemp.filter { it.childId == child?.id && it.mode == Mode.PAUSE }

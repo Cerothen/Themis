@@ -97,6 +97,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("usage.per_app_time", hasUsageAccess || hasAccessibility, "needs Usage access or Accessibility"),
             cap("usage.web_history_browser", hasAccessibility, "needs Accessibility"),
             cap("screen.remote_control", hasAccessibility, "needs Accessibility"),
+            cap("screen.live_pause", hasAccessibility, "needs Accessibility"),
             ScreenSound.missing(ctx).let { cap("screen.live_sound", it == null, it.orEmpty()) },
             cap("calls.log", ctx.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) == android.content.pm.PackageManager.PERMISSION_GRANTED, "needs the call log permission (granted automatically with full control)"),
             cap("calls.incoming_rules", Build.VERSION.SDK_INT >= 29 && CallControl.holds(ctx, android.app.role.RoleManager.ROLE_CALL_SCREENING), "needs Android 10 and the call screening role (one tap in admin mode)"),
@@ -251,14 +252,21 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     /** The rules in force: the current child's, or the device's own with nobody signed in. */
     fun rulesNow(): ChildRules? = store.rules?.let { r -> childId()?.let(r::child) ?: r.noChild }
 
-    /** Paused by the override PIN, a command or a temporary window. */
-    fun pausedNow(): Boolean = System.currentTimeMillis() < store.pausedUntil || policy()?.paused == true
+    /** A parent paused the rules for as long as they control the screen. Never stored, so a restart ends it; see [LiveShare]. */
+    @Volatile var pausedLive = false
+
+    /** Paused by the override PIN or a command. */
+    private val pausedByHand get() = pausedLive || System.currentTimeMillis() < store.pausedUntil
+
+    /** The same, or by a temporary window. */
+    fun pausedNow(): Boolean = pausedByHand || policy()?.paused == true
 
     /** When the pause going on ends by the clock, and by the time since the start of the device, which nobody can change. */
     private var pauseEnd: Pair<Long, Long>? = null
 
     /** The pause of [policy] took its time, but the clock was set back and doesn't show it. */
     private fun pauseRanOut(policy: Policy): Boolean {
+        if (pausedLive) return false
         val end = maxOf(store.pausedUntil, policy.slot?.takeIf { it.mode == Mode.PAUSE }?.endsAt?.toEpochMilli() ?: 0)
         val now = SystemClock.elapsedRealtime()
         val known = pauseEnd?.takeIf { it.first == end } ?: (end to now + end - System.currentTimeMillis()).also { pauseEnd = it }
@@ -278,7 +286,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             zone = zone,
             entries = if (child == null) emptyList() else entriesFor(child),
             essential = essentialPackages(),
-            paused = System.currentTimeMillis() < store.pausedUntil,
+            paused = pausedByHand,
             usedToday = if (child == null) emptyMap() else usedOn(child, now.atZone(zone).toLocalDate().toString()),
             localTemp = store.localTemp,
             extraAllowed = adminApps() + if (installsOpen(child)) setOf(PLAY_STORE) else emptySet(),

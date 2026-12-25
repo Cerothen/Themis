@@ -132,5 +132,6 @@ const SoundRate = 24000
 // Picture says how to take a picture of the screen, as JPEG.
 type Picture struct {
 	Width, Quality int  // at most this wide; quality is 1 to 100
-	Live           bool // one of many: the display is kept on
+	Live           bool // one of many
+	Awake          bool // the display is turned on and kept on
 }

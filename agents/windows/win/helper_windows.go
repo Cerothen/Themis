@@ -779,14 +779,14 @@ func (h *helper) watch() {
 	}
 }
 
-var shownAt time.Time // when a live view last kept the display on
+var shownAt time.Time // when a parent in control last kept the display on
 
-// stayOn counts as somebody using the computer, so that the display doesn't go off. A live view
-// calls it with every picture; without them Windows goes back to its own times.
+// stayOn counts as somebody using the computer, so that the display doesn't go off. Control
+// calls it with every picture; without it Windows goes back to its own times.
 func stayOn() {
 	const system, display, move = 0x1, 0x2, 0x1
 	call(kernel32.NewProc("SetThreadExecutionState"), system|display)
-	if time.Since(shownAt) > 30*time.Second { // a new live view: only the mouse turns on a display that is off
+	if time.Since(shownAt) > 30*time.Second { // control only began: only the mouse turns on a display that is off
 		u32("mouse_event", move, 1, 0, 0, 0)
 		u32("mouse_event", move, ^uintptr(0), 0, 0, 0)
 	}
@@ -795,7 +795,7 @@ func stayOn() {
 
 // screenshot is a picture of all monitors.
 func screenshot(p core.Picture) ([]byte, error) {
-	if p.Live {
+	if p.Awake {
 		stayOn()
 	}
 	metric := func(n uintptr) int { return int(int32(u32("GetSystemMetrics", n))) }

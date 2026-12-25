@@ -149,7 +149,8 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	}
 	a.notify.Origin = func(ctx context.Context) string { return a.Deps.WebOrigin(ctx) }
 	a.Deps = &v1.Deps{DB: d, Cfg: cfg, Spec: spec, Matrix: capabilities.Get(), Sealer: sealer, Auth: a.Auth, CA: authority, Hub: h, Devices: devSvc, Notify: a.notify,
-		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir, Signing: signing.New(cfg.DataDir, "Themis", sealer, time.Now)}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, TLSFingerprint: tlsFingerprint, ListsDue: make(chan struct{}, 1), Now: time.Now}
+		Agents: &agents.Store{DB: d, DataDir: cfg.DataDir, Signing: signing.New(cfg.DataDir, "Themis", sealer, time.Now)}, Games: gameStore, Wake: a.wake, Live: &live.Frames{}, Rooms: &live.Rooms{}, TLSFingerprint: tlsFingerprint, ListsDue: make(chan struct{}, 1), Now: time.Now}
+	a.Deps.Rooms.Lost = a.Deps.LiveLost
 	if cfg.Updates.ReleasesURL != "" {
 		m := updater.New(cfg.Updates.ReleasesURL, updater.Executable(), updateClient())
 		m.Settings, m.Found, m.Before = a.Deps.UpdateSettings, a.Deps.UpdateFound, a.Deps.BeforeUpdate

@@ -60,6 +60,7 @@ type Deps struct {
 	Games   *games.Store
 	Wake    *wake.Service
 	Live    *live.Frames
+	Rooms   *live.Rooms // who watches and controls each device
 	Updates *updater.Manager
 	Logs    *devlog.Logs
 	// AppFiles are installers for devices, Terminals the open shells on them.

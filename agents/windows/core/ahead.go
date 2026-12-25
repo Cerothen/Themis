@@ -140,7 +140,7 @@ func (a *Agent) decideAt(t time.Time) *rules.Policy { return a.decide(t, false) 
 
 func (a *Agent) decide(t time.Time, windowsOnly bool) *rules.Policy {
 	c := a.child()
-	in := rules.Input{Bundle: a.rules, Account: a.account(), Child: c, Now: t, Zone: a.zone(), Paused: t.Before(a.s.Paused), Local: a.s.Temp, WindowsOnly: windowsOnly}
+	in := rules.Input{Bundle: a.rules, Account: a.account(), Child: c, Now: t, Zone: a.zone(), Paused: a.pausedAt(t), Local: a.s.Temp, WindowsOnly: windowsOnly}
 	if c != nil {
 		in.Entries, in.UsedToday = a.entries(c.ID), a.usedOn(c.ID, t.In(in.Zone).Format(time.DateOnly))
 		in.Bank, in.Allowance = a.bank(c.ID), func(ref string) int64 { return a.allowance(c.ID, ref) }

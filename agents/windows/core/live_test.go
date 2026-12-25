@@ -382,8 +382,11 @@ func TestLive(t *testing.T) {
 	next := func(sound bool) {
 		t.Helper()
 		for {
-			_, b, err := view.Read(ctx)
+			kind, b, err := view.Read(ctx)
 			must(err)
+			if kind != websocket.MessageBinary {
+				continue // who watches
+			}
 			if bytes.HasPrefix(b, []byte("SND1")) {
 				if !sound || len(b) != 8+core.SoundRate/5 {
 					t.Errorf("sound of %d bytes, asked for: %v", len(b), sound)
@@ -403,9 +406,33 @@ func TestLive(t *testing.T) {
 	if !slices.ContainsFunc(pc.Events, func(e string) bool { return strings.HasSuffix(e, "|A parent hears what this device plays.") }) {
 		t.Errorf("nobody told the child about the sound: %v", pc.Events)
 	}
+	// The rules can be paused for as long as a parent is in control, and come back with the end of it.
+	paused := func() bool {
+		var d struct{ Now struct{ State string } }
+		must(s.Call("GET", "/devices/"+dev+"/status", nil, &d))
+		return d.Now.State == "paused"
+	}
+	share := func(in obj) { _, err := s.Command(dev, "start_live_share", in); must(err) }
+	if pc.Awake() {
+		t.Error("watching alone keeps the display on")
+	}
+	share(obj{"control": true, "pause": true})
+	wait("the rules are paused", paused)
+	wait("control keeps the display on", pc.Awake)
+	share(obj{"control": true})
+	time.Sleep(time.Second)
+	if !paused() {
+		t.Error("another start ended the pause")
+	}
+	share(obj{"control": false})
+	wait("the rules are back without control", func() bool { return !paused() })
+	wait("the display is left alone without control", func() bool { return !pc.Awake() })
+	share(obj{"control": true, "pause": true})
+	wait("the rules are paused again", paused)
 	_ = view.CloseNow()
 	_, err = s.Command(dev, "stop_live_share", nil)
 	must(err)
+	wait("the rules are back after the live view", func() bool { return !paused() })
 	for _, kind := range []string{"suspend_app", "uninstall_app"} {
 		r, _ := s.Command(dev, kind, obj{"package": core.Self}) // the server refuses it already
 		if r["status"] == "done" || pc.Did("uninstall "+core.Self) {

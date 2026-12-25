@@ -205,11 +205,13 @@
             android:name=".ScreenProjection"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+        <!-- A task of its own, or opening it would bring the app's own pages in front of what the child does. -->
         <activity
             android:name=".ScreenProjection$Consent"
             android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="false"
+            android:taskAffinity=".capture"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service
             android:name=".DnsFilterService"

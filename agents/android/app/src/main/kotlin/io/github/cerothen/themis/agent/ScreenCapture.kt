@@ -91,6 +91,12 @@ object ScreenCapture {
         return secret
     }
 
+    /** The screen came on again. Newer Androids end a projection when it goes off, so what failed then says nothing. */
+    fun again() {
+        if (!ScreenProjection.running) began = false
+        projectionOut = false
+    }
+
     /** Ends a MediaProjection session, if one runs. */
     fun done(ctx: Context) {
         began = false

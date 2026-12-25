@@ -68,6 +68,7 @@ type Agent struct {
 	playing       playState
 	live, sharing bool // a parent controls, or sees, the screen
 	loud          bool // and hears what the computer plays
+	lifted        bool // and paused the rules until control ends
 	adding        bool // something is being installed for a parent
 	shells        int  // open terminals
 	shares        int  // counts the live views, so that one that ends leaves a newer one alone
@@ -227,9 +228,15 @@ func (a *Agent) policy() *rules.Policy {
 	return rules.Decide(a.input())
 }
 
+// pausedAt reports whether the rules are paused by the PIN, by a command, or for as long as a
+// parent controls the screen.
+func (a *Agent) pausedAt(t time.Time) bool {
+	return t.Before(a.s.Paused) || a.sharing && a.live && a.lifted
+}
+
 func (a *Agent) input() rules.Input {
 	c, now := a.child(), a.Now()
-	in := rules.Input{Bundle: a.rules, Account: a.account(), Child: c, Now: now, Zone: a.zone(), Paused: now.Before(a.s.Paused), Local: a.s.Temp, Apps: a.ruleApps()}
+	in := rules.Input{Bundle: a.rules, Account: a.account(), Child: c, Now: now, Zone: a.zone(), Paused: a.pausedAt(now), Local: a.s.Temp, Apps: a.ruleApps()}
 	if c != nil {
 		in.Entries, in.UsedToday = a.entries(c.ID), a.usedOn(c.ID, now.In(in.Zone).Format(time.DateOnly))
 		in.Bank, in.Allowance = a.bank(c.ID), func(ref string) int64 { return a.allowance(c.ID, ref) }

@@ -88,7 +88,7 @@ type payload struct {
 	Seconds                                        int64
 	Size                                           int64
 	Approved, FullScreen, Control                  bool
-	Sound                                          *bool
+	Sound, Pause                                   *bool
 	Package, Password, Name, Key                   string
 	ID, Source, Manager, Query, TerminalID, Prompt string
 	File                                           *api.AppFile
@@ -141,7 +141,7 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 		}
 		return set(func() { a.s.Paused = a.Now().Add(time.Duration(n) * time.Minute) })
 	case "resume_restrictions":
-		return set(func() { a.s.Paused = time.Time{} })
+		return set(func() { a.s.Paused, a.lifted = time.Time{}, false })
 	case "suspend_app", "unsuspend_app":
 		if p.Package == "" {
 			return nil, errors.New("package is missing")
@@ -256,7 +256,7 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 		if !seat.Active() {
 			return nil, errNoSeat
 		}
-		a.share(p.Control, p.Sound)
+		a.share(p.Control, p.Sound, p.Pause)
 		return said(""), nil
 	case "stop_live_share":
 		return set(func() { a.sharing = false })
@@ -285,9 +285,10 @@ func (a *Agent) toldNow() {
 	a.mu.Unlock()
 }
 
-// share sends pictures of the screen until nobody watches any more. sound switches sound on or off;
-// nil leaves it as it is, which is off when a live view begins.
-func (a *Agent) share(control bool, sound *bool) {
+// share sends pictures of the screen until nobody watches any more. sound switches sound on or off,
+// and pause lifts the rules until control ends; nil leaves them as they are, which is off when a
+// live view begins.
+func (a *Agent) share(control bool, sound, pause *bool) {
 	a.mu.Lock()
 	already, same := a.sharing, a.sharing && a.live == control
 	a.sharing, a.live = true, control
@@ -298,6 +299,11 @@ func (a *Agent) share(control bool, sound *bool) {
 		a.loud = *sound && can
 	}
 	louder := a.loud && !was
+	a.lifted = already && a.lifted
+	if pause != nil {
+		a.lifted = *pause
+	}
+	a.lifted = a.lifted && control
 	if !already {
 		a.shares++
 	}
@@ -323,12 +329,13 @@ func (a *Agent) share(control bool, sound *bool) {
 		a.mu.Lock()
 		newer := a.shares != mine // stopped and started again at once
 		if !newer {
-			a.sharing, a.live, a.loud = false, false, false
+			a.sharing, a.live, a.loud, a.lifted = false, false, false, false
 		}
 		a.mu.Unlock()
 		if newer {
 			return
 		}
+		poke(a.wake) // the rules may have been paused for it
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		_ = a.Client.EndFrames(ctx)

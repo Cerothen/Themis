@@ -10,7 +10,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
@@ -631,6 +633,9 @@ func TestLiveViewOverSockets(t *testing.T) {
 	picture := func(ws *websocket.Conn, want int) {
 		t.Helper()
 		kind, b, err := ws.Read(ctx)
+		for err == nil && kind == websocket.MessageText && bytes.Contains(b, []byte(`"type":"state"`)) { // who watches
+			kind, b, err = ws.Read(ctx)
+		}
 		if err != nil || kind != websocket.MessageBinary || len(b) != want+3 {
 			t.Fatalf("got %v, %d bytes, %v; want %d", kind, len(b), err, want+3)
 		}
@@ -719,4 +724,138 @@ func TestLiveViewOverSockets(t *testing.T) {
 	if _, res, err := websocket.Dial(ctx, "wss"+strings.TrimPrefix(c.base, "https")+"/api/v1/devices/"+d.id+"/live/ws", &websocket.DialOptions{HTTPClient: guest.http}); err == nil || res.StatusCode != 403 {
 		t.Errorf("guest: %v, %v", res, err)
 	}
+}
+
+// One person at most is in control of a device, and what they ask of it is put together with what
+// everybody else who watches needs.
+func TestOneControlsOthersWatch(t *testing.T) {
+	_, c := startWithAdmin(t)
+	d := enrolTablet(t, c)
+	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
+	defer cancel()
+	dial := func(path string, by *client) *websocket.Conn {
+		h := http.Header{}
+		if by.token != "" {
+			h.Set("Authorization", "Bearer "+by.token)
+		}
+		ws, _, err := websocket.Dial(ctx, "wss"+strings.TrimPrefix(c.base, "https")+path, &websocket.DialOptions{HTTPClient: by.http, HTTPHeader: h})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = ws.CloseNow() })
+		return ws
+	}
+	path := "/api/v1/devices/" + d.id
+	send := func(by *client, code int, kind string, payload obj) obj {
+		t.Helper()
+		var out obj
+		by.do("POST", path+"/commands", obj{"kind": kind, "payload": payload}, code, &out)
+		return out
+	}
+	dev := dial("/api/device/v1/ws", d.client)
+	// told is the next command that the device gets.
+	told := func(kind string, want obj) {
+		t.Helper()
+		for {
+			var m struct {
+				Type string
+				Data struct {
+					Kind    string
+					Payload obj
+				}
+			}
+			if err := wsjson.Read(ctx, dev, &m); err != nil {
+				t.Fatal(kind, err)
+			}
+			if m.Type != "command" {
+				continue
+			}
+			if got := m.Data; got.Kind != kind || !maps.Equal(got.Payload, want) {
+				t.Fatalf("the device was told %s %v, want %s %v", got.Kind, got.Payload, kind, want)
+			}
+			return
+		}
+	}
+	state := func(ws *websocket.Conn, want string) {
+		t.Helper()
+		var got string
+		for got != want {
+			var m struct {
+				Type, Controller string
+				Viewers          int
+				Mine, Paused     bool
+			}
+			if err := wsjson.Read(ctx, ws, &m); err != nil {
+				t.Fatalf("%v; last %q, want %q", err, got, want)
+			}
+			if m.Type == "state" {
+				got = fmt.Sprint(m.Viewers, " ", m.Controller, " ", m.Mine, " ", m.Paused)
+			}
+		}
+	}
+	member := func(name string, rules ...obj) *client {
+		var g obj
+		c.do("POST", "/api/v1/groups", obj{"name": name, "idpClaim": "", "rules": rules, "children": []obj{}, "devices": []obj{{"deviceId": d.id}}}, 201, &g)
+		c.do("POST", "/api/v1/users/builtin", obj{"username": name, "name": name, "email": "", "password": "correct horse", "isAdmin": false, "groups": []any{g["id"]}}, 201, nil)
+		jar, _ := cookiejar.New(nil)
+		m := &client{t: t, base: c.base, http: &http.Client{Transport: c.http.Transport, Jar: jar}}
+		m.do("POST", "/api/v1/auth/login", obj{"username": name, "password": "correct horse"}, 200, nil)
+		return m
+	}
+	allow := func(p string) obj { return obj{"permission": p, "effect": "allow"} }
+	bob := member("Bob", allow("devices.view"), allow("devices.screen"), allow("devices.control"))
+	eve := member("Eve", allow("devices.view"), allow("devices.screen"))
+
+	a := dial(path+"/live/ws?viewer=a", c)
+	state(a, "1  false false")
+	send(c, 201, "start_live_share", obj{"control": true, "viewer": "a"})
+	told("start_live_share", obj{"control": true, "pause": false})
+	b := dial(path+"/live/ws?viewer=b", bob)
+	// Watching takes nothing away from whoever is in control.
+	send(bob, 201, "start_live_share", obj{"control": false, "viewer": "b"})
+	told("start_live_share", obj{"control": true, "pause": false})
+	if e := send(bob, 409, "start_live_share", obj{"control": true, "viewer": "b"}); e["detail"] != "in_control" {
+		t.Errorf("a second one in control: %v", e)
+	}
+	_ = wsjson.Write(ctx, b, obj{"type": "input", "data": obj{"kind": "home"}})
+	for {
+		var m struct{ Type, Error string }
+		if err := wsjson.Read(ctx, b, &m); err != nil {
+			t.Fatal(err)
+		}
+		if m.Type == "input_failed" {
+			if m.Error != "not_in_control" {
+				t.Error(m)
+			}
+			break
+		}
+	}
+	bob.do("POST", path+"/live/input", obj{"kind": "home"}, 409, nil)
+	// Pausing the rules needs control and the permission for it.
+	send(c, 422, "start_live_share", obj{"control": false, "pause": true, "viewer": "a"})
+	send(eve, 403, "start_live_share", obj{"control": true, "viewer": "e", "takeOver": true})
+	send(c, 201, "start_live_share", obj{"control": true, "pause": true, "viewer": "a"})
+	told("start_live_share", obj{"control": true, "pause": true})
+	send(bob, 201, "start_live_share", obj{"control": true, "viewer": "b", "takeOver": true})
+	told("start_live_share", obj{"control": true, "pause": true})
+	state(a, "2 Bob false true")
+	state(b, "2 Bob true true")
+	send(bob, 403, "start_live_share", obj{"control": true, "pause": true, "viewer": "b"})
+	c.do("POST", path+"/commands", obj{"kind": "resume_restrictions"}, 201, nil)
+	told("resume_restrictions", nil)
+	state(b, "2 Bob true false")
+	// Closing one window doesn't end what the other one sees, but it ends its own control.
+	send(bob, 201, "stop_live_share", obj{"viewer": "b"})
+	told("start_live_share", obj{"control": false, "pause": false})
+	_ = b.CloseNow()
+	state(a, "1  false false")
+	// Whoever vanishes while in control loses it, and the rules come back.
+	b = dial(path+"/live/ws?viewer=b", c)
+	send(c, 201, "start_live_share", obj{"control": true, "pause": true, "viewer": "b"})
+	told("start_live_share", obj{"control": true, "pause": true})
+	_ = b.CloseNow()
+	told("start_live_share", obj{"control": false, "pause": false})
+	state(a, "1  false false")
+	send(c, 201, "stop_live_share", obj{"viewer": "a"})
+	told("stop_live_share", nil)
 }

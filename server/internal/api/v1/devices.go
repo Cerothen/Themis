@@ -411,6 +411,15 @@ func registerDevices(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
+			details, kind := map[string]string{}, in.Body.Kind
+			switch kind {
+			case "start_live_share", "stop_live_share", "resume_restrictions":
+				d.Rooms.Order.Lock()
+				defer d.Rooms.Order.Unlock()
+				if err := d.liveCommand(ctx, p, in.ID, &in.Body, details); err != nil {
+					return nil, err
+				}
+			}
 			cmd, err := d.Devices.Enqueue(ctx, to, in.Body.Kind, in.Body.Payload, p.UserID)
 			if errors.Is(err, devices.ErrNotFound) {
 				return nil, huma.Error404NotFound("not found")
@@ -424,7 +433,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if err := d.tellAccounts(ctx, in.ID, in.Body, p.UserID); err != nil {
 				return nil, err
 			}
-			details := map[string]string{"command": cmd.ID}
+			details["command"] = cmd.ID
 			if strings.HasPrefix(in.Body.Kind, "file_") {
 				var f struct {
 					Path string `json:"path"`
@@ -435,7 +444,7 @@ func registerDevices(api huma.API, d *Deps) {
 			if what := d.SoftwareOf(ctx, in.Body.Kind, in.Body.Payload); what != "" {
 				details["software"] = what
 			}
-			d.Audit(ctx, "device.command."+in.Body.Kind, "device/"+in.ID, details)
+			d.Audit(ctx, "device.command."+kind, "device/"+in.ID, details)
 			r := devices.Redacted(*cmd)
 			return &struct{ Body *devices.Command }{&r}, nil
 		})

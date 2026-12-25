@@ -20,7 +20,7 @@ test('dashboard at a glance', async ({ app, page, context }) => {
     await route.fulfill({ response: r, json: live });
   });
   await context.route('**/api/v1/devices/*/live/**', (route) => route.abort());
-  await context.routeWebSocket('**/api/v1/devices/*/live/ws', () => {});
+  await context.routeWebSocket('**/api/v1/devices/*/live/ws*', () => {});
   await context.route(/\/api\/v1\/devices\/(tablet|laptop)\//, (route) => route.fulfill({ status: 200, json: { id: 'x', status: 'done' } }));
   await page.goto('/dashboard');
   const main = page.getByRole('main');

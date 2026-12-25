@@ -14,6 +14,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/live"
 )
 
 const (
@@ -24,8 +25,8 @@ const (
 	liveRecheck = 10 * time.Second
 )
 
-// liveMessage is what a viewer sends ("next", "input", "sound") and gets besides pictures and
-// sound ("input_failed").
+// liveMessage is what a viewer sends ("next", "input", "sound") and gets besides pictures, sound
+// and "state" ("input_failed").
 type liveMessage struct {
 	Type  string          `json:"type"`
 	Data  json.RawMessage `json:"data,omitempty"`
@@ -69,6 +70,9 @@ type viewer struct {
 	d  *Deps
 	r  *http.Request
 	id string
+	in *live.Watcher
+	// name is what the live view calls itself, so that commands can be told apart from those of others.
+	name string
 
 	mu      sync.Mutex
 	who     context.Context // carries the person, as looked up last
@@ -96,7 +100,11 @@ func (v *viewer) may(perm string) error {
 // the device stops by itself. Whoever sends "sound" also gets what the device plays, once a
 // start_live_share command turned that on there.
 func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
-	v := &viewer{d: d, r: r, id: id}
+	v := &viewer{d: d, r: r, id: id, name: r.URL.Query().Get("viewer")}
+	if len(v.name) > 64 {
+		http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+		return
+	}
 	if err := v.may("devices.screen"); err != nil {
 		code := http.StatusInternalServerError
 		var se huma.StatusError
@@ -114,6 +122,9 @@ func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
 	ws.SetReadLimit(64 << 10)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	v.in = d.Rooms.Join(id, v.name)
+	defer d.Rooms.Leave(v.in)
+	go v.tell(ctx, ws)
 	ready := make(chan struct{}, liveAhead)
 	for range liveAhead {
 		ready <- struct{}{}
@@ -198,6 +209,27 @@ func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
 	}
 }
 
+// tell sends who watches and who is in control, at first and whenever that changes.
+func (v *viewer) tell(ctx context.Context, ws *websocket.Conn) {
+	var last live.State
+	for {
+		if s := v.d.Rooms.State(v.in); s != last {
+			last = s
+			if wsjson.Write(ctx, ws, struct {
+				Type string `json:"type"`
+				live.State
+			}{"state", s}) != nil {
+				return
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-v.in.Changed:
+		}
+	}
+}
+
 // listen starts sound; what it returns ends that.
 func (v *viewer) listen(ctx context.Context, ws *websocket.Conn) (mute func()) {
 	on, mute := context.WithCancel(ctx)
@@ -241,6 +273,9 @@ func (v *viewer) input(ctx context.Context, raw json.RawMessage) error {
 	in, err := readInput(raw)
 	if err != nil {
 		return err
+	}
+	if !v.d.Rooms.May(v.id, v.name) {
+		return huma.Error409Conflict("not_in_control")
 	}
 	return v.d.sendInput(ctx, v.id, in)
 }

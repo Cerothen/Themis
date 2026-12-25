@@ -863,13 +863,32 @@ class Run:
         check("screenshot", r["status"] == "done", r.get("result"))
         sh("input keyevent 223")
         check("the screen is off", wait(lambda: "mWakefulness=Awake" not in sh("dumpsys power"), 20, 1))
+        self.s.command(self.dev, "start_live_share", {"control": False})
+        time.sleep(8)
+        check("watching leaves the screen off", "mWakefulness=Awake" not in sh("dumpsys power"))
+        check("and the server knows that it is off", wait(lambda: self.status().get("now", {}).get("state") == "screen_off", 20, 1), self.status().get("now"))
         self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "start_live_share", "payload": {"control": True}})
         frame = wait(lambda: (lambda x: x[1] if x[0] == 200 else None)(self.s.raw("GET", f"/devices/{self.dev}/live")), 120, 1)
         said = wait(lambda: [x for x in self.lasting() if "A parent can see and tap this screen" in x], 20, 1)
         check("the one lasting notification says so", said and len(self.lasting()) == 1, self.lasting())
         check("live view sends pictures", frame and frame[:2] == b"\xff\xd8", f"{len(frame or b'')} bytes, {(frame or b'')[:24]}")
-        check("live view turns the screen on", "mWakefulness=Awake" in sh("dumpsys power"))
+        check("control turns the screen on", "mWakefulness=Awake" in sh("dumpsys power"))
         check("and shows more than the lock screen", wait(lambda: "mDreamingLockscreen=false" in sh("dumpsys window"), 20, 1))
+        # Longer than Android itself would leave it on. Somebody has to watch meanwhile.
+        shown = lambda: self.s.raw("GET", f"/devices/{self.dev}/live")[0] == 200
+        awake = lambda: "mWakefulness=Awake" in sh("dumpsys power")
+        usual = [("system", "screen_off_timeout"), ("global", "stay_on_while_plugged_in")]
+        before = [sh(f"settings get {where} {name}").strip() for where, name in usual]
+        for where, name in usual:
+            sh(f"settings put {where} {name} {10000 if name == 'screen_off_timeout' else 0}")
+        check("and keeps it on", not wait(lambda: not (shown() and awake()), 30, 2))
+        self.s.command(self.dev, "start_live_share", {"control": False})
+        check("until control ends", wait(lambda: shown() and not awake(), 40, 2))
+        self.s.command(self.dev, "start_live_share", {"control": True})
+        check("control in a running live view turns it on, too", wait(awake, 20, 1))
+        for (where, name), value in zip(usual, before):
+            sh(f"settings put {where} {name} {value}")
+        wait(shown, 40, 1)
         log = app_log()
         # The slim images for tests draw nothing that a projection could show, so there the app must notice and go on without it.
         check("it uses screen projection, or notices that nothing comes from it", "using screen projection" in log and ("sends nothing" not in log or "using the accessibility service" in log), [x for x in log.splitlines() if "ScreenCapture" in x][-3:])
@@ -880,6 +899,7 @@ class Run:
         check("the picture turns with the screen", turned, f"{w}x{h}, then {turned}")
         sh("wm user-rotation lock 0; settings put system user_rotation 0")
         wait(lambda: size() == (w, h), 40, 1)
+        time.sleep(3)  # Android breaks off a gesture while the screen still turns
         self.s.call("POST", f"/devices/{self.dev}/live/input", {"kind": "scroll", "x": 0.5, "y": 0.5, "notches": 2})
         check("the mouse wheel scrolls", wait(lambda: "scroll sent" in app_log(), 20, 1))
         open_game()
@@ -903,9 +923,10 @@ class Run:
         if int(sh("getprop ro.build.version.sdk")) < 29:
             has = next(c for c in self.status()["capabilities"] if c["feature"] == "screen.live_sound")
             return check("live sound: this Android can't, and says so", not has["available"], has)
-        sh(f"am force-stop {GAME}; am start -W -n {GAME}/com.example.game.Main --es tone 1")
+        sh(f"input keyevent 224; am force-stop {GAME}; am start -W -n {GAME}/com.example.game.Main --es tone 1")
         self.s.command(self.dev, "start_live_share", {"control": False})
         wait(lambda: self.s.raw("GET", f"/devices/{self.dev}/live")[0] == 200, 60, 1)
+        check("what the child does stays in front", GAME in sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'"))
         send, read = self.s.watch(f"/devices/{self.dev}/live/ws")
         send({"type": "sound", "on": True})
 
@@ -937,7 +958,16 @@ class Run:
         time.sleep(10)
         check("sound and control taken back right after a restart stay off", app_log().count("sound on") == said
               and not any("hears" in x or "tap this screen" in x for x in self.lasting()), self.lasting())
+        # The rules can be paused for as long as a parent is in control.
+        paused = lambda: self.status().get("now", {}).get("state") == "paused"
+        self.s.command(self.dev, "start_live_share", {"control": True, "pause": True})
+        check("the rules are paused while in control", wait(paused, 60, 1))
+        self.s.command(self.dev, "start_live_share", {"control": False})
+        check("and are back without control", wait(lambda: not paused(), 60, 1))
+        self.s.command(self.dev, "start_live_share", {"control": True, "pause": True})
+        wait(paused, 60, 1)
         self.s.command(self.dev, "stop_live_share")
+        check("and after the live view", wait(lambda: not paused(), 60, 1))
         sh(f"am force-stop {GAME}")
 
     def typing(self):

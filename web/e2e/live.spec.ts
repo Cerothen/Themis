@@ -1,10 +1,34 @@
 import { readFileSync } from 'node:fs';
+import type { WebSocketRoute } from '@playwright/test';
 import { expect, test } from './app';
+
+interface Start { control: boolean; pause?: boolean; sound?: boolean; viewer?: string }
+
+/** Plays the server's part in who is in control: whoever asks gets it. */
+function room() {
+  const all = new Set<WebSocketRoute>();
+  const now = { type: 'state', viewers: 1, controller: '', mine: false, paused: false };
+  const say = () => all.forEach((ws) => ws.send(JSON.stringify(now)));
+  return {
+    join: (ws: WebSocketRoute) => { all.clear(); all.add(ws); say(); },
+    /** Returns what was asked for without the name that the page made up for itself. */
+    start: (p: Start) => {
+      const { control, pause } = p;
+      Object.assign(now, { mine: control, controller: control ? 'Demo parent' : '', paused: control && (pause ?? now.paused) });
+      say();
+      const asked = { ...p };
+      expect(asked.viewer).toMatch(/^[\d-]+$/);
+      delete asked.viewer;
+      return asked;
+    },
+  };
+}
 
 /** The live screen against a device played by the test. */
 test('live control: one steady session, keyboard, special keys and text', async ({ app, page: admin, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const picture = readFileSync(new URL('../../docs/guide/images/device-screen.webp', import.meta.url));
+  const live = room();
   const commands: string[] = [];
   const input: Record<string, unknown>[] = [];
   let frames = 0;
@@ -18,14 +42,17 @@ test('live control: one steady session, keyboard, special keys and text', async 
   });
   await context.route('**/api/v1/devices/*/commands', (route) => {
     if (route.request().method() !== 'POST') return route.continue();
-    commands.push((route.request().postDataJSON() as { kind: string }).kind);
+    const { kind, payload } = route.request().postDataJSON() as { kind: string; payload: Start };
+    commands.push(kind);
+    if (kind === 'start_live_share') live.start(payload);
     return route.fulfill({ status: 201, json: { id: 'x', status: 'sent' } });
   });
   await context.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
   const requests: string[] = [];
   let sockets = 0;
-  await context.routeWebSocket('**/api/v1/devices/*/live/ws', (ws) => {
+  await context.routeWebSocket('**/api/v1/devices/*/live/ws*', (ws) => {
     sockets++;
+    live.join(ws);
     let ahead = 2;
     const timer = setInterval(() => {
       if (gone || !ahead) return;
@@ -137,16 +164,18 @@ test('live screen in a tab of its own follows the window and the device', async 
   let picture = wide;
   const commands: string[] = [];
   const controls: unknown[] = [];
+  const live = room();
   await context.route('**/api/v1/devices/*/commands', (route) => {
     if (route.request().method() !== 'POST') return route.continue();
-    const { kind, payload } = route.request().postDataJSON() as { kind: string; payload?: { control: boolean } };
+    const { kind, payload } = route.request().postDataJSON() as { kind: string; payload: Start };
     commands.push(kind);
-    if (kind === 'start_live_share') controls.push(payload?.control);
+    if (kind === 'start_live_share') controls.push(live.start(payload).control);
     return route.fulfill({ status: 201, json: { id: 'x', status: 'done' } });
   });
   await context.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
   const input: unknown[] = [];
-  await context.routeWebSocket('**/api/v1/devices/*/live/ws', (ws) => {
+  await context.routeWebSocket('**/api/v1/devices/*/live/ws*', (ws) => {
+    live.join(ws);
     const timer = setInterval(() => ws.send(picture), 100);
     ws.onMessage((m) => { const { type, data } = JSON.parse(String(m)) as { type: string; data: unknown }; if (type === 'input') input.push(data); });
     ws.onClose(() => clearInterval(timer));
@@ -206,6 +235,7 @@ test('live screen in a tab of its own follows the window and the device', async 
 test('live screen with sound', async ({ app, page, context }) => {
   await expect(app.page.getByRole('main')).toBeVisible();
   const picture = readFileSync(new URL('../../docs/guide/images/device-screen.webp', import.meta.url));
+  const live = room();
   const starts: unknown[] = [];
   const told: unknown[] = [];
   let sound: { feature: string; available: boolean; reason?: string } | undefined = { feature: 'screen.live_sound', available: true };
@@ -216,13 +246,14 @@ test('live screen with sound', async ({ app, page, context }) => {
   });
   await context.route('**/api/v1/devices/*/commands', (route) => {
     if (route.request().method() !== 'POST') return route.continue();
-    const { kind, payload } = route.request().postDataJSON() as { kind: string; payload?: unknown };
-    if (kind === 'start_live_share') starts.push(payload);
+    const { kind, payload } = route.request().postDataJSON() as { kind: string; payload: Start };
+    if (kind === 'start_live_share') starts.push(live.start(payload));
     return route.fulfill({ status: 201, json: { id: 'x', status: 'done' } });
   });
   await context.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
-  await context.routeWebSocket('**/api/v1/devices/*/live/ws', (ws) => {
+  await context.routeWebSocket('**/api/v1/devices/*/live/ws*', (ws) => {
     let on = false;
+    live.join(ws);
     const pcm = Buffer.alloc(8 + 4800);
     pcm.write('SND1');
     pcm.writeUInt32LE(24000, 4);
@@ -266,6 +297,97 @@ test('live screen with sound', async ({ app, page, context }) => {
   await expect(tab.getByTitle('Sound needs a newer version of the app on this device.')).toBeVisible();
 });
 
+/** The rules are paused from the live screen, after a question, and only for as long as it is in control. */
+test('pausing the rules while in control', async ({ app: { page }, context }) => {
+  const live = room();
+  const starts: unknown[] = [];
+  let has: { feature: string; available: boolean }[] = [{ feature: 'screen.live_pause', available: true }];
+  await context.route('**/api/v1/devices/*/status', async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, json: { ...(await r.json()), capabilities: has } });
+  });
+  await context.route('**/api/v1/devices/*/commands', (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const { kind, payload } = route.request().postDataJSON() as { kind: string; payload: Start };
+    starts.push(kind === 'start_live_share' ? live.start(payload) : kind);
+    return route.fulfill({ status: 201, json: { id: 'x', status: 'done' } });
+  });
+  await context.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
+  await context.routeWebSocket('**/api/v1/devices/*/live/ws*', live.join);
+  const { id } = await page.evaluate(async () => ((await (await fetch('/api/v1/devices')).json()) as { id: string }[])[0]);
+  await page.goto(`/screen/${id}`);
+  const bar = page.getByRole('toolbar');
+  const button = (name: string) => bar.getByRole('button', { name });
+  await expect(bar.getByRole('switch', { name: 'View only' })).toBeChecked();
+  await expect(button('Pause the rules')).toHaveCount(0);
+  await bar.getByText('View only').click();
+  await button('Pause the rules').click();
+  if (process.env.SHOT) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOT}-pause.png` }); }
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(starts).toEqual([{ control: false }, { control: true }]);
+  await button('Pause the rules').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Pause the rules' }).click();
+  await expect(button('Turn rules back on')).toBeVisible();
+  expect(starts.at(-1)).toEqual({ control: true, pause: true });
+  await button('Turn rules back on').click();
+  await expect.poll(() => starts.at(-1)).toEqual({ control: true, pause: false });
+  // Giving control up ends it, and taking control again doesn't bring it back.
+  await button('Pause the rules').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Pause the rules' }).click();
+  await expect(button('Turn rules back on')).toBeVisible();
+  await bar.getByText('View only').click();
+  await expect.poll(() => starts.at(-1)).toEqual({ control: false });
+  await bar.getByText('View only').click();
+  await expect(button('Pause the rules')).toBeVisible();
+  await expect.poll(() => starts.at(-1)).toEqual({ control: true });
+  await button('Disconnect').click();
+  await expect.poll(() => starts.at(-1)).toBe('stop_live_share');
+  has = [];
+  await page.reload();
+  await expect(bar.getByTitle('Pausing the rules here needs a newer version of the app on this device.')).toHaveAttribute('aria-disabled', 'true');
+});
+
+/** One window at a time is in control, against the real server; another one is asked before it takes that over. */
+test('one is in control, the others watch', async ({ app: { page }, context }) => {
+  const { id } = await page.evaluate(async () => ((await (await fetch('/api/v1/devices')).json()) as { id: string }[])[0]);
+  const other = await context.newPage();
+  const at = (p: typeof page) => ({
+    bar: p.getByRole('toolbar'),
+    status: (text: string) => expect(p.getByRole('toolbar').getByRole('status', { name: text })).toBeVisible(),
+    viewOnly: p.getByRole('switch', { name: 'View only' }),
+  });
+  const [a, b] = [at(page), at(other)];
+  await page.goto(`/screen/${id}`);
+  await a.status('Viewers: 1.');
+  await a.bar.getByText('View only').click();
+  await a.status('Viewers: 1. You are in control.');
+  await expect(a.bar.getByRole('button', { name: 'Home' })).toBeVisible();
+  await other.goto(`/screen/${id}`);
+  await b.status('Viewers: 2. Demo parent is in control.');
+  await a.status('Viewers: 2. You are in control.');
+  await b.bar.getByText('View only').click();
+  if (process.env.SHOT) { await other.waitForTimeout(400); await other.screenshot({ path: `${process.env.SHOT}-take.png` }); }
+  await other.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(b.viewOnly).toBeChecked();
+  await a.status('Viewers: 2. You are in control.');
+  await b.bar.getByText('View only').click();
+  await other.getByRole('dialog').getByRole('button', { name: 'Take over' }).click();
+  await b.status('Viewers: 2. You are in control.');
+  await expect(page.getByText('Demo parent has taken over control. You can still watch.')).toBeVisible();
+  await expect(a.viewOnly).toBeChecked();
+  await expect(a.bar.getByRole('button', { name: 'Home' })).toHaveCount(0);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-taken.png` });
+  // Loading the page again keeps control, and closing the tab gives it up.
+  await other.reload();
+  await b.status('Viewers: 2. You are in control.');
+  await other.close({ runBeforeUnload: true });
+  await a.status('Viewers: 1.');
+  await a.bar.getByText('View only').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await a.status('Viewers: 1. You are in control.');
+});
+
 /** Somebody is on the device who can't be controlled: the screen is shown all the same. */
 test('live screen falls back to view only', async ({ app, page, context, allow }) => {
   allow.push(/^409 POST .*\/commands$/);
@@ -277,7 +399,7 @@ test('live screen falls back to view only', async ({ app, page, context, allow }
     return payload?.control ? route.fulfill({ status: 409, json: { detail: 'switch_user' } }) : route.fulfill({ status: 201, json: { id: 'x', status: 'done' } });
   });
   await context.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
-  await context.routeWebSocket('**/api/v1/devices/*/live/ws', () => {});
+  await context.routeWebSocket('**/api/v1/devices/*/live/ws*', () => {});
   await page.goto('/devices');
   await page.locator('tbody tr').first().getByRole('button', { name: 'More actions' }).click();
   const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Open the screen' }).click()]);
@@ -309,4 +431,56 @@ test('the list of devices has the common actions', async ({ app, page }) => {
   await expect.poll(() => sent.map((s) => s.body)).toEqual([{ kind: 'ring' }, { kind: 'pause_restrictions', payload: { minutes: 15 } }]);
   expect(sent.every((s) => s.url.includes(id))).toBe(true);
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+/** Without a picture the page says why, and it goes on by itself once the screen is on. */
+test('live screen says that the screen is off or the device not connected', async ({ app: { page }, context }) => {
+  const picture = readFileSync(new URL('../../docs/guide/images/device-screen.webp', import.meta.url));
+  const live = room();
+  const starts: unknown[] = [];
+  let status: Record<string, unknown> = { connection: 'offline', state: 'quiet' };
+  let events: WebSocketRoute | undefined;
+  let socket: WebSocketRoute | undefined;
+  await context.routeWebSocket('**/api/v1/ws', (ws) => { events = ws; });
+  const changed = (s: typeof status) => { status = s; events!.send('{"type":"now.changed"}'); };
+  await context.route('**/api/v1/devices/*/status', async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, json: { ...(await r.json()), os: 'android', now: undefined, ...status } });
+  });
+  await context.route('**/api/v1/devices/*/commands', (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const { kind, payload } = route.request().postDataJSON() as { kind: string; payload: Start };
+    starts.push(kind === 'start_live_share' ? live.start(payload) : kind);
+    return route.fulfill({ status: 201, json: { id: 'x', status: 'done' } });
+  });
+  await context.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
+  await context.routeWebSocket('**/api/v1/devices/*/live/ws*', (ws) => { socket = ws; live.join(ws); });
+  const { id } = await page.evaluate(async () => ((await (await fetch('/api/v1/devices')).json()) as { id: string }[])[0]);
+  await page.goto(`/screen/${id}`);
+  const says = (title: string) => page.getByRole('status', { name: title });
+  const viewOnly = page.getByRole('toolbar').getByText('View only');
+  await expect(says('The device isn’t connected')).toContainText('It may be asleep, switched off or without internet.');
+  changed({ connection: 'asleep', state: 'waking' });
+  await expect(says('The device isn’t connected')).toContainText('Waking it.');
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-away.png` });
+
+  // It is back, with its screen off: whoever only watches leaves it so.
+  changed({ connection: 'online', state: 'awake', now: { state: 'screen_off' } });
+  await expect(says('The screen is off')).toContainText('Switch “View only” off to turn it on');
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-off.png` });
+  expect(starts).toEqual([{ control: false }]);
+  await viewOnly.click();
+  await expect(says('The screen is off')).toContainText('Turning it on…');
+  await expect.poll(() => starts).toEqual([{ control: false }, { control: true }]);
+  changed({ connection: 'online', state: 'awake', now: { state: 'no_rules' } });
+  await expect(says('The screen is off')).toHaveCount(0);
+  await expect.poll(() => starts).toEqual([{ control: false }, { control: true }, { control: true }]);
+  socket!.send(picture);
+  await expect(page.getByAltText('Live screen')).toBeVisible();
+  // The last picture stays below the note.
+  await viewOnly.click();
+  changed({ connection: 'online', state: 'awake', now: { state: 'screen_off' } });
+  await expect(says('The screen is off')).toBeVisible();
+  await expect(page.getByAltText('Live screen')).toHaveCSS('opacity', '0.25');
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-off2.png` });
 });

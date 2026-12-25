@@ -96,7 +96,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
             }
             "sync" -> host.checkin()
             "pause_restrictions" -> s.pausedUntil = value("until")?.longOrNull ?: System.currentTimeMillis() + (value("minutes")?.intOrNull ?: 60).coerceIn(1, 24 * 60) * 60_000L
-            "resume_restrictions" -> s.pausedUntil = 0
+            "resume_restrictions" -> { s.pausedUntil = 0; host.live.resumeRules() }
             "suspend_app" -> {
                 require(need("package") != ctx.packageName) { "This app manages the device and can't be suspended" }
                 require(need("package") != WakePush.keep(ctx)) { "The server wakes this device through that app, so it can't be suspended" }
@@ -144,7 +144,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
                 else AlertActivity.notify(ctx, text("title"), text("body"))
             }
             "start_live_share" -> {
-                host.live.start(flag("control"), value("sound")?.booleanOrNull, cmd.id)
+                host.live.start(flag("control"), value("sound")?.booleanOrNull, value("pause")?.booleanOrNull, cmd.id)
                 if (flag("control") && !SelfHelp.accessibility(ctx)) return message("View only until the accessibility service is on")
             }
             "stop_live_share" -> host.live.stop(cmd.id)

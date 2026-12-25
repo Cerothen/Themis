@@ -575,6 +575,23 @@ features:
       support: partial
       notes: CGEvent posting needs the Accessibility permission
     verify: true
+  - id: screen.live_pause
+    category: screen
+    name: Pause the rules while controlling the screen
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: None; the app lifts its own rules
+          notes: Ends with the control. The device brings the rules back itself, also without the server or after a restart.
+    ios:
+      support: none
+      notes: The screen can't be controlled
+    windows:
+      support: full
+    macos:
+      support: partial
+      notes: Needs the same as remote control
   - id: apps.inventory
     category: apps
     name: Installed apps list

@@ -51,6 +51,7 @@ func (h *host) Facts() core.Facts {
 	cannot(exists(wireguardExe()), "connectivity.wireguard", "WireGuard for Windows isn't installed")
 	cannot(conpty.IsConPtyAvailable(), "device.terminal", "Needs Windows 10 version 1809 or later")
 	cannot(true, "screen.live_sound", "")
+	cannot(true, "screen.live_pause", "")
 	err := error(nil)
 	if h.filterErr != nil {
 		err = h.filterErr()
