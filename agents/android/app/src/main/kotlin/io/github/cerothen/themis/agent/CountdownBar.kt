@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
 import io.github.cerothen.themis.domain.CountdownLook
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -152,6 +153,15 @@ class CountdownBar(private val service: AccessibilityService) {
                 val x = r + 2 * dp
                 for (i in 0..1) c.drawRect(x + i * 6 * dp, height / 2f - 5 * dp, x + (i * 6 + 3) * dp, height / 2f + 5 * dp, text)
             }
+        }
+
+        /** Android announces a new window this way, and the service would take this app for the one in front. */
+        override fun sendAccessibilityEventUnchecked(event: AccessibilityEvent) {
+            if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) super.sendAccessibilityEventUnchecked(event)
+        }
+
+        override fun sendAccessibilityEvent(type: Int) {
+            if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) super.sendAccessibilityEvent(type)
         }
 
         private var grabX = 0f

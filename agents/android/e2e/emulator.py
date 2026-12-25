@@ -290,15 +290,20 @@ class Run:
     def countdown(self):
         """The bar with the last minutes; uiautomator would stop the service that draws it."""
         bar = lambda: next((w for w in re.split(r"\n  Window #", sh("dumpsys window windows")) if PKG in w and re.search(r"ty=(ACCESSIBILITY_OVERLAY|2032)", w)), None)
-        end = self.window("time_limited", 5)
+        on = {"time.outside_windows": "unlimited", "time.countdown_minutes": 10}
+        self.policy("Bar", on)
+        end = self.window("time_limited", 8)
         open_game()
-        check("a bar counts the last five minutes down", wait(bar, 40, 2))
+        check("a bar counts the last ten minutes down", wait(bar, 120, 2))
+        time.sleep(20)
+        check("and doesn't pass for the app in front", bar() and "in front: " + PKG not in app_log().rsplit("in front: " + GAME, 1)[-1])
         self.policy("No bar", {"time.outside_windows": "unlimited", "time.countdown": False})
-        check("a policy switches it off", wait(lambda: not bar(), 60, 2))
-        self.policy("Open", {"time.outside_windows": "unlimited"})
-        check("and on again", wait(bar, 60, 2))
+        check("a policy switches it off", wait(lambda: not bar(), 90, 2))
+        self.policy("Bar", on)
+        check("and on again", wait(bar, 90, 2))
         end()
-        check("it goes away when there is more time", wait(lambda: not bar(), 60, 2))
+        check("it goes away when there is more time", wait(lambda: not bar(), 90, 2))
+        self.policy("Open", {"time.outside_windows": "unlimited"})
 
     def extra_time(self):
         """Time given in a limited window goes on after the window, for as long as it was given."""
