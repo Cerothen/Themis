@@ -8,8 +8,8 @@ This document is all you need to write a game for Themis and pack it into a file
 
 When someone gives you this document and asks for a game:
 
-1. Decide the learning goal, the grades and how one round is played. If they didn't say, choose sensibly, say what you chose, and carry on.
-2. Write `manifest.json` ([section 4](#4-manifestjson)) and `index.html` ([section 5](#5-indexhtml-and-the-runtime)). Start from the complete example in [section 9](#9-complete-example); it already does everything that is required. Put CSS and JavaScript inside `index.html` unless the game is large.
+1. Decide the learning goal, the grades and how one round is played. If they didn't say, choose sensibly, say what you chose, and carry on. Prefer something to do and to look at over a plain question with buttons ([section 8.1](#81-make-it-fun)).
+2. Write `manifest.json` ([section 4](#4-manifestjson)) and `index.html` ([section 5](#5-indexhtml-and-the-runtime)). Start from the complete example in [section 9](#9-complete-example); it already does everything that is required, and shows a small animation and words that light up as they are read. Put CSS and JavaScript inside `index.html` unless the game is large.
 3. Check your work against [section 10](#10-checklist).
 4. Deliver **one archive**, such as `my-game-1.0.0.zip`, with `manifest.json` and `index.html` at its top ([section 3](#3-the-package)). If you can't create files, give every file in full, each in its own code block under its file name, and the command that packs them.
 5. When you change a game that was already delivered, keep its `id` and raise its `version`.
@@ -106,7 +106,7 @@ A wrong value here doesn't stop the upload: the default is used and the parent s
 | `supportedLocales` | array of strings | `["en"]` | Languages the game has text for, as language tags: `["en", "fr"]`. The first is the fallback |
 | `orientation` | string | `"ANY"` | `"ANY"`, `"LANDSCAPE"` or `"PORTRAIT"`. The app turns the screen; the web viewer doesn't |
 | `minSecondsPerPuzzle` | number | `10` | 0 to 600. A round finished sooner after `onReady()` earns nothing, which stops fast guessing. Set it below the time a quick child honestly needs |
-| `ecmaVersion` | number | `2022` | The oldest JavaScript version, as a year, that runs the game: `2018` to `2025`. A device whose browser is older doesn't offer the game. See [Browser versions](#8-design-rules) |
+| `ecmaVersion` | number | `2022` | The oldest JavaScript version, as a year, that runs the game: `2018` to `2025`. A device whose browser is older doesn't offer the game. See [Browser versions](#82-rules-for-every-game) |
 | `replay` | string | `"START"` for a learning game, `"NONE"` for an arcade game | `"EXACT"`: seed, grade and settings rebuild the whole round. `"START"`: they rebuild the question and the win condition, not the play. `"NONE"`: they rebuild nothing. See [5.7](#57-choosing-replay) |
 | `hostChrome` | object | see right | Buttons the host draws around the game: `{"showSkip": true, "showMute": false, "showPause": false}` |
 | `requiresAudio` | boolean | `false` | `true` when the game can't be played without sound, such as a spelling game |
@@ -350,7 +350,7 @@ Each entry of `permissions` is a name, or an object with a `reason` that the par
 
 | Name | What the game then uses | Works at once |
 | --- | --- | --- |
-| `speak` | `MDMBridge.speak(text, {rate})` reads up to 2000 characters aloud, offline. `rate` 1 is normal, 0.5 half as fast. The promise resolves when it has finished. With `onWord: (start, end) => …` in the options the game hears where each word begins in the text, to light it up as it is read; not every voice tells, so a game that hears nothing in the first half second should guess from the lengths of the words. `MDMBridge.stopSpeaking()` stops it | yes |
+| `speak` | `MDMBridge.speak(text, {rate})` reads up to 2000 characters aloud, offline. `rate` 1 is normal, 0.5 half as fast. The promise resolves when it has finished. `onWord: (start, end) => …` in the options tells which word is being said, to light it up ([6.1](#61-reading-aloud-light-up-each-word)). `MDMBridge.stopSpeaking()` stops it | yes |
 | `vibrate` | `MDMBridge.haptic(style)`: `"LIGHT"`, `"MEDIUM"`, `"SUCCESS"` or `"ERROR"`. Returns nothing | yes |
 | `keepAwake` | `MDMBridge.keepAwake(true)` keeps the screen on; `false` ends it. Only for rounds with a long pause between touches | yes |
 | `listen` | `MDMBridge.listen({locale: "en-CA"})` listens once and resolves with `{text}`: what was said, or `""`. Android 12 or newer, not in the web viewer | after a parent agrees |
@@ -369,6 +369,30 @@ Rules:
 - The host turns everything off again when the game pauses, submits or closes.
 - `window.speechSynthesis`, `SpeechRecognition` and `navigator.vibrate` don't work everywhere. Use the functions above.
 
+### 6.1 Reading aloud: light up each word
+
+A child who hears a text and sees each word light up at the same moment learns which word is which. **Whenever a game reads aloud a text that is on the screen, it SHOULD light up each word as it is said.** The built-in games all do.
+
+The [example](#9-complete-example) has this ready to use: copy `showWords`, `readAloud`, `stopReading` and the `.word` styles as they are.
+
+```js
+showWords(el('task'), '3 + ? = 9', text.signs);      // puts the text on the screen, one <span class="word"> for each word
+showWords(el('note'), 'Which number is missing?');
+readAloud([el('note'), el('task')]);                 // reads both, in this order, and lights up word after word
+```
+
+How it works, in case you write your own:
+
+- `speak(text, {rate, onWord})` calls `onWord(start, end)` as each word begins. Both are places in the **text you gave to `speak`**, counted like `text.slice(start, end)`. Use `start` only: some voices give no true `end`.
+- What is said is often not what is shown: "+" is said "plus", and "?" for a missing number "what". So keep a list of where each shown word begins in the spoken text, and light up the last one that begins at or before `start`.
+- **Not every voice calls `onWord`.** When nothing has come after about 450 ms, go through the words by yourself: about 130 ms for each word plus 62 ms for each letter, divided by `rate`. Stop guessing as soon as `onWord` is called.
+- A new `speak` ends the one before it, whose promise then resolves. Late calls of the old one MUST NOT touch the new highlight: number the readings and ignore all but the last.
+- Take the highlight away when the promise resolves or rejects, when the child answers, and in `pause()`.
+- Light a word up with a background and text colour that stand out clearly, also with `highContrast`. Don't change its size or weight, or the line moves with every word. This is a colour change, not motion, so keep it with `reducedMotion`.
+- Pictures can join in: when the voice says "three apples", let the three apples glow or bounce.
+- Read when the child presses 🔊, not before the first touch. For `JK` to `G1`, the answers SHOULD have a way to be read as well.
+- When the word itself is the question, as in a spelling game, don't show it, and so don't light it up.
+
 ## 7. What the sandbox stops
 
 The game runs alone. These don't work, whatever the manifest says:
@@ -380,6 +404,47 @@ The game runs alone. These don't work, whatever the manifest says:
 - Leaving or reloading the page. Never use `location`.
 
 ## 8. Design rules
+
+### 8.1 Make it fun
+
+None of this is required, and a simple game that works beats a rich one that doesn't. But children come back to games that are fun to look at and to play, so aim for it wherever it is practical.
+
+**Let the child do something.** Dragging, building, steering, pouring, cutting, sorting, aiming or drawing is better than picking one of four buttons. The best action *is* the learning: moving the clock's hands teaches more than choosing the right clock.
+
+**Let the picture carry the idea.** Animation SHOULD show what the question is about, above all what an answer *does*. A wrong answer is then not just marked wrong: the child sees why.
+
+| Topic | A plain question | The same as something to play with |
+| --- | --- | --- |
+| Adding | 3 + ? = 9, four buttons | A bridge has a gap. The child picks a plank, it drops in, and it is too short, too long, or the car drives across |
+| Sharing, division | 12 ÷ 3 = ? | Drag cookies onto three plates until every monster has the same, and they munch |
+| Fractions | Which is more, 1/2 or 1/3? | Cut a pizza, and lay the slices on top of each other |
+| Telling time | Read the clock | Turn the hands; the sun, the sky and what the family is doing change with them |
+| Measuring | How long is the pencil? | Pull a ruler along a caterpillar that stretches from mark to mark |
+| Letters, spelling | Choose the right word | Letters float by as balloons; the right ones pull a train out of the station |
+| Reading | Answer about a text | The scene acts out the sentence that the child puts together |
+| Nature, science | What do plants need? | Give a seed water, light and warmth, and watch what grows |
+| Percentages, algebra | Solve for x | Keep a balance level by doing the same to both sides |
+
+**Bring it to life.** Something small should answer every touch: a button gives way, a dragged piece lifts, a right piece snaps in, a character looks up. Give the game a place, a character or a tiny story. End a solved round with a short scene of its own.
+
+**Make the art yourself, inside the package.** There is no internet and no need for it:
+
+- inline SVG or plain CSS shapes: sharp on every screen, tiny, and easy to move piece by piece. A few circles and rounded boxes make a good frog, car or robot;
+- canvas or WebGL for many moving things, such as sparks, water or a flight;
+- emoji for quick pictures. They look different from device to device, so never let the answer depend on a detail of one;
+- pictures, sprite sheets, fonts and sounds as files in `assets/`, with a licence that allows it. Web Audio can make simple sounds without any file.
+
+**Keep it smooth and keep it about the learning.**
+
+- Animate `transform` and `opacity` with CSS or `requestAnimationFrame`; they run well on old tablets, while moving `left`, `width` or big shadows doesn't.
+- Decoration MUST NOT cover the question, give away the answer, or keep moving next to a text the child has to read.
+- Never make the child wait: let effects run beside the play, and keep the last one under 2 seconds.
+- With `reducedMotion`, show the end of the movement at once. The game must make sense without it.
+- Stop animation in `pause()` if it matters for the round.
+- What moves for show may be random. What the picture says about the question comes from the seed ([5.6](#56-what-must-be-repeatable-and-what-may-be-random)).
+- Fit the age: big, calm and clear for `JK` to `G1`; more challenge and less cuteness for `G6` to `G8`.
+
+### 8.2 Rules for every game
 
 **Screen**
 
@@ -410,7 +475,7 @@ A build tool can do the syntax for you (`target: "es2022"` in esbuild or Vite), 
 **Children**
 
 - Follow `accessibilityPrefs`. `reducedMotion`: no moving, flashing or shaking. `highContrast`: strong contrast and outlines. `colorblindMode`: don't tell things apart by colour alone, which is best always.
-- Say what to do in one short sentence. For `JK` to `G1`, offer to read it aloud with `speak`.
+- Say what to do in one short sentence. For `JK` to `G1`, offer to read it aloud with `speak`, with [each word lit up](#61-reading-aloud-light-up-each-word).
 - Be kind about mistakes: say what was wrong and show the right answer. No shaming. In a learning game, action may be exciting, but a crash or a slow hand is not a wrong answer, and there is always time to think about the question.
 - No advertising, no purchases, no collecting of data, nothing frightening or unsuitable for the grades.
 - Start sound only after the child's first touch, and give it a setting or `showMute`.
@@ -425,6 +490,8 @@ A build tool can do the syntax for you (`target: "es2022"` in esbuild or Vite), 
 
 Two files. Packed together they install and run as they are. Copy the structure for your own game.
 
+A bridge has a gap, and the child picks the plank that fills it. The plank drops in, so the child sees whether it is too short, too long or right, and then the car drives across. 🔊 reads the question and lights up each word.
+
 `manifest.json`
 
 ```json
@@ -433,7 +500,7 @@ Two files. Packed together they install and run as they are. Copy the structure 
   "id": "missing-part",
   "name": "Missing Part",
   "version": "1.0.0",
-  "description": "Find the number that completes the sum.",
+  "description": "Pick the plank that fills the gap in the bridge, and so completes the sum.",
   "kind": "LEARNING",
   "supportedGrades": ["G1", "G2", "G3"],
   "curriculumStrands": ["MATH_NUMBER"],
@@ -476,6 +543,14 @@ Two files. Packed together they install and run as they are. Copy the structure 
          touch-action: manipulation; -webkit-user-select: none; user-select: none; }
   main { height: 100%; display: flex; flex-direction: column; justify-content: space-evenly; align-items: center; }
   #task { font-size: 24px; font-size: clamp(24px, 9vmin, 72px); font-weight: 700; }
+  .word { border-radius: 0.2em; }
+  .word.lit { background: #ffe066; color: #14213d; box-shadow: 0 0 0 0.12em #ffe066; }
+  #scene { width: 96%; height: 32%; }
+  #plank { transform: translateY(-220px); transition: transform 0.45s ease-in; }
+  #plank.down { transform: none; }
+  #car { transition: transform 0.9s ease-in-out 0.5s; }
+  #car.over { transform: translateX(880px); }
+  .still #plank, .still #car { transition: none; }
   #answers { display: flex; flex-wrap: wrap; justify-content: center; max-width: 95%; }
   button { min-width: 64px; min-height: 64px; margin: 8px; padding: 0 20px; border: 4px solid transparent; border-radius: 16px;
            background: #fca311; color: #14213d; font-size: 20px; font-size: clamp(20px, 6vmin, 40px); font-weight: 700; }
@@ -484,21 +559,37 @@ Two files. Packed together they install and run as they are. Copy the structure 
   #note { min-height: 1.5em; font-size: 16px; font-size: clamp(16px, 4vmin, 28px); }
   .contrast { background: #000; }
   .contrast button { background: #ff0; color: #000; }
+  @media (max-height: 420px) { button { min-height: 48px; margin: 4px; } }
 </style>
 </head>
 <body>
 <main>
-  <div id="task"></div>
+  <div>
+    <span id="task"></span>
+    <button id="say" aria-label="Read aloud" hidden>🔊</button>
+  </div>
+  <!-- The bridge is 800 wide and starts at 100. piece() adds the planks. -->
+  <svg id="scene" viewBox="0 0 1000 260" aria-hidden="true">
+    <rect y="215" width="1000" height="45" fill="#3a86c8"/>
+    <path d="M0 150h100v110H0zM900 150h100v110H900z" fill="#5a8f4e"/>
+    <g id="parts"></g>
+    <g id="car">
+      <path d="M12 118q0-18 18-18l10-24h34l12 24q14 0 14 18v14H12z" fill="#ff6b6b"/>
+      <path d="M46 82h11v18H39zM62 82h9l9 18H62z" fill="#dff3ff"/>
+      <circle cx="33" cy="135" r="14" fill="#222"/><circle cx="78" cy="135" r="14" fill="#222"/>
+      <circle cx="33" cy="135" r="6" fill="#ccc"/><circle cx="78" cy="135" r="6" fill="#ccc"/>
+    </g>
+  </svg>
   <div id="answers"></div>
   <div id="note" role="status"></div>
-  <button id="say" aria-label="Read aloud" hidden>🔊</button>
 </main>
 <script>
 (function () {
   'use strict';
+  // signs: how a voice should say what isn't a word. \u00a0 is a space that doesn't part two words.
   var TEXT = {
-    en: { say: 'Which number is missing?', right: 'Yes!', wrong: 'Not quite. Look:' },
-    fr: { say: 'Quel nombre manque ?', right: 'Oui !', wrong: 'Pas tout à fait. Regarde :' }
+    en: { say: 'Which number is missing?', right: 'Yes!', wrong: 'Not quite. Look:', signs: { '+': 'plus', '=': 'equals', '?': 'what' } },
+    fr: { say: 'Quel nombre manque\u00a0?', right: 'Oui\u00a0!', wrong: 'Pas tout à fait. Regarde\u00a0:', signs: { '+': 'plus', '=': 'égale', '?': 'combien' } }
   };
   // The biggest sum for each grade.
   var LIMIT = { G1: 10, G2: 20, G3: 100 };
@@ -512,6 +603,91 @@ Two files. Packed together they install and run as they are. Copy the structure 
     random: function () { return Math.random; }
   };
   function el(id) { return document.getElementById(id); }
+
+  // --- Reading aloud, with each word lit up as it is said. Copy this part as it is. ---
+
+  // Puts a text into an element, each word in a <span class="word">. signs: { '+': 'plus' } and the like.
+  function showWords(element, text, signs) {
+    element.textContent = '';
+    text.split(/ +/).filter(Boolean).forEach(function (word, i) {
+      if (i) element.appendChild(document.createTextNode(' '));
+      var span = document.createElement('span');
+      span.className = 'word';
+      span.textContent = word;
+      span.setAttribute('data-say', (signs && signs[word]) || word);
+      element.appendChild(span);
+    });
+  }
+
+  var reading = 0, guessing = 0;
+  function light(span) {
+    Array.prototype.forEach.call(document.querySelectorAll('.word.lit'), function (s) { s.classList.remove('lit'); });
+    if (span) span.classList.add('lit');
+  }
+  function stopReading() {
+    if (!reading) return;
+    reading++;                       // whatever the last reading still reports is ignored
+    clearTimeout(guessing);
+    light(null);
+    host.stopSpeaking();
+  }
+  // Reads elements filled by showWords, one after the other. The promise tells when it is over.
+  function readAloud(elements, rate) {
+    rate = rate || 1;
+    var said = '', words = [], mine = ++reading, told = false;
+    elements.forEach(function (element) {
+      if (said) said += /[.?!:,]$/.test(said) ? ' ' : '. ';
+      Array.prototype.forEach.call(element.querySelectorAll('.word'), function (span, i) {
+        if (i) said += ' ';
+        words.push({ at: said.length, span: span });
+        said += span.getAttribute('data-say');
+      });
+    });
+    // For voices that don't tell which word they are at: a guess from how long the words are.
+    function guess(i) {
+      if (mine !== reading || told || i >= words.length) return;
+      light(words[i].span);
+      var length = (i + 1 < words.length ? words[i + 1].at : said.length) - words[i].at;
+      guessing = setTimeout(function () { guess(i + 1); }, (130 + 62 * length) / rate);
+    }
+    clearTimeout(guessing);
+    guessing = setTimeout(function () { guess(0); }, 450);
+    function end() {
+      if (mine !== reading) return;
+      clearTimeout(guessing);
+      light(null);
+    }
+    return host.speak(said, {
+      rate: rate,
+      onWord: function (start) {
+        if (mine !== reading) return;
+        told = true;
+        clearTimeout(guessing);
+        var i = words.length - 1;
+        while (i > 0 && words[i].at > start) i--;
+        if (words[i]) light(words[i].span);
+      }
+    }).then(end, function (error) { end(); throw error; });
+  }
+
+  // --- The game ---
+
+  // Adds a piece of the bridge, as long as its number.
+  function piece(x, number, unit, color) {
+    var svg = 'http://www.w3.org/2000/svg';
+    var g = document.createElementNS(svg, 'g');
+    function add(tag, attributes) {
+      var e = document.createElementNS(svg, tag);
+      Object.keys(attributes).forEach(function (k) { e.setAttribute(k, attributes[k]); });
+      return g.appendChild(e);
+    }
+    add('rect', { x: x, y: 150, width: number * unit, height: 44, fill: color, stroke: '#14213d', 'stroke-width': 3 });
+    // Small numbers can be counted.
+    for (var i = 1; unit >= 40 && i < number; i++) add('path', { d: 'M' + (x + i * unit) + ' 150v12', stroke: '#14213d', 'stroke-width': 3 });
+    var label = add('text', { x: x + Math.min(number * unit, 980 - x) / 2, y: 188, 'text-anchor': 'middle', 'font-size': 30, 'font-weight': 700, fill: '#14213d' });
+    label.textContent = number;
+    return el('parts').appendChild(g);
+  }
 
   // The whole puzzle, from nothing but the seed, the grade and the settings: this is a learning game.
   function makePuzzle(config) {
@@ -544,23 +720,32 @@ Two files. Packed together they install and run as they are. Copy the structure 
 
     document.body.style.padding = ['top', 'right', 'bottom', 'left'].map(function (side) { return (inset[side] || 0) + 'px'; }).join(' ');
     document.body.classList.toggle('contrast', !!prefs.highContrast);
+    document.body.classList.toggle('still', !!prefs.reducedMotion);
 
     function sentence(n) { return puzzle.first + ' + ' + n + ' = ' + puzzle.sum; }
-    el('task').textContent = sentence('?');
-    el('note').textContent = text.say;
+    showWords(el('task'), sentence('?'), text.signs);
+    showWords(el('note'), text.say);
+    var unit = 800 / puzzle.sum;
+    piece(100, puzzle.first, unit, '#e0b070');
 
-    // Marks the right answer, and the child's own when it was another one.
+    // Marks the right answer, and the child's own when it was another one, and drops the child's plank into the gap.
     function show(given) {
       Array.prototype.forEach.call(el('answers').children, function (b) {
         if (b.textContent === String(puzzle.missing)) b.classList.add('right');
         else if (b.textContent === String(given)) b.classList.add('wrong');
       });
-      el('task').textContent = sentence(puzzle.missing);
+      showWords(el('task'), sentence(puzzle.missing), text.signs);
+      var plank = piece(100 + puzzle.first * unit, given, unit, given === puzzle.missing ? '#7bd389' : '#ff9b9b');
+      plank.id = 'plank';
+      plank.getBoundingClientRect();   // without this the browser would skip the way down
+      plank.classList.add('down');
+      if (given === puzzle.missing) el('car').classList.add('over');
     }
 
     function answer(given) {
       if (over) return;
       over = true;
+      stopReading();
       var passed = given === puzzle.missing;
       show(given);
       el('note').textContent = passed ? text.right : text.wrong + ' ' + sentence(puzzle.missing);
@@ -573,7 +758,7 @@ Two files. Packed together they install and run as they are. Copy the structure 
           given: String(given),
           durationMs: Date.now() - started
         });
-      }, passed ? 800 : 1800);
+      }, passed ? 1700 : 1900);
     }
 
     puzzle.choices.forEach(function (n) {
@@ -586,21 +771,21 @@ Two files. Packed together they install and run as they are. Copy the structure 
     if (host.permissions.indexOf('speak') >= 0) {
       el('say').hidden = false;
       el('say').onclick = function () {
-        host.speak(text.say + ' ' + puzzle.first + ' + … = ' + puzzle.sum).catch(function () { el('say').hidden = true; });
+        readAloud([el('note'), el('task')]).catch(function () { el('say').hidden = true; });
       };
     }
 
     // A parent looks at a played round: show what the child chose.
     if (config.replayMode && config.replayState && config.replayState.given !== undefined) {
       over = true;
-      show(config.replayState.given);
+      show(Number(config.replayState.given));
       el('note').textContent = '👉 ' + config.replayState.given;
     }
     host.onReady();
   }
 
-  // This game has no timers or sound to stop, so pause, resume, setMuted and destroy are left out.
-  window.MDM = { init: init };
+  // Nothing here has to go on after a pause, so resume, setMuted and destroy are left out.
+  window.MDM = { init: init, pause: stopReading };
 
   if (!hosted) init({ seed: '1', grade: 'G2', locale: navigator.language, settings: { choices: 4 }, replayMode: false, replayState: null });
 })();
@@ -636,6 +821,8 @@ Two files. Packed together they install and run as they are. Copy the structure 
 - [ ] Every grade in `supportedGrades` gives a puzzle that fits its age, for any seed. No endless loops, no puzzle without or with two right answers.
 - [ ] `prompt`, `answer` and `given` are filled in, in words a parent understands.
 - [ ] A learning game: with `replayMode` the same question and the child's answer are visible, and `replay` is `EXACT` or `START`.
+- [ ] Where the game reads a text on the screen aloud, each word lights up as it is said, also with a voice that never calls `onWord`.
+- [ ] There is something to do and to look at that helps with the question, where that is practical; with `reducedMotion` it works without movement.
 - [ ] An action game: it pauses, runs at the same speed on every device, and can always be won.
 - [ ] It fits a small phone upright and a tablet sideways without scrolling.
 - [ ] `ecmaVersion` is the version the code really needs, library functions and CSS included.
