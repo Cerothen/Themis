@@ -77,8 +77,8 @@ export interface EntityDef {
   noDelete?: boolean;
   /** Filters passed to the list call. */
   query?: Record<string, string>;
-  /** More actions in the row menu. */
-  rowActions?: (t: (k: string) => string) => KtRowAction<Ent>[];
+  /** More actions in the row menu; called as a hook. */
+  useRowActions?: () => KtRowAction<Ent>[];
   /** Items that can't be deleted. */
   keep?: (r: Ent) => boolean;
 }
@@ -309,6 +309,7 @@ export function defineEntity(def: EntityDef) {
   registerEditor(def.kind, Editor);
 
   const useMore = def.useMore ?? (() => same);
+  const useRowActions = def.useRowActions ?? (() => []);
 
   /** The list tab for this entity. */
   function Tab({ query, extra, filter, actions = [], fixed }: { query?: Record<string, string>; extra?: ReactNode; filter?: (r: Ent) => boolean; actions?: KtRowAction<Ent>[]; /** Always the same items: none added, deleted or changed in bulk. */ fixed?: boolean }) {
@@ -320,6 +321,7 @@ export function defineEntity(def: EntityDef) {
     const fmt = useFormat();
     const list = useList<Ent>(def.path, { ...def.query, ...query });
     const more = useMore();
+    const rowActions = useRowActions();
     const rows = useMemo(() => (list.data ?? []).filter((r) => !filter || filter(r)).map(more), [list.data, filter, more]);
     const locks = useQuery({ queryKey: ['locks', def.kind], queryFn: () => rest<Schemas['LockInfo'][] | null>('GET', `${API}/locks?kind=${def.kind}`) }).data;
     const [bulkColor, setBulkColor] = useState<{ ids: string[]; color: string } | null>(null);
@@ -390,7 +392,7 @@ export function defineEntity(def: EntityDef) {
           columns={cols}
           onOpen={(r) => ed.open(def.kind, r.id)}
           openLabel={canEdit ? t('common.edit') : t('common.open')}
-          actions={[...actions, ...(def.rowActions?.(t) ?? []), ...(def.noDelete || fixed || !canEdit ? [] : [{ label: t('common.delete'), color: 'red', hidden: (r: Ent) => !mayEdit(r) || !!def.keep?.(r), onClick: (r: Ent) => void remove([r]) }])]}
+          actions={[...actions, ...rowActions, ...(def.noDelete || fixed || !canEdit ? [] : [{ label: t('common.delete'), color: 'red', hidden: (r: Ent) => !mayEdit(r) || !!def.keep?.(r), onClick: (r: Ent) => void remove([r]) }])]}
           onBulkEdit={canEdit && !fixed ? (rows) => setBulkColor({ ids: rows.map((r) => r.id), color: '' }) : undefined}
           onBulkDelete={canEdit && !fixed && !def.noDelete ? (rows) => void remove(rows) : undefined}
         />

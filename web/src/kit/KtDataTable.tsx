@@ -2,7 +2,7 @@ import { ActionIcon, Badge, Button, Card, Center, CloseButton, Group, Loader, Me
 import { useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { IconDotsVertical, IconDownload, IconFilter } from '@tabler/icons-react';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Nothing } from '../brand/Brand';
 import { downloadCsv } from '../lib/csv';
@@ -34,6 +34,8 @@ export interface KtRowAction<T> {
   hidden?: (row: T) => boolean;
   /** Shown as a button of its own instead of in the ⋯ menu. */
   button?: boolean;
+  /** Neighbours in the menu with another group have a line between them. */
+  group?: string;
 }
 
 export interface KtDataTableProps<T> {
@@ -127,10 +129,13 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
-              {acts.map((a) => (
-                <Menu.Item key={a.label} color={a.color} leftSection={a.icon} onClick={() => a.onClick(row)}>
-                  {a.label}
-                </Menu.Item>
+              {acts.map((a, i) => (
+                <Fragment key={a.label}>
+                  {i > 0 && a.group !== acts[i - 1].group && <Menu.Divider />}
+                  <Menu.Item color={a.color} leftSection={a.icon} onClick={() => a.onClick(row)}>
+                    {a.label}
+                  </Menu.Item>
+                </Fragment>
               ))}
             </Menu.Dropdown>
           </Menu>

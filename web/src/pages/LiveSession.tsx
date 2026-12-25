@@ -1,7 +1,7 @@
-import { ActionIcon, Alert, Button, Center, Chip, Group, Menu, Popover, Stack, Text, Textarea, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Button, Center, Chip, Group, Menu, Popover, Stack, Switch, Text, Textarea, Tooltip } from '@mantine/core';
 import { useFullscreenDocument, useViewportSize } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { IconArrowLeft, IconBell, IconCursorText, IconExternalLink, IconHome, IconKeyboard, IconMaximize, IconMinimize, IconPlugOff, IconSquares } from '@tabler/icons-react';
+import { IconArrowLeft, IconBell, IconCursorText, IconHome, IconKeyboard, IconMaximize, IconMinimize, IconPlugOff, IconSquares } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
@@ -41,13 +41,11 @@ const COMBOS: { id: string; key: LiveInput['key']; mods: Mod[] }[] = [
 
 /**
  * A live view: one connection that brings every picture as soon as the server has it and takes input
- * the other way. Sharing starts
- * at once and stops when the caller goes away, unless [handOver] was called. When a device stops
- * sending, it is asked to start again.
+ * the other way. Sharing starts at once and stops when the caller goes away. When a device stops
+ * sending, it is asked to start again. Taking control or giving it up goes on with the same session.
  */
-function useLive(id: string, control: boolean, onClose: () => void) {
+function useLive(id: string, control: boolean, onClose: () => void, onNoControl: () => void) {
   const { t } = useTranslation();
-  const handedOver = useRef(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [command, setCommand] = useState<string | null>(null);
   const [src, setSrc] = useState<string | null>(null);
@@ -60,6 +58,11 @@ function useLive(id: string, control: boolean, onClose: () => void) {
   // A new function on every draw; the session must not restart for it.
   const closing = useRef(onClose);
   closing.current = onClose;
+  const noControl = useRef(onNoControl);
+  noControl.current = onNoControl;
+  const controls = useRef(control);
+  controls.current = control;
+  const restart = useRef<() => Promise<void>>(undefined);
   const socket = useRef<WebSocket>(undefined);
   const words = useRef(t); // new once the language has loaded
   words.current = t;
@@ -77,15 +80,22 @@ function useLive(id: string, control: boolean, onClose: () => void) {
     });
     const here = () => { moved = Date.now(); };
     for (const e of ['pointermove', 'pointerdown', 'keydown'] as const) window.addEventListener(e, here, { signal: abort.signal, passive: true });
-    const stop = () => { if (!handedOver.current) void sendCommand(id, 'stop_live_share').catch(() => {}); };
+    const stop = () => void sendCommand(id, 'stop_live_share').catch(() => {});
     // A closed tab runs no clean-up; this request outlives it.
     window.addEventListener('pagehide', () => {
-      if (!handedOver.current) void fetch(`/api/v1/devices/${id}/commands`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'stop_live_share' }) });
+      void fetch(`/api/v1/devices/${id}/commands`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'stop_live_share' }) });
     }, { signal: abort.signal });
     const start = () => {
       asked = Date.now();
-      return sendCommand(id, 'start_live_share', { control }).then((c) => (stopped ? stop() : setCommand(c.id)));
+      const control = controls.current;
+      return sendCommand(id, 'start_live_share', { control }).then((c) => (stopped ? stop() : setCommand(c.id)), (e: unknown) => {
+        // Whoever is on the device can't be controlled, but watching still works.
+        if (stopped || !control || !(e instanceof ApiError) || e.status !== 409) throw e;
+        failed(e);
+        noControl.current();
+      });
     };
+    restart.current = start;
     /** Shows a picture only once it is complete, so that a broken or late one never takes the place of the last. */
     const show = async (picture: Blob) => {
       const url = URL.createObjectURL(picture);
@@ -164,7 +174,14 @@ function useLive(id: string, control: boolean, onClose: () => void) {
       if (shown) URL.revokeObjectURL(shown);
       stop();
     };
-  }, [id, control]);
+  }, [id]);
+  // The device goes on sharing and only changes what it allows and what it tells the child.
+  const told = useRef(control);
+  useEffect(() => {
+    if (told.current === control) return;
+    told.current = control;
+    void restart.current?.().catch(failed);
+  }, [control]);
 
   const input = useMemo(() => inputTo(() => socket.current, failed), []);
   const down = useRef<{ x: number; y: number; at: number } | null>(null);
@@ -185,7 +202,7 @@ function useLive(id: string, control: boolean, onClose: () => void) {
   const paste = (text: string) => {
     for (let i = 0; i < text.length; i += MAX_TEXT) input({ kind: 'text', text: text.slice(i, i + MAX_TEXT) });
   };
-  return { src, size, quiet, rate, refused, input, paste, up, handOver: () => { handedOver.current = true; }, down: (e: PointerEvent<HTMLElement>) => { down.current = { ...at(e), at: Date.now() }; } };
+  return { src, size, quiet, rate, refused, input, paste, up, down: (e: PointerEvent<HTMLElement>) => { down.current = { ...at(e), at: Date.now() }; } };
 }
 type Live = ReturnType<typeof useLive>;
 
@@ -202,59 +219,25 @@ function LivePicture({ live, control, style }: { live: Live; control: boolean; s
   );
 }
 
-function LiveRate({ live }: { live: Live }) {
-  const { t } = useTranslation();
-  if (!live.src) return null;
-  return <Text size="xs" c={live.quiet ? 'orange' : 'dimmed'}>{live.quiet ? t('dev.liveQuiet') : t('dev.liveRate', { count: Math.max(1, live.rate) })}</Text>;
-}
-
-/** The live screen inside the device window. */
-export function LiveSession({ id, control, onClose }: { id: string; control: boolean; onClose: () => void }) {
-  const { t } = useTranslation();
-  const live = useLive(id, control, onClose);
-  const { src, refused, input } = live;
-  const popOut = () => {
-    if (!window.open(`/screen/${id}${control ? '?control=true' : ''}`, '_blank')) return notifications.show({ message: t('dev.popOutBlocked'), color: 'yellow' });
-    live.handOver(); // the new tab goes on with the session
-    onClose();
-  };
-  return (
-    <Stack align="center">
-      {refused && <Alert color="red" w="100%">{refused}</Alert>}
-      {!src && !refused && <Waiting>{t('files.waiting')}</Waiting>}
-      {src && <LivePicture live={live} control={control} style={{ maxHeight: 600, maxWidth: '100%' }} />}
-      <LiveRate live={live} />
-      <Group gap="xs" justify="center">
-        {control && src && KEYS_BELOW.map((k) => <Button key={k} size="xs" variant="default" onClick={() => input({ kind: k })}>{t(`dev.key.${k}`)}</Button>)}
-        {control && src && <SpecialKeys id={id} input={input}><Button size="xs" variant="default" leftSection={<IconKeyboard size={14} />}>{t('dev.specialKeys')}</Button></SpecialKeys>}
-        <Button size="xs" variant="default" leftSection={<IconExternalLink size={14} />} onClick={popOut}>{t('dev.popOut')}</Button>
-        <Button size="xs" color="red" variant="light" onClick={onClose}>{t('dev.disconnect')}</Button>
-      </Group>
-      {control && src && <TypeText onSend={live.paste} />}
-      <Text size="xs" c="dimmed">{t(control ? 'dev.controlHint' : 'dev.childSees')}</Text>
-    </Stack>
-  );
-}
-
 const KEYS_BELOW = ['back', 'home', 'recents', 'notifications'] as const;
 const KEY_ICONS = { back: IconArrowLeft, home: IconHome, recents: IconSquares, notifications: IconBell };
 
 /** The live screen in a tab of its own, as large as the window allows. */
-export function LiveScreenPage({ id, wantsControl }: { id: string; wantsControl: boolean }) {
+export function LiveScreenPage({ id, viewOnly, onViewOnly }: { id: string; viewOnly: boolean; onViewOnly: (v: boolean) => void }) {
   const { t } = useTranslation();
-  const can = useCan();
-  const control = wantsControl && can('devices.control', id);
+  const may = useCan()('devices.control', id);
   const [open, setOpen] = useState(true);
   const name = useDeviceStatus(id).data?.name;
   useEffect(() => { if (name) document.title = name; }, [name]);
-  return open ? <LiveScreen key={String(control)} id={id} control={control} onClose={() => setOpen(false)} /> : (
+  return open ? <LiveScreen id={id} control={may && !viewOnly} onViewOnly={may ? onViewOnly : undefined} onClose={() => setOpen(false)} /> : (
     <Center h="100dvh"><Stack align="center"><Text>{t('dev.liveEnded')}</Text><Button onClick={() => setOpen(true)}>{t('dev.connect')}</Button></Stack></Center>
   );
 }
 
-function LiveScreen({ id, control, onClose }: { id: string; control: boolean; onClose: () => void }) {
+/** Without [onViewOnly] the person may only watch. */
+function LiveScreen({ id, control, onViewOnly, onClose }: { id: string; control: boolean; onViewOnly?: (v: boolean) => void; onClose: () => void }) {
   const { t } = useTranslation();
-  const live = useLive(id, control, onClose);
+  const live = useLive(id, control, onClose, () => onViewOnly?.(true));
   const view = useViewportSize();
   const { toggle, fullscreen } = useFullscreenDocument();
   const { src, size, refused, input } = live;
@@ -273,7 +256,15 @@ function LiveScreen({ id, control, onClose }: { id: string; control: boolean; on
         {src && <LivePicture live={live} control={control} style={{ width: fit.w, height: fit.h }} />}
       </div>
       <div role="toolbar" aria-label={t('dev.live')} aria-orientation={side ? 'vertical' : 'horizontal'}
-        style={{ flex: 'none', [side ? 'width' : 'height']: BAR, display: 'flex', flexDirection: side ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: 4, overflow: 'auto' }}>
+        style={{ flex: 'none', [side ? 'width' : 'height']: BAR, display: 'flex', flexDirection: side ? 'column' : 'row', alignItems: 'center', justifyContent: 'safe center', gap: 4, overflow: 'auto' }}>
+        {onViewOnly && (
+          <Tooltip label={t('dev.viewOnlyHint')} position={side ? 'left' : 'top'} multiline maw={260}>
+            <label style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: BAR, cursor: 'pointer' }}>
+              <Switch size="xs" checked={!control} onChange={(e) => onViewOnly(e.currentTarget.checked)} />
+              <Text span fz={10} lh={1.1} ta="center">{t('dev.viewOnly')}</Text>
+            </label>
+          </Tooltip>
+        )}
         {control && KEYS_BELOW.map((k) => { const I = KEY_ICONS[k]; return button(t(`dev.key.${k}`), <I size={20} />, () => input({ kind: k })); })}
         {control && <SpecialKeys id={id} input={input} side={side}>{<ActionIcon size="lg" variant="subtle" color="gray" aria-label={t('dev.specialKeys')} title={t('dev.specialKeys')}><IconKeyboard size={20} /></ActionIcon>}</SpecialKeys>}
         {control && (

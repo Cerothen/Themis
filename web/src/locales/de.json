@@ -927,11 +927,12 @@
     "deleteShot": "Diesen Screenshot löschen?",
     "childSees": "Das Kind sieht einen Hinweis auf dem Gerät.",
     "live": "Live-Bildschirm",
-    "watch": "Ansehen",
-    "control": "Ansehen und steuern",
+    "openScreen": "Bildschirm öffnen",
+    "viewOnly": "Nur ansehen",
+    "viewOnlyHint": "Ein: Sie sehen nur zu. Aus: Maus und Tastatur wirken auf dem Gerät.",
     "disconnect": "Trennen",
     "liveQuiet": "Das Gerät sendet nicht mehr. Die Verbindung wird neu aufgebaut.",
-    "controlHint": "Klicken tippt, Halten drückt lange, Ziehen wischt, das Mausrad blättert. Nach einem Klick auf das Bild schreibt Ihre Tastatur auf dem Gerät. Das Kind sieht, dass Sie steuern.",
+    "controlHint": "Öffnet einen neuen Tab; dort schaltet „Nur ansehen“ Maus und Tastatur ab. Klicken tippt, Halten drückt lange, Ziehen wischt, das Mausrad blättert. Nach einem Klick auf das Bild schreibt Ihre Tastatur auf dem Gerät. Das Kind sieht, dass Sie steuern.",
     "key": {
       "back": "Zurück",
       "home": "Startbildschirm",
@@ -1069,7 +1070,6 @@
     "wakeMissedText": "Zuletzt wurde {{when}} zweimal geweckt. Befehle kommen an, wenn sich das Gerät das nächste Mal meldet oder sein Bildschirm angeht. Nach zwei verpassten Weckversuchen meldet es sich alle 30 Minuten, bis einer wieder klappt.",
     "wakeError": "Der Push-Dienst antwortete: {{error}}",
     "wakeLimited": "Der Akkusparmodus kann {{app}} trennen, während das Gerät schläft. Öffnen Sie auf dem Gerät Einstellungen, Apps, {{app}}, Akku und wählen Sie Uneingeschränkt.",
-    "popOut": "In neuem Tab öffnen",
     "popOutBlocked": "Ihr Browser hat den neuen Tab blockiert. Erlauben Sie Pop-ups für diese Seite und versuchen Sie es erneut.",
     "liveEnded": "Die Live-Ansicht ist beendet.",
     "wakeUnconnected": "Auf dem Gerät war {{app}} seit einem Tag nicht mit dem eigenen Server verbunden, deshalb kommt nichts an. Öffnen Sie die App dort einmal, stellen Sie den Akkuverbrauch auf „Nicht eingeschränkt“ und versuchen Sie es noch einmal."

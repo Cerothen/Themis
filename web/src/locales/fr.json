@@ -927,11 +927,12 @@
     "deleteShot": "Supprimer cette capture ?",
     "childSees": "L'enfant voit un avis sur l'appareil.",
     "live": "Écran en direct",
-    "watch": "Regarder",
-    "control": "Regarder et contrôler",
+    "openScreen": "Ouvrir l’écran",
+    "viewOnly": "Vue seule",
+    "viewOnlyHint": "Activé : vous regardez seulement. Désactivé : votre souris et votre clavier agissent sur l’appareil.",
     "disconnect": "Déconnecter",
     "liveQuiet": "L’appareil n’envoie plus rien. Nouvelle tentative de connexion.",
-    "controlHint": "Cliquez pour toucher, maintenez pour un appui long, glissez pour balayer, tournez la molette pour faire défiler. Après un clic sur l’image, votre clavier écrit sur l’appareil. L’enfant voit que vous avez le contrôle.",
+    "controlHint": "S’ouvre dans un nouvel onglet, où « Vue seule » coupe votre souris et votre clavier. Cliquez pour toucher, maintenez pour un appui long, glissez pour balayer, tournez la molette pour faire défiler. Après un clic sur l’image, votre clavier écrit sur l’appareil. L’enfant voit que vous avez le contrôle.",
     "key": {
       "back": "Retour",
       "home": "Accueil",
@@ -1069,7 +1070,6 @@
     "wakeMissedText": "Le dernier a été envoyé {{when}}, deux fois. Les commandes arrivent quand l’appareil se signale ou que son écran s’allume. Après deux réveils manqués, il se signale toutes les 30 minutes jusqu’à ce qu’un réveil fonctionne.",
     "wakeError": "Le service push a répondu : {{error}}",
     "wakeLimited": "L’économie de batterie peut couper {{app}} pendant la veille. Sur l’appareil, ouvrez Paramètres, Applications, {{app}}, Batterie et choisissez Sans restriction.",
-    "popOut": "Ouvrir dans un nouvel onglet",
     "popOutBlocked": "Votre navigateur a bloqué le nouvel onglet. Autorisez les fenêtres pour cette page et réessayez.",
     "liveEnded": "La vue en direct est terminée.",
     "wakeUnconnected": "Sur l’appareil, {{app}} n’est plus connectée à son serveur depuis un jour, rien ne peut donc l’atteindre. Ouvrez-la une fois sur l’appareil, réglez sa batterie sur « Sans restriction », puis réessayez."

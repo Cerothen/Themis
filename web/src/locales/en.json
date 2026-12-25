@@ -927,11 +927,12 @@
     "deleteShot": "Delete this screenshot?",
     "childSees": "The child sees a notice on the device.",
     "live": "Live screen",
-    "watch": "Watch",
-    "control": "Watch and control",
+    "openScreen": "Open the screen",
+    "viewOnly": "View only",
+    "viewOnlyHint": "On: you only watch. Off: your mouse and keyboard work on the device.",
     "disconnect": "Disconnect",
     "liveQuiet": "The device stopped sending. Trying to connect again.",
-    "controlHint": "Click to tap, hold for a long press, drag to swipe, turn the mouse wheel to scroll. After a click on the picture your keyboard types on the device. The child sees that you are in control.",
+    "controlHint": "Opens in a new tab, where View only switches your mouse and keyboard off. Click to tap, hold for a long press, drag to swipe, turn the mouse wheel to scroll. After a click on the picture your keyboard types on the device. The child sees that you are in control.",
     "key": {
       "back": "Back",
       "home": "Home",
@@ -1069,7 +1070,6 @@
     "wakeMissedText": "The last one was sent {{when}}, twice. Commands arrive when the device next checks in or its screen goes on. After two missed wake-ups it checks in every 30 minutes until one works again.",
     "wakeError": "The push service answered: {{error}}",
     "wakeLimited": "Battery saving can cut off {{app}} while the device sleeps. On the device, open Settings, Apps, {{app}}, Battery and choose Unrestricted.",
-    "popOut": "Open in new tab",
     "popOutBlocked": "Your browser blocked the new tab. Allow pop-ups for this page and try again.",
     "liveEnded": "The live view has ended.",
     "wakeUnconnected": "On the device, {{app}} hasn’t been connected to its server for a day, so nothing can reach it. Open it there once and set its battery use to Unrestricted, then try again."
