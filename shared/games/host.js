@@ -38,7 +38,7 @@
     return typeof v === 'string' ? v : JSON.stringify(v);
   }
   // Calls that wait for an answer.
-  var waiting = {}, calls = 0;
+  var waiting = Object.create(null), calls = 0;
   function ask(m, word) {
     m.id = ++calls;
     return new Promise(function (done, fail) {
@@ -118,7 +118,7 @@
   function pick(m, keys) { for (var i = 0; i < keys.length; i++) if (m[keys[i]] !== undefined) return m[keys[i]]; return undefined; }
   window.addEventListener('message', function (e) {
     var m = e.data;
-    if (e.source !== window || !m || typeof m.type !== 'string' || !fromGame[m.type]) return;
+    if (e.source !== window || !m || typeof m.type !== 'string' || !Object.prototype.hasOwnProperty.call(fromGame, m.type)) return;
     fromGame[m.type](m);
   });
 

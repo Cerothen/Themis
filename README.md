@@ -1,46 +1,63 @@
-<img src="web/public/icon.svg" width="96" alt="">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo/horizontal/themis-horizontal-on-dark.svg">
+    <img src="docs/brand/logo/horizontal/themis-horizontal-on-light.svg" height="110" alt="Themis">
+  </picture>
+</p>
 
-# Themis
+<p align="center"><b>Parental controls that run on your own server.</b><br>
+For Android tablets and phones and Windows computers. Nobody else sees your family's data.</p>
 
-Self-hosted parental controls for Android tablets and phones and Windows computers. An iPhone and iPad app is [written but untested](agents/ios/README.md); a macOS agent is [planned](docs/spec/platforms.md).
+![The dashboard](docs/guide/images/dashboard.webp)
 
 > **Alpha.** Usable, but much of it is not yet tested on real devices. Read the [alpha notes](docs/guide/alpha-notes.md) first.
 
 ## What it does
 
-- **Rules that stack:** put rules in policies, share them between children and devices, and see exactly which policy decides what.
-- **Schedules:** no limit, a time limit, or no access; holidays; daily limits per group of apps; temporary windows for a road trip. Enforced on the device, offline too.
-- **Earning time:** learning games from JK to grade 8 (Ontario curriculum), your own game packages, and a time bank the child chooses when to spend.
-- **Requests:** more time, a new app, a finished chore. Answer from your phone.
-- **Devices:** apps, screenshots, live view with optional control, files, find and ring, messages, lock and unlock, DNS filter or WireGuard.
-- **Reports:** screen time, web pages, domains per app, calls, learning, places.
-- **Phones:** who can call and be called. Emergency numbers always work, with an urgent alert to parents.
-- **For the family:** permission groups decide which adult sees and does what; children can see what is collected about them. English, French, German and Italian.
-- **Self-hosted:** one Go binary with SQLite; built-in accounts, OIDC or forward auth; encrypted backups; notifications in the browser or by 23 services. No cloud service is required.
+- **Rules** in policies that stack and are shared between children and devices. They work offline, too.
+- **Time**: schedules, daily limits, holidays, and extra time from chores or learning games (JK to grade 8).
+- **Requests** for more time, an app or a finished chore, answered from your phone.
+- **Devices**: apps, screenshots and live view, find, message, lock, web filter, call rules. Emergency calls always work.
+- **Reports** on what you choose to collect. Children can see what that is.
+- **One small program** with everything inside. English, French, German and Italian.
+
+[What works where](docs/guide/what-works-where.md) compares Android and Windows. The iPhone and iPad app is [written but untested](agents/ios/README.md).
 
 ## Get started
 
-1. [Install the server](docs/guide/install.md) (Debian package, Docker, or a Windows zip).
-2. [Add a device](docs/guide/add-a-device.md). On Android, "full control" is set up from the device itself over wireless debugging, or from the web app over USB. No factory reset is needed.
-3. [Getting started](docs/guide/getting-started.md): the first child, policy and device. The whole [guide](docs/guide/index.md) is also in the web app under **Help**.
+1. [Install the server](docs/guide/install.md): Debian package, Docker, or a zip for other systems.
+2. [Getting started](docs/guide/getting-started.md): the first child and the first rules.
+3. [Add a device](docs/guide/add-a-device.md). No factory reset needed.
 
-To look around first, `themis demo --data-dir demo` fills an empty folder with a made-up family, then `themis serve --data-dir demo` runs it (sign in as `demo`, password `demo-demo-demo`).
+Just looking? `themis demo --data-dir demo` makes up a family and `themis serve --data-dir demo` shows it (user `demo`, password `demo-demo-demo`).
 
-Downloads: [GitHub releases](https://github.com/Cerothen/themis/releases) (server archives, .deb and the unsigned apps for devices, which you upload to your server so that it signs them). Docker image: `ghcr.io/cerothen/themis`.
+The apps in the [releases](https://github.com/Cerothen/themis/releases) are unsigned on purpose. Upload them to your server, which signs them with a key only it has, and install them from there.
 
-## Repository
+## Safe by design
 
-| Folder | What |
+- No cloud, no telemetry, no account with us. Only [a few things](docs/guide/privacy-and-security.md#where-the-data-is) reach outside, and you can turn them off.
+- Devices and server prove themselves to each other, and devices check that every answer was signed by your server.
+- Passkeys, authenticator apps or your own identity provider for sign-in. Each adult sees and does only what their permission groups allow.
+- Secrets are encrypted, backups can be, and games run in a sandbox.
+- Attack tests, CodeQL and checks for known holes in libraries run before every release.
+
+More in [Privacy and security](docs/guide/privacy-and-security.md) and the [security design](docs/spec/security.md). Found a hole? See [SECURITY.md](SECURITY.md).
+
+## Where to find things
+
+| | |
 | --- | --- |
-| `server/` | Go server: API (OpenAPI at `/api/openapi.yaml`), policy engine, SQLite storage |
-| `web/` | React + Mantine web app (PWA) |
-| `agents/android/` | Kotlin Android agent; `domain/` holds the rules engine in plain Kotlin |
-| `shared/` | What every component reads: capability matrix, policy settings, permissions, setup guides, test fixtures |
-| `deploy/` | Packaging: .deb, systemd, Docker, install script |
-| `docs/` | [User guide](docs/README.md) and the [design spec](docs/spec/README.md) |
+| [User guide](docs/guide/index.md) | Every page and setting, also in the web app under **Help** |
+| [Design spec](docs/spec/README.md) | How it works inside |
+| [API](docs/guide/api.md) | Access tokens and the OpenAPI description |
+| [Custom games](docs/guide/custom-games.md) | Make a game of your own |
+| [Brand](docs/brand/README.md) | Logo, colours and rules |
+| `server/`, `web/`, `games/` | Go server, React web app, built-in games |
+| `agents/` | Apps for Android, Windows and iOS |
+| `shared/`, `deploy/` | What all parts read; packages and install scripts |
 
-`make` builds the server with the web app and the games inside (`dist/themis`), `make test` runs the server and web checks, `make test-games` plays every built-in game, `make test-browser` drives the web app in a browser, `make test-agent` runs the Android app's tests (needs the Android SDK), and `make test-emulator` runs the app on an emulator. See [CLAUDE.md](CLAUDE.md) for contributor rules: development happens on `dev`, and `main` gets releases.
+`make` builds the server with everything inside, and `make test` checks it. The [Makefile](Makefile) lists the rest, and [CLAUDE.md](CLAUDE.md) has the rules for changes.
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE). The Android app lists its third-party licenses.
+[Apache License 2.0](LICENSE)

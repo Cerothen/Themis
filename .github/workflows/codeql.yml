@@ -55,7 +55,11 @@ jobs:
       - name: Build the Android app
         if: matrix.language == 'java-kotlin'
         working-directory: agents/android
-        run: ./gradlew :app:compileDebugKotlin --no-daemon --no-build-cache --rerun-tasks --console=plain
+        # CodeQL reads Kotlin up to 2.4.x and stops at anything newer, so for the scan alone the app
+        # is compiled with that. Remove the sed when CodeQL knows the version in libs.versions.toml.
+        run: |
+          sed -i 's/^kotlin = .*/kotlin = "2.4.20"/' gradle/libs.versions.toml
+          ./gradlew :app:compileDebugKotlin --no-daemon --no-build-cache --no-configuration-cache --rerun-tasks --console=plain
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}

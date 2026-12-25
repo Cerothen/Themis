@@ -7,6 +7,7 @@ Themis is self-hosted parental control for Android tablets and phones: a Go serv
 | [architecture.md](architecture.md) | Components, repo layout, libraries, how the parts talk |
 | [server-config.md](server-config.md) | YAML file, CLI flags, data directory, TLS |
 | [auth.md](auth.md) | Sign-in, permission groups, device certificates, override PIN |
+| [security.md](security.md) | What is defended against, where, and which risks are accepted |
 | [data-model.md](data-model.md) | Entities and their relationships |
 | [api.md](api.md) | Map of the REST and WebSocket API, conventions, commands |
 | [rules-and-time.md](rules-and-time.md) | Policies, how a value is found, schedules, time, offline, anti-lockout |

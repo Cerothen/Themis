@@ -12,7 +12,7 @@ const root = join(dirname(here), '../..');
 const read = (p) => parse(readFileSync(join(root, p), 'utf8'));
 const OS = { android: 'Android', ios: 'iPhone and iPad', windows: 'Windows', macos: 'macOS' };
 const note = (from) => `<!-- Made from ${from} by web/scripts/reference.mjs. Change it there, then run "npm run docs" in web/. -->\n`;
-const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ').trim();
+const cell = (s) => String(s).replace(/[\\|]/g, '\\$&').replace(/\s*\n\s*/g, ' ').trim();
 const table = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => ' --- ').join('|')}|`, ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`)].join('\n');
 const dot = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
 

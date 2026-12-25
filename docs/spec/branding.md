@@ -1,5 +1,7 @@
 # Branding
 
+Logo files, colours and the brand guide for people who write about Themis are in [docs/brand](../brand/README.md). This page is about the apps.
+
 One look for the web app and every device app. It lives in `shared/brand/`:
 
 | File | Holds | Used by |

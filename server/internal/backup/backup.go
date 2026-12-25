@@ -179,7 +179,11 @@ func Restore(r io.Reader, dataDir string, force bool) (moved string, err error) 
 		if name == "." || path.IsAbs(name) || name == ".." || strings.HasPrefix(name, "../") || strings.Contains(name, `\`) {
 			return moved, fmt.Errorf("unsafe path in archive: %q", h.Name)
 		}
-		dst := filepath.Join(dataDir, filepath.FromSlash(name))
+		local := filepath.FromSlash(name)
+		if !filepath.IsLocal(local) { // the names Windows keeps for itself, too
+			return moved, fmt.Errorf("unsafe path in archive: %q", h.Name)
+		}
+		dst := filepath.Join(dataDir, local)
 		switch h.Typeflag {
 		case tar.TypeDir:
 			if err := os.MkdirAll(dst, 0o700); err != nil {

@@ -144,7 +144,7 @@ test('a terminal shows what the shell prints and sends what is typed', async ({ 
   await page.route('**/api/v1/terminals/t1/input', (route) => {
     const text = Buffer.from((route.request().postDataJSON() as { data?: string }).data ?? '', 'base64').toString();
     typed += text;
-    shown += text.replace('\r', `\r\nfile.txt\r\n${Buffer.from(prompt).toString('latin1')}`);
+    shown += text.replaceAll('\r', `\r\nfile.txt\r\n${Buffer.from(prompt).toString('latin1')}`);
     return route.fulfill({ status: 204 });
   });
   await page.route('**/api/v1/terminals/t1', (route) => { closed++; return route.fulfill({ status: 204 }); });

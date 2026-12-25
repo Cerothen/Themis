@@ -121,7 +121,7 @@ func unpack(b []byte) (map[string][]byte, error) {
 			return nil, fmt.Errorf("%s: only plain files and folders are allowed", h.Name)
 		}
 		name := path.Clean(h.Name)
-		if strings.ContainsAny(h.Name, "\\\x00:") || path.IsAbs(name) || name == ".." || strings.HasPrefix(name, "../") {
+		if strings.ContainsAny(h.Name, "\\\x00:") || path.IsAbs(name) || name == ".." || strings.HasPrefix(name, "../") || !filepath.IsLocal(filepath.FromSlash(name)) {
 			return nil, fmt.Errorf("unsafe path %q", h.Name)
 		}
 		if base := path.Base(name); base == ".DS_Store" || strings.HasPrefix(base, "._") {

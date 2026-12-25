@@ -80,4 +80,4 @@ A random 6-digit PIN per device, sealed on the server so people with `devices.pi
 
 ## Outbound requests
 
-Everything the server fetches or posts to an address someone typed (domain lists, notification services) goes through `internal/guard`: http(s) only, size limits, and no private or loopback addresses unless `security.allowPrivateFetch`. The identity provider may have a private address: only administrators can name it, and at home it usually does.
+Everything the server fetches or posts to an address someone typed (domain lists, notification services) goes through `internal/guard`: http(s) only, size limits, and no private or loopback addresses unless `security.allowPrivateFetch`. `themis serve` puts the same check on Go's default transport (`guard.Default`), so a library that brings its own requests can't get around it; with a proxy in the environment, the proxy decides instead. Wake-ups by UnifiedPush may go to a private address, since many run ntfy at home, but never to the server's own computer (`NoLocal`). The identity provider may have a private address: only administrators can name it, and at home it usually does.

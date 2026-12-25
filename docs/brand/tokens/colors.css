@@ -1,0 +1,9 @@
+:root {
+  --themis-teal: #0A6B63;   /* main color, icon ground */
+  --themis-deep: #073F3B;   /* wordmark on light, dark backgrounds */
+  --themis-night: #062B28;  /* darkest surface */
+  --themis-mint: #BFE3DC;   /* quiet fills */
+  --themis-cream: #F6F1E1;  /* light backgrounds, mark on dark */
+  --themis-coral: #FF8A5C;  /* the child: small accents only */
+  --themis-ink: #12211F;    /* text on light */
+}
