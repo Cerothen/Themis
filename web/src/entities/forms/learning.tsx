@@ -6,6 +6,7 @@ import { api, unwrap, type Schemas } from '../../api/client';
 import { KtDataTable, type KtColumn } from '../../kit/KtDataTable';
 import type { FormTab } from '../../kit/KtFormState';
 import { useFormat } from '../../lib/format';
+import { GamePictureField } from '../../pages/GamePicture';
 import { GameVersions } from '../../pages/GameVersions';
 import type { FormProps } from '../define';
 import { useOptions, type Ent } from '../rest';
@@ -22,6 +23,8 @@ export function useGameTabs(p: FormProps): FormTab[] {
     { id: 'versions', label: t('cg.versions'), content: () => <GameVersions gameKey={String(p.d.key)} ro={p.ro} /> },
   ];
 }
+
+export const GameGeneral = (p: FormProps) => <GamePictureField gameKey={String(p.d.key)} ro={p.ro} />;
 
 function GameOptions(p: FormProps) {
   const { t } = useTranslation();

@@ -202,7 +202,7 @@ for x in (220, 340):
 picture.save("preview.png")
 ```
 
-A picture that is missing, broken or of another kind never stops the upload: the parent sees a note and the game appears with its name alone. So if you can't make picture files, leave both the file and the `preview` line out and say so; a parent can add a picture under **Learning › Custom games**, in the game's menu under **Picture**.
+A picture that is missing, broken or of another kind never stops the upload: the parent sees a note and the game appears with its name alone. So if you can't make picture files, leave both the file and the `preview` line out and say so; a parent can add a picture under **Learning › Custom games**, on the game's **General** tab.
 
 ## 5. index.html and the runtime
 

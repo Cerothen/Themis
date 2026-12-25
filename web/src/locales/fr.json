@@ -1189,8 +1189,7 @@
     "reset": "Recommencer",
     "picture": {
       "title": "Image",
-      "of": "Image de {{name}}",
-      "hint": "Les enfants la voient là où ils choisissent un jeu de temps libre. Le milieu de l’image est gardé, au format 4:3.",
+      "hint": "Les enfants la voient là où ils choisissent un jeu de temps libre. Le milieu de l’image est gardé, au format 4:3. Une nouvelle image compte tout de suite, sans enregistrer.",
       "none": "Pas d’image",
       "upload": "Importer une image",
       "reset": "Utiliser celle du jeu",

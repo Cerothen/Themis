@@ -12,7 +12,7 @@ To let a child earn: set their **grade** ([Children](children.md)), make or choo
 
 ![The list of games](images/games.webp)
 
-Open a game to change its name, colour and note, and:
+Open a game to change its name, colour, note and [picture](custom-games.md#picture), and:
 
 - **Free skips:** skipping this game never uses up a skip. It is on from the start for games that depend on hearing a word well.
 - **Game settings**, if the game has any.

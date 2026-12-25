@@ -105,7 +105,7 @@ Parents are warned at 30, 14, 7 and 1 days, by the server.
 
 ## Rules bundle (version 2)
 
-`GET /api/device/v1/bundle` returns `device` (sign-in mode, override PIN hash, lockout, retention, WireGuard), `noChild`, `children[]` (settings, ordered `software`, `domains` and `phones` rules, `hardware`, `wifi`, `places`, `segments`, `week`, `earnings`, `arcade`, `chores`, sign-in hash, look) and `customGames`. Long domain lists are sent as a hash and fetched from `/lists/{hash}`. Wi-Fi passwords go only to devices whose policy links that network. Every change bumps `revision` and pings connected devices.
+`GET /api/device/v1/bundle` returns `device` (sign-in mode, override PIN hash, lockout, retention, WireGuard), `noChild`, `children[]` (settings, ordered `software`, `domains` and `phones` rules, `hardware`, `wifi`, `places`, `segments`, `week`, `earnings`, `arcade`, `chores`, sign-in hash, look) and `customGames`. Long domain lists are sent as a hash and fetched from `/lists/{hash}`. Wi-Fi passwords go only to devices whose policy links that network. Every change bumps `revision` and pings connected devices. A device fetches the bundle when the revision differs from its own, when the app was updated since (an older version dropped fields it did not know), and every 12 hours.
 
 Fixtures in `shared/fixtures/bundle-v2/` hold bundles with expected decisions. The Go engine writes them (`go test ./internal/policy -run TestFixtures -update`) and every agent must pass them.
 

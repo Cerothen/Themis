@@ -34,7 +34,7 @@ A game only has its own page: no internet, no camera, nothing about the child be
 
 ## Picture
 
-Children pick a free-time game by its picture. A game can bring one in its package. If it doesn't, or you want another, open **Picture** in the game's menu under **Learning › Custom games** and upload a PNG, JPEG or WebP. The middle of it is kept, 4 wide by 3 high. Your picture stays when a new version of the game is uploaded, until you remove it.
+Children pick a free-time game by its picture. The built-in games have one, and your own games can bring one in their package. To see or replace it, open any game under **Learning › Games** or **Learning › Custom games**, go to its **General** tab and upload a PNG, JPEG or WebP. It counts at once, without **Save**. The middle of it is kept, 4 wide by 3 high. Your picture stays when a new version of the game is uploaded, until you go back to the game's own.
 
 ## Versions
 

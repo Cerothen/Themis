@@ -12,7 +12,7 @@ import { defineEntity } from './define';
 import type { Ent } from './rest';
 import { ChildGeneral, ChoreForm, IdpClaim, UserForm, childPolicyLinks, deviceAssignment, devicePolicyLinks, deviceSoftware, useChildTabs, useDeviceTabs, useGroupTabs } from './forms/people';
 import { BEHAVIORS, HolidayForm, OsField, holidayProblems, placeProblems, rowProblems, appProblems, sourceProblems, wifiProblems, useDomainTabs, useHardwareTabs, usePhoneTabs, usePlaceTabs, useScheduleTabs, useSoftwareTabs, useWifiTabs, windowProblems } from './forms/groups';
-import { useGameTabs, useEarningTabs, useGameGroupTabs } from './forms/learning';
+import { GameGeneral, useGameTabs, useEarningTabs, useGameGroupTabs } from './forms/learning';
 import { gameHelp } from '../help/topics';
 import { GameFooter } from '../pages/GamePlay';
 import { DeviceFooter, useDeviceActions } from '../pages/DeviceWindow';
@@ -119,7 +119,7 @@ export const place = defineEntity({
 export const game = defineEntity({
   kind: 'game', path: '/games', help: (d) => gameHelp(d.key), one: tk('e.game.one'), many: tk('e.game.many'), viewPerm: 'policies.view', editPerm: 'learning.edit', noCreate: true, noDelete: true,
   columns: (t) => [{ key: 'category', title: t('f.category'), filter: 'select', card: 'badge', value: (r) => t(`game.${r.category}`) }, { key: 'freeSkips', title: t('f.freeSkips'), filter: 'select', card: 'kv', value: (r) => t(r.freeSkips ? 'dev.yes' : 'dev.no') }],
-  blank: () => ({ name: '' }), useTabs: useGameTabs, Footer: GameFooter, serverKeys: ['type', 'key', 'category', 'gradeMin', 'gradeMax', 'arcade', 'settingsSchema'],
+  blank: () => ({ name: '' }), useTabs: useGameTabs, General: GameGeneral, Footer: GameFooter, serverKeys: ['type', 'key', 'category', 'gradeMin', 'gradeMax', 'arcade', 'settingsSchema'],
 });
 export const gameGroup = defineEntity({
   kind: 'game-group', path: '/game-groups', one: tk('e.gameGroup.one'), many: tk('e.gameGroup.many'), viewPerm: 'policies.view', editPerm: 'learning.edit',

@@ -1189,8 +1189,7 @@
     "reset": "Ricomincia",
     "picture": {
       "title": "Immagine",
-      "of": "Immagine di {{name}}",
-      "hint": "I bambini la vedono dove scelgono un gioco per il tempo libero. Resta la parte centrale, in formato 4:3.",
+      "hint": "I bambini la vedono dove scelgono un gioco per il tempo libero. Resta la parte centrale, in formato 4:3. Una nuova immagine vale subito, senza salvare.",
       "none": "Nessuna immagine",
       "upload": "Carica un’immagine",
       "reset": "Usa quella del gioco",

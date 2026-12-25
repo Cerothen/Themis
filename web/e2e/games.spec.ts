@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Locator } from '@playwright/test';
 import { expect, test } from './app';
 
 /** Packs a game folder the way an author would. */
@@ -43,6 +44,28 @@ function specExample() {
   return dir;
 }
 
+/** A parent's own picture on a game's General tab, and the game's own again. */
+async function replacePicture(dialog: Locator, packed: string) {
+  const picture = dialog.locator('img');
+  await expect(picture).toHaveAttribute('src', packed);
+  await dialog.locator('input[type=file]').setInputFiles('../docs/guide/images/game-shapes.webp');
+  await expect(dialog.getByRole('button', { name: 'Use the game’s own' })).toBeVisible();
+  await expect(picture).not.toHaveAttribute('src', packed);
+  await expect(picture).toHaveJSProperty('naturalWidth', 480);
+  await dialog.getByRole('button', { name: 'Use the game’s own' }).click();
+  await expect(dialog.getByRole('button', { name: 'Use the game’s own' })).toHaveCount(0);
+  await expect(picture).toHaveAttribute('src', packed);
+}
+
+test('a built-in game shows its picture, which a parent can replace', async ({ app, page }) => {
+  await page.goto('/learning/games');
+  await page.getByRole('row', { name: /Tangram/ }).getByText('Tangram').click();
+  await app.dialog().getByRole('tab', { name: 'General' }).click();
+  const picture = app.dialog().locator('img');
+  await expect(picture).toHaveJSProperty('naturalWidth', 480);
+  await replacePicture(app.dialog(), (await picture.getAttribute('src'))!);
+});
+
 test('the example of the specification installs from a compressed file and plays', async ({ app, page }) => {
   await page.goto('/learning/customGames');
   const saving = page.waitForEvent('download');
@@ -63,12 +86,9 @@ test('the example of the specification installs from a compressed file and plays
   const picture = row.locator('img');
   await expect(picture).toHaveJSProperty('naturalWidth', 480);
   const packed = await picture.getAttribute('src');
-  await row.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('menuitem', { name: 'Picture' }).click();
-  await app.dialog().locator('input[type=file]').setInputFiles('../docs/guide/images/game-shapes.webp');
-  await app.dialog().getByRole('button', { name: 'Use the game’s own' }).click();
-  await expect(app.dialog().getByRole('button', { name: 'Use the game’s own' })).toHaveCount(0);
-  await expect(app.dialog().locator('img')).toHaveAttribute('src', packed!);
+  await row.getByText('Missing Part').click(); // a click on the row opens the game
+  await app.dialog().getByRole('tab', { name: 'General' }).click();
+  await replacePicture(app.dialog(), packed!);
   await page.keyboard.press('Escape');
   await row.getByRole('button', { name: 'Try' }).click();
   await expect(app.dialog().getByText('Ready')).toBeVisible();

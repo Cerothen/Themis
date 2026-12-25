@@ -114,4 +114,18 @@ class GamesPageTest {
         assertEquals("2", ownGrade(listOf("SK", "2"), "2"))
         assertEquals("1", ownGrade(listOf("1", "2"), ""))
     }
+
+    /** An older app dropped the pictures from the rules it stored, and the revision stays the same. */
+    @Test
+    fun anUpdatedAppFetchesTheRulesAgain() {
+        val now = Instant.now()
+        app.store.rules = RulesBundle(revision = 7, generatedAt = now.toString())
+        assertTrue(app.store.rulesOutdated(7, "d2", now)) // stored before the app kept its version
+        app.store.rulesBy = "d1"
+        assertTrue(app.store.rulesOutdated(7, "d2", now))
+        app.store.rulesBy = "d2"
+        assertTrue(!app.store.rulesOutdated(7, "d2", now))
+        assertTrue(app.store.rulesOutdated(8, "d2", now))
+        assertTrue(app.store.rulesOutdated(7, "d2", now.plusSeconds(13 * 3600)))
+    }
 }

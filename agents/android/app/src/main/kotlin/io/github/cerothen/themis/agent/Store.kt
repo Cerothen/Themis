@@ -23,6 +23,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import java.io.File
+import java.time.Instant
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -159,6 +160,15 @@ class Store(private val context: Context) {
     // --- Rules and time -------------------------------------------------------------------
 
     var rules: RulesBundle? by JsonFile("rules.json", RulesBundle.serializer().nullable, null)
+    /** The version of this app that fetched [rules]. An older one left out what it didn't know. */
+    var rulesBy: String? by text()
+
+    /** Whether to fetch the rules again: they changed, the app was updated, or they run out soon (they cover a week). */
+    fun rulesOutdated(revision: Long, app: String?, now: Instant = Instant.now()): Boolean {
+        val r = rules ?: return true
+        val made = runCatching { Instant.parse(r.generatedAt) }.getOrNull() ?: return true
+        return r.revision != revision || rulesBy != app || made < now.minusSeconds(12 * 3600)
+    }
     /** Every child's time from their other devices, as last fetched. */
     var shared: SharedState by JsonFile("shared.json", SharedState.serializer(), SharedState())
     /** Temporary windows started here, until the bundle carries them. */

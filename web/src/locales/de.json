@@ -1189,8 +1189,7 @@
     "reset": "Zurücksetzen",
     "picture": {
       "title": "Bild",
-      "of": "Bild von {{name}}",
-      "hint": "Kinder sehen es dort, wo sie ein Freizeitspiel auswählen. Die Mitte des Bildes bleibt, im Format 4 zu 3.",
+      "hint": "Kinder sehen es dort, wo sie ein Freizeitspiel auswählen. Die Mitte des Bildes bleibt, im Format 4 zu 3. Ein neues Bild gilt sofort, ohne Speichern.",
       "none": "Kein Bild",
       "upload": "Bild hochladen",
       "reset": "Bild des Spiels verwenden",

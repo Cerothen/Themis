@@ -782,7 +782,8 @@ func (a *Agent) checkin(ctx context.Context, f Facts, wait int) error {
 	if a.rules != nil {
 		have = a.rules.Revision
 		made, _ := time.Parse(time.RFC3339, a.rules.GeneratedAt)
-		old = time.Since(made) > 12*time.Hour // they cover a week
+		// They cover a week. An older version of this program didn't fetch what it didn't know.
+		old = time.Since(made) > 12*time.Hour || a.s.RulesBy != Version
 	}
 	left := a.downloadsLeft
 	a.mu.Unlock()
@@ -843,7 +844,7 @@ func (a *Agent) syncRules(ctx context.Context) error {
 		return err
 	}
 	a.mu.Lock()
-	a.rules, a.filter = &r, nil
+	a.rules, a.filter, a.s.RulesBy = &r, nil, Version
 	keep := a.s.Temp[:0]
 	for _, w := range a.s.Temp {
 		if !w.Uploaded { // the rules carry the others now

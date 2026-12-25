@@ -515,9 +515,7 @@ class AgentService : Service(), Commands.Host {
                 step(R.string.step_update) { Updater.check(this, force = false) }
                 return
             }
-            // The rules cover a week, so they are fetched again before they run out even when nothing changed.
-            val old = s.rules?.let { runCatching { Instant.parse(it.generatedAt) }.getOrNull() }
-            if (r.revision != s.rules?.revision || old == null || old < Instant.now().minusSeconds(12 * 3600)) step(R.string.step_rules) { syncRules() }
+            if (s.rulesOutdated(r.revision, appVersion())) step(R.string.step_rules) { syncRules() }
             // Tried again at every check-in, so a download that failed once isn't stuck until the rules change.
             else s.rules?.let { downloads() }
             if (scheduled && SleepSchedule.locates(asleepDone)) {
@@ -583,6 +581,8 @@ class AgentService : Service(), Commands.Host {
         notices.tell(getString(R.string.untrusted_title), getString(R.string.untrusted_text), Notices.UNTRUSTED_ID)
     }
 
+    private fun appVersion(): String? = packageManager.getPackageInfo(packageName, 0).versionName
+
     private fun status(nextCheckinMinutes: Int): DeviceStatus {
         val e = app.enforcer
         val battery = getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -590,7 +590,7 @@ class AgentService : Service(), Commands.Host {
             controlTier = e.tier.wire,
             timezone = TimeZone.getDefault().id,
             battery = battery.takeIf { it in 0..100 },
-            agentVersion = packageManager.getPackageInfo(packageName, 0).versionName,
+            agentVersion = appVersion(),
             osVersion = Build.VERSION.RELEASE,
             sdk = Build.VERSION.SDK_INT,
             phoneNumber = CallControl.ownNumber(this),
@@ -609,6 +609,7 @@ class AgentService : Service(), Commands.Host {
         if (s.handshake == "update_agent") return@withLock
         val b = app.client.bundle()
         s.rules = b
+        s.rulesBy = appVersion()
         QuickCheck.prune(s)
         DebugLog.i(TAG, "rules ${b.revision} stored: ${b.children.size} children, asks who: ${b.asks}")
         SyncStatus.lastRulesChangeAt = System.currentTimeMillis()

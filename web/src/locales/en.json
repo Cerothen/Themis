@@ -1189,8 +1189,7 @@
     "reset": "Reset",
     "picture": {
       "title": "Picture",
-      "of": "Picture of {{name}}",
-      "hint": "Children see it where they pick a free-time game. The middle of the picture is kept, 4 wide by 3 high.",
+      "hint": "Children see it where they pick a free-time game. The middle of the picture is kept, 4 wide by 3 high. A new picture counts at once, without Save.",
       "none": "No picture",
       "upload": "Upload a picture",
       "reset": "Use the game’s own",

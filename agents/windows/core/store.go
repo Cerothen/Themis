@@ -19,6 +19,7 @@ type state struct {
 	Link      api.Link           `json:"link"`
 	Ticket    string             `json:"ticket,omitempty"` // still to be used, when setting up waits for the server
 	Shared    api.Shared         `json:"shared"`
+	RulesBy   string             `json:"rulesBy"` // the version of this program that fetched the rules
 	Seq       int64              `json:"seq"`
 	Uploaded  int64              `json:"uploaded"` // ledger entries up to here are on the server
 	Ledger    []rules.Entry      `json:"ledger"`

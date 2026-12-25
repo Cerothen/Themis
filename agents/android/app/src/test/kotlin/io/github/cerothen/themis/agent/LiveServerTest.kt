@@ -87,6 +87,26 @@ class LiveServerTest {
 
     private val status = DeviceStatus("device_owner", "America/Toronto", 80, "d99.01.010000", "14", 34, "", listOf(Capability("blocking.app_block", true)))
 
+    /** Every game of the server comes with a picture, and the app stores and draws it. */
+    @Test
+    fun picturesOfBuiltInGames(): Unit = runBlocking {
+        val id = enrol()
+        fun list(path: String) = admin("GET", path).let { (it as? JsonObject)?.get("items")?.jsonArray ?: it.jsonArray }.map { it.jsonObject }
+        val games = list("/games").filter { it["type"]!!.jsonPrimitive.content == "builtin" }.map { it["id"]!!.jsonPrimitive.content }
+        val child = admin("POST", "/children", """{"name":"Pictures","grade":"3","arcade":[${games.joinToString { """{"gameId":"$it"}""" }}],"avatarKind":"symbol","avatarSymbol":"","reducedMotion":false,"colorblindMode":false,"highContrast":false}""").jsonObject["id"]!!.jsonPrimitive.content
+        val policy = admin("POST", "/policies", """{"name":"Pictures","kind":"child","settings":{"games.arcade":true},"items":[]}""").jsonObject["id"]!!.jsonPrimitive.content
+        admin("POST", "/locks", """{"kind":"child","id":"$child"}""")
+        admin("PUT", "/children/$child/policies", """{"policyIds":["$policy"]}""")
+        admin("POST", "/locks", """{"kind":"device","id":"$id"}""")
+        admin("PUT", "/devices/$id/assignment", """{"loginMode":"default_child","defaultChildId":"$child","childIds":["$child"]}""")
+        app.client.checkin(status)
+        app.store.rules = app.client.bundle()
+        val stored = app.store.rules!!
+        assertEquals(29, stored.customGames.size)
+        Avatars.sync(app, app.client, stored)
+        assertEquals(emptyList<String>(), stored.customGames.filter { Avatars.bitmap(app, it) == null }.map { it.gameId })
+    }
+
     @Test
     fun enrolsAndSyncs(): Unit = runBlocking {
         val id = enrol()
