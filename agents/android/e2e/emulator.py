@@ -287,6 +287,19 @@ class Run:
         end()
         wait(lambda: not suspended())
 
+    def countdown(self):
+        """The bar with the last minutes; uiautomator would stop the service that draws it."""
+        bar = lambda: next((w for w in re.split(r"\n  Window #", sh("dumpsys window windows")) if PKG in w and re.search(r"ty=(ACCESSIBILITY_OVERLAY|2032)", w)), None)
+        end = self.window("time_limited", 5)
+        open_game()
+        check("a bar counts the last five minutes down", wait(bar, 40, 2))
+        self.policy("No bar", {"time.outside_windows": "unlimited", "time.countdown": False})
+        check("a policy switches it off", wait(lambda: not bar(), 60, 2))
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+        check("and on again", wait(bar, 60, 2))
+        end()
+        check("it goes away when there is more time", wait(lambda: not bar(), 60, 2))
+
     def extra_time(self):
         """Time given in a limited window goes on after the window, for as long as it was given."""
         self.policy("Closed", {"time.outside_windows": "no_access"})
@@ -1010,7 +1023,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "installs", "launcher", "launcher_reboot", "sleep", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "countdown", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "calls", "logs", "files", "installs", "launcher", "launcher_reboot", "sleep", "reboot", "offboard", "fallback"]
 
 
 def main():

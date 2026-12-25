@@ -223,12 +223,16 @@ func (a *Agent) policy() *rules.Policy {
 	if a.rules == nil {
 		return nil
 	}
+	return rules.Decide(a.input())
+}
+
+func (a *Agent) input() rules.Input {
 	c, now := a.child(), a.Now()
 	in := rules.Input{Bundle: a.rules, Account: a.account(), Child: c, Now: now, Zone: a.zone(), Paused: now.Before(a.s.Paused), Local: a.s.Temp, Apps: a.ruleApps()}
 	if c != nil {
 		in.Entries, in.UsedToday = a.entries(c.ID), a.usedOn(c.ID, now.In(in.Zone).Format(time.DateOnly))
 	}
-	return rules.Decide(in)
+	return in
 }
 
 func (a *Agent) ruleApps() map[string]rules.App {
@@ -362,6 +366,7 @@ func (a *Agent) Tick() {
 		}
 	}
 	cover := a.coverFor(p)
+	last := a.last(p, front)
 	a.count(p, front, cover)
 	if p != nil {
 		a.overuse(p)
@@ -386,6 +391,7 @@ func (a *Agent) Tick() {
 	}
 	a.visited(p, seat)
 	plan := a.plan(p, cover)
+	plan.Last = last
 	if cover != a.cover || front != a.front {
 		a.log.Debug("now", "app", front, "cover", cover, "child", childName(p))
 	}
@@ -489,6 +495,24 @@ func (a *Agent) plan(p *rules.Policy, cover string) Plan {
 		plan.Installing = true
 	}
 	return plan
+}
+
+// last is what the bar with the last minutes shows. Our own pages say how much is left themselves,
+// so it keeps out of their way.
+func (a *Agent) last(p *rules.Policy, front string) *Last {
+	if p == nil || p.Child == nil || p.Slot == nil || !p.Rules.Flag("time.countdown", true) || !a.seat.Active() || front == Self || a.lockout() != "" {
+		return nil
+	}
+	in := a.input()
+	e := rules.Ends(in, rules.BankToCome(p.Slot, in.Entries, a.allowance(p.Child.ID, p.Slot.Ref), a.bank(p.Child.ID)))
+	if e == nil {
+		return nil
+	}
+	if e.Clock {
+		return &Last{e.Seconds, true}
+	}
+	// What was used and isn't in the ledger yet comes off.
+	return &Last{max(e.Seconds-int64(a.meter.pending[a.meter.last]/time.Second), 0), a.meter.last.counted}
 }
 
 // count adds the time since the last tick to the window and the app that were in front then.

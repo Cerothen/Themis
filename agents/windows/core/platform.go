@@ -64,12 +64,20 @@ type Plan struct {
 	Note string
 	// Playing: a game that earns time is on that page, which keeps covering the screen.
 	Playing bool
+	// Last are the child's last minutes, which a small bar counts down; nil when there are more.
+	Last *Last
 	// Filter: DNS goes through this agent.
 	Filter bool
 	// WireGuard is the tunnel's configuration, when the rules want one.
 	WireGuard string
 	// Installing lets new programs be installed for now.
 	Installing bool
+}
+
+// Last is what is left of the last minutes. It stands still while what is in front doesn't use time.
+type Last struct {
+	Seconds int64 `json:"seconds"`
+	Runs    bool  `json:"runs"`
 }
 
 // Platform is what the agent needs from the system. Calls may come from several goroutines.

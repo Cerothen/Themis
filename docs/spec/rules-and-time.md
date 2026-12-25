@@ -103,6 +103,15 @@ Parents are warned at 30, 14, 7 and 1 days, by the server.
 
 Fixtures in `shared/fixtures/bundle-v2/` hold bundles with expected decisions. The Go engine writes them (`go test ./internal/policy -run TestFixtures -update`) and every agent must pass them.
 
+## The last five minutes
+
+With `time.countdown` (on by default) a small bar on top of every app counts the last 5 minutes down in minutes and seconds. It goes from orange to red at 1 minute and then flashes once a second. The child can drag it anywhere, where it stays, but not close it.
+
+- **What it counts** (`Policy.ending`, Go `rules.Ends`): the time until the schedule blocks apps. That is what is left to use, with the banked time the child chose, or the end of the window when that comes first, also of a window without a limit. When another window with time follows, or granted time goes on, nothing ends and there is no bar.
+- **It stands still**, with a pause sign and without flashing, while the app in front doesn't use time. An end by the clock always runs.
+- **It hides** on the app's own pages, which say how much is left themselves, on the lock screen, during a pause and once time is up. In free-time games it shows.
+- **Android:** a window of the accessibility service, so it needs that service at every control level, and other apps still get all touches beside it. **Windows:** a window of the helper that never takes the keyboard. **iOS:** not possible, no app may draw over others; the notifications at 10, 5 and 1 minutes stay.
+
 ## On the device
 
 - **Home** shows time left or why apps are locked, the bank, use per device, free-time games, chores and asking for time.

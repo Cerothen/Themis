@@ -75,6 +75,40 @@ class PolicyTest {
         assertFalse(p(true, Rule(Rule.ALLOW, entries = listOf(settings))).shows(settings))
     }
 
+    @Test fun `the last five minutes`() {
+        val bed = seg(20, 24, Mode.NO_ACCESS, ref = "bed/0/$day")
+        val b = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60, bank = true), bed))
+        fun used(minutes: Int) = entry(LedgerKind.USED, minutes * 60L)
+        assertNull(policy(b, at(16), listOf(used(54))).ending())
+        assertEquals(Policy.Ending(300, false), policy(b, at(16), listOf(used(55))).ending())
+        // Banked time the child chose comes on top; what it can't reach doesn't.
+        assertNull(policy(b, at(16), listOf(used(55))).ending(bank = 60))
+        assertEquals(Policy.Ending(240, false), policy(b, at(16), listOf(used(57))).ending(bank = 60))
+        // The window ends before its time is used up.
+        assertEquals(Policy.Ending(120, true), policy(b, at(19, 58)).ending())
+        assertEquals(Policy.Ending(60, false), policy(b, at(19, 58), listOf(used(59))).ending())
+        assertNull(policy(b, at(20, 1)).ending())
+        // Also a window without a limit.
+        assertEquals(Policy.Ending(180, true), policy(bundle(listOf(seg(15, 20, Mode.UNLIMITED), bed)), at(19, 57)).ending())
+        // Another window with time follows: nothing ends.
+        assertNull(policy(bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60), seg(20, 24, Mode.TIME_LIMITED, 30, ref = "late/0/$day"))), at(19, 58)).ending())
+        assertEquals(Policy.Ending(180, false), policy(bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60), seg(20, 24, Mode.TIME_LIMITED, 1, ref = "late/0/$day"))), at(19, 58)).ending())
+        // Granted time goes on after the window.
+        val granted = listOf(entry(LedgerKind.USED, 3000, t = at(19, 55)), entry(LedgerKind.GRANTED, 1800, t = at(19, 50)))
+        assertNull(policy(b, at(19, 58), granted).ending())
+    }
+
+    @Test fun `the countdown turns from orange to red and then flashes`() {
+        assertEquals(listOf("5:00", "4:09", "0:01", "0:00"), listOf(300_000L, 248_001, 1, 0).map(CountdownLook::text))
+        assertEquals(0xFFFF9417.toInt(), CountdownLook.color(300_000, true))
+        assertEquals(0xFFE02020.toInt(), CountdownLook.color(60_001, true))
+        assertEquals(2, (0L..59_500 step 500).map { CountdownLook.color(it, true) }.toSet().size)
+        assertEquals(1, (0L..59_500 step 500).map { CountdownLook.color(it, false) }.toSet().size)
+        assertEquals(2, (0L..59_500 step 500).map { CountdownLook.back(it, true) }.toSet().size)
+        assertEquals(CountdownLook.back(30_000, false), CountdownLook.back(90_000, true))
+        assertEquals(0.5f, CountdownLook.part(150_000))
+    }
+
     @Test fun `granted time goes on after its window while it is used, banked time does not`() {
         val b = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60, bank = true), seg(20, 24, Mode.NO_ACCESS, ref = "bed/0/$day")))
         val kid = b.children[0]

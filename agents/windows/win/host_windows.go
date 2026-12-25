@@ -167,8 +167,9 @@ type attached struct {
 	mu    sync.Mutex
 	last  report
 	at    time.Time
-	cover string // what it was told to cover the screen for
-	note  string // what its icon beside the clock was told to say
+	cover string     // what it was told to cover the screen for
+	note  string     // what its icon beside the clock was told to say
+	left  *core.Last // what its bar with the last minutes was told to show
 	noWeb bool
 }
 
@@ -394,10 +395,15 @@ func (h *host) screen(p core.Plan) error {
 		at.cover = want
 		note := at.note
 		at.note = p.Note
+		left := at.left
+		at.left = p.Last
 		covered := at.last.Covered && time.Since(at.at) < 5*time.Second
 		at.mu.Unlock()
 		if note != p.Note {
 			_ = w.tell("status", p.Note)
+		}
+		if left != nil || p.Last != nil {
+			_ = w.tell("last", p.Last)
 		}
 		switch {
 		case want != "" && was == "":
@@ -453,9 +459,12 @@ func (h *host) Lift() error {
 	h.mu.Unlock()
 	for _, at := range covered {
 		at.mu.Lock()
-		was := at.cover
-		at.cover = ""
+		was, left := at.cover, at.left
+		at.cover, at.left = "", nil
 		at.mu.Unlock()
+		if left != nil && at.wire != nil {
+			_ = at.wire.tell("last", nil)
+		}
 		if was != "" && at.wire != nil {
 			_ = at.wire.tell("uncover", nil)
 		}

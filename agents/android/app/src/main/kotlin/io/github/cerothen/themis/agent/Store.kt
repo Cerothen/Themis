@@ -132,6 +132,8 @@ class Store(private val context: Context) {
     var pausedUntil: Long by long()
     /** Wrong sign-ins and PINs of the last minute, so a restart doesn't clear them. */
     var wrongTries: Int by int()
+    /** Where the child moved the [CountdownBar]: the shares of the free room beside and above it. */
+    var countdownAt: String? by text()
     /** Sign-in hash to what [QuickCheck] keeps of the secret behind it. */
     var quickChecks: Map<String, String> by JsonFile("quick_checks.json", MapSerializer(String.serializer(), String.serializer()), emptyMap())
     /** Apps a parent suspended by command, on top of the rules. */

@@ -19,7 +19,7 @@ The app can also be the device's home screen, with only the allowed apps on it: 
 
 The page says that the app isn't available and why: not at this time, time used up, or turned off by a parent. The policy setting [Show why something is blocked](settings-reference.md#device) also names the rule. From here the child can earn time or ask for more, if the rules allow that. The phone and emergency calls always work.
 
-Warnings come 10, 5 and 1 minutes before the time is up.
+Warnings come 10, 5 and 1 minutes before the time is up. In the last 5 minutes a small bar counts down on top of every app (not on iPhone and iPad). Drag it to where it doesn't bother you. A pause sign in it means that the app in front doesn't use time.
 
 ## Asking, chores, the bank
 

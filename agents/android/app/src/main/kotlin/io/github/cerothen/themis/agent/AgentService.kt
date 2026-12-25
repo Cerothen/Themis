@@ -304,7 +304,7 @@ class AgentService : Service(), Commands.Host {
             // Tick often while the screen is on so countdowns and blocks are prompt. With it off
             // nothing counts down, so wake only for the next check-in or a lingering socket.
             val wait = when {
-                screenOn -> 15_000L
+                screenOn -> lastMinutes?.takeIf { it.runs }?.let { it.seconds * 1000 }?.coerceIn(1_000L, 15_000L) ?: 15_000L
                 awakeForOthers -> 60_000L
                 socket != null -> (socketUntil - SystemClock.elapsedRealtime()).coerceIn(1_000L, 60_000L)
                 else -> (nextCheckinAt - SystemClock.elapsedRealtime()).coerceIn(15_000L, 5 * 60_000L)
@@ -355,11 +355,14 @@ class AgentService : Service(), Commands.Host {
         val fg = if (!screenOn) null else e.foregroundPackage().let { p -> if (game != null && (p == null || p == packageName)) game else p }
         e.inCall = fg != null && fg == getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage
         val verdict = fg?.let { policy?.verdict(it) }
-        meter.observe(SystemClock.elapsedRealtime(), if (fg != null && fg == game) policy?.counting == true && policy.blockReason == null else verdict is Verdict.Allow && verdict.counted, policy?.slot?.ref, screenOn)
-        e.recordUsed(meter.drain())
+        val counted = if (fg != null && fg == game) policy?.counting == true && policy.blockReason == null else verdict is Verdict.Allow && verdict.counted
+        meter.observe(SystemClock.elapsedRealtime(), counted, policy?.slot?.ref, screenOn)
+        val used = meter.drain()
+        e.recordUsed(used)
         recordUsage(fg, policy?.rules)
         val blockedNow = e.apply(policy, if (fg == game) null else fg, screenOn)
         SignInHold.step(app, fg, screenOn)
+        countDown(policy, fg, counted, used[policy?.slot?.ref] ?: 0)
         DebugLog.change(TAG) {
             "child ${policy?.childId ?: "nobody"}, window ${policy?.slot?.ref ?: "none"}, ${policy?.blockReason?.let { "locked: $it" } ?: if (policy == null) "no rules yet" else "open"}" +
                 "${if (policy?.paused == true) ", paused" else ""}, app ${fg ?: "unknown"}${if (blockedNow) " blocked" else ""}"
@@ -375,6 +378,22 @@ class AgentService : Service(), Commands.Host {
         val key = listOf(n.extras.getCharSequence(Notification.EXTRA_TEXT), n.actions?.joinToString { it.title }).joinToString("|")
         if (key != lastNoticeKey) { lastNoticeKey = key; notices.postStatus(n) }
         reportNow(policy, fg)
+    }
+
+    private var lastMinutes: CountdownBar.Left? = null
+
+    /**
+     * The bar with the last minutes. The app's own pages say how much is left themselves, so it
+     * keeps out of their way. [justUsed] seconds were used since [policy] was made.
+     */
+    private fun countDown(policy: Policy?, fg: String?, counted: Boolean, justUsed: Long) {
+        val ownPage = fg == packageName && !LauncherActivity.front
+        val hidden = !screenOn || policy == null || !policy.rules.flag("time.countdown", true) || ownPage || Lockout.state(app.store) != Lockout.State.NORMAL ||
+            getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+        lastMinutes = if (hidden) null else app.enforcer.ending(policy)?.let {
+            CountdownBar.Left(if (it.byClock) it.seconds else (it.seconds - justUsed).coerceAtLeast(0), it.byClock || counted)
+        }
+        BlockerAccessibilityService.service()?.countdown?.show(lastMinutes)
     }
 
     private var wifiHelp: WifiHelp? = null

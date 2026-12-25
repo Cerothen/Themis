@@ -18,6 +18,14 @@ import kotlin.coroutines.resumeWithException
  * Owner. As Device Owner it only tracks; suspension does the blocking.
  */
 class BlockerAccessibilityService : AccessibilityService() {
+    /** Counts the last minutes down, on top of every app. Only this service may do that without another permission. */
+    val countdown = CountdownBar(this)
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        countdown.turned()
+    }
+
     override fun onServiceConnected() {
         instance = this
         DebugLog.i(TAG, "accessibility service connected")
@@ -97,7 +105,7 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = DebugLog.d(TAG) { "interrupted" }
 
-    override fun onDestroy() { DebugLog.w(TAG, "accessibility service stopped"); instance = null; currentPackage = null; super.onDestroy() }
+    override fun onDestroy() { DebugLog.w(TAG, "accessibility service stopped"); countdown.show(null); instance = null; currentPackage = null; super.onDestroy() }
 
     companion object {
         private const val TAG = "Accessibility"

@@ -538,6 +538,12 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         return if (ref != null && p.size == 3 && p[0] == child && p[1] == ref) p[2].toLongOrNull() ?: 0 else 0
     }
 
+    /** When the child's time ends, once that is near, with the banked time they chose to use. */
+    fun ending(policy: Policy): Policy.Ending? {
+        val child = policy.childId ?: return null
+        return policy.ending(TimeAccount.bankToCome(policy.slot, entriesFor(child), bankAllowance(child, policy.slot?.ref), bankBalance(child)))
+    }
+
     /** The child chooses to use [seconds] more banked time in window [ref]. */
     @Synchronized
     fun chooseBank(child: String, ref: String, seconds: Long) {

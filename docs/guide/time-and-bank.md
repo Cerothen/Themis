@@ -19,7 +19,7 @@ Three limits can apply together, and the one that is used up first wins:
 | For the whole day | Policy setting [Whole-device daily limit](settings-reference.md#time-and-schedules) |
 | For a group of apps each day | Policy, tab **Apps › Software**, group with *Limit* |
 
-The child is warned 10, 5 and 1 minutes before the end.
+The child is warned 10, 5 and 1 minutes before the end. On Android and Windows a small bar on top of every app also counts the last 5 minutes down. The child can move it out of the way. Turn it off in the policy under Time, **Count the last 5 minutes down on the screen**.
 
 ## What is used first
 

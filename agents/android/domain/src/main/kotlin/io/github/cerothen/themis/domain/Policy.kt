@@ -1,5 +1,6 @@
 package io.github.cerothen.themis.domain
 
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -45,12 +46,12 @@ class Policy(
     val childId: String?,
     val now: Instant,
     val zone: ZoneId,
-    entries: Iterable<LedgerEntry>,
+    private val entries: Iterable<LedgerEntry>,
     val essential: Set<String>,
     paused: Boolean = false,
     /** The child's foreground seconds per package today, on all their devices. */
     val usedToday: Map<String, Long> = emptyMap(),
-    localTemp: List<LocalTempWindow> = emptyList(),
+    private val localTemp: List<LocalTempWindow> = emptyList(),
     val extraAllowed: Set<String> = emptySet(),
     val launcher: Set<String> = emptySet(),
     /** This app while it can be the home screen: its time then shows like that of any other home screen. */
@@ -174,7 +175,42 @@ class Policy(
         child?.earnings?.get(s.earningId) ?: child?.earnings?.values?.firstOrNull()
     }
 
+    /** When the child's time ends: after [seconds], which pass by themselves ([byClock]) or only while time is used. */
+    data class Ending(val seconds: Long, val byClock: Boolean)
+
+    /**
+     * When apps that follow the schedule get blocked, if that is at most [within] seconds away.
+     * Unlike [remainingSeconds] it knows that a window can end before its time is used up, that
+     * another may follow it, and that the child chose to use [bank] more seconds of banked time.
+     */
+    fun ending(bank: Long = 0, within: Long = LAST_SECONDS): Ending? {
+        val ref = slot?.ref
+        if (child == null || paused || blockReason != null || ref == null) return null
+        var p = if (bank > 0) after(0, LedgerEntry(LedgerKind.BANK_SPENT, bank, ref, child.id, 0, now.toString())) else this
+        var gone = 0L
+        // Each round goes to the next thing that ends. A few are enough for so short a time.
+        repeat(5) {
+            val s = p.slot ?: return null
+            val clock = (Duration.between(p.now, s.endsAt).toMillis() + 999) / 1000
+            val left = p.remainingSeconds ?: Long.MAX_VALUE
+            val step = minOf(clock, left)
+            if (gone + step > within) return null
+            gone += step
+            p = p.after(step, LedgerEntry(LedgerKind.USED, step, s.ref, child.id, 0, p.now.plusSeconds(step).toString()))
+            if (p.paused) return null
+            if (p.blockReason != null) return Ending(gone, clock < left)
+        }
+        return null
+    }
+
+    /** The same rules [seconds] later, with one more entry. */
+    private fun after(seconds: Long, entry: LedgerEntry) =
+        Policy(bundle, childId, now.plusSeconds(seconds), zone, entries + entry, essential, usedToday = usedToday, localTemp = localTemp)
+
     companion object {
+        /** A bar counts these last seconds down on the screen. */
+        const val LAST_SECONDS = 300L
+
         /** Minutes-remaining marks at which the child is warned. */
         val WARN_AT_MINUTES = listOf(10, 5, 1)
 

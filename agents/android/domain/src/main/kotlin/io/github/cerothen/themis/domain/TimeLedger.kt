@@ -183,6 +183,10 @@ object TimeAccount {
         return minOf(chunk, allowance - entries.sum(LedgerKind.BANK_SPENT, slot.ref), bank).coerceAtLeast(0)
     }
 
+    /** Seconds that [bankToSpend] will still draw into [slot], a chunk at a time. */
+    fun bankToCome(slot: Slot?, entries: Iterable<LedgerEntry>, allowance: Long, bank: Long): Long =
+        if (slot == null || !usesBank(slot)) 0 else minOf(allowance - entries.sum(LedgerKind.BANK_SPENT, slot.ref), bank).coerceAtLeast(0)
+
     /** Whether to ask the child how much banked time to use: little time left and something in the bank. */
     fun shouldOfferBank(slot: Slot?, entries: Iterable<LedgerEntry>, bank: Long, dailyRemaining: Long?, soonSeconds: Long = 120): Boolean {
         if (slot == null || !usesBank(slot) || dailyRemaining == 0L) return false

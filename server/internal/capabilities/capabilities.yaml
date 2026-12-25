@@ -250,6 +250,25 @@ features:
       support: full
       notes: Rules engine; locks the screen or logs out
 
+  - id: blocking.last_minutes
+    category: blocking
+    name: Bar that counts the last 5 minutes down
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: WindowManager with TYPE_ACCESSIBILITY_OVERLAY
+          notes: Also with full control it needs the accessibility service, which setup switches on.
+    ios:
+      support: none
+      notes: 'Apple lets no app draw over others. The notifications at 10, 5 and 1 minutes stay.'
+    windows:
+      support: partial
+      notes: "On top of windows and borderless games; a game in exclusive full screen covers it"
+    macos:
+      support: full
+      notes: Floating panel from the per-user agent
+
   - id: blocking.always_allowed
     category: blocking
     name: Always-allowed apps

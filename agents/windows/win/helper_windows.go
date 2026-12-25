@@ -82,6 +82,7 @@ type helper struct {
 	hook    uintptr
 	quiet   map[uint32]bool // programs that were silenced
 	held    int
+	bar     bar
 
 	mu    sync.Mutex
 	cover bool
@@ -133,6 +134,12 @@ func (h *helper) handle(kind string, data json.RawMessage) (any, error) {
 			return nil, err
 		}
 		h.do(func() { h.note = note; h.tray(1, nil) })
+	case "last": // what is left of the last minutes, or nothing
+		var l *core.Last
+		if err := read(&l); err != nil {
+			return nil, err
+		}
+		h.do(func() { h.bar.show(l) })
 	case "lock":
 		if u32("LockWorkStation") == 0 {
 			return nil, errors.New("Windows didn't lock")
@@ -267,7 +274,7 @@ func (h *helper) windows() error {
 	if r := u32("RegisterClassExW", uintptr(unsafe.Pointer(&c))); r == 0 {
 		return errors.New("no window class")
 	}
-	h.window = u32("CreateWindowExW", 0, arg(className), arg(Product), styleWindow, 0x80000000, 0x80000000, h.scaled(1100), h.scaled(780), 0, 0, instance, 0)
+	h.window = u32("CreateWindowExW", 0, arg(className), arg(Product), styleWindow, 0x80000000, 0x80000000, scaled(1100), scaled(780), 0, 0, instance, 0)
 	if h.window == 0 {
 		return errors.New("no window")
 	}
@@ -285,7 +292,7 @@ func pump() {
 	}
 }
 
-func (h *helper) scaled(n uintptr) uintptr {
+func scaled(n uintptr) uintptr {
 	d := u32("GetDpiForSystem")
 	if d == 0 {
 		d = 96
@@ -361,7 +368,7 @@ func (h *helper) paint(w uintptr) {
 	}
 	var r rect
 	u32("GetClientRect", w, uintptr(unsafe.Pointer(&r)))
-	font := call(gdi32.NewProc("CreateFontW"), h.scaled(34), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, arg("Segoe UI"))
+	font := call(gdi32.NewProc("CreateFontW"), scaled(34), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, arg("Segoe UI"))
 	old := call(gdi32.NewProc("SelectObject"), dc, font)
 	call(gdi32.NewProc("SetTextColor"), dc, 0xf6eee8)
 	call(gdi32.NewProc("SetBkMode"), dc, 1)
@@ -558,7 +565,7 @@ func (h *helper) uncover() {
 	if h.visible {
 		flags |= swpShow
 	}
-	u32("SetWindowPos", h.window, noTopmost, h.scaled(80), h.scaled(60), h.scaled(1100), h.scaled(780), flags)
+	u32("SetWindowPos", h.window, noTopmost, scaled(80), scaled(60), scaled(1100), scaled(780), flags)
 	if !h.visible {
 		h.blank()
 	}
