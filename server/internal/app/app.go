@@ -106,8 +106,9 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 		return fail(err)
 	}
 	// Devices name the push service that wakes them (UnifiedPush), and at home it often has a
-	// private address. Browsers' push services get the stricter client of the notifications.
-	a.push.Client = guard.NewClient(guard.Options{AllowPrivate: true, Timeout: 15 * time.Second})
+	// private address, but never this machine's own: a device couldn't reach that. Browsers' push
+	// services get the stricter client of the notifications.
+	a.push.Client = guard.NewClient(guard.Options{AllowPrivate: true, NoLocal: true, Timeout: 15 * time.Second})
 	if a.wake, err = wake.New(ctx, d, a.push, cfg.Wake); err != nil {
 		return fail(err)
 	}

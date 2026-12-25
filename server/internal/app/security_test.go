@@ -566,3 +566,72 @@ func TestUsageNamesOnlyWhatOneMaySee(t *testing.T) {
 		}
 	}
 }
+
+// A device that was tampered with, or whose key was stolen, gets nowhere with what belongs to
+// another device or child, can't write into the future and can't flood people with messages.
+func TestDeviceStaysWithItsOwn(t *testing.T) {
+	a, admin, ids := household(t)
+	sam, tablet, kim := ids("/children/"), ids("/devices/"), newChild(admin, "Kim")
+	d := enrolTablet(t, admin)
+	d.assign(admin, kim)
+	var cmd obj
+	admin.do("POST", "/api/v1/devices/"+tablet+"/commands", obj{"kind": "sync", "payload": obj{}}, 201, &cmd)
+	a.mustExec(t, `INSERT INTO file_transfer (id, device_id, direction, path, size, status, expires_at) VALUES ('01JWAITING0000000000000000', ?, 'upload', '/sdcard/x', 1, 'pending', '2099-01-01T00:00:00.000Z')`, tablet)
+	const v = "/api/device/v1"
+	at := time.Now().UTC().Format(time.RFC3339)
+	for _, r := range []struct {
+		method, path string
+		body         any
+	}{
+		{"POST", "/commands/" + cmd["id"].(string) + "/result", obj{"ok": true}},
+		{"GET", "/transfers/01JWAITING0000000000000000", nil},
+		{"PUT", "/children/" + sam + "/credential", obj{"kind": "none"}},
+		{"GET", "/children/" + sam + "/avatar", nil},
+		{"POST", "/sign-in/check", obj{"childId": sam, "secret": "1234"}},
+		{"PUT", "/temp-windows", obj{"id": "12345678", "childId": sam, "mode": "unlimited", "startsAt": at, "endsAt": time.Now().UTC().Add(time.Hour).Format(time.RFC3339)}},
+		{"GET", "/terminals/none/input", nil},
+		{"GET", "/app-files/none", nil},
+	} {
+		if code, got := d.code(r.method, v+r.path, r.body); code != 404 {
+			t.Errorf("%s %s: %d %s", r.method, r.path, code, got)
+		}
+	}
+	var res struct{ Accepted, Rejected int }
+	d.do("POST", v+"/ledger", obj{"entries": []obj{{"seq": 1, "childId": sam, "kind": "earned", "seconds": 3600, "at": at}, {"seq": 2, "childId": kim, "kind": "earned", "seconds": 60, "at": "2099-01-01T00:00:00Z"}}}, 200, &res)
+	if res.Accepted != 1 || res.Rejected != 1 {
+		t.Errorf("ledger: %+v", res)
+	}
+	if n := count(t, a, `SELECT count(*) FROM time_ledger WHERE occurred_at > '2098'`); n != 0 {
+		t.Error("time in the future was stored")
+	}
+	d.do("POST", v+"/events", obj{"events": []obj{{"type": "usage", "childId": sam, "package": "x", "seconds": 5}, {"type": "usage", "childId": kim, "package": "x", "seconds": 5, "day": "2099-01-01"}}}, 200, &res)
+	if res.Accepted != 0 {
+		t.Errorf("events: %+v", res)
+	}
+	d.do("PUT", v+"/now", obj{"childId": sam, "state": "limited"}, 204, nil)
+	if n := count(t, a, `SELECT count(*) FROM device_now WHERE child_id = ?`, sam); n != 0 {
+		t.Error("the device spoke for another child")
+	}
+	// Its own token opens nothing of the web app's API, and the other way round.
+	if code, _ := d.code("GET", "/api/v1/devices", nil); code != 401 {
+		t.Errorf("a device in the web app's API: %d", code)
+	}
+	if code, _ := asToken(admin).code("GET", v+"/bundle", nil); code != 401 {
+		t.Errorf("a person's token in the device API: %d", code)
+	}
+	if code, _ := admin.code("GET", v+"/bundle", nil); code != 401 {
+		t.Errorf("a person's session in the device API: %d", code)
+	}
+
+	in := newInbox(t, admin, "en")
+	a.mustExec(t, `UPDATE notify_target SET events_json = '["time.overuse"]'`)
+	a.notify.Client = http.DefaultClient
+	flood := make([]obj, 500)
+	for i := range flood {
+		flood[i] = obj{"type": "overuse", "childId": kim, "seconds": 600}
+	}
+	d.do("POST", v+"/events", obj{"events": flood}, 200, nil)
+	if n := len(in.take(a)); n == 0 || n > 40 {
+		t.Errorf("%d messages", n)
+	}
+}

@@ -24,6 +24,7 @@ var ErrBlocked = errors.New("destination not allowed")
 // Options tune a client.
 type Options struct {
 	AllowPrivate bool          // security.allowPrivateFetch
+	NoLocal      bool          // with AllowPrivate: still not this machine itself, nor link-local addresses
 	Timeout      time.Duration // whole request; 0 = 30 s
 	MaxRedirects int           // 0 = 5
 }
@@ -64,6 +65,17 @@ func CheckHost(ctx context.Context, host string) error {
 	return nil
 }
 
+func noLocal(_, address string, _ syscall.RawConn) error {
+	ap, err := netip.ParseAddrPort(address)
+	if err != nil {
+		return fmt.Errorf("%w: %s", ErrBlocked, address)
+	}
+	if ip := ap.Addr().Unmap(); ip.IsLoopback() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() || ip.IsMulticast() {
+		return fmt.Errorf("%w: %s is this machine or its own link", ErrBlocked, ip)
+	}
+	return nil
+}
+
 func publicOnly(_, address string, _ syscall.RawConn) error {
 	ap, err := netip.ParseAddrPort(address)
 	if err != nil {
@@ -87,6 +99,8 @@ func NewClient(o Options) *http.Client {
 	if !o.AllowPrivate {
 		// Checked on the resolved address at connect time, so DNS rebinding cannot slip past.
 		d.Control = publicOnly
+	} else if o.NoLocal {
+		d.Control = noLocal
 	}
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.Proxy = nil

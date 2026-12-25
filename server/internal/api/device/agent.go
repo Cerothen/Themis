@@ -268,6 +268,9 @@ func registerAgent(api huma.API, d *Deps, tags []string) {
 					res.Rejected++
 					continue
 				}
+				if now := d.Now(); at.After(now) {
+					at = now // a clock that runs ahead must not put time into the future
+				}
 				var ref any
 				if e.Ref != "" {
 					ref = e.Ref
@@ -303,6 +306,11 @@ func registerAgent(api huma.API, d *Deps, tags []string) {
 			dev, err := need(ctx)
 			if err != nil {
 				return nil, err
+			}
+			if kids, err := childrenOf(ctx, d.DB, dev); err != nil {
+				return nil, err
+			} else if _, ok := kids[in.Body.ChildID]; !ok {
+				in.Body.ChildID = "" // a device speaks for its own children only
 			}
 			if err := d.Devices.SetNow(ctx, dev, in.Body); err != nil {
 				return nil, err

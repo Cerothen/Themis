@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -61,7 +63,29 @@ type EventsResult struct {
 	Rejected int `json:"rejected"`
 }
 
+// tellQuota keeps a device that was tampered with from flooding phones and mailboxes: 40 messages
+// in ten minutes, and as many emergency calls beside them. What happened is stored all the same.
+type tellQuota struct {
+	mu sync.Mutex
+	at map[string][]time.Time
+}
+
+func (q *tellQuota) take(dev string, emergency bool) bool {
+	if emergency {
+		dev += "!"
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.at[dev] = slices.DeleteFunc(q.at[dev], func(t time.Time) bool { return time.Since(t) >= 10*time.Minute })
+	if len(q.at[dev]) >= 40 {
+		return false
+	}
+	q.at[dev] = append(q.at[dev], time.Now())
+	return true
+}
+
 func registerEvents(api huma.API, d *Deps, tags []string) {
+	quota := &tellQuota{at: map[string][]time.Time{}}
 	huma.Register(api, huma.Operation{OperationID: "device-events", Method: http.MethodPost, Path: Prefix + "/events", Tags: tags, Summary: "Upload what happened on the device"},
 		func(ctx context.Context, in *struct {
 			Body struct {
@@ -117,7 +141,9 @@ func registerEvents(api huma.API, d *Deps, tags []string) {
 				return nil, err
 			}
 			for _, m := range tell {
-				d.Tell(m)
+				if quota.take(dev, m.Event == "call.emergency") {
+					d.Tell(m)
+				}
 			}
 			if newest != nil {
 				if _, err := d.Devices.SetLocation(ctx, dev, *newest); err != nil {
@@ -181,6 +207,10 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 	day := e.Day
 	if day == "" {
 		day = at.UTC().Format(time.DateOnly)
+	}
+	// It is already tomorrow somewhere, but nowhere the day after. Such rows would never expire.
+	if day > d.Now().UTC().AddDate(0, 0, 1).Format(time.DateOnly) {
+		return nil, errInvalid
 	}
 	exec := func(q string, args ...any) (int64, error) {
 		r, err := tx.ExecContext(ctx, q, args...)
