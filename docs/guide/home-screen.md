@@ -6,7 +6,7 @@ On Android the Themis app can be the device's home screen. It shows only the app
 
 ## Turn it on
 
-Open a policy, tab **Home screen**, and press **Set** beside *Which home screen*:
+Open a policy, tab **Apps › Home screen**, and press **Set** beside *Which home screen*:
 
 | Choice | What it does |
 | --- | --- |

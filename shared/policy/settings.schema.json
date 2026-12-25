@@ -22,7 +22,7 @@
         "type": "object",
         "required": ["id", "name"],
         "additionalProperties": false,
-        "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+        "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "group": { "type": "string" }, "short": { "type": "string" } }
       }
     },
     "settings": {

@@ -1,0 +1,10 @@
+/* Inside the padding of the scroll area; on a phone that one is enough beside the fields. */
+.body {
+  padding: var(--mantine-spacing-md);
+}
+
+@media (max-width: 48em) {
+  .body {
+    padding-inline: 0;
+  }
+}

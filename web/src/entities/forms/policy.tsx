@@ -99,7 +99,9 @@ function Section({ p, settings, name, os }: { p: FormProps; settings: Setting[];
   };
   return (
     <KtFieldset legend={word(name)}>
-      {settings.map((s) => <KtSettingField key={s.key} setting={s} os={os} value={values[s.key]} onChange={(v) => change(s.key, v)} disabled={p.ro} always={!!p.d.isDefault} error={problem(`settings.${s.key}`)} />)}
+      <Stack gap="lg">
+        {settings.map((s) => <KtSettingField key={s.key} setting={s} os={os} value={values[s.key]} onChange={(v) => change(s.key, v)} disabled={p.ro} always={!!p.d.isDefault} error={problem(`settings.${s.key}`)} />)}
+      </Stack>
     </KtFieldset>
   );
 }
@@ -130,6 +132,8 @@ export function usePolicyTabs(p: FormProps): FormTab[] {
       return {
         id: x.tab.id,
         label: word(x.tab.name),
+        group: x.tab.group && word(x.tab.group),
+        short: x.tab.short && word(x.tab.short),
         part: {
           of: (d) => [keys.map((k) => (d.settings as Record<string, unknown> | null)?.[k]), mine(d)],
           has: (path, d) => keys.some((k) => path === `settings.${k}`) || kinds.includes(String((partAt(d, path) as Row | undefined)?.kind)) && path.startsWith('items['),

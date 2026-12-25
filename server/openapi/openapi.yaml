@@ -6191,9 +6191,15 @@ components:
     PolicyspecTab:
       additionalProperties: false
       properties:
+        group:
+          description: Tabs with the same group share one main tab of the editor
+          type: string
         id:
           type: string
         name:
+          type: string
+        short:
+          description: The tab's name inside its group, where it differs
           type: string
       required:
         - id

@@ -128,7 +128,7 @@ Each prompt starts with a symbol for the kind of shell and an arrow, then names 
 
 ## Network
 
-A WireGuard tunnel for this device. Paste the whole `.conf` file from your WireGuard server and give each device its own. It is stored encrypted and never shown again. A policy turns the tunnel on: tab **Web**, [Network filtering](settings-reference.md#web) set to *WireGuard*. Android runs one VPN at a time, so the DNS filter and WireGuard exclude each other. On Windows, WireGuard itself must be installed.
+A WireGuard tunnel for this device. Paste the whole `.conf` file from your WireGuard server and give each device its own. It is stored encrypted and never shown again. A policy turns the tunnel on: tab **Web and calls › Web**, [Network filtering](settings-reference.md#web) set to *WireGuard*. Android runs one VPN at a time, so the DNS filter and WireGuard exclude each other. On Windows, WireGuard itself must be installed.
 
 ## Logs
 

@@ -17,6 +17,22 @@ export class Themis {
 
   tab = (name: string) => this.dialog().getByRole('tab', { name }).first().click();
 
+  /** Opens every tab of the editor in turn, those inside a group too. */
+  async everyTab(look: (name: string) => Promise<void>) {
+    const main = this.dialog().getByRole('tablist').first().getByRole('tab');
+    const inner = this.dialog().locator('[data-inner]').getByRole('tab');
+    for (let i = 0; i < await main.count(); i++) {
+      await main.nth(i).click();
+      const group = await main.nth(i).innerText();
+      const n = await inner.count();
+      if (!n) await look(group);
+      for (let j = 0; j < n; j++) {
+        await inner.nth(j).click();
+        await look(`${group} › ${await inner.nth(j).innerText()}`);
+      }
+    }
+  }
+
   /** Saves the open editor; it closes when the server took it. */
   async save() {
     await this.dialog().getByRole('button', { name: 'Save', exact: true }).click();

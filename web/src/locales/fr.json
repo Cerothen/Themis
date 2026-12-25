@@ -542,6 +542,7 @@
     "unsetHint": "Non défini ici. Si aucune autre politique ne le définit : {{value}}.",
     "on": "Activé",
     "off": "Désactivé",
+    "support": { "full": "Oui", "partial": "En partie", "none": "Non" },
     "onlyDevice": "Seulement dans les politiques d'appareil. Une politique d'enfant n'a pas cette option.",
     "onlyChild": "Seulement dans les politiques d'enfant. Une politique d'appareil n'a pas cette option."
   },

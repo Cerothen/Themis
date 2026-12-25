@@ -542,6 +542,7 @@
     "unsetHint": "Non impostato qui. Se nessun'altra politica lo imposta: {{value}}.",
     "on": "Attivo",
     "off": "Disattivo",
+    "support": { "full": "Sì", "partial": "In parte", "none": "No" },
     "onlyDevice": "Solo nelle politiche del dispositivo. Una politica del bambino non ha questa opzione.",
     "onlyChild": "Solo nelle politiche del bambino. Una politica del dispositivo non ha questa opzione."
   },

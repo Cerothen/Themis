@@ -1,6 +1,6 @@
 # Places
 
-A place is a point on the map with a radius. Link it in a policy, tab **Places**, to hear when the child arrives, leaves, or both.
+A place is a point on the map with a radius. Link it in a policy, tab **Device › Places**, to hear when the child arrives, leaves, or both.
 
 ![A place on the map](images/place.webp)
 

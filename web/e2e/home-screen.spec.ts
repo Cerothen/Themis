@@ -8,6 +8,7 @@ test('the home screen tab shows what the child sees and keeps what is set', asyn
   const open = async () => {
     await page.goto('/policies');
     await page.locator('tr', { hasText: 'Home screen policy' }).getByRole('button', { name: /^(Edit|Open)/ }).first().click();
+    await app.tab('Apps');
     await app.tab('Home screen');
   };
   await open();

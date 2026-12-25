@@ -40,7 +40,7 @@ describe('i18n catalogues', () => {
   }
   // A setting renamed in shared/ needs its new English text here as well.
   const shared = Object.values(import.meta.glob(['../../shared/policy/settings.yaml', '../../shared/hardware/features.yaml', '../../shared/permissions.yaml', '../../shared/notify/services.yaml'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map((x) => x.split('\nevents:')[0]).join('\n'); // events have their own keys (n.event.*)
-  const field = '\\b(?:name|help|group|section|none): ';
+  const field = '\\b(?:name|short|help|group|section|none): ';
   const texts = shared.split('\n').flatMap((l) => [...l.matchAll(new RegExp(l.includes('{') ? `${field}(?:"([^"]*)"|([^,}]*))` : `^[\\s-]*${field}(?:"([^"]*)"|([^#>|]+))`, 'g'))]).map((m) => (m[1] ?? m[2]).trim()).filter(Boolean).concat(ios.steps.map((x) => x.text), windows.steps.map((x) => x.text), windows.smartAppControl);
   for (const [name, cat] of Object.entries({ fr: regFr, de: regDe, it: regIt })) {
     it(`${name} translates the shared registries`, () => {

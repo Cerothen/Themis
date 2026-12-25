@@ -542,6 +542,7 @@
     "unsetHint": "Not set here. If no other policy sets it: {{value}}.",
     "on": "On",
     "off": "Off",
+    "support": { "full": "Yes", "partial": "In part", "none": "No" },
     "onlyDevice": "Only in device policies. A child policy doesn't have this option.",
     "onlyChild": "Only in child policies. A device policy doesn't have this option."
   },

@@ -1,0 +1,40 @@
+/* One line of tabs, scrolled where it doesn't fit. */
+.row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* The line under the tabs, as a background: Mantine's own scrolls away with them. */
+  background: linear-gradient(var(--mantine-color-default-border) 0 0) bottom / 100% 2px no-repeat;
+}
+
+.row[data-variant='outline'] {
+  background-size: 100% 1px;
+}
+
+.row::before {
+  display: none;
+}
+
+.row > * {
+  flex-shrink: 0;
+}
+
+/* The page of a folder tab: the open tab runs into it. */
+.frame {
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--mantine-color-default-border);
+  border-top: 0;
+  border-radius: 0 0 var(--mantine-radius-md) var(--mantine-radius-md);
+}
+
+.frame:has([data-inner]) {
+  padding-top: 4px;
+}
+
+/* On a phone the width is for the settings. */
+@media (max-width: 48em) {
+  .frame {
+    padding-inline: 0;
+    border: 0;
+  }
+}

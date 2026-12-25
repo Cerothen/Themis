@@ -17,7 +17,7 @@ Three limits can apply together, and the one that is used up first wins:
 | --- | --- |
 | For a window, such as 60 minutes between 15:30 and 19:00 | [Schedule](schedules.md), window *Time limited* |
 | For the whole day | Policy setting [Whole-device daily limit](settings-reference.md#time-and-schedules) |
-| For a group of apps each day | Policy, tab **Software**, group with *Limit* |
+| For a group of apps each day | Policy, tab **Apps › Software**, group with *Limit* |
 
 The child is warned 10, 5 and 1 minutes before the end.
 

@@ -36,7 +36,7 @@ function settings() {
   const parts = tabs.map((t) => {
     const mine = all.filter((s) => s.tab === t.id);
     const bySection = [...new Set(mine.map((s) => s.section))];
-    return [`## ${t.name}`, LINKED[t.id], ...bySection.map((sec) => mine.filter((s) => s.section === sec).map((s) => [
+    return [`## ${t.name}`, t.group && `In the editor: **${t.group} › ${t.short ?? t.name}**.`, LINKED[t.id], ...bySection.map((sec) => mine.filter((s) => s.section === sec).map((s) => [
       `### ${s.name}`,
       s.help && dot(s.help),
       s.kinds?.length && `*Only in ${s.kinds[0]} policies.*`,

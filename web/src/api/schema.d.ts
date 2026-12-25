@@ -6434,8 +6434,12 @@ export interface components {
             unit?: string;
         };
         PolicyspecTab: {
+            /** @description Tabs with the same group share one main tab of the editor */
+            group?: string;
             id: string;
             name: string;
+            /** @description The tab's name inside its group, where it differs */
+            short?: string;
         };
         Preferences: {
             /**

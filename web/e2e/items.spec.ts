@@ -152,8 +152,7 @@ test('permission group', ({ app }) => app.create('/settings/users', 'permission 
 test('policy: every tab opens and links items', ({ app, page }) => app.create('/policies/child', 'policy', 'Everything', async () => {
   const dialog = app.dialog();
   let linked = 0;
-  for (const name of await dialog.getByRole('tab').allInnerTexts()) {
-    await dialog.getByRole('tab', { name, exact: true }).click();
+  await app.everyTab(async () => {
     const links = dialog.getByRole('button', { name: 'Link', exact: true });
     for (let i = 0; i < (await links.count()); i++) {
       await links.nth(i).click();
@@ -167,7 +166,7 @@ test('policy: every tab opens and links items', ({ app, page }) => app.create('/
       await expect(items).toHaveCount(0);
       await expect(dialog).toBeVisible();
     }
-  }
+  });
   expect(linked).toBeGreaterThan(1);
   await dialog.getByRole('tab', { name: 'General' }).click();
 }));

@@ -78,6 +78,8 @@ The child sees their chores and ticks them on the device. The time comes once a 
 
 ## Software
 
+In the editor: **Apps › Software**.
+
 Software groups are linked on this tab, each set to On schedule, Always, Limit or Deny. See [Software groups](groups.md#software-groups).
 
 ### Apps not in any linked software group
@@ -105,6 +107,8 @@ The child shares a Play Store link, or asks on the page that says a program is b
 | Install requests | On or off | Off | Android, Windows | [App install requests](what-works-where.md) |
 
 ## Home screen
+
+In the editor: **Apps › Home screen**.
 
 Android only. The tab starts with a preview of what the child sees. The apps come from the software groups on the Software tab. See [The home screen](home-screen.md).
 
@@ -140,7 +144,29 @@ Hands over in schedule windows without a time limit as well. Every other rule st
 | --- | --- | --- | --- | --- |
 | While the rules are off | On or off | Off | Android | [Hand over to another home screen while the rules are paused](what-works-where.md) |
 
+## Games and learning
+
+In the editor: **Apps › Games and learning**.
+
+### Free-time games (arcade) available
+
+Linked games can be played outside earning; playing uses available time.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Free-time games | On or off | Off | Android, Windows | Nothing special |
+
+### Read questions aloud
+
+Uses the voice of the device and lights up each word as it is said.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Learning | By grade (JK to 2), Always, Never | By grade (JK to 2) | Android, Windows | Nothing special |
+
 ## Web
+
+In the editor: **Web and calls › Web**.
 
 Domain groups are linked on this tab, each with Allow or Deny. See [Domain groups](groups.md#domain-groups).
 
@@ -194,6 +220,8 @@ Needs network filtering set to DNS filter.
 
 ## Calling
 
+In the editor: **Web and calls › Calling**.
+
 Phone groups are linked on this tab, each with Allow or Deny. See [Phone groups](groups.md#phone-groups). Emergency numbers are never blocked, whatever is set here.
 
 ### Restrict incoming calls
@@ -236,25 +264,9 @@ Lists number, direction and length of calls under Reports, Activity. What was sa
 | --- | --- | --- | --- | --- |
 | Reporting | On or off | On | Android | [Call log report and the phone's own number](what-works-where.md) |
 
-## Games and learning
-
-### Free-time games (arcade) available
-
-Linked games can be played outside earning; playing uses available time.
-
-| Under | Choices | Default | Systems | Needs |
-| --- | --- | --- | --- | --- |
-| Free-time games | On or off | Off | Android, Windows | Nothing special |
-
-### Read questions aloud
-
-Uses the voice of the device and lights up each word as it is said.
-
-| Under | Choices | Default | Systems | Needs |
-| --- | --- | --- | --- | --- |
-| Learning | By grade (JK to 2), Always, Never | By grade (JK to 2) | Android, Windows | Nothing special |
-
 ## Device
+
+In the editor: **Device › Basics**.
 
 ### Check-in interval with the screen off
 
@@ -340,6 +352,8 @@ Tells the child which rule closed an app, for example the schedule or a daily li
 
 ## Hardware
 
+In the editor: **Device › Hardware**.
+
 Hardware groups are linked on this tab. See [Hardware groups](groups.md#hardware-groups).
 
 ### Hardware feature in no group
@@ -351,6 +365,8 @@ What happens to a hardware feature that no linked hardware group names.
 | Features in no group | Allow, Block | Allow | Android | Nothing special |
 
 ## Wi-Fi
+
+In the editor: **Device › Wi-Fi**.
 
 Wi-Fi groups are linked on this tab. See [Wi-Fi groups](groups.md#wi-fi-groups).
 
@@ -364,9 +380,13 @@ What happens to a network that no linked Wi-Fi group names. Block means only the
 
 ## Places
 
+In the editor: **Device › Places**.
+
 Places are linked on this tab: tell me on arrival, on leaving, or both. There is nothing else to set. See [Places](places.md).
 
 ## Android
+
+In the editor: **Platforms › Android**.
 
 ### Back out of Settings screens that could remove the agent
 
@@ -434,6 +454,8 @@ Developer options can’t be opened either. Applied after setup, and lifted whil
 
 ## iOS
 
+In the editor: **Platforms › iOS**.
+
 ### Block deleting apps
 
 The child can’t delete any app from the device, this one included.
@@ -443,6 +465,8 @@ The child can’t delete any app from the device, this one included.
 | Tamper protection | On or off | On | iPhone and iPad | [Prevent removing Themis](what-works-where.md) |
 
 ## Windows
+
+In the editor: **Platforms › Windows**.
 
 ### Block Task Manager for the child account
 
@@ -469,6 +493,8 @@ Chrome, Edge, Firefox, Brave and Vivaldi. Private windows would leave no web his
 | Web browsers | On or off | On | Windows | [Websites visited (supported browsers)](what-works-where.md) |
 
 ## macOS
+
+In the editor: **Platforms › macOS**.
 
 ### Block System Settings for the child account
 

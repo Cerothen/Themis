@@ -9,6 +9,7 @@ import { HelpLink, HelpTopic } from '../help/help';
 import { editorHelp } from '../help/topics';
 import { useConfirm } from './KtConfirm';
 import { EditorTab } from './KtFormState';
+import classes from './KtEditorShell.module.css';
 import { EditorCrumbs, useEditorLevel } from './KtEditorStack';
 
 export interface EditorShellProps {
@@ -102,7 +103,7 @@ export function KtEditorShell(p: EditorShellProps) {
       )}
 
       <ScrollArea style={{ flex: 1 }} p="md" type="auto">
-        <div style={{ padding: 'var(--mantine-spacing-md)' }}><HelpTopic value={help}><EditorTab value={setTab}>{p.children(lock.readOnly)}</EditorTab></HelpTopic></div>
+        <div className={classes.body}><HelpTopic value={help}><EditorTab value={setTab}>{p.children(lock.readOnly)}</EditorTab></HelpTopic></div>
       </ScrollArea>
 
       <Group justify="space-between" p="sm" style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}>

@@ -1,4 +1,5 @@
-import { Group, NumberInput, SegmentedControl, Select, Stack, Switch, Text } from '@mantine/core';
+import { Box, Group, NumberInput, SegmentedControl, Select, Stack, Switch, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { IconDeviceMobileStar, IconUserStar } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../api/client';
@@ -38,6 +39,9 @@ export function KtSettingField({
   const unset = value === undefined && !always;
   const shown = value === undefined ? defaultFor(setting, os) : value;
   const lock = disabled || unset;
+  // On a phone the badge goes under the name, which needs the width.
+  const narrow = useMediaQuery('(max-width: 48em)', undefined, { getInitialValueInEffect: false });
+  const badge = setting.feature && <KtSupportBadge feature={setting.feature} systems={os ? [os] : setting.os ?? []} />;
   return (
     <Stack gap={4}>
       <Group justify="space-between" wrap="nowrap" align="flex-start">
@@ -47,9 +51,10 @@ export function KtSettingField({
             {setting.help && <Info text={reg(setting.help)} />}
             {setting.kinds?.length ? <OnlyIn kind={setting.kinds[0]} /> : null}
           </Text>
+          {narrow && badge && <Box mt={2} mb={4}>{badge}</Box>}
         </div>
         <Group gap="xs" wrap="nowrap">
-          {setting.feature && <KtSupportBadge feature={setting.feature} />}
+          {!narrow && badge}
           {!always && <SegmentedControl
             size="xs"
             disabled={disabled}

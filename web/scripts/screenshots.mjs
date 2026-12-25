@@ -137,7 +137,7 @@ try {
   await plain('software', '/software');
   await shot('add-device', then(at('/devices'), () => button('Add device').click(), () => button('Create a code').click()));
   await shot('policy-editor', then(open('/policies', 'School child'), () => tab('Time')));
-  await shot('policy-home', then(open('/policies', 'School child'), () => tab('Home screen'), () => page.getByText('No time left').click()));
+  await shot('policy-home', then(open('/policies', 'School child'), () => tab('Apps'), () => tab('Home screen'), () => page.getByText('No time left').click()));
   await shot('policy-import', then(at('/policies'), () => button('Import or use a template').click()));
   await shot('software-group', then(open('/groups', 'Video apps'), () => tab('Apps')));
   await shot('hardware-group', open('/groups/hardware', 'Nothing risky'));

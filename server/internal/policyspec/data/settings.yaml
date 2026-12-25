@@ -30,21 +30,23 @@
 
 schemaVersion: 1
 
+# Tabs with the same `group` share one main tab of the editor; alone in it, a tab stands there
+# itself. `short` is the name inside the group, where the full one would repeat the group's.
 tabs:
   - { id: time, name: Time and schedules }
-  - { id: software, name: Software }
-  - { id: home, name: Home screen }
-  - { id: web, name: Web }
-  - { id: calling, name: Calling }
-  - { id: games, name: Games and learning }
-  - { id: device, name: Device }
-  - { id: hardware, name: Hardware }
-  - { id: wifi, name: Wi-Fi }
-  - { id: places, name: Places }
-  - { id: android, name: Android }
-  - { id: ios, name: iOS }
-  - { id: windows, name: Windows }
-  - { id: macos, name: macOS }
+  - { id: software, name: Software, group: Apps }
+  - { id: home, name: Home screen, group: Apps }
+  - { id: games, name: Games and learning, group: Apps }
+  - { id: web, name: Web, group: Web and calls }
+  - { id: calling, name: Calling, group: Web and calls }
+  - { id: device, name: Device, group: Device, short: Basics }
+  - { id: hardware, name: Hardware, group: Device }
+  - { id: wifi, name: Wi-Fi, group: Device }
+  - { id: places, name: Places, group: Device }
+  - { id: android, name: Android, group: Platforms }
+  - { id: ios, name: iOS, group: Platforms }
+  - { id: windows, name: Windows, group: Platforms }
+  - { id: macos, name: macOS, group: Platforms }
 
 settings:
   # ---- Time -------------------------------------------------------------

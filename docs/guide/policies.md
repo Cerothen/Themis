@@ -18,10 +18,21 @@ Each system has one default policy. It always applies last and has a value for e
 
 ## The editor
 
-Every tab holds one kind of rule; tabs that don't fit the policy's system aren't shown. For each setting:
+Every tab holds one kind of rule. Related ones share a main tab, with a second row of tabs inside it:
+
+| Tab | Inside it |
+| --- | --- |
+| General | Name, kind, colour and note |
+| Time and schedules | |
+| Apps | Software, Home screen, Games and learning |
+| Web and calls | Web, Calling |
+| Device | Basics, Hardware, Wi-Fi, Places |
+| Platforms | Android, iOS, Windows, macOS |
+
+Tabs that don't fit the policy's system aren't shown; a device policy has the tab of its own system in place of Platforms. A colour marks unsaved changes and red marks something to correct, on the main tab as well. For each setting:
 
 - **Set** gives it a value in this policy. **Unset** hands the question to the next policy; the text underneath says what the default policy would answer.
-- The badge says what the setting needs on a device, for example *Device Owner* on Android. A device that lacks it skips the setting, and **Reports › Policy** says so.
+- The badge says what the setting needs on a device, for example *Device Owner* on Android, or which system it is for. A device that lacks it skips the setting, and **Reports › Policy** says so.
 - A small purple symbol (a device, or a person) marks a setting that only device policies, or only child policies, have. Point at it to read which. All others are in both.
 - **(i)** explains it. [Every policy setting](settings-reference.md) lists all of them with defaults.
 

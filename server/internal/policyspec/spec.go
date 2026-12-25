@@ -14,8 +14,10 @@ var files embed.FS
 
 // Tab is an editor tab that groups settings.
 type Tab struct {
-	ID   string `yaml:"id" json:"id"`
-	Name string `yaml:"name" json:"name"`
+	ID    string `yaml:"id" json:"id"`
+	Name  string `yaml:"name" json:"name"`
+	Group string `yaml:"group,omitempty" json:"group,omitempty" doc:"Tabs with the same group share one main tab of the editor"`
+	Short string `yaml:"short,omitempty" json:"short,omitempty" doc:"The tab's name inside its group, where it differs"`
 }
 
 // Option is one value of an enum setting.
