@@ -166,7 +166,15 @@
     <string name="chore_pending">En attente d’un parent</string>
     <string name="chore_approved">Approuvé</string>
     <string name="chore_denied">Un parent dit que ce n’est pas encore fait</string>
-    <string name="bank_planned">Prévu pour maintenant</string>
+    <string name="from_bank">dont %1$s de ta banque</string>
+    <string name="with_banked">dont %1$s de ta banque</string>
+    <string name="bank_added">Ajouté à cette session</string>
+    <string name="bank_added_left">%1$s, dont %2$s pas encore utilisées</string>
+    <string name="bank_added_used">%1$s, tout est utilisé</string>
+    <string name="earn_more">Tu peux encore gagner</string>
+    <string name="bank_return">Remettre du temps</string>
+    <string name="bank_return_it">Remettre en banque</string>
+    <string name="bank_return_hint">Le temps déjà utilisé ne peut pas être remis. Si une minute vient de commencer, son reste retourne en banque à la fin de la session.</string>
     <string name="bank_not_now">Le temps en banque ne peut pas être utilisé en ce moment.</string>
     <string name="bank_empty">Il ne reste rien dans ta banque.</string>
     <string name="bank_hint">Il est pris petit à petit. Ce que tu n’utilises pas reste dans ta banque.</string>

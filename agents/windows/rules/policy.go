@@ -106,7 +106,14 @@ type Policy struct {
 	Slot    *Slot
 	Paused  bool
 
-	WindowRemaining, DailyRemaining, Remaining *int64
+	// Remaining is the tighter of the first two, without banked time that is only set aside. Total
+	// has it added: it is what every page, notice and bar shows as time left.
+	WindowRemaining, DailyRemaining, Remaining, Total *int64
+
+	// Planned is banked time set aside for this window and not drawn yet, which the child can put
+	// back. Free is what is in the bank besides. Added is all they added to this window, and Banked
+	// how much of Total comes from the bank; it is used last.
+	Planned, Free, Added, Banked int64
 
 	// Reason is why apps that follow the schedule are blocked right now; empty when they may run.
 	Reason string
@@ -129,6 +136,9 @@ type Input struct {
 	UsedToday map[string]int64
 	Apps      map[string]App
 	Local     []TempWindow
+	// Bank is the child's bank, and Allowance what they chose to use of it in the window with a ref.
+	Bank      int64
+	Allowance func(ref string) int64
 	// WindowsOnly leaves out granted time that outlasts its window.
 	WindowsOnly bool
 }
@@ -159,6 +169,22 @@ func Decide(in Input) *Policy {
 	for _, r := range []*int64{p.WindowRemaining, p.DailyRemaining} {
 		if r != nil && (p.Remaining == nil || *r < *p.Remaining) {
 			p.Remaining = r
+		}
+	}
+	p.Total, p.Free = p.Remaining, max(in.Bank, 0)
+	if p.Child != nil && p.Slot != nil {
+		profile := p.Earning()
+		if in.Allowance != nil && !p.Paused {
+			p.Planned = PlannedBank(p.Slot, in.Entries, profile, in.Allowance(p.Slot.Ref), in.Bank)
+		}
+		p.Free -= p.Planned
+		p.Added = p.Planned + Drawn(p.Slot, in.Entries, profile)
+		if p.WindowRemaining != nil {
+			p.Total = ptr(*p.WindowRemaining + p.Planned)
+			if p.DailyRemaining != nil {
+				p.Total = ptr(min(*p.Total, *p.DailyRemaining))
+			}
+			p.Banked = min(p.Planned+UnusedDraw(p.Slot, in.Entries, profile), *p.Total)
 		}
 	}
 	switch {

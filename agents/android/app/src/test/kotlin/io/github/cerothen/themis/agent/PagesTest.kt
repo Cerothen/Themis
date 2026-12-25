@@ -18,6 +18,8 @@ import io.github.cerothen.themis.domain.Answer
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.TimeAccount
 import io.github.cerothen.themis.domain.EarningProfile
+import io.github.cerothen.themis.domain.LedgerEntry
+import io.github.cerothen.themis.domain.LedgerKind
 import io.github.cerothen.themis.domain.LockoutConfig
 import io.github.cerothen.themis.domain.Mode
 import io.github.cerothen.themis.domain.PinHash
@@ -140,6 +142,27 @@ class PagesTest {
     }
 
     @Test
+    fun bankedTimeCanBePutBackUntilItIsUsed() {
+        val e = app.enforcer
+        val ref = e.policy()!!.slot!!.ref
+        fun sums() = e.policy()!!.run { listOf(totalSeconds, freeBank, bankAdded, plannedBank) }
+        assertEquals(listOf<Long?>(5400, 1500, 0, 0), sums())
+        e.changeBank("c1", ref, 1200)
+        assertEquals(listOf<Long?>(6600, 300, 1200, 1200), sums())
+        e.changeBank("c1", ref, -600)
+        assertEquals(listOf<Long?>(6000, 900, 600, 600), sums())
+        e.changeBank("c1", ref, 5000) // never more than the bank has
+        assertEquals(listOf<Long?>(6900, 0, 1500, 1500), sums())
+        app.store.ledger = listOf(LedgerEntry(LedgerKind.USED, 5400, ref, "c1", 1, Instant.now().toString()))
+        assertTrue(e.bankStep(e.policy()!!))
+        assertEquals(listOf<Long?>(1500, 0, 1500, 1440), sums())
+        e.changeBank("c1", ref, -5000)
+        assertEquals(listOf<Long?>(60, 1440, 60, 0), sums())
+        e.changeBank("c1", "another window", 600)
+        assertEquals(0L, e.policy()!!.plannedBank)
+    }
+
+    @Test
     fun playedGamesAreKeptForTheirWindow() {
         val s = app.store
         s.addPlayed("c1", "w1", "a"); s.addPlayed("c1", "w1", "b"); s.addPlayed("c2", "w1", "c")
@@ -152,6 +175,9 @@ class PagesTest {
     @Test
     fun everyPageInEveryLanguage() {
         shadowOf(app.getSystemService(DevicePolicyManager::class.java)).setDeviceOwner(ComponentName(app, AdminReceiver::class.java))
+        val ref = app.enforcer.policy()!!.slot!!.ref
+        app.store.ledger = listOf(LedgerEntry(LedgerKind.USED, 2700, ref, "c1", 1, Instant.now().toString()), LedgerEntry(LedgerKind.EARNED, 720, ref, "c1", 2, Instant.now().toString()))
+        app.enforcer.changeBank("c1", ref, 1200)
         for (lang in listOf("en", "fr", "de", "it")) {
             RuntimeEnvironment.setQualifiers("+$lang")
             pages(lang)

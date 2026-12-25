@@ -63,7 +63,7 @@ data class TimeBar(val left: Long, val full: Long) {
     val minutes: Long get() = (left + 59) / 60
 
     companion object {
-        fun of(p: Policy): TimeBar? = p.remainingSeconds?.let { TimeBar(it, it + p.usedOfRemaining) }
+        fun of(p: Policy): TimeBar? = p.totalSeconds?.let { TimeBar(it, it + p.usedOfRemaining) }
     }
 }
 

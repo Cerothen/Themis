@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Brand, Scene, Stage, Waiting, wear } from './brand.tsx';
-import { Avatar, Card, clock, closeWindow, follow, key, loadTexts, send, Sheet, span, speakIn, t, wanted, type View } from './kit.tsx';
+import { Avatar, BankLines, Card, clock, closeWindow, follow, key, loadTexts, Piggy, send, Sheet, span, speakIn, t, wanted, type View } from './kit.tsx';
 import { AdminPage, Ask, Bank, Chores, Games, Lockout, PinGate, Privacy, room, Setup, why } from './pages.tsx';
 import { Play } from './play.tsx';
 import { MySignIn, Who } from './signin.tsx';
@@ -10,18 +10,21 @@ const LINK: Record<string, () => string> = { unreachable: () => t('needs_server'
 
 function Home({ v, open }: { v: View; open: (page: string) => void }) {
   const d = v.day, kid = v.child!, locked = v.cover !== '' || !!d?.reason;
+  const banked = !locked && !d?.paused && d?.remaining != null ? v.bank?.left ?? 0 : 0;
   const usedMax = Math.max(1, ...(d?.apps ?? []).map((a) => a.seconds));
   return (
     <main>
       <Card class={`time ${locked ? 'locked' : ''}`}>
-        <h1>{d?.paused ? t('paused') : locked ? why(d?.reason || v.cover) : d?.remaining == null ? t('no_limit_now') : span(d.remaining)}</h1>
-        {!locked && !d?.paused && d?.remaining != null && <p>{t('time_left')}</p>}
+        <h1>{d?.paused ? t('paused') : locked ? why(d?.reason || v.cover) : d?.remaining == null ? t('no_limit_now') : span(d.remaining)}{banked > 0 && <Piggy />}</h1>
+        {!locked && !d?.paused && d?.remaining != null && <p>{t('time_left')}{banked > 0 && ` · ${t('from_bank', span(banked))}`}</p>}
         {d?.until && !d.paused && <p>{locked ? t('changes_at', clock(d.until)) : t('until', clock(d.until))}</p>}
         {locked && d?.rule && <p class="hint">{t('why_rule', d.rule)}</p>}
         {v.cover && <p class="hint">{t('programs_wait')}</p>}
+        {v.bank && <BankLines bank={v.bank} />}
         <div class="row wrap">
           {v.earn && <button class="main" onClick={() => void send('play', room())}>{t('earn_time')}</button>}
-          {v.bank && v.bank.usable && v.bank.seconds >= 60 && <button onClick={() => open('bank')}>{t('use_bank')}</button>}
+          {v.bank?.usable && v.bank.seconds > 0 && <button onClick={() => open('bank')}>{t('use_bank')}</button>}
+          {v.bank?.usable && v.bank.planned > 0 && <button onClick={() => open('bank')}>{t('bank_return')}</button>}
           {v.ask && <button onClick={() => open('ask')}>{t('ask_time')}</button>}
         </div>
         {!!v.ask?.pending && <p class="hint">{t('ask_waiting', v.ask.pending)}</p>}
@@ -36,7 +39,6 @@ function Home({ v, open }: { v: View; open: (page: string) => void }) {
           <ul class="bars">{(d.apps ?? []).map((a) => <li key={a.id}><span>{a.label}</span><i style={{ width: `${(a.seconds / usedMax) * 100}%` }} /><small>{span(a.seconds)}</small></li>)}</ul>
           {d.earned > 0 && <p>{t('earned_today')}: {span(d.earned)}</p>}
           {d.bonus > 0 && <p>{t('bonus_today')}: {span(d.bonus)}</p>}
-          {!!v.bank?.seconds && <p>{t('in_bank')}: {span(v.bank.seconds)}</p>}
         </Card>
       )}
       <nav>
@@ -105,7 +107,7 @@ function App() {
       {v.child && page === 'who' && <Sheet title={t('who_uses')} onClose={home}><Who kids={v.children!} onDone={home} /></Sheet>}
       {v.child && page === 'signin' && <Sheet title={t('my_sign_in')} onClose={home}><MySignIn kid={v.child} onDone={home} /></Sheet>}
       {v.ask && page === 'ask' && <Sheet title={t('ask_time')} onClose={home}><Ask ask={v.ask} onDone={home} /></Sheet>}
-      {v.child && v.bank && page === 'bank' && <Sheet title={t('use_bank_q')} onClose={home}><Bank bank={v.bank} onDone={home} /></Sheet>}
+      {v.child && v.bank && page === 'bank' && <Sheet title={t('dock_bank')} onClose={home}><Bank bank={v.bank} onDone={home} /></Sheet>}
       {v.privacy && page === 'privacy' && <Sheet title={t('privacy')} onClose={home}><Privacy privacy={v.privacy} /></Sheet>}
       {over}
     </div>

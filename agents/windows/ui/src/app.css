@@ -88,6 +88,11 @@ h1 { font-size: 1.7rem; }
 .tank { position: relative; width: min(16rem, 26vw); height: 1.7rem; border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; }
 .tank i { position: absolute; inset: 0 auto 0 0; background: #2b8a3e; }
 .tank em { position: relative; display: block; text-align: center; font-style: normal; font-size: .85rem; line-height: 1.6rem; white-space: nowrap; }
+.bank { margin: .8rem 0; text-align: left; }
+.bank p { display: flex; justify-content: space-between; gap: 1rem; margin: .3rem 0; }
+.bank .tank { display: block; width: 100%; }
+.bank .tank i { border-radius: 1rem; }
+.piggy { width: 1.1em; height: 1.1em; margin-left: .35em; vertical-align: -.15em; fill: none; stroke: var(--bright); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .result { position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; justify-content: center; padding: 1rem; background: var(--card); border-top: 3px solid var(--bad); font-size: 1.15rem; }
 .result.good { border-color: var(--good); }
 .plus { color: var(--good); }

@@ -1264,6 +1264,7 @@
     "give": "+{{time}}",
     "idle": "Benutzt kein Gerät",
     "left": "noch {{time}}",
+    "banked": "davon {{time}} gespart",
     "today": "Heute genutzt",
     "bank": "Auf dem Zeitkonto",
     "temp": "{{mode}} bis {{when}}",

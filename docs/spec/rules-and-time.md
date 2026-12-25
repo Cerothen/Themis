@@ -64,6 +64,12 @@ iOS works its steps out ahead, when nobody can know how much of the granted time
 
 **The bank is never spent automatically.** When a window that allows the bank has 2 minutes or less left, the app asks once how much to use (a slider from 0 to all). It then draws a minute at a time, only as the time is used. This holds for every agent.
 
+**Added to a window.** What the child chose is *set aside* for that window on that device: still in the bank's balance, but shown as part of the time left. Every page, notice, warning and bar shows this total (`Policy.totalSeconds`, `Policy.Total`), with a piggy bank beside it while it holds banked time. `remainingSeconds` / `Remaining` leave it out and are only for deciding when to draw. The app shows three amounts apart: what is in the bank (without what is set aside), what was added to this window and how much of it is left, and what can still be earned in it, as a bar.
+
+**Putting it back.** Until it is drawn, the child can put any part back; the ledger doesn't change, as it never left the bank. Used time can't go back. What is left of a minute already drawn returns when the window ends, like any unused draw. Earned time that can't be kept passes through the bank and doesn't count as drawn.
+
+An iPhone can't draw while the app is closed, so its plan holds the total, and what was used of it is drawn when the agent next runs. Devices report the total to the dashboard as `remainingSeconds`, and what is set aside as `bankedSeconds`, only to a server whose handshake says `bankedNow`. The web app takes that off the bank it shows.
+
 ## Requests
 
 - **More time:** a slider up to `time.request_max_minutes` in steps of `time.request_step_minutes`, with an optional reason. A parent approves with any number of minutes, or denies.

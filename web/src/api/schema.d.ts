@@ -4700,6 +4700,11 @@ export interface components {
             appLabel?: string;
             /** @description Another user account of the device is on its screen */
             away?: boolean;
+            /**
+             * Format: int64
+             * @description How much of the time left is set aside from the bank, and still part of the bank's balance
+             */
+            bankedSeconds?: number;
             childId?: string;
             package?: string;
             /** Format: int64 */
@@ -4760,13 +4765,18 @@ export interface components {
             readonly $schema?: string;
             /** @description Another user account of the device is on its screen */
             away?: boolean;
+            /**
+             * Format: int64
+             * @description How much of it is set aside from the bank, and still part of the bank's balance
+             */
+            bankedSeconds?: number;
             /** @description Who is using the tablet; empty when no one is */
             childId?: string;
             /** @description App in front */
             package?: string;
             /**
              * Format: int64
-             * @description Time left in the current limited window
+             * @description Time left in the current limited window, with the banked time the child added
              */
             remainingSeconds?: number;
             /** @enum {string} */
@@ -7227,6 +7237,8 @@ export interface components {
             type: string;
         };
         VersionHandshake: {
+            /** @description This server takes bankedSeconds in the report of who uses the device */
+            bankedNow: boolean;
             minAgent: string;
             server: string;
             updateAgent: boolean;

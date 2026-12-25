@@ -365,7 +365,7 @@ class AgentService : Service(), Commands.Host {
                 "${if (policy?.paused == true) ", paused" else ""}, app ${fg ?: "unknown"}${if (blockedNow) " blocked" else ""}"
         }
         if (policy != null) e.noteOveruse(policy)
-        val remaining = policy?.remainingSeconds
+        val remaining = policy?.totalSeconds
         // A new window starts its own countdown.
         if (policy?.slot?.ref == lastRef) Policy.warningsCrossed(lastRemaining, remaining).lastOrNull()?.let(notices::minutesLeft)
         lastRemaining = remaining
@@ -420,11 +420,12 @@ class AgentService : Service(), Commands.Host {
             policy.remainingSeconds != null -> "limited"
             else -> "unlimited"
         }
-        val remaining = policy?.remainingSeconds?.takeIf { state == "limited" }?.coerceAtLeast(0)
-        val now = NowReport(child, state, remaining, fg?.takeIf { it != packageName }, true.takeIf { !DeviceUsers.inFront(this) })
+        val remaining = policy?.totalSeconds?.takeIf { state == "limited" }?.coerceAtLeast(0)
+        val now = NowReport(child, state, remaining, fg?.takeIf { it != packageName }, true.takeIf { !DeviceUsers.inFront(this) },
+            policy?.plannedBank?.takeIf { remaining != null && it > 0 && app.client.takesBanked })
         val last = lastNow
         val elapsed = SystemClock.elapsedRealtime() - lastNowAt
-        val changed = last == null || last.copy(remainingSeconds = null) != now.copy(remainingSeconds = null)
+        val changed = last == null || last.copy(remainingSeconds = null, bankedSeconds = null) != now.copy(remainingSeconds = null, bankedSeconds = null)
         val minuteTick = last?.remainingSeconds != null && remaining != null && last.remainingSeconds / 60 != remaining / 60 && elapsed >= 55_000
         if (!changed && !minuteTick && elapsed < 10 * 60_000L) return
         lastNow = now
