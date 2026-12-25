@@ -1,4 +1,4 @@
-import { Card, Group, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Group, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -37,13 +37,11 @@ export function LocationReport() {
       <KtMap height={420} path dots={points.map((p) => ({ lat: p.lat, lon: p.lon, label: fmt.dateTime(p.at) }))} />
       {!q.isLoading && points.length === 0 && <Text size="sm" c="dimmed">{t('loc.none')}</Text>}
       <KtFieldset legend={t('loc.places')}>
-        <Card withBorder>
-          <KtDataTable csvName="places" loading={q.isLoading} rows={q.data?.events ?? []} id={(r) => r.at + r.place + r.kind} columns={[
-            { key: 'at', title: t('f.when'), card: 'kv', value: (r) => r.at, render: (r) => fmt.dateTime(r.at) },
-            { key: 'place', title: t('loc.place'), card: 'title', filter: 'select', value: (r) => r.place },
-            { key: 'kind', title: t('loc.event'), card: 'badge', value: (r) => t(`loc.kind.${r.kind}`) },
-          ]} />
-        </Card>
+        <KtDataTable report csvName="places" loading={q.isLoading} rows={q.data?.events ?? []} id={(r) => r.at + r.place + r.kind} startSort={{ key: 'at', direction: 'desc' }} columns={[
+          { key: 'at', title: t('f.when'), card: 'kv', value: (r) => r.at, render: (r) => fmt.dateTime(r.at) },
+          { key: 'place', title: t('loc.place'), card: 'title', filter: 'select', value: (r) => r.place },
+          { key: 'kind', title: t('loc.event'), card: 'badge', filter: 'select', value: (r) => t(`loc.kind.${r.kind}`) },
+        ]} />
       </KtFieldset>
     </Stack>
   );

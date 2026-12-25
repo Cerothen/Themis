@@ -1,5 +1,5 @@
-import { ActionIcon, Badge, Button, Card, Center, CloseButton, Group, Loader, Menu, Select, Stack, Text, TextInput } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { ActionIcon, Badge, Button, Card, Center, CloseButton, Group, Loader, Menu, Pagination, Select, Stack, Text, TextInput } from '@mantine/core';
+import { useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { IconDotsVertical, IconDownload, IconFilter } from '@tabler/icons-react';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -53,6 +53,8 @@ export interface KtDataTableProps<T> {
   /** Report mode: CSV button, no selection. */
   csvName?: string;
   empty?: string;
+  /** Report tables: filters in a row above the table instead of in its header, and pages. */
+  report?: boolean;
   /** The column it is sorted by at first, instead of the first one upwards. */
   startSort?: { key: string; direction: 'asc' | 'desc' };
   /** Rows that come before the others however the table is sorted. */
@@ -66,12 +68,17 @@ export interface KtDataTableProps<T> {
 const cmp = (a: unknown, b: unknown) =>
   typeof a === 'number' && typeof b === 'number' ? a - b : String(a ?? '').localeCompare(String(b ?? ''), undefined, { numeric: true });
 
+/** Rows on a page of a report table; the choice holds for all of them. */
+const PAGE_SIZES = [10, 25, 50, 100, 250];
+
 /** The one table every list in the app uses. */
 export function KtDataTable<T>(p: KtDataTableProps<T>) {
   const { t } = useTranslation();
   const small = useMediaQuery('(max-width: 62em)');
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [sort, setSort] = useState<DataTableSortStatus<T>>({ columnAccessor: p.startSort?.key ?? p.columns[0]?.key ?? '', direction: p.startSort?.direction ?? 'asc' });
+  const [size, setSize] = useLocalStorage({ key: 'report-page-size', defaultValue: 25, getInitialValueInEffect: false });
+  const [wanted, setPage] = useState(1);
   const [selected, setSelected] = useState<T[]>([]);
   const colByKey = useMemo(() => new Map(p.columns.map((c) => [c.key, c])), [p.columns]);
 
@@ -90,9 +97,13 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
     return r;
   }, [p.rows, filters, sort, colByKey]);
 
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const page = Math.min(wanted, pages);
+  const shown = p.report ? rows.slice((page - 1) * size, page * size) : rows;
+
   const look = (row: T) => ({ fontWeight: p.rowLook?.(row).bold ? 700 : undefined });
   const lit = (row: T) => (p.rowLook?.(row).highlight ? 'kt-highlight' : undefined);
-  const setFilter = (k: string, v: string) => setFilters((f) => ({ ...f, [k]: v }));
+  const setFilter = (k: string, v: string) => { setFilters((f) => ({ ...f, [k]: v })); setPage(1); };
   const active = Object.entries(filters).filter(([, v]) => v);
   const selectable = !p.csvName && (p.onBulkDelete || p.onBulkEdit || p.bulkActions?.length);
   const sel = p.rows.filter((r) => !p.fixed?.(r) && selected.some((s) => p.id(r) === p.id(s)));
@@ -130,14 +141,16 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
 
   const filterControl = (c: KtColumn<T>) => {
     if (!c.filter) return undefined;
+    const label = p.report ? { label: c.title } : {};
     if (c.filter === 'select') {
-      const opts = [...new Set(p.rows.map((r) => String(c.value(r) ?? '')).filter(Boolean))].sort();
+      // The chosen value stays on the list when the rows behind it are gone.
+      const opts = [...new Set([...p.rows.map((r) => String(c.value(r) ?? '')), filters[c.key] ?? ''])].filter(Boolean).sort(cmp);
       return (
-        <Select size="xs" clearable data={opts} value={filters[c.key] || null} onChange={(v) => setFilter(c.key, v ?? '')} placeholder={c.title} comboboxProps={{ withinPortal: true }} />
+        <Select size="xs" {...label} clearable searchable={opts.length > 10} data={opts} value={filters[c.key] || null} onChange={(v) => setFilter(c.key, v ?? '')} placeholder={p.report ? t('common.all') : c.title} comboboxProps={{ withinPortal: true }} />
       );
     }
     return (
-      <TextInput size="xs" value={filters[c.key] ?? ''} onChange={(e) => setFilter(c.key, e.currentTarget.value)} placeholder={c.title} rightSection={filters[c.key] ? <CloseButton size="xs" aria-label={t('common.clear')} onClick={() => setFilter(c.key, '')} /> : null} />
+      <TextInput size="xs" {...label} value={filters[c.key] ?? ''} onChange={(e) => setFilter(c.key, e.currentTarget.value)} placeholder={p.report ? t('common.search') : c.title} rightSection={filters[c.key] ? <CloseButton size="xs" aria-label={t('common.clear')} onClick={() => setFilter(c.key, '')} /> : null} />
     );
   };
 
@@ -149,7 +162,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
           {colByKey.get(k)?.title}: {v}
         </Badge>
       ))}
-      <Button size="compact-xs" variant="subtle" onClick={() => setFilters({})}>
+      <Button size="compact-xs" variant="subtle" onClick={() => { setFilters({}); setPage(1); }}>
         {t('common.clearAll')}
       </Button>
     </Group>
@@ -181,13 +194,35 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
     </Button>
   );
 
-  const toolbar = (chips || bulk || csv) && (
+  // A report table has it at the end of its row of filters.
+  const csvBelow = p.report && !small && p.columns.some((c) => c.filter) ? null : csv;
+  const toolbar = (chips || bulk || csvBelow) && (
     <Group justify="space-between" mb="xs" wrap="wrap">
       <Group gap="md">
         {bulk}
         {chips}
       </Group>
-      {csv}
+      {csvBelow}
+    </Group>
+  );
+
+  const filterRow = (small || p.report) && p.columns.some((c) => c.filter) && (
+    <Group gap="xs" wrap="wrap" align="flex-end" mb={small ? undefined : 'xs'}>
+      {p.columns.filter((c) => c.filter).map((c) => (
+        <div key={c.key} style={{ flex: '1 1 140px', maxWidth: small ? undefined : 260 }}>{filterControl(c)}</div>
+      ))}
+      {!csvBelow && csv && <div style={{ marginInlineStart: 'auto' }}>{csv}</div>}
+    </Group>
+  );
+
+  const pager = p.report && p.rows.length > 0 && (
+    <Group justify="space-between" mt="xs" gap="sm">
+      <Group gap="xs">
+        <Select size="xs" w={80} aria-label={t('common.perPage')} data={PAGE_SIZES.map(String)} value={String(size)} allowDeselect={false} onChange={(v) => { setSize(Number(v)); setPage(1); }} />
+        <Text size="sm" c="dimmed">{t('common.perPage')}</Text>
+      </Group>
+      <Text size="sm" c="dimmed">{t('common.range', { from: rows.length ? (page - 1) * size + 1 : 0, to: Math.min(page * size, rows.length), total: rows.length })}</Text>
+      {pages > 1 && <Pagination size="sm" total={pages} value={page} onChange={setPage} siblings={small ? 0 : 1} getControlProps={(c) => ({ 'aria-label': t(c === 'next' ? 'common.nextPage' : 'common.previousPage') })} />}
     </Group>
   );
 
@@ -198,15 +233,11 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
     const kv = cols.filter((c) => c !== title && c !== badge && c.card === 'kv');
     return (
       <Stack gap="xs">
-        <Group gap="xs" wrap="wrap">
-          {p.columns.filter((c) => c.filter).map((c) => (
-            <div key={c.key} style={{ flex: '1 1 140px' }}>{filterControl(c)}</div>
-          ))}
-        </Group>
+        {filterRow}
         {toolbar}
         {rows.length === 0 && !p.loading && <Nothing>{p.empty ?? t('common.empty')}</Nothing>}
         {rows.length === 0 && p.loading && <Center py="md"><Loader size="sm" /></Center>}
-        {rows.map((row) => (
+        {shown.map((row) => (
           <Card key={p.id(row)} withBorder padding="sm" onClick={() => p.onOpen?.(row)} className={lit(row)} style={{ cursor: p.onOpen ? 'pointer' : undefined, ...look(row) }}>
             <Group justify="space-between" wrap="nowrap" align="flex-start">
               <Stack gap={2} style={{ minWidth: 0 }}>
@@ -231,12 +262,14 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
             ))}
           </Card>
         )}
+        {pager}
       </Stack>
     );
   }
 
   return (
     <>
+      {filterRow}
       {toolbar}
       <DataTable<T>
         withTableBorder
@@ -245,7 +278,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
         highlightOnHover
         minHeight={rows.length ? undefined : 150}
         fetching={p.loading}
-        records={rows}
+        records={shown}
         idAccessor={(r) => p.id(r)}
         customLoader={<Loader size="sm" />}
         emptyState={p.loading ? <span /> : <Nothing>{p.empty ?? t('common.empty')}</Nothing>}
@@ -254,7 +287,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
         rowStyle={p.rowLook && look}
         rowClassName={lit}
         sortStatus={sort}
-        onSortStatusChange={setSort}
+        onSortStatusChange={(v) => { setSort(v); setPage(1); }}
         selectedRecords={selectable ? sel : undefined}
         onSelectedRecordsChange={selectable ? setSelected : undefined}
         isRecordSelectable={p.fixed && ((r) => !p.fixed!(r))}
@@ -266,8 +299,8 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
             sortable: c.sortable ?? true,
             width: c.width,
             render: c.render ?? ((r: T) => String(c.value(r) ?? '')),
-            filter: filterControl(c),
-            filtering: !!filters[c.key],
+            filter: p.report ? undefined : filterControl(c),
+            filtering: !p.report && !!filters[c.key],
             footer: totals ? c.total?.(rows) : undefined,
           })),
           ...(p.onOpen || (p.actions?.length ?? 0) > 0
@@ -275,6 +308,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
             : []),
         ]}
       />
+      {pager}
     </>
   );
 }

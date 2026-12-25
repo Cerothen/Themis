@@ -1,4 +1,4 @@
-import { Button, Card, Group, MultiSelect, SegmentedControl, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { Button, Group, MultiSelect, SegmentedControl, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useLocalStorage } from '@mantine/hooks';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -59,7 +59,7 @@ type Days = { from: string; to: string; tz: string };
 type Query = Days & { childId: string };
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
-  return <KtFieldset legend={title}><Card withBorder>{children}</Card></KtFieldset>;
+  return <KtFieldset legend={title}><div>{children}</div></KtFieldset>;
 }
 
 /** Screen time of one child, or of several added up. */
@@ -90,13 +90,13 @@ function Usage({ query }: { query: Days & { childId: string[] } }) {
     <>
       <Switch label={t('rep.showSystem')} description={t('rep.showSystemHint')} checked={system} onChange={(e) => setSystem(e.currentTarget.checked)} />
       <Block title={t('rep.byDay')}>
-        <KtDataTable csvName="usage-by-day" loading={q.isLoading} rows={days} id={(r) => r.day} columns={[
-          { key: 'day', title: t('rep.day'), card: 'title', value: (r) => r.day, total: () => t('rep.total') },
+        <KtDataTable report csvName="usage-by-day" loading={q.isLoading} rows={days} id={(r) => r.day} columns={[
+          { key: 'day', title: t('rep.day'), card: 'title', filter: 'text', value: (r) => r.day, total: () => t('rep.total') },
           { key: 'seconds', title: t('rep.screenTime'), card: 'kv', value: (r) => r.seconds, render: (r) => fmt.duration(r.seconds), total: (rows) => fmt.duration(sum(rows)) },
         ]} />
       </Block>
       <Block title={t('rep.byApp')}>
-        <KtDataTable csvName="usage-by-app" loading={q.isLoading} rows={apps} id={(r) => r.package} startSort={{ key: 'seconds', direction: 'desc' }} columns={[
+        <KtDataTable report csvName="usage-by-app" loading={q.isLoading} rows={apps} id={(r) => r.package} startSort={{ key: 'seconds', direction: 'desc' }} columns={[
           { key: 'label', title: t('rep.app'), card: 'title', filter: 'text', search: (r) => `${r.label}\n${r.package}`, value: (r) => r.label || r.package, render: (r) => <AppName id={r.package} label={r.label} />, total: () => t('rep.total') },
           { key: 'category', title: t('f.category'), card: 'kv', filter: 'select', value: (r) => (r.category ? t(`appCategory.${r.category}`) : '') },
           { key: 'package', title: t('req.packageName'), card: 'kv', value: (r) => r.package },
@@ -120,23 +120,23 @@ function Activity({ query }: { query: Query }) {
   return (
     <>
       <Block title={t('rep.websites')}>
-        <KtDataTable csvName="domains" loading={q.isLoading} rows={q.data?.domains ?? []} id={(r) => r.domain} columns={[
+        <KtDataTable report csvName="domains" loading={q.isLoading} rows={q.data?.domains ?? []} id={(r) => r.domain} startSort={{ key: 'queries', direction: 'desc' }} columns={[
           { key: 'domain', title: t('rep.domain'), card: 'title', filter: 'text', value: (r) => r.domain },
           { key: 'queries', title: t('rep.lookups'), card: 'kv', value: (r) => r.queries },
           { key: 'blocked', title: t('rep.blocked'), card: 'kv', value: (r) => r.blocked },
         ]} />
       </Block>
       <Block title={t('rep.pages')}>
-        <KtDataTable csvName="pages" loading={q.isLoading} rows={q.data?.visits ?? []} id={(r) => r.at + r.url} columns={[
+        <KtDataTable report csvName="pages" loading={q.isLoading} rows={q.data?.visits ?? []} id={(r) => r.at + r.url} startSort={{ key: 'at', direction: 'desc' }} columns={[
           { key: 'at', title: t('f.when'), card: 'kv', value: (r) => r.at, render: (r) => fmt.dateTime(r.at) },
           { key: 'url', title: t('rep.page'), card: 'title', filter: 'text', value: (r) => r.url, render: (r) => <Text size="sm" style={{ wordBreak: 'break-all' }}>{r.url}</Text> },
         ]} />
       </Block>
       <Block title={t('rep.calls')}>
-        <KtDataTable csvName="calls" loading={q.isLoading} rows={q.data?.calls ?? []} id={(r) => r.startedAt + r.number} columns={[
+        <KtDataTable report csvName="calls" loading={q.isLoading} rows={q.data?.calls ?? []} id={(r) => r.startedAt + r.number} startSort={{ key: 'startedAt', direction: 'desc' }} columns={[
           { key: 'startedAt', title: t('f.when'), card: 'kv', value: (r) => r.startedAt, render: (r) => fmt.dateTime(r.startedAt) },
           { key: 'number', title: t('rep.number'), card: 'title', filter: 'text', value: (r) => r.number },
-          { key: 'direction', title: t('rep.direction'), card: 'badge', value: (r) => t(`rep.dir.${r.direction}`) },
+          { key: 'direction', title: t('rep.direction'), card: 'badge', filter: 'select', value: (r) => t(`rep.dir.${r.direction}`) },
           { key: 'seconds', title: t('rep.length'), card: 'kv', value: (r) => r.seconds, render: (r) => fmt.duration(r.seconds) },
         ]} />
       </Block>
@@ -163,14 +163,14 @@ function Learning({ query }: { query: Query }) {
     <>
       <SegmentedControl aria-label={t('rep.show')} value={rounds} onChange={(v) => setRounds(v as typeof rounds)} data={(['all', 'earning', 'free'] as const).map((v) => ({ value: v, label: t(`rep.showRounds.${v}`) }))} style={{ alignSelf: 'flex-start' }} />
       <Block title={t('rep.byDay')}>
-        <KtDataTable csvName="learning-by-day" loading={q.isLoading} rows={q.data?.days ?? []} id={(r) => r.day} columns={[
-          { key: 'day', title: t('rep.day'), card: 'title', value: (r) => r.day },
+        <KtDataTable report csvName="learning-by-day" loading={q.isLoading} rows={q.data?.days ?? []} id={(r) => r.day} columns={[
+          { key: 'day', title: t('rep.day'), card: 'title', filter: 'text', value: (r) => r.day },
           ...counts(),
           { key: 'creditedSeconds', title: t('rep.earned'), card: 'kv', value: (r) => r.creditedSeconds, render: (r) => fmt.duration(r.creditedSeconds) },
         ]} />
       </Block>
       <Block title={t('rep.byType')}>
-        <KtDataTable csvName="learning-by-type" loading={q.isLoading} rows={q.data?.types ?? []} id={(r) => r.type} columns={[
+        <KtDataTable report csvName="learning-by-type" loading={q.isLoading} rows={q.data?.types ?? []} id={(r) => r.type} columns={[
           { key: 'type', title: t('rep.type'), card: 'title', filter: 'text', value: (r) => name(r.type) },
           ...counts(),
           { key: 'shares', title: t('rep.shares'), card: 'kv', width: 260, value: (r) => Math.round((100 * r.correct) / Math.max(1, r.correct + r.wrong + r.skipped)), render: (r) => (
@@ -179,10 +179,10 @@ function Learning({ query }: { query: Query }) {
         ]} />
       </Block>
       <Block title={t('rep.rounds')}>
-        <KtDataTable csvName="rounds" loading={q.isLoading} rows={(q.data?.rounds ?? []).map((r) => ({ ...r, ...reported(r) }))} id={(r) => r.id} onOpen={setReplay} openLabel={t('cg.replay')} columns={[
+        <KtDataTable report csvName="rounds" loading={q.isLoading} rows={(q.data?.rounds ?? []).map((r) => ({ ...r, ...reported(r) }))} id={(r) => r.id} onOpen={setReplay} openLabel={t('cg.replay')} startSort={{ key: 'playedAt', direction: 'desc' }} columns={[
           { key: 'playedAt', title: t('f.when'), card: 'kv', value: (r) => r.playedAt, render: (r) => fmt.dateTime(r.playedAt) },
           { key: 'game', title: t('rep.type'), card: 'title', filter: 'select', value: (r) => name(keyOf(r.gameId)) },
-          { key: 'grade', title: t('f.grade'), card: 'kv', value: (r) => r.grade },
+          { key: 'grade', title: t('f.grade'), card: 'kv', filter: 'select', value: (r) => r.grade },
           { key: 'prompt', title: t('cg.task'), card: 'kv', filter: 'text', value: (r) => r.prompt ?? '' },
           { key: 'given', title: t('cg.given'), card: 'kv', value: (r) => r.given ?? '' },
           { key: 'answer', title: t('cg.answer'), card: 'kv', value: (r) => r.answer ?? '' },
@@ -250,16 +250,16 @@ export function PolicyReport() {
             </Block>
           )}
           <Block title={t('rep.settings')}>
-            <KtDataTable rows={settings} id={(x) => x.id} columns={[
+            <KtDataTable report rows={settings} id={(x) => x.id} columns={[
               { key: 'id', title: t('rep.setting'), card: 'title', filter: 'text', value: (x) => x.name },
               { key: 'value', title: t('rep.value'), card: 'kv', value: (x) => x.value },
               { key: 'from', title: t('rep.source'), card: 'badge', filter: 'select', value: (x) => x.from },
             ]} />
           </Block>
           <Block title={t('rep.notApplied')}>
-            <KtDataTable rows={r.notApplied ?? []} id={(x) => x.what + x.feature + x.reason} columns={[
-              { key: 'what', title: t('rep.setting'), card: 'title', value: (x) => x.what },
-              { key: 'reason', title: t('rep.reason'), card: 'kv', value: (x) => t(`rep.why.${x.reason}`) },
+            <KtDataTable report rows={r.notApplied ?? []} id={(x) => x.what + x.feature + x.reason} columns={[
+              { key: 'what', title: t('rep.setting'), card: 'title', filter: 'text', value: (x) => x.what },
+              { key: 'reason', title: t('rep.reason'), card: 'kv', filter: 'select', value: (x) => t(`rep.why.${x.reason}`) },
             ]} />
           </Block>
         </>

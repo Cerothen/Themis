@@ -15,7 +15,7 @@ A React single-page app (Vite, TypeScript, Mantine), embedded in the server bina
 | Policies | Child, Device, Defaults. Export from the row menu; import a file or start from a template. The default policies can only be edited: they can't be made, deleted or changed in bulk, and none of their settings can be unset |
 | Policy groups | Software, Hardware, Wi-Fi, Domains, Phone numbers, Schedules, Holidays, Places |
 | Learning | Games (every one can be tried and downloaded), Custom games (uploads, which also replace built-in games), Game groups, Earning |
-| Reports | Usage, Activity, Learning, Policy, Location. The last 7 days unless changed. Usage adds up several children and leaves out parts of the system unless **Show system** is on |
+| Reports | Usage, Activity, Learning, Policy, Location. The last 7 days unless changed. Usage adds up several children and leaves out parts of the system unless **Show system** is on. Every table has its filters in a row above it, a dropdown for each column with categories, and pages of 10, 25, 50, 100 or 250 rows (`KtDataTable report`); totals and CSV cover all filtered rows |
 | Settings | Server, Users and groups, Sign-in (administrators: OIDC and forward auth, read-only when the configuration file sets them), Notifications, Agents (newest first; the latest of each system in bold, the default highlighted in the theme's colour; ticked rows are deleted together, the default can't be ticked; uploading a newer one asks whether it becomes the default), Activity log |
 | Help | The documents of `docs/guide`, with contents and search. Also readable signed out |
 

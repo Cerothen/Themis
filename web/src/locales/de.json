@@ -1,5 +1,11 @@
 {
   "common": {
+    "all": "Alle",
+    "search": "Suchen",
+    "perPage": "Zeilen pro Seite",
+    "range": "{{from}}–{{to}} von {{total}}",
+    "nextPage": "Nächste Seite",
+    "previousPage": "Vorherige Seite",
     "account": "Konto",
     "back": "Zurück",
     "cancel": "Abbrechen",
