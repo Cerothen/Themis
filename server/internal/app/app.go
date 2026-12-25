@@ -110,7 +110,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	}
 	h.Waker = a.wake
 	a.wake.Online = h.Online
-	a.wake.Result = func(id string) { h.Event("device.status", map[string]any{"id": id}) }
+	a.wake.Result = func(id string) { h.EventDevice("device.status", map[string]any{"id": id}, id) }
 
 	tlsFingerprint := ""
 	switch cfg.Listen.TLS {
@@ -177,6 +177,7 @@ func updateClient() *http.Client {
 func Router(d *v1.Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
+	r.Use(securityHeaders(d.Cfg))
 	r.Use(v1.RequestMiddleware)
 	r.Use(device.Middleware(d))
 	if d.Auth != nil {
@@ -220,16 +221,13 @@ func Router(d *v1.Deps) http.Handler {
 			d.Hub.ServeDevice(w, r, id)
 		})
 		r.Get(v1.Prefix+"/ws", func(w http.ResponseWriter, r *http.Request) {
-			p := auth.FromContext(r.Context())
-			if p == nil {
-				http.Error(w, "sign in required", http.StatusUnauthorized)
-				return
-			}
-			var sees func(string) bool
-			if !p.AllChildren() {
-				sees = p.CanSeeChild
-			}
-			d.Hub.ServeGuardian(w, r, sees)
+			d.Hub.ServeGuardian(w, r, func() *auth.Principal {
+				p, err := d.Auth.Resolve(r)
+				if err != nil {
+					return nil
+				}
+				return p
+			})
 		})
 		r.Get(v1.Prefix+"/devices/{id}/live/ws", func(w http.ResponseWriter, r *http.Request) { d.ServeLive(w, r, chi.URLParam(r, "id")) })
 	}
@@ -260,6 +258,8 @@ func (a *App) Serve(ctx context.Context) error {
 		Handler:           a.Handler,
 		TLSConfig:         a.tls,
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    64 << 10,
 	}
 	ln, err := net.Listen("tcp", a.Cfg.Listen.Address)
 	if err != nil {
@@ -396,7 +396,7 @@ func (a *App) SweepSilent(ctx context.Context) error {
 			}
 			a.notify.Notify(m)
 		}
-		a.hub.Event(action, map[string]any{"id": q.ID, "name": q.Name, "lastSeenAt": q.LastSeen})
+		a.hub.EventDevice(action, map[string]any{"id": q.ID, "name": q.Name, "lastSeenAt": q.LastSeen}, q.ID)
 	}
 	for _, q := range silent {
 		tell(q, "device.silent")

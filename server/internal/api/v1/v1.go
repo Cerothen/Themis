@@ -157,7 +157,12 @@ func (d *Deps) Changed(ctx context.Context, kind, id string) {
 		d.InstallRequired(ctx, "")
 	}
 	if d.Hub != nil {
-		d.Hub.Event("entity.changed", map[string]string{"kind": kind, "id": id})
+		// Everybody's lists are read again; which child or device it was is only for who may see it.
+		sees := func(p *auth.Principal) bool {
+			return kind != "child" && kind != "device" || kind == "child" && p.CanSeeChild(id) || kind == "device" && p.CanSeeDevice(id)
+		}
+		d.Hub.EventFor("entity.changed", map[string]string{"kind": kind, "id": id}, sees)
+		d.Hub.EventFor("entity.changed", map[string]string{"kind": kind}, func(p *auth.Principal) bool { return !sees(p) })
 	}
 }
 
@@ -442,9 +447,9 @@ func registerEntities(api huma.API, d *Deps) {
 			}
 			return nil
 		}})
-	crud.Register(api, env, crud.Def[User]{Kind: "user", Path: Prefix + "/users", Tag: "Users", Plural: "users", View: "users.manage", NoCreate: true,
+	crud.Register(api, env, crud.Def[User]{Kind: "user", Path: Prefix + "/users", Tag: "Users", Plural: "users", View: "users.manage", NoCreate: true, Guard: guardUser,
 		Prepare: func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, u *User) error {
-			if old.IsAdmin != u.IsAdmin && !p.IsAdmin {
+			if old.IsAdmin != u.IsAdmin && !p.Admin() {
 				return huma.Error403Forbidden("only administrators can change who is an administrator")
 			}
 			if old.IsAdmin && (!u.IsAdmin || u.Disabled) {
@@ -458,7 +463,7 @@ func registerEntities(api huma.API, d *Deps) {
 			}
 			return nil
 		}})
-	crud.Register(api, env, crud.Def[Group]{Kind: "group", Path: Prefix + "/groups", Tag: "Users", Plural: "groups", View: "users.manage",
+	crud.Register(api, env, crud.Def[Group]{Kind: "group", Path: Prefix + "/groups", Tag: "Users", Plural: "groups", View: "users.manage", Guard: guardGroup,
 		Prepare: func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, g *Group) error {
 			for _, r := range g.Rules {
 				if !slices.ContainsFunc(d.Spec.Permissions, func(x policyspec.Permission) bool { return x.ID == r.Permission }) {

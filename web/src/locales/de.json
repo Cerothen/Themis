@@ -131,11 +131,13 @@
     "notSaved": "Noch nicht gespeichert"
   },
   "errors": {
+    "email_by_admin": "Nur ein Administrator kann die E-Mail-Adresse hier ändern, weil sie bestimmt, wer sich über den Identitätsanbieter anmeldet.",
     "bad_login": "Benutzername oder Passwort falsch.",
     "conflict": "Dies steht im Konflikt mit einem gespeicherten Eintrag.",
     "forbidden": "Dazu sind Sie nicht berechtigt.",
     "invalid": "Bitte prüfen Sie die eingegebenen Werte.",
     "locked": "Jemand anderes bearbeitet dies.",
+    "more_than_yours": "Das würde mehr Rechte vergeben, als Sie selbst haben.",
     "no_lock": "Öffnen Sie den Eintrag zuerst zum Bearbeiten.",
     "not_found": "Nicht gefunden.",
     "too_many_attempts": "Zu viele Versuche. Bitte später erneut versuchen.",

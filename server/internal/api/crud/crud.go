@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"reflect"
 	"strings"
@@ -59,6 +60,10 @@ type Def[T any] struct {
 	Listed string
 	// Prepare validates and fills an item before it is written. old is nil on create.
 	Prepare func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, item *T) error
+	// Guard looks at every change before it is written: a create (old is nil), an update or a
+	// delete (item is nil). The function it returns, if any, runs after the write, in the same
+	// transaction; an error from either undoes the change.
+	Guard func(ctx context.Context, tx *sql.Tx, p *auth.Principal, id string, old, item *T) (func() error, error)
 	// Saved runs after the row is written, in the same transaction.
 	Saved func(ctx context.Context, tx *sql.Tx, p *auth.Principal, created bool, item *T) error
 	// Loaded adjusts an item after reading (e.g. hides sealed values).
@@ -248,7 +253,8 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			return &usageOutput{Body: uses}, Err(err)
 		})
 
-	save := func(ctx context.Context, p *auth.Principal, id string, item *T) (*T, error) {
+	// save writes an item: a new one without an id. bulk only needs that nobody else is editing it.
+	save := func(ctx context.Context, p *auth.Principal, id string, item *T, bulk map[string]any) (*T, error) {
 		create := id == ""
 		v := reflect.ValueOf(item).Elem()
 		var old *T
@@ -260,7 +266,17 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			if old, err = get(ctx, p, k.Permission, id); err != nil {
 				return nil, err
 			}
-			if err := CheckLock(ctx, env, p, d.Kind, id); err != nil {
+			if bulk != nil {
+				if item, err = merged(env, old, bulk); err != nil {
+					return nil, err
+				}
+				v = reflect.ValueOf(item).Elem()
+				if l, held, err := entity.LockHolder(ctx, env.DB, d.Kind, id, env.Now()); err != nil {
+					return nil, err
+				} else if held && l.SessionID != LockSession(p) {
+					return nil, &entity.LockedError{Holder: l}
+				}
+			} else if err := CheckLock(ctx, env, p, d.Kind, id); err != nil {
 				return nil, err
 			}
 		}
@@ -281,6 +297,12 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 				return nil, err
 			}
 		}
+		var after func() error
+		if d.Guard != nil {
+			if after, err = d.Guard(ctx, tx, p, id, old, item); err != nil {
+				return nil, err
+			}
+		}
 		if create {
 			err = Insert(ctx, tx, k.Table, item)
 		} else {
@@ -294,6 +316,11 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 				return nil, err
 			}
 		}
+		if after != nil {
+			if err := after(); err != nil {
+				return nil, err
+			}
+		}
 		if err := tx.Commit(); err != nil {
 			return nil, err
 		}
@@ -301,7 +328,11 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 		if create {
 			action = d.Kind + ".created"
 		}
-		env.audit(ctx, action, d.Kind+"/"+id, nil)
+		var details any
+		if bulk != nil {
+			details = bulk
+		}
+		env.audit(ctx, action, d.Kind+"/"+id, details)
 		env.changed(ctx, d.Kind, id)
 		// Without a scope: p was read before the save, which may have linked the item to p.
 		return read(ctx, "id = ?", id)
@@ -314,7 +345,7 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 				if err := auth.Require(p, k.Permission); err != nil {
 					return nil, Err(err)
 				}
-				item, err := save(ctx, p, "", &in.Body)
+				item, err := save(ctx, p, "", &in.Body, nil)
 				if err != nil {
 					return nil, Err(err)
 				}
@@ -328,7 +359,7 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			if err := auth.Require(p, k.Permission); err != nil {
 				return nil, Err(err)
 			}
-			item, err := save(ctx, p, in.ID, &in.Body)
+			item, err := save(ctx, p, in.ID, &in.Body, nil)
 			if err != nil {
 				return nil, Err(err)
 			}
@@ -341,45 +372,22 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			if err := auth.Require(p, k.Permission); err != nil {
 				return nil, Err(err)
 			}
+			for f := range in.Body {
+				if _, ok := columnByJSON(reflect.TypeFor[T](), s, f); !ok {
+					return nil, Err(fmt.Errorf("%w: %s cannot be bulk edited", ErrBadField, f))
+				}
+			}
 			res := BulkResult{Failed: []BulkError{}}
-			var okIDs []string
+			if len(in.Body) == 0 {
+				return &bulkOutput{Body: res}, nil
+			}
+			// One by one, each with the checks of a single save.
 			for _, id := range in.IDs {
-				if _, err := get(ctx, p, k.Permission, id); err != nil {
-					res.Failed = append(res.Failed, BulkError{id, err.Error()})
+				if _, err := save(ctx, p, id, nil, in.Body); err != nil {
+					res.Failed = append(res.Failed, BulkError{id, Err(err).Error()})
 					continue
 				}
-				if l, held, err := entity.LockHolder(ctx, env.DB, d.Kind, id, env.Now()); err == nil && held && l.SessionID != LockSession(p) {
-					res.Failed = append(res.Failed, BulkError{id, (&entity.LockedError{Holder: l}).Error()})
-					continue
-				}
-				okIDs = append(okIDs, id)
-			}
-			tx, err := env.DB.BeginTx(ctx, nil)
-			if err != nil {
-				return nil, Err(err)
-			}
-			defer tx.Rollback()
-			if err := Patch[T](ctx, tx, k.Table, okIDs, in.Body); err != nil {
-				return nil, Err(err)
-			}
-			if hasColumn(s, "updated_at") && len(okIDs) > 0 {
-				ph := strings.TrimSuffix(strings.Repeat("?, ", len(okIDs)), ", ")
-				args := []any{entity.Timestamp(env.Now()), p.UserID}
-				for _, id := range okIDs {
-					args = append(args, id)
-				}
-				if _, err := tx.ExecContext(ctx, "UPDATE "+k.Table+" SET updated_at = ?, updated_by = ? WHERE id IN ("+ph+")", args...); err != nil {
-					return nil, Err(err)
-				}
-			}
-			if err := tx.Commit(); err != nil {
-				return nil, Err(err)
-			}
-			res.Done = len(okIDs)
-			b, _ := json.Marshal(in.Body)
-			for _, id := range okIDs {
-				env.audit(ctx, d.Kind+".updated", d.Kind+"/"+id, json.RawMessage(b))
-				env.changed(ctx, d.Kind, id)
+				res.Done++
 			}
 			return &bulkOutput{Body: res}, nil
 		})
@@ -388,14 +396,34 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 		return
 	}
 	del := func(ctx context.Context, p *auth.Principal, id string) ([]entity.Use, error) {
-		if _, err := get(ctx, p, k.Permission, id); err != nil {
+		old, err := get(ctx, p, k.Permission, id)
+		if err != nil {
 			return nil, err
 		}
 		if l, held, err := entity.LockHolder(ctx, env.DB, d.Kind, id, env.Now()); err == nil && held && l.SessionID != LockSession(p) {
 			return nil, &entity.LockedError{Holder: l}
 		}
-		uses, err := entity.Delete(ctx, env.DB, d.Kind, id)
+		tx, err := env.DB.BeginTx(ctx, nil)
 		if err != nil {
+			return nil, err
+		}
+		defer tx.Rollback()
+		var after func() error
+		if d.Guard != nil {
+			if after, err = d.Guard(ctx, tx, p, id, old, nil); err != nil {
+				return nil, err
+			}
+		}
+		uses, err := entity.DeleteIn(ctx, tx, d.Kind, id)
+		if err != nil {
+			return nil, err
+		}
+		if after != nil {
+			if err := after(); err != nil {
+				return nil, err
+			}
+		}
+		if err := tx.Commit(); err != nil {
 			return nil, err
 		}
 		if uses == nil {
@@ -446,19 +474,8 @@ func CreateIn[T any](ctx context.Context, env *Env, tx *sql.Tx, p *auth.Principa
 	if err := auth.Require(p, k.Permission); err != nil {
 		return "", err
 	}
-	b, err := json.Marshal(item)
-	if err != nil {
+	if _, err := merged(env, item, nil); err != nil {
 		return "", err
-	}
-	var plain any
-	if err := json.Unmarshal(b, &plain); err != nil {
-		return "", err
-	}
-	reg := env.api.OpenAPI().Components.Schemas
-	res := huma.ValidateResult{}
-	huma.Validate(reg, reg.Schema(reflect.TypeFor[T](), true, ""), huma.NewPathBuffer([]byte{}, 0), huma.ModeWriteToServer, plain, &res)
-	if len(res.Errors) > 0 {
-		return "", huma.Error422UnprocessableEntity("validation failed", res.Errors...)
 	}
 	s := shapeOf(reflect.TypeFor[T]())
 	v := reflect.ValueOf(item).Elem()
@@ -476,13 +493,50 @@ func CreateIn[T any](ctx context.Context, env *Env, tx *sql.Tx, p *auth.Principa
 			return "", err
 		}
 	}
+	var after func() error
+	if d.Guard != nil {
+		var err error
+		if after, err = d.Guard(ctx, tx, p, id, nil, item); err != nil {
+			return "", err
+		}
+	}
 	if err := Insert(ctx, tx, k.Table, item); err != nil {
 		return "", err
+	}
+	if after != nil {
+		if err := after(); err != nil {
+			return "", err
+		}
 	}
 	if d.Saved != nil {
 		return id, d.Saved(ctx, tx, p, true, item)
 	}
 	return id, nil
+}
+
+// merged is a copy of item with some fields changed, by JSON name, checked against the schema
+// that the update route uses.
+func merged[T any](env *Env, item *T, fields map[string]any) (*T, error) {
+	b, err := json.Marshal(item)
+	if err != nil {
+		return nil, err
+	}
+	var plain map[string]any
+	if err := json.Unmarshal(b, &plain); err != nil {
+		return nil, err
+	}
+	maps.Copy(plain, fields)
+	reg := env.api.OpenAPI().Components.Schemas
+	res := huma.ValidateResult{}
+	huma.Validate(reg, reg.Schema(reflect.TypeFor[T](), true, ""), huma.NewPathBuffer([]byte{}, 0), huma.ModeWriteToServer, plain, &res)
+	if len(res.Errors) > 0 {
+		return nil, huma.Error422UnprocessableEntity("validation failed", res.Errors...)
+	}
+	if b, err = json.Marshal(plain); err != nil {
+		return nil, err
+	}
+	out := new(T)
+	return out, json.Unmarshal(b, out)
 }
 
 // Created records an item made with CreateIn and tells devices and browsers.
@@ -551,6 +605,8 @@ func Err(err error) error {
 	switch {
 	case errors.Is(err, auth.ErrUnauthenticated):
 		return huma.Error401Unauthorized("sign in required")
+	case errors.Is(err, auth.ErrTooMuch):
+		return huma.Error403Forbidden("more_than_yours: you can't give rights that you don't have yourself")
 	case errors.Is(err, auth.ErrForbidden):
 		return huma.Error403Forbidden("permission denied")
 	case errors.Is(err, entity.ErrNotFound), errors.Is(err, sql.ErrNoRows):

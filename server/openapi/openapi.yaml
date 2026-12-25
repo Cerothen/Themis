@@ -7510,7 +7510,7 @@ components:
           minimum: 0
           type: integer
         passphrase:
-          description: Left out keeps it; empty removes encryption
+          description: Left out keeps it; empty removes encryption (administrators)
           type: string
       required:
         - enabled
@@ -9930,7 +9930,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Download a backup file
+      summary: "Download a backup file (administrators: it holds every key and password hash of the server)"
       tags:
         - Server
   /api/v1/branding:
@@ -16588,7 +16588,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Provide your own signing key
+      summary: Provide your own signing key (administrators)
       tags:
         - Agents
   /api/v1/signing-key/certificate:
@@ -16632,7 +16632,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Replace the signing key with a new one the server makes
+      summary: Replace the signing key with a new one the server makes (administrators)
       tags:
         - Agents
   /api/v1/software-groups:

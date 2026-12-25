@@ -150,7 +150,7 @@ func registerSystem(api huma.API, d *Deps) {
 			if !mayEdit(p, k, in.Body.ID) {
 				return nil, crud.Err(auth.ErrForbidden)
 			}
-			if in.Body.TakeOver && !p.IsAdmin {
+			if in.Body.TakeOver && !p.Admin() {
 				return nil, huma.Error403Forbidden("only administrators can take over a lock")
 			}
 			s, err := d.serverSettings(ctx)
@@ -209,7 +209,7 @@ func registerSystem(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
-			if !held {
+			if k, ok := entity.Get(in.Kind); !held || !ok || !p.Can(k.Permission) || !mayEdit(p, k, in.ID) {
 				return nil, huma.Error404NotFound("not locked")
 			}
 			return &struct{ Body LockInfo }{d.lockInfo(ctx, p, l)}, nil
@@ -401,7 +401,7 @@ func registerSystem(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
-			if !p.IsAdmin {
+			if !p.Admin() {
 				return nil, huma.Error403Forbidden("administrators only")
 			}
 			if d.CA == nil {

@@ -1004,7 +1004,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download a backup file */
+        /** Download a backup file (administrators: it holds every key and password hash of the server) */
         get: operations["download-backup"];
         put?: never;
         post?: never;
@@ -3348,7 +3348,7 @@ export interface paths {
         /** The key that signs every app this server hands out */
         get: operations["get-signing-key"];
         /**
-         * Provide your own signing key
+         * Provide your own signing key (administrators)
          * @description A PKCS #12 keystore with one key (.p12, .pfx, or a keystore from Android Studio or keytool) and its password, or a PEM file with the private key and its certificate. Every stored app is signed again. Devices that are already set up only accept updates signed with their old key, so they have to be set up again.
          */
         put: operations["put-signing-key"];
@@ -3386,7 +3386,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Replace the signing key with a new one the server makes
+         * Replace the signing key with a new one the server makes (administrators)
          * @description Like providing a key, this means setting up devices again.
          */
         post: operations["new-signing-key"];
@@ -7116,7 +7116,7 @@ export interface components {
              * @description Files kept; 0 keeps all
              */
             keep: number;
-            /** @description Left out keeps it; empty removes encryption */
+            /** @description Left out keeps it; empty removes encryption (administrators) */
             passphrase?: string;
         };
         UpdaterInstall: {

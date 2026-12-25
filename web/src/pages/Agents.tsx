@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
+import { useCan } from '../api/hooks';
 import { info } from '../help/help';
 import { KtTextInput } from '../kit/KtInput';
 import { needed, rules } from '../lib/validate';
@@ -48,6 +49,7 @@ function SigningCard() {
     },
     onError: (e) => notifications.show({ message: errorText(e), color: 'red' }),
   });
+  const admin = useCan()('admin');
   const k = q.data;
   if (!k) return null;
   const ask = async (own: boolean) => {
@@ -62,14 +64,16 @@ function SigningCard() {
       </Group>
       <Text size="xs" c="dimmed">{t('ops.fingerprint')} <Code style={{ wordBreak: 'break-all' }}>{k.fingerprint}</Code></Text>
       {k.others > 0 && <Alert color="orange">{t('ops.otherKey', { count: k.others })}</Alert>}
-      <Group align="flex-start" className="kt-row">
-        <FileInput label={t('ops.ownKey')} description={t('ops.ownKeyHint')} value={file} onChange={setFile} style={{ flex: 1, minWidth: 220 }} />
-        <PasswordInput {...info('keyPassword', t('ops.keyPassword'))} autoComplete="off" value={password} onChange={(e) => setPassword(e.currentTarget.value)} style={{ minWidth: 180 }} />
-        <Button disabled={!file} loading={change.isPending} onClick={() => void ask(true)}>{t('ops.ownKey')}</Button>
-      </Group>
+      {admin && (
+        <Group align="flex-start" className="kt-row">
+          <FileInput label={t('ops.ownKey')} description={t('ops.ownKeyHint')} value={file} onChange={setFile} style={{ flex: 1, minWidth: 220 }} />
+          <PasswordInput {...info('keyPassword', t('ops.keyPassword'))} autoComplete="off" value={password} onChange={(e) => setPassword(e.currentTarget.value)} style={{ minWidth: 180 }} />
+          <Button disabled={!file} loading={change.isPending} onClick={() => void ask(true)}>{t('ops.ownKey')}</Button>
+        </Group>
+      )}
       <Group>
         <Button variant="default" size="xs" component="a" href="/api/v1/signing-key/certificate">{t('ops.certificate')}</Button>
-        <Button variant="subtle" color="red" size="xs" onClick={() => void ask(false)}>{t('ops.newKey')}</Button>
+        {admin && <Button variant="subtle" color="red" size="xs" onClick={() => void ask(false)}>{t('ops.newKey')}</Button>}
       </Group>
     </KtFieldset>
   );

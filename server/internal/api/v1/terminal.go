@@ -27,12 +27,17 @@ func registerTerminal(api huma.API, d *Deps) {
 		}
 		return err
 	}
-	mine := func(ctx context.Context) (*auth.Principal, error) {
+	// mine checks the permission for the session's device each time: it may be gone since it was opened.
+	mine := func(ctx context.Context, id string) (*auth.Principal, error) {
 		p := auth.FromContext(ctx)
 		if err := auth.Require(p, "devices.terminal"); err != nil {
 			return nil, crud.Err(err)
 		}
-		return p, nil
+		dev, err := d.Terminals.Device(id, p.UserID)
+		if err != nil {
+			return nil, gone(err)
+		}
+		return d.device(ctx, "devices.terminal", dev)
 	}
 	type TermPath struct {
 		ID string `path:"id"`
@@ -78,7 +83,7 @@ func registerTerminal(api huma.API, d *Deps) {
 			TermPath
 			After int64 `query:"after"`
 		}) (*struct{ Body terminal.Output }, error) {
-			p, err := mine(ctx)
+			p, err := mine(ctx, in.ID)
 			if err != nil {
 				return nil, err
 			}
@@ -93,7 +98,7 @@ func registerTerminal(api huma.API, d *Deps) {
 				Size *TerminalSize `json:"size,omitempty"`
 			}
 		}) (*struct{}, error) {
-			p, err := mine(ctx)
+			p, err := mine(ctx, in.ID)
 			if err != nil {
 				return nil, err
 			}
@@ -105,7 +110,7 @@ func registerTerminal(api huma.API, d *Deps) {
 		})
 	huma.Register(api, huma.Operation{OperationID: "close-terminal", Method: http.MethodDelete, Path: Prefix + "/terminals/{id}", Tags: tags, Summary: "End the shell", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *TermPath) (*struct{}, error) {
-			p, err := mine(ctx)
+			p, err := mine(ctx, in.ID)
 			if err != nil {
 				return nil, err
 			}

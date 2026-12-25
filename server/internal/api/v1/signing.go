@@ -54,12 +54,12 @@ func registerSigning(api huma.API, d *Deps, require func(context.Context, string
 			return info(ctx)
 		})
 	huma.Register(api, huma.Operation{OperationID: "put-signing-key", Method: http.MethodPut, Path: Prefix + "/signing-key", Tags: tags, MaxBodyBytes: 1 << 20,
-		Summary:     "Provide your own signing key",
+		Summary:     "Provide your own signing key (administrators)",
 		Description: "A PKCS #12 keystore with one key (.p12, .pfx, or a keystore from Android Studio or keytool) and its password, or a PEM file with the private key and its certificate. Every stored app is signed again. Devices that are already set up only accept updates signed with their old key, so they have to be set up again."},
 		func(ctx context.Context, in *struct {
 			RawBody huma.MultipartFormFiles[signingKeyUpload]
 		}) (*struct{ Body SigningKey }, error) {
-			if _, err := require(ctx, "agents.manage"); err != nil {
+			if _, err := adminOnly(ctx); err != nil {
 				return nil, err
 			}
 			f := in.RawBody.Data()
@@ -78,9 +78,9 @@ func registerSigning(api huma.API, d *Deps, require func(context.Context, string
 			return changed(ctx, "provided")
 		})
 	huma.Register(api, huma.Operation{OperationID: "new-signing-key", Method: http.MethodPost, Path: Prefix + "/signing-key/new", Tags: tags, DefaultStatus: http.StatusOK,
-		Summary: "Replace the signing key with a new one the server makes", Description: "Like providing a key, this means setting up devices again."},
+		Summary: "Replace the signing key with a new one the server makes (administrators)", Description: "Like providing a key, this means setting up devices again."},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body SigningKey }, error) {
-			if _, err := require(ctx, "agents.manage"); err != nil {
+			if _, err := adminOnly(ctx); err != nil {
 				return nil, err
 			}
 			if err := d.Agents.Signing.Renew(); err != nil {

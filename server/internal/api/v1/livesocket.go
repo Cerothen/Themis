@@ -57,7 +57,7 @@ func readInput(raw json.RawMessage) (in LiveInput, err error) {
 func (d *Deps) PutFrame(device string, jpeg []byte) bool {
 	keep := d.Live.Put(device, jpeg, d.Now())
 	if !keep && d.Hub != nil {
-		d.Hub.Event("live.stopped", map[string]string{"deviceId": device})
+		d.Hub.EventDevice("live.stopped", map[string]string{"deviceId": device}, device)
 	}
 	return keep
 }

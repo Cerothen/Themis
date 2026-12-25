@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
+import { useCan } from '../api/hooks';
 import { info } from '../help/help';
 import { KtDataTable } from '../kit/KtDataTable';
 import { useFormat } from '../lib/format';
@@ -57,6 +58,8 @@ export function BackupsCard() {
   const q = useQuery({ queryKey: ['backups'], queryFn: () => unwrap(api.GET('/api/v1/backups')) });
   const [s, setS] = useState<Settings | null>(null);
   const [pass, setPass] = useState('');
+  // A backup holds every key and password, so only administrators fetch one or change its passphrase.
+  const admin = useCan()('admin');
   useEffect(() => { if (q.data && !s) setS(q.data.settings); }, [q.data, s]);
   const reload = () => { void qc.invalidateQueries({ queryKey: ['backups'] }); void qc.invalidateQueries({ queryKey: ['health'] }); };
   const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
@@ -80,10 +83,10 @@ export function BackupsCard() {
           <NumberInput label={t('ops.keep')} description={t('ops.keepHint')} min={0} max={365} allowDecimal={false} value={s.keep} onChange={(v) => setS({ ...s, keep: Number(v) || 0 })} />
         </Group>
         <Switch {...info('includeMedia', t('ops.includeMedia'))} checked={s.includeMedia} onChange={(e) => setS({ ...s, includeMedia: e.currentTarget.checked })} />
-        <PasswordInput {...info('passphrase', t('ops.passphrase'))} description={q.data?.hasPassphrase ? t('ops.passphraseSet') : t('ops.passphraseNone')} autoComplete="new-password" value={pass} onChange={(e) => setPass(e.currentTarget.value)} />
+        <PasswordInput disabled={!admin} {...info('passphrase', t('ops.passphrase'))} description={q.data?.hasPassphrase ? t('ops.passphraseSet') : t('ops.passphraseNone')} autoComplete="new-password" value={pass} onChange={(e) => setPass(e.currentTarget.value)} />
         {!q.data?.hasPassphrase && !pass && <Alert color="yellow">{t('ops.unencrypted')}</Alert>}
         <Group justify="flex-end">
-          {q.data?.hasPassphrase && <Button variant="subtle" color="orange" onClick={() => save.mutate('')}>{t('ops.removePassphrase')}</Button>}
+          {admin && q.data?.hasPassphrase && <Button variant="subtle" color="orange" onClick={() => save.mutate('')}>{t('ops.removePassphrase')}</Button>}
           <Button variant="light" loading={run.isPending} onClick={() => run.mutate()}>{t('ops.backUpNow')}</Button>
           <Button loading={save.isPending} onClick={() => save.mutate(pass || undefined)}>{t('common.save')}</Button>
         </Group>
@@ -94,7 +97,7 @@ export function BackupsCard() {
             { key: 'startedAt', title: t('f.when'), card: 'title', value: (r) => r.startedAt, render: (r) => fmt.dateTime(r.startedAt) },
             { key: 'ok', title: t('n.state'), card: 'badge', value: (r) => (r.ok ? t('ops.ok') : r.error ?? '') },
             { key: 'size', title: t('ops.size'), card: 'kv', value: (r) => r.size, render: (r) => size(r.size) },
-            { key: 'file', title: t('ops.file'), card: 'kv', sortable: false, value: (r) => r.file ?? '', render: (r) => (r.file ? <Button size="compact-sm" variant="light" component="a" href={`/api/v1/backups/${r.id}/download`}>{t('ops.download')}</Button> : null) },
+            { key: 'file', title: t('ops.file'), card: 'kv', sortable: false, value: (r) => r.file ?? '', render: (r) => (r.file && admin ? <Button size="compact-sm" variant="light" component="a" href={`/api/v1/backups/${r.id}/download`}>{t('ops.download')}</Button> : null) },
           ]}
         />
       </Stack>

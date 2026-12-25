@@ -80,6 +80,17 @@ func (t *Sessions) Open(device, user string, cols, rows int) string {
 	return id
 }
 
+// Device is the device a user's session is on.
+func (t *Sessions) Device(id, user string) (string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	s, err := t.find(id, "", user)
+	if err != nil {
+		return "", err
+	}
+	return s.device, nil
+}
+
 // Output is what the shell showed since a position.
 type Output struct {
 	Data    []byte `json:"data" doc:"Base64 of the bytes, for a terminal emulator"`

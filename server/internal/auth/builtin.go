@@ -35,6 +35,19 @@ var dummyHash, _ = argon2id.CreateHash("not-a-password", argon2id.DefaultParams)
 
 func normalUsername(u string) string { return strings.ToLower(strings.TrimSpace(u)) }
 
+// hashing bounds how many passwords are checked at once: each takes 64 MB, and anybody may ask.
+var hashing = make(chan struct{}, 4)
+
+func checkPassword(ctx context.Context, password, hashed string) (bool, error) {
+	select {
+	case hashing <- struct{}{}:
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+	defer func() { <-hashing }()
+	return argon2id.ComparePasswordAndHash(password, hashed)
+}
+
 // LoginBuiltin checks a username and password. Failures count against the
 // account and the address; after Security.LoginMaxFailures (default 5) each
 // further failure locks both for twice as long, from one minute up to MaxLock.
@@ -44,74 +57,113 @@ func (s *Service) LoginBuiltin(ctx context.Context, username, password, addr str
 	}
 	username = normalUsername(username)
 	keys := []string{"user:" + username, "addr:" + addr}
-	now := s.Now()
-	for _, k := range keys {
-		var until sql.NullString
-		err := s.DB.QueryRowContext(ctx, `SELECT locked_until FROM login_attempt WHERE key = ?`, k).Scan(&until)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return nil, err
-		}
-		if until.Valid {
-			if t, err := time.Parse(time.RFC3339, until.String); err == nil && now.Before(t) {
-				return nil, &LockedError{Until: t}
-			}
-		}
+	if err := s.attempt(ctx, keys); err != nil {
+		return nil, err
 	}
 	var uid, hashed string
 	err := s.DB.QueryRowContext(ctx, `SELECT user_id, password_hash FROM user_identity WHERE provider = 'builtin' AND issuer = '' AND subject = ?`, username).Scan(&uid, &hashed)
 	if errors.Is(err, sql.ErrNoRows) {
-		_, _ = argon2id.ComparePasswordAndHash(password, dummyHash)
-		return nil, s.fail(ctx, keys, now)
+		_, _ = checkPassword(ctx, password, dummyHash)
+		return nil, ErrBadLogin
 	}
 	if err != nil {
 		return nil, err
 	}
-	ok, err := argon2id.ComparePasswordAndHash(password, hashed)
+	ok, err := checkPassword(ctx, password, hashed)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
-		return nil, s.fail(ctx, keys, now)
+		return nil, ErrBadLogin
 	}
-	if _, err := s.DB.ExecContext(ctx, `DELETE FROM login_attempt WHERE key IN (?, ?)`, keys[0], keys[1]); err != nil {
+	if err := s.succeeded(ctx, keys); err != nil {
 		return nil, err
 	}
 	p, err := s.Load(ctx, uid)
 	if err != nil {
 		return nil, err
 	}
-	_, _ = s.DB.ExecContext(ctx, `UPDATE user_identity SET last_used_at = ? WHERE provider = 'builtin' AND subject = ?`, ts(now), username)
+	_, _ = s.DB.ExecContext(ctx, `UPDATE user_identity SET last_used_at = ? WHERE provider = 'builtin' AND subject = ?`, ts(s.Now()), username)
 	p.Provider = "builtin"
 	return p, nil
 }
 
-func (s *Service) fail(ctx context.Context, keys []string, now time.Time) error {
+// attempt counts a try before it is checked, so that many at the same time can't slip past the
+// limit together. succeeded takes it back.
+func (s *Service) attempt(ctx context.Context, keys []string) error {
 	max := s.Cfg.Security.LoginMaxFailures
 	if max <= 0 {
 		max = 5
 	}
+	now := s.Now()
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, k := range keys {
+		var until sql.NullString
+		err := tx.QueryRowContext(ctx, `SELECT locked_until FROM login_attempt WHERE key = ?`, k).Scan(&until)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if until.Valid {
+			if t, err := time.Parse(time.RFC3339, until.String); err == nil && now.Before(t) {
+				return &LockedError{Until: t}
+			}
+		}
+	}
 	for _, k := range keys {
 		var n int
-		if err := s.DB.QueryRowContext(ctx, `INSERT INTO login_attempt (key, failures, updated_at) VALUES (?, 1, ?)
+		if err := tx.QueryRowContext(ctx, `INSERT INTO login_attempt (key, failures, updated_at) VALUES (?, 1, ?)
 			ON CONFLICT (key) DO UPDATE SET failures = failures + 1, updated_at = excluded.updated_at RETURNING failures`, k, ts(now)).Scan(&n); err != nil {
 			return err
 		}
 		if n >= max {
-			d := time.Minute << min(n-max, 4)
-			if d > MaxLock {
-				d = MaxLock
-			}
-			if _, err := s.DB.ExecContext(ctx, `UPDATE login_attempt SET locked_until = ? WHERE key = ?`, ts(now.Add(d)), k); err != nil {
+			d := min(time.Minute<<min(n-max, 4), MaxLock)
+			if _, err := tx.ExecContext(ctx, `UPDATE login_attempt SET locked_until = ? WHERE key = ?`, ts(now.Add(d)), k); err != nil {
 				return err
 			}
 		}
 	}
-	return ErrBadLogin
+	return tx.Commit()
+}
+
+func (s *Service) succeeded(ctx context.Context, keys []string) error {
+	for _, k := range keys {
+		if _, err := s.DB.ExecContext(ctx, `DELETE FROM login_attempt WHERE key = ?`, k); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // CreateBuiltinUser adds a user with a username and password. isAdmin makes
 // an application administrator; everyone else starts with no permissions.
 func (s *Service) CreateBuiltinUser(ctx context.Context, username, name, password string, isAdmin bool) (string, error) {
+	return s.CreateBuiltinUserWith(ctx, username, name, password, isAdmin, nil)
+}
+
+// ErrSetUp means that the server has an administrator already.
+var ErrSetUp = errors.New("auth: already set up")
+
+// CreateFirstUser makes the first administrator, and only ever the first: of two requests at the
+// same time one is refused.
+func (s *Service) CreateFirstUser(ctx context.Context, username, name, password string) (string, error) {
+	return s.CreateBuiltinUserWith(ctx, username, name, password, true, func(tx *sql.Tx, id string) error {
+		var others int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM user WHERE id <> ?`, id).Scan(&others); err != nil {
+			return err
+		}
+		if others > 0 {
+			return ErrSetUp
+		}
+		return nil
+	})
+}
+
+// CreateBuiltinUserWith is CreateBuiltinUser with more to do in the same transaction.
+func (s *Service) CreateBuiltinUserWith(ctx context.Context, username, name, password string, isAdmin bool, also func(tx *sql.Tx, id string) error) (string, error) {
 	username = normalUsername(username)
 	if username == "" {
 		return "", errors.New("auth: username required")
@@ -137,6 +189,11 @@ func (s *Service) CreateBuiltinUser(ctx context.Context, username, name, passwor
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO user_identity (user_id, provider, subject, password_hash) VALUES (?, 'builtin', ?, ?)`, id, username, h); err != nil {
 		return "", err
+	}
+	if also != nil {
+		if err := also(tx, id); err != nil {
+			return "", err
+		}
 	}
 	return id, tx.Commit()
 }

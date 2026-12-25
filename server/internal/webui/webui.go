@@ -36,10 +36,6 @@ func Handler() http.Handler {
 			r.URL.Path = "/"
 			p = "index.html"
 		}
-		if p == "index.html" {
-			// A game being tried runs in a frame: it must not be able to send that frame to another site.
-			w.Header().Set("Content-Security-Policy", "frame-src 'self'")
-		}
 		if p == "index.html" || p == "sw.js" {
 			w.Header().Set("Cache-Control", "no-cache")
 		} else if strings.HasPrefix(p, "assets/") {

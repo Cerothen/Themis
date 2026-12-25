@@ -22,6 +22,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	v1 "github.com/Cerothen/themis/server/internal/api/v1"
+	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/ca"
 	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/entity"
@@ -262,7 +263,7 @@ func Register(api huma.API, d *Deps) {
 							{Word: "refuse", Path: "/api/v1/reconnect-requests/" + asked.ID + "/reject", Done: "refused"},
 						}})
 					if d.Hub != nil {
-						d.Hub.Event("device.reconnect_requested", map[string]string{"deviceId": st.DeviceID, "name": in.Body.Info.Name})
+						d.Hub.EventFor("device.reconnect_requested", map[string]string{"deviceId": st.DeviceID, "name": in.Body.Info.Name}, func(p *auth.Principal) bool { return p.Can("devices.enroll") })
 					}
 				}
 				return nil, huma.NewError(http.StatusConflict, "reconnect_pending")
@@ -432,7 +433,7 @@ func Register(api huma.API, d *Deps) {
 			}
 			audit(ctx, d, dev, "device.command_result", details)
 			if d.Hub != nil {
-				d.Hub.Event("command.updated", map[string]string{"id": cmd.ID, "deviceId": dev, "status": cmd.Status})
+				d.Hub.EventDevice("command.updated", map[string]string{"id": cmd.ID, "deviceId": dev, "status": cmd.Status}, dev)
 			}
 			return nil, nil
 		})

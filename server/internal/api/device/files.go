@@ -98,7 +98,7 @@ func registerFiles(api huma.API, d *Deps, tags []string) {
 				return nil, err
 			}
 			if d.Hub != nil {
-				d.Hub.Event("transfer.updated", map[string]string{"id": t.ID, "deviceId": t.DeviceID, "status": status})
+				d.Hub.EventDevice("transfer.updated", map[string]string{"id": t.ID, "deviceId": t.DeviceID, "status": status}, t.DeviceID)
 			}
 			return &struct{ Body Received }{Received{got}}, nil
 		})

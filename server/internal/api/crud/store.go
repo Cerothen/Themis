@@ -226,34 +226,6 @@ type RowError struct {
 func (e *RowError) Error() string { return e.Field + ": " + e.Err.Error() }
 func (e *RowError) Unwrap() error { return e.Err }
 
-// Patch sets a few scalar fields (by JSON name) on rows ids, for bulk edit.
-// Only writable columns of T may be named.
-func Patch[T any](ctx context.Context, tx *sql.Tx, table string, ids []string, fields map[string]any) error {
-	s := shapeOf(reflect.TypeFor[T]())
-	t := reflect.TypeFor[T]()
-	var sets []string
-	var vals []any
-	for k, x := range fields {
-		col, ok := columnByJSON(t, s, k)
-		if !ok {
-			return fmt.Errorf("%w: %s cannot be bulk edited", ErrBadField, k)
-		}
-		if b, isBool := x.(bool); isBool {
-			x = b
-		}
-		sets, vals = append(sets, col+" = ?"), append(vals, x)
-	}
-	if len(sets) == 0 || len(ids) == 0 {
-		return nil
-	}
-	ph := strings.TrimSuffix(strings.Repeat("?, ", len(ids)), ", ")
-	for _, id := range ids {
-		vals = append(vals, id)
-	}
-	_, err := tx.ExecContext(ctx, "UPDATE "+table+" SET "+strings.Join(sets, ", ")+" WHERE id IN ("+ph+")", vals...)
-	return err
-}
-
 // ErrBadField is wrapped when a bulk edit names an unknown or read-only field.
 var ErrBadField = errors.New("bad field")
 

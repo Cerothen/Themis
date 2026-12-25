@@ -131,11 +131,13 @@
     "notSaved": "Non ancora salvato"
   },
   "errors": {
+    "email_by_admin": "Solo un amministratore può cambiare l'indirizzo e-mail qui, perché stabilisce chi accede tramite il provider di identità.",
     "bad_login": "Nome utente o password errati.",
     "conflict": "Questo è in conflitto con un elemento salvato.",
     "forbidden": "Non sei autorizzato a farlo.",
     "invalid": "Controlla i valori inseriti.",
     "locked": "Qualcun altro sta modificando questo.",
+    "more_than_yours": "Questo darebbe più diritti di quelli che hai tu.",
     "no_lock": "Apri prima l'elemento per modificarlo.",
     "not_found": "Non trovato.",
     "too_many_attempts": "Troppi tentativi. Riprova più tardi.",

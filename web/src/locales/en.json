@@ -131,11 +131,13 @@
     "notSaved": "Not saved yet"
   },
   "errors": {
+    "email_by_admin": "Only an administrator can change the email address here, because it decides who signs in through the identity provider.",
     "bad_login": "Wrong username or password.",
     "conflict": "This conflicts with a saved item.",
     "forbidden": "You are not allowed to do that.",
     "invalid": "Check the values you entered.",
     "locked": "Someone else is editing this.",
+    "more_than_yours": "This would give more rights than you have yourself.",
     "no_lock": "Open the item for editing first.",
     "not_found": "Not found.",
     "too_many_attempts": "Too many attempts. Try again later.",

@@ -14,7 +14,13 @@
 
 Sessions are kept on the server (cookie `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS). Personal settings list them and can sign the others out.
 
-**Access tokens** (`thm_…`, shown once) let scripts use the API as a bearer token. A token can hold fewer permissions than its owner, never more.
+**Requests from other pages.** A request that changes something and comes with a session must come from the web app's own origin (`Sec-Fetch-Site` or `Origin`, also for the WebSocket). A reverse proxy that changes the host name must send `X-Forwarded-Host`, or `publicUrl` must be set.
+
+**Guessing.** A try counts before the password is checked, so many at the same moment don't get past the limit. At most four passwords are checked at once, since each takes 64 MB.
+
+**Access tokens** (`thm_…`, shown once) let scripts use the API as a bearer token. A token can hold fewer permissions than its owner, never more. One that was narrowed never has administrator powers and can't touch its owner's account (`Principal.Admin`, not `IsAdmin`). No token can make another token or change a password.
+
+**What only administrators do**, whatever a group allows: sign-in settings, the certificate authority, the key that signs the apps, fetching a backup and changing its passphrase (a backup holds every key and password hash), other administrators.
 
 ## Permission groups
 
@@ -26,6 +32,12 @@ There are no roles. The permissions are listed in `shared/permissions.yaml`. A g
 A user has groups in order. For one child, one device or the server, the first group that is about it and has a rule for the permission decides; none means no. Administrators have every permission. In code: `CanChild`, `CanDevice` and, for "any at all" and the server, `Can` (`internal/auth`); routes about one item use `mayChild` and `mayDevice` (`internal/api/v1`). `/me` has `permissions` (held for at least one item) and `itemPermissions` (by child or device id), so that the web app offers only what will work.
 
 Creating a child needs `children.edit` anywhere and adding a device `devices.enroll`; the new item is linked to the groups of the person who added it. The location history of a device goes with `reports.view` for a child who uses it.
+
+**Nobody can give more than they have.** Whoever has `users.manage` can change people and groups only as far as their own rights go (`Principal.Covers`): no new rule, child, device or membership that would give somebody something that they don't have themselves, no password for somebody who may do more, and no address either, since single sign-on may find an account by it. What somebody had already may stay. This is checked on the result of a change, inside its transaction, for single saves, bulk changes and deletions (`Def.Guard` in `internal/api/crud`).
+
+With `linkByEmail` on, people who are not administrators can't change their own address.
+
+**What is open follows the permissions.** Live events carry ids only for those who see the item, and a socket asks every 30 seconds who it belongs to. A terminal checks `devices.terminal` for its device at every key press.
 
 A group's `idpClaim` matches a group name from OIDC or forward auth, and membership then follows the identity provider at each sign-in.
 
