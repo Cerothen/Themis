@@ -260,8 +260,8 @@ func LoadDevice(ctx context.Context, q entity.Querier, id string) (policy.Device
 	return pd, caps, rows.Err()
 }
 
-// LoadTemp reads a child's temporary windows of now and the last day, the one started last first: it
-// outranks the others while it runs. Granted time can outlast one that ended.
+// LoadTemp reads a child's temporary windows of now and the last day, the one started last first.
+// Granted time can outlast one that ended.
 func LoadTemp(ctx context.Context, q entity.Querier, childID string, now time.Time) ([]policy.TempWindow, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, mode, limit_minutes, earning_allowed, allow_bank, starts_at, ends_at FROM temp_window
 		WHERE child_id = ? AND ends_at > ? ORDER BY starts_at DESC, id DESC`, childID, entity.Timestamp(now.AddDate(0, 0, -1)))
@@ -281,6 +281,47 @@ func LoadTemp(ctx context.Context, q entity.Querier, childID string, now time.Ti
 		out = append(out, t)
 	}
 	return out, rows.Err()
+}
+
+// StartTemp records a temporary window. A child has one at a time: those that overlap it end for
+// good, so none comes back when the new one is over. One that starts later leaves the time before
+// it alone.
+func StartTemp(ctx context.Context, db *sql.DB, childID string, t TempWindow, now time.Time) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if t.StartsAt > entity.Timestamp(now.Add(time.Minute)) { // the browser's clock may be a little ahead
+		if _, err := tx.ExecContext(ctx, `UPDATE temp_window SET ends_at = ? WHERE child_id = ? AND starts_at < ? AND ends_at > ?`, t.StartsAt, childID, t.StartsAt, t.StartsAt); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM temp_window WHERE child_id = ? AND starts_at < ? AND ends_at > ?`, childID, t.EndsAt, t.StartsAt); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO temp_window (id, child_id, mode, limit_minutes, earning_allowed, allow_bank, starts_at, ends_at, created_by, device_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, t.ID, childID, t.Mode, t.LimitMinutes, t.EarningAllowed, t.AllowBank, t.StartsAt, t.EndsAt, t.CreatedBy, t.DeviceID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// AddDeviceTemp records a temporary window started on a device, which may have been offline since
+// then. One started later has already replaced it, so it only lasted until that began. It reports
+// whether the window is new.
+func AddDeviceTemp(ctx context.Context, db *sql.DB, childID string, t TempWindow, now time.Time) (bool, error) {
+	var known bool
+	var next sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM temp_window WHERE id = ?),
+		(SELECT min(starts_at) FROM temp_window WHERE child_id = ? AND starts_at > ? AND starts_at < ?)`, t.ID, childID, t.StartsAt, t.EndsAt).Scan(&known, &next); err != nil || known {
+		return false, err
+	}
+	if next.Valid {
+		t.EndsAt = next.String
+	}
+	err := StartTemp(ctx, db, childID, t, now)
+	return err == nil, err
 }
 
 // LoadInput builds the resolution input for a device and (optionally) a child.

@@ -134,7 +134,7 @@ export function ChildTime({ id }: { id: string }) {
   const q = useQuery({ queryKey: ['child-time', id], queryFn: () => unwrap(api.GET('/api/v1/children/{id}/time', { params: { path: { id } } })) });
   const change = useMutation({
     mutationFn: (v: { seconds: number; target: 'now' | 'bank' }) => unwrap(api.POST('/api/v1/children/{id}/time', { params: { path: { id } }, body: v })),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['child-time', id] }),
+    onSuccess: () => { for (const key of ['child-time', 'temp-windows']) void qc.invalidateQueries({ queryKey: [key, id] }); },
     onError: failed,
   });
   if (!can('children.time', id)) return null;

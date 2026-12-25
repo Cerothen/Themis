@@ -73,7 +73,6 @@ func registerDashboard(api huma.API, d *Deps) {
 					if err := d.DB.QueryRowContext(ctx, `SELECT coalesce(sum(seconds), 0) FROM usage_daily WHERE child_id = ? AND day = ?`, c.ID, d.Now().Format(time.DateOnly)).Scan(&c.TodaySeconds); err != nil {
 						return nil, err
 					}
-					// The one started last outranks the others, as in LoadTemp.
 					if err := d.DB.QueryRowContext(ctx, `SELECT ends_at, mode FROM temp_window WHERE child_id = ? AND starts_at <= ? AND ends_at > ? ORDER BY starts_at DESC, id DESC LIMIT 1`,
 						c.ID, now, now).Scan(&c.TempUntil, &c.TempMode); err != nil && !errors.Is(err, sql.ErrNoRows) {
 						return nil, err

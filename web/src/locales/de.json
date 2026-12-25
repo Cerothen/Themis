@@ -1086,7 +1086,7 @@
       "bank": "Vom Guthaben"
     },
     "temp": "Regeln vorübergehend ändern",
-    "tempHint": "Geht bis zum Ende vor den Zeitplänen des Kindes.",
+    "tempHint": "Geht bis zum Ende vor den Zeitplänen des Kindes. Eine neue Änderung ersetzt die laufende.",
     "mode": {
       "unlimited": "Ohne Limit",
       "time_limited": "Zeitlich begrenzt",

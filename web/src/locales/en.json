@@ -1086,7 +1086,7 @@
       "bank": "Take from bank"
     },
     "temp": "Change the rules for a while",
-    "tempHint": "Beats the child's schedules until it ends.",
+    "tempHint": "Beats the child's schedules until it ends. A new one replaces the one that runs.",
     "mode": {
       "unlimited": "No limit",
       "time_limited": "Time limited",

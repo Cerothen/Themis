@@ -8961,7 +8961,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Record a temporary window a parent started on the device
+      summary: Record a temporary window a parent started on the device; it replaces those started before it
       tags:
         - Device API
   /api/device/v1/temp-windows/{id}:
@@ -10731,7 +10731,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Start a temporary window (outranks every schedule)
+      summary: Start a temporary window (outranks every schedule and replaces the one that runs)
       tags:
         - Children
   /api/v1/children/{id}/temp-windows/{window}:

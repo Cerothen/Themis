@@ -371,7 +371,7 @@ func registerAgent(api huma.API, d *Deps, tags []string) {
 			return nil, d.Wake.Forget(ctx, dev)
 		})
 
-	temp := op("device-temp-window", http.MethodPut, "/temp-windows", "Record a temporary window a parent started on the device")
+	temp := op("device-temp-window", http.MethodPut, "/temp-windows", "Record a temporary window a parent started on the device; it replaces those started before it")
 	huma.Register(api, temp,
 		func(ctx context.Context, in *struct{ Body DeviceTemp }) (*struct{}, error) {
 			t := in.Body
@@ -390,12 +390,12 @@ func registerAgent(api huma.API, d *Deps, tags []string) {
 			if t.Mode != "time_limited" && t.Mode != "unlimited" {
 				t.EarningAllowed = false
 			}
-			r, err := d.DB.ExecContext(ctx, `INSERT OR IGNORE INTO temp_window (id, child_id, mode, limit_minutes, earning_allowed, allow_bank, starts_at, ends_at, device_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				t.ID, t.ChildID, t.Mode, t.LimitMinutes, t.EarningAllowed, t.AllowBank, entity.Timestamp(s), entity.Timestamp(e), dev)
+			added, err := v1.AddDeviceTemp(ctx, d.DB, t.ChildID, v1.TempWindow{ID: t.ID, Mode: t.Mode, LimitMinutes: t.LimitMinutes, EarningAllowed: t.EarningAllowed,
+				AllowBank: t.AllowBank, StartsAt: entity.Timestamp(s), EndsAt: entity.Timestamp(e), DeviceID: &dev}, d.Now())
 			if err != nil {
 				return nil, err
 			}
-			if n, _ := r.RowsAffected(); n > 0 {
+			if added {
 				audit(ctx, d, dev, "child.temp_window", t)
 				d.Tell(notify.Message{Event: "window.started", ChildID: t.ChildID, Urgency: "low", Text: "window.started_on_device", Args: notify.Args{"device": deviceName(ctx, d.DB, dev)}, URL: "/children?open=child:" + t.ChildID})
 				d.Changed(ctx, "child", t.ChildID)

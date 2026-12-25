@@ -228,10 +228,11 @@ class Store(private val context: Context) {
         played = played.filter { it.childId != child } + Played(child, ref, (playedIn(child, ref) + key).takeLast(1000))
     }
 
+    /** Adds a window, in place of the child's others. */
     @Synchronized
     fun addLocalTemp(w: LocalTempWindow) {
         val now = java.time.Instant.now()
-        localTemp = localTemp.filter { Segment.parseInstant(it.endsAt) > now } + w
+        localTemp = localTemp.filter { it.childId != w.childId && Segment.parseInstant(it.endsAt) > now } + w
     }
 
     @Synchronized

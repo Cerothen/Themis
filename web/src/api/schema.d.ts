@@ -524,7 +524,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Record a temporary window a parent started on the device */
+        /** Record a temporary window a parent started on the device; it replaces those started before it */
         put: operations["device-temp-window"];
         post?: never;
         delete?: never;
@@ -1294,7 +1294,7 @@ export interface paths {
         /** A child's temporary windows that have not ended */
         get: operations["list-temp-windows"];
         put?: never;
-        /** Start a temporary window (outranks every schedule) */
+        /** Start a temporary window (outranks every schedule and replaces the one that runs) */
         post: operations["create-temp-window"];
         delete?: never;
         options?: never;

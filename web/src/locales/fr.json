@@ -1086,7 +1086,7 @@
       "bank": "Retirer de la réserve"
     },
     "temp": "Changer les règles un moment",
-    "tempHint": "Remplace les horaires de l'enfant jusqu'à la fin.",
+    "tempHint": "Remplace les horaires de l'enfant jusqu'à la fin. Un nouveau changement remplace celui en cours.",
     "mode": {
       "unlimited": "Sans limite",
       "time_limited": "Temps limité",

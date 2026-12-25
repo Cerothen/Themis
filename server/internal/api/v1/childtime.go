@@ -91,21 +91,22 @@ func (d *Deps) grantedLeft(ctx context.Context, child string, e *policy.Effectiv
 
 // giveTime adds time to (or takes it from) a child's current window. Outside a
 // limited window a chore's reward goes to the bank, and other time unlocks the
-// child's apps for that long. The server holds the record; devices are told to
-// fetch it, so an offline device catches up and nothing is counted twice.
+// child's apps for that long, in place of a temporary window that runs. The server
+// holds the record; devices are told to fetch it, so an offline device catches up and nothing is counted twice.
 func (d *Deps) giveTime(ctx context.Context, child, device string, seconds int, chore bool, user string) error {
+	now := d.Now()
+	temp, err := LoadTemp(ctx, d.DB, child, now)
+	if err != nil {
+		return err
+	}
+	running := slices.IndexFunc(temp, func(t policy.TempWindow) bool { return !t.Starts.After(now) && t.Ends.After(now) })
 	seg, extra, ok := d.currentSegment(ctx, child, device)
 	if extra && chore {
 		ok = false // the window is over, so the reward is kept for later
 	}
-	if !ok && !extra { // no device yet to tell the rules for; a temporary window is known all the same
-		if temp, err := LoadTemp(ctx, d.DB, child, d.Now()); err == nil {
-			if i := slices.IndexFunc(temp, func(t policy.TempWindow) bool { return !t.Starts.After(d.Now()) && t.Ends.After(d.Now()) }); i >= 0 {
-				seg, ok = policy.Segment{Mode: temp[i].Mode, WindowRef: "temp/" + temp[i].ID}, true
-			}
-		}
+	if !ok && !extra && running >= 0 { // no device yet to tell the rules for; a temporary window is known all the same
+		seg, ok = policy.Segment{Mode: temp[running].Mode, WindowRef: "temp/" + temp[running].ID}, true
 	}
-	var err error
 	switch {
 	case ok && seg.Mode == "time_limited" && seconds < 0:
 		err = d.addLedger(ctx, child, "taken", -seconds, seg.WindowRef, user)
@@ -116,9 +117,11 @@ func (d *Deps) giveTime(ctx context.Context, child, device string, seconds int, 
 	case seconds < 0:
 		return unprocessable("time can only be taken while a limited window is running")
 	default:
-		id, now := ids.New(), d.Now()
-		if _, err = d.DB.ExecContext(ctx, `INSERT INTO temp_window (id, child_id, mode, starts_at, ends_at, created_by) VALUES (?, ?, 'unlimited', ?, ?, ?)`,
-			id, child, entity.Timestamp(now), entity.Timestamp(now.Add(time.Duration(seconds)*time.Second)), user); err != nil {
+		id, ends := ids.New(), now.Add(time.Duration(seconds)*time.Second)
+		// More time never shortens a window that leaves the apps open for longer.
+		if running >= 0 && (temp[running].Mode == "unlimited" || temp[running].Mode == "pause") && !temp[running].Ends.Before(ends) {
+			id = temp[running].ID
+		} else if err = StartTemp(ctx, d.DB, child, TempWindow{ID: id, Mode: "unlimited", StartsAt: entity.Timestamp(now), EndsAt: entity.Timestamp(ends), CreatedBy: &user}, now); err != nil {
 			return err
 		}
 		// The grant also extends a daily limit that is already used up.

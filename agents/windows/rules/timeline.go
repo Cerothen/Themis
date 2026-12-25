@@ -82,24 +82,38 @@ func At(c *Child, now time.Time, zone *time.Location, local []TempWindow, es []E
 	return slot
 }
 
-// window is the one that applies by itself. Past the bundle's end the plain week repeats by weekday.
+// window is the one that applies by itself. Of the temporary ones only the one started last counts,
+// also once it is over. Past the bundle's end the plain week repeats by weekday.
 func window(c *Child, now time.Time, zone *time.Location, local []TempWindow) *Slot {
-	var best *Slot
+	var last *Slot
 	for _, t := range local {
 		if t.ChildID != c.ID || c.has("temp/"+t.ID) {
 			continue
 		}
-		if s := t.slot(); within(s.Segment, now) && (best == nil || s.Start.After(best.Start)) {
-			best = s
+		if s := t.slot(); !s.Start.After(now) && (last == nil || s.Start.After(last.Start)) {
+			last = s
 		}
 	}
-	if best != nil {
-		return best
+	var slot *Slot
+	if i := slices.IndexFunc(c.Segments, func(s Segment) bool { return within(s, now) }); i >= 0 {
+		slot = &Slot{Segment: c.Segments[i], Ref: c.Segments[i].WindowRef}
 	}
-	for _, s := range c.Segments {
-		if within(s, now) {
-			return &Slot{Segment: s, Ref: s.WindowRef}
+	temp := slot != nil && strings.HasPrefix(slot.Ref, "temp/")
+	if last != nil && !(temp && slot.Start.After(last.Start)) {
+		if within(last.Segment, now) {
+			return last
 		}
+		// The window started here replaced this one for good, which the server doesn't know yet. The
+		// plain week tells what is under it.
+		if temp {
+			if s := repeated(c, now, zone); s != nil {
+				s.Stale = false
+				return s
+			}
+		}
+	}
+	if slot != nil {
+		return slot
 	}
 	return repeated(c, now, zone)
 }

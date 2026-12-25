@@ -231,6 +231,21 @@ class PolicyTest {
     }
 
     @Test
+    fun aNewTemporaryWindowReplacesTheOneBeforeForGood() {
+        val day = seg(0, 24, Mode.TIME_LIMITED, 60)
+        val old = bundle(listOf(seg(9, 18, Mode.NO_ACCESS, ref = "temp/old")))
+        val b = old.copy(children = old.children.map { it.copy(week = listOf(day)) })
+        val t = LocalTempWindow("new", "kid", Mode.UNLIMITED, startsAt = at(12).toString(), endsAt = at(13).toString())
+        fun ref(h: Int, m: Int = 0, bundle: RulesBundle = b) = policy(bundle, at(h, m), temp = listOf(t)).slot!!
+        assertEquals("temp/old", ref(11).ref)
+        assertEquals("temp/new", ref(12, 30).ref)
+        assertEquals(day.windowRef, ref(13).ref)
+        assertFalse(ref(13).stale)
+        // One started later elsewhere counts at once.
+        assertEquals("temp/later", ref(12, 45, bundle(listOf(seg(12, 13, Mode.NO_ACCESS, ref = "temp/later").copy(start = at(12, 40).toString())))).ref)
+    }
+
+    @Test
     fun bankIsDrawnGraduallyAndReturned() {
         val b = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 10, bank = true)))
         val slot = policy(b, at(16)).slot!!

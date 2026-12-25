@@ -359,7 +359,7 @@ func registerLinks(api huma.API, d *Deps) {
 			}
 			return &struct{ Body []TempWindow }{out}, rows.Err()
 		})
-	huma.Register(api, huma.Operation{OperationID: "create-temp-window", Method: http.MethodPost, Path: Prefix + "/children/{id}/temp-windows", Tags: ch, Summary: "Start a temporary window (outranks every schedule)", DefaultStatus: http.StatusCreated},
+	huma.Register(api, huma.Operation{OperationID: "create-temp-window", Method: http.MethodPost, Path: Prefix + "/children/{id}/temp-windows", Tags: ch, Summary: "Start a temporary window (outranks every schedule and replaces the one that runs)", DefaultStatus: http.StatusCreated},
 		func(ctx context.Context, in *struct {
 			ID   string `path:"id"`
 			Body TempWindow
@@ -375,8 +375,7 @@ func registerLinks(api huma.API, d *Deps) {
 				return nil, unprocessable("endsAt must be after startsAt")
 			}
 			t.ID, t.StartsAt, t.EndsAt, t.CreatedBy = ids.New(), entity.Timestamp(s), entity.Timestamp(e), &p.UserID
-			if _, err := d.DB.ExecContext(ctx, `INSERT INTO temp_window (id, child_id, mode, limit_minutes, earning_allowed, allow_bank, starts_at, ends_at, created_by, device_id)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, t.ID, in.ID, t.Mode, t.LimitMinutes, t.EarningAllowed, t.AllowBank, t.StartsAt, t.EndsAt, p.UserID, t.DeviceID); err != nil {
+			if err := StartTemp(ctx, d.DB, in.ID, t, d.Now()); err != nil {
 				return nil, crud.Err(err)
 			}
 			d.Audit(ctx, "child.temp_window", "child/"+in.ID, t)

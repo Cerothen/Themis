@@ -93,11 +93,17 @@ object Timeline {
         return null
     }
 
+    /** The window that applies by itself. Of the temporary ones only the one started last counts, also once it is over. */
     private fun window(rules: ChildRules, now: Instant, zone: ZoneId, local: List<LocalTempWindow>): Slot? {
-        local.filter { t -> t.childId == rules.id && rules.segments.none { it.windowRef == t.ref } }
-            .map { it.slot() }.filter { now in it }.maxByOrNull { it.startsAt }?.let { return it }
-        rules.segments.firstOrNull { now >= it.startsAt && now < it.endsAt }?.let { return Slot(it, it.startsAt, it.endsAt, it.windowRef) }
-        return repeated(rules, now, zone)
+        val last = local.filter { t -> t.childId == rules.id && rules.segments.none { it.windowRef == t.ref } }
+            .map { it.slot() }.filter { it.startsAt <= now }.maxByOrNull { it.startsAt }
+        val slot = rules.segments.firstOrNull { now >= it.startsAt && now < it.endsAt }?.let { Slot(it, it.startsAt, it.endsAt, it.windowRef) }
+        val newer = slot != null && slot.temporary && (last == null || slot.startsAt > last.startsAt)
+        if (last != null && !newer && now in last) return last
+        // The window started here replaced this one for good, which the server doesn't know yet. The
+        // plain week tells what is under it.
+        if (last != null && !newer && slot?.temporary == true) return repeated(rules, now, zone)?.copy(stale = false) ?: slot
+        return slot ?: repeated(rules, now, zone)
     }
 
     /** What [TimeAccount.lapse] needs to know about window [ref], or null when it has no limit or isn't known. */

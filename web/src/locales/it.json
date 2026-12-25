@@ -1086,7 +1086,7 @@
       "bank": "Togli dalla banca"
     },
     "temp": "Cambia le regole per un po'",
-    "tempHint": "Ha la precedenza sugli orari del bambino fino alla fine.",
+    "tempHint": "Ha la precedenza sugli orari del bambino fino alla fine. Una nuova modifica sostituisce quella in corso.",
     "mode": {
       "unlimited": "Senza limite",
       "time_limited": "Tempo limitato",

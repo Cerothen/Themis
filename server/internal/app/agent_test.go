@@ -83,7 +83,7 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 	if !found {
 		t.Fatal("grant missing from the shared state")
 	}
-	// Of several temporary windows the one started last counts, on the dashboard too.
+	// A new temporary window replaces the one that runs, on the dashboard too.
 	when := func(d time.Duration) string { return time.Now().Add(d).UTC().Format(time.RFC3339) }
 	var later obj
 	c.do("POST", v+"/children/"+child+"/temp-windows", obj{"mode": "no_access", "limitMinutes": 0, "earningAllowed": false, "allowBank": false, "startsAt": when(-time.Second), "endsAt": when(5 * time.Minute)}, 201, &later)
@@ -94,7 +94,47 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 	if i := slices.IndexFunc(live.Children, func(x obj) bool { return x["id"] == child }); seg["mode"] != "no_access" || i < 0 || live.Children[i]["tempMode"] != "no_access" {
 		t.Errorf("the window started last must win: %v, %v", seg, live.Children)
 	}
+	windows := func(want ...string) []obj {
+		t.Helper()
+		var list []obj
+		c.do("GET", v+"/children/"+child+"/temp-windows", nil, 200, &list)
+		var got []string
+		for _, w := range list {
+			got = append(got, w["mode"].(string))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("temporary windows: %v, want %v", got, want)
+		}
+		return list
+	}
+	windows("no_access")
+	// One a device started before it, but tells only now, was replaced too.
+	dc.do("PUT", d+"/temp-windows", obj{"id": "local-temp-2", "childId": child, "mode": "pause", "startsAt": when(-time.Minute), "endsAt": when(time.Hour)}, 204, nil)
+	windows("no_access")
+	// Extra time takes its place. Less of it doesn't shorten what is open already, more does more.
+	give := func(seconds int) {
+		c.do("POST", v+"/children/"+child+"/time", obj{"seconds": seconds, "target": "now"}, 204, nil)
+	}
+	give(600)
+	first := windows("unlimited")
+	give(60)
+	if again := windows("unlimited"); again[0]["endsAt"] != first[0]["endsAt"] {
+		t.Errorf("shortened: %v, %v", first, again)
+	}
+	give(1200)
+	longer := windows("unlimited")
+	if longer[0]["endsAt"].(string) <= first[0]["endsAt"].(string) {
+		t.Errorf("not longer: %v, %v", first, longer)
+	}
+	// One planned for later leaves the time before it alone.
+	c.do("POST", v+"/children/"+child+"/temp-windows", obj{"mode": "no_access", "limitMinutes": 0, "earningAllowed": false, "allowBank": false, "startsAt": when(10 * time.Minute), "endsAt": when(time.Hour)}, 201, &later)
+	windows("unlimited", "no_access")
+	// One started on a device replaces all it overlaps that began before.
+	dc.do("PUT", d+"/temp-windows", obj{"id": "local-temp-3", "childId": child, "mode": "pause", "startsAt": when(time.Second), "endsAt": when(5 * time.Minute)}, 204, nil)
+	windows("pause", "no_access")
 	c.do("DELETE", v+"/children/"+child+"/temp-windows/"+later["id"].(string), nil, 204, nil)
+	dc.do("DELETE", d+"/temp-windows/local-temp-3", nil, 204, nil)
+	windows()
 	// Nothing is allowed outside windows for this.
 	var had, closed string
 	if err := a.DB.QueryRow(`SELECT policy_id FROM policy_link WHERE child_id = ?`, child).Scan(&had); err != nil {
@@ -104,7 +144,6 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 	c.do("PUT", v+"/children/"+child+"/policies", obj{"policyIds": []string{closed}}, 200, nil)
 	// Time granted in a limited window goes on after its end, and more of it makes that longer.
 	c.do("POST", v+"/children/"+child+"/temp-windows", obj{"mode": "time_limited", "limitMinutes": 5, "earningAllowed": false, "allowBank": false, "startsAt": when(-10 * time.Minute), "endsAt": when(2 * time.Second)}, 201, &later)
-	dc.do("DELETE", d+"/temp-windows/local-temp-1", nil, 204, nil)
 	c.do("POST", v+"/children/"+child+"/time", obj{"seconds": 600, "target": "now"}, 204, nil)
 	time.Sleep(2100 * time.Millisecond)
 	c.do("GET", v+"/children/"+child+"/time", nil, 200, &seg)

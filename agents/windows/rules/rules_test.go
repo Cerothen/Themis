@@ -70,6 +70,23 @@ func TestOfflineRepeatsThePlainWeek(t *testing.T) {
 	}
 }
 
+func TestNewTemporaryWindowReplacesTheOneBefore(t *testing.T) {
+	h := func(n int) time.Time { return time.Date(2026, 12, 22, n, 0, 0, 0, time.UTC) }
+	day := Segment{Start: h(0), End: h(24), Mode: TimeLimited, LimitMinutes: 60, WindowRef: "s/0/2026-12-22"}
+	c := &Child{ID: "kid", Segments: []Segment{{Start: h(9), End: h(18), Mode: NoAccess, WindowRef: "temp/old"}}, Week: []Segment{day}}
+	local := []TempWindow{{ID: "new", ChildID: "kid", Mode: Unlimited, StartsAt: h(12), EndsAt: h(13)}}
+	for at, want := range map[int]string{11: "temp/old", 12: "temp/new", 13: day.WindowRef} {
+		if s := At(c, h(at), time.UTC, local, nil); s.Ref != want || s.Stale {
+			t.Errorf("%d: %+v, want %s", at, s, want)
+		}
+	}
+	// One started later elsewhere counts at once.
+	c.Segments = []Segment{{Start: h(12).Add(time.Minute), End: h(13), Mode: NoAccess, WindowRef: "temp/later"}}
+	if s := At(c, h(12).Add(2*time.Minute), time.UTC, local, nil); s.Ref != "temp/later" {
+		t.Errorf("%+v", s)
+	}
+}
+
 func now() time.Time { return time.Date(2026, 12, 22, 16, 0, 0, 0, time.UTC) }
 
 func child(settings map[string]any, seg Segment, soft ...Rule) *Bundle {

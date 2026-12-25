@@ -1060,6 +1060,8 @@ func (p *pages) doAdmin(ctx context.Context, name, key string, in action, child 
 		}
 		now := a.Now().UTC().Truncate(time.Second)
 		err := set(func() {
+			// It takes the place of the child's others.
+			a.s.Temp = slices.DeleteFunc(a.s.Temp, func(w rules.TempWindow) bool { return w.ChildID == child.ID })
 			a.s.Temp = append(a.s.Temp, rules.TempWindow{ID: uuid.NewString(), ChildID: child.ID, Mode: in.Mode, LimitMinutes: min(max(in.Limit, 0), 1440), EarningAllowed: in.Earn, AllowBank: in.Bank,
 				StartsAt: now, EndsAt: now.Add(time.Duration(in.Minutes) * time.Minute)})
 		})
