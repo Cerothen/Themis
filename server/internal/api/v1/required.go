@@ -390,8 +390,8 @@ func registerRequired(api huma.API, d *Deps) {
 			if slices.Equal(want, old.Body.SoftwareGroupIDs) {
 				return old, nil
 			}
-			if err := auth.Require(p, "devices.install"); err != nil {
-				return nil, crud.Err(err)
+			if !p.CanDevice("devices.install", in.ID) {
+				return nil, crud.Err(auth.ErrForbidden)
 			}
 			var os string
 			var parent sql.NullString

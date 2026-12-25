@@ -98,7 +98,7 @@ export function ChildTempWindows({ id }: { id: string }) {
     onError: failed,
   });
   const end = useMutation({ mutationFn: (window: string) => unwrap(api.DELETE('/api/v1/children/{id}/temp-windows/{window}', { params: { path: { id, window } } })), onSuccess: reload, onError: failed });
-  if (!can('children.time')) return null;
+  if (!can('children.time', id)) return null;
   return (
     <KtFieldset legend={t('kid.temp')}>
       <Stack gap="xs">
@@ -137,7 +137,7 @@ export function ChildTime({ id }: { id: string }) {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['child-time', id] }),
     onError: failed,
   });
-  if (!can('children.time')) return null;
+  if (!can('children.time', id)) return null;
   return (
     <KtFieldset legend={t('kid.time')}>
       <Stack gap="xs">

@@ -121,7 +121,7 @@ function Managers({ id, jobs }: { id: string; jobs: Jobs }) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const confirm = useConfirm();
-  const can = useCan()('devices.install');
+  const can = useCan()('devices.install', id);
   const list = useAsk<{ managers: Manager[]; packages: Package[] }>(id, 'package_list');
   const search = useAsk<{ packages: Package[] }>(id, 'package_search');
   const [query, setQuery] = useState('');
@@ -193,7 +193,7 @@ function Managers({ id, jobs }: { id: string; jobs: Jobs }) {
 function InstallCard({ id, os, jobs }: { id: string; os: string; jobs: Jobs }) {
   const { t } = useTranslation();
   const can = useCan();
-  const sources = (SOURCES[os] ?? []).filter((s) => s === 'managers' || can('devices.install'));
+  const sources = (SOURCES[os] ?? []).filter((s) => s === 'managers' || can('devices.install', id));
   const [chosen, setChosen] = useState<Source>(sources[0]);
   if (!sources.length) return null;
   return (
@@ -270,11 +270,11 @@ export function DeviceAppsPanel({ id, os, groups }: { id: string; os: string; /*
           { key: 'category', title: t('f.category'), card: 'kv', filter: 'select', value: (a) => (a.category ? t(`appCategory.${a.category}`) : '') },
           { key: 'system', title: t('dev.system'), card: 'badge', filter: 'select', value: (a) => (a.system ? t('dev.system') : '') },
         ]}
-        actions={can('devices.command') || can('devices.install') ? [
-          { label: t('sw.installNow'), hidden: (a) => !can('devices.install') || !a.required?.source || ['installed', 'waiting', 'installing', 'too_old'].includes(a.required.state), onClick: (a) => install(a.required!) },
-          { label: t('dev.suspend'), hidden: (a) => !can('devices.command') || !!a.missing || !!a.own || !!a.wakes || a.state === 'suspended', onClick: (a) => send.mutate({ kind: 'suspend_app', payload: { package: a.package } }) },
-          { label: t('dev.unsuspend'), hidden: (a) => !can('devices.command') || !!a.missing || (!!a.own && a.state !== 'suspended'), onClick: (a) => send.mutate({ kind: 'unsuspend_app', payload: { package: a.package } }) },
-          { label: t('dev.uninstall'), color: 'red', hidden: (a) => !can('devices.command') || !!a.missing || !!a.own, onClick: (a) => void remove(a) },
+        actions={can('devices.command', id) || can('devices.install', id) ? [
+          { label: t('sw.installNow'), hidden: (a) => !can('devices.install', id) || !a.required?.source || ['installed', 'waiting', 'installing', 'too_old'].includes(a.required.state), onClick: (a) => install(a.required!) },
+          { label: t('dev.suspend'), hidden: (a) => !can('devices.command', id) || !!a.missing || !!a.own || !!a.wakes || a.state === 'suspended', onClick: (a) => send.mutate({ kind: 'suspend_app', payload: { package: a.package } }) },
+          { label: t('dev.unsuspend'), hidden: (a) => !can('devices.command', id) || !!a.missing || (!!a.own && a.state !== 'suspended'), onClick: (a) => send.mutate({ kind: 'unsuspend_app', payload: { package: a.package } }) },
+          { label: t('dev.uninstall'), color: 'red', hidden: (a) => !can('devices.command', id) || !!a.missing || !!a.own, onClick: (a) => void remove(a) },
         ] : undefined}
       />
     </Stack>

@@ -17,4 +17,4 @@ The page you land on: what is happening now, and what waits for you.
 
 The page keeps itself up to date; there is nothing to reload. **Asleep** isn't a problem: the screen is off and the device saves its battery. **Quiet** means that it didn't make contact when it should have, and **Missing** that this was more than a day ago.
 
-You see only the children your permission groups name.
+You see only the children and devices linked to your permission groups.

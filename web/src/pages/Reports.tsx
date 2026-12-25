@@ -3,6 +3,7 @@ import { useLocalStorage } from '@mantine/hooks';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCan } from '../api/hooks';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { useMe, useRegistry } from '../api/hooks';
@@ -28,7 +29,8 @@ const day = (d: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { ti
 /** Child and date range pickers shared by the history reports (default: last 7 days). */
 function Ranged({ children }: { children: (q: Query) => ReactNode }) {
   const { t } = useTranslation();
-  const kids = useOptions('/children');
+  const can = useCan();
+  const kids = useOptions('/children', (e) => can('reports.view', e.id));
   const [childId, setChild] = useState(() => linkParam('child'));
   const child = childId ?? kids[0]?.value;
   return (
@@ -65,7 +67,8 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 /** Screen time of one child, or of several added up. */
 export function UsageReport() {
   const { t } = useTranslation();
-  const kids = useOptions('/children');
+  const can = useCan();
+  const kids = useOptions('/children', (e) => can('reports.view', e.id));
   const [chosen, setChosen] = useState<string[] | null>(() => { const id = linkParam('child'); return id ? [id] : null; });
   const ids = chosen ?? kids.slice(0, 1).map((k) => k.value);
   return (

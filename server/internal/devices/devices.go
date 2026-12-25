@@ -98,6 +98,16 @@ type DeviceInfo struct {
 	UserName     string `json:"userName,omitempty" maxLength:"100"`
 }
 
+// linkGroups links a new device to the groups of the person who added it, so that they can see
+// it. Administrators see every device and choose the groups themselves.
+const linkGroups = `INSERT OR IGNORE INTO group_device (group_id, device_id) SELECT ug.group_id, ? FROM user_group ug JOIN user u ON u.id = ug.user_id WHERE u.is_admin = 0 AND u.id = `
+
+// LinkGroups does that for a device that user let back in.
+func LinkGroups(ctx context.Context, tx execer, device, user string) error {
+	_, err := tx.ExecContext(ctx, linkGroups+`?`, device, user)
+	return err
+}
+
 // Enroll consumes a token and registers a device with its P-256 public key
 // (base64 DER SubjectPublicKeyInfo, as Android Keystore exports it).
 func (s *Service) Enroll(ctx context.Context, token, publicKeyB64 string, info DeviceInfo) (string, json.RawMessage, error) {
@@ -156,9 +166,12 @@ func (s *Service) Enroll(ctx context.Context, token, publicKeyB64 string, info D
 		return "", nil, err
 	}
 	if parent.Valid {
-		if err := SyncUsers(ctx, tx, parent.String); err != nil {
-			return "", nil, err
-		}
+		err = SyncUsers(ctx, tx, parent.String)
+	} else {
+		_, err = tx.ExecContext(ctx, linkGroups+`(SELECT created_by FROM enrollment_token WHERE id = ?)`, id, tokID)
+	}
+	if err != nil {
+		return "", nil, err
 	}
 	return id, json.RawMessage(preset), tx.Commit()
 }

@@ -74,10 +74,7 @@ type WireGuard struct {
 // device checks a permission on a device the caller can see.
 func (d *Deps) device(ctx context.Context, perm, id string) (*auth.Principal, error) {
 	p := auth.FromContext(ctx)
-	if err := auth.Require(p, perm); err != nil {
-		return nil, crud.Err(err)
-	}
-	if err := d.canSeeDevice(ctx, p, id); err != nil {
+	if err := d.mayDevice(ctx, p, perm, id); err != nil {
 		return nil, crud.Err(err)
 	}
 	return p, nil

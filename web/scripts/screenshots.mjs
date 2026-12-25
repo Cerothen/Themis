@@ -162,7 +162,7 @@ try {
   await plain('server-settings', '/settings');
   await plain('updates', '/settings/updates');
   await plain('users', '/settings/users');
-  await shot('group', then(open('/settings/users', 'Grandparents'), () => tab('Rules')));
+  await shot('group', then(open('/settings/users', 'Grandparents'), () => tab('Permissions')));
   await plain('sign-in-settings', '/settings/sign-in');
   await plain('branding', '/settings/branding');
   await plain('notifications', '/settings/notifications');
@@ -242,5 +242,5 @@ async function seed(game) {
   await api('PUT', `/children/${alex}/policies`, { policyIds: [school] });
   await api('DELETE', `/locks/child/${alex}`).catch(() => {});
   await make('/chores', { name: 'Empty the dishwasher', rewardSeconds: 900, days: 31, kind: 'repeat', children: children.map((c) => ({ childId: c.id })) });
-  await make('/groups', { name: 'Grandparents', idpClaim: '', rules: [{ permission: 'children.view', effect: 'allow' }, { permission: 'requests.decide', effect: 'allow' }], children: [{ childId: alex }] });
+  await make('/groups', { name: 'Grandparents', idpClaim: '', rules: [{ permission: 'children.view', effect: 'allow' }, { permission: 'requests.decide', effect: 'allow' }], children: [{ childId: alex }], devices: (await api('GET', '/devices')).filter((d) => d.name === 'Kitchen tablet').map((d) => ({ deviceId: d.id })) });
 }

@@ -1,45 +1,50 @@
 # Themis permission catalogue.
 #
-# Permission groups (Settings > Groups) set each permission to allow or deny;
-# a user's groups are checked top to bottom and the first allow or deny wins.
-# No answer means deny. Application administrators bypass every check.
+# Permission groups (Settings > Users and groups) set each permission to allow, deny
+# or leave it unset. `applies` says what an allow or deny is about:
+#   child   only the children linked to the same group
+#   device  only the devices linked to the same group
+#   server  neither: the whole server
+# For one child, device or the server, a user's groups are checked top to bottom and
+# the first allow or deny wins. No answer means deny. Application administrators
+# bypass every check.
 # Every API operation names exactly one permission (or none for "any signed-in
 # user"). See docs/spec/auth.md.
 
 permissions:
-  # Children (only children linked to one of the user's groups)
-  - { id: children.view, group: Children, name: "View children, their time and activity" }
-  - { id: children.edit, group: Children, name: "Create, edit and delete children and link their policies" }
-  - { id: children.time, group: Children, name: "Start temporary windows, adjust time and time banks" }
-  - { id: chores.manage, group: Children, name: "Create chores and approve ticked chores" }
-  - { id: requests.decide, group: Children, name: "Approve or deny requests for more time" }
-  # Devices (only devices used by those children)
-  - { id: devices.view, group: Devices, name: "View devices and their status" }
-  - { id: devices.edit, group: Devices, name: "Rename devices, assign children and link device policies" }
-  - { id: devices.enroll, group: Devices, name: "Enroll new devices" }
-  - { id: devices.command, group: Devices, name: "Sync, lock, unlock, ring and update devices" }
-  - { id: devices.install, group: Devices, name: "Upload apps and install, update or remove software on devices" }
-  - { id: devices.terminal, group: Devices, name: "Open a terminal on devices" }
-  - { id: devices.pin, group: Devices, name: "View and rotate override PINs" }
-  - { id: devices.screen, group: Devices, name: "Take screenshots and view the live screen" }
-  - { id: devices.control, group: Devices, name: "Control the live screen remotely" }
-  - { id: devices.logs, group: Devices, name: "Read the app log of devices on a debug build" }
-  - { id: devices.remove, group: Devices, name: "Offboard devices and force delete them from the server" }
-  - { id: devices.erase, group: Devices, name: "Erase devices" }
-  - { id: devices.files, group: Devices, name: "Browse and download files on devices" }
-  - { id: devices.files.write, group: Devices, name: "Upload, delete and create folders on devices" }
+  # Children
+  - { id: children.view, group: Children, applies: child, name: "View children, their time and activity" }
+  - { id: children.edit, group: Children, applies: child, name: "Create, edit and delete children and link their policies" }
+  - { id: children.time, group: Children, applies: child, name: "Start temporary windows, adjust time and time banks" }
+  - { id: chores.manage, group: Children, applies: child, name: "Create chores and approve ticked chores" }
+  - { id: requests.decide, group: Children, applies: child, name: "Approve or deny requests for more time" }
+  # Devices
+  - { id: devices.view, group: Devices, applies: device, name: "View devices and their status" }
+  - { id: devices.edit, group: Devices, applies: device, name: "Rename devices, assign children and link device policies" }
+  - { id: devices.enroll, group: Devices, applies: server, name: "Enroll new devices" }
+  - { id: devices.command, group: Devices, applies: device, name: "Sync, lock, unlock, ring and update devices" }
+  - { id: devices.install, group: Devices, applies: device, name: "Upload apps and install, update or remove software on devices" }
+  - { id: devices.terminal, group: Devices, applies: device, name: "Open a terminal on devices" }
+  - { id: devices.pin, group: Devices, applies: device, name: "View and rotate override PINs" }
+  - { id: devices.screen, group: Devices, applies: device, name: "Take screenshots and view the live screen" }
+  - { id: devices.control, group: Devices, applies: device, name: "Control the live screen remotely" }
+  - { id: devices.logs, group: Devices, applies: device, name: "Read the app log of devices on a debug build" }
+  - { id: devices.remove, group: Devices, applies: device, name: "Offboard devices and force delete them from the server" }
+  - { id: devices.erase, group: Devices, applies: device, name: "Erase devices" }
+  - { id: devices.files, group: Devices, applies: device, name: "Browse and download files on devices" }
+  - { id: devices.files.write, group: Devices, applies: device, name: "Upload, delete and create folders on devices" }
   # Policies and primitives
-  - { id: policies.view, group: Policies, name: "View policies and policy groups" }
-  - { id: policies.edit, group: Policies, name: "Create, edit and delete child and device policies" }
-  - { id: defaults.edit, group: Policies, name: "Edit the Default Device Policies" }
-  - { id: primitives.edit, group: Policies, name: "Create, edit and delete software, schedule, holiday, domain and phone groups" }
-  - { id: learning.edit, group: Policies, name: "Manage mini-games, game groups and earning" }
-  - { id: agents.manage, group: Policies, name: "Upload agent packages and choose the default" }
+  - { id: policies.view, group: Policies, applies: server, name: "View policies and policy groups" }
+  - { id: policies.edit, group: Policies, applies: server, name: "Create, edit and delete child and device policies" }
+  - { id: defaults.edit, group: Policies, applies: server, name: "Edit the Default Device Policies" }
+  - { id: primitives.edit, group: Policies, applies: server, name: "Create, edit and delete software, schedule, holiday, domain and phone groups" }
+  - { id: learning.edit, group: Policies, applies: server, name: "Manage mini-games, game groups and earning" }
+  - { id: agents.manage, group: Policies, applies: server, name: "Upload agent packages and choose the default" }
   # Reports
-  - { id: reports.view, group: Reports, name: "View reports for their children" }
-  - { id: screenshots.delete, group: Reports, name: "Delete screenshots" }
+  - { id: reports.view, group: Reports, applies: child, name: "View reports for their children" }
+  - { id: screenshots.delete, group: Reports, applies: device, name: "Delete screenshots" }
   # Administration
-  - { id: users.manage, group: Administration, name: "Manage users and permission groups" }
-  - { id: audit.view, group: Administration, name: "View the activity log" }
-  - { id: notify.global, group: Administration, name: "Manage global notification targets" }
-  - { id: settings.server, group: Administration, name: "Change server settings, branding and backups" }
+  - { id: users.manage, group: Administration, applies: server, name: "Manage users and permission groups" }
+  - { id: audit.view, group: Administration, applies: server, name: "View the activity log" }
+  - { id: notify.global, group: Administration, applies: server, name: "Manage global notification targets" }
+  - { id: settings.server, group: Administration, applies: server, name: "Change server settings, branding and backups" }

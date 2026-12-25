@@ -188,31 +188,62 @@ func PutSetting(ctx context.Context, q entity.Querier, key, user string, v any, 
 	return err
 }
 
-const scopedChildren = `SELECT gc.child_id FROM group_child gc JOIN user_group ug ON ug.group_id = gc.group_id WHERE ug.user_id = ?`
-
-func childScope(p *auth.Principal) (string, []any) {
+// theirs is the condition that column names one of the children or devices in ids, unless the
+// principal has every one of them.
+func theirs(p *auth.Principal, column string, ids []string) (string, []any) {
 	if p.AllChildren() {
 		return "", nil
 	}
-	return "id IN (" + scopedChildren + ")", []any{p.UserID}
+	b, _ := json.Marshal(ids)
+	return column + " IN (SELECT value FROM json_each(?))", []any{string(b)}
 }
 
-func deviceScope(p *auth.Principal) (string, []any) {
-	if p.AllChildren() {
-		return "", nil
+// childScope limits a query on child to those the principal holds perm for.
+func childScope(p *auth.Principal, perm string) (string, []any) {
+	return theirs(p, "id", p.ChildrenWith(perm))
+}
+
+// deviceScope limits a query on device to those the principal holds perm for.
+func deviceScope(p *auth.Principal, perm string) (string, []any) {
+	return theirs(p, "id", p.DevicesWith(perm))
+}
+
+// mayDevice checks a permission on one device: forbidden when no group allows it, not found
+// when the device is not one of the principal's.
+func (d *Deps) mayDevice(ctx context.Context, p *auth.Principal, perm, id string) error {
+	if err := auth.Require(p, perm); err != nil {
+		return err
 	}
-	return "id IN (SELECT device_id FROM device_assignment_child WHERE child_id IN (" + scopedChildren + "))", []any{p.UserID}
+	if err := d.canSeeDevice(ctx, p, id); err != nil {
+		return err
+	}
+	if !p.CanDevice(perm, id) {
+		return auth.ErrForbidden
+	}
+	return nil
 }
 
-// canSeeDevice checks device scoping for custom routes.
+// mayChild is mayDevice for a child.
+func (d *Deps) mayChild(p *auth.Principal, perm, id string) error {
+	if err := auth.Require(p, perm); err != nil {
+		return err
+	}
+	if err := d.canSeeChild(p, id); err != nil {
+		return err
+	}
+	if !p.CanChild(perm, id) {
+		return auth.ErrForbidden
+	}
+	return nil
+}
+
+// canSeeDevice checks that a device exists and is linked to one of the principal's groups.
 func (d *Deps) canSeeDevice(ctx context.Context, p *auth.Principal, id string) error {
-	w, args := deviceScope(p)
-	q := `SELECT count(*) FROM device WHERE id = ?`
-	if w != "" {
-		q += " AND " + w
+	if !p.CanSeeDevice(id) {
+		return entity.ErrNotFound
 	}
 	var n int
-	if err := d.DB.QueryRowContext(ctx, q, append([]any{id}, args...)...).Scan(&n); err != nil {
+	if err := d.DB.QueryRowContext(ctx, `SELECT count(*) FROM device WHERE id = ?`, id).Scan(&n); err != nil {
 		return err
 	}
 	if n == 0 {
@@ -382,15 +413,16 @@ func registerEntities(api huma.API, d *Deps) {
 			return pr.err()
 		}})
 	crud.Register(api, env, crud.Def[Chore]{Kind: "chore", Path: Prefix + "/chores", Tag: "Children", Plural: "chores", View: "children.view",
-		Scope: func(p *auth.Principal) (string, []any) {
-			if p.AllChildren() {
-				return "", nil
+		Scope: func(p *auth.Principal, perm string) (string, []any) {
+			w, args := theirs(p, "child_id", p.ChildrenWith(perm))
+			if w != "" {
+				w = "id IN (SELECT chore_id FROM chore_child WHERE " + w + ")"
 			}
-			return "id IN (SELECT chore_id FROM chore_child WHERE child_id IN (" + scopedChildren + "))", []any{p.UserID}
+			return w, args
 		},
 		Prepare: func(ctx context.Context, tx *sql.Tx, p *auth.Principal, old, c *Chore) error {
 			for _, l := range c.Children {
-				if !p.CanSeeChild(l.ChildID) {
+				if !p.CanChild("chores.manage", l.ChildID) {
 					return unprocessable("unknown child %q", l.ChildID)
 				}
 			}

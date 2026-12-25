@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, unwrap } from './client';
 import { ApiError } from './errors';
-import { setPerson } from './http';
+import { held, setPerson } from './http';
 
 export function useMe() {
   return useQuery({
@@ -32,11 +32,18 @@ export const useRegistry = () =>
 export const usePermissions = () =>
   useQuery({ queryKey: ['permissions'], queryFn: () => unwrap(api.GET('/api/v1/permissions')), staleTime: Infinity });
 
-/** True if the signed-in user holds `perm` (empty perm: any signed-in user). */
-/** Whether the person holds a permission; 'admin' stands for being an administrator. */
+/**
+ * Whether the person holds a permission; without one, anybody signed in does, and 'admin' stands
+ * for being an administrator. A permission about children or devices can be held for some of them
+ * only: give the `id` of the one it is about, or leave it out to ask for any.
+ */
 export function useCan() {
-  const me = useMe();
-  return (perm?: string) => !perm || (perm === 'admin' && !!me.data?.isAdmin) || !!me.data?.permissions?.includes(perm);
+  const me = useMe().data;
+  return (perm?: string, id?: string | null) => {
+    if (!perm) return true;
+    if (perm === 'admin') return !!me?.isAdmin;
+    return !!me && !!held(me, id)?.includes(perm);
+  };
 }
 
 export function useLogout() {

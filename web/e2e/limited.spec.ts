@@ -47,7 +47,8 @@ for (const [name, perms] of KINDS) {
     const admin = new Themis(await (await browser.newContext()).newPage());
     await admin.signIn();
     const children = (await admin.api('GET', '/children')) as { id: string }[];
-    const group = await admin.api('POST', '/groups', { name: `limited-${name}`, idpClaim: '', rules: perms.map((permission) => ({ permission, effect: 'allow' })), children: children.map((c) => ({ childId: c.id })) });
+    const devices = (await admin.api('GET', '/devices')) as { id: string }[];
+    const group = await admin.api('POST', '/groups', { name: `limited-${name}`, idpClaim: '', rules: perms.map((permission) => ({ permission, effect: 'allow' })), children: children.map((c) => ({ childId: c.id })), devices: devices.map((d) => ({ deviceId: d.id })) });
     await admin.api('POST', '/users/builtin', { username: `limited-${name}`, name, email: '', password: 'demo-demo-demo', isAdmin: false, groups: [group.id] });
     const page = await (await browser.newContext()).newPage();
     const refused: string[] = [];

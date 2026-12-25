@@ -6,7 +6,7 @@ Every table a parent edits has `name`, `note`, `color`, and when and by whom it 
 
 ## People
 
-`user` › `user_identity` (provider and subject), `user_group` (ordered) › `perm_group` › `perm_group_rule` (allow or deny, one permission), `group_child` (which children the group sees). `user_session` and `sessions`, `personal_token` (hashed), `login_attempt`.
+`user` › `user_identity` (provider and subject), `user_group` (ordered) › `perm_group` › `perm_group_rule` (allow or deny, one permission), `group_child` and `group_device` (what its child and device permissions are about, and all that its members see). `user_session` and `sessions`, `personal_token` (hashed), `login_attempt`.
 
 ## Children and devices
 

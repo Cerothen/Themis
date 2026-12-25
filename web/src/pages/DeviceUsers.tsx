@@ -49,10 +49,10 @@ export function DeviceUsers({ id, os, users, ro, onChange }: { id?: string; os: 
                 {!pc && u.managed && u.kind !== 'main' && !u.deviceId && <Badge color="gray" variant="light">{t('dev.userNotStarted')}</Badge>}
               </Group>
               <Group gap="xs">
-              {!pc && u.managed && (u.kind === 'main' || u.deviceId) && users.length > 1 && id && can('devices.command') && (
+              {!pc && u.managed && (u.kind === 'main' || u.deviceId) && users.length > 1 && id && can('devices.command', id) && (
                 <Button size="compact-sm" variant="subtle" onClick={() => send.mutate({ kind: 'switch_user', payload: u.kind === 'main' ? {} : { key: u.key } })}>{t('dev.switchTo')}</Button>
               )}
-              {u.kind !== 'main' && u.kind !== 'admin' && !ro && can('devices.remove') && (
+              {u.kind !== 'main' && u.kind !== 'admin' && !ro && can('devices.remove', id) && (
                 <Button size="compact-sm" variant="subtle" color="red" onClick={async () => { if (await confirm({ title: t('dev.removeUser'), body: t('dev.removeUserBody', { name: title(u) }), confirmLabel: t('dev.removeUser'), danger: true })) send.mutate({ kind: 'remove_user', payload: { key: u.key } }); }}>
                   {t('dev.removeUser')}
                 </Button>
@@ -85,7 +85,7 @@ export function ActiveUser({ id, active }: { id: string; active?: Schemas['Devic
     <Alert color="blue" mb="md" data-testid="active-user">
       <Group justify="space-between">
         <Text size="sm">{active.main ? t('dev.activeMain') : t('dev.activeUser', { name: active.name })}</Text>
-        {!active.main && can('devices.command') && <Button size="compact-sm" variant="light" loading={send.isPending} onClick={() => send.mutate({ kind: 'switch_user' })}>{t('dev.switchMain')}</Button>}
+        {!active.main && can('devices.command', id) && <Button size="compact-sm" variant="light" loading={send.isPending} onClick={() => send.mutate({ kind: 'switch_user' })}>{t('dev.switchMain')}</Button>}
       </Group>
     </Alert>
   );

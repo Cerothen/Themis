@@ -3,6 +3,7 @@ package policyspec
 import (
 	"bytes"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/Cerothen/themis/server/internal/capabilities"
@@ -155,6 +156,9 @@ func TestPermissions(t *testing.T) {
 		seen[p.ID] = true
 		if p.Group == "" || p.Name == "" {
 			t.Errorf("permission %s needs a group and a name", p.ID)
+		}
+		if !slices.Contains([]string{"child", "device", "server"}, p.Applies) {
+			t.Errorf("permission %s applies to %q", p.ID, p.Applies)
 		}
 	}
 	for _, need := range []string{"devices.files", "devices.files.write", "devices.remove", "devices.pin", "devices.erase", "settings.server"} {

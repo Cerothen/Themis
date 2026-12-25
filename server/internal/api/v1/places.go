@@ -14,6 +14,7 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/guard"
 )
 
@@ -113,6 +114,29 @@ func (g *geocoder) search(ctx context.Context, d *Deps, q string) ([]GeoResult, 
 	return out, nil
 }
 
+// mayReportDevice allows the history of a device to those who may see the reports of a child
+// who uses it.
+func (d *Deps) mayReportDevice(ctx context.Context, p *auth.Principal, id string) error {
+	if err := auth.Require(p, "reports.view"); err != nil {
+		return err
+	}
+	if p.AllChildren() {
+		return d.canSeeDevice(ctx, p, id)
+	}
+	w, args := theirs(p, "child_id", p.ChildrenWith("reports.view"))
+	var n int
+	if err := d.DB.QueryRowContext(ctx, `SELECT count(*) FROM device_assignment_child WHERE device_id = ? AND `+w, append([]any{id}, args...)...).Scan(&n); err != nil {
+		return err
+	}
+	switch {
+	case n > 0:
+		return nil
+	case p.CanSeeDevice(id):
+		return auth.ErrForbidden
+	}
+	return entity.ErrNotFound
+}
+
 func registerPlaces(api huma.API, d *Deps) {
 	geo := &geocoder{}
 	huma.Register(api, huma.Operation{OperationID: "get-map-config", Method: http.MethodGet, Path: Prefix + "/maps", Tags: []string{"Maps"}, Summary: "Where map tiles come from"},
@@ -147,10 +171,7 @@ func registerPlaces(api huma.API, d *Deps) {
 			To   string `query:"to" format:"date-time" doc:"Default: now"`
 		}) (*struct{ Body LocationHistory }, error) {
 			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "reports.view"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if err := d.canSeeDevice(ctx, p, in.ID); err != nil {
+			if err := d.mayReportDevice(ctx, p, in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
 			to := d.Now()

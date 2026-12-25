@@ -294,7 +294,7 @@ func registerInstalls(api huma.API, d *Deps) {
 			}
 			out := []PushResult{}
 			for _, dev := range in.Body.DeviceIDs {
-				seen := d.canSeeDevice(ctx, p, dev)
+				seen := d.mayDevice(ctx, p, "devices.install", dev)
 				for _, file := range in.Body.FileIDs {
 					r := PushResult{FileID: file, DeviceID: dev}
 					var cmd *devices.Command

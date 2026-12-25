@@ -126,7 +126,7 @@ func TestSmokeEveryEntityAndDeviceFlow(t *testing.T) {
 	child := create("children", with(meta("Sam"), "grade", "3", "avatarKind", "symbol", "avatarSymbol", "star", "reducedMotion", false, "colorblindMode", false,
 		"highContrast", false, "arcade", []obj{{"gameGroupId": gg}}))
 	create("chores", with(meta("Dishes"), "rewardSeconds", 600, "days", 127, "kind", "repeat", "children", []obj{{"childId": child}}))
-	create("groups", with(meta("Parents"), "idpClaim", "parents", "rules", []obj{{"permission": "children.view", "effect": "allow"}}, "children", []obj{{"childId": child}}))
+	create("groups", with(meta("Parents"), "idpClaim", "parents", "rules", []obj{{"permission": "children.view", "effect": "allow"}}, "children", []obj{{"childId": child}}, "devices", []obj{}))
 	cp := create("policies", with(meta("Sam weekdays"), "kind", "child", "settings", obj{"time.request_max_minutes": 30}, "items", []obj{
 		{"kind": "schedule", "scheduleId": sched, "action": "", "limitMinutes": 0},
 		{"kind": "software", "softwareGroupId": sw, "action": "limit", "limitMinutes": 45},

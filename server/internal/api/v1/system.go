@@ -14,6 +14,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/ca"
 	"github.com/Cerothen/themis/server/internal/capabilities"
+	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/policyspec"
 )
@@ -146,6 +147,9 @@ func registerSystem(api huma.API, d *Deps) {
 			if err := auth.Require(p, k.Permission); err != nil {
 				return nil, crud.Err(err)
 			}
+			if !mayEdit(p, k, in.Body.ID) {
+				return nil, crud.Err(auth.ErrForbidden)
+			}
 			if in.Body.TakeOver && !p.IsAdmin {
 				return nil, huma.Error403Forbidden("only administrators can take over a lock")
 			}
@@ -185,7 +189,7 @@ func registerSystem(api huma.API, d *Deps) {
 			}
 			out := []LockInfo{}
 			for _, l := range held {
-				if k, ok := entity.Get(l.EntityType); ok && p.Can(k.Permission) {
+				if k, ok := entity.Get(l.EntityType); ok && p.Can(k.Permission) && mayEdit(p, k, l.EntityID) {
 					out = append(out, d.lockInfo(ctx, p, l))
 				}
 			}
@@ -462,6 +466,9 @@ func registerSystem(api huma.API, d *Deps) {
 					}
 					_, err = tx.ExecContext(ctx, `INSERT INTO device (id, name, os, model, agent_version, public_key, created_by, updated_by) VALUES (?, ?, ?, ?, ?, x'', ?, ?)`,
 						r.DeviceID, name, r.OS, r.Model, r.AgentVersion, p.UserID, p.UserID)
+					if err == nil {
+						err = devices.LinkGroups(ctx, tx, r.DeviceID, p.UserID)
+					}
 				}
 			} else {
 				if d.CA == nil {
@@ -499,4 +506,15 @@ type pemOut struct {
 	ContentType string `header:"Content-Type"`
 	Disposition string `header:"Content-Disposition"`
 	Body        []byte
+}
+
+// mayEdit reports whether p, who holds the permission of kind k, holds it for one item.
+func mayEdit(p *auth.Principal, k entity.Kind, id string) bool {
+	switch k.ID {
+	case "child":
+		return p.CanChild(k.Permission, id)
+	case "device":
+		return p.CanDevice(k.Permission, id)
+	}
+	return true
 }

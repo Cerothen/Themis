@@ -61,9 +61,9 @@ function permissions() {
   return `${note('shared/permissions.yaml')}
 # Every permission
 
-What the rules of a [permission group](users.md#permission-groups) can allow or deny. A person can do only what a group allows; administrators can do everything. The name in the last column is what an [access token](personal-settings.md#access-tokens) and the [API](api.md) use.
+What a [permission group](users.md#permission-groups) can allow or deny. *Applies to* says what a choice is about: only the children or the devices linked to the same group, or the whole server. A person can do only what a group allows; administrators can do everything. The name in the last column is what an [access token](personal-settings.md#access-tokens) and the [API](api.md) use.
 
-${[...new Set(all.map((p) => p.group))].map((g) => `## ${g}\n\n${table(['Permission', 'Name in the API'], all.filter((p) => p.group === g).map((p) => [p.name, `\`${p.id}\``]))}`).join('\n\n')}
+${[...new Set(all.map((p) => p.group))].map((g) => `## ${g}\n\n${table(['Permission', 'Applies to', 'Name in the API'], all.filter((p) => p.group === g).map((p) => [p.name, { child: 'Children', device: 'Devices', server: 'Whole server' }[p.applies], `\`${p.id}\``]))}`).join('\n\n')}
 `;
 }
 

@@ -18,11 +18,18 @@ Sessions are kept on the server (cookie `HttpOnly`, `SameSite=Lax`, `Secure` ove
 
 ## Permission groups
 
-There are no roles. The permissions are listed in `shared/permissions.yaml`. A group holds rules that allow or deny permissions and the children its members see. A user has groups in order, and the first group with a rule for a permission decides; none means no. Administrators have every permission.
+There are no roles. The permissions are listed in `shared/permissions.yaml`. A group allows or denies each of them, or leaves it unset, and is linked to children and to devices. `applies` in that file says what a permission is about:
+
+- `child` and `device`: only the children or devices linked to the same group. The user accounts on a device go with it.
+- `server`: neither.
+
+A user has groups in order. For one child, one device or the server, the first group that is about it and has a rule for the permission decides; none means no. Administrators have every permission. In code: `CanChild`, `CanDevice` and, for "any at all" and the server, `Can` (`internal/auth`); routes about one item use `mayChild` and `mayDevice` (`internal/api/v1`). `/me` has `permissions` (held for at least one item) and `itemPermissions` (by child or device id), so that the web app offers only what will work.
+
+Creating a child needs `children.edit` anywhere and adding a device `devices.enroll`; the new item is linked to the groups of the person who added it. The location history of a device goes with `reports.view` for a child who uses it.
 
 A group's `idpClaim` matches a group name from OIDC or forward auth, and membership then follows the identity provider at each sign-in.
 
-People see only the children their groups name, and the devices those children use. Anything else answers 404.
+People see only the children and devices their groups are linked to. Anything else answers 404; one that they see but may not change answers 403. Migration 00017 linked the devices and kept everyone's access from the time when groups had children only.
 
 ## Devices
 

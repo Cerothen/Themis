@@ -53,8 +53,8 @@ type Def[T any] struct {
 	Filters  map[string]string
 	NoCreate bool
 	NoDelete bool
-	// Scope limits rows a user sees (child scoping); "" for none.
-	Scope func(p *auth.Principal) (string, []any)
+	// Scope limits rows to those the user holds perm for (child and device scoping); "" for all.
+	Scope func(p *auth.Principal, perm string) (string, []any)
 	// Listed is a condition for the rows that lists show; the others can only be read by id.
 	Listed string
 	// Prepare validates and fills an item before it is written. old is nil on create.
@@ -127,11 +127,11 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 	if strings.HasSuffix(d.Plural, "ies") {
 		one = strings.TrimSuffix(d.Plural, "ies") + "y"
 	}
-	scope := func(p *auth.Principal, where string, args []any) (string, []any) {
+	scope := func(p *auth.Principal, perm, where string, args []any) (string, []any) {
 		if d.Scope == nil {
 			return where, args
 		}
-		w, a := d.Scope(p)
+		w, a := d.Scope(p, perm)
 		if w == "" {
 			return where, args
 		}
@@ -163,8 +163,7 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 		}
 		return nil
 	}
-	get := func(ctx context.Context, p *auth.Principal, id string) (*T, error) {
-		where, args := scope(p, "id = ?", []any{id})
+	read := func(ctx context.Context, where string, args ...any) (*T, error) {
 		list, err := List[T](ctx, env.DB, k.Table, where, args...)
 		if err != nil {
 			return nil, err
@@ -176,6 +175,18 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			return nil, err
 		}
 		return &list[0], nil
+	}
+	// get reads an item that p holds perm for; one that p may only view is forbidden.
+	get := func(ctx context.Context, p *auth.Principal, perm, id string) (*T, error) {
+		where, args := scope(p, perm, "id = ?", []any{id})
+		item, err := read(ctx, where, args...)
+		if errors.Is(err, entity.ErrNotFound) && perm != d.View && d.Scope != nil && p.Can(d.View) {
+			where, args = scope(p, d.View, "id = ?", []any{id})
+			if _, seen := read(ctx, where, args...); seen == nil {
+				return nil, auth.ErrForbidden
+			}
+		}
+		return item, err
 	}
 
 	huma.Register(api, huma.Operation{OperationID: "list-" + d.Plural, Method: http.MethodGet, Path: d.Path, Tags: tags, Summary: "List " + d.Plural},
@@ -197,7 +208,7 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			if in.Search != "" {
 				conds, args = append(conds, "name LIKE ?"), append(args, "%"+in.Search+"%")
 			}
-			where, args := scope(p, strings.Join(conds, " AND "), args)
+			where, args := scope(p, d.View, strings.Join(conds, " AND "), args)
 			list, err := List[T](ctx, env.DB, k.Table, where, args...)
 			if err == nil {
 				err = finish(ctx, list)
@@ -214,7 +225,7 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			if err := auth.Require(p, d.View); err != nil {
 				return nil, Err(err)
 			}
-			item, err := get(ctx, p, in.ID)
+			item, err := get(ctx, p, d.View, in.ID)
 			if err != nil {
 				return nil, Err(err)
 			}
@@ -227,7 +238,7 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			if err := auth.Require(p, d.View); err != nil {
 				return nil, Err(err)
 			}
-			if _, err := get(ctx, p, in.ID); err != nil {
+			if _, err := get(ctx, p, d.View, in.ID); err != nil {
 				return nil, Err(err)
 			}
 			uses, err := entity.Usage(ctx, env.DB, d.Kind, in.ID)
@@ -246,7 +257,7 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			id = ids.New()
 		} else {
 			// Read before the transaction: the database has one connection.
-			if old, err = get(ctx, p, id); err != nil {
+			if old, err = get(ctx, p, k.Permission, id); err != nil {
 				return nil, err
 			}
 			if err := CheckLock(ctx, env, p, d.Kind, id); err != nil {
@@ -292,7 +303,8 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 		}
 		env.audit(ctx, action, d.Kind+"/"+id, nil)
 		env.changed(ctx, d.Kind, id)
-		return get(ctx, p, id)
+		// Without a scope: p was read before the save, which may have linked the item to p.
+		return read(ctx, "id = ?", id)
 	}
 
 	if !d.NoCreate {
@@ -332,7 +344,7 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 			res := BulkResult{Failed: []BulkError{}}
 			var okIDs []string
 			for _, id := range in.IDs {
-				if _, err := get(ctx, p, id); err != nil {
+				if _, err := get(ctx, p, k.Permission, id); err != nil {
 					res.Failed = append(res.Failed, BulkError{id, err.Error()})
 					continue
 				}
@@ -376,7 +388,7 @@ func Register[T any](api huma.API, env *Env, d Def[T]) {
 		return
 	}
 	del := func(ctx context.Context, p *auth.Principal, id string) ([]entity.Use, error) {
-		if _, err := get(ctx, p, id); err != nil {
+		if _, err := get(ctx, p, k.Permission, id); err != nil {
 			return nil, err
 		}
 		if l, held, err := entity.LockHolder(ctx, env.DB, d.Kind, id, env.Now()); err == nil && held && l.SessionID != LockSession(p) {

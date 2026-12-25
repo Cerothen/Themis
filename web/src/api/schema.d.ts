@@ -4478,6 +4478,9 @@ export interface components {
             readonly $schema?: string;
             keepOpen: boolean;
         };
+        DeviceLink: {
+            deviceId: string;
+        };
         DeviceLive: {
             /** Format: int64 */
             battery?: number;
@@ -5332,11 +5335,13 @@ export interface components {
              * @example https://example.com/api/schemas/Group.json
              */
             readonly $schema?: string;
-            /** @description Children members of this group can see */
+            /** @description The children that the group's child permissions are about; members see only these */
             children: components["schemas"]["ChildLink"][] | null;
             color?: string;
             readonly createdAt?: string;
             readonly createdBy?: string;
+            /** @description The devices that the group's device permissions are about; members see only these */
+            devices: components["schemas"]["DeviceLink"][] | null;
             readonly id: string;
             /** @description Members are synced from this IdP group claim at each sign-in */
             idpClaim: string;
@@ -5701,9 +5706,13 @@ export interface components {
             email: string;
             id: string;
             isAdmin: boolean;
+            /** @description By the id of a child or device, the permissions held for it. Empty for administrators, who hold theirs for all */
+            itemPermissions: {
+                [key: string]: string[] | null;
+            };
             language: string;
             name: string;
-            /** @description Every permission this user holds */
+            /** @description Every permission this user holds; those about children or devices for at least one of them */
             permissions: string[] | null;
             provider: string;
             theme: string;
@@ -6312,6 +6321,11 @@ export interface components {
             value: string;
         };
         PolicyspecPermission: {
+            /**
+             * @description What a group's allow or deny is about: only the children or devices linked to that group, or the whole server
+             * @enum {string}
+             */
+            applies: "child" | "device" | "server";
             group: string;
             id: string;
             name: string;

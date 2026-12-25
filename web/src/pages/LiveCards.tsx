@@ -36,7 +36,7 @@ function ChildCard({ child, devices }: { child: Schemas['ChildLive']; devices: S
       <Stack gap={6} h="100%">
         <Group justify="space-between" wrap="nowrap">
           <Group gap={6} wrap="nowrap"><KtColorDot color={child.color} /><Text fw={600}>{child.name}</Text></Group>
-          {can('children.time') && <Button size="compact-xs" variant="light" loading={give.isPending} onClick={() => give.mutate()}>{t('live.give', { time: fmt.duration(GIFT) })}</Button>}
+          {can('children.time', child.id) && <Button size="compact-xs" variant="light" loading={give.isPending} onClick={() => give.mutate()}>{t('live.give', { time: fmt.duration(GIFT) })}</Button>}
         </Group>
         {devices.length === 0 && <Text size="sm" c="dimmed">{t('live.idle')}</Text>}
         {devices.map((d) => (

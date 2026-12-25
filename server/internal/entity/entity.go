@@ -108,6 +108,7 @@ var kinds = []Kind{
 	}},
 	{ID: "device", Table: "device", Permission: "devices.edit", Refs: []Ref{
 		{Link: "device_assignment_child", Column: "device_id", Owner: "child", OwnerColumn: "child_id"},
+		{Link: "group_device", Column: "device_id", Owner: "group", OwnerColumn: "group_id"},
 	}},
 	{ID: "policy", Table: "policy", Permission: "policies.edit", Protect: protectDefaultPolicy, Refs: []Ref{
 		{Link: "policy_link", Column: "policy_id", Owner: "child", OwnerColumn: "child_id"},
@@ -143,6 +144,7 @@ var kinds = []Kind{
 	{ID: "group", Table: "perm_group", Permission: "users.manage", Refs: []Ref{
 		{Link: "user_group", Column: "group_id", Owner: "user", OwnerColumn: "user_id"},
 		{Link: "group_child", Column: "group_id", Owner: "child", OwnerColumn: "child_id"},
+		{Link: "group_device", Column: "group_id", Owner: "device", OwnerColumn: "device_id"},
 	}},
 	{ID: "notify-target", Table: "notify_target", Permission: "notify.global"},
 	{ID: "agent-package", Table: "agent_package", Permission: "agents.manage", Refs: []Ref{
