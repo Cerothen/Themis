@@ -18,15 +18,15 @@ test('a wake-up without an answer is told, an answered one too', async ({ app, p
   await expect(page.getByText('Battery saving can cut off Pusher')).toBeVisible();
 
   await app.button('Wake').click();
-  await expect(page.getByText('Waiting for the device')).toBeVisible();
-  await expect(page.getByText('waiting for the device')).toBeVisible();
+  await expect(page.getByText('Wake-up sent. Waiting for the device.')).toBeVisible();
+  await expect(page.getByText(/, waiting for the device/)).toBeVisible();
   wakeups = { ...wakeups, answered: false, missed: 2, error: 'push service answered 507' };
   await expect(page.getByText('The device did not answer')).toBeVisible();
   await expect(page.getByText('The last 2 wake-ups got no answer')).toBeVisible();
   await expect(page.getByText('On the device, Pusher hasn’t been connected')).toBeVisible();
 
   await app.button('Wake').click();
-  await expect(page.getByText('Waiting for the device')).toBeVisible();
+  await expect(page.getByText('Wake-up sent. Waiting for the device.')).toBeVisible();
   wakeups = { ...wakeups, answered: true };
   await expect(page.getByText(/The device answered after \d+ s/)).toBeVisible();
   await expect(page.getByText('The last 2 wake-ups')).toBeHidden();

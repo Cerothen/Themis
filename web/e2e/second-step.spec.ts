@@ -36,7 +36,7 @@ test('codes from an app, and a recovery code', async ({ app, page, browser }) =>
   await mine.signIn('coder');
   await openSecurity(mine);
   await password(mine).fill('not my password');
-  await mine.button('Change').first().click();
+  await mine.page.getByRole('button', { name: 'Change', exact: true }).click();
   await expect(mine.page.getByText('Wrong password.')).toBeVisible();
   await password(mine).fill('demo-demo-demo');
   await password(mine).press('Enter');
@@ -70,7 +70,7 @@ test('codes from an app, and a recovery code', async ({ app, page, browser }) =>
   await page.goto('/settings/users');
   await page.locator('tr', { hasText: 'coder' }).getByRole('button', { name: 'Edit' }).click();
   await app.button('Turn off').click();
-  await app.dialog().getByRole('button', { name: 'Turn off' }).click();
+  await page.getByRole('dialog', { name: 'Turn the second step off?' }).getByRole('button', { name: 'Turn off' }).click();
   await expect(page.getByText('The second step is off.')).toBeVisible();
 });
 
