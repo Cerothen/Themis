@@ -213,11 +213,15 @@ func TestLive(t *testing.T) {
 		r, ok := d["remaining"].(float64)
 		return ok && r <= 60
 	})
+	wait("the bar with the last minutes", func() bool { l := pc.Plan().Last; return l != nil && l.Runs && l.Seconds > 0 && l.Seconds <= 60 })
 	for range 35 {
 		pc.Pass(2 * time.Second)
 		a.Tick()
 	}
 	wait("time is up", func() bool { return pc.Plan().Cover == "time_up" })
+	if pc.Plan().Last != nil {
+		t.Error("the bar stays when time is up")
+	}
 	if pc.Plan().Block(fake.Program("minecraft.exe", "").App) {
 		t.Error("running out of time ends programs")
 	}

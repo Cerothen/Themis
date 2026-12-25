@@ -500,7 +500,7 @@ func (a *Agent) plan(p *rules.Policy, cover string) Plan {
 // last is what the bar with the last minutes shows. Our own pages say how much is left themselves,
 // so it keeps out of their way.
 func (a *Agent) last(p *rules.Policy, front string) *Last {
-	if p == nil || p.Child == nil || p.Slot == nil || !p.Rules.Flag("time.countdown", true) || !a.seat.Active() || front == Self || a.lockout() != "" {
+	if p == nil || p.Child == nil || p.Slot == nil || !p.Rules.Flag("time.countdown", false) || !a.seat.Active() || front == Self || a.lockout() != "" {
 		return nil
 	}
 	in := a.input()

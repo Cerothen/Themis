@@ -388,7 +388,7 @@ class AgentService : Service(), Commands.Host {
      */
     private fun countDown(policy: Policy?, fg: String?, counted: Boolean, justUsed: Long) {
         val ownPage = fg == packageName && !LauncherActivity.front
-        val hidden = !screenOn || policy == null || !policy.rules.flag("time.countdown", true) || ownPage || Lockout.state(app.store) != Lockout.State.NORMAL ||
+        val hidden = !screenOn || policy == null || !policy.rules.flag("time.countdown") || ownPage || Lockout.state(app.store) != Lockout.State.NORMAL ||
             getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
         lastMinutes = if (hidden) null else app.enforcer.ending(policy)?.let {
             CountdownBar.Left(if (it.byClock) it.seconds else (it.seconds - justUsed).coerceAtLeast(0), it.byClock || counted)
