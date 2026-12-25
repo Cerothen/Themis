@@ -31,7 +31,12 @@ For Android tablets and phones and Windows computers. Nobody else sees your fami
 
 Just looking? `themis demo --data-dir demo` makes up a family and `themis serve --data-dir demo` shows it (user `demo`, password `demo-demo-demo`).
 
-The apps in the [releases](https://github.com/Cerothen/themis/releases) are unsigned on purpose. Upload them to your server, which signs them with a key only it has, and install them from there.
+> [!IMPORTANT]
+> ### The apps in the releases are not signed, on purpose
+>
+> **Never install them straight from GitHub. Upload the Android and Windows apps from the [releases](https://github.com/Cerothen/themis/releases) to your own server, under Settings › Agents, and install them on your devices from there.**
+>
+> Your server signs them with a private key that **only it has**. So your children's devices take apps and updates from **your server and from nobody else**, not even from us. [How signing works](docs/guide/agents.md#app-signing)
 
 ## Safe by design
 
