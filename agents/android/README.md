@@ -23,7 +23,7 @@ Kotlin device agent (Device Owner first, lower tiers as fallback). Spec: `docs/s
 | Games | `EarningActivity`, one file per game or group of games, `CustomGameRuntime`, `GameLabActivity` (debug) |
 | Data | `Store` (files and preferences), `Avatars`, `DomainLists` |
 
-Debug builds also accept the fixed admin PIN `123456` (`BuildConfig.DEV_ADMIN_PIN`) so a development device can be recovered if its server is lost. Release builds set it to an empty string; check with `unzip -p app-release.apk 'classes*.dex' | grep -c -a -P '\x06123456\x00'` (must print 0).
+Debug builds also accept the fixed admin PIN `123456` (`BuildConfig.DEV_ADMIN_PIN`) so a development device can be recovered if its server is lost. Release builds set it to an empty string; check with `unzip -p app-release-unsigned.apk 'classes*.dex' | grep -c -a -P '\x06123456\x00'` (must print 0).
 
 The admin pages are open until rules arrive (nothing is enforced before then); after that they need the override PIN, checked against the hash in the bundle.
 
@@ -31,4 +31,4 @@ Builds take their version from `-PthemisBuildTime` (CI passes the commit time) o
 
 ## Signing
 
-Debug builds (local and CI) are signed with `app/debug.keystore`, committed on purpose so every debug build can update the one before it: Android refuses an update signed with a different key. It is a public key, so debug builds are for development only. Release builds use the key named by `THEMIS_RELEASE_KEYSTORE`, `THEMIS_RELEASE_KEYSTORE_PASSWORD`, `THEMIS_RELEASE_KEY_ALIAS` and `THEMIS_RELEASE_KEY_PASSWORD` (CI secrets), and fall back to the debug key when those are unset. Devices running a debug build can only update to a debug build, and the same for release.
+Debug builds (local and CI) are signed with `app/debug.keystore`, committed on purpose so every debug build can update the one before it: Android refuses an update signed with a different key. It is a public key, so debug builds are for development only. Release builds are not signed (`app-release-unsigned.apk`), so Android refuses to install them directly: upload one to a server, which signs it with its own key. A device set up with an app from a server only updates from that server.

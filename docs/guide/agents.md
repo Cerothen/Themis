@@ -27,9 +27,9 @@ The list of devices and a device's **Status** show its version. **Update needed*
 
 ![App signing](images/agents-signing.webp)
 
-Every app this server hands out is signed with one key, which the server makes by itself. Devices only accept updates signed with the key they were set up with. Backups contain it.
+The apps in the GitHub releases are not signed, on purpose: Android refuses them until your server has signed them. Every app this server hands out is signed with one key, which the server makes by itself and nobody else has. Devices only accept updates signed with the key they were set up with. Backups contain it.
 
 - **Use your own key** takes a keystore (`.p12`, `.pfx`, `.jks`) or a PEM file. **Make a new key** goes back to one made here.
 - **Download certificate** saves the public part, for example to make Windows computers trust the installer.
 
-> **Warning:** After a change of key, devices that are already set up keep working but can't be updated until you set them up again. The page says how many.
+> **Warning:** After a change of key, Android devices that are already set up keep working but can't be updated until you set them up again. Windows computers should change to the new key with their next update. The page counts both.

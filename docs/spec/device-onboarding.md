@@ -2,7 +2,7 @@
 
 ## Two starting points
 
-- **Generic APK** (from the server's public `/app` page or GitHub releases): first launch scans the enrolment QR code or takes the ticket typed in, then asks which control type to set up and guides it.
+- **Generic APK** (from the server's public `/app` page; the ones in GitHub releases are unsigned and only for uploading): first launch scans the enrolment QR code or takes the ticket typed in, then asks which control type to set up and guides it.
 - **Preconfigured APK** from Devices › Add device: the ticket (server, single-use token, authority fingerprint; see [auth.md](auth.md)) is already stamped in, so setup skips those questions.
 
 ## Control types offered
@@ -63,12 +63,13 @@ Optional: a build sidecar container (JDK, Android SDK, Gradle) for custom app na
 
 ## Updates
 
-A parent with `agents.manage` uploads the signed release APK in Settings › Agents. The server reads its package and versionCode, refuses another package ID, and signs the APK with its own key (below), whatever signature it had. The default package is what `/app` serves and what devices update to; they check `GET /app/latest` at every check-in and on the `update_app` command. A newer versionCode is downloaded, its SHA-256 checked, and installed with a PackageInstaller session. Device Owner installs silently. Other tiers get an "An update is ready" notification to tap; each version is offered once unless a parent asks again. Android refuses an update signed with a different key; the device compares the certificates first and says so.
+A parent with `agents.manage` uploads the release APK in Settings › Agents. The server reads its package and versionCode, refuses another package ID, and signs the APK with its own key (below), whatever signature it had. The default package is what `/app` serves and what devices update to; they check `GET /app/latest` at every check-in and on the `update_app` command. A newer versionCode is downloaded, its SHA-256 checked, and installed with a PackageInstaller session. Device Owner installs silently. Other tiers get an "An update is ready" notification to tap; each version is offered once unless a parent asks again. Android refuses an update signed with a different key; the device compares the certificates first and says so.
 
 ### Signing
 
 This is a self-hosted home app, so nobody needs to buy a certificate. One key signs every app the server hands out:
 
+- Apps in GitHub releases are unsigned, so that people get them from their own server, signed by a key nobody else has. The release notes end by saying so.
 - The server makes the key on first use (RSA 3072, self-signed for 30 years, `internal/signing`). It is sealed in `<dataDir>/signing/key` and part of backups.
 - A parent can provide their own instead in Settings › Agents (`PUT /signing-key`): a PKCS #12 keystore with one key, or PEM. `POST /signing-key/new` goes back to a server-made key.
 - Android packages are signed at upload with APK Signature Scheme v2 (`internal/apkstamp`, checked against Google's `apksigner`); every Android the app supports accepts it.

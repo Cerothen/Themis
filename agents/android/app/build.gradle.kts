@@ -21,7 +21,7 @@ android {
     }
 
     defaultConfig {
-        // Changing the application ID or signing key later means releasing Device Owner first.
+        // Changing the application ID or the server's signing key later means releasing Device Owner first.
         applicationId = providers.gradleProperty("themisApplicationId").getOrElse("io.github.cerothen.themis")
         minSdk = 26
         targetSdk = 36
@@ -41,16 +41,6 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
-        // Release key from the environment (CI secrets); without it release builds use the debug key.
-        val releaseStore = providers.environmentVariable("THEMIS_RELEASE_KEYSTORE").orNull
-        if (releaseStore != null) {
-            create("release") {
-                storeFile = file(releaseStore)
-                storePassword = providers.environmentVariable("THEMIS_RELEASE_KEYSTORE_PASSWORD").get()
-                keyAlias = providers.environmentVariable("THEMIS_RELEASE_KEY_ALIAS").get()
-                keyPassword = providers.environmentVariable("THEMIS_RELEASE_KEY_PASSWORD").get()
-            }
-        }
     }
 
     buildTypes {
@@ -65,7 +55,8 @@ android {
             buildConfigField("String", "DEV_ADMIN_PIN", "\"\"")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Unsigned on purpose: the server signs the app with its own key at upload (docs/spec/device-onboarding.md#signing).
+            signingConfig = null
         }
     }
     // Native libraries for four kinds of processor: compressed, they take 9 MB instead of 22.

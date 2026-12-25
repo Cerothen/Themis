@@ -16,7 +16,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: Release version (s26.12.150130). Signs the APK with the release key.
+        description: Release version (s26.12.150130)
         type: string
         required: true
 
@@ -227,30 +227,14 @@ jobs:
 
   android-release:
     if: inputs.version || inputs.what == 'everything' || inputs.what == 'android'
-    name: android (release APK)
+    name: android (release APK, unsigned)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/android
-      - name: Release key
-        if: inputs.version
-        env:
-          KEYSTORE_B64: ${{ secrets.THEMIS_RELEASE_KEYSTORE_B64 }}
-        run: |
-          # Without the secret the build falls back to the debug key.
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "THEMIS_RELEASE_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          else
-            echo "::warning::THEMIS_RELEASE_KEYSTORE_B64 is not set; the APK is signed with the public debug key"
-          fi
       - name: Build
         working-directory: agents/android
-        env:
-          THEMIS_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.THEMIS_RELEASE_KEYSTORE_PASSWORD }}
-          THEMIS_RELEASE_KEY_ALIAS: ${{ secrets.THEMIS_RELEASE_KEY_ALIAS }}
-          THEMIS_RELEASE_KEY_PASSWORD: ${{ secrets.THEMIS_RELEASE_KEY_PASSWORD }}
         # Lint runs in the other job. The shrinker is the longest step of all and wants memory.
         run: >
           ./gradlew :app:assembleRelease
@@ -259,7 +243,7 @@ jobs:
           --console=plain -PthemisBuildTime="$(git log -1 --format=%cI)"
       - name: Release build has no development PIN
         run: |
-          n=$(unzip -p agents/android/app/build/outputs/apk/release/app-release.apk 'classes*.dex' | grep -c -a -P '\x06123456\x00' || true)
+          n=$(unzip -p agents/android/app/build/outputs/apk/release/app-release-unsigned.apk 'classes*.dex' | grep -c -a -P '\x06123456\x00' || true)
           test "$n" = 0
       - uses: actions/upload-artifact@v4
         with:

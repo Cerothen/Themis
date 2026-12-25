@@ -39,4 +39,4 @@ Nothing builds on a push or a pull request, to stay within the account's Actions
 
 The jobs run side by side and don't wait for each other: server tests, web app (types, tests, lint, browser), server packages (three groups of platforms), Android tests with lint and the debug APK, and the release APK, which takes longest. Each kind of Go build and Gradle keep their own cache.
 
-A pushed tag `s…` runs the same workflow, signs the APK with the release key and builds the Docker image meanwhile. Only when everything passed does it publish to GitHub Releases and mark the image as `latest`.
+A pushed tag `s…` runs the same workflow and builds the Docker image meanwhile. The apps for devices are published unsigned ([why](device-onboarding.md#signing)), and `deploy/release-notes.md` goes to the end of the release notes. Only when everything passed does it publish to GitHub Releases and mark the image as `latest`.

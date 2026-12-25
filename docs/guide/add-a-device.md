@@ -8,12 +8,12 @@ The Android app works on Android 8 and later; most features want Android 11 or l
 
 Open **Devices › Android › Add device**. Four ways, all ending in the same place:
 
-- **Code:** install the app from `https://<your server>/app` or the [GitHub releases](https://github.com/Cerothen/themis/releases), then scan the QR code with it.
+- **Code:** install the app from `https://<your server>/app`, then scan the QR code with it.
 - **Preconfigured app:** a download that already knows your server.
 - **USB:** plug the device into this computer (Chrome or Edge) and the page installs and sets up the app.
 - **Commands:** copy-ready `adb` commands.
 
-A code works once, for 30 minutes. The app package comes from **Settings › Agents**; upload the release there first.
+A code works once, for 30 minutes. The app package comes from **Settings › Agents**; upload the one from the [GitHub releases](https://github.com/Cerothen/themis/releases) there first. Don't install that file on a device directly: it isn't signed until your server [signs it](agents.md#app-signing).
 
 ![Adding a device](images/add-device.webp)
 

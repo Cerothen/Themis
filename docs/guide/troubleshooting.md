@@ -35,6 +35,7 @@
 | The browser can't use USB devices | Use Chrome or Edge on a computer, or the commands |
 | The device is busy or not found over USB | Run `adb kill-server` on the computer; accept *Allow USB debugging* on the device |
 | The code has expired | Each works once, for 30 minutes. Make a new one |
+| Android won't install the app from the GitHub release | It isn't signed. Upload it under [Agents](agents.md) and install it from your server |
 | No Android app has been uploaded | Upload it under [Agents](agents.md) |
 | Windows protected your PC | **More info**, **Run anyway** |
 

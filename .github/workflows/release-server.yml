@@ -63,12 +63,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+        # The apps go out unsigned; each server signs them with its own key. The notes end by saying so.
         # Alpha: every release is marked as a pre-release.
         run: |
-          mv apk/app-release.apk "release/themis-agent-$TAG.apk"
+          mv apk/app-release-unsigned.apk "release/themis-agent-$TAG.apk"
           mv exe/app-setup.exe "release/themis-agent-$TAG.exe"
           (cd release && rm -f checksums.txt && sha256sum * > ../checksums.txt && mv ../checksums.txt .)
-          gh release create "$TAG" release/* --title "Themis alpha $TAG" --generate-notes --prerelease
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq .body > notes.md
+          cat deploy/release-notes.md >> notes.md
+          gh release create "$TAG" release/* --title "Themis alpha $TAG" --notes-file notes.md --prerelease
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io

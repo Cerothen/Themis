@@ -26,7 +26,7 @@ Self-hosted parental controls for Android tablets and phones and Windows compute
 
 To look around first, `themis demo --data-dir demo` fills an empty folder with a made-up family, then `themis serve --data-dir demo` runs it (sign in as `demo`, password `demo-demo-demo`).
 
-Downloads: [GitHub releases](https://github.com/Cerothen/themis/releases) (server archives, .deb and the Android app). Docker image: `ghcr.io/cerothen/themis`.
+Downloads: [GitHub releases](https://github.com/Cerothen/themis/releases) (server archives, .deb and the unsigned apps for devices, which you upload to your server so that it signs them). Docker image: `ghcr.io/cerothen/themis`.
 
 ## Repository
 

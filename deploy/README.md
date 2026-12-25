@@ -8,7 +8,7 @@
 | Windows | Zip from the GitHub release; run `themis serve --data-dir <folder>` |
 | macOS | No prebuilt binary; use Docker or build from source (`make server`) |
 
-Releases (server archives, .deb, Docker image and the Android release APK, marked pre-release during the alpha) are built by `.github/workflows/release-server.yml` when a tag `s<YY.MM.DDHHmm>` is pushed on `main`. Set the repository secrets `THEMIS_RELEASE_KEYSTORE_B64` (base64 of the keystore), `THEMIS_RELEASE_KEYSTORE_PASSWORD`, `THEMIS_RELEASE_KEY_ALIAS` and `THEMIS_RELEASE_KEY_PASSWORD` to sign the APK with your own key; without them it is signed with the public debug key (see `docs/spec/versioning.md`); `deploy/release-server.sh` does the same locally.
+Releases (server archives, .deb, Docker image and the Android and Windows apps, marked pre-release during the alpha) are built by `.github/workflows/release-server.yml` when a tag `s<YY.MM.DDHHmm>` is pushed on `main`. The Android and Windows apps in it are unsigned on purpose: each server signs them with its own key at upload. `deploy/release-notes.md` says so at the end of every release's notes; `deploy/release-server.sh` does the same locally.
 
 Files:
 
