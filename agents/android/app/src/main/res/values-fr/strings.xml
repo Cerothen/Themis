@@ -173,8 +173,8 @@
     <string name="use_it">L’utiliser</string>
     <string name="save_it">Garder pour plus tard</string>
     <string name="no_games">Il n’y a pas encore de jeux ici. Un parent peut en ajouter.</string>
-    <string name="pick_grade">Quel niveau ?</string>
-    <string name="play">Jouer</string>
+    <string name="pick_grade">Choisis un niveau pour commencer</string>
+    <string name="your_grade">ton niveau</string>
     <string name="ask_parent_change">Seul un parent peut changer cela.</string>
     <string name="needs_server">Le serveur est injoignable. Réessaie plus tard.</string>
     <string name="sign_in_now">Connecte-toi d’abord comme d’habitude.</string>

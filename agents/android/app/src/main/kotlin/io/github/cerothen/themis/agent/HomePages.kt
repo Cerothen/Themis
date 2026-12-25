@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -284,30 +283,6 @@ fun MainActivity.BankPage() {
 
 private fun MainActivity.spent(child: String, slot: Slot) =
     app.enforcer.entriesFor(child).filter { it.kind == io.github.cerothen.themis.domain.LedgerKind.BANK_SPENT && it.ref == slot.ref }.sumOf { it.seconds }
-
-/** Free-time games: pick a game and how hard it is. They use screen time and never earn it. */
-@Composable
-fun MainActivity.GamesPage() {
-    PageHeader(stringResource(R.string.free_games)) { back() }
-    val p = app.enforcer.policy()
-    val child = p?.child
-    Text(stringResource(R.string.free_games_text))
-    p?.blockReason?.let { Text(Notices.why(this, it, null), color = MaterialTheme.colorScheme.error) }
-    val games = freeGames(this, app, child)
-    if (games.isEmpty()) { Text(stringResource(R.string.no_games)); return }
-    var picked by remember { mutableStateOf<ArcadeGame?>(null) }
-    var grade by remember { mutableIntStateOf(EarningMix.number(child?.grade.orEmpty().ifEmpty { "1" })) }
-    games.forEach { g ->
-        val open = picked?.key == g.key
-        FilledTonalButton(onClick = { picked = g; grade = grade.coerceIn(g.gradeMin, maxOf(g.gradeMin, g.gradeMax)) }, modifier = Modifier.fillMaxWidth()) { Text(g.name.ifBlank { GameNames.title(app, g.key) }) }
-        if (open) Section(stringResource(R.string.pick_grade)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (g.gradeMin..maxOf(g.gradeMin, g.gradeMax)).forEach { n -> FilterChip(selected = grade == n, onClick = { grade = n }, label = { Text(EarningMix.grade(n)) }) }
-            }
-            Button(enabled = p?.blockReason == null, onClick = { startActivity(EarningActivity.playIntent(this@GamesPage, g.key, EarningMix.grade(grade))) }) { Text(stringResource(R.string.play)) }
-        }
-    }
-}
 
 /** The child changes how they sign in: first the old way, then the new one twice. */
 @Composable

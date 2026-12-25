@@ -28,7 +28,6 @@ function Home({ v, open }: { v: View; open: (page: string) => void }) {
       </Card>
       {v.cover && !!v.open?.length && <Card title={t('still_open')}><div class="tiles apps">{v.open.map((a) => <button key={a.id} onClick={() => void send('launch', { id: a.id })}><img src={`/api/icon/${encodeURIComponent(a.id)}?k=${key}`} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />{a.label}</button>)}</div></Card>}
       {!!v.chores?.length && <Card title={t('chores')}><Chores chores={v.chores} /></Card>}
-      {!!v.games?.length && !locked && <Card title={t('free_games')}><p class="hint">{t('free_games_text')}</p><Games games={v.games} /></Card>}
       {d && (
         <Card title={t('used_today')}>
           <p class="big">{span(d.used)}</p>
@@ -39,6 +38,7 @@ function Home({ v, open }: { v: View; open: (page: string) => void }) {
           {!!v.bank?.seconds && <p>{t('in_bank')}: {span(v.bank.seconds)}</p>}
         </Card>
       )}
+      {!!v.games?.length && !locked && <Card class="wide" title={t('free_games')}><p class="hint">{t('free_games_text')}</p><Games games={v.games} /></Card>}
       <nav>
         <button class="quiet" onClick={() => open('privacy')}>{t('privacy')}</button>
         {v.canChangeSignIn && <button class="quiet" onClick={() => open('signin')}>{t('my_sign_in')}</button>}

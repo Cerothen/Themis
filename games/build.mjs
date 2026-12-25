@@ -41,8 +41,8 @@ const oldSizes = (css) => css.replace(/([{;])([\w-]+:[^{};]*?\b(?:clamp|min)\([^
 /** A plain .tar with no times or owners in it, so the same sources always give the same bytes. */
 function tar(files) {
   const parts = [];
-  for (const [name, text] of files) {
-    const data = Buffer.from(text), head = Buffer.alloc(512);
+  for (const [name, content] of files) {
+    const data = Buffer.from(content), head = Buffer.alloc(512);
     head.write(name); head.write('0000644\0', 100); head.write('0000000\0', 108); head.write('0000000\0', 116);
     head.write(data.length.toString(8).padStart(11, '0') + '\0', 124); head.write('00000000000\0', 136);
     head.write('        ', 148); head.write('0', 156); head.write('ustar\0' + '00', 257);
@@ -63,9 +63,12 @@ for (const g of games) {
     supportedGrades: GRADES.filter((_, i) => i - 1 >= g.gradeMin && i - 1 <= g.gradeMax),
     requiresAudio: /^ {2}audio: true/m.test(readFileSync(`${here}src/games/${g.key}/index.tsx`, 'utf8')), permissions: ['speak', 'vibrate'],
   };
+  // The picture where children pick a game, drawn by preview.mjs.
+  const picture = `${here}src/games/${g.key}/preview.webp`, preview = existsSync(picture) ? readFileSync(picture) : null;
+  if (preview) manifest.preview = 'preview.webp';
   // Any change makes a new version, so a replay always finds the one that was played.
-  manifest.version = createHash('sha256').update(html + JSON.stringify(manifest)).digest('hex').slice(0, 12);
-  const packed = tar([['manifest.json', JSON.stringify(manifest, null, 2)], ['index.html', html]]);
+  manifest.version = createHash('sha256').update(html + JSON.stringify(manifest)).update(preview ?? '').digest('hex').slice(0, 12);
+  const packed = tar([['manifest.json', JSON.stringify(manifest, null, 2)], ['index.html', html], ...(preview ? [['preview.webp', preview]] : [])]);
   writeFileSync(`${out}/${g.key}.tar`, packed);
   size += packed.length;
 }

@@ -541,7 +541,11 @@
     "unsetHint": "Non défini ici. Si aucune autre politique ne le définit : {{value}}.",
     "on": "Activé",
     "off": "Désactivé",
-    "support": { "full": "Oui", "partial": "En partie", "none": "Non" },
+    "support": {
+      "full": "Oui",
+      "partial": "En partie",
+      "none": "Non"
+    },
     "onlyDevice": "Seulement dans les politiques d'appareil. Une politique d'enfant n'a pas cette option.",
     "onlyChild": "Seulement dans les politiques d'enfant. Une politique d'appareil n'a pas cette option."
   },
@@ -1119,8 +1123,8 @@
   "cg": {
     "needs": "Nécessite",
     "minChrome": "Fonctionne avec Chrome ou Android System WebView {{version}} et plus récent. Les appareils plus anciens ne le proposent pas.",
-    "hint": "Vos propres jeux : un fichier .zip, .tar, .tar.gz, .tar.zst, .tar.xz ou .tar.bz2 contenant les fichiers du jeu. La spécification vous explique, à vous ou à un assistant IA comme Claude, Gemini ou Grok, comment en créer un. Vous pouvez aussi télécharger un jeu intégré, le modifier et l’importer ici pour le remplacer. Un import devient la version active ; les précédentes sont conservées. Les parties jouées sont sous Rapports, Apprentissage.",
-    "spec": "Spécification pour créer un jeu",
+    "hint": "Vos propres jeux, dans un fichier .zip ou .tar (aussi .gz, .zst, .xz ou .bz2). La spécification du jeu vous explique, à vous ou à un assistant IA, comment en créer un.\n\nPour modifier un jeu intégré, téléchargez-le, modifiez-le et importez-le ici. Un import devient la version active ; les précédentes sont conservées.",
+    "spec": "Spécification du jeu",
     "upload": "Importer un jeu",
     "delete": "Supprimer cette version ?",
     "sessions": "Parties jouées",
@@ -1179,7 +1183,16 @@
     "deleteUnplayed": "Aucune partie du rapport d’apprentissage n’a été jouée avec cette version.",
     "otherVersion": "La version avec laquelle cette partie a été jouée a été supprimée. Voici la version {{version}}, qui peut poser une autre question ou juger la réponse autrement.",
     "noVoice": "Ce navigateur n’a pas de voix capable de lire ce jeu. Ajoutez une voix anglaise dans les réglages vocaux du système ou essayez un autre navigateur.",
-    "reset": "Recommencer"
+    "reset": "Recommencer",
+    "picture": {
+      "title": "Image",
+      "of": "Image de {{name}}",
+      "hint": "Les enfants la voient là où ils choisissent un jeu de temps libre. Le milieu de l’image est gardé, au format 4:3.",
+      "none": "Pas d’image",
+      "upload": "Importer une image",
+      "reset": "Utiliser celle du jeu",
+      "remove": "Retirer"
+    }
   },
   "add": {
     "title": "Ajouter un appareil",

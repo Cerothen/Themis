@@ -46,18 +46,31 @@ function specExample() {
 test('the example of the specification installs from a compressed file and plays', async ({ app, page }) => {
   await page.goto('/learning/customGames');
   const saving = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Specification for making games' }).click();
+  await page.getByRole('button', { name: 'Game Specification' }).click();
   const saved = await saving;
   expect(saved.suggestedFilename()).toBe('game-packages-3.0.md');
   expect(readFileSync(await saved.path(), 'utf8')).toBe(readFileSync('../docs/spec/game-packages.md', 'utf8'));
 
   const dir = specExample();
+  await page.screenshot({ path: join(dir, 'preview.png') });
   execFileSync('tar', ['-czf', `${dir}.tar.gz`, '-C', join(dir, '..'), 'missing-part']);
   await page.locator('input[type=file]').setInputFiles(`${dir}.tar.gz`);
   await expect(app.dialog().getByText('What Missing Part may do')).toBeVisible();
   await expect(app.dialog().getByText('Notes about this package')).toHaveCount(0);
   await app.dialog().getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('row', { name: /Missing Part/ }).getByRole('button', { name: 'Try' }).click();
+  const row = page.getByRole('row', { name: /Missing Part/ });
+  // The picture of the package, then a parent's own, then the package's again.
+  const picture = row.locator('img');
+  await expect(picture).toHaveJSProperty('naturalWidth', 480);
+  const packed = await picture.getAttribute('src');
+  await row.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Picture' }).click();
+  await app.dialog().locator('input[type=file]').setInputFiles('../docs/guide/images/game-shapes.webp');
+  await app.dialog().getByRole('button', { name: 'Use the game’s own' }).click();
+  await expect(app.dialog().getByRole('button', { name: 'Use the game’s own' })).toHaveCount(0);
+  await expect(app.dialog().locator('img')).toHaveAttribute('src', packed!);
+  await page.keyboard.press('Escape');
+  await row.getByRole('button', { name: 'Try' }).click();
   await expect(app.dialog().getByText('Ready')).toBeVisible();
   const game = app.dialog().frameLocator('iframe');
   const [, first, sum] = /(\d+) \+ \? = (\d+)/.exec((await game.locator('#task').textContent())!)!;

@@ -62,7 +62,8 @@ class MainActivity : ComponentActivity() {
             val lockout = Lockout.state(app.store)
             val setup = !app.store.enrolled && page != Page.LICENSES
             val locked = app.store.enrolled && lockout != Lockout.State.NORMAL && page != Page.RECONNECT && page != Page.PIN && !page.admin
-            Themed(scene = setup || locked) {
+            // The grid of games scrolls by itself.
+            Themed(scroll = page != Page.GAMES || !app.store.enrolled || locked, scene = setup || locked) {
                 BackHandler(enabled = page !in setOf(Page.HOME, Page.SETUP)) { back() }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 when {

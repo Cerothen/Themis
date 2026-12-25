@@ -259,6 +259,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device/v1/custom-games/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The picture of a game (480 x 360 JPEG) */
+        get: operations["device-custom-game-preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/custom-games/{id}/state": {
         parameters: {
             query?: never;
@@ -1474,6 +1491,25 @@ export interface paths {
         put: operations["allow-custom-game-permissions"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-games/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The picture of a game (480 x 360 JPEG) */
+        get: operations["get-custom-game-preview"];
+        /** Set the picture of a game (PNG, JPEG or WebP; the middle 4 by 3 is kept). It comes before the one in the package */
+        put: operations["set-custom-game-preview"];
+        post?: never;
+        /** Go back to the picture in the package */
+        delete: operations["delete-custom-game-preview"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5191,6 +5227,10 @@ export interface components {
             key: string;
             /** @description From the active version */
             name: string;
+            /** @description Changes with its picture; missing when it has none */
+            preview?: string;
+            /** @description The picture was uploaded, not taken from the package */
+            previewOwn: boolean;
             /** @description Asked for by the active version, off until decided */
             undecided: string[] | null;
             versions: components["schemas"]["GamesVersion"][] | null;
@@ -5239,6 +5279,8 @@ export interface components {
             orientation: "LANDSCAPE" | "PORTRAIT" | "ANY";
             /** @description What the game asks for beyond a browser page */
             permissions: components["schemas"]["GamesPermission"][] | null;
+            /** @description The picture in the package that children see where they pick a game */
+            preview?: string;
             /** @enum {string} */
             replay: "EXACT" | "START" | "NONE";
             requiresAudio: boolean;
@@ -6116,6 +6158,7 @@ export interface components {
             orientation: string;
             packageHash: string;
             permissions: string[] | null;
+            preview?: string;
             requiresAudio: boolean;
             settings: {
                 [key: string]: unknown;
@@ -7825,6 +7868,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GamesGameState"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "device-custom-game-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Error */
@@ -11029,6 +11105,101 @@ export interface operations {
                 "application/json": components["schemas"]["Allow-custom-game-permissionsRequest"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-custom-game-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-custom-game-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-custom-game-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {

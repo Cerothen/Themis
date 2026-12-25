@@ -226,6 +226,7 @@ type Game struct {
 	MinSeconds      int            `json:"minSeconds"`
 	MinChrome       int            `json:"minChrome"`
 	FreeSkips       bool           `json:"freeSkips"`
+	Preview         string         `json:"preview"` // names its picture
 	Settings        map[string]any `json:"settings"`
 }
 

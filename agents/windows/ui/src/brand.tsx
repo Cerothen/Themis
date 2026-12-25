@@ -17,6 +17,7 @@ export function wear(b?: Look | null) {
   const main = look.color || MAIN, css = document.documentElement.style;
   for (const role of Object.keys(LOOK.mix.page)) css.setProperty(`--${role}`, sceneColor(role, 'page', main));
   const fill = sceneColor('fill', 'page', main), light = [1, 3, 5].reduce((n, i, k) => n + parseInt(fill.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k], 0);
+  css.setProperty('--accent', colors.accent);
   css.setProperty('--on', light > 165 ? '#000' : '#fff');
 }
 wear();

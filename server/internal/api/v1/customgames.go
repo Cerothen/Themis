@@ -39,6 +39,20 @@ type ReplayLink struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 }
 
+// GamePath names a game.
+type GamePath struct {
+	ID string `path:"id" maxLength:"64"`
+}
+
+// GamePreview answers with the picture of a game, or 404.
+func (d *Deps) GamePreview(ctx context.Context, id string) (*Image, error) {
+	b, err := d.Games.Preview(ctx, id)
+	if err != nil {
+		return nil, GameErr(err)
+	}
+	return &Image{ContentType: "image/jpeg", CacheControl: "private, max-age=3600", Body: b}, nil
+}
+
 func registerCustomGames(api huma.API, d *Deps) {
 	tags := []string{"Custom games"}
 	view := func(ctx context.Context) error {
@@ -87,6 +101,41 @@ func registerCustomGames(api huma.API, d *Deps) {
 				return nil, GameErr(err)
 			}
 			d.Audit(ctx, "custom_game.permissions", "custom-game/"+in.ID, in.Body.Allowed)
+			return nil, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "get-custom-game-preview", Method: http.MethodGet, Path: Prefix + "/custom-games/{id}/preview", Tags: tags,
+		Summary: "The picture of a game (480 x 360 JPEG)", Responses: imageResponse("image/jpeg")},
+		func(ctx context.Context, in *GamePath) (*Image, error) {
+			if err := view(ctx); err != nil {
+				return nil, err
+			}
+			return d.GamePreview(ctx, in.ID)
+		})
+	huma.Register(api, huma.Operation{OperationID: "set-custom-game-preview", Method: http.MethodPut, Path: Prefix + "/custom-games/{id}/preview", Tags: tags,
+		Summary: "Set the picture of a game (PNG, JPEG or WebP; the middle 4 by 3 is kept). It comes before the one in the package", DefaultStatus: http.StatusNoContent, MaxBodyBytes: games.MaxPreview},
+		func(ctx context.Context, in *struct {
+			GamePath
+			RawBody []byte `contentType:"application/octet-stream"`
+		}) (*struct{}, error) {
+			if err := auth.Require(auth.FromContext(ctx), "learning.edit"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.Games.SetPreview(ctx, in.ID, in.RawBody); err != nil {
+				return nil, GameErr(err)
+			}
+			d.Audit(ctx, "custom_game.preview_set", "custom-game/"+in.ID, nil)
+			return nil, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "delete-custom-game-preview", Method: http.MethodDelete, Path: Prefix + "/custom-games/{id}/preview", Tags: tags,
+		Summary: "Go back to the picture in the package", DefaultStatus: http.StatusNoContent},
+		func(ctx context.Context, in *GamePath) (*struct{}, error) {
+			if err := auth.Require(auth.FromContext(ctx), "learning.edit"); err != nil {
+				return nil, crud.Err(err)
+			}
+			if err := d.Games.ResetPreview(ctx, in.ID); err != nil {
+				return nil, GameErr(err)
+			}
+			d.Audit(ctx, "custom_game.preview_removed", "custom-game/"+in.ID, nil)
 			return nil, nil
 		})
 	huma.Register(api, huma.Operation{OperationID: "activate-custom-game-version", Method: http.MethodPut, Path: Prefix + "/custom-games/{id}/active", Tags: tags,

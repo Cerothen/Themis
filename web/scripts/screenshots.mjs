@@ -208,7 +208,7 @@ try {
   const android = join(root, 'agents/android/app/build/screens'), windows = join(root, 'agents/windows/ui/test-results/shots');
   const app = {
     'app-home': [android, 'en-home', 0.76], 'app-blocked': [android, 'blocked', 0.6], 'app-ask': [android, 'en-ask', 0.45], 'app-chores': [android, 'en-chores', 0.45], 'app-bank': [android, 'en-bank', 0.45],
-    'app-home-screen': [android, 'home-1280x800'], 'app-games': [android, 'en-games', 0.3], 'app-sign-in': [android, 'picker', 0.45], 'app-privacy': [android, 'en-privacy', 0.95],
+    'app-home-screen': [android, 'home-1280x800'], 'app-games': [android, 'games-tablet'], 'app-sign-in': [android, 'picker', 0.45], 'app-privacy': [android, 'en-privacy', 0.95],
     'app-admin': [windows, 'admin'], 'app-earning': [windows, 'play'], 'app-revoked': [windows, 'clicked-through'], 'windows-home': [windows, 'home'], 'windows-time-up': [windows, 'cover'], 'windows-setup': [windows, 'setup'],
   };
   for (const [name, [folder, file, part]] of Object.entries(app)) {

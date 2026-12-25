@@ -541,7 +541,11 @@
     "unsetHint": "Hier nicht festgelegt. Wenn keine andere Richtlinie es festlegt: {{value}}.",
     "on": "Ein",
     "off": "Aus",
-    "support": { "full": "Ja", "partial": "Teilweise", "none": "Nein" },
+    "support": {
+      "full": "Ja",
+      "partial": "Teilweise",
+      "none": "Nein"
+    },
     "onlyDevice": "Nur in Gerätrichtlinien. Eine Kinderrichtlinie hat diese Option nicht.",
     "onlyChild": "Nur in Kinderrichtlinien. Eine Gerätrichtlinie hat diese Option nicht."
   },
@@ -1119,8 +1123,8 @@
   "cg": {
     "needs": "Benötigt",
     "minChrome": "Läuft ab Chrome oder Android System WebView {{version}}. Ältere Geräte bieten es nicht an.",
-    "hint": "Ihre eigenen Spiele: eine .zip-, .tar-, .tar.gz-, .tar.zst-, .tar.xz- oder .tar.bz2-Datei mit den Dateien des Spiels. Die Spezifikation erklärt Ihnen oder einem KI-Assistenten wie Claude, Gemini oder Grok, wie man eines macht. Sie können auch ein mitgeliefertes Spiel herunterladen, ändern und hier hochladen, um es zu ersetzen. Ein Upload wird zur aktiven Version, frühere bleiben erhalten. Gespielte Runden stehen unter Berichte, Lernen.",
-    "spec": "Spezifikation für eigene Spiele",
+    "hint": "Ihre eigenen Spiele, gepackt als .zip oder .tar (auch .gz, .zst, .xz oder .bz2). Die Spielspezifikation erklärt Ihnen oder einem KI-Assistenten, wie man eines macht.\n\nUm ein mitgeliefertes Spiel zu ändern, laden Sie es herunter, ändern es und laden es hier hoch. Ein Upload wird zur aktiven Version, frühere bleiben erhalten.",
+    "spec": "Spielspezifikation",
     "upload": "Spiel hochladen",
     "delete": "Diese Version löschen?",
     "sessions": "Gespielte Runden",
@@ -1179,7 +1183,16 @@
     "deleteUnplayed": "Keine Runde im Lernbericht wurde mit dieser Version gespielt.",
     "otherVersion": "Die Version, mit der diese Runde gespielt wurde, wurde gelöscht. Dies ist Version {{version}}, die etwas anderes fragen oder die Antwort anders bewerten kann.",
     "noVoice": "Dieser Browser hat keine Stimme, die dieses Spiel vorlesen kann. Fügen Sie in den Spracheinstellungen des Systems eine englische Stimme hinzu oder nehmen Sie einen anderen Browser.",
-    "reset": "Zurücksetzen"
+    "reset": "Zurücksetzen",
+    "picture": {
+      "title": "Bild",
+      "of": "Bild von {{name}}",
+      "hint": "Kinder sehen es dort, wo sie ein Freizeitspiel auswählen. Die Mitte des Bildes bleibt, im Format 4 zu 3.",
+      "none": "Kein Bild",
+      "upload": "Bild hochladen",
+      "reset": "Bild des Spiels verwenden",
+      "remove": "Entfernen"
+    }
   },
   "add": {
     "title": "Gerät hinzufügen",

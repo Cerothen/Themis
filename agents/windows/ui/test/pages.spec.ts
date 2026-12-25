@@ -237,8 +237,12 @@ test('playing for time and in free time', async ({ page, pc }) => {
   // In free time "Another one" always brings a new puzzle.
   await pc.order('edit', { kind: 'child', path: pc.kids[0], method: `/children/${pc.kids[0]}`, body: { ...kid, earningOverrideId: earning.id, arcade: [{ gameId: sums.id }] } });
   await pc.order('window', { mode: 'unlimited' });
-  await page.getByRole('button', { name: 'Arithmetic', exact: true }).click();
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  const tile = page.getByRole('button', { name: 'Arithmetic', exact: true });
+  await expect(tile.locator('img')).toHaveJSProperty('naturalWidth', 480);
+  await shot(page, 'games');
+  await tile.click();
+  await shot(page, 'grades');
+  await page.getByRole('dialog').getByRole('button', { name: /your grade/ }).click();
   for (let i = 0; i < 2; i++) {
     await ready();
     const src = await page.locator('iframe').getAttribute('src');

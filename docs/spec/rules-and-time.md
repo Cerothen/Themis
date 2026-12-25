@@ -72,7 +72,7 @@ iOS works its steps out ahead, when nobody can know how much of the granted time
 
 ## Free-time games
 
-A list of games and game groups on each child, shown in the app when `games.arcade` is on. The child picks the game and its grade. Playing uses screen time and earns nothing, unless an earning profile has `arcadeToLearning`.
+A list of games and game groups on each child, shown in the app when `games.arcade` is on. It is a grid that scrolls as one list: each game's preview picture ([custom-games.md](custom-games.md#server)) with its name on a dark band over the bottom, two beside each other on a phone and four on a tablet. A tap opens a pop-up with the grades the game has, the child's own (or the nearest) outlined; a tap on a grade starts the game. Playing uses screen time and earns nothing, unless an earning profile has `arcadeToLearning`.
 
 ## Shared devices and sign-in
 

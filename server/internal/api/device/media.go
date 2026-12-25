@@ -162,6 +162,15 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 			}
 			return sendFile(d.Games.Path(v.PackageHash), "application/x-tar")
 		})
+	huma.Register(api, huma.Operation{OperationID: "device-custom-game-preview", Method: http.MethodGet, Path: Prefix + "/custom-games/{id}/preview", Tags: tags, Summary: "The picture of a game (480 x 360 JPEG)", Responses: binary("image/jpeg")},
+		func(ctx context.Context, in *struct {
+			ID string `path:"id" maxLength:"64"`
+		}) (*v1.Image, error) {
+			if _, err := need(ctx); err != nil {
+				return nil, err
+			}
+			return d.GamePreview(ctx, in.ID)
+		})
 	huma.Register(api, huma.Operation{OperationID: "device-custom-game-sessions", Method: http.MethodPost, Path: Prefix + "/custom-games/sessions", Tags: tags, Summary: "Upload played rounds (a repeated id is ignored)"},
 		func(ctx context.Context, in *struct {
 			Body struct {

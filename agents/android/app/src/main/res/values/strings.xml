@@ -173,8 +173,8 @@
     <string name="use_it">Use it</string>
     <string name="save_it">Save it for later</string>
     <string name="no_games">There are no games here yet. A parent can add some.</string>
-    <string name="pick_grade">How hard?</string>
-    <string name="play">Play</string>
+    <string name="pick_grade">Pick a grade to start</string>
+    <string name="your_grade">your grade</string>
     <string name="ask_parent_change">Only a parent can change this.</string>
     <string name="needs_server">The server can’t be reached. Try again later.</string>
     <string name="sign_in_now">First sign in the way you do now.</string>

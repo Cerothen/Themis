@@ -38,6 +38,8 @@ data class CustomPackage(
     val minChrome: Int = 0,
     /** Skipping it costs none of the skips an earning profile gives. */
     val freeSkips: Boolean = false,
+    /** Names its picture: another picture has another one. Empty without a picture. */
+    val preview: String = "",
     val settings: JsonObject = JsonObject(emptyMap()),
 ) {
     /** Whether the game may load from [host]. */

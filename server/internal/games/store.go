@@ -102,6 +102,7 @@ func Unpack(b []byte) (*Manifest, []file, error) {
 		return nil, nil, err
 	}
 	noteRefs(m, files)
+	checkPreview(m, files)
 	return m, files, nil
 }
 
@@ -168,6 +169,9 @@ type Game struct {
 	Builtin  bool      `json:"builtin" doc:"A game of the server; uploaded versions may replace it"`
 	Name     string    `json:"name" doc:"From the active version"`
 	Versions []Version `json:"versions"`
+	Preview  string    `json:"preview,omitempty" doc:"Changes with its picture; missing when it has none"`
+	// PreviewOwn tells a parent's picture from the one in the package.
+	PreviewOwn bool `json:"previewOwn" doc:"The picture was uploaded, not taken from the package"`
 	// Permissions as decided by a parent, and what the active version still waits for.
 	Allowed   map[string]bool `json:"allowed" doc:"Decisions by permission name, or internet:<host>"`
 	Undecided []string        `json:"undecided" doc:"Asked for by the active version, off until decided"`
@@ -421,6 +425,10 @@ func (s *Store) List(ctx context.Context) ([]Game, error) {
 	if err != nil {
 		return nil, err
 	}
+	previews, err := ownPreviews(ctx, s.DB)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT `+versionCols+versionFrom+versionOrder)
 	if err != nil {
 		return nil, err
@@ -434,7 +442,8 @@ func (s *Store) List(ctx context.Context) ([]Game, error) {
 		}
 		if len(out) == 0 || out[len(out)-1].ID != v.GameID {
 			a := allowed[v.GameID]
-			out = append(out, Game{ID: v.GameID, Key: KeyOf(v.GameID), Builtin: IsBuiltin(v.GameID), Name: v.Manifest.Name, Allowed: a, Undecided: v.Manifest.Undecided(a)})
+			out = append(out, Game{ID: v.GameID, Key: KeyOf(v.GameID), Builtin: IsBuiltin(v.GameID), Name: v.Manifest.Name, Allowed: a, Undecided: v.Manifest.Undecided(a),
+				Preview: previewMark(previews[v.GameID], v), PreviewOwn: previews[v.GameID] != ""})
 		}
 		out[len(out)-1].Versions = append(out[len(out)-1].Versions, v)
 	}

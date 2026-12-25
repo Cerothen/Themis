@@ -10,9 +10,10 @@ When someone gives you this document and asks for a game:
 
 1. Decide the learning goal, the grades and how one round is played. If they didn't say, choose sensibly, say what you chose, and carry on. Prefer something to do and to look at over a plain question with buttons ([section 8.1](#81-make-it-fun)).
 2. Write `manifest.json` ([section 4](#4-manifestjson)) and `index.html` ([section 5](#5-indexhtml-and-the-runtime)). Start from the complete example in [section 9](#9-complete-example); it already does everything that is required, and shows a small animation and words that light up as they are read. Put CSS and JavaScript inside `index.html` unless the game is large.
-3. Check your work against [section 10](#10-checklist).
-4. Deliver **one archive**, such as `my-game-1.0.0.zip`, with `manifest.json` and `index.html` at its top ([section 3](#3-the-package)). If you can't create files, give every file in full, each in its own code block under its file name, and the command that packs them.
-5. When you change a game that was already delivered, keep its `id` and raise its `version`.
+3. Make `preview.png`, the one picture children pick the game by ([section 4.5](#45-the-preview-picture)).
+4. Check your work against [section 10](#10-checklist).
+5. Deliver **one archive**, such as `my-game-1.0.0.zip`, with `manifest.json`, `index.html` and `preview.png` at its top ([section 3](#3-the-package)). If you can't create files, give every file in full, each in its own code block under its file name, and the command that packs them.
+6. When you change a game that was already delivered, keep its `id` and raise its `version`.
 
 Don't invent manifest keys, `MDMBridge` functions or permissions. What isn't in this document doesn't exist.
 
@@ -49,6 +50,7 @@ The grades, with the usual age and what to expect. JK and SK are the two kinderg
 my-game-1.0.0.zip
 ├── manifest.json      required
 ├── index.html         required
+├── preview.png        recommended: the one picture children pick the game by (section 4.5)
 └── assets/            optional: scripts, styles, pictures, sounds, fonts, WebAssembly
 ```
 
@@ -74,7 +76,7 @@ Compress-Archive -Path * -DestinationPath ..\my-game-1.0.0.zip
 ```python
 import zipfile
 with zipfile.ZipFile("my-game-1.0.0.zip", "w", zipfile.ZIP_DEFLATED) as z:
-    for name in ["manifest.json", "index.html"]:
+    for name in ["manifest.json", "index.html", "preview.png"]:
         z.write(name)
 ```
 
@@ -102,6 +104,7 @@ A wrong value here doesn't stop the upload: the default is used and the parent s
 | --- | --- | --- | --- |
 | `kind` | string | `"LEARNING"` | `"LEARNING"` or `"ARCADE"` |
 | `description` | string | none | What a parent reads before allowing the game. At most 1000 characters |
+| `preview` | string | none | The picture children see where they pick a game, as its path in the package, such as `"preview.png"`. See [4.5](#45-the-preview-picture) |
 | `curriculumStrands` | array of strings | `[]` | Your own tags, such as `["MATH_TIME"]`. At most 50 |
 | `supportedLocales` | array of strings | `["en"]` | Languages the game has text for, as language tags: `["en", "fr"]`. The first is the fallback |
 | `orientation` | string | `"ANY"` | `"ANY"`, `"LANDSCAPE"` or `"PORTRAIT"`. The app turns the screen; the web viewer doesn't |
@@ -137,6 +140,7 @@ Every field has `key` (a letter, then letters, digits or `_`; at most 40 charact
   "version": "1.0.0",
   "description": "Hear a word and pick the picture that starts with the same sound.",
   "kind": "LEARNING",
+  "preview": "preview.png",
   "supportedGrades": ["SK", "G1"],
   "curriculumStrands": ["LANGUAGE_PHONICS"],
   "supportedLocales": ["en", "fr"],
@@ -159,6 +163,46 @@ Every field has `key` (a letter, then letters, digits or `_`; at most 40 charact
   ]
 }
 ```
+
+### 4.5 The preview picture
+
+Children pick a game from a grid of pictures. A package SHOULD hold **exactly one picture for that**; no icon, logo, banner or second size is needed. Pictures that the game itself uses are up to you and have nothing to do with it.
+
+| | |
+| --- | --- |
+| File | `preview.png` at the top of the package, beside `manifest.json` |
+| In the manifest | `"preview": "preview.png"`. Without this line the picture isn't found, whatever its name |
+| Format | PNG. JPEG (`preview.jpg`) and WebP (`preview.webp`, not animated) work too. **No SVG, no GIF** |
+| Size | 960 by 720 pixels, which is 4 wide by 3 high. At least 480 by 360. Of another shape only the middle 4 by 3 is shown |
+| Weight | Under 300 KB; 8 MB is the limit |
+| Background | Filled to all four edges. See-through parts turn white |
+
+What to show:
+
+- The game at its most typical moment, large and simple: a few bright shapes on a plain background. On a phone it is about 2 cm wide.
+- **Nothing that matters in the bottom quarter.** Themis lays a dark band with the game's name over it. Keep a little room at the other edges too, because the corners are rounded.
+- No title and no sentences: the name is on the band, and the youngest can't read. Numbers or letters that belong to the game are fine.
+
+How to make it, best first: take a screenshot of the running game in a window of 960 by 720 pixels, with headings and buttons hidden; or draw it with a few lines of code. This makes the picture for the example in [section 9](#9-complete-example), with Python and Pillow:
+
+```python
+from PIL import Image, ImageDraw
+
+picture = Image.new("RGB", (960, 720), "#14213d")
+d = ImageDraw.Draw(picture)
+d.rectangle((0, 470, 960, 720), fill="#3a86c8")                                     # water
+for x in (0, 840):
+    d.rectangle((x, 370, x + 120, 720), fill="#5a8f4e")                             # banks
+d.rectangle((120, 370, 480, 430), fill="#e0b070", outline="#14213d", width=5)       # the plank that is there
+d.rectangle((490, 210, 830, 270), fill="#7bd389", outline="#14213d", width=5)       # the one that drops in
+d.rounded_rectangle((170, 270, 390, 340), 24, fill="#ff6b6b")                       # car
+d.polygon(((210, 275), (240, 215), (320, 215), (350, 275)), fill="#dff3ff")
+for x in (220, 340):
+    d.ellipse((x - 30, 312, x + 30, 372), fill="#222222")
+picture.save("preview.png")
+```
+
+A picture that is missing, broken or of another kind never stops the upload: the parent sees a note and the game appears with its name alone. So if you can't make picture files, leave both the file and the `preview` line out and say so; a parent can add a picture under **Learning › Custom games**, in the game's menu under **Picture**.
 
 ## 5. index.html and the runtime
 
@@ -488,7 +532,7 @@ A build tool can do the syntax for you (`target: "es2022"` in esbuild or Vite), 
 
 ## 9. Complete example
 
-Two files. Packed together they install and run as they are. Copy the structure for your own game.
+Two files, and `preview.png` from [section 4.5](#45-the-preview-picture). Packed together they install and run as they are. Copy the structure for your own game.
 
 A bridge has a gap, and the child picks the plank that fills it. The plank drops in, so the child sees whether it is too short, too long or right, and then the car drives across. 🔊 reads the question and lights up each word.
 
@@ -502,6 +546,7 @@ A bridge has a gap, and the child picks the plank that fills it. The plank drops
   "version": "1.0.0",
   "description": "Pick the plank that fills the gap in the bridge, and so completes the sum.",
   "kind": "LEARNING",
+  "preview": "preview.png",
   "supportedGrades": ["G1", "G2", "G3"],
   "curriculumStrands": ["MATH_NUMBER"],
   "supportedLocales": ["en", "fr"],
@@ -826,6 +871,7 @@ A bridge has a gap, and the child picks the plank that fills it. The plank drops
 - [ ] An action game: it pauses, runs at the same speed on every device, and can always be won.
 - [ ] It fits a small phone upright and a tablet sideways without scrolling.
 - [ ] `ecmaVersion` is the version the code really needs, library functions and CSS included.
+- [ ] `preview.png` is in the package and named by `preview`: 960 by 720, filled to the edges, no title, nothing important in the bottom quarter.
 - [ ] `version` is higher than in the last delivery.
 
 **Testing.** **Try** in the web app plays the game with any grade and seed. In a learning game the same seed must give the same question twice. The permissions window lists notes about anything odd in the package.

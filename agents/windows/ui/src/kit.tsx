@@ -19,7 +19,7 @@ export interface Admin {
 export interface View {
   version: string; os: string; debug: boolean; lang: string; account: string; brand?: { name: string; logo: string; wordmark: string; color: string; background: string; picture: string } | null; away: boolean; enrolled: boolean; link: string; rules: boolean; cover: string; exempt: boolean; lockout: string;
   children: Kid[] | null; asks: boolean; child: Kid | null; canChangeSignIn: boolean; day: Day | null; ask: { max: number; step: number; pending: number } | null;
-  chores: { id: string; name: string; reward: number; status: string }[] | null; games: { key: string; name: string; grades: string[]; own: string }[] | null; earn: boolean;
+  chores: { id: string; name: string; reward: number; status: string }[] | null; games: { key: string; name: string; grades: string[]; own: string; picture: string }[] | null; earn: boolean;
   bank: { seconds: number; usable: boolean; planned: number } | null; open: Named[] | null; play: Playing | null; message: { title: string; body: string } | null;
   blocked: { id: string; label: string; reason: string; rule: string } | null; askApps: boolean; sharing: string;
   privacy: { collects: Record<string, boolean>; retention: Record<string, number> } | null; admin: Admin | null;

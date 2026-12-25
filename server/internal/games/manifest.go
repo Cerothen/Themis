@@ -66,6 +66,7 @@ type Manifest struct {
 	Version           string         `json:"version"`
 	Kind              string         `json:"kind" enum:"LEARNING,ARCADE" doc:"ARCADE games have no learning goal and earn nothing by themselves"`
 	Description       string         `json:"description,omitempty" required:"false"`
+	Preview           string         `json:"preview,omitempty" required:"false" doc:"The picture in the package that children see where they pick a game"`
 	SupportedGrades   []string       `json:"supportedGrades"`
 	CurriculumStrands []string       `json:"curriculumStrands,omitempty" required:"false"`
 	SupportedLocales  []string       `json:"supportedLocales"`
@@ -151,6 +152,7 @@ func ParseManifest(b []byte) (*Manifest, error) {
 	m.ID, m.Version = optional(r, "id", ""), optional(r, "version", "")
 	m.Name = strings.TrimSpace(optional(r, "name", ""))
 	m.Description = cut(optional(r, "description", ""), 1000)
+	m.Preview = optional(r, "preview", "")
 	switch {
 	case len(m.ID) > 64 || !idRe.MatchString(m.ID):
 		return nil, invalid("id must be kebab-case letters and digits, at most 64 characters")

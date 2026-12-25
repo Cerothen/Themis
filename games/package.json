@@ -9,7 +9,8 @@
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
-    "layout": "node layout.mjs"
+    "layout": "node layout.mjs",
+    "preview": "node preview.mjs"
   },
   "dependencies": {
     "preact": "^11.3.0"

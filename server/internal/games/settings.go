@@ -61,6 +61,10 @@ func BundleGames(ctx context.Context, q querier) ([]policy.CustomGame, error) {
 		chosen[id], allowed[id] = v, a
 	}
 	rows.Close()
+	previews, err := ownPreviews(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	if rows, err = q.QueryContext(ctx, `SELECT `+versionCols+versionFrom+versionOrder); err != nil {
 		return nil, err
 	}
@@ -74,6 +78,7 @@ func BundleGames(ctx context.Context, q querier) ([]policy.CustomGame, error) {
 		if len(out) == 0 || out[len(out)-1].ID != v.GameID {
 			g := BundleGameOf(v, chosen[v.GameID], allowed[v.GameID])
 			g.FreeSkips = free[v.GameID]
+			g.Preview = previewMark(previews[v.GameID], v)
 			out = append(out, g)
 		}
 	}

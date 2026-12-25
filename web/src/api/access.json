@@ -62,6 +62,11 @@
   "/custom-games/sessions": [
     "reports.view"
   ],
+  "/custom-games/{}/preview": [
+    "learning.edit",
+    "policies.view",
+    "reports.view"
+  ],
   "/custom-games/{}/versions/{}/package": [
     "learning.edit",
     "policies.view",
