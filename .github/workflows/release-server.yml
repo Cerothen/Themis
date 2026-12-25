@@ -1,26 +1,49 @@
 name: Release
+# Start it from main with Actions > Release > Run workflow: it takes the time as the version and makes
+# the tag once everything passed. A tag s... that somebody pushes does the same.
 on:
+  workflow_dispatch:
   push:
     tags: ['s*']
+
+# Two at a time would fight over which is the latest.
+concurrency:
+  group: release
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.name.outputs.tag }}
+    steps:
+      - id: name
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/s[0-9]*) tag=$GITHUB_REF_NAME ;;
+            refs/heads/main) tag=$(date -u +s%y.%m.%d%H%M) ;;
+            *) echo "::error::Releases are made from main"; exit 1 ;;
+          esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   # All checks and packages, as in a run by hand; nothing is published when one fails.
   build:
+    needs: version
     uses: ./.github/workflows/ci.yml
     with:
-      version: ${{ github.ref_name }}
+      version: ${{ needs.version.outputs.tag }}
 
   codeql:
+    needs: version
     uses: ./.github/workflows/codeql.yml
     permissions:
       contents: read
       security-events: write
 
   image:
-    needs: [build, codeql]
+    needs: [version, build, codeql]
     if: ${{ !failure() && !cancelled() }} # CodeQL is skipped while the repository is private
     runs-on: ubuntu-latest
     permissions:
@@ -41,12 +64,12 @@ jobs:
           platforms: linux/amd64,linux/arm64,linux/arm/v7
           push: true
           build-args: |
-            VERSION=${{ github.ref_name }}
+            VERSION=${{ needs.version.outputs.tag }}
             COMMIT=${{ github.sha }}
-          tags: ghcr.io/cerothen/themis:${{ github.ref_name }}
+          tags: ghcr.io/cerothen/themis:${{ needs.version.outputs.tag }}
 
   publish:
-    needs: [build, image]
+    needs: [version, build, image]
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
@@ -70,16 +93,16 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.version.outputs.tag }}
         # The apps go out unsigned; each server signs them with its own key. The notes end by saying so.
         # Alpha: every release is marked as a pre-release.
         run: |
           mv apk/app-release-unsigned.apk "release/themis-agent-$TAG.apk"
           mv exe/app-setup.exe "release/themis-agent-$TAG.exe"
           (cd release && rm -f checksums.txt && sha256sum * > ../checksums.txt && mv ../checksums.txt .)
-          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq .body > notes.md
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" --jq .body > notes.md
           cat deploy/release-notes.md >> notes.md
-          gh release create "$TAG" release/* --title "Themis alpha $TAG" --notes-file notes.md --prerelease
+          gh release create "$TAG" release/* --target "$GITHUB_SHA" --title "Themis alpha $TAG" --notes-file notes.md --prerelease
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
@@ -87,5 +110,5 @@ jobs:
           password: ${{ github.token }}
       - name: The image becomes the latest
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: docker buildx imagetools create -t ghcr.io/cerothen/themis:latest "ghcr.io/cerothen/themis:$TAG"

@@ -31,7 +31,7 @@ The user guide explains versions in `docs/guide/versions.md`.
 ## Branches
 
 - `dev`: all development work.
-- `main`: full releases only. A release is a merge from `dev` to `main` and a tag per component that changed.
+- `main`: full releases only. A release is a merge from `dev` to `main` and a tag for the server's version; the apps of the same commit are attached to it.
 
 ## CI builds
 
@@ -39,4 +39,4 @@ Nothing builds on a push or a pull request, to stay within the account's Actions
 
 The jobs run side by side and don't wait for each other: server tests, web app (types, tests, lint, browser), server packages (three groups of platforms), Android tests with lint and the debug APK, and the release APK, which takes longest. Each kind of Go build and Gradle keep their own cache.
 
-A pushed tag `s…` runs the same workflow and builds the Docker image meanwhile. The apps for devices are published unsigned ([why](device-onboarding.md#signing)), and `deploy/release-notes.md` goes to the end of the release notes. Only when everything passed does it publish to GitHub Releases and mark the image as `latest`.
+A release is made from `main`: Actions > Release > Run workflow. It takes the time as the version, and a pushed tag `s…` does the same with its own name. It runs the same checks, the security job and CodeQL, and builds the Docker image meanwhile. The apps for devices are published unsigned ([why](device-onboarding.md#signing)), and `deploy/release-notes.md` goes to the end of the release notes. Only when everything passed does it make the tag, publish to GitHub Releases and mark the image as `latest`.
