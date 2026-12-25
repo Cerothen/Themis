@@ -1,4 +1,4 @@
-import { Avatar, Badge, Button, CloseButton, FileButton, Group, NumberInput, PasswordInput, Select, SimpleGrid, Stack, Switch, Text } from '@mantine/core';
+import { Alert, Avatar, Badge, Button, CloseButton, FileButton, Group, NumberInput, PasswordInput, Select, SimpleGrid, Stack, Switch, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -87,12 +87,13 @@ export function ChildTempWindows({ id }: { id: string }) {
   const [minutes, setMinutes] = useState(60);
   const [limit, setLimit] = useState(30);
   const [earn, setEarn] = useState(false);
+  const [bank, setBank] = useState(false);
   const q = useQuery({ queryKey: ['temp-windows', id], queryFn: () => unwrap(api.GET('/api/v1/children/{id}/temp-windows', { params: { path: { id } } })) });
   const reload = () => void qc.invalidateQueries({ queryKey: ['temp-windows', id] });
   const add = useMutation({
     mutationFn: () => {
       const now = Date.now();
-      return unwrap(api.POST('/api/v1/children/{id}/temp-windows', { params: { path: { id } }, body: { mode, limitMinutes: mode === 'time_limited' ? limit : 0, earningAllowed: mode !== 'unlimited' && earn, allowBank: mode === 'time_limited', startsAt: new Date(now).toISOString(), endsAt: new Date(now + minutes * 60_000).toISOString() } as Schemas['TempWindow'] }));
+      return unwrap(api.POST('/api/v1/children/{id}/temp-windows', { params: { path: { id } }, body: { mode, limitMinutes: mode === 'time_limited' ? limit : 0, earningAllowed: mode !== 'unlimited' && earn, allowBank: mode === 'time_limited' && bank, startsAt: new Date(now).toISOString(), endsAt: new Date(now + minutes * 60_000).toISOString() } as Schemas['TempWindow'] }));
     },
     onSuccess: reload,
     onError: failed,
@@ -117,6 +118,8 @@ export function ChildTempWindows({ id }: { id: string }) {
           <Button loading={add.isPending} onClick={() => add.mutate()}>{t('kid.start')}</Button>
         </Group>
         {mode !== 'unlimited' && <Switch {...info('canEarn', t('f.canEarn'))} checked={earn} onChange={(e) => setEarn(e.currentTarget.checked)} />}
+        {mode === 'time_limited' && <Switch {...info('allowBank', t('f.allowBank'))} checked={bank} onChange={(e) => setBank(e.currentTarget.checked)} />}
+        {mode === 'time_limited' && earn && !bank && <Alert color="yellow" variant="light">{t('f.bankWarning')}</Alert>}
       </Stack>
     </KtFieldset>
   );

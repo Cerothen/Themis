@@ -58,7 +58,8 @@ export function QuickActions() {
   });
   const start = (mode: Mode, limitMinutes = 0) => {
     const ends = endOf(lasts);
-    const body = { mode, limitMinutes, earningAllowed: false, allowBank: mode === 'time_limited', startsAt: new Date().toISOString(), endsAt: ends.toISOString() } as Schemas['TempWindow'];
+    // Quick means strict: the limit is all there is. The child's own page has the choice.
+    const body = { mode, limitMinutes, earningAllowed: false, allowBank: false, startsAt: new Date().toISOString(), endsAt: ends.toISOString() } as Schemas['TempWindow'];
     run.mutate({
       done: t('live.temp', { mode: `${t(`kid.mode.${mode}`)}${limitMinutes ? ` (${fmt.duration(limitMinutes * 60)})` : ''}`, when: fmt.time(ends.toISOString()) }),
       what: (c) => unwrap(api.POST('/api/v1/children/{id}/temp-windows', { params: { path: { id: c.id } }, body })),

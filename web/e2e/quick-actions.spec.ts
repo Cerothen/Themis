@@ -28,6 +28,8 @@ test('extra time and changed rules for several children at once', async ({ app, 
   await page.getByRole('menuitem', { name: '30m', exact: true }).click();
   await expect(page.getByText(/^Quick Two: Time limited \(30m\) until/)).toBeVisible();
   expect(await modes()).toEqual({ ...before, 'Quick One': 'no_access', 'Quick Two': 'time_limited' });
+  const two = ((await app.api('GET', '/live')) as Live).children.find((c) => c.name === 'Quick Two')!;
+  expect(await app.api('GET', `/children/${two.id}/temp-windows`), 'the limit is all there is').toMatchObject([{ limitMinutes: 30, earningAllowed: false, allowBank: false }]);
 
   await quick.getByRole('button', { name: /^\+15m/ }).click();
   await expect(page.getByText('Quick Two: 15m extra')).toBeVisible();

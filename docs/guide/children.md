@@ -16,7 +16,7 @@ To tell several children something, tick them and press **Send a message**, or u
 
 - **Used today** counts all devices together. **In the bank** is time saved for later.
 - **Give now** adds minutes to the window that is running, or opens the device for that long when it is locked. **Add to bank** adds to the savings. **Take now** and **Take from bank** do the opposite; *Take now* needs a running time-limited window. A balance never goes below 0.
-- **Change the rules for a while** starts a temporary window from this moment, for the time you type. It beats every schedule until it ends, on every device. Only one runs at a time: a new one replaces it, and the old one doesn't come back. Extra time given during *No access* replaces it as well. For several children at once use the [dashboard](dashboard.md).
+- **Change the rules for a while** starts a temporary window from this moment, for the time you type. It beats every schedule until it ends, on every device. Only one runs at a time: a new one replaces it, and the old one doesn't come back. Extra time given during *No access* replaces it as well. With *Time limited* you also choose whether the child may earn time and spend [banked time](time-and-bank.md#the-bank) meanwhile; both are off until you turn them on. For several children at once use the [dashboard](dashboard.md).
 
 | Access | Use it for |
 | --- | --- |
