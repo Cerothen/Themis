@@ -61,6 +61,7 @@ Themis can watch, lock and erase a family's devices. This page says what it defe
 These are known and stay, because closing them would take away a function or isn't possible.
 
 - **"Accept any certificate"** (`security.allowUntrustedCerts`, off by default) lets somebody in between read what a device sends and use its session for up to an hour. They still can't give it other rules. Settings warns while it is on.
+- **A code typed by hand without the fingerprint** makes the device trust the first server that answers. The page says so; the QR code, USB setup and downloads carry the fingerprint.
 - **A backup without a passphrase**, or the whole data folder, holds everything.
 - **An enrolled device is trusted about itself.** Someone who takes the app apart on their own device can report wrong screen time or learning results for the children of that device.
 - **A device holds hashes** of its PIN and its children's sign-ins, so that they work offline. Someone who gets full access to its storage can try all six-digit PINs. Each device has its own.

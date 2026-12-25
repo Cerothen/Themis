@@ -29,8 +29,6 @@ For **Full** on Android 11 and later the app walks you through wireless debuggin
 
 If Android says "there are already some accounts" after you removed them all, restart the device, wait two minutes and try again. Android 14 and later count accounts in the background and refuse until that is done.
 
-![Typing the code by hand](images/windows-setup.webp)
-
 ## 3. Say who uses it
 
 Open the device and its **Rules** tab: one child by default, or "ask" for a shared device, where each child taps their name and signs in the way set for them (nothing, PIN, password, symbol or pattern).
@@ -59,6 +57,8 @@ Windows 10 or 11 on a 64-bit PC, Home included. The page needs Microsoft's WebVi
 3. Open **Devices › Windows › Add device** and press **Download installer**. It knows your server and works once, for 30 minutes.
 4. Run it on the computer. Windows doesn't know your server's key, so it may say it protected your PC: **More info**, then **Run anyway**. With Smart App Control on there is no such choice; it has to be turned off first.
 5. Open the computer in the web app, tab **Rules**. It lists the Windows accounts. Choose the child for each; an account without one uses the default child or asks who is there. Accounts of administrators have **No rules** until you change that.
+
+![Typing the code by hand](images/windows-setup.webp)
 
 What a child sees:
 
