@@ -1,16 +1,19 @@
 package core_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
 	"github.com/miekg/dns"
 
 	"github.com/Cerothen/themis/agents/windows/core"
@@ -367,6 +370,44 @@ func TestLive(t *testing.T) {
 			t.Errorf("%s: %v; done: %v", c.kind, r, pc.Events)
 		}
 	}
+	// A live view gives pictures, and sound once that is asked for.
+	r, err := s.Command(dev, "start_live_share", obj{"control": false})
+	must(err)
+	if r["status"] != "done" || slices.ContainsFunc(pc.Events, func(e string) bool { return strings.Contains(e, "hears") }) {
+		t.Errorf("live view: %v, %v", r, pc.Events)
+	}
+	ctx, stop := context.WithTimeout(t.Context(), 30*time.Second)
+	defer stop()
+	view, err := s.Watch(ctx, dev)
+	must(err)
+	must(view.Write(ctx, websocket.MessageText, []byte(`{"type":"sound","on":true}`)))
+	next := func(sound bool) {
+		t.Helper()
+		for {
+			_, b, err := view.Read(ctx)
+			must(err)
+			if bytes.HasPrefix(b, []byte("SND1")) {
+				if !sound || len(b) != 8+core.SoundRate/5 {
+					t.Errorf("sound of %d bytes, asked for: %v", len(b), sound)
+				}
+				return
+			}
+			must(view.Write(ctx, websocket.MessageText, []byte(`{"type":"next"}`)))
+			if !sound {
+				return
+			}
+		}
+	}
+	next(false)
+	_, err = s.Command(dev, "start_live_share", obj{"control": false, "sound": true})
+	must(err)
+	next(true)
+	if !slices.ContainsFunc(pc.Events, func(e string) bool { return strings.HasSuffix(e, "|A parent hears what this device plays.") }) {
+		t.Errorf("nobody told the child about the sound: %v", pc.Events)
+	}
+	_ = view.CloseNow()
+	_, err = s.Command(dev, "stop_live_share", nil)
+	must(err)
 	for _, kind := range []string{"suspend_app", "uninstall_app"} {
 		r, _ := s.Command(dev, kind, obj{"package": core.Self}) // the server refuses it already
 		if r["status"] == "done" || pc.Did("uninstall "+core.Self) {
@@ -388,7 +429,7 @@ func TestLive(t *testing.T) {
 			t.Errorf("%s: %v; done: %v", c.kind, r, pc.Events)
 		}
 	}
-	r, err := s.Command(dev, "package_list", nil)
+	r, err = s.Command(dev, "package_list", nil)
 	must(err)
 	if l, _ := json.Marshal(r["result"]); !strings.Contains(string(l), `"available":"2.47"`) || !strings.Contains(string(l), `"managers":[`) {
 		t.Errorf("packages: %v", r)

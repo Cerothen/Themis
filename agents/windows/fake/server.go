@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/coder/websocket"
+
 	"github.com/Cerothen/themis/agents/windows/core"
 )
 
@@ -230,4 +232,14 @@ func (s *Server) Log() string {
 	b, _ := os.ReadFile(filepath.Join(s.dir, "log"))
 	l := strings.Split(string(b), "\n")
 	return strings.Join(l[max(0, len(l)-30):], "\n")
+}
+
+// Watch opens a live view of a device.
+func (s *Server) Watch(ctx context.Context, device string) (*websocket.Conn, error) {
+	ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(s.URL, "http")+"/api/v1/devices/"+device+"/live/ws",
+		&websocket.DialOptions{HTTPClient: &http.Client{Jar: s.http.Jar}, HTTPHeader: http.Header{"Origin": {s.URL}}})
+	if err == nil {
+		ws.SetReadLimit(4 << 20)
+	}
+	return ws, err
 }
