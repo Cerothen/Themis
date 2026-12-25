@@ -1,8 +1,15 @@
 package ca
 
 import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"flag"
 	"os"
 	"testing"
@@ -25,7 +32,14 @@ type signedResponse struct {
 	Nonce     string   `json:"nonce"`
 	Time      int64    `json:"time"`
 	Signature string   `json:"signature"`
+	// Device is the certificate of a device of the same server, which may never answer for it.
+	Device string `json:"device"`
 }
+
+// noRecord stands in for the database.
+type noRecord struct{ Querier }
+
+func (noRecord) ExecContext(context.Context, string, ...any) (sql.Result, error) { return nil, nil }
 
 func TestSignedResponseFixture(t *testing.T) {
 	if *update {
@@ -48,6 +62,15 @@ func TestSignedResponseFixture(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.Signature = base64.StdEncoding.EncodeToString(sig)
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		device, err := a.issueFor(t.Context(), noRecord{}, "device-1", &key.PublicKey, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Device = base64.StdEncoding.EncodeToString(device.Raw)
 		b, _ := json.MarshalIndent(f, "", "  ")
 		if err := os.WriteFile(signedFixture, append(b, '\n'), 0o644); err != nil {
 			t.Fatal(err)
@@ -63,5 +86,25 @@ func TestSignedResponseFixture(t *testing.T) {
 	}
 	if want := "themis-response-v1"; string(ResponseMessage(f.Method, f.Path, []byte(f.Body), f.Nonce, time.Unix(f.Time, 0))[:len(want)]) != want {
 		t.Fatal("message format changed: rerun with -update and change the agents")
+	}
+
+	// The reference check takes the server's certificate and refuses the device's.
+	der := func(s string) []byte {
+		b, err := base64.StdEncoding.DecodeString(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	pinned, err := x509.ParseCertificate(der(f.Chain[len(f.Chain)-1]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(f.Time, 0)
+	if err := VerifyResponse([][]byte{der(f.Chain[0])}, pinned, f.Method, f.Path, []byte(f.Body), f.Nonce, at, at, der(f.Signature)); err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifyResponse([][]byte{der(f.Device)}, pinned, f.Method, f.Path, []byte(f.Body), f.Nonce, at, at, der(f.Signature)); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("a device answered for the server: %v", err)
 	}
 }

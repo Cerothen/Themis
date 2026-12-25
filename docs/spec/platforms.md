@@ -80,6 +80,8 @@ One service serves every account of the computer, unlike Android. It reports the
 - The service runs winget from its Store package's folder, with the C++ runtime's folder in front of `PATH`, because the system account has no `winget` of its own. A package that has only an installer for one account is installed again as the signed-in user.
 - Chocolatey and UniGetUI (`uniget.exe`, which needs its program running in the background) are used when they are there. One click sets each up: winget through `Repair-WinGetPackageManager`, Chocolatey with its own script, UniGetUI through winget or Chocolatey. Packages that winget or Chocolatey list themselves are left out of UniGetUI's list.
 - `.msi` runs quietly, `.msix` is provisioned for all accounts, `.exe` gets the arguments given at the upload. All of it is limited to an hour and one at a time.
+- The service never starts, as the system, a program that an ordinary account could have put there or changed: an uninstaller or a Chocolatey in such a place is left alone, and the parent removes the program on the computer. The same check decides whether a program counts as part of Windows. Icons, shortcuts and package descriptions are read up to a size and only from local drives, and file management doesn't go through links. (`win/guarded*.go`, `core/files.go`)
+- The helper in a child's session has the child's own rights. It drops the environment variables with which its web view could be steered; closing programs and counting time are the service's work.
 - The terminal is PowerShell in a pseudo console (ConPTY) as the system.
 
 ## macOS (planned)

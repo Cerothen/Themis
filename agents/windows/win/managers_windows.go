@@ -72,8 +72,11 @@ func wingetFile() string {
 	return ""
 }
 
+// chocoFile is Chocolatey, unless a child put something with that name there: every account may add
+// folders to ProgramData.
 func chocoFile() string {
-	if f := programData("chocolatey", "bin", "choco.exe"); exists(f) {
+	f := programData("chocolatey", "bin", "choco.exe")
+	if exists(f) && guardedProgram(f) && guardedProgram(programData("chocolatey", "choco.exe")) {
 		return f
 	}
 	return ""

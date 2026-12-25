@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -137,6 +139,14 @@ fun MainActivity.PinPage() {
     PageHeader(stringResource(R.string.admin)) { back() }
     // Without rules there is no PIN yet and nothing to protect.
     if (app.store.rules == null) { Button(onClick = { unlock() }) { Text(stringResource(R.string.admin_info)) }; return }
+    // A screen recorder left running must not see which keys are pressed. While a parent looks
+    // at this screen from the web app the picture has to stay.
+    if (AgentService.current?.live?.active != true) {
+        DisposableEffect(Unit) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        }
+    }
     val scope = rememberCoroutineScope()
     var round by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }

@@ -36,7 +36,9 @@ func Fingerprint(s string) string {
 }
 
 // Identity is the certificate at the head of the chain, once valid signatures lead from it to a
-// certificate whose fingerprint is pin. Dates are not checked: the computer's clock may be wrong.
+// certificate whose fingerprint is pin. The same authority issues the devices' certificates, so one
+// with a stated use is refused: the server's own has none, and a stolen device key must not be able
+// to answer in the server's place. Dates are not checked: the computer's clock may be wrong.
 func Identity(chain [][]byte, pin string) (*x509.Certificate, error) {
 	var certs []*x509.Certificate
 	for _, der := range chain {
@@ -48,6 +50,9 @@ func Identity(chain [][]byte, pin string) (*x509.Certificate, error) {
 	}
 	if len(certs) == 0 {
 		return nil, untrusted("it sent no certificate")
+	}
+	if len(certs[0].ExtKeyUsage)+len(certs[0].UnknownExtKeyUsage) > 0 {
+		return nil, untrusted("it answered with a certificate for something else")
 	}
 	want, at, left := Fingerprint(pin), certs[0], certs[1:]
 	for {

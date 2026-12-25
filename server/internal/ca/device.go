@@ -209,6 +209,9 @@ func VerifyResponse(chain [][]byte, pinned *x509.Certificate, method, path strin
 	if err != nil {
 		return ErrInvalid
 	}
+	if len(leaf.ExtKeyUsage)+len(leaf.UnknownExtKeyUsage) > 0 {
+		return ErrInvalid // a device's certificate, or one for TLS: the same authority issues those
+	}
 	roots, inter := x509.NewCertPool(), x509.NewCertPool()
 	roots.AddCert(pinned)
 	for _, der := range chain[1:] {

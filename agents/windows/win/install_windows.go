@@ -95,6 +95,12 @@ func private(dir string) error {
 	if err != nil {
 		return err
 	}
+	// Somebody may have been quicker than CreateDirectory.
+	if now, err := windows.GetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION); err != nil {
+		return err
+	} else if owner, _, err := now.Owner(); err != nil || !owner.IsWellKnown(windows.WinLocalSystemSid) && !owner.IsWellKnown(windows.WinBuiltinAdministratorsSid) {
+		return errors.New("the folder " + dir + " belongs to somebody else; remove it and try again")
+	}
 	return windows.SetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, acl, nil)
 }
 

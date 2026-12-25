@@ -11,9 +11,9 @@ import (
 // The same signed answer the server's and the Android agent's tests use.
 func TestSignedAnswer(t *testing.T) {
 	var f struct {
-		CA, Method, Path, Body, Nonce, Signature string
-		Chain                                    []string
-		Time                                     int64
+		CA, Method, Path, Body, Nonce, Signature, Device string
+		Chain                                            []string
+		Time                                             int64
 	}
 	b, err := os.ReadFile("../../../shared/fixtures/signed-response.json")
 	if err != nil {
@@ -38,5 +38,8 @@ func TestSignedAnswer(t *testing.T) {
 	}
 	if _, err := Identity(decode(f.Chain[:1]), f.CA); !errors.Is(err, ErrUntrusted) {
 		t.Fatalf("a chain without the authority passed: %v", err)
+	}
+	if _, err := Identity(append(decode([]string{f.Device}), decode(f.Chain[1:])...), f.CA); !errors.Is(err, ErrUntrusted) {
+		t.Fatalf("a device of the same server passed for it: %v", err)
 	}
 }

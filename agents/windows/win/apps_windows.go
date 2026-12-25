@@ -65,7 +65,13 @@ func (p *programs) describe(file string) core.App {
 		return k.app
 	}
 	name := base(file)
-	x := core.App{App: rules.App{Keys: []string{name}, Path: at, System: isSystem(at, p.windir)}, Label: strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))}
+	system := isSystem(at, p.windir)
+	if system { // there are folders in Windows that a child can write to
+		if yes, _ := childCanChange(file); yes {
+			system = false
+		}
+	}
+	x := core.App{App: rules.App{Keys: []string{name}, Path: at, System: system}, Label: strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))}
 	v := versionStrings(file, "OriginalFilename", "FileDescription", "ProductVersion")
 	if o := strings.TrimSuffix(strings.ToLower(v["OriginalFilename"]), ".mui"); o != "" && o != name {
 		if !strings.HasSuffix(o, ".exe") {
@@ -118,7 +124,8 @@ func (p *programs) running(pid uint32) (x core.App, user string, err error) {
 		p.mu.Unlock()
 		// The family names the app; its file is often called just "app.exe".
 		x.Keys = append([]string{strings.ToLower(f)}, x.Keys...)
-		x.System = x.System || s.system
+		// Where its file is decides whether it came with Windows, not the account's own list of Store
+		// apps, which a child can change.
 		if s.label != "" {
 			x.Label = s.label
 		}
@@ -153,12 +160,12 @@ func (p *programs) installed(names func([]string) map[string]string) ([]core.App
 			if err != nil || d.IsDir() || !strings.EqualFold(filepath.Ext(file), ".lnk") {
 				return nil
 			}
-			b, err := os.ReadFile(file)
+			b, err := small(file, 1<<20)
 			if err != nil {
 				return nil
 			}
 			target := shortcut(b)
-			if !strings.EqualFold(filepath.Ext(target), ".exe") {
+			if !strings.EqualFold(filepath.Ext(target), ".exe") || !onDrive(target) {
 				return nil
 			}
 			if _, err := os.Stat(target); err != nil {
@@ -237,7 +244,10 @@ func (p *programs) packages(names func([]string) map[string]string) (out []store
 	var entries []entry
 	var ask []string
 	for full, root := range roots {
-		b, err := os.ReadFile(filepath.Join(root, "AppxManifest.xml"))
+		if !onDrive(root) {
+			continue
+		}
+		b, err := small(filepath.Join(root, "AppxManifest.xml"), 8<<20)
 		if err != nil {
 			continue
 		}
@@ -353,12 +363,12 @@ func (p *programs) icon(id string) []byte {
 	p.mu.Lock()
 	file := p.icons[id]
 	p.mu.Unlock()
-	if file == "" {
+	if !onDrive(file) {
 		return nil
 	}
 	if strings.EqualFold(filepath.Ext(file), ".png") {
-		b, err := os.ReadFile(file)
-		if err != nil || len(b) > 64<<10 {
+		b, err := small(file, 64<<10)
+		if err != nil {
 			return nil
 		}
 		return b
@@ -476,7 +486,10 @@ func (p *programs) uninstall(id string) (string, error) {
 	if line == "" {
 		return "", fmt.Errorf("%s asks questions when it is removed; do that on the computer, under Installed apps", u.name)
 	}
-	cmd := exec.Command("cmd.exe")
+	if err := mayStart(line); err != nil {
+		return "", err
+	}
+	cmd := exec.Command(system32("cmd.exe"))
 	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `/s /c "` + line + `"`, HideWindow: true}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Run() }()

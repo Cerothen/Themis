@@ -23,7 +23,7 @@ class FixturesTest {
     private data class Fixture(val description: String, val bundle: RulesBundle, val expect: List<Expect>)
 
     @Serializable
-    private data class Signed(val ca: String, val chain: List<String>, val method: String, val path: String, val body: String, val nonce: String, val time: Long, val signature: String)
+    private data class Signed(val ca: String, val chain: List<String>, val method: String, val path: String, val body: String, val nonce: String, val time: Long, val signature: String, val device: String)
 
     private val dir = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "shared/fixtures") }.first { it.isDirectory }
 
@@ -127,5 +127,7 @@ class FixturesTest {
         assertFailsWith<UntrustedServerException> { ServerTrust.check(id, s.method, s.path, body, "other", s.time, s.signature, null) }
         assertFailsWith<UntrustedServerException> { ServerTrust.identity(chain, "00".repeat(32)) }
         assertFailsWith<UntrustedServerException> { ServerTrust.identity(chain.take(1), s.ca) }
+        // A device of the same server can't answer for it.
+        assertFailsWith<UntrustedServerException> { ServerTrust.identity(listOf(Base64.getDecoder().decode(s.device)) + chain.drop(1), s.ca) }
     }
 }

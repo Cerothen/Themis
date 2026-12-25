@@ -57,6 +57,26 @@ func (a *Agent) safe(path string) (string, error) {
 	return p, nil
 }
 
+// direct refuses to change something behind a link. A child can turn a folder of theirs into a link
+// to one of Windows', and the agent, which may write there, would do for them what they can't.
+func direct(path string) error {
+	dir := filepath.Dir(path)
+	for at := dir; ; at = filepath.Dir(at) {
+		if real, err := filepath.EvalSymlinks(at); err == nil {
+			if !strings.EqualFold(filepath.Clean(real), at) {
+				return errors.New("this folder is a link; go to " + filepath.Join(real, strings.TrimPrefix(dir, at)) + " instead")
+			}
+			return nil
+		}
+		if _, err := os.Lstat(at); err == nil {
+			return errors.New("this folder is a link that leads nowhere")
+		}
+		if filepath.Dir(at) == at {
+			return nil
+		}
+	}
+}
+
 // drives lists what "/" holds on Windows.
 func drives() []map[string]any {
 	var out []map[string]any
@@ -87,10 +107,16 @@ func (a *Agent) files(ctx context.Context, kind string, p payload) (map[string]a
 	case "file_list":
 		return list(path)
 	case "file_mkdir":
+		if err := direct(path); err != nil {
+			return nil, err
+		}
 		return said(""), os.MkdirAll(path, 0o755)
 	case "file_delete":
 		if filepath.Dir(path) == path {
 			return nil, errors.New("a whole drive can't be deleted")
+		}
+		if err := direct(path); err != nil {
+			return nil, err
 		}
 		if _, err := os.Lstat(path); err != nil {
 			return nil, errors.New("it isn't there")
@@ -99,6 +125,9 @@ func (a *Agent) files(ctx context.Context, kind string, p payload) (map[string]a
 	case "file_get":
 		return said(""), a.sendFile(ctx, p.TransferID, path)
 	case "file_put":
+		if err := direct(path); err != nil {
+			return nil, err
+		}
 		return said(""), a.takeFile(ctx, p.TransferID, path, p.Size, p.SHA256)
 	}
 	return nil, errors.New("not supported by this version")

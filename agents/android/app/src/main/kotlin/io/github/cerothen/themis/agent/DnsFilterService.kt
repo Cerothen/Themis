@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import io.github.cerothen.themis.domain.DnsMessage
 import io.github.cerothen.themis.domain.DnsPacket
 import io.github.cerothen.themis.domain.ChildRules
@@ -159,12 +160,17 @@ class DnsFilterService : VpnService() {
         for (server in servers.take(2)) {
             try {
                 DatagramSocket().use { s ->
-                    s.soTimeout = 4000
-                    s.send(DatagramPacket(query, query.size, InetSocketAddress(server, 53)))
+                    s.connect(InetSocketAddress(server, 53)) // takes answers from nobody else
+                    s.send(DatagramPacket(query, query.size))
                     val buf = ByteArray(4096)
-                    val p = DatagramPacket(buf, buf.size)
-                    s.receive(p)
-                    return buf.copyOf(p.length)
+                    val until = SystemClock.elapsedRealtime() + 4000
+                    while (true) {
+                        s.soTimeout = (until - SystemClock.elapsedRealtime()).toInt().coerceAtLeast(1)
+                        val p = DatagramPacket(buf, buf.size)
+                        s.receive(p)
+                        // An answer carries the question's number; anything else is a guess of somebody on the network.
+                        if (p.length > 12 && buf[0] == query[0] && buf[1] == query[1]) return buf.copyOf(p.length)
+                    }
                 }
             } catch (e: Exception) {
                 DebugLog.d(TAG) { "DNS via $server failed: ${e.message}" }

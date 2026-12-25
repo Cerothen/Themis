@@ -35,12 +35,13 @@ class AdminReceiver : DeviceAdminReceiver() {
 /** Restarts the agent after boot and after the app updates itself. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // Any app may send something here by name; only what Android itself announces counts.
+        if (intent.action !in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) return
         AgentApp.from(context).begin()
         // A new account starts behind the one that made it; any other start is somebody opening the account.
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED && AgentApp.from(context).store.pendingAccount == null) AgentApp.from(context).store.behind = false
-        val ok = intent.action in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)
         DebugLog.i("Boot", "${intent.action}; enrolled: ${AgentApp.from(context).store.enrolled}")
-        if (ok && AgentApp.from(context).store.enrolled) AgentService.start(context)
+        if (AgentApp.from(context).store.enrolled) AgentService.start(context)
     }
 }
 

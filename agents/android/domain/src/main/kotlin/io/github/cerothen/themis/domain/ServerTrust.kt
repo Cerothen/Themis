@@ -29,12 +29,15 @@ object ServerTrust {
 
     /**
      * The identity certificate at the head of [chain], once a path of valid signatures leads
-     * from it to a certificate whose SHA-256 is [pin]. Validity dates are left to the caller:
+     * from it to a certificate whose SHA-256 is [pin]. The same authority issues the
+     * devices' certificates, so one with a stated use is refused: the server's own has none, and
+     * a stolen device key must not be able to answer in the server's place. Validity dates are left to the caller:
      * a device's clock may be wrong.
      */
     fun identity(chain: List<ByteArray>, pin: String): X509Certificate {
         val certs = chain.map { runCatching { parse(it) }.getOrElse { throw UntrustedServerException("the server sent an unreadable certificate") } }
         val leaf = certs.firstOrNull() ?: throw UntrustedServerException("the server sent no certificate")
+        if (!leaf.extendedKeyUsage.isNullOrEmpty()) throw UntrustedServerException("the server answered with a certificate for something else")
         val want = fingerprint(pin)
         var at = leaf
         val left = certs.drop(1).toMutableList()

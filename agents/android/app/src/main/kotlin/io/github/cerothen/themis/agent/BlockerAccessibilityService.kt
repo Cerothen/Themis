@@ -3,6 +3,7 @@ package io.github.cerothen.themis.agent
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.SystemClock
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import androidx.annotation.RequiresApi
@@ -76,7 +77,7 @@ class BlockerAccessibilityService : AccessibilityService() {
     private fun guardSettings(pkg: String) {
         val app = AgentApp.from(this)
         val store = app.store
-        if (store.rules == null || System.currentTimeMillis() < graceUntil || Lockout.state(store) == Lockout.State.RELEASED) return
+        if (store.rules == null || SystemClock.elapsedRealtime() < graceUntil || Lockout.state(store) == Lockout.State.RELEASED) return
         if (!SettingsGuard.watches(pkg, app.enforcer.pausedNow(), Updater.asking)) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastGuardLook < SettingsGuard.THROTTLE_MS) return
@@ -120,10 +121,11 @@ class BlockerAccessibilityService : AccessibilityService() {
             "com.sec.android.app.sbrowser" to listOf("location_bar_edit_text"),
         )
         @Volatile private var instance: BlockerAccessibilityService? = null
+        // Since the start of the device: setting the clock back must not make it longer.
         @Volatile private var graceUntil = 0L
 
         /** Lets a guardian who entered the override PIN into the guarded settings for 10 minutes. */
-        fun adminGrace() { graceUntil = System.currentTimeMillis() + 10 * 60_000L }
+        fun adminGrace() { graceUntil = SystemClock.elapsedRealtime() + 10 * 60_000L }
         @Volatile var currentPackage: String? = null
             private set
 

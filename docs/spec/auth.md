@@ -64,6 +64,8 @@ Devices never use a person's credentials, so `/api/device/*` can bypass the prox
 - **Stop managing, Erase and Reject** revoke the certificate. **Force delete** doesn't, so a device that turns up again can ask to reconnect.
 - `security.allowUntrustedCerts` (default off) accepts devices without such a certificate, and lets the app accept any TLS certificate. The answer signature is still checked. Settings shows a warning while it is on.
 
+A device accepts as the server's identity only a leaf of the pinned CA without an extended key usage: device certificates, which name one, can't stand in for the server.
+
 ### Ticket (version 2)
 
 `{"v":2,"server":"https://…","token":"…","ca":"<sha256>"}`, plus `"tls":"<sha256>"` when the server uses its own TLS certificate, or `"anyCert":true`. `server` is `publicUrl`, or the address the parent has open when that isn't set.

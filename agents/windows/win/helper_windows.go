@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf16"
@@ -28,6 +29,11 @@ import (
 // what it sees; it knows no rules.
 func Helper(pipe string) error {
 	noteFile()
+	for _, e := range os.Environ() { // set by the child, these would let another program into our pages
+		if name, _, _ := strings.Cut(e, "="); steering(e) {
+			_ = os.Unsetenv(name)
+		}
+	}
 	conn, err := dialPipe(pipe, 10*time.Second)
 	if err != nil {
 		return err

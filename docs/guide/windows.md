@@ -36,6 +36,7 @@ Your own installers are in the [software library](software.md). For package mana
 
 - **winget** comes with Windows 11 and most of Windows 10.
 - **Chocolatey** and **UniGetUI** aren't part of Windows. **Install** beside their name sets each up in one go. UniGetUI also reaches npm, pip, Scoop, PowerShell and more; packages of winget and Chocolatey are only listed once.
+- A program that sits in a folder the child can change, such as one a child installed for their own account, may have to be uninstalled on the computer itself. Themis doesn't start such an uninstaller with its own rights, because a child could have swapped it.
 
 Everything installs for all accounts of the computer. A program whose maker allows only one account goes into the account that is signed in.
 
