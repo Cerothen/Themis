@@ -1494,7 +1494,7 @@
     },
     "interval": "Prüfen alle (Stunden)",
     "previews": "Vorabversionen einbeziehen",
-    "previewsHint": "Während der Alpha ist jede Veröffentlichung eine Vorabversion.",
+    "previewsHint": "Während der Beta ist jede Veröffentlichung eine Vorabversion.",
     "others": "Andere Veröffentlichungen",
     "preview": "Vorabversion",
     "installed": "Installiert",

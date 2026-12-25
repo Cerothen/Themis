@@ -2,7 +2,7 @@
 
 The Windows app works on Windows 10 and 11 on 64-bit PCs, Home editions included. How to install it is in [Add a device](add-a-device.md#a-windows-computer).
 
-> **Note:** The Windows app was tested by machine but not yet on many real computers. See the [alpha notes](alpha-notes.md).
+> **Note:** The Windows app was tested by machine but not yet on many real computers. See the [beta notes](beta-notes.md).
 
 ![The app on Windows](images/windows-home.webp)
 

@@ -68,4 +68,4 @@ New here? Read [Getting started](getting-started.md) and [How rules work](how-ru
 - [Every permission](permissions.md)
 - [Versions](versions.md)
 - [Troubleshooting](troubleshooting.md)
-- [Alpha notes](alpha-notes.md)
+- [Beta notes](beta-notes.md)

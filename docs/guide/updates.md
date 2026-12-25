@@ -15,7 +15,7 @@
 | Tell administrators | Looks once a day (you can change how often) and sends a [notification](notifications.md) with an **Install** button |
 | Install by itself | Backs up, installs and restarts as soon as a new version is found |
 
-During the alpha every release is a preview, so **Include previews** is on. Checking sends nothing about your household.
+During the beta every release is a preview, so **Include previews** is on. Checking sends nothing about your household.
 
 ## When it can't install
 

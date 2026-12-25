@@ -12,7 +12,7 @@ You will get an answer as soon as somebody has looked at it, and credit in the r
 
 ## Versions
 
-Only the newest release gets fixes. Themis is in alpha, so update often: [Updates](docs/guide/updates.md).
+Only the newest release gets fixes. Themis is in beta, so update often: [Updates](docs/guide/updates.md).
 
 ## What counts
 

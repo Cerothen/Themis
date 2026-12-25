@@ -1494,7 +1494,7 @@
     },
     "interval": "Vérifier toutes les (heures)",
     "previews": "Inclure les préversions",
-    "previewsHint": "Pendant l’alpha, toutes les versions sont des préversions.",
+    "previewsHint": "Pendant la bêta, toutes les versions sont des préversions.",
     "others": "Autres versions",
     "preview": "Préversion",
     "installed": "Installée",

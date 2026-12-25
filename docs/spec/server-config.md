@@ -95,7 +95,7 @@ Wake-ups: a device whose screen is off may hold no live connection, so a queued 
 
 ## Updates
 
-Settings › Updates (administrators, `/api/v1/updates`) shows this version, the newest release with its notes, and installs it. An administrator chooses: off (only when asked), tell me (default, checks once a day and sends the `server.update` notification to administrators, with an Install button in browsers), or install by itself. Releases marked as a preview count from the start, because every alpha release is one.
+Settings › Updates (administrators, `/api/v1/updates`) shows this version, the newest release with its notes, and installs it. An administrator chooses: off (only when asked), tell me (default, checks once a day and sends the `server.update` notification to administrators, with an Install button in browsers), or install by itself. Releases marked as a preview count from the start, because every beta release is one.
 
 `internal/updater` reads the release list (`updates.releasesUrl`), downloads the file for this system and checks it against the release's `checksums.txt`. Only https is accepted, except from the same machine. Before an install it writes a backup; if that fails nothing is installed. Older releases are never installed, because they can't read a newer database: restore a backup with the older version instead. How the new version gets in place:
 

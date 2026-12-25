@@ -1494,7 +1494,7 @@
     },
     "interval": "Controlla ogni (ore)",
     "previews": "Includi le anteprime",
-    "previewsHint": "Durante l’alpha ogni versione è un’anteprima.",
+    "previewsHint": "Durante la beta ogni versione è un’anteprima.",
     "others": "Altre versioni",
     "preview": "Anteprima",
     "installed": "Installata",

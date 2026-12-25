@@ -19,7 +19,7 @@ type Settings struct {
 	IntervalHours int    `json:"intervalHours" minimum:"1" maximum:"720"`
 }
 
-// Defaults look once a day and tell. Every alpha release is marked as a preview, so those count.
+// Defaults look once a day and tell. Every beta release is marked as a preview, so those count.
 func Defaults() Settings { return Settings{Mode: "notify", Previews: true, IntervalHours: 24} }
 
 // State is what is known about updates.

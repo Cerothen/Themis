@@ -1494,7 +1494,7 @@
     },
     "interval": "Check every (hours)",
     "previews": "Include previews",
-    "previewsHint": "During the alpha every release is a preview.",
+    "previewsHint": "During the beta every release is a preview.",
     "others": "Other releases",
     "preview": "Preview",
     "installed": "Installed",

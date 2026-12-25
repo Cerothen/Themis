@@ -10,7 +10,7 @@ For Android tablets and phones and Windows computers. Nobody else sees your fami
 
 ![The dashboard](docs/guide/images/dashboard.webp)
 
-> **Alpha.** Usable, but much of it is not yet tested on real devices. Read the [alpha notes](docs/guide/alpha-notes.md) first.
+> **Beta.** Usable, but much of it is not yet tested on real devices. Read the [beta notes](docs/guide/beta-notes.md) first.
 
 ## What it does
 

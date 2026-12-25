@@ -1,10 +1,10 @@
-# Alpha notes
+# Beta notes
 
-This alpha is tested by machine: the rules engine on both sides against the same fixtures, the app against a real server in a simulated Android, the web app in a browser, and the app on emulated Android 11 and 14 devices. Much of it has **not yet been tried on real devices**. Expect rough edges and report them in GitHub issues.
+This beta is tested by machine: the rules engine on both sides against the same fixtures, the app against a real server in a simulated Android, the web app in a browser, and the app on emulated Android 11 and 14 devices. Much of it has **not yet been tried on real devices**. Expect rough edges and report them in GitHub issues.
 
 ## Start fresh
 
-This version has a new database and a new way for devices to prove who they are. It does not read data from earlier alphas: start with an empty data directory and add devices again. If an old app won't leave, stop managing the device from its admin screen first.
+The first alpha versions had another database and another way for devices to prove who they are. Their data can't be read: start with an empty data directory and add devices again. If an old app won't leave, stop managing the device from its admin screen first.
 
 ## Not yet tested on a real device
 
