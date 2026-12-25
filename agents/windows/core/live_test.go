@@ -307,9 +307,7 @@ func TestLive(t *testing.T) {
 		if i == 8 {
 			_, err := s.Command(dev, "sync", nil)
 			must(err) // some rounds are on the server already
-			if n := bank(); n != before+360 {
-				t.Errorf("earned %v s, want 360", n-before)
-			}
+			wait("the 360 s earned are in the bank", func() bool { return bank() == before+360 })
 		}
 		f, _ := playing()["feedback"].(obj)
 		if stopped := f["text"] == "earn_revoked"; stopped != (i == 9) {

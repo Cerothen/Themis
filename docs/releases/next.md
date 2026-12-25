@@ -11,7 +11,7 @@ It is tested by machine, but much of it has not been tried on many real devices 
 
 - **Rules** in policies that stack, shared between children and devices, enforced on the device even without internet.
 - **Time:** schedules, daily limits, holidays, a time bank, chores, and learning games from JK to grade 8 that earn time.
-- **Devices:** apps, websites, calls, screenshots, live view, messages, find and lock.
+- **Devices:** apps, websites, calls, screenshots, live view with sound, messages, find and lock.
 - **Requests and reports** in a web app that works on phones, in English, French, German and Italian.
 - **Sign-in** with passwords, authenticator apps, passkeys or your own identity provider, and permission groups for each adult.
 
