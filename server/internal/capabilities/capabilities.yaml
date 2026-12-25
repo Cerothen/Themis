@@ -526,7 +526,7 @@ features:
         - tier: accessibility
           minSdk: 26
           api: AccessibilityService.dispatchGesture and performGlobalAction, sent over the live WebSocket; typing through the service's InputMethod (13 and later) or ACTION_SET_TEXT
-          notes: Unattended, no prompt; only while a guardian is connected with "View and control" (needs the devices.control permission). The child sees a notice the whole time. Without the accessibility service the session is view only. Before Android 13 typing works in text fields only, with few special keys.
+          notes: Unattended, no prompt; only while a guardian is connected with "View only" switched off (needs the devices.control permission). The child sees a notice the whole time. Without the accessibility service the session is view only. Before Android 13 typing works in text fields only, with few special keys.
     ios:
       support: none
       notes: Not possible for third-party apps

@@ -13,8 +13,12 @@ const helpDocRoute = createRoute({ getParentRoute: () => rootRoute, path: '/help
 const screenRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/screen/$device',
-  validateSearch: (s: Record<string, unknown>): { control?: boolean } => (s.control === true ? { control: true } : {}),
-  component: function S() { return <LiveScreenPage id={screenRoute.useParams().device} wantsControl={!!screenRoute.useSearch().control} />; },
+  validateSearch: (s: Record<string, unknown>): { viewOnly?: boolean } => (s.viewOnly === true ? { viewOnly: true } : {}),
+  component: function S() {
+    const go = screenRoute.useNavigate();
+    // In the address, so that loading the page again doesn't take control.
+    return <LiveScreenPage id={screenRoute.useParams().device} viewOnly={!!screenRoute.useSearch().viewOnly} onViewOnly={(v) => void go({ search: v ? { viewOnly: true } : {}, replace: true })} />;
+  },
 });
 const tabRoute = createRoute({
   getParentRoute: () => rootRoute,

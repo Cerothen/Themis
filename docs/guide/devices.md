@@ -18,6 +18,8 @@ The **Status** column says whether a device is in touch. Hold the pointer or a f
 
 Click a device to open its window. The bar at the bottom has **Wake** (make it connect now), **Sync** (fetch rules and send everything) and **Ring** (a loud sound until somebody taps *Found it* or you press **Stop ringing**). A command for a sleeping device waits until it connects.
 
+The **⋯** menu of a row does the common things without opening the window: open the screen, wake, sync, ring, locate, turn the screen off or unlock it, pause the rules for 15 minutes or turn them back on, and update the app. It lists only what that system can do and you may do.
+
 > **Note:** The child always sees a notice when you look at the screen or at files or open a terminal, and a permanent one that the device is managed.
 
 ## Status
@@ -70,11 +72,11 @@ Three ways to part with a device:
 ![The screen tab](images/device-screen.webp)
 
 - **Take a screenshot.** Kept as long as [retention](server-settings.md#retention) says.
-- **Watch** shows the screen live. **Watch and control** also taps for you: click to tap, hold for a long press, drag to swipe, turn the mouse wheel to scroll, and use the buttons for back, home, recent apps and notifications.
+- **Open the screen** shows it live in a new browser tab, as large as your window allows, whichever way the device is held. The buttons sit beside or below it.
+- **Control.** If you may control the device, your mouse and keyboard work on it: click to tap, hold for a long press, drag to swipe, turn the mouse wheel to scroll, and use the buttons for back, home, recent apps and notifications. Switch **View only** on to just watch, and off to take control again; the child's notice says which it is.
 - **Typing.** After a click on the picture, your keyboard types on the device, and pasting works. For longer text use **Text to type** and **Send**; it goes in where the cursor is on the device. **Special keys** has the keys and combinations your browser keeps for itself. On Windows that includes Ctrl+Alt+Del. Tablets before Android 13 accept text, Enter (Android 11 and later), Backspace, Del and the arrows inside a text field, but no combinations.
-- **Open in new tab** gives the screen a tab of its own and makes it as large as your window allows, whichever way the device is held. The buttons sit beside or below it.
 - The device wakes up and its screen stays on while you watch. It goes off as usual once you leave, or half a minute after the device lost the server. After 30 minutes without a movement on your side the live view ends.
-- **How fluent it is.** Below the picture you see how many pictures a second arrive. Up to 15 are possible on Android when setup allowed screen capture without asking; otherwise Android gives about 3, and 1 on Android 11. Only changes are sent, so a still screen shows a low number. A slow connection gets smaller pictures.
+- **How fluent it is.** At the end of the bar you see how many pictures a second arrive. Up to 15 are possible on Android when setup allowed screen capture without asking; otherwise Android gives about 3, and 1 on Android 11. Only changes are sent, so a still screen shows a low number. A slow connection gets smaller pictures.
 
 Android 11 and later with the accessibility service needs no confirmation. Older versions ask the child each time unless setup allowed it. Apps that protect their content, such as banks and some video apps, stay black.
 

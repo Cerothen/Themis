@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../api/client';
 import { tk } from '../i18n';
 import { KtAgentVersion } from '../kit/KtAgentVersion';
@@ -14,7 +15,7 @@ import { BEHAVIORS, HolidayForm, OsField, holidayProblems, placeProblems, rowPro
 import { useGameTabs, useEarningTabs, useGameGroupTabs } from './forms/learning';
 import { gameHelp } from '../help/topics';
 import { GameFooter } from '../pages/GamePlay';
-import { DeviceFooter } from '../pages/DeviceWindow';
+import { DeviceFooter, useDeviceActions } from '../pages/DeviceWindow';
 import type { TFunction } from 'i18next';
 import { downloadPolicy } from '../lib/download';
 import { PolicyKind, hardwareCount, policyProblems, usePolicyTabs } from './forms/policy';
@@ -48,7 +49,7 @@ export function useDeviceStates() {
 export const device = defineEntity({
   kind: 'device', path: '/devices', useMore: useDeviceStates, one: tk('e.device.one'), many: tk('e.device.many'), viewPerm: 'devices.view', editPerm: 'devices.edit', noCreate: true, noDelete: true,
   columns: (t) => [{ key: 'state', title: t('f.deviceState'), card: 'badge', filter: 'select', value: (r) => str(r.state) && t(`devState.${r.state}`), render: (r) => (r.state ? <KtDeviceState state={r.state as DeviceState} /> : null) }, osCol(t), { key: 'model', title: t('f.model'), card: 'kv', filter: 'text', value: (r) => `${str(r.manufacturer)} ${str(r.model)}`.trim() }, { key: 'agentVersion', title: t('f.agentVersion'), card: 'kv', filter: 'text', value: (r) => str(r.agentVersion), render: (r) => <KtAgentVersion os={str(r.os)} version={str(r.agentVersion)} /> }, { key: 'lastSeenAt', title: t('f.lastSeen'), card: 'kv', value: (r) => str(r.lastSeenAt), render: (r) => <Ago at={str(r.lastSeenAt)} /> }],
-  blank: () => ({ name: '' }), useTabs: useDeviceTabs, Footer: DeviceFooter, related: [deviceAssignment, devicePolicyLinks, deviceSoftware],
+  blank: () => ({ name: '' }), useTabs: useDeviceTabs, Footer: DeviceFooter, useRowActions: useDeviceActions, related: [deviceAssignment, devicePolicyLinks, deviceSoftware],
   serverKeys: ['os', 'parentId', 'model', 'manufacturer', 'osVersion', 'sdk', 'agentVersion', 'controlTier', 'timezone', 'battery', 'phoneNumber', 'enrolledAt', 'lastSeenAt'],
 });
 
@@ -67,7 +68,10 @@ export const policy = defineEntity({
     { key: 'settings', title: t('f.settingsSet'), card: 'kv', value: (r) => Object.keys((r.settings as object | null) ?? {}).length },
   ],
   blank: () => ({ name: '', kind: 'child', settings: {}, items: [] }), useTabs: usePolicyTabs, check: policyProblems, General: PolicyKind, generalFields: ['kind', 'os'], keep: (r) => !!r.isDefault, serverKeys: ['isDefault'],
-  rowActions: (t) => [{ label: t('pol.export'), onClick: (r) => downloadPolicy(r.id) }],
+  useRowActions: () => {
+    const { t } = useTranslation();
+    return [{ label: t('pol.export'), onClick: (r) => downloadPolicy(r.id) }];
+  },
 });
 
 export const softwareGroup = defineEntity({

@@ -927,11 +927,12 @@
     "deleteShot": "Eliminare questa schermata?",
     "childSees": "Il bambino vede un avviso sul dispositivo.",
     "live": "Schermo dal vivo",
-    "watch": "Guarda",
-    "control": "Guarda e controlla",
+    "openScreen": "Apri lo schermo",
+    "viewOnly": "Solo vista",
+    "viewOnlyHint": "Attivo: guardi soltanto. Spento: mouse e tastiera agiscono sul dispositivo.",
     "disconnect": "Disconnetti",
     "liveQuiet": "Il dispositivo non invia più. Nuovo tentativo di connessione.",
-    "controlHint": "Clic per toccare, tieni premuto per una pressione lunga, trascina per scorrere, usa la rotella per far scorrere la pagina. Dopo un clic sull’immagine la tastiera scrive sul dispositivo. Il bambino vede che hai il controllo.",
+    "controlHint": "Si apre in una nuova scheda, dove «Solo vista» disattiva mouse e tastiera. Clic per toccare, tieni premuto per una pressione lunga, trascina per scorrere, usa la rotella per far scorrere la pagina. Dopo un clic sull’immagine la tastiera scrive sul dispositivo. Il bambino vede che hai il controllo.",
     "key": {
       "back": "Indietro",
       "home": "Home",
@@ -1069,7 +1070,6 @@
     "wakeMissedText": "L’ultima è stata inviata {{when}}, due volte. I comandi arrivano quando il dispositivo si collega o si accende lo schermo. Dopo due riattivazioni mancate si collega ogni 30 minuti finché una non funziona.",
     "wakeError": "Il servizio push ha risposto: {{error}}",
     "wakeLimited": "Il risparmio batteria può scollegare {{app}} mentre il dispositivo dorme. Sul dispositivo apri Impostazioni, App, {{app}}, Batteria e scegli Senza limitazioni.",
-    "popOut": "Apri in una nuova scheda",
     "popOutBlocked": "Il browser ha bloccato la nuova scheda. Consenti i pop-up per questa pagina e riprova.",
     "liveEnded": "La vista dal vivo è terminata.",
     "wakeUnconnected": "Sul dispositivo, {{app}} non è connessa al suo server da un giorno, quindi nulla può raggiungerla. Aprila una volta lì, imposta la batteria su “Senza limitazioni” e riprova."

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from './app';
 
 /** The live screen against a device played by the test. */
-test('live control: one steady session, keyboard, special keys and text', async ({ app, page, context }) => {
+test('live control: one steady session, keyboard, special keys and text', async ({ app, page: admin, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const picture = readFileSync(new URL('../../docs/guide/images/device-screen.webp', import.meta.url));
   const commands: string[] = [];
@@ -11,20 +11,20 @@ test('live control: one steady session, keyboard, special keys and text', async 
   let broken = false;
   let gone = false;
   let asked = 0;
-  await page.routeWebSocket('**/api/v1/ws', () => {}); // what tests beside this one do stays out
-  await page.route('**/api/v1/devices/*/status', async (route) => {
+  await context.routeWebSocket('**/api/v1/ws', () => {}); // what tests beside this one do stays out
+  await context.route('**/api/v1/devices/*/status', async (route) => {
     const r = await route.fetch();
     await route.fulfill({ response: r, json: { ...(await r.json()), os: 'windows' } });
   });
-  await page.route('**/api/v1/devices/*/commands', (route) => {
+  await context.route('**/api/v1/devices/*/commands', (route) => {
     if (route.request().method() !== 'POST') return route.continue();
     commands.push((route.request().postDataJSON() as { kind: string }).kind);
     return route.fulfill({ status: 201, json: { id: 'x', status: 'sent' } });
   });
-  await page.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
+  await context.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
   const requests: string[] = [];
   let sockets = 0;
-  await page.routeWebSocket('**/api/v1/devices/*/live/ws', (ws) => {
+  await context.routeWebSocket('**/api/v1/devices/*/live/ws', (ws) => {
     sockets++;
     let ahead = 2;
     const timer = setInterval(() => {
@@ -40,12 +40,17 @@ test('live control: one steady session, keyboard, special keys and text', async 
     });
     ws.onClose(() => clearInterval(timer));
   });
-  page.on('request', (r) => { if (r.url().endsWith('/api/v1/me')) asked++; if (/\/live(\/|\?|$)/.test(new URL(r.url()).pathname.replace('/api/v1/live', ''))) requests.push(r.url()); });
 
-  await page.goto('/devices');
-  await page.locator('tbody tr').first().getByRole('button', { name: /Open|Edit/ }).first().click();
+  await admin.goto('/devices');
+  await admin.locator('tbody tr').first().getByRole('button', { name: /Open|Edit/ }).first().click();
   await app.tab('Screen');
-  await app.button('Watch and control').click();
+  const opened = context.waitForEvent('page');
+  await app.button('Open the screen').click();
+  // The window itself never shows the screen.
+  await expect(admin.getByRole('dialog').getByAltText('Live screen')).toHaveCount(0);
+  const page = await opened;
+  page.on('request', (r) => { if (r.url().endsWith('/api/v1/me')) asked++; if (/\/live(\/|\?|$)/.test(new URL(r.url()).pathname.replace('/api/v1/live', ''))) requests.push(r.url()); });
+  const button = (name: string) => page.getByRole('button', { name });
   const screen = page.getByRole('textbox', { name: 'Device screen, takes mouse and keyboard' });
   await expect(screen).toBeFocused();
   const drawn = () => page.getByAltText('Live screen').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0);
@@ -54,7 +59,7 @@ test('live control: one steady session, keyboard, special keys and text', async 
   asked = 0;
   const before = frames;
   await expect.poll(() => frames, { timeout: 10_000 }).toBeGreaterThan(before + 10);
-  await expect(page.getByText(/\d+ pictures a second/)).toBeVisible();
+  await expect(page.getByTitle(/\d+ pictures a second/)).toBeVisible();
   expect(asked).toBe(0);
   // One connection carries them all.
   expect(sockets).toBe(1);
@@ -86,29 +91,30 @@ test('live control: one steady session, keyboard, special keys and text', async 
   await expect.poll(() => input).toEqual([{ kind: 'text', text: 'from the\nclipboard' }]);
 
   input.length = 0;
-  await app.button('Special keys').click();
+  await button('Special keys').click();
   await page.getByRole('menuitem', { name: 'Ctrl + Alt + Del' }).click();
-  await app.button('Special keys').click();
+  await button('Special keys').click();
   await page.getByText('Shift', { exact: true }).click();
-  await app.button('F5').click();
+  await button('F5').click();
   await expect.poll(() => input).toEqual([{ kind: 'key', key: 'delete', mods: ['ctrl', 'alt'] }, { kind: 'key', key: 'f5', mods: ['shift'] }]);
   await page.keyboard.press('Escape');
 
   input.length = 0;
+  await button('Text to type').click();
   await page.getByRole('textbox', { name: 'Text to type' }).fill('two\nlines');
-  await app.dialog().getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => input).toEqual([{ kind: 'text', text: 'two\nlines' }]);
   await expect(page.getByRole('textbox', { name: 'Text to type' })).toHaveValue('');
-  if (process.env.SHOT) await app.dialog().screenshot({ path: `${process.env.SHOT}.png` });
+  await page.keyboard.press('Escape');
 
   // A device that stopped sending is asked to start again, once.
   gone = true;
-  await expect(page.getByText('The device stopped sending')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTitle(/The device stopped sending/)).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => commands, { timeout: 25_000 }).toEqual(['start_live_share', 'start_live_share']);
   gone = false;
-  await expect(page.getByText(/pictures? a second/)).toBeVisible();
+  await expect(page.getByTitle(/pictures? a second/)).toBeVisible();
 
-  await app.button('Disconnect').click();
+  await button('Disconnect').click();
   await expect.poll(() => commands).toEqual(['start_live_share', 'start_live_share', 'stop_live_share']);
 });
 
@@ -126,9 +132,12 @@ test('live screen in a tab of its own follows the window and the device', async 
   const tall = Buffer.from(await draw(800, 1280), 'base64');
   let picture = wide;
   const commands: string[] = [];
+  const controls: unknown[] = [];
   await context.route('**/api/v1/devices/*/commands', (route) => {
     if (route.request().method() !== 'POST') return route.continue();
-    commands.push((route.request().postDataJSON() as { kind: string }).kind);
+    const { kind, payload } = route.request().postDataJSON() as { kind: string; payload?: { control: boolean } };
+    commands.push(kind);
+    if (kind === 'start_live_share') controls.push(payload?.control);
     return route.fulfill({ status: 201, json: { id: 'x', status: 'done' } });
   });
   await context.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
@@ -141,9 +150,7 @@ test('live screen in a tab of its own follows the window and the device', async 
   await page.goto('/devices');
   await page.locator('tbody tr').first().getByRole('button', { name: /Open|Edit/ }).first().click();
   await app.tab('Screen');
-  await app.button('Watch and control').click();
-  const [tab] = await Promise.all([context.waitForEvent('page'), app.button('Open in new tab').click()]);
-  await expect(app.button('Watch and control')).toBeVisible();
+  const [tab] = await Promise.all([context.waitForEvent('page'), app.button('Open the screen').click()]);
 
   const img = tab.getByAltText('Live screen');
   const bar = tab.getByRole('toolbar');
@@ -166,9 +173,66 @@ test('live screen in a tab of its own follows the window and the device', async 
   await expect.poll(() => input).toEqual([{ kind: 'tap', x: expect.closeTo(0.5, 1), y: expect.closeTo(0.5, 1) }]);
   await bar.getByRole('button', { name: 'Home' }).click();
   await expect.poll(() => input.at(-1)).toEqual({ kind: 'home' });
-  // The window handed its session over instead of ending it; closing the tab does end it.
+  // View only takes mouse and keyboard away within the same session, also after loading the page again.
+  const viewOnly = bar.getByRole('switch', { name: 'View only' });
+  await expect(viewOnly).not.toBeChecked();
+  await bar.getByText('View only').click();
+  await expect(viewOnly).toBeChecked();
+  await expect(tab.getByRole('textbox')).toHaveCount(0);
+  await expect(bar.getByRole('button', { name: 'Home' })).toHaveCount(0);
+  await expect.poll(() => controls).toEqual([true, false]);
   expect(commands).toEqual(['start_live_share', 'start_live_share']);
+  if (process.env.SHOT) await tab.screenshot({ path: `${process.env.SHOT}-view.png` });
+  await tab.reload();
+  await expect(viewOnly).toBeChecked();
+  await expect.poll(() => controls).toEqual([true, false, false]);
+  await bar.getByText('View only').click();
+  await expect(tab.getByRole('textbox', { name: 'Device screen, takes mouse and keyboard' })).toBeFocused();
+  await expect.poll(() => controls.at(-1)).toBe(true);
   await bar.getByRole('button', { name: 'Disconnect' }).click();
   await expect(tab.getByText('The live view has ended.')).toBeVisible();
   await expect.poll(() => commands.at(-1)).toBe('stop_live_share');
+});
+
+/** Somebody is on the device who can't be controlled: the screen is shown all the same. */
+test('live screen falls back to view only', async ({ app, page, context, allow }) => {
+  allow.push(/^409 POST .*\/commands$/);
+  const controls: unknown[] = [];
+  await context.route('**/api/v1/devices/*/commands', (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const { payload } = route.request().postDataJSON() as { payload?: { control: boolean } };
+    if (payload) controls.push(payload.control);
+    return payload?.control ? route.fulfill({ status: 409, json: { detail: 'switch_user' } }) : route.fulfill({ status: 201, json: { id: 'x', status: 'done' } });
+  });
+  await context.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
+  await context.routeWebSocket('**/api/v1/devices/*/live/ws', () => {});
+  await page.goto('/devices');
+  await page.locator('tbody tr').first().getByRole('button', { name: 'More actions' }).click();
+  const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Open the screen' }).click()]);
+  await expect(tab.getByRole('switch', { name: 'View only' })).toBeChecked();
+  await expect.poll(() => controls).toEqual([true, false]);
+  await expect(app.dialog()).toHaveCount(0);
+});
+
+/** The ⋯ menu of the list acts on its own row. */
+test('the list of devices has the common actions', async ({ app, page }) => {
+  const sent: { url: string; body: unknown }[] = [];
+  await page.route('**/api/v1/devices/*/commands', (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    sent.push({ url: route.request().url(), body: route.request().postDataJSON() });
+    return route.fulfill({ status: 201, json: { id: 'x', status: 'sent' } });
+  });
+  await page.goto('/devices');
+  const { id } = ((await app.api('GET', '/devices')) as { id: string; name: string }[]).find((d) => d.name === 'Kitchen tablet')!;
+  const menu = async () => page.getByRole('row', { name: /Kitchen tablet/ }).getByRole('button', { name: 'More actions' }).click();
+  await menu();
+  for (const name of ['Open the screen', 'Wake', 'Sync', 'Locate', 'Turn rules back on']) await expect(page.getByRole('menuitem', { name })).toBeVisible();
+  if (process.env.SHOT) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOT}-menu.png` }); }
+  await page.getByRole('menuitem', { name: 'Ring', exact: true }).click();
+  await expect(page.getByText('Sent to the device')).toBeVisible();
+  await menu();
+  await page.getByRole('menuitem', { name: 'Pause the rules (15m)' }).click();
+  await expect.poll(() => sent.map((s) => s.body)).toEqual([{ kind: 'ring' }, { kind: 'pause_restrictions', payload: { minutes: 15 } }]);
+  expect(sent.every((s) => s.url.includes(id))).toBe(true);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

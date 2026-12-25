@@ -1,5 +1,6 @@
 import { Alert, Badge, Button, Group, Image, Loader, PasswordInput, Select, SimpleGrid, Stack, Switch, Table, Text, Textarea, TextInput, UnstyledButton } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
+import { IconBell, IconBellOff, IconBolt, IconDeviceDesktop, IconDownload, IconExternalLink, IconLock, IconLockOpen, IconMapPin, IconPlayerPause, IconPlayerPlay, IconRefresh } from '@tabler/icons-react';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +8,7 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { useCan, useCapabilities, useMe } from '../api/hooks';
 import { info } from '../help/help';
+import i18n from '../i18n';
 import { KtTextarea } from '../kit/KtInput';
 import { rules } from '../lib/validate';
 import { useConfirm } from '../kit/KtConfirm';
@@ -14,7 +16,8 @@ import { useRegistryText } from '../lib/registryText';
 import { KtAgentVersion } from '../kit/KtAgentVersion';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useGamePackages } from './GamePlay';
-import { LiveSession } from './LiveSession';
+import type { KtRowAction } from '../kit/KtDataTable';
+import type { Ent } from '../entities/rest';
 import { KtDeviceState } from '../kit/KtDeviceState';
 import { KtTierBadge } from '../kit/KtTierBadge';
 import { minAndroid } from '../kit/support';
@@ -22,13 +25,19 @@ import { useFormat } from '../lib/format';
 
 export const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
 export const sendCommand = (id: string, kind: string, payload?: unknown) => unwrap(api.POST('/api/v1/devices/{id}/commands', { params: { path: { id } }, body: { kind, payload } }));
+/** The live screen, always in a tab of its own: one for each device, which comes to the front when it is open already. */
+export function openScreen(id: string) {
+  const tab = window.open(`/screen/${id}`, `screen-${id}`);
+  if (tab) tab.focus();
+  else notifications.show({ message: i18n.t('dev.popOutBlocked'), color: 'yellow' });
+}
 export const ended = (s?: string) => s === 'done' || s === 'failed' || s === 'cancelled';
 
 /** Sends commands and says whether each one went out now or waits for the device. */
-export function useSend(id: string) {
+export function useSend(id = '') {
   const { t } = useTranslation();
   return useMutation({
-    mutationFn: (v: { kind: string; payload?: unknown }) => sendCommand(id, v.kind, v.payload),
+    mutationFn: (v: { id?: string; kind: string; payload?: unknown }) => sendCommand(v.id ?? id, v.kind, v.payload),
     onSuccess: (c) => notifications.show({ message: t(c.status === 'queued' ? 'dev.queued' : 'dev.sent'), color: 'green' }),
     onError: failed,
   });
@@ -49,25 +58,12 @@ const RING_MS = 5 * 60_000;
 /** The server sends a wake-up twice, with 75 seconds after each, before it counts as missed. */
 const WAKE_MS = 3 * 60_000;
 
-/** The buttons a parent wants at hand whatever tab is open: wake, sync, and ring or stop ringing. */
-export function DeviceFooter({ id }: { id: string }) {
+/** Wakes a device and says what came of it. */
+function useWake() {
   const { t } = useTranslation();
-  const can = useCan();
   const qc = useQueryClient();
-  const command = can('devices.command', id);
-  const send = useSend(id);
-  const recent = useQuery({ queryKey: ['device-commands', id], enabled: command, queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/commands', { params: { path: { id } } })), refetchInterval: 15_000 });
-  const wake = useMutation({
-    mutationFn: () => unwrap(api.POST('/api/v1/devices/{id}/wake', { params: { path: { id } } })),
-    onSuccess: (r) => {
-      if (r.result === 'sent') return void answers();
-      if (r.result === 'failed') void qc.invalidateQueries({ queryKey: deviceStatus(id).queryKey });
-      notifications.show({ message: r.result === 'failed' ? `${t('dev.wakeResult.failed')} ${unconnected(r.error) ? t('dev.wakeUnconnected', { app: t('dev.pushApp') }) : r.error ?? ''}` : t(`dev.wakeResult.${r.result}`), autoClose: r.result === 'failed' ? 20_000 : undefined, color: r.result === 'failed' ? 'red' : r.result === 'no_target' ? 'yellow' : 'green' });
-    },
-    onError: failed,
-  });
   /** Follows a wake-up until the device got in touch or the server gave up on it. */
-  const answers = async () => {
+  const answers = async (id: string) => {
     const began = Date.now();
     const note = notifications.show({ message: t('dev.wakeResult.sent'), loading: true, autoClose: false });
     const end = (message: string, color: string) => notifications.update({ id: note, message, color, loading: false, autoClose: 8000 });
@@ -80,6 +76,26 @@ export function DeviceFooter({ id }: { id: string }) {
     }
     end(t('dev.wakeResult.missed'), 'red');
   };
+  return useMutation({
+    mutationFn: (id: string) => unwrap(api.POST('/api/v1/devices/{id}/wake', { params: { path: { id } } })),
+    onSuccess: (r, id) => {
+      if (r.result === 'sent') return void answers(id);
+      if (r.result === 'failed') void qc.invalidateQueries({ queryKey: deviceStatus(id).queryKey });
+      notifications.show({ message: r.result === 'failed' ? `${t('dev.wakeResult.failed')} ${unconnected(r.error) ? t('dev.wakeUnconnected', { app: t('dev.pushApp') }) : r.error ?? ''}` : t(`dev.wakeResult.${r.result}`), autoClose: r.result === 'failed' ? 20_000 : undefined, color: r.result === 'failed' ? 'red' : r.result === 'no_target' ? 'yellow' : 'green' });
+    },
+    onError: failed,
+  });
+}
+
+/** The buttons a parent wants at hand whatever tab is open: wake, sync, and ring or stop ringing. */
+export function DeviceFooter({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const can = useCan();
+  const qc = useQueryClient();
+  const command = can('devices.command', id);
+  const send = useSend(id);
+  const recent = useQuery({ queryKey: ['device-commands', id], enabled: command, queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/commands', { params: { path: { id } } })), refetchInterval: 15_000 });
+  const wake = useWake();
   if (!command) return null;
   // Ringing is known from the last ring or stop, also one sent from another browser.
   const last = (recent.data ?? []).filter((c) => c.kind === 'ring' || c.kind === 'stop_ring').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
@@ -88,11 +104,39 @@ export function DeviceFooter({ id }: { id: string }) {
   const ring = () => send.mutate({ kind: ringing ? 'stop_ring' : 'ring' }, { onSuccess: () => void qc.invalidateQueries({ queryKey: ['device-commands', id] }) });
   return (
     <Group gap="xs">
-      <Button variant="light" size="compact-md" loading={wake.isPending} onClick={() => wake.mutate()}>{t('dev.wakeNow')}</Button>
+      <Button variant="light" size="compact-md" loading={wake.isPending} onClick={() => wake.mutate(id)}>{t('dev.wakeNow')}</Button>
       <Button variant="light" size="compact-md" onClick={() => send.mutate({ kind: 'sync' })}>{t('dev.syncNow')}</Button>
       <Button variant={ringing ? 'filled' : 'light'} color={ringing ? 'red' : undefined} size="compact-md" onClick={ring}>{t(ringing ? 'dev.cmd.stop_ring' : 'dev.cmd.ring')}</Button>
     </Group>
   );
+}
+
+/** Minutes the rules pause for from the list; the device's window offers more. */
+const PAUSE = 15;
+
+/** What the list of devices offers for each one without opening its window. */
+export function useDeviceActions(): KtRowAction<Ent>[] {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const can = useCan();
+  const wake = useWake();
+  const send = useSend();
+  const command = (group: string, label: string, Icon: typeof IconLock, kind: string, os?: string[], payload?: unknown): KtRowAction<Ent> => ({
+    group, label, icon: <Icon size={16} />, hidden: (r) => !can('devices.command', r.id) || !!os && !os.includes(String(r.os)), onClick: (r) => send.mutate({ id: r.id, kind, payload }),
+  });
+  return [
+    { group: 'screen', label: t('dev.openScreen'), icon: <IconDeviceDesktop size={16} />, hidden: (r) => r.os === 'ios' || !can('devices.screen', r.id), onClick: (r) => openScreen(r.id) },
+    { group: 'contact', label: t('dev.wakeNow'), icon: <IconBolt size={16} />, hidden: (r) => !can('devices.command', r.id), onClick: (r) => wake.mutate(r.id) },
+    command('contact', t('dev.syncNow'), IconRefresh, 'sync'),
+    command('find', t('dev.cmd.ring'), IconBell, 'ring'),
+    command('find', t('dev.cmd.stop_ring'), IconBellOff, 'stop_ring'),
+    command('find', t('dev.cmd.locate'), IconMapPin, 'locate', ['android']),
+    command('lock', t('dev.cmd.lock'), IconLock, 'lock', ['android', 'windows']),
+    command('lock', t('dev.cmd.unlock_screen'), IconLockOpen, 'unlock_screen', ['android']),
+    command('rules', `${t('dev.pause')} (${fmt.duration(PAUSE * 60)})`, IconPlayerPause, 'pause_restrictions', undefined, { minutes: PAUSE }),
+    command('rules', t('dev.resume'), IconPlayerPlay, 'resume_restrictions'),
+    command('app', t('dev.cmd.update_app'), IconDownload, 'update_app', ['android', 'windows']),
+  ];
 }
 
 /** Nothing is asked of a device until the parent says so. */
@@ -356,16 +400,13 @@ function Screenshots({ id }: { id: string }) {
 export function DeviceScreenPanel({ id }: { id: string }) {
   const { t } = useTranslation();
   const can = useCan();
-  const [live, setLive] = useState<'view' | 'control' | null>(null);
   return (
     <Stack>
       <KtFieldset legend={t('dev.live')}>
-        {live ? <LiveSession id={id} control={live === 'control'} onClose={() => setLive(null)} /> : (
-          <Group>
-            <Button variant="light" onClick={() => setLive('view')}>{t('dev.watch')}</Button>
-            {can('devices.control', id) && <Button variant="light" onClick={() => setLive('control')}>{t('dev.control')}</Button>}
-          </Group>
-        )}
+        <Stack align="flex-start">
+          <Button variant="light" leftSection={<IconExternalLink size={16} />} onClick={() => openScreen(id)}>{t('dev.openScreen')}</Button>
+          <Text size="xs" c="dimmed">{t(can('devices.control', id) ? 'dev.controlHint' : 'dev.childSees')}</Text>
+        </Stack>
       </KtFieldset>
       <Screenshots id={id} />
     </Stack>
