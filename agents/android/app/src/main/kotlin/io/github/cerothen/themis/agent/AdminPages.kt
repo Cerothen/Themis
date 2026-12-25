@@ -295,8 +295,9 @@ fun MainActivity.StatusPage() {
             val name = slot.segment.source?.label?.ifEmpty { null } ?: slot.mode.name.lowercase().replace('_', ' ')
             Line(stringResource(R.string.window), name + " → " + DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(slot.endsAt.atZone(ZoneId.systemDefault())))
         }
-        Line(stringResource(R.string.time_left), p.remainingSeconds?.let { duration(it) } ?: "–")
-        p.childId?.let { Line(stringResource(R.string.in_bank), duration(e.bankBalance(it))) }
+        Line(stringResource(R.string.time_left), p.totalSeconds?.let { duration(it) } ?: "–")
+        p.childId?.let { Line(stringResource(R.string.in_bank), duration(p.freeBank)) }
+        if (p.bankAdded > 0) Line(stringResource(R.string.bank_added), added(p.bankAdded, p.bankedSeconds))
         Line(stringResource(R.string.vpn), when (NetworkControl.modeNow(this@StatusPage)) {
             NetworkControl.Mode.NONE -> "–"
             NetworkControl.Mode.DNS -> "DNS"

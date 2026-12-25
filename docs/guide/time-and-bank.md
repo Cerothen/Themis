@@ -19,7 +19,7 @@ Three limits can apply together, and the one that is used up first wins:
 | For the whole day | Policy setting [Whole-device daily limit](settings-reference.md#time-and-schedules) |
 | For a group of apps each day | Policy, tab **Apps › Software**, group with *Limit* |
 
-The child is warned 10, 5 and 1 minutes before the end. On Android and Windows a small bar on top of every app also counts the last 5 minutes down. The child can move it out of the way. Turn it off in the policy under Time, **Count the last 5 minutes down on the screen**.
+The child is warned 10, 5 and 1 minutes before the end. On Android and Windows a small bar on top of every app also counts the last 5 minutes down and flashes in the last one. The child can move it out of the way. In the policy under Time, **Last minutes**, you choose when it appears and when it flashes, or turn it off.
 
 ## What is used first
 
@@ -51,6 +51,8 @@ Time from learning games goes into the **bank**, and you can add time there as w
 
 - It works in windows with **Banked time may be spent here**.
 - When 2 minutes or less are left, the child is asked how much to use. Nothing is taken without asking, and only what is used comes off.
+- Time the child adds counts as time left right away, with a piggy bank beside it. *In your bank* shows only what is still saved.
+- **Put time back** returns what isn't used yet to the bank. Time that was used can't go back.
 - A window can allow earning but not the bank: the child then saves for later.
 
 ## Giving and taking time

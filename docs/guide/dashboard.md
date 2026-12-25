@@ -10,7 +10,7 @@ The page you land on: what is happening now, and what waits for you.
   - **Back to the usual rules** ends the changes early. It shows when a child you chose has any.
 - **Getting started** lists the first steps until each is done.
 - **Counts** of children, devices and policies open their pages. Policies are the ones you made; the default policies every household has are not counted.
-- **Right now** has a card for each child: the device in use and the app in front, time left, time used today, what is in the bank, and any changed rules with their end. The badge says whether each device is [in touch](devices.md). The **+** button gives that child time at once.
+- **Right now** has a card for each child: the device in use and the app in front, time left (with a piggy bank when it holds banked time), time used today, what is in the bank, and any changed rules with their end. The badge says whether each device is [in touch](devices.md). The **+** button gives that child time at once.
 - **Requests** from children can be approved or refused right here ([Requests](chores-and-requests.md#requests)).
 - **Waiting to reconnect** shows devices that ask to come back, for example after *Force delete*. Approve only a device you know.
 - A warning appears when a scheduled backup is overdue.

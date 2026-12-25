@@ -57,6 +57,10 @@ class Policy(
     /** This app while it can be the home screen: its time then shows like that of any other home screen. */
     private val ownHome: String? = null,
     private val system: (String) -> Boolean = { false },
+    /** The child's bank. */
+    val bank: Long = 0,
+    /** Seconds of it that the child chose to use in the window with this ref. */
+    bankAllowance: (String) -> Long = { 0 },
 ) {
     val child: ChildRules? = childId?.let(bundle::child)
 
@@ -80,13 +84,36 @@ class Policy(
     /** Seconds left of the whole day's limit, or null without one. */
     val dailyRemaining: Long? = if (dailyLimit == 0) null else TimeAccount.dailyRemaining(dailyLimit, today, zone, entries)
 
-    /** The tighter of the two, or null when nothing limits the child now. */
+    /** The earning profile of the current window, when answers earn time now. */
+    val earning: EarningProfile? = slot?.segment?.takeIf { child != null && !this.paused && it.earningAllowed }?.let { s ->
+        // A temporary window names no profile; the child's own is used then.
+        child?.earnings?.get(s.earningId) ?: child?.earnings?.values?.firstOrNull()
+    }
+
+    /** The tighter of the two, or null when nothing limits the child now. Without banked time that is only set aside: see [totalSeconds]. */
     val remainingSeconds: Long? = listOfNotNull(windowRemaining, dailyRemaining).minOrNull()
 
-    /** What the child used so far of the time that [remainingSeconds] is the rest of. */
+    /** Banked time set aside for this window and not drawn yet. The child can still put it back. */
+    val plannedBank: Long = if (child == null || this.paused) 0 else TimeAccount.planned(slot, entries, earning, slot?.let { bankAllowance(it.ref) } ?: 0, bank)
+
+    /** What is in the bank and not set aside for this window. */
+    val freeBank: Long = (bank - plannedBank).coerceAtLeast(0)
+
+    /** Banked time the child added to this window so far, used or not. */
+    val bankAdded: Long = plannedBank + if (child == null || slot == null) 0 else TimeAccount.drawn(slot, entries, earning)
+
+    private val windowTotal: Long? = windowRemaining?.plus(plannedBank)
+
+    /** All the time the child has now, with the banked time they added. This is what every page, notice and bar shows as time left. */
+    val totalSeconds: Long? = listOfNotNull(windowTotal, dailyRemaining).minOrNull()
+
+    /** How much of [totalSeconds] comes from the bank; it is used last. */
+    val bankedSeconds: Long = if (child == null || slot == null) 0 else minOf(plannedBank + TimeAccount.unusedDraw(slot, entries, earning), totalSeconds ?: 0)
+
+    /** What the child used so far of the time that [totalSeconds] is the rest of. */
     val usedOfRemaining: Long = when {
-        remainingSeconds == null -> 0
-        remainingSeconds == windowRemaining -> TimeAccount.used(slot!!, entries)
+        totalSeconds == null -> 0
+        totalSeconds == windowTotal -> TimeAccount.used(slot!!, entries)
         else -> TimeAccount.usedOn(today, zone, entries)
     }
 
@@ -169,27 +196,22 @@ class Policy(
     fun suspendSet(installed: Collection<String>): Set<String> =
         installed.filterTo(mutableSetOf()) { verdict(it) is Verdict.Block }
 
-    /** The earning profile of the current window, when answers earn time now. */
-    val earning: EarningProfile? = slot?.segment?.takeIf { child != null && !this.paused && it.earningAllowed }?.let { s ->
-        // A temporary window names no profile; the child's own is used then.
-        child?.earnings?.get(s.earningId) ?: child?.earnings?.values?.firstOrNull()
-    }
-
     /** When the child's time ends: after [seconds], which pass by themselves ([byClock]) or only while time is used. */
     data class Ending(val seconds: Long, val byClock: Boolean)
 
     /**
      * When apps that follow the schedule get blocked, if that is at most [within] seconds away.
-     * Unlike [remainingSeconds] it knows that a window can end before its time is used up, that
-     * another may follow it, and that the child chose to use [bank] more seconds of banked time.
+     * Unlike [totalSeconds] it knows that a window can end before its time is used up, and that
+     * another may follow it.
      */
-    fun ending(bank: Long = 0, within: Long = LAST_SECONDS): Ending? {
+    fun ending(within: Long): Ending? {
         val ref = slot?.ref
         if (child == null || paused || blockReason != null || ref == null) return null
-        var p = if (bank > 0) after(0, LedgerEntry(LedgerKind.BANK_SPENT, bank, ref, child.id, 0, now.toString())) else this
+        // The banked time the child added counts as drawn already.
+        var p = if (plannedBank > 0) after(0, LedgerEntry(LedgerKind.BANK_SPENT, plannedBank, ref, child.id, 0, now.toString())) else this
         var gone = 0L
-        // Each round goes to the next thing that ends. A few are enough for so short a time.
-        repeat(5) {
+        // Each round goes to the next thing that ends.
+        repeat(10) {
             val s = p.slot ?: return null
             val clock = (Duration.between(p.now, s.endsAt).toMillis() + 999) / 1000
             val left = p.remainingSeconds ?: Long.MAX_VALUE
@@ -208,9 +230,6 @@ class Policy(
         Policy(bundle, childId, now.plusSeconds(seconds), zone, entries + entry, essential, usedToday = usedToday, localTemp = localTemp)
 
     companion object {
-        /** A bar counts these last seconds down on the screen. */
-        const val LAST_SECONDS = 300L
-
         /** Minutes-remaining marks at which the child is warned. */
         val WARN_AT_MINUTES = listOf(10, 5, 1)
 

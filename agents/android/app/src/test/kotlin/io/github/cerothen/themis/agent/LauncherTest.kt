@@ -220,6 +220,7 @@ class LauncherTest {
         app.store.ledger = emptyList()
         for (l in listOf("en", "de", "fr", "it")) { RuntimeEnvironment.setQualifiers("+$l"); shot("phone-$l") }
         RuntimeEnvironment.setQualifiers("+en")
+        app.enforcer.changeBank("c", "s/w/1", 1200); shot("banked")
         app.store.rules = rules(Mode.UNLIMITED); shot("unlimited")
         app.store.rules = rules(login = "ask"); shot("nobody")
         app.store.rules = null; shot("no-rules")

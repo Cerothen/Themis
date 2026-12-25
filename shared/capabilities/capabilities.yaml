@@ -252,7 +252,7 @@ features:
 
   - id: blocking.last_minutes
     category: blocking
-    name: Bar that counts the last 5 minutes down
+    name: Bar that counts the last minutes down
     android:
       mechanisms:
         - tier: accessibility

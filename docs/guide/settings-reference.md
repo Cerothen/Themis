@@ -36,13 +36,29 @@ On: time on the home screen, in the system settings and in other parts of the sy
 | --- | --- | --- | --- | --- |
 | What counts | On or off | Off | Android, Windows, macOS | [Time limits per app group and whole device](what-works-where.md) |
 
-### Count the last 5 minutes down on the screen
+### Count the last minutes down on the screen
 
-A small bar on top of every app shows the minutes and seconds left. It turns from orange to red and flashes in the last minute. The child can move it, but not close it. Android needs the accessibility service for it; on Windows, games that take over the whole screen can cover it.
+A small bar on top of every app shows the minutes and seconds left. It turns from orange to red and flashes at the end. The child can move it, but not close it. Android needs the accessibility service for it; on Windows, games that take over the whole screen can cover it.
 
 | Under | Choices | Default | Systems | Needs |
 | --- | --- | --- | --- | --- |
-| Last minutes | On or off | On | Android, Windows, macOS | [Bar that counts the last 5 minutes down](what-works-where.md) |
+| Last minutes | On or off | On | Android, Windows, macOS | [Bar that counts the last minutes down](what-works-where.md) |
+
+### Show the bar this long before the end
+
+The bar is full then and empties until the time is up.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Last minutes | 1 to 60 minutes | 5 minutes | Android, Windows, macOS | [Bar that counts the last minutes down](what-works-where.md) |
+
+### Flash when this much of the bar is left
+
+20 % of a 5 minute bar is the last minute. 0 means it never flashes, 100 all the time.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Last minutes | 0 to 100 % | 20 % | Android, Windows, macOS | [Bar that counts the last minutes down](what-works-where.md) |
 
 ### Lock status bar and Quick Settings in No access
 

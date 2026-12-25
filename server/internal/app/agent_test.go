@@ -159,7 +159,10 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 	c.do("PUT", v+"/children/"+child+"/policies", obj{"policyIds": []string{had}}, 200, nil)
 
 	// Now, apps, icons.
-	dc.do("PUT", d+"/now", obj{"childId": child, "state": "limited", "remainingSeconds": 60, "package": "com.example.game"}, 204, nil)
+	dc.do("PUT", d+"/now", obj{"childId": child, "state": "limited", "remainingSeconds": 60, "bankedSeconds": 40, "package": "com.example.game"}, 204, nil)
+	if b := c.raw("GET", v+"/live", "", nil, 200); !bytes.Contains(b, []byte(`"bankedSeconds":40`)) {
+		t.Errorf("the dashboard doesn't know about banked time: %s", b)
+	}
 	var apps obj
 	dc.do("PUT", d+"/apps", obj{"apps": []obj{{"package": "com.example.game", "label": "Game", "launchable": true}}}, 200, &apps)
 	if len(apps["missingIcons"].([]any)) != 1 {

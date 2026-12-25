@@ -146,7 +146,7 @@ class HomeControl(private val ctx: Context, private val store: Store) {
 
     /** The page is drawn again when something on it changed, not on every look at the rules. */
     private fun redraw(p: Policy?) {
-        val now = p?.let { listOf(it.childId, it.blockReason, it.paused, it.bundle.revision, it.slot?.ref, it.remainingSeconds?.plus(it.usedOfRemaining), store.shared, store.events.size, store.manualSuspended) } ?: 0
+        val now = p?.let { listOf(it.childId, it.blockReason, it.paused, it.bundle.revision, it.slot?.ref, it.totalSeconds?.plus(it.usedOfRemaining), it.bankedSeconds > 0, store.shared, store.events.size, store.manualSuspended) } ?: 0
         if (now == drawn) return
         drawn = now
         changes.value++

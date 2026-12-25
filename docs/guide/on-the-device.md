@@ -7,8 +7,9 @@ The app on the device shows the child where they stand, and gives a parent the m
 ![The home page of the app](images/app-home.webp)
 
 - **Time left**, until when, and what changes next. When apps are locked it says why.
-- **In the bank**, time used today on every device, and what was earned or given.
-- Buttons for what is possible now: **Earn time**, **Use banked time**, **Ask for more time**, **Free-time games**, **Chores**.
+- **In your bank**, what was **added to this session** from it, and a bar for how much can still be earned. A piggy bank beside the time left says that it holds banked time.
+- Time used today on every device, and what was earned or given.
+- Buttons for what is possible now: **Earn time**, **Use banked time**, **Put time back**, **Ask for more time**, **Free-time games**, **Chores**.
 - **That's not me** or **Switch child** lets another child sign in.
 
 The app can also be the device's home screen, with only the allowed apps on it: see [The home screen](home-screen.md).
@@ -19,7 +20,7 @@ The app can also be the device's home screen, with only the allowed apps on it: 
 
 The page says that the app isn't available and why: not at this time, time used up, or turned off by a parent. The policy setting [Show why something is blocked](settings-reference.md#device) also names the rule. From here the child can earn time or ask for more, if the rules allow that. The phone and emergency calls always work.
 
-Warnings come 10, 5 and 1 minutes before the time is up. In the last 5 minutes a small bar counts down on top of every app (not on iPhone and iPad). Drag it to where it doesn't bother you. A pause sign in it means that the app in front doesn't use time.
+Warnings come 10, 5 and 1 minutes before the time is up. In the last minutes (5, unless a parent changed it) a small bar counts down on top of every app (not on iPhone and iPad). Drag it to where it doesn't bother you. A pause sign in it means that the app in front doesn't use time.
 
 ## Asking, chores, the bank
 
@@ -29,7 +30,7 @@ Warnings come 10, 5 and 1 minutes before the time is up. In the last 5 minutes a
 
 - **Ask for more time:** a slider, and a reason if the child wants to give one. The answer arrives on the device.
 - **Chores:** *I did it* sends it to you ([Chores](chores-and-requests.md#chores)).
-- **The bank:** how much of the savings to set aside. It is taken as it is used ([The bank](time-and-bank.md#the-bank)).
+- **The bank:** how much of the savings to add to this session, or to put back. It is taken as it is used ([The bank](time-and-bank.md#the-bank)).
 - To ask for an **app**, the child opens its page in the store, presses Share and chooses the Themis app.
 
 ## Games

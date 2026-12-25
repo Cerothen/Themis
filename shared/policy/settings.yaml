@@ -89,11 +89,37 @@ settings:
   - key: time.countdown
     tab: time
     section: Last minutes
-    name: Count the last 5 minutes down on the screen
-    help: "A small bar on top of every app shows the minutes and seconds left. It turns from orange to red and flashes in the last minute. The child can move it, but not close it. Android needs the accessibility service for it; on Windows, games that take over the whole screen can cover it."
+    name: Count the last minutes down on the screen
+    help: "A small bar on top of every app shows the minutes and seconds left. It turns from orange to red and flashes at the end. The child can move it, but not close it. Android needs the accessibility service for it; on Windows, games that take over the whole screen can cover it."
     type: bool
     os: [android, windows, macos]
     default: true
+    feature: blocking.last_minutes
+
+  - key: time.countdown_minutes
+    tab: time
+    section: Last minutes
+    name: Show the bar this long before the end
+    help: "The bar is full then and empties until the time is up."
+    type: int
+    min: 1
+    max: 60
+    unit: minutes
+    os: [android, windows, macos]
+    default: 5
+    feature: blocking.last_minutes
+
+  - key: time.countdown_flash_percent
+    tab: time
+    section: Last minutes
+    name: Flash when this much of the bar is left
+    help: "20 % of a 5 minute bar is the last minute. 0 means it never flashes, 100 all the time."
+    type: int
+    min: 0
+    max: 100
+    unit: "%"
+    os: [android, windows, macos]
+    default: 20
     feature: blocking.last_minutes
 
   - key: time.lock_status_bar

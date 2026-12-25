@@ -409,7 +409,12 @@ type arcade struct {
 type banking struct {
 	Seconds int64 `json:"seconds"`
 	Usable  bool  `json:"usable"`
-	Planned int64 `json:"planned"`
+	Planned int64 `json:"planned"` // set aside for this window; can be put back
+	Added   int64 `json:"added"`   // all that was added to this window
+	Left    int64 `json:"left"`    // of it, part of the time left
+	// The most that can be earned in this window, 0 when nothing can, and how much of it is open.
+	EarnCap  int64 `json:"earnCap"`
+	Earnable int64 `json:"earnable"`
 }
 
 type playing struct {
@@ -535,7 +540,7 @@ func (p *pages) view(session uint32, key string) *view {
 	entries := a.entries(c.ID)
 	shared := a.s.Shared.Child(c.ID)
 	used := a.usedOn(c.ID, d.Today)
-	t := &day{Paused: d.Paused, Reason: d.Reason, Remaining: d.Remaining}
+	t := &day{Paused: d.Paused, Reason: d.Reason, Remaining: d.Total}
 	v.Day = t
 	if d.Slot != nil {
 		if !d.Slot.Extra {
@@ -599,9 +604,9 @@ func (p *pages) view(session uint32, key string) *view {
 	}
 	t.Earned = max(t.Earned, 0)
 	v.Earn = d.Earning() != nil
-	v.Bank = &banking{Seconds: a.bank(c.ID)}
-	if d.Slot != nil {
-		v.Bank.Usable, v.Bank.Planned = rules.UsesBank(d.Slot) && !d.Paused, a.allowance(c.ID, d.Slot.Ref)
+	v.Bank = &banking{Seconds: d.Free, Usable: rules.UsesBank(d.Slot) && !d.Paused, Planned: d.Planned, Added: d.Added, Left: d.Banked}
+	if e := d.Earning(); e != nil {
+		v.Bank.EarnCap, v.Bank.Earnable = e.MaxMinutesPerWindow*60, rules.Earnable(d.Slot, e, entries)
 	}
 	if r.Flag("time.allow_requests", true) {
 		v.Ask = &asking{Max: r.Int("time.request_max_minutes", 60), Step: max(r.Int("time.request_step_minutes", 1), 1)}
@@ -905,7 +910,12 @@ func (p *pages) do(ctx context.Context, name, key string, in action, out map[str
 			return errNo
 		}
 		a.mu.Lock()
-		n := a.allowance(child.ID, d.Slot.Ref) + max(min(in.Seconds, a.bank(child.ID)), 0)
+		// Less than nothing puts back what isn't drawn yet.
+		if d = a.policy(); d == nil || d.Child == nil || d.Child.ID != child.ID || !rules.UsesBank(d.Slot) {
+			a.mu.Unlock()
+			return errNo
+		}
+		n := d.Added - d.Planned + min(max(d.Planned+in.Seconds, 0), d.Planned+d.Free)
 		a.s.BankRef, a.s.BankUse, a.s.BankAsked, a.dirty = child.ID+"|"+d.Slot.Ref, n, child.ID+"|"+d.Slot.Ref, true
 		a.mu.Unlock()
 	case "askapp":

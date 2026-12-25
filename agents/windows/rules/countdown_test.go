@@ -36,7 +36,7 @@ func TestLastFiveMinutes(t *testing.T) {
 	} {
 		b := child(nil, c.segments[0])
 		b.Children[0].Segments = c.segments
-		got := Ends(Input{Bundle: b, Child: &b.Children[0], Now: at.Add(time.Duration(c.after) * time.Minute), Zone: time.UTC, Entries: c.entries}, c.bank)
+		got := Ends(Input{Bundle: b, Child: &b.Children[0], Now: at.Add(time.Duration(c.after) * time.Minute), Zone: time.UTC, Entries: c.entries, Bank: c.bank, Allowance: func(string) int64 { return c.bank }}, 300)
 		if (got == nil) != (c.want == nil) || got != nil && *got != *c.want {
 			t.Errorf("%s: %+v, want %+v", name, got, c.want)
 		}
@@ -49,10 +49,22 @@ func TestCountdownLook(t *testing.T) {
 			t.Errorf("%v: %s, want %s", left, got, want)
 		}
 	}
-	if CountdownColor(5*time.Minute, true) != [3]uint8{0xff, 0x94, 0x17} || CountdownColor(time.Minute+1, true) != [3]uint8{0xe0, 0x20, 0x20} {
+	set := func(settings map[string]any) *Look { return child(settings, Segment{}).Children[0].Countdown() }
+	if set(nil) != nil {
+		t.Error("a bar that no policy wants")
+	}
+	if got := set(map[string]any{"time.countdown": true, "time.countdown_minutes": 10.0, "time.countdown_flash_percent": 5.0}); *got != (Look{10 * time.Minute, 30 * time.Second}) {
+		t.Errorf("ten minutes: %v", got)
+	}
+	l := *set(map[string]any{"time.countdown": true})
+	if l != (Look{5 * time.Minute, time.Minute}) || l.Part(150*time.Second) != 0.5 {
+		t.Errorf("without more settings: %v", l)
+	}
+	if l.Color(5*time.Minute, true) != [3]uint8{0xff, 0x94, 0x17} || l.Color(time.Minute+1, true) != [3]uint8{0xe0, 0x20, 0x20} {
 		t.Error("it doesn't go from orange to red")
 	}
-	if CountdownColor(30*time.Second, true) == CountdownColor(30*time.Second+FlashEvery, true) || CountdownColor(30*time.Second, false) != CountdownColor(30*time.Second+FlashEvery, false) {
-		t.Error("the last minute flashes only while time runs")
+	half := 30 * time.Second
+	if l.Back(half, true) == l.Back(half+FlashEvery, true) || l.Back(half, false) != l.Back(half+FlashEvery, false) || l.Color(half, true) == l.Color(half+FlashEvery, true) {
+		t.Error("it flashes at the end, and only while time runs")
 	}
 }

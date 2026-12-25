@@ -285,6 +285,8 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             launcher = setOfNotNull(homeApp).minus(ctx.packageName) + if (LauncherActivity.front) setOf(ctx.packageName) else emptySet(),
             ownHome = ctx.packageName,
             system = { partOfSystem(it, elsewhere) },
+            bank = if (child == null) 0 else bankBalance(child),
+            bankAllowance = { if (child == null) 0 else bankAllowance(child, it) },
         )
     }
 
@@ -527,7 +529,9 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         }
         val now = slot?.takeIf { it.mode == io.github.cerothen.themis.domain.Mode.TIME_LIMITED }?.let { LastWindow(child.id, it.ref, it.segment) }
         if (now != last) store.lastWindow = now
-        val spend = TimeAccount.bankToSpend(slot, entriesFor(child.id), bankAllowance(child.id, slot?.ref), bankBalance(child.id), policy.dailyRemaining)
+        val spend = entriesFor(child.id).let { mine ->
+            TimeAccount.bankToSpend(slot, mine, TimeAccount.planned(slot, mine, policy.earning, bankAllowance(child.id, slot?.ref), bankBalance(child.id)), policy.dailyRemaining)
+        }
         if (spend > 0) { record(child.id, listOf(LedgerKind.BANK_SPENT to spend), slot!!.ref); changed = true }
         return changed
     }
@@ -538,23 +542,21 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         return if (ref != null && p.size == 3 && p[0] == child && p[1] == ref) p[2].toLongOrNull() ?: 0 else 0
     }
 
-    /** When the child's time ends, once that is near, with the banked time they chose to use. */
-    fun ending(policy: Policy): Policy.Ending? {
-        val child = policy.childId ?: return null
-        return policy.ending(TimeAccount.bankToCome(policy.slot, entriesFor(child), bankAllowance(child, policy.slot?.ref), bankBalance(child)))
-    }
-
-    /** The child chooses to use [seconds] more banked time in window [ref]. */
+    /**
+     * The child adds [seconds] of banked time to window [ref], or puts them back when negative.
+     * Only what isn't drawn yet can go back; of a minute already begun the rest returns when the window ends.
+     */
     @Synchronized
-    fun chooseBank(child: String, ref: String, seconds: Long) {
-        store.bankChoice = "$child|$ref|${bankAllowance(child, ref) + seconds}"
+    fun changeBank(child: String, ref: String, seconds: Long) {
+        val p = policy()?.takeIf { it.childId == child && it.slot?.ref == ref && TimeAccount.usesBank(it.slot) } ?: return
+        store.bankChoice = "$child|$ref|${p.bankAdded - p.plannedBank + (p.plannedBank + seconds).coerceIn(0, p.bank)}"
         store.bankAsked = "$child|$ref"
     }
 
     /** Whether to offer the child their banked time in the current window. */
     fun offersBank(policy: Policy?, soonSeconds: Long = 120): Boolean {
         val child = policy?.childId ?: return false
-        return !policy.paused && TimeAccount.shouldOfferBank(policy.slot, entriesFor(child), bankBalance(child), policy.dailyRemaining, soonSeconds)
+        return !policy.paused && policy.plannedBank == 0L && TimeAccount.shouldOfferBank(policy.slot, entriesFor(child), policy.freeBank, policy.dailyRemaining, soonSeconds)
     }
 
     companion object {

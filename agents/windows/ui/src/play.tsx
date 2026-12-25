@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Waiting } from './brand.tsx';
-import { send, say, span, t, type Playing } from './kit.tsx';
+import { say, send, span, t, Tank, type Playing } from './kit.tsx';
 
 interface FromGame { type: string; id?: number; name?: string; args?: Record<string, unknown>; text?: string; rate?: number; passed?: boolean; result?: string; state?: string; message?: string; fatal?: boolean; crash?: boolean }
 
@@ -93,7 +93,7 @@ export function Play({ play }: { play: Playing }) {
       <header>
         <button class="quiet" onClick={() => go('quit')}>{t('back')}</button>
         <b>{play.name}</b>
-        {!play.free && play.cap > 0 && <span class="tank" title={t('earn_time')}><i style={{ width: `${Math.round((1 - play.earnable / play.cap) * 100)}%` }} /><em>{t('earned_of', span(play.cap - play.earnable), span(play.cap))}</em></span>}
+        {!play.free && play.cap > 0 && <Tank earnable={play.earnable} cap={play.cap} />}
         <span class="space" />
         {play.id && !f && !play.failed && (
           <>

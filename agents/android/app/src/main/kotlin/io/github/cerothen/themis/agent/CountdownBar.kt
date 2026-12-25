@@ -28,12 +28,13 @@ import kotlin.math.roundToInt
  */
 class CountdownBar(private val service: AccessibilityService) {
     /** What is left. It stands still while the app in front doesn't use time. */
-    data class Left(val seconds: Long, val runs: Boolean)
+    data class Left(val look: CountdownLook, val seconds: Long, val runs: Boolean)
 
     private val main = Handler(Looper.getMainLooper())
     private val wm get() = service.getSystemService(WindowManager::class.java)
     private val store get() = AgentApp.from(service).store
     private var bar: Bar? = null
+    private var look = CountdownLook(1, 0)
     private var runs = false
     private var leftMs = 0L
     /** When nothing is left, by the time since the start of the device. */
@@ -51,6 +52,7 @@ class CountdownBar(private val service: AccessibilityService) {
         val end = SystemClock.elapsedRealtime() + left.seconds * 1000
         // Whole seconds arrive, so a small difference is no news and would make the bar stutter.
         if (bar == null || !runs || !left.runs || abs(end - endsAt) > 2000) endsAt = end
+        look = left.look
         runs = left.runs
         leftMs = left.seconds * 1000
         if (bar == null) {
@@ -139,9 +141,9 @@ class CountdownBar(private val service: AccessibilityService) {
             shape.addRoundRect(inset, inset, w, h, r, r, Path.Direction.CW)
             c.save()
             c.clipPath(shape)
-            c.drawColor(CountdownLook.back(ms, runs))
-            fill.color = CountdownLook.color(ms, runs)
-            c.drawRect(inset, inset, inset + (w - inset) * CountdownLook.part(ms), h, fill)
+            c.drawColor(look.back(ms, runs))
+            fill.color = look.color(ms, runs)
+            c.drawRect(inset, inset, inset + (w - inset) * look.part(ms), h, fill)
             c.restore()
             c.drawPath(shape, edge)
             val mid = height / 2f - (text.ascent() + text.descent()) / 2

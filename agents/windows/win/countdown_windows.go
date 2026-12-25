@@ -17,6 +17,7 @@ import (
 // dragged anywhere and stays there, and never takes the keyboard. It belongs to the windows' thread.
 type bar struct {
 	window uintptr
+	look   rules.Look
 	runs   bool
 	left   time.Duration // while time stands still
 	ends   time.Time     // while it runs
@@ -50,7 +51,7 @@ func (b *bar) show(l *core.Last) {
 	if ends := time.Now().Add(left); !b.runs || !l.Runs || ends.Sub(b.ends).Abs() > 2*time.Second {
 		b.ends = ends
 	}
-	b.runs, b.left = l.Runs, left
+	b.look, b.runs, b.left = l.Look, l.Runs, left
 	if b.window == 0 && !b.make() {
 		return
 	}
@@ -197,9 +198,8 @@ func (b *bar) paint(to uintptr) {
 		gdi("DeleteObject", brush)
 	}
 	white := [3]uint8{255, 255, 255}
-	box(rect{0, 0, w, h}, rules.CountdownBack(left, b.runs))
-	part := min(float64(left)/float64(rules.LastSeconds*time.Second), 1)
-	box(rect{0, 0, int32(float64(w) * part), h}, rules.CountdownColor(left, b.runs))
+	box(rect{0, 0, w, h}, b.look.Back(left, b.runs))
+	box(rect{0, 0, int32(float64(w) * b.look.Part(left)), h}, b.look.Color(left, b.runs))
 
 	line := int32(scaled(2))
 	pen, none := gdi("CreatePen", 0, uintptr(line), rgb(white)), gdi("GetStockObject", 5)

@@ -32,7 +32,7 @@ class Notices(private val ctx: Context) {
         val child = policy?.child
         val paused = policy?.paused == true
         val lockout = Lockout.state(app.store)
-        val left = policy?.remainingSeconds
+        val left = policy?.totalSeconds
         val detail = when {
             lockout == Lockout.State.RELEASED -> ctx.getString(R.string.notice_released)
             lockout == Lockout.State.LOCKED -> ctx.getString(R.string.notice_lockout)
@@ -42,7 +42,7 @@ class Notices(private val ctx: Context) {
             e.asksForChild && child == null -> ctx.getString(R.string.choose_who)
             policy.blockReason != null && !e.canBlock -> ctx.getString(R.string.notice_cannot_block)
             policy.blockReason != null -> ctx.getString(R.string.locked_now)
-            left != null -> ctx.getString(R.string.min_left, (left + 59) / 60)
+            left != null -> ctx.getString(R.string.min_left, (left + 59) / 60) + if (policy.bankedSeconds > 0) " · " + ctx.getString(R.string.from_bank, ctx.duration(policy.bankedSeconds)) else ""
             else -> ctx.getString(R.string.no_limit_now)
         }
         val short = child != null && !paused && (policy.blockReason != null || (left ?: Long.MAX_VALUE) < 15 * 60)

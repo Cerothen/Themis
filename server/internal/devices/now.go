@@ -6,7 +6,8 @@ import "context"
 type NowReport struct {
 	ChildID          string `json:"childId,omitempty" doc:"Who is using the tablet; empty when no one is"`
 	State            string `json:"state" enum:"screen_off,choose_child,no_rules,paused,locked,limited,unlimited,released"`
-	RemainingSeconds *int64 `json:"remainingSeconds,omitempty" minimum:"0" doc:"Time left in the current limited window"`
+	RemainingSeconds *int64 `json:"remainingSeconds,omitempty" minimum:"0" doc:"Time left in the current limited window, with the banked time the child added"`
+	BankedSeconds    int64  `json:"bankedSeconds,omitempty" minimum:"0" doc:"How much of it is set aside from the bank, and still part of the bank's balance"`
 	Package          string `json:"package,omitempty" maxLength:"255" doc:"App in front"`
 	Away             bool   `json:"away,omitempty" doc:"Another user account of the device is on its screen"`
 }
@@ -16,6 +17,7 @@ type DeviceNow struct {
 	ChildID          string `json:"childId,omitempty"`
 	State            string `json:"state"`
 	RemainingSeconds *int64 `json:"remainingSeconds,omitempty"`
+	BankedSeconds    int64  `json:"bankedSeconds,omitempty" doc:"How much of the time left is set aside from the bank, and still part of the bank's balance"`
 	Package          string `json:"package,omitempty"`
 	AppLabel         string `json:"appLabel,omitempty"`
 	ReportedAt       string `json:"reportedAt" format:"date-time"`
@@ -24,18 +26,18 @@ type DeviceNow struct {
 
 // SetNow replaces a device's current state. A child that no longer exists is stored as none.
 func (s *Service) SetNow(ctx context.Context, deviceID string, r NowReport) error {
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO device_now (device_id, child_id, state, remaining_seconds, package_name, reported_at, away)
-		VALUES (?, (SELECT id FROM child WHERE id = ?), ?, ?, ?, ?, ?)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO device_now (device_id, child_id, state, remaining_seconds, package_name, reported_at, away, banked_seconds)
+		VALUES (?, (SELECT id FROM child WHERE id = ?), ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (device_id) DO UPDATE SET child_id = excluded.child_id, state = excluded.state,
-		remaining_seconds = excluded.remaining_seconds, package_name = excluded.package_name, reported_at = excluded.reported_at, away = excluded.away`,
-		deviceID, r.ChildID, r.State, r.RemainingSeconds, r.Package, ts(s.now()), r.Away)
+		remaining_seconds = excluded.remaining_seconds, package_name = excluded.package_name, reported_at = excluded.reported_at, away = excluded.away, banked_seconds = excluded.banked_seconds`,
+		deviceID, r.ChildID, r.State, r.RemainingSeconds, r.Package, ts(s.now()), r.Away, r.BankedSeconds)
 	return err
 }
 
 // nowByDevice returns every device's latest report.
 func (s *Service) nowByDevice(ctx context.Context) (map[string]*DeviceNow, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT n.device_id, coalesce(n.child_id, ''), n.state, n.remaining_seconds, n.package_name,
-		coalesce(nullif(a.label, ''), n.package_name), n.reported_at, n.away FROM device_now n LEFT JOIN app a ON a.package_name = n.package_name`)
+		coalesce(nullif(a.label, ''), n.package_name), n.reported_at, n.away, n.banked_seconds FROM device_now n LEFT JOIN app a ON a.package_name = n.package_name`)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +46,7 @@ func (s *Service) nowByDevice(ctx context.Context) (map[string]*DeviceNow, error
 	for rows.Next() {
 		var id string
 		n := &DeviceNow{}
-		if err := rows.Scan(&id, &n.ChildID, &n.State, &n.RemainingSeconds, &n.Package, &n.AppLabel, &n.ReportedAt, &n.Away); err != nil {
+		if err := rows.Scan(&id, &n.ChildID, &n.State, &n.RemainingSeconds, &n.Package, &n.AppLabel, &n.ReportedAt, &n.Away, &n.BankedSeconds); err != nil {
 			return nil, err
 		}
 		out[id] = n

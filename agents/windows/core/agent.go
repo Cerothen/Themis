@@ -231,6 +231,7 @@ func (a *Agent) input() rules.Input {
 	in := rules.Input{Bundle: a.rules, Account: a.account(), Child: c, Now: now, Zone: a.zone(), Paused: now.Before(a.s.Paused), Local: a.s.Temp, Apps: a.ruleApps()}
 	if c != nil {
 		in.Entries, in.UsedToday = a.entries(c.ID), a.usedOn(c.ID, now.In(in.Zone).Format(time.DateOnly))
+		in.Bank, in.Allowance = a.bank(c.ID), func(ref string) int64 { return a.allowance(c.ID, ref) }
 	}
 	return in
 }
@@ -375,13 +376,13 @@ func (a *Agent) Tick() {
 			ref = p.Slot.Ref
 		}
 		if ref == a.lastRef { // a new window starts its own countdown
-			if n := rules.Crossed(a.remaining, p.Remaining); n > 0 && seat.Active() {
+			if n := rules.Crossed(a.remaining, p.Total); n > 0 && seat.Active() {
 				do(func() { a.tell("min_left", "", n) })
 			}
 		}
-		a.remaining, a.lastRef = p.Remaining, ref
+		a.remaining, a.lastRef = p.Total, ref
 		if c := p.Child; c != nil && p.Slot != nil && !p.Paused && seat.Active() && a.s.BankAsked != c.ID+"|"+ref &&
-			rules.ShouldOfferBank(p.Slot, a.entries(c.ID), a.bank(c.ID), p.DailyRemaining) {
+			p.Planned == 0 && rules.ShouldOfferBank(p.Slot, a.entries(c.ID), p.Free, p.DailyRemaining) {
 			a.s.BankAsked, a.dirty = c.ID+"|"+ref, true
 			do(func() { _ = a.os.Open(seat, "bank") })
 		}
@@ -500,19 +501,22 @@ func (a *Agent) plan(p *rules.Policy, cover string) Plan {
 // last is what the bar with the last minutes shows. Our own pages say how much is left themselves,
 // so it keeps out of their way.
 func (a *Agent) last(p *rules.Policy, front string) *Last {
-	if p == nil || p.Child == nil || p.Slot == nil || !p.Rules.Flag("time.countdown", false) || !a.seat.Active() || front == Self || a.lockout() != "" {
+	if p == nil || p.Child == nil || p.Slot == nil || !a.seat.Active() || front == Self || a.lockout() != "" {
 		return nil
 	}
-	in := a.input()
-	e := rules.Ends(in, rules.BankToCome(p.Slot, in.Entries, a.allowance(p.Child.ID, p.Slot.Ref), a.bank(p.Child.ID)))
+	look := p.Rules.Countdown()
+	if look == nil {
+		return nil
+	}
+	e := rules.Ends(a.input(), int64(look.Full/time.Second))
 	if e == nil {
 		return nil
 	}
 	if e.Clock {
-		return &Last{e.Seconds, true}
+		return &Last{*look, e.Seconds, true}
 	}
 	// What was used and isn't in the ledger yet comes off.
-	return &Last{max(e.Seconds-int64(a.meter.pending[a.meter.last]/time.Second), 0), a.meter.last.counted}
+	return &Last{*look, max(e.Seconds-int64(a.meter.pending[a.meter.last]/time.Second), 0), a.meter.last.counted}
 }
 
 // count adds the time since the last tick to the window and the app that were in front then.
@@ -630,10 +634,13 @@ func (a *Agent) report(p *rules.Policy, front string) *api.Now {
 		n.State = "choose_child"
 	case p.Reason != "":
 		n.State = "locked"
-	case p.Remaining != nil:
+	case p.Total != nil:
 		n.State = "limited"
-		left := max(*p.Remaining, 0)
+		left := max(*p.Total, 0)
 		n.Remaining = &left
+		if a.Client.Handshake().BankedNow { // an older server refuses the whole report
+			n.Banked = p.Planned
+		}
 	default:
 		n.State = "unlimited"
 	}

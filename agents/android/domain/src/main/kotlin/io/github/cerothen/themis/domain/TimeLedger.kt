@@ -172,20 +172,28 @@ object TimeAccount {
     /** Whether [slot] can be extended from the bank. */
     fun usesBank(slot: Slot?): Boolean = slot != null && slot.mode == Mode.TIME_LIMITED && slot.segment.allowBank
 
-    /**
-     * Seconds to draw from the bank into [slot] now. The child chose to use up to [allowance]
-     * seconds in this window; they are drawn [chunk] at a time once the window's own time has
-     * run out, so banked time is spent as it is used.
-     */
-    fun bankToSpend(slot: Slot?, entries: Iterable<LedgerEntry>, allowance: Long, bank: Long, dailyRemaining: Long?, chunk: Long = 60): Long {
-        if (slot == null || !usesBank(slot) || allowance <= 0 || dailyRemaining == 0L) return 0
-        if ((remaining(slot, entries) ?: return 0) > 0) return 0
-        return minOf(chunk, allowance - entries.sum(LedgerKind.BANK_SPENT, slot.ref), bank).coerceAtLeast(0)
+    /** Banked time drawn into [slot]. Earned time that can't be kept goes in the same way, but was never in the bank. */
+    fun drawn(slot: Slot, entries: Iterable<LedgerEntry>, profile: EarningProfile?): Long {
+        val passed = if (profile != null && !profile.bankable) entries.sum(LedgerKind.EARNED, slot.ref) else 0
+        return (entries.sum(LedgerKind.BANK_SPENT, slot.ref) - passed).coerceAtLeast(0)
     }
 
-    /** Seconds that [bankToSpend] will still draw into [slot], a chunk at a time. */
-    fun bankToCome(slot: Slot?, entries: Iterable<LedgerEntry>, allowance: Long, bank: Long): Long =
-        if (slot == null || !usesBank(slot)) 0 else minOf(allowance - entries.sum(LedgerKind.BANK_SPENT, slot.ref), bank).coerceAtLeast(0)
+    /**
+     * What is still to come of the [allowance] the child chose to use in [slot]. It is set aside
+     * but still in the bank, so the child can put it back.
+     */
+    fun planned(slot: Slot?, entries: Iterable<LedgerEntry>, profile: EarningProfile?, allowance: Long, bank: Long): Long =
+        if (slot == null || !usesBank(slot) || allowance <= 0) 0 else minOf(allowance - drawn(slot, entries, profile), bank).coerceAtLeast(0)
+
+    /**
+     * Seconds to draw from the bank into [slot] now: some of what is [planned], [chunk] at a time
+     * once the window's own time has run out, so banked time is spent as it is used.
+     */
+    fun bankToSpend(slot: Slot?, entries: Iterable<LedgerEntry>, planned: Long, dailyRemaining: Long?, chunk: Long = 60): Long {
+        if (slot == null || !usesBank(slot) || dailyRemaining == 0L) return 0
+        if ((remaining(slot, entries) ?: return 0) > 0) return 0
+        return minOf(chunk, planned)
+    }
 
     /** Whether to ask the child how much banked time to use: little time left and something in the bank. */
     fun shouldOfferBank(slot: Slot?, entries: Iterable<LedgerEntry>, bank: Long, dailyRemaining: Long?, soonSeconds: Long = 120): Boolean {
@@ -194,11 +202,8 @@ object TimeAccount {
     }
 
     /** Banked time drawn into [slot] but not used by its end, which goes back to the bank. */
-    fun unusedDraw(slot: Slot, entries: Iterable<LedgerEntry>, profile: EarningProfile?): Long {
-        // Time that may not be banked was put straight into the window; it ends with it.
-        val lost = if (profile != null && !profile.bankable) entries.sum(LedgerKind.EARNED, slot.ref) else 0
-        return minOf(entries.sum(LedgerKind.BANK_SPENT, slot.ref) - lost, remaining(slot, entries) ?: 0).coerceAtLeast(0)
-    }
+    fun unusedDraw(slot: Slot, entries: Iterable<LedgerEntry>, profile: EarningProfile?): Long =
+        minOf(drawn(slot, entries, profile), remaining(slot, entries) ?: 0)
 
     /** Whether [slot]'s unused time was already returned (a `banked` entry carries its ref). */
     fun settled(slot: Slot, entries: Iterable<LedgerEntry>): Boolean = entries.any { it.kind == LedgerKind.BANKED && it.ref == slot.ref }

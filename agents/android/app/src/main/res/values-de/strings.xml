@@ -166,7 +166,15 @@
     <string name="chore_pending">Wartet auf einen Elternteil</string>
     <string name="chore_approved">Bestätigt</string>
     <string name="chore_denied">Ein Elternteil sagt, es ist noch nicht erledigt</string>
-    <string name="bank_planned">Für jetzt eingeplant</string>
+    <string name="from_bank">davon %1$s gespart</string>
+    <string name="with_banked">Davon sind %1$s gesparte Zeit</string>
+    <string name="bank_added">Für diese Sitzung genommen</string>
+    <string name="bank_added_left">%1$s, davon %2$s noch übrig</string>
+    <string name="bank_added_used">%1$s, alles genutzt</string>
+    <string name="earn_more">Du kannst noch verdienen</string>
+    <string name="bank_return">Zeit zurücklegen</string>
+    <string name="bank_return_it">Zurücklegen</string>
+    <string name="bank_return_hint">Schon genutzte Zeit kann nicht zurück. Hat eine Minute gerade begonnen, wird ihr Rest am Ende der Sitzung wieder gespart.</string>
     <string name="bank_not_now">Gesparte Zeit kann gerade nicht genutzt werden.</string>
     <string name="bank_empty">Es ist nichts mehr gespart.</string>
     <string name="bank_hint">Sie wird nach und nach verbraucht. Was du nicht nutzt, bleibt gespart.</string>

@@ -143,6 +143,7 @@ func (a *Agent) decide(t time.Time, windowsOnly bool) *rules.Policy {
 	in := rules.Input{Bundle: a.rules, Account: a.account(), Child: c, Now: t, Zone: a.zone(), Paused: t.Before(a.s.Paused), Local: a.s.Temp, WindowsOnly: windowsOnly}
 	if c != nil {
 		in.Entries, in.UsedToday = a.entries(c.ID), a.usedOn(c.ID, t.In(in.Zone).Format(time.DateOnly))
+		in.Bank, in.Allowance = a.bank(c.ID), func(ref string) int64 { return a.allowance(c.ID, ref) }
 	}
 	return rules.Decide(in)
 }
@@ -180,6 +181,10 @@ func step(p *rules.Policy, groups []Lot, explain bool) Step {
 	s := Step{At: p.Now, Day: p.Today, Open: []string{}, Shut: []string{}}
 	if p.Child != nil && !p.Paused {
 		s.Left, s.DayLeft = p.WindowRemaining, p.DailyRemaining
+		if s.Left != nil && p.Planned > 0 { // nothing here could draw it when the window's own time is up
+			n := *s.Left + p.Planned
+			s.Left = &n
+		}
 	}
 	if p.Slot != nil {
 		s.Ref = p.Slot.Ref

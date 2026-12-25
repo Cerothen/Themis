@@ -2080,6 +2080,10 @@ components:
         away:
           description: Another user account of the device is on its screen
           type: boolean
+        bankedSeconds:
+          description: How much of the time left is set aside from the bank, and still part of the bank's balance
+          format: int64
+          type: integer
         childId:
           type: string
         package:
@@ -2194,6 +2198,11 @@ components:
         away:
           description: Another user account of the device is on its screen
           type: boolean
+        bankedSeconds:
+          description: How much of it is set aside from the bank, and still part of the bank's balance
+          format: int64
+          minimum: 0
+          type: integer
         childId:
           description: Who is using the tablet; empty when no one is
           type: string
@@ -2202,7 +2211,7 @@ components:
           maxLength: 255
           type: string
         remainingSeconds:
-          description: Time left in the current limited window
+          description: Time left in the current limited window, with the banked time the child added
           format: int64
           minimum: 0
           type: integer
@@ -7811,6 +7820,9 @@ components:
     VersionHandshake:
       additionalProperties: false
       properties:
+        bankedNow:
+          description: This server takes bankedSeconds in the report of who uses the device
+          type: boolean
         minAgent:
           type: string
         server:
@@ -7824,6 +7836,7 @@ components:
         - minAgent
         - updateAgent
         - updateServer
+        - bankedNow
       type: object
     Visit:
       additionalProperties: false

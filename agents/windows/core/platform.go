@@ -76,8 +76,9 @@ type Plan struct {
 
 // Last is what is left of the last minutes. It stands still while what is in front doesn't use time.
 type Last struct {
-	Seconds int64 `json:"seconds"`
-	Runs    bool  `json:"runs"`
+	Look    rules.Look `json:"look"`
+	Seconds int64      `json:"seconds"`
+	Runs    bool       `json:"runs"`
 }
 
 // Platform is what the agent needs from the system. Calls may come from several goroutines.

@@ -52,6 +52,7 @@ type Handshake struct {
 	Server       string `json:"server"`
 	UpdateAgent  bool   `json:"updateAgent"`
 	UpdateServer bool   `json:"updateServer"`
+	BankedNow    bool   `json:"bankedNow"` // it knows Now.Banked
 }
 
 type CheckinResult struct {
@@ -67,6 +68,8 @@ type Now struct {
 	State     string `json:"state"`
 	Remaining *int64 `json:"remainingSeconds,omitempty"`
 	Package   string `json:"package,omitempty"`
+	// Banked is how much of Remaining is banked time that is still in the bank.
+	Banked int64 `json:"bankedSeconds,omitempty"`
 }
 
 // Event is something that happened on the computer. Which fields matter depends on Type.

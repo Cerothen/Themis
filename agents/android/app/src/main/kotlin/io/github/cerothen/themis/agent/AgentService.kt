@@ -19,6 +19,7 @@ import android.os.SystemClock
 import androidx.core.app.ServiceCompat
 import io.github.cerothen.themis.domain.AppUsageMeter
 import io.github.cerothen.themis.domain.ChildRules
+import io.github.cerothen.themis.domain.CountdownLook
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.PinHash
 import io.github.cerothen.themis.domain.Policy
@@ -368,7 +369,7 @@ class AgentService : Service(), Commands.Host {
                 "${if (policy?.paused == true) ", paused" else ""}, app ${fg ?: "unknown"}${if (blockedNow) " blocked" else ""}"
         }
         if (policy != null) e.noteOveruse(policy)
-        val remaining = policy?.remainingSeconds
+        val remaining = policy?.totalSeconds
         // A new window starts its own countdown.
         if (policy?.slot?.ref == lastRef) Policy.warningsCrossed(lastRemaining, remaining).lastOrNull()?.let(notices::minutesLeft)
         lastRemaining = remaining
@@ -388,10 +389,11 @@ class AgentService : Service(), Commands.Host {
      */
     private fun countDown(policy: Policy?, fg: String?, counted: Boolean, justUsed: Long) {
         val ownPage = fg == packageName && !LauncherActivity.front
-        val hidden = !screenOn || policy == null || !policy.rules.flag("time.countdown") || ownPage || Lockout.state(app.store) != Lockout.State.NORMAL ||
+        val hidden = !screenOn || policy == null || ownPage || Lockout.state(app.store) != Lockout.State.NORMAL ||
             getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
-        lastMinutes = if (hidden) null else app.enforcer.ending(policy)?.let {
-            CountdownBar.Left(if (it.byClock) it.seconds else (it.seconds - justUsed).coerceAtLeast(0), it.byClock || counted)
+        val look = if (hidden) null else CountdownLook.of(policy!!.rules)
+        lastMinutes = look?.let { policy!!.ending(it.fullMs / 1000) }?.let {
+            CountdownBar.Left(look, if (it.byClock) it.seconds else (it.seconds - justUsed).coerceAtLeast(0), it.byClock || counted)
         }
         BlockerAccessibilityService.service()?.countdown?.show(lastMinutes)
     }
@@ -439,11 +441,12 @@ class AgentService : Service(), Commands.Host {
             policy.remainingSeconds != null -> "limited"
             else -> "unlimited"
         }
-        val remaining = policy?.remainingSeconds?.takeIf { state == "limited" }?.coerceAtLeast(0)
-        val now = NowReport(child, state, remaining, fg?.takeIf { it != packageName }, true.takeIf { !DeviceUsers.inFront(this) })
+        val remaining = policy?.totalSeconds?.takeIf { state == "limited" }?.coerceAtLeast(0)
+        val now = NowReport(child, state, remaining, fg?.takeIf { it != packageName }, true.takeIf { !DeviceUsers.inFront(this) },
+            policy?.plannedBank?.takeIf { remaining != null && it > 0 && app.client.takesBanked })
         val last = lastNow
         val elapsed = SystemClock.elapsedRealtime() - lastNowAt
-        val changed = last == null || last.copy(remainingSeconds = null) != now.copy(remainingSeconds = null)
+        val changed = last == null || last.copy(remainingSeconds = null, bankedSeconds = null) != now.copy(remainingSeconds = null, bankedSeconds = null)
         val minuteTick = last?.remainingSeconds != null && remaining != null && last.remainingSeconds / 60 != remaining / 60 && elapsed >= 55_000
         if (!changed && !minuteTick && elapsed < 10 * 60_000L) return
         lastNow = now

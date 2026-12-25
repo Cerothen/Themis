@@ -40,11 +40,12 @@ type Handshake struct {
 	MinAgent     string `json:"minAgent"`
 	UpdateAgent  bool   `json:"updateAgent"`  // agent shows "update required" and may still reach the update endpoint
 	UpdateServer bool   `json:"updateServer"` // agent shows "server needs updating"
+	BankedNow    bool   `json:"bankedNow" doc:"This server takes bankedSeconds in the report of who uses the device"`
 }
 
 // Check compares an agent's version and the oldest server it supports with this server.
 func Check(agent, agentMinServer string) Handshake {
-	h := Handshake{Server: Version, MinAgent: MinAgent}
+	h := Handshake{Server: Version, MinAgent: MinAgent, BankedNow: true}
 	h.UpdateAgent = Number(agent) < Number(MinAgent)
 	h.UpdateServer = agentMinServer != "" && Number(Version) < Number(agentMinServer)
 	return h
