@@ -281,7 +281,7 @@ class Run:
         sh(f"am start -n {PKG}/.agent.MainActivity")
         new = None
         for _ in range(3):  # a busy emulator loses a tap now and then
-            wait(lambda: tap("Connect") or tap("Wait") and None or sh("input swipe 5 450 5 150 300") and None, 60)  # below the fold on a small screen
+            wait(lambda: tap("Connect") or tap("Wait") and None or sh("input swipe 20 500 20 100 1000") and None, 60)  # below the fold on a small screen
             new = wait(lambda: [d["id"] for d in s.items("/devices") if d["id"] not in before], 30, 1)
             if new:
                 break
@@ -922,7 +922,9 @@ class Run:
         self.s.command(self.dev, "start_live_share", {"control": False, "sound": True})
         pcm, said = listen(40)
         v = [int.from_bytes(pcm[i:i + 2], "little", signed=True) for i in range(0, len(pcm) - 1, 2)][-12000:]
-        hz = sum(1 for a, b in zip(v, v[1:]) if a < 0 <= b) * 24000 / max(1, len(v))
+        ups = [i for i in range(1, len(v)) if v[i - 1] < 0 <= v[i]]
+        apart = sorted(b - a for a, b in zip(ups, ups[1:])) or [0]
+        hz = 24000 / max(1, apart[len(apart) // 2])  # the usual distance, because a slow emulator plays with gaps
         check("live view sends what an app plays", abs(hz - 1000) < 60, f"{said} messages, {len(pcm)} bytes, {hz:.0f} Hz, loudest {max(v, default=0)}")
         check("the notification says so", wait(lambda: any("hears what this device plays" in x for x in self.lasting()), 20, 1), self.lasting())
         self.s.command(self.dev, "start_live_share", {"control": False, "sound": False})
