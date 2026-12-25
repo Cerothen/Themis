@@ -54,7 +54,7 @@ class PolicyTest {
         fun p(on: Boolean, vararg software: Rule, h: Int = 16) = Policy(
             bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60)), mapOf("time.count_system_apps" to JsonPrimitive(on)), software.toList()), "kid", at(h), zone, emptyList(),
             essential = setOf(home, phone), usedToday = used, launcher = setOf(home), system = { it == home || it == settings })
-        fun Policy.home() = TodaySummary.of(this, emptyList(), 0, shared, "This", emptyList())!!
+        fun Policy.home() = TodaySummary.of(this, emptyList(), shared, "This", emptyList())!!
 
         val off = p(false)
         assertEquals(listOf(false, false, false, true), listOf(home, settings, phone, game).map { (off.verdict(it) as Verdict.Allow).counted })
@@ -251,15 +251,39 @@ class PolicyTest {
         val slot = policy(b, at(16)).slot!!
         val used = listOf(entry(LedgerKind.USED, 600))
         assertTrue(TimeAccount.shouldOfferBank(slot, used, 500, null))
-        assertEquals(60, TimeAccount.bankToSpend(slot, used, allowance = 100, bank = 500, dailyRemaining = null))
+        fun spend(e: List<LedgerEntry>) = TimeAccount.bankToSpend(slot, e, TimeAccount.planned(slot, e, null, allowance = 100, bank = 500), null)
+        assertEquals(60, spend(used))
         val drawn = used + entry(LedgerKind.BANK_SPENT, 60) + entry(LedgerKind.USED, 60)
-        assertEquals(40, TimeAccount.bankToSpend(slot, drawn, 100, 500, null))
-        assertEquals(0, TimeAccount.bankToSpend(slot, drawn + entry(LedgerKind.BANK_SPENT, 40), 100, 500, null))
+        assertEquals(40, spend(drawn))
+        assertEquals(0, spend(drawn + entry(LedgerKind.BANK_SPENT, 40)))
         assertEquals(40, TimeAccount.unusedDraw(slot, drawn + entry(LedgerKind.BANK_SPENT, 40), null))
         assertFalse(TimeAccount.usesBank(policy(bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 10))), at(16)).slot))
         // The server's balance already holds entries up to its seq.
         assertEquals(130, TimeAccount.bank(listOf(entry(LedgerKind.EARNED, 500, seq = 1), entry(LedgerKind.EARNED, 60, seq = 2), entry(LedgerKind.BANK_SPENT, 30, seq = 3)), 100, 1))
         assertEquals(0, TimeAccount.bank(listOf(entry(LedgerKind.BANK_SPENT, 900, seq = 9)), 100, 1))
+    }
+
+    @Test
+    fun bankedTimeAddedToAWindowIsPartOfTheTimeLeft() {
+        val e = EarningProfile("e", maxMinutesPerWindow = 30, bankable = false)
+        fun p(entries: List<LedgerEntry>, allowance: Long, bank: Long, daily: Int = 0) = Policy(
+            bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60, bank = true, earn = "e")), mapOf("time.daily_limit_minutes" to JsonPrimitive(daily)), earnings = listOf(e)),
+            "kid", at(16), zone, entries, emptySet(), bank = bank, bankAllowance = { if (it == "s/0/$day") allowance else 0 })
+        fun Policy.sums() = listOf(totalSeconds, bankedSeconds, freeBank, bankAdded, plannedBank)
+        val used = listOf(entry(LedgerKind.USED, 1800))
+        assertEquals(listOf<Long?>(1800, 0, 2400, 0, 0), p(used, 0, 2400).sums())
+        assertEquals(listOf<Long?>(3000, 1200, 1200, 1200, 1200), p(used, 1200, 2400).sums())
+        assertEquals(TimeBar(3000, 4800), TimeBar.of(p(used, 1200, 2400)))
+        // The first of its minutes is drawn and half used.
+        val drawn = listOf(entry(LedgerKind.USED, 3630), entry(LedgerKind.BANK_SPENT, 60))
+        assertEquals(listOf<Long?>(1170, 1170, 1200, 1200, 1140), p(drawn, 1200, 2340).sums())
+        // Put back: only what the begun minute has left stays.
+        assertEquals(listOf<Long?>(30, 30, 2340, 60, 0), p(drawn, 60, 2340).sums())
+        // Another device used the bank up meanwhile, and the day's limit holds for banked time too.
+        assertEquals(listOf<Long?>(1860, 60, 0, 60, 60), p(used, 1200, 60).sums())
+        assertEquals(2400L, p(used, 1200, 2400, daily = 70).totalSeconds)
+        // Earned time that can't be kept passes through the bank and takes nothing from what was set aside.
+        assertEquals(1200, p(used + entry(LedgerKind.EARNED, 300) + entry(LedgerKind.BANK_SPENT, 300), 1200, 2400).plannedBank)
     }
 
     @Test

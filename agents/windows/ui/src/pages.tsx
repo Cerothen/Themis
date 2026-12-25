@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { Brand, Logo, Stage, Waiting } from './brand.tsx';
-import { clock, key, say, send, Sheet, Slider, span, t, tellApp, useSend, type Admin, type View } from './kit.tsx';
+import { BankLines, clock, key, say, send, Sheet, Slider, span, t, tellApp, useSend, type Admin, type View } from './kit.tsx';
 import { Secret } from './signin.tsx';
 
 const WHY: Record<string, string> = {
@@ -23,22 +23,41 @@ export function Ask({ ask, onDone }: { ask: NonNullable<View['ask']>; onDone: ()
   );
 }
 
+/** Take time out of the bank for this window, or put back what isn't used yet. */
 export function Bank({ bank, onDone }: { bank: NonNullable<View['bank']>; onDone: () => void }) {
-  const max = Math.floor(bank.seconds / 60), [minutes, setMinutes] = useState(max);
   const { go, busy, problem } = useSend();
+  const change = (seconds: number) => void go('bank', { seconds }).then((ok) => ok && onDone());
   return (
     <div>
-      <p class="big">{span(bank.seconds)}</p>
-      {bank.planned > 0 && <p>{t('bank_planned')}: {span(bank.planned)}</p>}
-      {max < 1 ? <p>{t('bank_empty')}</p> : !bank.usable ? <p>{t('bank_not_now')}</p> : (
+      <BankLines bank={bank} />
+      {!bank.usable ? <p>{t('bank_not_now')}</p> : (
         <>
-          <Slider value={minutes} min={0} max={max} step={1} onChange={setMinutes} label={t('minutes', minutes)} />
-          <p class="hint">{t('bank_hint')}</p>
+          <section>
+            <h2>{t('use_bank')}</h2>
+            {bank.seconds <= 0 ? <p>{t('bank_empty')}</p> : <><Minutes most={bank.seconds} busy={busy} action={t('use_it')} main onDone={change} /><p class="hint">{t('bank_hint')}</p></>}
+          </section>
+          {bank.planned > 0 && (
+            <section>
+              <h2>{t('bank_return')}</h2>
+              <Minutes most={bank.planned} busy={busy} action={t('bank_return_it')} onDone={(n) => change(-n)} />
+              <p class="hint">{t('bank_return_hint')}</p>
+            </section>
+          )}
           <p class="problem">{problem}</p>
-          <div class="row"><button onClick={onDone}>{t('save_it')}</button><button class="main" disabled={busy || !minutes} onClick={() => void go('bank', { seconds: minutes * 60 }).then((ok) => ok && onDone())}>{t('use_it')}</button></div>
         </>
       )}
     </div>
+  );
+}
+
+/** Whole minutes up to a number of seconds; the last one may be a part of a minute. */
+function Minutes({ most, busy, action, main, onDone }: { most: number; busy: boolean; action: string; main?: boolean; onDone: (seconds: number) => void }) {
+  const top = Math.ceil(most / 60), [at, setAt] = useState(Infinity), minutes = Math.min(at, top);
+  return (
+    <>
+      <Slider value={minutes} min={0} max={top} step={1} onChange={setAt} label={t('minutes', minutes)} />
+      <button class={main ? 'main' : ''} disabled={busy || !minutes} onClick={() => onDone(Math.min(minutes * 60, most))}>{action}</button>
+    </>
   );
 }
 

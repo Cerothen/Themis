@@ -166,7 +166,15 @@
     <string name="chore_pending">Waiting for a parent to check</string>
     <string name="chore_approved">Approved</string>
     <string name="chore_denied">A parent says it isn’t done yet</string>
-    <string name="bank_planned">Set aside for now</string>
+    <string name="from_bank">%1$s from your bank</string>
+    <string name="with_banked">%1$s of it is from your bank</string>
+    <string name="bank_added">Added to this session</string>
+    <string name="bank_added_left">%1$s, %2$s not used yet</string>
+    <string name="bank_added_used">%1$s, all used</string>
+    <string name="earn_more">You can still earn</string>
+    <string name="bank_return">Put time back</string>
+    <string name="bank_return_it">Put it back</string>
+    <string name="bank_return_hint">Time you already used can’t go back. If a minute has just begun, what is left of it goes back when the session ends.</string>
     <string name="bank_not_now">Banked time can’t be used right now.</string>
     <string name="bank_empty">There is nothing left in your bank.</string>
     <string name="bank_hint">It is taken bit by bit as you use it. What you don’t use stays in your bank.</string>

@@ -1,5 +1,6 @@
 import { Badge, Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
+import { IconPigMoney } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -42,10 +43,11 @@ function ChildCard({ child, devices }: { child: Schemas['ChildLive']; devices: S
         {devices.map((d) => (
           <Line key={d.id} label={d.name}>
             {[d.now?.appLabel || d.now?.package, d.now?.remainingSeconds !== undefined && t('live.left', { time: fmt.duration(d.now.remainingSeconds) })].filter(Boolean).join(' · ') || t('devState.awake')}
+            {!!d.now?.bankedSeconds && <> <IconPigMoney size={16} style={{ verticalAlign: '-3px' }} aria-hidden /> {t('live.banked', { time: fmt.duration(d.now.bankedSeconds) })}</>}
           </Line>
         ))}
         <Line label={t('live.today')}>{fmt.duration(child.todaySeconds)}</Line>
-        <Line label={t('live.bank')}>{fmt.duration(child.bankSeconds)}</Line>
+        <Line label={t('live.bank')}>{fmt.duration(Math.max(child.bankSeconds - Math.max(0, ...devices.map((d) => d.now?.bankedSeconds ?? 0)), 0))}</Line>
         {child.tempUntil && <Badge color="yellow" variant="light">{t('live.temp', { mode: t(`kid.mode.${child.tempMode ?? 'unlimited'}`), when: fmt.time(child.tempUntil) })}</Badge>}
         <div style={{ marginTop: 'auto' }}><Button size="compact-xs" variant="subtle" onClick={() => ed.open('child', child.id)}>{t('common.open')}</Button></div>
       </Stack>

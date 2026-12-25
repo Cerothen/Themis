@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -24,7 +25,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.cerothen.themis.domain.ArcadeGame
 import io.github.cerothen.themis.domain.Chore
@@ -35,7 +38,6 @@ import io.github.cerothen.themis.domain.EarningMix
 import io.github.cerothen.themis.domain.PinHash
 import io.github.cerothen.themis.domain.Policy
 import io.github.cerothen.themis.domain.SecretRules
-import io.github.cerothen.themis.domain.Slot
 import io.github.cerothen.themis.domain.Symbols
 import io.github.cerothen.themis.domain.TimeAccount
 import io.github.cerothen.themis.domain.TodaySummary
@@ -127,28 +129,34 @@ fun MainActivity.HomePage() {
         HomeFooter(null)
         return
     }
-    val day = remember(tick) {
-        TodaySummary.of(p, e.entriesFor(child.id), e.bankBalance(child.id), app.store.shared, getString(R.string.this_device), app.store.localTemp)
-    } ?: return
+    val day = remember(tick) { today(p) } ?: return
     Section(stringResource(R.string.time_left)) {
-        Text(
-            when {
-                day.paused -> stringResource(R.string.paused)
-                day.blockReason != null -> stringResource(R.string.locked_now)
-                day.remainingSeconds != null -> duration(day.remainingSeconds!!)
-                else -> stringResource(R.string.no_limit_now)
-            },
-            style = MaterialTheme.typography.displaySmall,
-        )
+        val banked = !day.paused && day.blockReason == null && day.bankedSeconds > 0
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                when {
+                    day.paused -> stringResource(R.string.paused)
+                    day.blockReason != null -> stringResource(R.string.locked_now)
+                    day.remainingSeconds != null -> duration(day.remainingSeconds!!)
+                    else -> stringResource(R.string.no_limit_now)
+                },
+                style = MaterialTheme.typography.displaySmall,
+            )
+            if (banked) PiggyBank(36.dp)
+        }
+        if (banked) Text(stringResource(R.string.with_banked, duration(day.bankedSeconds)))
         if (!day.paused && day.blockReason != null) {
             val source = p.slot?.segment?.source?.label?.takeIf { p.rules.flag("device.show_block_reason", true) }
             Text(Notices.why(this@HomePage, day.blockReason, source))
         }
         day.windowEnds?.let { Text(stringResource(if (day.blockReason == null) R.string.until else R.string.changes_at, clock(it))) }
-        if (day.bankSeconds > 0) Line(stringResource(R.string.in_bank), duration(day.bankSeconds))
+        BankLines(day)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (p.earning != null) Button(onClick = { startActivity(EarningActivity.intent(this@HomePage)) }) { Text(stringResource(R.string.earn_time)) }
-            if (day.bankSeconds > 0 && TimeAccount.usesBank(p.slot)) Button(onClick = { go(Page.BANK) }) { Text(stringResource(R.string.use_bank)) }
+            if (!day.paused && TimeAccount.usesBank(p.slot)) {
+                if (day.bankSeconds > 0) Button(onClick = { go(Page.BANK) }) { Text(stringResource(R.string.use_bank)) }
+                if (day.returnableSeconds > 0) OutlinedButton(onClick = { go(Page.BANK) }) { Text(stringResource(R.string.bank_return)) }
+            }
             if (p.rules.flag("time.allow_requests", true)) OutlinedButton(onClick = { go(Page.ASK) }) { Text(stringResource(R.string.ask_time)) }
         }
         AskStatus(child.id)
@@ -252,37 +260,72 @@ fun MainActivity.ChoresPage() {
     }
 }
 
-/** Choose how much banked time to use in this window. It is drawn only as it is used. */
-@Composable
-fun MainActivity.BankPage() {
-    PageHeader(stringResource(R.string.use_bank)) { back() }
-    val p = app.enforcer.policy()
-    val child = p?.childId
-    val slot = p?.slot
-    if (child == null || slot == null) { Text(stringResource(R.string.nobody_signed_in)); return }
-    val bank = app.enforcer.bankBalance(child)
-    Line(stringResource(R.string.in_bank), duration(bank))
-    val planned = (app.enforcer.bankAllowance(child, slot.ref) - spent(child, slot)).coerceAtLeast(0)
-    if (planned > 0) Line(stringResource(R.string.bank_planned), duration(planned))
-    val free = bank - planned
-    if (!TimeAccount.usesBank(slot)) { Text(stringResource(R.string.bank_not_now)); return }
-    if (free <= 0) { Text(stringResource(R.string.bank_empty)); return }
-    val most = ((free + 59) / 60).toInt()
-    var minutes by remember { mutableFloatStateOf(0f) }
-    val chosen = minutes.roundToInt()
-    Text(stringResource(R.string.minutes, chosen), style = MaterialTheme.typography.displaySmall)
-    Slider(minutes, { minutes = it }, valueRange = 0f..most.toFloat(), steps = (most - 1).coerceIn(0, 200))
-    Text(stringResource(R.string.bank_hint))
-    Button(enabled = chosen > 0, onClick = {
-        app.enforcer.chooseBank(child, slot.ref, minOf(chosen * 60L, free))
-        AgentService.poke(this)
-        go(Page.HOME)
-    }) { Text(stringResource(R.string.use_it)) }
-    TextButton(onClick = { go(Page.HOME) }) { Text(stringResource(R.string.save_it)) }
+internal fun MainActivity.today(p: Policy): TodaySummary? {
+    val child = p.childId ?: return null
+    return TodaySummary.of(p, app.enforcer.entriesFor(child), app.store.shared, getString(R.string.this_device), app.store.localTemp)
 }
 
-private fun MainActivity.spent(child: String, slot: Slot) =
-    app.enforcer.entriesFor(child).filter { it.kind == io.github.cerothen.themis.domain.LedgerKind.BANK_SPENT && it.ref == slot.ref }.sumOf { it.seconds }
+/** Stands beside a time that holds banked time. */
+@Composable
+fun PiggyBank(size: Dp) = Icon(painterResource(R.drawable.ic_home_bank), stringResource(R.string.dock_bank), Modifier.size(size), tint = MaterialTheme.colorScheme.tertiary)
+
+/** Banked time added to a window, and how much of it is left. */
+@Composable
+fun MainActivity.added(all: Long, left: Long): String =
+    if (left in 1..<all) stringResource(R.string.bank_added_left, duration(all), duration(left)) else if (left == 0L) stringResource(R.string.bank_added_used, duration(all)) else duration(all)
+
+/** What is in the bank, what was added from it to this window, and how much can still be earned. */
+@Composable
+private fun MainActivity.BankLines(day: TodaySummary) {
+    if (day.bankSeconds > 0 || day.addedSeconds > 0 || day.earnCap > 0) Line(stringResource(R.string.in_bank), duration(day.bankSeconds))
+    if (day.addedSeconds > 0) Line(stringResource(R.string.bank_added), added(day.addedSeconds, day.bankedSeconds))
+    if (day.earnCap > 0) {
+        Line(stringResource(R.string.earn_more), duration(day.earnableSeconds))
+        EarnTank(day.earnCap - day.earnableSeconds, day.earnCap, Modifier.fillMaxWidth())
+    }
+}
+
+/** Choose how much banked time to use in this window, or put some back. It is drawn only as it is used. */
+@Composable
+fun MainActivity.BankPage() {
+    PageHeader(stringResource(R.string.dock_bank)) { back() }
+    val tick = rememberTick()
+    val p = remember(tick) { app.enforcer.policy() }
+    val child = p?.childId
+    val slot = p?.slot
+    val day = p?.let { today(it) }
+    if (child == null || slot == null || day == null) { Text(stringResource(R.string.nobody_signed_in)); return }
+    BankLines(day)
+    if (p.paused || !TimeAccount.usesBank(slot)) { Text(stringResource(R.string.bank_not_now)); return }
+    fun change(seconds: Long) {
+        app.enforcer.changeBank(child, slot.ref, seconds)
+        AgentService.poke(this)
+        go(Page.HOME)
+    }
+    Section(stringResource(R.string.use_bank)) {
+        if (day.bankSeconds <= 0) Text(stringResource(R.string.bank_empty))
+        else {
+            BankSlider(day.bankSeconds, 0f, stringResource(R.string.use_it)) { change(it) }
+            Text(stringResource(R.string.bank_hint))
+        }
+    }
+    if (day.returnableSeconds > 0) Section(stringResource(R.string.bank_return)) {
+        BankSlider(day.returnableSeconds, Float.MAX_VALUE, stringResource(R.string.bank_return_it)) { change(-it) }
+        Text(stringResource(R.string.bank_return_hint))
+    }
+    TextButton(onClick = { go(Page.HOME) }) { Text(stringResource(R.string.close)) }
+}
+
+/** Whole minutes up to [most] seconds; the last one may be a part of a minute. */
+@Composable
+private fun BankSlider(most: Long, start: Float, action: String, onDone: (Long) -> Unit) {
+    val top = ((most + 59) / 60).toInt()
+    var at by remember { mutableFloatStateOf(start) }
+    val chosen = at.coerceAtMost(top.toFloat()).roundToInt()
+    Text(stringResource(R.string.minutes, chosen), style = MaterialTheme.typography.displaySmall)
+    Slider(chosen.toFloat(), { at = it }, valueRange = 0f..top.toFloat(), steps = (top - 1).coerceIn(0, 200))
+    Button(enabled = chosen > 0, onClick = { onDone(minOf(chosen * 60L, most)) }) { Text(action) }
+}
 
 /** The child changes how they sign in: first the old way, then the new one twice. */
 @Composable

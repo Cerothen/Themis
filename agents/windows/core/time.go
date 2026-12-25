@@ -100,6 +100,11 @@ func (a *Agent) bankStep(p *rules.Policy) bool {
 					profile = &e
 				}
 			}
+			// Banked time that an iPhone let the child use while the agent didn't run.
+			if owed := min(rules.OverBy(&l.Slot, mine), rules.PlannedBank(&l.Slot, mine, profile, a.allowance(l.Child, l.Slot.Ref), a.bank(l.Child))); owed > 0 {
+				a.record(l.Child, rules.BankSpent, owed, l.Slot.Ref)
+				mine = a.entries(l.Child)
+			}
 			a.record(l.Child, rules.Banked, rules.UnusedDraw(&l.Slot, mine, profile), l.Slot.Ref)
 		}
 	}
@@ -108,7 +113,8 @@ func (a *Agent) bankStep(p *rules.Policy) bool {
 		a.s.Last = &lastWindow{child, *p.Slot}
 	}
 	if p.Slot != nil {
-		n := rules.BankToSpend(p.Slot, a.entries(child), a.allowance(child, p.Slot.Ref), a.bank(child), p.DailyRemaining)
+		mine := a.entries(child)
+		n := rules.BankToSpend(p.Slot, mine, rules.PlannedBank(p.Slot, mine, p.Earning(), a.allowance(child, p.Slot.Ref), a.bank(child)), p.DailyRemaining)
 		a.record(child, rules.BankSpent, n, p.Slot.Ref)
 	}
 	return a.s.Seq != before

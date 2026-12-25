@@ -191,7 +191,7 @@ func TestVerdicts(t *testing.T) {
 func TestBank(t *testing.T) {
 	s := &Slot{Ref: "r", Segment: Segment{Mode: TimeLimited, LimitMinutes: 1, AllowBank: true}}
 	es := []Entry{{Kind: Used, Seconds: 60, Ref: "r", Seq: 1}}
-	if n := BankToSpend(s, es, 90, 500, nil); n != 60 {
+	if n := BankToSpend(s, es, PlannedBank(s, es, nil, 90, 500), nil); n != 60 {
 		t.Error(n)
 	}
 	es = append(es, Entry{Kind: BankSpent, Seconds: 60, Ref: "r", Seq: 2}, Entry{Kind: Used, Seconds: 20, Ref: "r", Seq: 3})
@@ -202,8 +202,41 @@ func TestBank(t *testing.T) {
 		t.Error(n)
 	}
 	zero := int64(0)
-	if BankToSpend(s, es[:1], 90, 500, &zero) != 0 {
+	if BankToSpend(s, es[:1], 90, &zero) != 0 {
 		t.Error("the day's limit comes first")
+	}
+}
+
+func TestBankedTimeAddedToAWindowIsPartOfTheTimeLeft(t *testing.T) {
+	ref := "s/0/2026-01-05"
+	noon := time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC)
+	used := func(n int64) Entry { return Entry{Kind: Used, Seconds: n, Ref: ref, At: noon} }
+	drawn := func(n int64) Entry { return Entry{Kind: BankSpent, Seconds: n, Ref: ref, At: noon} }
+	for _, x := range []struct {
+		es                                []Entry
+		allowance, bank                   int64
+		daily                             int
+		total, banked, free, added, plan_ int64
+	}{
+		{[]Entry{used(1800)}, 0, 2400, 0, 1800, 0, 2400, 0, 0},
+		{[]Entry{used(1800)}, 1200, 2400, 0, 3000, 1200, 1200, 1200, 1200},
+		{[]Entry{used(3630), drawn(60)}, 1200, 2340, 0, 1170, 1170, 1200, 1200, 1140}, // half of the first minute is used
+		{[]Entry{used(3630), drawn(60)}, 60, 2340, 0, 30, 30, 2340, 60, 0},            // put back
+		{[]Entry{used(1800)}, 1200, 60, 0, 1860, 60, 0, 60, 60},                       // used on another device meanwhile
+		{[]Entry{used(1800)}, 1200, 2400, 70, 2400, 1200, 1200, 1200, 1200},           // the day's limit holds
+		{[]Entry{used(1800), {Kind: Earned, Seconds: 300, Ref: ref, At: noon}, drawn(300)}, 1200, 2400, 0, 3300, 1200, 1200, 1200, 1200},
+	} {
+		c := Child{ID: "c", Settings: map[string]any{"time.daily_limit_minutes": float64(x.daily)}, Earnings: map[string]EarningProfile{"e": {MaxMinutesPerWindow: 30}},
+			Segments: []Segment{{Start: noon.Add(-time.Hour), End: noon.Add(time.Hour), Mode: TimeLimited, LimitMinutes: 60, AllowBank: true, EarningAllowed: true, EarningID: "e", WindowRef: ref}}}
+		p := Decide(Input{Bundle: &Bundle{Children: []Child{c}}, Child: &c, Now: noon, Zone: time.UTC, Entries: x.es, Bank: x.bank, Allowance: func(string) int64 { return x.allowance }})
+		if got, want := [5]int64{*p.Total, p.Banked, p.Free, p.Added, p.Planned}, [5]int64{x.total, x.banked, x.free, x.added, x.plan_}; got != want {
+			t.Errorf("%+v: %v, want %v", x, got, want)
+		}
+	}
+	// An iPhone measured ten minutes of banked time while the agent didn't run.
+	s := &Slot{Ref: ref, Segment: Segment{Mode: TimeLimited, LimitMinutes: 60, AllowBank: true}}
+	if n := BankToSpend(s, []Entry{used(4200)}, 1200, nil); n != 660 {
+		t.Error(n)
 	}
 }
 

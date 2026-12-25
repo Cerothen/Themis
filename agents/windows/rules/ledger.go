@@ -213,13 +213,33 @@ func UsesBank(s *Slot) bool { return s != nil && s.Mode == TimeLimited && s.Allo
 
 func daily0(d *int64) bool { return d != nil && *d == 0 }
 
-// BankToSpend is what to draw from the bank now: the child chose to use up to allowance in this
-// window, drawn a minute at a time once the window's own time has run out.
-func BankToSpend(s *Slot, es []Entry, allowance, bank int64, daily *int64) int64 {
-	if !UsesBank(s) || allowance <= 0 || daily0(daily) || *Remaining(s, es) > 0 {
+// Drawn is banked time drawn into a slot. Earned time that can't be kept goes in the same way, but
+// was never in the bank.
+func Drawn(s *Slot, es []Entry, p *EarningProfile) int64 {
+	n := sum(es, BankSpent, s.Ref)
+	if p != nil && !p.Bankable {
+		n -= sum(es, Earned, s.Ref)
+	}
+	return max(n, 0)
+}
+
+// PlannedBank is what is still to come of the allowance the child chose to use in a slot. It is set
+// aside but still in the bank, so the child can put it back.
+func PlannedBank(s *Slot, es []Entry, p *EarningProfile, allowance, bank int64) int64 {
+	if !UsesBank(s) || allowance <= 0 {
 		return 0
 	}
-	return max(min(60, allowance-sum(es, BankSpent, s.Ref), bank), 0)
+	return max(min(allowance-Drawn(s, es, p), bank), 0)
+}
+
+// BankToSpend is what to draw from the bank now of what is planned: a minute at a time once the
+// window's own time has run out. Where the system measured more use while the agent didn't run
+// (iPhone), that is drawn at once.
+func BankToSpend(s *Slot, es []Entry, planned int64, daily *int64) int64 {
+	if !UsesBank(s) || daily0(daily) || *Remaining(s, es) > 0 {
+		return 0
+	}
+	return min(60+OverBy(s, es), planned)
 }
 
 // ShouldOfferBank reports whether to ask the child how much banked time to use.
@@ -229,15 +249,11 @@ func ShouldOfferBank(s *Slot, es []Entry, bank int64, daily *int64) bool {
 
 // UnusedDraw is banked time drawn into a slot but not used by its end, which goes back.
 func UnusedDraw(s *Slot, es []Entry, p *EarningProfile) int64 {
-	n := sum(es, BankSpent, s.Ref)
-	if p != nil && !p.Bankable {
-		n -= sum(es, Earned, s.Ref) // was put straight into the window and ends with it
-	}
 	r := Remaining(s, es)
 	if r == nil {
 		return 0
 	}
-	return max(min(n, *r), 0)
+	return min(Drawn(s, es, p), *r)
 }
 
 // Settled reports whether a slot's unused time was already returned.

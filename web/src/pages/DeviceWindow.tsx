@@ -170,7 +170,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
     [t('dev.rulesAt'), fmt.relative(s.lastRulesAt)],
     [t('dev.uploadAt'), fmt.relative(s.lastUploadAt)],
     [t('dev.app'), s.now?.appLabel || s.now?.package || ''],
-    [t('dev.timeLeft'), s.now?.remainingSeconds === undefined ? '' : fmt.duration(s.now.remainingSeconds)],
+    [t('dev.timeLeft'), s.now?.remainingSeconds === undefined ? '' : [fmt.duration(s.now.remainingSeconds), s.now.bankedSeconds && t('live.banked', { time: fmt.duration(s.now.bankedSeconds) })].filter(Boolean).join(' · ')],
   ];
   return (
     <Stack>

@@ -51,6 +51,8 @@ Time from learning games goes into the **bank**, and you can add time there as w
 
 - It works in windows with **Banked time may be spent here**.
 - When 2 minutes or less are left, the child is asked how much to use. Nothing is taken without asking, and only what is used comes off.
+- Time the child adds counts as time left right away, with a piggy bank beside it. *In your bank* shows only what is still saved.
+- **Put time back** returns what isn't used yet to the bank. Time that was used can't go back.
 - A window can allow earning but not the bank: the child then saves for later.
 
 ## Giving and taking time

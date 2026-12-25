@@ -20,7 +20,7 @@ export interface View {
   version: string; os: string; debug: boolean; lang: string; account: string; brand?: { name: string; logo: string; wordmark: string; color: string; background: string; picture: string } | null; away: boolean; enrolled: boolean; link: string; rules: boolean; cover: string; exempt: boolean; lockout: string;
   children: Kid[] | null; asks: boolean; child: Kid | null; canChangeSignIn: boolean; day: Day | null; ask: { max: number; step: number; pending: number } | null;
   chores: { id: string; name: string; reward: number; status: string }[] | null; games: { key: string; name: string; grades: string[]; own: string; picture: string }[] | null; earn: boolean;
-  bank: { seconds: number; usable: boolean; planned: number } | null; open: Named[] | null; play: Playing | null; message: { title: string; body: string } | null;
+  bank: { seconds: number; usable: boolean; planned: number; added: number; left: number; earnCap: number; earnable: number } | null; open: Named[] | null; play: Playing | null; message: { title: string; body: string } | null;
   blocked: { id: string; label: string; reason: string; rule: string } | null; askApps: boolean; sharing: string;
   privacy: { collects: Record<string, boolean>; retention: Record<string, number> } | null; admin: Admin | null;
 }
@@ -108,6 +108,30 @@ export function Avatar({ kid, size = 56 }: { kid: Kid; size?: number }) {
 
 export function Card({ title, children, class: c }: { title?: string; children: ComponentChildren; class?: string }) {
   return <section class={`card ${c ?? ''}`}>{title && <h2>{title}</h2>}{children}</section>;
+}
+
+/** Stands beside a time that holds banked time. Tabler Icons "pig-money" (MIT). */
+export const Piggy = () => (
+  <svg class="piggy" viewBox="0 0 24 24" role="img" aria-label={t('dock_bank')}>
+    <path d="M15 11v.01M5.173 8.378a3 3 0 1 1 4.656 -1.377M16 4v3.803a6.019 6.019 0 0 1 2.658 3.197h1.341a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-1.342c-.336 .95 -.907 1.8 -1.658 2.473v2.027a1.5 1.5 0 0 1 -3 0v-.583a6.04 6.04 0 0 1 -1 .083h-4a6.04 6.04 0 0 1 -1 -.083v.583a1.5 1.5 0 0 1 -3 0v-2l0 -.027a6 6 0 0 1 4 -10.473h2.5l4.5 -3" />
+  </svg>
+);
+
+/** How much was earned in this window of the most that can be. */
+export const Tank = ({ earnable, cap }: { earnable: number; cap: number }) => (
+  <span class="tank" title={t('earn_time')}><i style={{ width: `${Math.round((1 - earnable / cap) * 100)}%` }} /><em>{t('earned_of', span(cap - earnable), span(cap))}</em></span>
+);
+
+/** What is in the bank, what was added from it to this window, and how much can still be earned. */
+export function BankLines({ bank }: { bank: NonNullable<View['bank']> }) {
+  if (!bank.seconds && !bank.added && !bank.earnCap) return null;
+  return (
+    <div class="bank">
+      <p><span>{t('in_bank')}</span><b>{span(bank.seconds)}</b></p>
+      {bank.added > 0 && <p><span>{t('bank_added')}</span><b>{bank.left <= 0 ? t('bank_added_used', span(bank.added)) : bank.left < bank.added ? t('bank_added_left', span(bank.added), span(bank.left)) : span(bank.added)}</b></p>}
+      {bank.earnCap > 0 && <><p><span>{t('earn_more')}</span><b>{span(bank.earnable)}</b></p><Tank earnable={bank.earnable} cap={bank.earnCap} /></>}
+    </div>
+  );
 }
 
 /** A page over the page. */

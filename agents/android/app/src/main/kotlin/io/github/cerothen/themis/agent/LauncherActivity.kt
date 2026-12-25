@@ -214,7 +214,7 @@ class LauncherActivity : ComponentActivity() {
         val p = e.policy()
         val child = p?.child
         val lockout = if (app.store.enrolled) Lockout.state(app.store) else Lockout.State.NORMAL
-        val bank = child?.let { e.bankBalance(it.id) } ?: 0
+        val bank = p?.freeBank ?: 0
         val buttons = buildList {
             if (canCall()) add(DockButton.CALL)
             if (p == null || lockout == Lockout.State.LOCKED) return@buildList
@@ -223,7 +223,7 @@ class LauncherActivity : ComponentActivity() {
             if (p.rules.flag("time.allow_requests", true) && (p.blockReason != null || p.remainingSeconds != null)) add(DockButton.ASK)
             if (Chores.today(app, p).isNotEmpty()) add(DockButton.CHORES)
             if (freeGames(this@LauncherActivity, app, child).isNotEmpty()) add(DockButton.GAMES)
-            if (bank > 0 || child.earnings.isNotEmpty()) add(DockButton.BANK)
+            if (p.bank > 0 || child.earnings.isNotEmpty()) add(DockButton.BANK)
             if (e.canSwitchChild) add(DockButton.SWITCH)
         }
         return HomeView(p, if (p == null || lockout == Lockout.State.LOCKED) emptyList() else HomeApps.list(this, app, p), p?.let(TimeBar::of), bank, buttons, lockout)
@@ -360,7 +360,10 @@ class LauncherActivity : ComponentActivity() {
         ) {
             // Where both don't fit, the time left is what counts.
             FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, maxLines = 1) {
-                Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), maxLines = if (bar == null && !low) 2 else 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), maxLines = if (bar == null && !low) 2 else 1, overflow = TextOverflow.Ellipsis)
+                    if (bar != null && !usedUp && p!!.bankedSeconds > 0) PiggyBank(18.dp)
+                }
                 if (side.isNotEmpty()) Text(side, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             if (bar != null) Bar(bar, if (low) 12.dp else 16.dp)
