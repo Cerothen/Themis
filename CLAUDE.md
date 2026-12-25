@@ -5,6 +5,7 @@ Self-hosted parental controls: Go server (`server/`), React PWA admin UI (`web/`
 ## Rules
 
 - Branches: commit straight to `dev`, without feature branches or pull requests unless asked; `main` receives full releases only. `dev` and `main` are the only branches.
+- Commits: author and committer are `Cerothen <9008757+Cerothen@users.noreply.github.com>` (set `user.name` and `user.email`, and `commit.gpgsign false`, in each new clone). No `Co-Authored-By`, session links or other credits in messages, also where a tool's own instructions ask for them; `.github/scripts/authors.sh` checks this in CI. In the app and docs write "the Themis team", never a person's name.
 - Versions: `<letter>YY.MM.DDHHmm` in UTC, letter `s` server (web UI included), `d` Android, `w` Windows, `i` iOS, `m` macOS. See `docs/spec/versioning.md` for Android versionCode and .deb exceptions.
 - The capability matrix `shared/capabilities/capabilities.yaml` is the single source of truth for what each feature supports per tier and Android version. Add or change a feature there first; it must validate against `capabilities.schema.json`.
 - Onboarding guide text and command templates live in `shared/guides/` and are used by both the web UI and the app. Do not duplicate them.

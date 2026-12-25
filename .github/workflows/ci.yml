@@ -33,6 +33,10 @@ env:
   CGO_ENABLED: 0
 
 jobs:
+  contributors:
+    if: inputs.version || inputs.what == 'everything' || inputs.what == 'checks'
+    uses: ./.github/workflows/contributors.yml
+
   server:
     if: inputs.version || inputs.what == 'everything' || inputs.what == 'checks'
     runs-on: ubuntu-latest

@@ -1,0 +1,33 @@
+name: Contributors
+# Every commit must be the maintainer's own. Runs on pull requests and as part of CI and releases,
+# not on each push (see ci.yml).
+on:
+  pull_request_target:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  authors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The script comes from this repository's own branch, never from the pull request, so a pull
+      # request can't change its own check. Its commits are only read, not checked out or run.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Only the maintainer's commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ github.event.pull_request.number }}
+        run: |
+          range=HEAD
+          if [ -n "$PULL" ]; then
+            git -c "http.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+              fetch --quiet origin "pull/$PULL/head"
+            range=HEAD..FETCH_HEAD
+          fi
+          .github/scripts/authors.sh "$range"
