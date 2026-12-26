@@ -14,6 +14,7 @@ import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { useFormat } from '../lib/format';
 import { compareVersions } from '../lib/versions';
+import { AppName } from './AppName';
 
 /** These carry their version inside. */
 const VERSIONED = ['android', 'windows'];
@@ -53,7 +54,7 @@ function SigningCard() {
   const k = q.data;
   if (!k) return null;
   const ask = async (own: boolean) => {
-    if (await confirm({ title: t('ops.changeKey'), body: t('ops.changeKeyBody', { count: k.devices }), confirmLabel: t('ops.change'), danger: true })) change.mutate(own);
+    if (await confirm({ title: t('ops.changeKey'), body: t('ops.changeKeyBody'), confirmLabel: t('ops.change'), danger: true })) change.mutate(own);
   };
   return (
     <KtFieldset legend={t('ops.signing')}>
@@ -63,6 +64,7 @@ function SigningCard() {
         <Text size="sm">{`${k.subject} · ${k.algorithm}`}</Text>
       </Group>
       <Text size="xs" c="dimmed">{t('ops.fingerprint')} <Code style={{ wordBreak: 'break-all' }}>{k.fingerprint}</Code></Text>
+      {k.former > 0 && <Text size="xs" c="dimmed">{t('ops.formerKeys', { count: k.former })}</Text>}
       {k.others > 0 && <Alert color="orange">{t('ops.otherKey', { count: k.others })}</Alert>}
       {admin && (
         <Group align="flex-start" className="kt-row">
@@ -166,6 +168,7 @@ export function Agents() {
           ]}
         />
       </Card>
+      <AppName />
       <SigningCard />
     </Stack>
   );

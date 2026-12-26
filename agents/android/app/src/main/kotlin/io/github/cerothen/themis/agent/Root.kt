@@ -19,7 +19,8 @@ import kotlin.concurrent.thread
  */
 object Root {
     private const val TAG = "Root"
-    private const val ASK_S = 60L
+    /** Android gives a receiver a minute. */
+    private const val ASK_S = 45L
     private const val CHECK_S = 15L
 
     /** Whether a parent gave root and it hasn't been refused since. Asks nobody. */

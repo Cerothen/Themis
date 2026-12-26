@@ -1,6 +1,5 @@
 {
-  "$comment": "Device Owner setup over ADB. Used by the web UI's USB wizard and manual guide, and bundled into the Android app. {{package}} is the app's application ID. Optional commands may fail on some Android versions or brands (or devices without a SIM); setup goes on and lists them as needing a tap in the app's admin mode.",
-  "defaultPackage": "io.github.cerothen.themis",
+  "$comment": "Device Owner setup over ADB. Used by the web UI's USB wizard and manual guide, and bundled into the Android app. {{package}} is the app's application ID, which every server chooses for itself (GET /app-id). Optional commands may fail on some Android versions or brands (or devices without a SIM); setup goes on and lists them as needing a tap in the app's admin mode.",
   "components": {
     "receiver": "io.github.cerothen.themis.agent.AdminReceiver",
     "accessibility": "io.github.cerothen.themis.agent.BlockerAccessibilityService",
@@ -10,7 +9,10 @@
     "accounts": "dumpsys account",
     "users": "pm list users",
     "installed": "pm path {{package}}",
-    "owner": "dumpsys device_policy"
+    "owner": "dumpsys device_policy",
+    "copies": "cmd package query-receivers --brief -a android.app.action.DEVICE_ADMIN_ENABLED",
+    "packages": "pm list packages",
+    "su": "command -v su"
   },
   "commands": [
     { "id": "device_owner", "label": "Make the app the device owner", "command": "dpm set-device-owner {{package}}/io.github.cerothen.themis.agent.AdminReceiver", "required": true },
@@ -44,6 +46,21 @@
     "trust": "service call adb 4 i32 1 s16 {{bssid}}",
     "open": "service call adb 9 s16 {{service}} s16 {{code}}",
     "pair": "am broadcast --include-stopped-packages -n {{package}}/io.github.cerothen.themis.agent.CablePairingReceiver --es service {{service}} --es code {{code}}"
+  },
+  "remove": {
+    "$comment": "Before setting a device up again: extra users, and the app under the name it had.",
+    "user": "pm remove-user {{user}}",
+    "app": "pm uninstall {{package}}",
+    "accounts": "am start -a android.settings.SYNC_SETTINGS"
+  },
+  "root": {
+    "$comment": "On rooted devices: the app asks for root once, which opens the prompt of managers that have one. The others have a list to switch it on in first.",
+    "ask": "am broadcast --include-stopped-packages -n {{package}}/io.github.cerothen.themis.agent.RootReceiver",
+    "managers": [
+      { "name": "Magisk", "package": "com.topjohnwu.magisk", "asks": true },
+      { "name": "KernelSU", "package": "me.weishu.kernelsu", "asks": false },
+      { "name": "APatch", "package": "me.bmax.apatch", "asks": false }
+    ]
   },
   "launch": "am start -n {{package}}/io.github.cerothen.themis.agent.MainActivity"
 }
