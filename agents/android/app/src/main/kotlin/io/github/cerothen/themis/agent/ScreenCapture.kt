@@ -2,11 +2,13 @@ package io.github.cerothen.themis.agent
 
 import android.app.AppOpsManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import java.io.ByteArrayOutputStream
 
 /**
  * Screenshots and live frames. A single picture comes from the accessibility service on Android 11+
@@ -41,11 +43,11 @@ object ScreenCapture {
     private fun using(what: String) { if (what != last) { last = what; DebugLog.i(TAG, "using $what") } }
 
     suspend fun frame(ctx: Context, maxSide: Int = 1600, quality: Int = 70): ByteArray =
-        if (viaAccessibility()) BlockerAccessibilityService.capture(maxSide, quality)
+        if (viaAccessibility()) BlockerAccessibilityService.capture(maxSide) { it.jpeg(quality) }
         else ScreenProjection.capture(ctx, maxSide, quality)
 
-    /** The next picture of a live view, or null when the screen didn't change or it is too early for another. */
-    suspend fun live(ctx: Context, maxSide: Int, quality: Int): ByteArray? {
+    /** Has [read] look at the next picture of a live view. Null when the screen didn't change or it is too early for another. */
+    suspend fun <T : Any> live(ctx: Context, maxSide: Int, read: (Bitmap) -> T): T? {
         val quiet = viaAccessibility()
         if (began && !projectionOut && !ScreenProjection.running) { began = false; projectionOut = quiet }
         if (!quiet || !projectionOut && projectionAllowed(ctx) && !hidden()) {
@@ -54,7 +56,7 @@ object ScreenCapture {
                 val now = SystemClock.elapsedRealtime()
                 if (!began) { began = true; seen = false; startedAt = now }
                 using("screen projection")
-                val shot = ScreenProjection.next(maxSide, quality)
+                val shot = ScreenProjection.next(maxSide, read)
                 if (shot != null) seen = true
                 if (shot != null || seen || !quiet || now - startedAt < FIRST_MS) return shot
                 DebugLog.w(TAG, "screen projection sends nothing")
@@ -76,7 +78,7 @@ object ScreenCapture {
         if (early > 0) delay(early)
         return try {
             val at = SystemClock.elapsedRealtime()
-            BlockerAccessibilityService.capture(maxSide, quality).also { shotAt = at }
+            BlockerAccessibilityService.capture(maxSide, read).also { shotAt = at }
         } catch (e: ScreenshotTooSoon) {
             delay(50)
             null
@@ -108,3 +110,5 @@ object ScreenCapture {
     /** A projection whose first picture takes longer won't send any. */
     private const val FIRST_MS = 3_000L
 }
+
+fun Bitmap.jpeg(quality: Int): ByteArray = ByteArrayOutputStream().use { compress(Bitmap.CompressFormat.JPEG, quality, it); it.toByteArray() }

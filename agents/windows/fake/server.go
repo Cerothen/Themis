@@ -234,9 +234,13 @@ func (s *Server) Log() string {
 	return strings.Join(l[max(0, len(l)-30):], "\n")
 }
 
-// Watch opens a live view of a device.
-func (s *Server) Watch(ctx context.Context, device string) (*websocket.Conn, error) {
-	ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(s.URL, "http")+"/api/v1/devices/"+device+"/live/ws",
+// Watch opens a live view of a device, which gets only what changes when tiles is set.
+func (s *Server) Watch(ctx context.Context, device string, tiles bool) (*websocket.Conn, error) {
+	path := "/api/v1/devices/" + device + "/live/ws"
+	if tiles {
+		path += "?tiles=1"
+	}
+	ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(s.URL, "http")+path,
 		&websocket.DialOptions{HTTPClient: &http.Client{Jar: s.http.Jar}, HTTPHeader: http.Header{"Origin": {s.URL}}})
 	if err == nil {
 		ws.SetReadLimit(4 << 20)

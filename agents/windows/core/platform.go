@@ -9,6 +9,7 @@ import (
 
 	"github.com/Cerothen/themis/agents/windows/api"
 	"github.com/Cerothen/themis/agents/windows/rules"
+	"github.com/Cerothen/themis/agents/windows/tiles"
 )
 
 // App is a program or Store app, as the rules see it and with what people call it.
@@ -103,6 +104,8 @@ type Platform interface {
 	SignOut(s Seat) error
 
 	Screenshot(s Seat, p Picture) ([]byte, error)
+	// View is the next picture of a live view, or what changed since the one with number p.Base.
+	View(s Seat, p Picture) (tiles.Shot, error)
 	Input(s Seat, event json.RawMessage) error
 	Ring(on bool)
 
@@ -155,4 +158,8 @@ type Picture struct {
 	Width, Quality int  // at most this wide; quality is 1 to 100
 	Live           bool // one of many
 	Awake          bool // the display is turned on and kept on
+	// For a live view: the number of the picture that the server has, 0 for none, and whether the server
+	// takes only what changed since.
+	Base  uint64
+	Parts bool
 }

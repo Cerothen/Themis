@@ -211,8 +211,10 @@ class Server:
             ws.sendall(bytes([0x80 | kind, 0x80 | 126]) + len(b).to_bytes(2, "big") + bytes(4) + b)  # masked with zeros
 
         def read():
-            whole = b""
+            whole, end = b"", time.time() + 60
             while True:
+                if time.time() > end:
+                    raise RuntimeError(f"{path}: nothing came for a minute")
                 a, n = f.read(2)
                 n = int.from_bytes(f.read(2), "big") if n == 126 else int.from_bytes(f.read(8), "big") if n == 127 else n
                 b = f.read(n)
@@ -1058,6 +1060,20 @@ class Run:
         for i in ({"kind": "text", "text": "wifx"}, {"kind": "key", "key": "backspace"}, {"kind": "text", "text": "i"}):
             self.s.call("POST", f"/devices/{self.dev}/live/input", i)
         check("typing by remote control", wait(lambda: box() == "wifi", 30, 2), repr(box()))
+        # On a slow emulator that takes so long that the live view, with nobody watching, has ended.
+        self.s.command(self.dev, "start_live_share", {"control": True})
+        wait(lambda: self.s.raw("GET", f"/devices/{self.dev}/live")[0] == 200, 40, 1)
+        # A viewer that can put pictures together gets a whole one, then what changes, such as the letters.
+        send, read = self.s.watch(f"/devices/{self.dev}/live/ws?tiles=1")
+        got, end = [], time.time() + 60
+        while time.time() < end and not any(b[:4] == b"TIL1" and 16 < len(b) < len(got[0]) / 2 for b in got[1:]):
+            b = read()
+            if b[:1] == b"{":  # who watches
+                continue
+            got.append(b)
+            send({"type": "next"})
+            self.s.call("POST", f"/devices/{self.dev}/live/input", {"kind": "text", "text": "o"})
+        check("after a whole picture only what changed comes", time.time() < end, [(b[:4], len(b)) for b in got])
         self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "resume_restrictions"})
 
     def calls(self):

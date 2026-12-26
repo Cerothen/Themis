@@ -2,9 +2,11 @@ package io.github.cerothen.themis.agent
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.PowerManager
 import android.os.SystemClock
 import io.github.cerothen.themis.domain.LivePace
+import io.github.cerothen.themis.domain.LiveScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -16,6 +18,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.nio.IntBuffer
+import java.util.zip.CRC32
 
 /**
  * Sends pictures of the screen as fast as Android and the connection allow, until the server says
@@ -117,15 +121,37 @@ class LiveShare(private val ctx: Context, private val scope: CoroutineScope, pri
         job?.cancel()
     }
 
-    private class Sent(val keep: Boolean, val ms: Long)
+    /** [sum] is the CRC-32 of a whole picture, null for changes. */
+    private class Sent(val answer: ServerClient.LiveAnswer, val ms: Long, val bytes: Int, val sum: Int?)
 
-    /** Sends one picture while the next is taken already, so that the slower of the two sets the pace. */
+    /** Copies the pixels of a picture. True when something changed. */
+    private fun LiveScreen.take(picture: Bitmap): Boolean {
+        val pixels = room(picture.width * picture.height)
+        picture.copyPixelsToBuffer(IntBuffer.wrap(pixels))
+        return take(picture.width, picture.height, pixels)
+    }
+
+    private fun LiveScreen.Sheet.jpeg(quality: Int): ByteArray {
+        val b = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        b.copyPixelsFromBuffer(IntBuffer.wrap(pixels))
+        return b.jpeg(quality).also { b.recycle() }
+    }
+
+    /** Sends one picture, a whole one first and then what changed, while the next is taken already, so that the slower of the two sets the pace. */
     private suspend fun stream() = coroutineScope {
         val began = SystemClock.elapsedRealtime()
         val pace = LivePace()
         var good = began
         var frames = 0
-        var last: ByteArray? = null
+        var bytes = 0L
+        val screen = LiveScreen()
+        /** The server lacks what changes build on. */
+        var whole = true
+        var takesTiles = false
+        /** The last whole picture: its sum, how many messages came since, and its size and quality. */
+        var sum = 0
+        var number = 0
+        var step = pace.step
         var sentAt = 0L
         var way: Deferred<Result<Sent>>? = null
         var dark = false
@@ -135,42 +161,58 @@ class LiveShare(private val ctx: Context, private val scope: CoroutineScope, pri
             if (now - good > PATIENCE_MS) { DebugLog.w(TAG, "no picture got through for $PATIENCE_MS ms"); break }
             // Nothing to see, and whoever only watches doesn't turn the screen on. The web app says that it is off.
             val off = !control && !light.isOn
-            if (dark && !off) ScreenCapture.again()
+            // The time without pictures counts anew: control may have come just before it was up.
+            if (dark && !off) { ScreenCapture.again(); good = now }
             dark = off
-            val shot = if (off) { delay(DARK_MS); null } else try {
-                ScreenCapture.live(ctx, pace.step.side, pace.step.quality)
+            pace.rest(now)
+            val wanted = pace.step
+            val new = if (off) { delay(DARK_MS); false } else try {
+                ScreenCapture.live(ctx, wanted.side) { screen.take(it) } ?: false
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 DebugLog.w(TAG, "no picture", e)
                 delay(1000)
-                null
+                false
             }
-            val new = shot != null && !shot.contentEquals(last)
             val due = now - sentAt > REPEAT_MS
             if (way != null && (new || due || way.isCompleted)) {
                 val sent = way.await()
                 way = null
                 sent.onSuccess {
                     good = SystemClock.elapsedRealtime()
-                    pace.sent(it.ms)
+                    pace.sent(it.ms, it.bytes, it.sum != null, good)
+                    if (it.sum != null) sum = it.sum
+                    takesTiles = it.answer.tiles
+                    if (it.answer.whole) whole = true
+                    bytes += it.bytes
                     renew()
                     if (frames++ == 0) DebugLog.i(TAG, "first frame sent")
-                    if (!it.keep) { DebugLog.i(TAG, "nobody is watching any more, $frames frames sent in ${(good - began) / 1000} s"); return@coroutineScope }
+                    if (!it.answer.keepSharing) { DebugLog.i(TAG, "nobody is watching any more, $frames frames, ${bytes / 1024} KB sent in ${(good - began) / 1000} s"); return@coroutineScope }
                 }.onFailure {
                     DebugLog.w(TAG, "live frame failed", it)
                     sentAt = 0
+                    whole = true
                     delay(1000)
                 }
             }
-            val send = if (new) shot else last.takeIf { due }
-            if (send != null && way == null) {
-                last = send
+            if ((new || due) && way == null && !screen.empty) {
+                // Another size or quality is for all of the screen.
+                val some = if (whole || !takesTiles || wanted != step) null else screen.changes()
+                val sheet = some ?: screen.whole()
+                screen.sent()
+                whole = false
+                number = if (some == null) 0 else number + 1
+                if (some == null) step = wanted
+                val (base, count, w, h) = listOf(sum, number, screen.width, screen.height)
                 sentAt = SystemClock.elapsedRealtime()
                 way = async(Dispatchers.IO) {
-                    val from = SystemClock.elapsedRealtime()
                     try {
-                        Result.success(Sent(app.client.sendLiveFrame(send), SystemClock.elapsedRealtime() - from))
+                        val jpeg = if (some?.tiles?.isEmpty() == true) ByteArray(0) else sheet.jpeg(wanted.quality)
+                        val send = if (some == null) jpeg else LiveScreen.message(base, count, w, h, some.tiles, jpeg)
+                        val from = SystemClock.elapsedRealtime()
+                        val answer = app.client.sendLiveFrame(send)
+                        Result.success(Sent(answer, SystemClock.elapsedRealtime() - from, send.size, if (some == null) CRC32().apply { update(send) }.value.toInt() else null))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

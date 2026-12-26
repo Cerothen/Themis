@@ -74,7 +74,7 @@ test('live control: one steady session, keyboard, special keys and text', async 
   const opened = context.waitForEvent('page');
   await app.button('Open the screen').click();
   // The window itself never shows the screen.
-  await expect(admin.getByRole('dialog').getByAltText('Live screen')).toHaveCount(0);
+  await expect(admin.getByRole('dialog').getByRole('img', { name: 'Live screen' })).toHaveCount(0);
   const page = await opened;
   page.on('request', (r) => { if (r.url().endsWith('/api/v1/me')) asked++; if (/\/live(\/|\?|$)/.test(new URL(r.url()).pathname.replace('/api/v1/live', ''))) requests.push(r.url()); });
   const button = (name: string) => page.getByRole('button', { name });
@@ -84,7 +84,7 @@ test('live control: one steady session, keyboard, special keys and text', async 
   await expect(screen).toHaveCount(0);
   await page.getByRole('toolbar').getByText('View only').click();
   await expect(screen).toBeFocused();
-  const drawn = () => page.getByAltText('Live screen').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0);
+  const drawn = () => page.getByRole('img', { name: 'Live screen' }).locator('canvas').evaluate((c: HTMLCanvasElement) => new Set(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data).size > 10);
 
   // Pictures alone make the app ask for nothing else, and the session is never started anew.
   asked = 0;
@@ -149,6 +149,80 @@ test('live control: one steady session, keyboard, special keys and text', async 
   await expect.poll(() => commands).toEqual(['start_live_share', 'start_live_share', 'start_live_share', 'stop_live_share']);
 });
 
+/** After a whole picture only changed tiles come. One that can't be read costs a whole picture, not a wrong one. */
+test('live screen puts changed tiles together', async ({ app: { page }, context }) => {
+  // Two tiles of a 640 x 400 picture: number 12, in the second row, and 76, the last one, which is cut off.
+  const [whole, sheet] = (await page.evaluate(() => {
+    const draw = (w: number, h: number, colours: string[]) => {
+      const c = document.createElement('canvas');
+      Object.assign(c, { width: w, height: h });
+      const g = c.getContext('2d')!;
+      colours.forEach((f, i) => { g.fillStyle = f; g.fillRect((i * w) / colours.length, 0, w, h); });
+      return c.toDataURL('image/jpeg', 0.95).split(',')[1]!;
+    };
+    return [draw(640, 400, ['#246']), draw(128, 64, ['#e11', '#1c1'])];
+  })).map((s) => Buffer.from(s, 'base64')) as [Buffer, Buffer];
+  const head = Buffer.alloc(16);
+  head.write('TIL1');
+  head.writeUInt16LE(640, 12);
+  head.writeUInt16LE(400, 14);
+  const size = Buffer.alloc(4);
+  size.writeUInt32LE(sheet.length);
+  const part = Buffer.concat([Buffer.from([2, 0, 12, 0, 76, 0]), size, sheet]);
+  const live = room();
+  let socket: WebSocketRoute | undefined;
+  const said: unknown[] = [];
+  await context.route('**/api/v1/devices/*/commands', (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const { kind, payload } = route.request().postDataJSON() as { kind: string; payload: Start };
+    if (kind === 'start_live_share') live.start(payload);
+    return route.fulfill({ status: 201, json: { id: 'x', status: 'done' } });
+  });
+  await context.route('**/api/v1/devices/*/commands/x', (route) => route.fulfill({ json: { id: 'x', status: 'done' } }));
+  await context.routeWebSocket('**/api/v1/devices/*/live/ws*', (ws) => {
+    expect(ws.url()).toContain('tiles=1');
+    socket = ws;
+    live.join(ws);
+    ws.onMessage((m) => said.push(JSON.parse(String(m))));
+  });
+  const { id } = await page.evaluate(async () => ((await (await fetch('/api/v1/devices')).json()) as { id: string }[])[0]);
+  await page.goto(`/screen/${id}`);
+  await expect.poll(() => !!socket).toBe(true);
+  const screen = page.getByRole('img', { name: 'Live screen' }).locator('canvas');
+  /** Which of red, green and blue is strongest at some places. */
+  const colours = (...at: [number, number][]) => screen.evaluate((c: HTMLCanvasElement, at) => at.map(([x, y]) => {
+    const [r, g, b] = c.getContext('2d')!.getImageData(x, y, 1, 1).data as unknown as [number, number, number];
+    return r > 180 ? 'red' : g > 150 ? 'green' : b > 80 ? 'blue' : `${r} ${g} ${b}`;
+  }), at);
+  const last = async (n: number, answer: unknown) => { await expect.poll(() => said.length).toBe(n); expect(said.at(-1)).toEqual(answer); };
+
+  socket!.send(Buffer.concat([head, part])); // nothing that it could belong to
+  await last(1, { type: 'next', whole: true });
+  await expect(screen).toHaveCount(0);
+  socket!.send(whole);
+  await last(2, { type: 'next' });
+  expect(await colours([62, 62], [639, 399])).toEqual(['blue', 'blue']);
+  socket!.send(Buffer.concat([head, part]));
+  await last(3, { type: 'next' });
+  const [inside, outside]: [number, number][][] = [[[61, 61], [118, 118], [601, 361], [639, 399]], [[58, 90], [122, 90], [90, 58], [90, 122], [598, 380], [620, 358]]];
+  expect(await colours(...inside)).toEqual(['red', 'red', 'green', 'green']);
+  expect(await colours(...outside)).toEqual(Array(6).fill('blue'));
+  // Control draws the page anew around the picture, which stays.
+  await page.getByRole('toolbar').getByText('View only').click();
+  await expect(page.getByRole('textbox', { name: 'Device screen, takes mouse and keyboard' })).toBeVisible();
+  expect(await colours(...inside)).toEqual(['red', 'red', 'green', 'green']);
+  const now = said.length;
+  socket!.send(head); // nothing changed
+  await last(now + 1, { type: 'next' });
+  socket!.send(Buffer.concat([head, part]).subarray(0, -20));
+  await last(now + 2, { type: 'next', whole: true });
+  // Late, or after a gap: a whole picture and what changed since, in one.
+  size.writeUInt32LE(whole.length);
+  socket!.send(Buffer.concat([head, Buffer.from([0, 0]), size, whole, part]));
+  await last(now + 3, { type: 'next' });
+  expect(await colours(...inside, ...outside)).toEqual(['red', 'red', 'green', 'green', ...Array<string>(6).fill('blue')]);
+});
+
 /** The live screen in its own tab: as large as the window allows, whichever way the device is held. */
 test('live screen in a tab of its own follows the window and the device', async ({ app, page, context }) => {
   const draw = (w: number, h: number) => page.evaluate(([w, h]) => {
@@ -185,7 +259,7 @@ test('live screen in a tab of its own follows the window and the device', async 
   await app.tab('Screen');
   const [tab] = await Promise.all([context.waitForEvent('page'), app.button('Open the screen').click()]);
 
-  const img = tab.getByAltText('Live screen');
+  const img = tab.getByRole('img', { name: 'Live screen' });
   const bar = tab.getByRole('toolbar');
   const looks = async (w: number, h: number, where: 'vertical' | 'horizontal') => {
     await expect.poll(async () => { const b = await img.boundingBox(); return b && [Math.round(b.width), Math.round(b.height)]; }).toEqual([w, h]);
@@ -274,7 +348,7 @@ test('live screen with sound', async ({ app, page, context }) => {
   await page.locator('tbody tr').first().getByRole('button', { name: 'More actions' }).click();
   const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Open the screen' }).click()]);
   const button = (name: string) => tab.getByRole('button', { name });
-  await expect(tab.getByAltText('Live screen')).toBeVisible();
+  await expect(tab.getByRole('img', { name: 'Live screen' })).toBeVisible();
   expect(starts).toEqual([{ control: false }]);
   await tab.getByRole('toolbar').getByText('View only').click();
   await expect.poll(() => starts).toEqual([{ control: false }, { control: true }]);
@@ -476,11 +550,11 @@ test('live screen says that the screen is off or the device not connected', asyn
   await expect(says('The screen is off')).toHaveCount(0);
   await expect.poll(() => starts).toEqual([{ control: false }, { control: true }, { control: true }]);
   socket!.send(picture);
-  await expect(page.getByAltText('Live screen')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Live screen' })).toBeVisible();
   // The last picture stays below the note.
   await viewOnly.click();
   changed({ connection: 'online', state: 'awake', now: { state: 'screen_off' } });
   await expect(says('The screen is off')).toBeVisible();
-  await expect(page.getByAltText('Live screen')).toHaveCSS('opacity', '0.25');
+  await expect(page.getByRole('img', { name: 'Live screen' })).toHaveCSS('opacity', '0.25');
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-off2.png` });
 });

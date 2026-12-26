@@ -4,6 +4,7 @@ import android.os.Environment
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.EnrollmentTicket
 import io.github.cerothen.themis.domain.LedgerKind
+import io.github.cerothen.themis.domain.LiveScreen
 import io.github.cerothen.themis.domain.LocalTempWindow
 import io.github.cerothen.themis.domain.Mode
 import io.github.cerothen.themis.domain.PinHash
@@ -175,9 +176,11 @@ class LiveServerTest {
             override fun onOpen(webSocket: okhttp3.WebSocket, response: okhttp3.Response) { open.complete(Unit) }
         })
         open.await()
-        assertTrue(app.client.sendLiveFrame(byteArrayOf(1)))
+        assertTrue(app.client.sendLiveFrame(byteArrayOf(1)).run { keepSharing && tiles })
         app.store.serverUrl = "http://127.0.0.1:1" // a request would fail now
-        assertTrue(app.client.sendLiveFrame(byteArrayOf(1, 2)))
+        assertTrue(app.client.sendLiveFrame(byteArrayOf(1, 2)).run { keepSharing && tiles && !whole })
+        // What changed in a picture that the server doesn't have isn't shown to anybody.
+        assertTrue(app.client.sendLiveFrame(LiveScreen.message(1, 1, 640, 400, IntArray(0), ByteArray(0))).run { keepSharing && whole })
         app.store.serverUrl = base
         assertEquals(2, send("GET", "/devices/$id/live", null).size)
         app.client.stopLive()

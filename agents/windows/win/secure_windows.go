@@ -58,6 +58,12 @@ func Secure(pipe string) error {
 				return nil, err
 			}
 			return screenshot(p)
+		case "view":
+			var p core.Picture
+			if err := json.Unmarshal(data, &p); err != nil {
+				return nil, err
+			}
+			return view(p)
 		case "input":
 			var i input
 			if err := json.Unmarshal(data, &i); err != nil {

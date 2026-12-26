@@ -20,6 +20,7 @@ import (
 	"github.com/Cerothen/themis/agents/windows/api"
 	"github.com/Cerothen/themis/agents/windows/core"
 	"github.com/Cerothen/themis/agents/windows/rules"
+	"github.com/Cerothen/themis/agents/windows/tiles"
 )
 
 // Scheme is what the pages' addresses begin with. The app answers for them through Serve.
@@ -309,6 +310,7 @@ func (p *phone) Launch(core.Seat, string) error                             { re
 func (p *phone) Lock(core.Seat) error                                       { return errCannot }
 func (p *phone) SignOut(core.Seat) error                                    { return errCannot }
 func (p *phone) Screenshot(core.Seat, core.Picture) ([]byte, error)         { return nil, errCannot }
+func (p *phone) View(core.Seat, core.Picture) (tiles.Shot, error)           { return tiles.Shot{}, errCannot }
 func (p *phone) Input(core.Seat, json.RawMessage) error                     { return errCannot }
 func (p *phone) CreateUser(string) (string, error)                          { return "", errCannot }
 func (p *phone) RemoveUser(string) (string, error)                          { return "", errCannot }

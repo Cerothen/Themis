@@ -4611,9 +4611,16 @@ components:
         socket:
           description: The next pictures can go over the WebSocket, each as a binary message that is answered with live_ack
           type: boolean
+        tiles:
+          description: The next pictures can hold only what changed
+          type: boolean
+        whole:
+          description: The next picture has to be a whole one
+          type: boolean
       required:
         - keepSharing
         - socket
+        - tiles
       type: object
     LocationHistory:
       additionalProperties: false
@@ -9465,7 +9472,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Send one live-screen frame; stop when keepSharing is false
+      summary: Send one live-screen frame, as JPEG or as the parts that changed since the last; stop when keepSharing is false
       tags:
         - Device API
   /api/device/v1/logo:

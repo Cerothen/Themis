@@ -54,8 +54,8 @@ func TestPicturesOverSocket(t *testing.T) {
 	c.picturesOver = time.Now().Add(time.Minute)
 	c.mu.Unlock()
 	for _, p := range []string{"one", "two", "last"} {
-		if keep, err := c.PutFrame(ctx, []byte(p)); err != nil || keep != (p != "last") {
-			t.Errorf("%s: %v, %v", p, keep, err)
+		if r, err := c.PutFrame(ctx, []byte(p)); err != nil || r.KeepSharing != (p != "last") {
+			t.Errorf("%s: %v, %v", p, r, err)
 		}
 	}
 	if len(got) != 3 || posts != 0 {
@@ -64,8 +64,8 @@ func TestPicturesOverSocket(t *testing.T) {
 	if err := c.PutSound(ctx, 24000, []byte{1, 2}); err != nil {
 		t.Error(err)
 	}
-	if keep, err := c.PutFrame(ctx, []byte("four")); err != nil || !keep { // the server has read what came before
-		t.Errorf("after sound: %v, %v", keep, err)
+	if r, err := c.PutFrame(ctx, []byte("four")); err != nil || !r.KeepSharing { // the server has read what came before
+		t.Errorf("after sound: %v, %v", r, err)
 	}
 	if len(got) != 5 || got[3] != "SND1\xc0\x5d\x00\x00\x01\x02" {
 		t.Errorf("sound over the socket: %q", got)

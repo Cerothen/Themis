@@ -83,9 +83,10 @@ type Client struct {
 	shake    Handshake
 	cooldown cooldown
 
-	socket       *websocket.Conn // the open one, which also takes live pictures
-	answers      chan bool       // to live pictures sent over it
-	picturesOver time.Time       // until when they may go there
+	socket       *websocket.Conn  // the open one, which also takes live pictures
+	answers      chan FrameAnswer // to live pictures sent over it
+	takesTiles   bool             // what the last signed answer said
+	picturesOver time.Time        // until when they may go there
 }
 
 const (
@@ -688,33 +689,49 @@ func (c *Client) Screenshot(ctx context.Context, command string, jpeg []byte) (s
 	return r.ID, err
 }
 
-// PutFrame sends one picture of a live view; false means that nobody watches any more.
-func (c *Client) PutFrame(ctx context.Context, jpeg []byte) (bool, error) {
+// FrameAnswer is what the server says to a picture of a live view.
+type FrameAnswer struct {
+	KeepSharing bool // false when nobody watches any more
+	Tiles       bool // it takes only what changed (package tiles)
+	Whole       bool // the next has to be a whole picture
+}
+
+// PutFrame sends one picture of a live view as JPEG, or what changed in it.
+func (c *Client) PutFrame(ctx context.Context, b []byte) (FrameAnswer, error) {
 	c.mu.Lock()
-	ws, answers := c.socket, c.answers
-	over := ws != nil && len(jpeg) < socketBytes && time.Now().Before(c.picturesOver)
+	ws, answers, takesTiles := c.socket, c.answers, c.takesTiles
+	over := ws != nil && len(b) < socketBytes && time.Now().Before(c.picturesOver)
 	c.mu.Unlock()
 	if over {
 		select {
 		case <-answers: // one that came too late for the last picture
 		default:
 		}
-		if ws.Write(ctx, websocket.MessageBinary, jpeg) == nil {
+		if ws.Write(ctx, websocket.MessageBinary, b) == nil {
 			select {
-			case keep := <-answers:
-				return keep, nil
+			case r := <-answers:
+				r.Tiles = takesTiles
+				return r, nil
 			case <-time.After(5 * time.Second):
 			case <-ctx.Done():
-				return false, ctx.Err()
+				return FrameAnswer{}, ctx.Err()
 			}
 		}
 	}
-	var r struct{ KeepSharing, Socket bool }
-	answer, err := c.call(ctx, http.MethodPost, "/live/frame", jpeg, "image/jpeg", nil)
+	var r struct {
+		FrameAnswer
+		Socket bool
+	}
+	kind := "image/jpeg"
+	if !bytes.HasPrefix(b, []byte{0xff, 0xd8}) {
+		kind = "application/octet-stream"
+	}
+	answer, err := c.call(ctx, http.MethodPost, "/live/frame", b, kind, nil)
 	if err == nil {
 		err = json.Unmarshal(answer, &r)
 	}
 	c.mu.Lock()
+	c.takesTiles = r.Tiles
 	if err != nil || !r.Socket {
 		c.picturesOver = time.Time{}
 	}
@@ -722,7 +739,7 @@ func (c *Client) PutFrame(ctx context.Context, jpeg []byte) (bool, error) {
 		c.picturesOver = time.Now().Add(signedEvery)
 	}
 	c.mu.Unlock()
-	return r.KeepSharing, err
+	return r.FrameAnswer, err
 }
 
 // PutSound sends sound of a live view: one channel of 16-bit samples, rate a second. None says that
@@ -856,7 +873,7 @@ func (c *Client) Socket(ctx context.Context, on func(kind string, data json.RawM
 	}
 	defer ws.CloseNow()
 	ws.SetReadLimit(1 << 20)
-	answers := make(chan bool, 1)
+	answers := make(chan FrameAnswer, 1)
 	c.mu.Lock()
 	c.socket, c.answers = ws, answers
 	c.mu.Unlock()
@@ -907,10 +924,10 @@ func (c *Client) Socket(ctx context.Context, on func(kind string, data json.RawM
 			continue
 		}
 		if m.Type == "live_ack" {
-			var r struct{ KeepSharing bool }
+			var r FrameAnswer
 			_ = json.Unmarshal(m.Data, &r)
 			select {
-			case answers <- r.KeepSharing:
+			case answers <- r:
 			default:
 			}
 			continue

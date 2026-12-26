@@ -25,7 +25,6 @@ import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
-import java.io.ByteArrayOutputStream
 
 /**
  * Screen capture through MediaProjection: for a live view, and where the accessibility service can't
@@ -39,7 +38,7 @@ class ScreenProjection : Service() {
     private var reader: ImageReader? = null
     private var width = 0
     private var height = 0
-    private var last: ByteArray? = null
+    private var last: Bitmap? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -94,15 +93,17 @@ class ScreenProjection : Service() {
         display = null
         reader = null
         projection = null
+        last?.recycle()
+        last = null
     }
 
     /**
-     * The newest frame as JPEG with [maxSide] pixels on its long side at most, or null when nothing
+     * Has [read] look at the newest frame, with [maxSide] pixels on its long side at most, or null when nothing
      * changed since the last one. Android does the scaling. A screen that was turned, or another
      * size, needs a new surface first, whose picture comes with the next call.
      */
     @Synchronized
-    private fun frame(maxSide: Int, quality: Int): ByteArray? {
+    private fun <T : Any> frame(maxSide: Int, read: (Bitmap) -> T): T? {
         val (w, h) = size(maxSide)
         if (w != width || h != height) {
             val old = reader
@@ -124,15 +125,17 @@ class ScreenProjection : Service() {
             full.copyPixelsFromBuffer(plane.buffer)
             val out = Bitmap.createBitmap(full, 0, 0, image.width, image.height)
             if (out !== full) full.recycle()
-            return ByteArrayOutputStream().use { bytes ->
-                out.compress(Bitmap.CompressFormat.JPEG, quality, bytes)
-                out.recycle()
-                bytes.toByteArray()
-            }.also { last = it }
+            last?.recycle()
+            last = out
+            return read(out)
         } finally {
             image.close()
         }
     }
+
+    /** The last frame once more, for a screen that stands still. */
+    @Synchronized
+    private fun <T : Any> again(read: (Bitmap) -> T): T? = last?.let(read)
 
     /** The whole screen as it is turned now, bars included, so that a tap lands where the picture shows it. */
     @Suppress("DEPRECATION")
@@ -210,15 +213,15 @@ class ScreenProjection : Service() {
         suspend fun capture(ctx: Context, maxSide: Int = 1600, quality: Int = 70): ByteArray {
             start(ctx)
             repeat(40) {
-                active?.frame(maxSide, quality)?.let { return it }
+                active?.frame(maxSide) { it.jpeg(quality) }?.let { return it }
                 delay(100)
             }
-            active?.last?.let { return it } // a screen that stands still
+            active?.again { it.jpeg(quality) }?.let { return it }
             throw IllegalStateException("No frame from screen capture")
         }
 
-        /** The next frame of a running capture, or null when the screen didn't change. */
-        fun next(maxSide: Int, quality: Int): ByteArray? = active?.frame(maxSide, quality)
+        /** Has [read] look at the next frame of a running capture. Null when the screen didn't change. */
+        fun <T : Any> next(maxSide: Int, read: (Bitmap) -> T): T? = active?.frame(maxSide, read)
 
         val running: Boolean get() = active != null
 

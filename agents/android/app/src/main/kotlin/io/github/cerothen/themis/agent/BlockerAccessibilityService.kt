@@ -10,7 +10,6 @@ import androidx.annotation.RequiresApi
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.SettingsGuard
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.io.ByteArrayOutputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -165,7 +164,8 @@ class BlockerAccessibilityService : AccessibilityService() {
 
         /** Takes a screenshot of the default display as JPEG, at most [maxSide] pixels on its long side. */
         @RequiresApi(Build.VERSION_CODES.R)
-        suspend fun capture(maxSide: Int = 1600, quality: Int = 70): ByteArray {
+        /** Has [read] look at a picture of the screen, which is gone afterwards. */
+        suspend fun <T> capture(maxSide: Int, read: (Bitmap) -> T): T {
             val svc = instance ?: throw IllegalStateException("The accessibility service is off")
             val shot = suspendCancellableCoroutine<ScreenshotResult> { cont ->
                 svc.takeScreenshot(Display.DEFAULT_DISPLAY, svc.mainExecutor, object : TakeScreenshotCallback {
@@ -186,11 +186,7 @@ class BlockerAccessibilityService : AccessibilityService() {
                     Bitmap.createScaledBitmap(soft, (soft.width * scale).toInt(), (soft.height * scale).toInt(), true)
                         .also { soft.recycle() }
                 } else soft
-                return ByteArrayOutputStream().use { bytes ->
-                    out.compress(Bitmap.CompressFormat.JPEG, quality, bytes)
-                    out.recycle()
-                    bytes.toByteArray()
-                }
+                return try { read(out) } finally { out.recycle() }
             } finally {
                 buffer.close()
             }

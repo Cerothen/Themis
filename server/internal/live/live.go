@@ -1,4 +1,4 @@
-// Package live holds the newest live-share frame of each device and the last
+// Package live holds the newest live-view picture of each device and the last
 // seconds of its sound, in memory only: neither is written to disk or kept
 // across restarts.
 package live
@@ -38,7 +38,13 @@ type sound struct {
 }
 
 type frame struct {
-	img            []byte
+	whole          whole
+	parts          []*part // what changed since, oldest first, without those that later ones replaced
+	owner          []*part // of each tile, the last part that has it
+	number         uint32  // how many messages with parts came since the whole picture
+	stored         int     // bytes of the parts
+	joined         []byte  // the picture as one JPEG, once somebody asked for number joinedSeq
+	joinedSeq      int64
 	seq            int64
 	at, lastViewed time.Time
 	next           chan struct{} // closed when a newer picture comes, or sharing stops
@@ -64,54 +70,110 @@ func (l *Frames) get(id string) *frame {
 	return f
 }
 
-// View returns the newest frame with its number and keeps the share going; nil before the first one.
+// View returns the newest picture as one JPEG with its number and keeps the share going; nil before the first one.
 func (l *Frames) View(id string, now time.Time) ([]byte, int64) {
 	l.mu.Lock()
-	defer l.mu.Unlock()
 	f := l.get(id)
 	f.lastViewed = now
-	return f.img, f.seq
+	v := view{f.whole, f.parts, f.seq}
+	l.mu.Unlock()
+	return l.join(f, v), v.seq
+}
+
+// join gives a picture as one JPEG, and remembers it for the next one who asks.
+func (l *Frames) join(f *frame, v view) []byte {
+	if len(v.parts) == 0 {
+		return v.whole.jpeg
+	}
+	l.mu.Lock()
+	b, seq := f.joined, f.joinedSeq
+	l.mu.Unlock()
+	if seq == v.seq {
+		return b
+	}
+	b = v.jpeg()
+	l.mu.Lock()
+	f.joined, f.joinedSeq = b, v.seq
+	l.mu.Unlock()
+	return b
 }
 
 // Next is View, but waits until there is another frame than number seen, or until ctx ends.
 // It returns nil when none came.
 func (l *Frames) Next(ctx context.Context, id string, seen int64, now func() time.Time) ([]byte, int64) {
+	f, v := l.next(ctx, id, seen, now)
+	if f == nil {
+		return nil, 0
+	}
+	return l.join(f, v), v.seq
+}
+
+// NextTiles is Next for a viewer that can put pictures together: it gets only what changed since
+// number seen, however many pictures it missed.
+func (l *Frames) NextTiles(ctx context.Context, id string, seen int64, now func() time.Time) ([]byte, int64) {
+	f, v := l.next(ctx, id, seen, now)
+	if f == nil {
+		return nil, 0
+	}
+	return v.since(seen), v.seq
+}
+
+func (l *Frames) next(ctx context.Context, id string, seen int64, now func() time.Time) (*frame, view) {
 	for {
 		l.mu.Lock()
 		f := l.get(id)
 		f.lastViewed = now()
-		img, seq, next := f.img, f.seq, f.next
+		v, next := view{f.whole, f.parts, f.seq}, f.next
 		l.mu.Unlock()
-		if img != nil && seq != seen {
-			return img, seq
+		if v.whole.jpeg != nil && v.seq != seen {
+			return f, v
 		}
 		select {
 		case <-ctx.Done():
-			return nil, 0
+			return nil, view{}
 		case <-next:
 		}
 	}
 }
 
-// Put stores a frame and reports whether anyone is still watching.
-func (l *Frames) Put(id string, img []byte, now time.Time) bool {
+// Put stores a picture, or what changed in the last one, and reports whether anyone is still
+// watching and whether the next has to be a whole picture.
+func (l *Frames) Put(id string, b []byte, now time.Time) (keep, wantWhole bool) {
+	var t tiles
+	some, ok := IsTiles(b), false
+	if some {
+		t, ok = readTiles(b)
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	f := l.get(id)
 	if f.lastViewed.IsZero() {
 		f.lastViewed = now // time for the viewer to open
 	}
-	f.img, f.at = img, now
 	// Numbers go on from the time, so that a share that starts anew never repeats one.
-	f.seq = max(f.seq+1, now.UnixMilli())
-	close(f.next)
-	f.next = make(chan struct{})
-	keep := now.Sub(f.lastViewed) < Idle
+	seq := max(f.seq+1, now.UnixMilli())
+	if some {
+		ok = ok && f.add(t, seq)
+		wantWhole = !ok || f.heavy()
+	} else {
+		ok = true
+		f.whole = newWhole(b, seq)
+		f.parts, f.owner, f.number, f.stored, f.joined = nil, nil, 0, 0, nil
+	}
+	if ok {
+		f.seq, f.at = seq, now
+		close(f.next)
+		f.next = make(chan struct{})
+	}
+	keep = now.Sub(f.lastViewed) < Idle
 	if !keep {
 		close(f.heard)
+		if !ok {
+			close(f.next)
+		}
 		delete(l.frames, id)
 	}
-	return keep
+	return keep, wantWhole
 }
 
 // PutSound passes on sound that belongs to a live view somebody watches; any other is dropped.
@@ -122,7 +184,7 @@ func (l *Frames) PutSound(id string, b []byte, now time.Time) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	f := l.frames[id]
-	if f == nil || f.img == nil || now.Sub(f.lastViewed) >= Idle {
+	if f == nil || f.whole.jpeg == nil || now.Sub(f.lastViewed) >= Idle {
 		return
 	}
 	seq := now.UnixMilli()
@@ -181,5 +243,5 @@ func (l *Frames) Sharing(id string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	f := l.frames[id]
-	return f != nil && f.img != nil && now.Sub(f.at) < fresh
+	return f != nil && f.whole.jpeg != nil && now.Sub(f.at) < fresh
 }

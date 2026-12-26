@@ -17,6 +17,7 @@ import (
 
 	"github.com/Cerothen/themis/agents/windows/core"
 	"github.com/Cerothen/themis/agents/windows/rules"
+	"github.com/Cerothen/themis/agents/windows/tiles"
 )
 
 // host is core.Platform on a real computer, inside the service.
@@ -565,6 +566,14 @@ func (h *host) Screenshot(s core.Seat, p core.Picture) (b []byte, err error) {
 		return nil, errors.New("the screen is locked")
 	}
 	return b, h.see(s, "shot", p, &b)
+}
+
+// View implements core.Platform.
+func (h *host) View(s core.Seat, p core.Picture) (shot tiles.Shot, err error) {
+	if s.Locked {
+		return shot, errors.New("the screen is locked")
+	}
+	return shot, h.see(s, "view", p, &shot)
 }
 
 // Sound comes from the helper: the service itself hears nothing of an account's programs.

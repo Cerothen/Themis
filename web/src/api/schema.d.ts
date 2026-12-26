@@ -405,7 +405,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send one live-screen frame; stop when keepSharing is false */
+        /** Send one live-screen frame, as JPEG or as the parts that changed since the last; stop when keepSharing is false */
         post: operations["device-live-frame"];
         /** Live sharing stopped */
         delete: operations["device-live-stopped"];
@@ -6168,6 +6168,10 @@ export interface components {
             keepSharing: boolean;
             /** @description The next pictures can go over the WebSocket, each as a binary message that is answered with live_ack */
             socket: boolean;
+            /** @description The next pictures can hold only what changed */
+            tiles: boolean;
+            /** @description The next picture has to be a whole one */
+            whole?: boolean;
         };
         LocationHistory: {
             /**

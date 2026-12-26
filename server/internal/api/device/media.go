@@ -20,6 +20,8 @@ import (
 type LiveResult struct {
 	KeepSharing bool `json:"keepSharing"`
 	Socket      bool `json:"socket" doc:"The next pictures can go over the WebSocket, each as a binary message that is answered with live_ack"`
+	Tiles       bool `json:"tiles" doc:"The next pictures can hold only what changed"`
+	Whole       bool `json:"whole,omitempty" doc:"The next picture has to be a whole one"`
 }
 
 // LogsResult tells the device whether anyone still reads its log.
@@ -90,7 +92,7 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 			}
 			return &struct{ Body devices.Screenshot }{*sh}, nil
 		})
-	huma.Register(api, huma.Operation{OperationID: "device-live-frame", Method: http.MethodPost, Path: Prefix + "/live/frame", Tags: tags, Summary: "Send one live-screen frame; stop when keepSharing is false", MaxBodyBytes: devices.MaxScreenshotSize},
+	huma.Register(api, huma.Operation{OperationID: "device-live-frame", Method: http.MethodPost, Path: Prefix + "/live/frame", Tags: tags, Summary: "Send one live-screen frame, as JPEG or as the parts that changed since the last; stop when keepSharing is false", MaxBodyBytes: devices.MaxScreenshotSize},
 		func(ctx context.Context, in *struct {
 			RawBody []byte `contentType:"image/jpeg"`
 		}) (*struct{ Body LiveResult }, error) {
@@ -101,7 +103,8 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 			if len(in.RawBody) == 0 {
 				return nil, huma.Error422UnprocessableEntity("empty image")
 			}
-			return &struct{ Body LiveResult }{LiveResult{KeepSharing: d.PutFrame(dev, in.RawBody), Socket: d.Hub != nil}}, nil
+			keep, whole := d.PutFrame(dev, in.RawBody)
+			return &struct{ Body LiveResult }{LiveResult{KeepSharing: keep, Socket: d.Hub != nil, Tiles: true, Whole: whole}}, nil
 		})
 	huma.Register(api, huma.Operation{OperationID: "device-live-stopped", Method: http.MethodDelete, Path: Prefix + "/live/frame", Tags: tags, Summary: "Live sharing stopped", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, _ *struct{}) (*struct{}, error) {

@@ -2,7 +2,7 @@ import { ActionIcon, Alert, Button, Center, Chip, Group, Menu, Paper, Popover, S
 import { useFullscreenDocument, useViewportSize } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconArrowLeft, IconBell, IconCursorText, IconDeviceDesktopOff, IconEye, IconHome, IconKeyboard, IconMaximize, IconMinimize, IconPlayerPause, IconPlayerPlay, IconPlugConnectedX, IconPlugOff, IconSquares, IconVolume, IconVolumeOff } from '@tabler/icons-react';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
 import { useLiveEvents } from '../app/live';
@@ -12,6 +12,7 @@ import { useCan } from '../api/hooks';
 import { info } from '../help/help';
 import { BAR, fitScreen } from '../lib/fitScreen';
 import { readSound, SoundPlayer } from '../lib/liveSound';
+import { LivePainter } from '../lib/liveTiles';
 import { useConfirm } from '../kit/KtConfirm';
 import { fromKey, inputTo, MAX_TEXT, type LiveInput, type Mod } from '../lib/remoteKeys';
 import { failed, sendCommand, useAnswer, useDeviceStatus } from './DeviceWindow';
@@ -61,7 +62,9 @@ function useLive(id: string, want: boolean, dark: Dark, onClose: () => void, onN
   const { t } = useTranslation();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [command, setCommand] = useState<string | null>(null);
-  const [src, setSrc] = useState<string | null>(null);
+  /** Draws the pictures, and whether there is one yet. */
+  const [painter] = useState(() => new LivePainter());
+  const [begun, setBegun] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [rate, setRate] = useState(0);
   const [sound, setSound] = useState(false);
@@ -73,7 +76,7 @@ function useLive(id: string, want: boolean, dark: Dark, onClose: () => void, onN
   const over = useRef(false);
   /** Plays while sound is on; heard is when the device last sent some, or that nothing plays. */
   const speaker = useRef<{ player: SoundPlayer; heard: number }>(undefined);
-  const answer = useAnswer(id, src && !quiet ? null : command).data;
+  const answer = useAnswer(id, begun && !quiet ? null : command).data;
   const refused = answer?.status === 'failed' ? ((answer.result as { error?: string } | undefined)?.error ?? t('files.failed')) : null;
   const answered = useRef<string>(undefined);
   answered.current = answer?.status;
@@ -92,7 +95,6 @@ function useLive(id: string, want: boolean, dark: Dark, onClose: () => void, onN
   words.current = t;
   useEffect(() => {
     let stopped = false;
-    let shown: string | null = null;
     let good = Date.now();
     let asked = 0;
     let moved = Date.now();
@@ -126,42 +128,28 @@ function useLive(id: string, want: boolean, dark: Dark, onClose: () => void, onN
       });
     };
     restart.current = start;
-    /** Shows a picture only once it is complete, so that a broken or late one never takes the place of the last. */
-    const show = async (picture: Blob) => {
-      const url = URL.createObjectURL(picture);
-      const img = new Image();
-      img.src = url;
-      try {
-        await img.decode();
-      } catch (e) {
-        URL.revokeObjectURL(url);
-        throw e;
-      }
-      if (stopped) return URL.revokeObjectURL(url);
-      const old = shown;
-      shown = url;
-      setSrc(url);
-      setSize((was) => (was.w === img.naturalWidth && was.h === img.naturalHeight ? was : { w: img.naturalWidth, h: img.naturalHeight }));
-      if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
-    };
     /** Shows a picture and asks for the next, which a page in the background doesn't. */
-    const take = async (ws: WebSocket, picture: Blob) => {
+    const take = async (ws: WebSocket, picture: ArrayBuffer) => {
+      let lost = false;
       try {
-        await show(picture);
+        await painter.show(picture);
         if (stopped) return;
+        const { width: w, height: h } = painter.canvas;
+        setBegun(true);
+        setSize((was) => (was.w === w && was.h === h ? was : { w, h }));
         good = Date.now();
         setQuiet(false);
         times = [...times.filter((at) => at > good - RATE_MS), good];
         setRate(Math.round((times.length * 1000) / RATE_MS));
-      } catch { /* half a picture; the next one will do */ }
+      } catch { lost = true; /* half a picture; what changes after it needs a whole one */ }
       await visible();
-      if (ws.readyState === WebSocket.OPEN) ws.send('{"type":"next"}');
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'next', ...(lost && { whole: true }) }));
     };
     let retry: ReturnType<typeof setTimeout> | undefined;
     let wait = RETRY_MS;
     let again = false;
     const connect = () => {
-      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/devices/${id}/live/ws?viewer=${name}`);
+      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/devices/${id}/live/ws?tiles=1&viewer=${name}`);
       let last = Promise.resolve();
       socket.current = ws;
       ws.binaryType = 'arraybuffer';
@@ -177,7 +165,7 @@ function useLive(id: string, want: boolean, dark: Dark, onClose: () => void, onN
         if (typeof data !== 'string') {
           const sound = readSound(data);
           // One after the other, so that none overtakes another.
-          if (!sound) last = last.then(() => take(ws, new Blob([data])));
+          if (!sound) last = last.then(() => take(ws, data));
           else if (speaker.current) {
             speaker.current.heard = Date.now();
             speaker.current.player.play(sound);
@@ -227,14 +215,13 @@ function useLive(id: string, want: boolean, dark: Dark, onClose: () => void, onN
       clearInterval(check);
       clearTimeout(retry);
       socket.current?.close();
-      if (shown) URL.revokeObjectURL(shown);
       speaker.current?.player.close();
       speaker.current = undefined;
       setSound(false);
       setRoom(null);
       stop();
     };
-  }, [id]);
+  }, [id, painter]);
   // The device goes on sharing and only changes what it allows and what it tells the child.
   const told = useRef(want);
   useEffect(() => {
@@ -282,7 +269,7 @@ function useLive(id: string, want: boolean, dark: Dark, onClose: () => void, onN
   const paste = (text: string) => {
     for (let i = 0; i < text.length; i += MAX_TEXT) input({ kind: 'text', text: text.slice(i, i + MAX_TEXT) });
   };
-  return { src, size, quiet, rate, refused, sound, noSound, toggleSound, room, control: want && !!room?.mine, pauseRules, takeOver, input, paste, up, down: (e: PointerEvent<HTMLElement>) => { down.current = { ...at(e), at: Date.now() }; } };
+  return { canvas: painter.canvas, begun, size, quiet, rate, refused, sound, noSound, toggleSound, room, control: want && !!room?.mine, pauseRules, takeOver, input, paste, up, down: (e: PointerEvent<HTMLElement>) => { down.current = { ...at(e), at: Date.now() }; } };
 }
 type Live = ReturnType<typeof useLive>;
 
@@ -290,7 +277,13 @@ type Live = ReturnType<typeof useLive>;
 /** The picture, which takes mouse and keyboard while in control. */
 function LivePicture({ live, control, style }: { live: Live; control: boolean; style: CSSProperties }) {
   const { t } = useTranslation();
-  const picture = <img src={live.src ?? undefined} alt={t('dev.live')} draggable={false} style={{ display: 'block', borderRadius: 4, userSelect: 'none', ...style }} />;
+  // The canvas is kept, whatever is drawn around it: later pictures only change parts of it.
+  const frame = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    Object.assign(live.canvas.style, { display: 'block', width: '100%', height: '100%', borderRadius: '4px' });
+    frame.current!.append(live.canvas);
+  }, [live.canvas, control]);
+  const picture = <div ref={frame} role="img" aria-label={t('dev.live')} style={{ userSelect: 'none', ...style }} />;
   if (!control) return picture;
   return (
     <div style={{ position: 'relative', borderRadius: 4, maxWidth: '100%' }}>
@@ -348,9 +341,9 @@ function LiveScreen({ id, want, onViewOnly, onClose }: { id: string; want: boole
   const { room, control } = live;
   const view = useViewportSize();
   const { toggle, fullscreen } = useFullscreenDocument();
-  const { src, size, refused, input } = live;
+  const { begun, size, refused, input } = live;
   // Pictures that still arrive are newer than what is known about the connection.
-  const nothing = dark === 'away' && src && !live.quiet ? null : dark;
+  const nothing = dark === 'away' && begun && !live.quiet ? null : dark;
   const can = status?.capabilities?.find((c) => c.feature === 'screen.live_sound');
   /** Why there is no sound, or null. */
   const noSound = !status || can?.available ? null : can ? t('dev.soundCannot', { reason: can.reason }) : t('dev.soundOldApp');
@@ -382,8 +375,8 @@ function LiveScreen({ id, want, onViewOnly, onClose }: { id: string; want: boole
     <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: side ? 'row' : 'column', overflow: 'hidden', background: 'var(--mantine-color-body)' }}>
       <div style={{ position: 'relative', flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
         {refused && <Alert color="red">{refused}</Alert>}
-        {!src && !refused && !nothing && <Waiting>{t('files.waiting')}</Waiting>}
-        {src && <LivePicture live={live} control={control} style={{ width: fit.w, height: fit.h, opacity: nothing ? 0.25 : undefined }} />}
+        {!begun && !refused && !nothing && <Waiting>{t('files.waiting')}</Waiting>}
+        {begun && <LivePicture live={live} control={control} style={{ width: fit.w, height: fit.h, opacity: nothing ? 0.25 : undefined }} />}
         {nothing && <Nothing why={nothing} windows={status?.os === 'windows'} waking={nothing === 'away' ? status?.state === 'waking' : want && !refused} may={!!onViewOnly && !want} />}
       </div>
       <div role="toolbar" aria-label={t('dev.live')} aria-orientation={side ? 'vertical' : 'horizontal'}
@@ -415,7 +408,7 @@ function LiveScreen({ id, want, onViewOnly, onClose }: { id: string; want: boole
             <Group role="status" aria-label={watching} title={watching} gap={2} wrap="nowrap" c={room.controller && !room.mine ? 'orange' : 'dimmed'} style={{ flex: 'none' }}><IconEye size={16} /><Text span size="xs">{room.viewers}</Text></Group>
           </Tooltip>
         )}
-        {src && <Text size="xs" ta="center" c={live.quiet ? 'orange' : 'dimmed'} title={live.quiet ? t('dev.liveQuiet') : t('dev.liveRate', { count: Math.max(1, live.rate) })}>{live.quiet ? '…' : `${Math.max(1, live.rate)}/s`}</Text>}
+        {begun && <Text size="xs" ta="center" c={live.quiet ? 'orange' : 'dimmed'} title={live.quiet ? t('dev.liveQuiet') : t('dev.liveRate', { count: Math.max(1, live.rate) })}>{live.quiet ? '…' : `${Math.max(1, live.rate)}/s`}</Text>}
       </div>
     </div>
   );

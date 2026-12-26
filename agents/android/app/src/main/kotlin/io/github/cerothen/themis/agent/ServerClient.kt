@@ -534,25 +534,36 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         json.decodeFromString<WithId>(call("POST", "/screenshots?command=" + enc(commandId), jpeg, "image/jpeg").text).id
 
     @Serializable
-    private data class LiveAnswer(val keepSharing: Boolean = false, val socket: Boolean = false)
+    data class LiveAnswer(
+        /** False when nobody is watching and sharing should stop. */
+        val keepSharing: Boolean = false,
+        val socket: Boolean = false,
+        /** The server takes only what changed ([io.github.cerothen.themis.domain.LiveScreen]). */
+        val tiles: Boolean = false,
+        /** The next has to be a whole picture. */
+        val whole: Boolean = false,
+    )
 
     /** The open web socket, and its answers to live pictures. */
     @Volatile private var socket: WebSocket? = null
-    private val pictureAnswers = Channel<Boolean>(Channel.CONFLATED)
+    private val pictureAnswers = Channel<LiveAnswer>(Channel.CONFLATED)
     /** Until when pictures may go over the socket: its answers aren't signed, so every few seconds one goes as a request. */
     @Volatile private var socketUntil = 0L
+    /** What the last signed answer said. */
+    @Volatile private var takesTiles = false
 
-    /** Sends one live-share frame; false means nobody is watching and sharing should stop. */
-    suspend fun sendLiveFrame(jpeg: ByteArray): Boolean {
+    /** Sends one live-share frame as JPEG, or what changed in it. */
+    suspend fun sendLiveFrame(bytes: ByteArray): LiveAnswer {
         val ws = socket
-        if (ws != null && jpeg.size < SOCKET_BYTES && SystemClock.elapsedRealtime() < socketUntil) {
+        if (ws != null && bytes.size < SOCKET_BYTES && SystemClock.elapsedRealtime() < socketUntil) {
             pictureAnswers.tryReceive() // one that came too late for the last picture
-            val keep = if (ws.send(jpeg.toByteString())) withTimeoutOrNull(SOCKET_ANSWER_MS) { pictureAnswers.receive() } else null
-            if (keep != null) return keep
+            val answer = if (ws.send(bytes.toByteString())) withTimeoutOrNull(SOCKET_ANSWER_MS) { pictureAnswers.receive() } else null
+            if (answer != null) return answer.copy(tiles = takesTiles)
         }
-        val a = json.decodeFromString<LiveAnswer>(call("POST", "/live/frame", jpeg, "image/jpeg").text)
+        val a = json.decodeFromString<LiveAnswer>(call("POST", "/live/frame", bytes, if (bytes[0] == 0xff.toByte()) "image/jpeg" else "application/octet-stream").text)
+        takesTiles = a.tiles
         socketUntil = if (a.socket) SystemClock.elapsedRealtime() + SIGNED_EVERY_MS else 0
-        return a.keepSharing
+        return a
     }
 
     /**
@@ -637,7 +648,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         override fun onOpen(webSocket: WebSocket, response: Response) { socket = webSocket; to.onOpen(webSocket, response) }
         override fun onMessage(webSocket: WebSocket, text: String) {
             val env = if ("live_ack" in text) runCatching { json.decodeFromString<Envelope>(text) }.getOrNull() else null
-            if (env?.type == "live_ack") pictureAnswers.trySend(env.data?.let { json.decodeFromJsonElement<LiveAnswer>(it) }?.keepSharing == true)
+            if (env?.type == "live_ack") pictureAnswers.trySend(env.data?.let { json.decodeFromJsonElement<LiveAnswer>(it) } ?: LiveAnswer())
             else to.onMessage(webSocket, text)
         }
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { gone(webSocket); to.onClosed(webSocket, code, reason) }

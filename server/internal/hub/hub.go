@@ -84,8 +84,9 @@ type Hub struct {
 	OriginPatterns []string
 	// Waker, if set, is asked to wake a device that has a command but no live connection.
 	Waker interface{ Wake(deviceID string) }
-	// Frame, if set, takes a live-view picture that a device sent, and reports whether anyone still watches.
-	Frame func(deviceID string, jpeg []byte) bool
+	// Frame, if set, takes a live-view picture that a device sent, or what changed in it, and reports
+	// whether anyone still watches and whether the next has to be a whole picture.
+	Frame func(deviceID string, b []byte) (keep, whole bool)
 	// Sound, if set, takes the sound of a live view that a device sent. The device gets no answer.
 	Sound func(deviceID string, b []byte)
 
@@ -302,7 +303,8 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 				}
 				continue
 			}
-			answer, _ := json.Marshal(map[string]bool{"keepSharing": h.Frame(deviceID, b)})
+			keep, whole := h.Frame(deviceID, b)
+			answer, _ := json.Marshal(map[string]bool{"keepSharing": keep, "whole": whole})
 			if c.send(ctx, Message{Type: "live_ack", Data: answer}) != nil {
 				return
 			}

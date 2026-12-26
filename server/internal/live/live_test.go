@@ -46,7 +46,7 @@ func TestSound(t *testing.T) {
 	if s := l.frames["a"].sounds; s[len(s)-1].b[8] == 9 {
 		t.Error("took sound that nobody can hear")
 	}
-	if l.Put("a", []byte{0xff, 0xd8}, now.Add(Idle)) {
+	if keep, _ := l.Put("a", []byte{0xff, 0xd8}, now.Add(Idle)); keep {
 		t.Error("goes on without a viewer")
 	}
 	if IsSound([]byte{0xff, 0xd8, 0xff}) {

@@ -4,6 +4,7 @@
 
 ### Improved
 
+- **Live view needs much less data.** Android and Windows devices send only the parts of the screen that changed instead of the whole picture. Videos, games and scrolling still need about as much as before. A screen on which little moves gets sharp even on a slower connection. Update the server first, then the apps on the devices; older apps go on sending whole pictures.
 - **Windows: one table for all programs.** A computer's Apps tab lists programs from Windows' own list and from winget, Chocolatey and UniGetUI together, each once, with its **Source**, the new version and an **Update** button. Programs without a Start menu entry are there too. Update the server first, then the app on the computers.
 - **One bar for each child on the dashboard:** yellow is the part of the limited time already used, all red means no access or no time left, and an empty bar with a green frame means no limit. The time left and the time in the bank stand beside it, also while the child uses no device.
 - **Files of a device:** type or paste a path to go straight to a folder. On Windows `C:/Users`, `/C:/Users` and `C:\Users` all work.

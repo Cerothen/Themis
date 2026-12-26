@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -28,7 +29,8 @@ const (
 type liveMessage struct {
 	Type  string          `json:"type"`
 	Data  json.RawMessage `json:"data,omitempty"`
-	On    bool            `json:"on,omitempty"` // with sound: send it to this viewer
+	On    bool            `json:"on,omitempty"`    // with sound: send it to this viewer
+	Whole bool            `json:"whole,omitempty"` // with next: this viewer lost what the changes build on
 	Error string          `json:"error,omitempty"`
 }
 
@@ -54,13 +56,14 @@ func readInput(raw json.RawMessage) (in LiveInput, err error) {
 	return in, errors.Join(in.Resolve(nil, huma.NewPathBuffer(nil, 0))...)
 }
 
-// PutFrame takes a picture of a device's screen and reports whether anyone still watches.
-func (d *Deps) PutFrame(device string, jpeg []byte) bool {
-	keep := d.Live.Put(device, jpeg, d.Now())
+// PutFrame takes a picture of a device's screen, or what changed in it, and reports whether anyone
+// still watches and whether the next has to be a whole picture.
+func (d *Deps) PutFrame(device string, b []byte) (keep, whole bool) {
+	keep, whole = d.Live.Put(device, b, d.Now())
 	if !keep && d.Hub != nil {
 		d.Hub.EventDevice("live.stopped", map[string]string{"deviceId": device}, device)
 	}
-	return keep
+	return keep, whole
 }
 
 // viewer is one open live view.
@@ -94,7 +97,8 @@ func (v *viewer) may(perm string) error {
 }
 
 // ServeLive is a live view over one WebSocket: every new picture as a binary message, input the
-// other way. The viewer answers each picture with "next"; without answers no more are sent, and
+// other way. With ?tiles=1 only the first is a whole picture, and later ones hold what changed (live.TileMark).
+// The viewer answers each picture with "next"; without answers no more are sent, and
 // the device stops by itself. Whoever sends "sound" also gets what the device plays, once a
 // start_live_share command turned that on there.
 func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
@@ -127,6 +131,7 @@ func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
 	for range liveAhead {
 		ready <- struct{}{}
 	}
+	var lost atomic.Bool // the viewer needs a whole picture
 	go func() {
 		defer cancel()
 		mute := func() {}
@@ -138,6 +143,9 @@ func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
 			}
 			switch m.Type {
 			case "next":
+				if m.Whole {
+					lost.Store(true)
+				}
 				select {
 				case ready <- struct{}{}:
 				default:
@@ -180,7 +188,12 @@ func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
 			}
 		}
 	}()
+	next := d.Live.Next
+	if r.URL.Query().Get("tiles") == "1" {
+		next = d.Live.NextTiles
+	}
 	var seen int64
+	var from string // the user account of the device that picture number seen came from
 	for {
 		select {
 		case <-ctx.Done():
@@ -197,8 +210,11 @@ func (d *Deps) ServeLive(w http.ResponseWriter, r *http.Request, id string) {
 			if err != nil {
 				return
 			}
+			if lost.Swap(false) || use != from {
+				seen, from = 0, use
+			}
 			wait, done := context.WithTimeout(ctx, liveWait)
-			img, seq := d.Live.Next(wait, use, seen, d.Now)
+			img, seq := next(wait, use, seen, d.Now)
 			done()
 			if ctx.Err() != nil {
 				return

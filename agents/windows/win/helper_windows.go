@@ -24,6 +24,7 @@ import (
 
 	"github.com/Cerothen/themis/agents/windows/core"
 	"github.com/Cerothen/themis/agents/windows/rules"
+	"github.com/Cerothen/themis/agents/windows/tiles"
 )
 
 // Helper is what the service starts in each signed-in account. It does what it is told and reports
@@ -204,6 +205,15 @@ func (h *helper) handle(kind string, data json.RawMessage) (any, error) {
 			return nil, err
 		}
 		return screenshot(p)
+	case "view":
+		if onSecure() {
+			return nil, errSecure
+		}
+		var p core.Picture
+		if err := read(&p); err != nil {
+			return nil, err
+		}
+		return view(p)
 	case "sound":
 		return h.ears.take()
 	case "input":
@@ -820,8 +830,33 @@ func stayOn() {
 	shownAt = time.Now()
 }
 
-// screenshot is a picture of all monitors.
+// viewed is the last picture of a live view that this helper gave out.
+var viewed tiles.Screen
+
+// view is what changed on the monitors since the picture that p names, or all of them.
+func view(p core.Picture) (any, error) {
+	m, err := grab(p)
+	if err != nil {
+		return nil, err
+	}
+	return viewed.Next(m, p.Base, p.Parts, p.Quality)
+}
+
+// screenshot is a picture of all monitors as JPEG.
 func screenshot(p core.Picture) ([]byte, error) {
+	m, err := grab(p)
+	if err != nil {
+		return nil, err
+	}
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, m, &jpeg.Options{Quality: min(max(p.Quality, 1), 100)}); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
+}
+
+// grab is a picture of all monitors.
+func grab(p core.Picture) (*image.RGBA, error) {
 	if p.Awake {
 		stayOn()
 	}
@@ -861,11 +896,7 @@ func screenshot(p core.Picture) ([]byte, error) {
 	for i := 0; i < len(src); i += 4 {
 		m.Pix[i], m.Pix[i+1], m.Pix[i+2], m.Pix[i+3] = src[i+2], src[i+1], src[i], 255
 	}
-	var b bytes.Buffer
-	if err := jpeg.Encode(&b, m, &jpeg.Options{Quality: min(max(p.Quality, 1), 100)}); err != nil {
-		return nil, err
-	}
-	return b.Bytes(), nil
+	return m, nil
 }
 
 // input is one action of a parent on the live view. Places are fractions of all monitors.

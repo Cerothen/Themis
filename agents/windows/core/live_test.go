@@ -394,7 +394,7 @@ func TestLive(t *testing.T) {
 	}
 	ctx, stop := context.WithTimeout(t.Context(), 30*time.Second)
 	defer stop()
-	view, err := s.Watch(ctx, dev)
+	view, err := s.Watch(ctx, dev, false)
 	must(err)
 	must(view.Write(ctx, websocket.MessageText, []byte(`{"type":"sound","on":true}`)))
 	next := func(sound bool) {
@@ -418,6 +418,25 @@ func TestLive(t *testing.T) {
 		}
 	}
 	next(false)
+	// One that can put pictures together gets a whole one and then only what changes. A connection as
+	// quick as this one gets a better size first, which begins with a whole one again.
+	some, err := s.Watch(ctx, dev, true)
+	must(err)
+	sizes := []int{}
+	for len(sizes) < 12 {
+		kind, b, err := some.Read(ctx)
+		must(err)
+		if kind != websocket.MessageBinary {
+			continue
+		}
+		if changes := bytes.HasPrefix(b, []byte("TIL1")); len(sizes) > 7 && !changes {
+			t.Errorf("picture %d is a whole one of %d bytes", len(sizes), len(b))
+		}
+		sizes = append(sizes, len(b))
+		must(some.Write(ctx, websocket.MessageText, []byte(`{"type":"next"}`)))
+	}
+	t.Logf("bytes of the first pictures: %v", sizes)
+	_ = some.CloseNow()
 	_, err = s.Command(dev, "start_live_share", obj{"control": false, "sound": true})
 	must(err)
 	next(true)

@@ -637,6 +637,11 @@ func TestLiveView(t *testing.T) {
 	if got := c.raw("GET", "/api/v1/devices/"+d.id+"/live", "", nil, 200); base64.StdEncoding.EncodeToString(got) != base64.StdEncoding.EncodeToString(jpeg) {
 		t.Errorf("got %d bytes", len(got))
 	}
+	// What changed can also come as a request. It is refused when it builds on another picture.
+	var answer obj
+	if err := json.Unmarshal(d.raw("POST", "/api/device/v1/live/frame", "application/octet-stream", append([]byte("TIL1"), 1, 2, 3, 4, 1, 0, 0, 0, 0, 5, 0, 3), 200), &answer); err != nil || answer["keepSharing"] != true || answer["whole"] != true {
+		t.Errorf("answer to changes: %v, %v", answer, err)
+	}
 	// Whoever waits gets the next picture as soon as it comes, and never the same one twice.
 	next := func(after string) (string, []byte) {
 		req, _ := http.NewRequest("GET", c.base+"/api/v1/devices/"+d.id+"/live?wait=true&after="+after, nil)
@@ -727,6 +732,21 @@ func TestLiveViewOverSockets(t *testing.T) {
 	if err := wsjson.Write(ctx, view, obj{"type": "next"}); err != nil {
 		t.Fatal(err)
 	}
+	picture(view, 5)
+
+	// A device learns that it can send only what changed, and that it has to begin with a whole picture.
+	if first["tiles"] != true {
+		t.Errorf("no tiles: %v", first)
+	}
+	nothing := append([]byte("TIL1"), 1, 2, 3, 4, 1, 0, 0, 0, 0, 5, 0, 3)
+	if err := dev.Write(ctx, websocket.MessageBinary, nothing); err != nil {
+		t.Fatal(err)
+	}
+	if a := message(dev, "live_ack"); a.Data["keepSharing"] != true || a.Data["whole"] != true {
+		t.Errorf("answer to changes in an unknown picture: %v", a)
+	}
+	// A viewer that lost its picture gets a whole one, though nothing new came.
+	_ = wsjson.Write(ctx, view, obj{"type": "next", "whole": true})
 	picture(view, 5)
 
 	_ = wsjson.Write(ctx, view, obj{"type": "input", "data": obj{"kind": "tap", "x": 0.5, "y": 0.25}})

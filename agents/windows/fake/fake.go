@@ -23,6 +23,7 @@ import (
 	"github.com/Cerothen/themis/agents/windows/api"
 	"github.com/Cerothen/themis/agents/windows/core"
 	"github.com/Cerothen/themis/agents/windows/rules"
+	"github.com/Cerothen/themis/agents/windows/tiles"
 )
 
 // Two accounts: a parent's and a child's.
@@ -44,6 +45,8 @@ type Computer struct {
 	Events    []string
 	upstreams []string
 	awake     bool
+	views     int
+	screen    tiles.Screen // of a live view
 	around    rules.Surroundings
 	hidden    []rules.Nearby // found by a search only
 	searches  int
@@ -164,6 +167,18 @@ func (c *Computer) Screenshot(_ core.Seat, p core.Picture) ([]byte, error) {
 	var b bytes.Buffer
 	err := jpeg.Encode(&b, m, nil)
 	return b.Bytes(), err
+}
+
+// View is a screen on which a box in one corner is another colour every time.
+func (c *Computer) View(_ core.Seat, p core.Picture) (tiles.Shot, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.awake = p.Awake
+	c.views++
+	m := image.NewRGBA(image.Rect(0, 0, 640, 360))
+	draw.Draw(m, m.Bounds(), image.NewUniform(color.RGBA{40, 90, 160, 255}), image.Point{}, draw.Src)
+	draw.Draw(m, image.Rect(600, 300, 640, 360), image.NewUniform(color.RGBA{250, 220, uint8(c.views % 2 * 200), 255}), image.Point{}, draw.Src)
+	return c.screen.Next(m, p.Base, p.Parts, p.Quality)
 }
 
 // Sound is a tenth of a second that isn't silent.

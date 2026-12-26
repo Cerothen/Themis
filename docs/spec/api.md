@@ -75,7 +75,7 @@ The command carries `prompt`, the product's and the device's name reduced to let
 
 ### Live view
 
-`GET /devices/{id}/live/ws` is a WebSocket. The server sends each new picture as a binary message (JPEG). The viewer answers each with `{"type":"next"}`; at most two are on their way, so a slow viewer skips pictures. `{"type":"input","data":…}` takes the same body as `POST …/live/input`, and `{"type":"input_failed","error":…}` comes back only when it didn't work. The permissions are checked again every 10 seconds.
+`GET /devices/{id}/live/ws` is a WebSocket. The server sends each new picture as a binary message: JPEG, or with `?tiles=1` what changed since the last one (see below). The viewer answers each with `{"type":"next"}`; at most two are on their way, so a slow viewer skips pictures. `{"type":"input","data":…}` takes the same body as `POST …/live/input`, and `{"type":"input_failed","error":…}` comes back only when it didn't work. The permissions are checked again every 10 seconds.
 
 **Sound** is off until somebody asks for it, which takes two things: `start_live_share` with `sound: true` has the device send it, and `{"type":"sound","on":true}` on the viewer's WebSocket has the server pass it on to that viewer. Without `sound` in the command a running live view keeps what it has, so a second viewer doesn't switch it off for the first. Sound comes as binary messages too: `SND1`, the samples per second (4 bytes, lowest first), then the samples (one channel, 16 bits, lowest byte first), about a tenth of a second in each. Silence isn't sent, only a message without samples every 2 seconds, so a viewer can tell a quiet device from one that sends no sound. The server keeps the last 20 messages, in memory only; whoever is further behind loses the oldest. Sound doesn't keep a live view going.
 
@@ -86,6 +86,24 @@ The command carries `prompt`, the product's and the device's name reduced to let
 **Pausing the rules.** `start_live_share` with `control: true, pause: true` lifts the rules on the device for as long as it is controlled. The device ends it by itself, without a message from the server: when the live view ends for any reason (30 seconds after the server is out of reach at the latest), when a command comes with `control: false` (the server sends that as soon as nobody is in control), on `resume_restrictions`, and after a restart, because it is never stored. Without `pause` in the command it stays as it is. Pausing needs `devices.command`: when somebody without it takes over, the pause ends, and a viewer who loses that permission or `devices.control` while in control loses the pause or control within 20 seconds.
 
 The device sends its first picture with `POST /live/frame`. When the signed answer says `socket`, the next ones go as binary messages over its own WebSocket, each answered with `live_ack {keepSharing}`. Those answers aren't signed, so one picture every 10 seconds still goes as a request. Sound goes only over that WebSocket and gets no answer.
+
+**Pictures in parts.** Only what changed on the screen is sent. A share begins with a whole picture as JPEG. When the signed answer to it says `tiles`, later messages, over the WebSocket or as `application/octet-stream` in `POST /live/frame`, hold the 60 × 60 pixel tiles that changed. Numbers have the lowest byte first:
+
+| Bytes | |
+| --- | --- |
+| 4 | `TIL1` |
+| 4 | CRC-32 of the JPEG of the whole picture that this builds on |
+| 4 | How many such messages came since that picture, this one included |
+| 2 + 2 | Width and height of the whole picture |
+| … | Any number of parts: how many tiles (2), their numbers in ascending order, counted by rows from the top left (2 each), the length of the JPEG (4), the JPEG |
+
+- The JPEG of a part has the tiles in rows of up to 16. Each has a place of 64 × 64 pixels that shows the screen from 2 pixels left of and above the tile, moved inwards where that would leave the picture. Only the tile itself is drawn. The rest keeps the colours of tiles that aren't neighbours on the screen apart: JPEG stores colour in blocks of 16.
+- A message without parts (16 bytes) says that nothing changed; it goes out every 3 seconds. A server without `tiles` gets the whole picture for that.
+- The device sends a whole picture again when the size or the quality changes, when more than half of the tiles changed, after a message that failed, and when an answer says `whole`. The server says that when it lacks the picture or a message in between, and when the parts have become much larger than a whole picture. A message that arrives twice is ignored.
+- The server never unpacks pictures to pass them on. It keeps the last whole picture and every part that isn't fully replaced by later ones (`live.Frames`). So a viewer that comes later, or skipped pictures, gets one message with all it lacks. For viewers the first two numbers are 0, and a part of 0 tiles is a whole picture. One that can't read a message answers `{"type":"next","whole":true}`. For `GET /devices/{id}/live`, and for viewers without `tiles=1`, the server puts the picture together.
+- Size and quality follow how long pictures take. Small parts count only when they are slow. After 3 seconds with little change the device tries the next better step, so a still screen gets sharp; a try that was too much is repeated ever later, up to 48 seconds.
+
+The code: `agents/windows/tiles`, `LiveScreen` and `LivePace` on Android, `server/internal/live/tiles.go`, `web/src/lib/liveTiles.ts`.
 
 ### Device logs
 
