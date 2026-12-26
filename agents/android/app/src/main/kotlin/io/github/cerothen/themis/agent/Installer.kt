@@ -68,6 +68,7 @@ object Installer {
         // Another user's copy can't use the device's debugging, and root managers answer the main one only.
         if (app.store.accountOf != null) return@withContext refused
         if (Root.works(ctx)) {
+            DebugLog.i(TAG, "$label: trying with root") // an update of this app ends it before it can say more
             try {
                 app.enforcer.device.installing { throughPm(ctx, parts) { command, input -> asRoot(ctx, command, input) } }
                 DebugLog.i(TAG, "$label is installed, with root")
@@ -79,7 +80,10 @@ object Installer {
             }
         }
         try {
-            overAdb(ctx) { adb -> app.enforcer.device.installing { throughPm(ctx, parts) { command, input -> adb.exec(command, input) } } }
+            overAdb(ctx) { adb ->
+                DebugLog.i(TAG, "$label: trying over this device's own wireless debugging")
+                app.enforcer.device.installing { throughPm(ctx, parts) { command, input -> adb.exec(command, input) } }
+            }
             DebugLog.i(TAG, "$label is installed, over this device's own wireless debugging")
             drop(installer, session)
             null

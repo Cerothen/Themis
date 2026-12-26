@@ -11,11 +11,14 @@
 - **Back up an app from an Android device.** Its menu in the device's **Apps** tab has **Back up to the server**: the complete installer goes into your software library, ready for other devices. The app's data isn't included, because Android doesn't allow that.
 - **Terminal, Elevate:** gets the rights of `adb` on Android without pausing the rules. Only the block of USB debugging is lifted, while that terminal is open. If it doesn't work, it says why.
 - **Terminal with root**, marked 👑, on Android devices where you gave the app root during setup.
+- **Volume limits:** set how loud the speakers and the headphones may get, each as a share of full volume, in a policy under Device › Basics › Sound. Works on Android and Windows; both are off (100 %) until you change them. Everything on Bluetooth counts as headphones. Update the server first, then the apps on the devices.
+- **Set the volume** once on a device, from 0 to what its policy allows: in the ⋯ menu of devices and children, in the device window under Actions, on each child's card on the dashboard, and in the quick actions for several children.
 
 ### Improved
 
 - A new signing key no longer means setting devices up again: the old keys vouch for the new one (Android 9 and newer).
 - The Android terminal no longer runs commands that would cut a device off by mistake: clearing, uninstalling, disabling or stopping the app itself or the push app that wakes the device, and turning Wi-Fi off.
+- Percentages in policies have a slider.
 
 ### Fixed
 

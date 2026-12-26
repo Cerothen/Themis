@@ -22,6 +22,10 @@ The page says that the app isn't available and why: not at this time, time used 
 
 Warnings come 10, 5 and 1 minutes before the time is up. In the last minutes (5, unless a parent changed it) a small bar counts down on top of every app (not on iPhone and iPad). Drag it to where it doesn't bother you. A pause sign in it means that the app in front doesn't use time.
 
+## When it gets too loud
+
+If a parent [limits the volume](settings-reference.md#loudest-volume-on-speakers), music, videos and games go back to the limit by themselves as soon as somebody turns them up further. Below it the volume buttons work as always. Speakers and headphones each have their own limit.
+
 ## Asking, chores, the bank
 
 | Asking for time | Chores | The bank |

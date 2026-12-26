@@ -496,7 +496,7 @@ func (a *Agent) plan(p *rules.Policy, cover string) Plan {
 		return plan
 	}
 	plan.Playing = cover == "" && a.play != nil && !a.playing.free && p.Reason != "" && a.lockout() == ""
-	plan.Rules = p.Rules
+	plan.Rules, plan.Volume = p.Rules, p.Rules.Volume()
 	switch p.Rules.Text("web.network_mode", "off") {
 	case "dns_filter":
 		plan.Filter = true
@@ -658,8 +658,18 @@ func (a *Agent) report(p *rules.Policy, front string) *api.Now {
 	default:
 		n.State = "unlimited"
 	}
+	if _, ok := a.os.(Player); ok && a.seat.Active() && a.Client.Handshake().VolumeNow {
+		most := 100
+		if p != nil && !p.Paused && n.State != "released" {
+			if v := p.Rules.Volume(); v != nil {
+				n.Headphones, most = a.seat.Headphones, v.For(a.seat.Headphones)
+			}
+		}
+		n.VolumeMax = &most
+	}
 	since := time.Since(a.nowAt)
-	same := n.State == a.now.State && n.ChildID == a.now.ChildID && n.Package == a.now.Package
+	same := n.State == a.now.State && n.ChildID == a.now.ChildID && n.Package == a.now.Package && n.Headphones == a.now.Headphones &&
+		(n.VolumeMax == nil || a.now.VolumeMax != nil && *n.VolumeMax == *a.now.VolumeMax)
 	minute := n.Remaining != nil && a.now.Remaining != nil && *n.Remaining/60 != *a.now.Remaining/60 && since > 55*time.Second
 	if same && !minute && since < 10*time.Minute {
 		return nil

@@ -25,7 +25,8 @@ export default defineConfig({
     actionTimeout: 10_000,
     viewport: { width: 1280, height: 1000 },
     screenshot: 'only-on-failure',
-    launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
+    // The whole Chromium: its small headless build has no installing, no notifications and no page-hide messages.
+    ...(process.env.CHROMIUM_PATH ? { launchOptions: { executablePath: process.env.CHROMIUM_PATH } } : { channel: 'chromium' }),
   },
   webServer: {
     command: `${binary} demo --data-dir ${data} && ${binary} serve --data-dir ${data}`,

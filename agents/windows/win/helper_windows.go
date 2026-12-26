@@ -23,6 +23,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"github.com/Cerothen/themis/agents/windows/core"
+	"github.com/Cerothen/themis/agents/windows/rules"
 )
 
 // Helper is what the service starts in each signed-in account. It does what it is told and reports
@@ -46,6 +47,7 @@ func Helper(pipe string) error {
 		os.Exit(0)
 	}()
 	go h.watch()
+	go h.volume.run()
 	return h.windows()
 }
 
@@ -90,7 +92,8 @@ type helper struct {
 	held    int
 	bar     bar
 
-	ears ears
+	ears   ears
+	volume limiter
 
 	mu    sync.Mutex
 	cover bool
@@ -148,6 +151,23 @@ func (h *helper) handle(kind string, data json.RawMessage) (any, error) {
 			return nil, err
 		}
 		h.do(func() { h.bar.show(l) })
+	case "volume": // how loud it may get, or nothing
+		var v *rules.Volume
+		if err := read(&v); err != nil {
+			return nil, err
+		}
+		h.volume.limit(v)
+	case "loudness": // a parent sets it once
+		var percent int
+		if err := read(&percent); err != nil {
+			return nil, err
+		}
+		var (
+			said string
+			err  error
+		)
+		h.do(func() { said, err = h.volume.set(percent) })
+		return said, err
 	case "lock":
 		if u32("LockWorkStation") == 0 {
 			return nil, errors.New("Windows didn't lock")
@@ -192,11 +212,11 @@ func (h *helper) handle(kind string, data json.RawMessage) (any, error) {
 		}
 		i.play()
 	case "ring":
-		var on bool
-		if err := read(&on); err != nil {
+		var r ringing
+		if err := read(&r); err != nil {
 			return nil, err
 		}
-		h.ring(on)
+		h.ring(r)
 	case "names": // what the account calls its Store apps
 		var ask []string
 		if err := read(&ask); err != nil {
@@ -215,16 +235,17 @@ func (h *helper) handle(kind string, data json.RawMessage) (any, error) {
 	return nil, nil
 }
 
-func (h *helper) ring(on bool) {
+func (h *helper) ring(r ringing) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.stop != nil {
 		h.stop.Stop()
 		h.stop = nil
 	}
-	ring(on)
-	if on {
-		h.stop = time.AfterFunc(time.Minute, func() { ring(false) })
+	h.volume.loud(r.On && r.Loud)
+	ring(r.On)
+	if r.On {
+		h.stop = time.AfterFunc(time.Minute, func() { ring(false); h.volume.loud(false) })
 	}
 }
 
@@ -745,10 +766,11 @@ func (h *helper) watch() {
 		h.mu.Lock()
 		r.Covered = h.cover
 		h.mu.Unlock()
+		r.Worn = h.volume.ears()
 		if r.PID == uint32(os.Getpid()) {
 			r.Own = true
 		}
-		if r.PID == last.PID && r.Covered == last.Covered && time.Since(at) < time.Second {
+		if r.PID == last.PID && r.Covered == last.Covered && r.Worn == last.Worn && time.Since(at) < time.Second {
 			continue
 		}
 		at = time.Now()

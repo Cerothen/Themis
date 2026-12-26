@@ -340,6 +340,22 @@ Stores each fix for the retention period so a path can be drawn on a map.
 | --- | --- | --- | --- | --- |
 | Location | On or off | Off | Android | [Location history](what-works-where.md) |
 
+### Loudest volume on speakers
+
+How far the volume can be turned up on the built-in or connected speakers, as a share of full volume. 100 % means no limit, 0 % means silent. On Android it holds for music, videos and games, while calls, alarms and the ringtone keep their own volume. On Windows it holds for every sound. Ringing a lost device is always loud.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Sound | 0 to 100 % | 100 % | Android, Windows, macOS | [Limit how loud speakers and headphones get](what-works-where.md) |
+
+### Loudest volume on headphones
+
+The same for wired, USB and Bluetooth headphones. Everything connected over Bluetooth counts as headphones, Bluetooth speakers too. The same share is louder on some headphones than on others and says nothing about decibels, so try it with the ones your child uses.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Sound | 0 to 100 % | 100 % | Android, Windows, macOS | [Limit how loud speakers and headphones get](what-works-where.md) |
+
 ### Install agent updates automatically
 
 Installs the default version from Settings, Agents at the next check-in. Silent with full control; otherwise somebody taps Update.

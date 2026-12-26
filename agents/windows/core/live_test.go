@@ -188,11 +188,14 @@ func TestLive(t *testing.T) {
 	wait("back to the usual child", func() bool { return name() == kid })
 
 	// A policy that wants everybody to sign in: also here, where it would be the usual child.
-	must1, err := s.Create("/policies", obj{"name": "Sign in", "kind": "device", "os": "windows", "settings": obj{"device.no_child_access": "must_sign_in"}, "items": []obj{}})
+	must1, err := s.Create("/policies", obj{"name": "Sign in", "kind": "device", "os": "windows", "settings": obj{"device.no_child_access": "must_sign_in", "device.volume_headphones_max": 40}, "items": []obj{}})
 	must(err)
 	must(s.Edit("device", dev, "/devices/"+dev+"/policies", obj{"policyIds": []string{must1}}))
 	pc.Show("explorer.exe")
 	wait("nobody gets past the sign-in", func() bool { a.Tick(); return name() == "" && pc.Plan().Cover == "no_child" })
+	if v := pc.Plan().Volume; v == nil || v.Headphones != 40 || v.Speaker != 100 {
+		t.Errorf("the policy's limit for headphones: %+v", v)
+	}
 	if r := p.do("signin", obj{"child": other, "secret": "4712"}); r["wrong"] != true || name() != "" {
 		t.Fatalf("a wrong PIN: %v", r)
 	}
@@ -361,7 +364,7 @@ func TestLive(t *testing.T) {
 		in   obj
 		did  string
 	}{{"lock", nil, "lock"}, {"message", obj{"title": "Dinner", "body": "Now", "fullScreen": true}, "open message"}, {"screenshot", nil, ""}, {"create_user", obj{"name": "Guest"}, ""},
-		{"set_lock_password", obj{"password": "abc123"}, "password abc123"}, {"uninstall_app", obj{"package": "chrome.exe"}, "uninstall chrome.exe"}, {"ring", nil, "ring"}} {
+		{"set_lock_password", obj{"password": "abc123"}, "password abc123"}, {"uninstall_app", obj{"package": "chrome.exe"}, "uninstall chrome.exe"}, {"ring", nil, "ring"}, {"set_volume", obj{"percent": 30}, "volume 30"}} {
 		r, err := s.Command(dev, c.kind, c.in)
 		must(err)
 		if r["status"] != "done" || c.did != "" && !pc.Did(c.did) {

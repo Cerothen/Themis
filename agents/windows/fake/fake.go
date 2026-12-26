@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -165,6 +166,10 @@ func (c *Computer) Screenshot(_ core.Seat, p core.Picture) ([]byte, error) {
 // Sound is a tenth of a second that isn't silent.
 func (c *Computer) Sound(core.Seat) ([]byte, error) {
 	return bytes.Repeat([]byte{0, 16, 0, 240}, core.SoundRate/20), nil
+}
+
+func (c *Computer) SetVolume(_ core.Seat, percent int) (string, error) {
+	return "Volume at " + strconv.Itoa(percent) + " % on speakers", c.note("volume " + strconv.Itoa(percent))
 }
 
 func (c *Computer) Ring(on bool) {

@@ -11,6 +11,8 @@ type NowReport struct {
 	UsedSeconds      *int64 `json:"usedSeconds,omitempty" minimum:"0" doc:"What was used so far of the time that remainingSeconds is the rest of"`
 	Package          string `json:"package,omitempty" maxLength:"255" doc:"App in front"`
 	Away             bool   `json:"away,omitempty" doc:"Another user account of the device is on its screen"`
+	VolumeMax        *int   `json:"volumeMax,omitempty" minimum:"0" maximum:"100" doc:"How loud the rules let it get on the output in use, in percent"`
+	Headphones       bool   `json:"headphones,omitempty" doc:"That output is headphones"`
 }
 
 // DeviceNow is a tablet's latest report, as guardians see it.
@@ -24,22 +26,26 @@ type DeviceNow struct {
 	AppLabel         string `json:"appLabel,omitempty"`
 	ReportedAt       string `json:"reportedAt" format:"date-time"`
 	Away             bool   `json:"away,omitempty" doc:"Another user account of the device is on its screen"`
+	VolumeMax        *int   `json:"volumeMax,omitempty" doc:"How loud the rules let it get on the output last in use, in percent. Missing from older apps"`
+	Headphones       bool   `json:"headphones,omitempty" doc:"That output is headphones"`
 }
 
-// SetNow replaces a device's current state. A child that no longer exists is stored as none.
+// SetNow replaces a device's current state. A child that no longer exists is stored as none. A
+// report without a volume, as of a locked computer, leaves the last one.
 func (s *Service) SetNow(ctx context.Context, deviceID string, r NowReport) error {
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO device_now (device_id, child_id, state, remaining_seconds, package_name, reported_at, away, banked_seconds, used_seconds)
-		VALUES (?, (SELECT id FROM child WHERE id = ?), ?, ?, ?, ?, ?, ?, ?)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO device_now (device_id, child_id, state, remaining_seconds, package_name, reported_at, away, banked_seconds, used_seconds, volume_max, headphones)
+		VALUES (?, (SELECT id FROM child WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (device_id) DO UPDATE SET child_id = excluded.child_id, state = excluded.state,
-		remaining_seconds = excluded.remaining_seconds, package_name = excluded.package_name, reported_at = excluded.reported_at, away = excluded.away, banked_seconds = excluded.banked_seconds, used_seconds = excluded.used_seconds`,
-		deviceID, r.ChildID, r.State, r.RemainingSeconds, r.Package, ts(s.now()), r.Away, r.BankedSeconds, r.UsedSeconds)
+		remaining_seconds = excluded.remaining_seconds, package_name = excluded.package_name, reported_at = excluded.reported_at, away = excluded.away, banked_seconds = excluded.banked_seconds, used_seconds = excluded.used_seconds,
+		volume_max = coalesce(excluded.volume_max, volume_max), headphones = CASE WHEN excluded.volume_max IS NULL THEN headphones ELSE excluded.headphones END`,
+		deviceID, r.ChildID, r.State, r.RemainingSeconds, r.Package, ts(s.now()), r.Away, r.BankedSeconds, r.UsedSeconds, r.VolumeMax, r.Headphones)
 	return err
 }
 
 // nowByDevice returns every device's latest report.
 func (s *Service) nowByDevice(ctx context.Context) (map[string]*DeviceNow, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT n.device_id, coalesce(n.child_id, ''), n.state, n.remaining_seconds, n.package_name,
-		coalesce(nullif(a.label, ''), n.package_name), n.reported_at, n.away, n.banked_seconds, n.used_seconds FROM device_now n LEFT JOIN app a ON a.package_name = n.package_name`)
+		coalesce(nullif(a.label, ''), n.package_name), n.reported_at, n.away, n.banked_seconds, n.used_seconds, n.volume_max, n.headphones FROM device_now n LEFT JOIN app a ON a.package_name = n.package_name`)
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +54,7 @@ func (s *Service) nowByDevice(ctx context.Context) (map[string]*DeviceNow, error
 	for rows.Next() {
 		var id string
 		n := &DeviceNow{}
-		if err := rows.Scan(&id, &n.ChildID, &n.State, &n.RemainingSeconds, &n.Package, &n.AppLabel, &n.ReportedAt, &n.Away, &n.BankedSeconds, &n.UsedSeconds); err != nil {
+		if err := rows.Scan(&id, &n.ChildID, &n.State, &n.RemainingSeconds, &n.Package, &n.AppLabel, &n.ReportedAt, &n.Away, &n.BankedSeconds, &n.UsedSeconds, &n.VolumeMax, &n.Headphones); err != nil {
 			return nil, err
 		}
 		out[id] = n

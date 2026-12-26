@@ -24,6 +24,7 @@ import { KtDeviceState } from '../kit/KtDeviceState';
 import { KtTierBadge } from '../kit/KtTierBadge';
 import { minAndroid } from '../kit/support';
 import { useFormat } from '../lib/format';
+import { limitOf, VolumeForm } from './Volume';
 
 const UsbSetup = lazy(() => import('./UsbSetup').then((m) => ({ default: m.UsbSetup })));
 
@@ -345,6 +346,7 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
   const confirm = useConfirm();
   const qc = useQueryClient();
   const send = useSend(id);
+  const status = useDeviceStatus(id);
   const [minutes, setMinutes] = useState('15');
   const [password, setPassword] = useState('');
   const [pin, setPin] = useState<Schemas['OverridePIN'] | null>(null);
@@ -378,6 +380,11 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
               <Button variant="default" onClick={() => send.mutate({ kind: 'resume_restrictions' })}>{t('dev.resume')}</Button>
             </Group>
           </KtFieldset>
+          {status.data && status.data.os !== 'ios' && (
+            <KtFieldset legend={t('vol.title')}>
+              <VolumeForm limits={[limitOf(status.data)]} sending={send.isPending} onSend={(payload) => send.mutate({ kind: 'set_volume', payload })} />
+            </KtFieldset>
+          )}
           <KtFieldset legend={t('dev.message')}>
             <MessageForm onSend={(payload, sent) => send.mutate({ kind: 'message', payload }, { onSuccess: sent })} />
           </KtFieldset>

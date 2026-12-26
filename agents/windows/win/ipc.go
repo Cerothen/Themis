@@ -158,6 +158,7 @@ type report struct {
 	URL     string `json:"url,omitempty"`
 	Lang    string `json:"lang"`
 	Covered bool   `json:"covered"`
+	Worn    bool   `json:"worn"` // plays to headphones
 }
 
 type showPage struct {

@@ -28,6 +28,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
         val terminal: Terminal
         val notices: Notices
         val location: LocationReporter
+        val volume: VolumeLimit
         /** Check in again now. */
         fun checkin()
         /** Look at the rules again now. */
@@ -132,6 +133,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
             }
             "ring" -> withContext(Dispatchers.Main) { Ringer.start(ctx) }
             "stop_ring" -> withContext(Dispatchers.Main) { Ringer.stop(ctx) }
+            "set_volume" -> return message(host.volume.setOnce(value("percent")?.intOrNull ?: throw IllegalArgumentException("percent is missing")))
             "locate" -> return message(
                 withTimeoutOrNull(60_000L) {
                     suspendCancellableCoroutine { k -> host.location.locateNow { if (k.isActive) k.resumeWith(kotlin.Result.success(it)) } }

@@ -28,6 +28,7 @@ import io.github.cerothen.themis.domain.Symbols
 import io.github.cerothen.themis.domain.UntrustedServerException
 import io.github.cerothen.themis.domain.UsageMeter
 import io.github.cerothen.themis.domain.Verdict
+import io.github.cerothen.themis.domain.VolumeLimits
 import io.github.cerothen.themis.domain.WifiHelp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +80,7 @@ class AgentService : Service(), Commands.Host {
     override val notices by lazy { Notices(this) }
     override val live by lazy { LiveShare(this, scope, notices) }
     override val location by lazy { LocationReporter(this, app) { uploadDue = true; wake.trySend(Unit) } }
+    override val volume by lazy { VolumeLimit(this) }
     private val commands by lazy { Commands(this, scope, this) }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -125,6 +127,7 @@ class AgentService : Service(), Commands.Host {
                 override fun onChange(selfChange: Boolean) { uploadDue = true; wake.trySend(Unit) }
             })
         }
+        volume.start()
         scope.launch { enforceLoop() }
         scope.launch { socketLoop() }
         scope.launch { for (env in inputs) act(env) }
@@ -158,6 +161,7 @@ class AgentService : Service(), Commands.Host {
         runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkBack) }
         runCatching { unregisterReceiver(appsReceiver) }
         location.follow(null)
+        volume.stop()
         running = null
         scope.cancel()
         socket?.close(1001, null)
@@ -363,6 +367,8 @@ class AgentService : Service(), Commands.Host {
         recordUsage(fg, policy?.rules)
         val blockedNow = e.apply(policy, if (fg == game) null else fg, screenOn)
         SignInHold.step(app, fg, screenOn)
+        if (now.third == Lockout.State.RELEASED) volume.set(VolumeLimits.NONE, screenOn = true)
+        else volume.set(policy?.takeIf { !it.paused }?.let { VolumeLimits.of(it.rules) } ?: VolumeLimits.NONE, screenOn)
         countDown(policy, fg, counted, used[policy?.slot?.ref] ?: 0)
         DebugLog.change(TAG) {
             "child ${policy?.childId ?: "nobody"}, window ${policy?.slot?.ref ?: "none"}, ${policy?.blockReason?.let { "locked: $it" } ?: if (policy == null) "no rules yet" else "open"}" +
@@ -442,9 +448,10 @@ class AgentService : Service(), Commands.Host {
             else -> "unlimited"
         }
         val remaining = policy?.totalSeconds?.takeIf { state == "limited" }?.coerceAtLeast(0)
+        val loud = volume.now().takeIf { app.client.takesVolume && DeviceUsers.inFront(this) }
         val now = NowReport(child, state, remaining, fg?.takeIf { it != packageName }, true.takeIf { !DeviceUsers.inFront(this) },
             policy?.plannedBank?.takeIf { remaining != null && it > 0 && app.client.takesBanked },
-            policy?.usedOfRemaining?.takeIf { remaining != null && app.client.takesUsed })
+            policy?.usedOfRemaining?.takeIf { remaining != null && app.client.takesUsed }, loud?.first, loud?.second)
         val last = lastNow
         val elapsed = SystemClock.elapsedRealtime() - lastNowAt
         val changed = last == null || last.copy(remainingSeconds = null, bankedSeconds = null, usedSeconds = null) != now.copy(remainingSeconds = null, bankedSeconds = null, usedSeconds = null)

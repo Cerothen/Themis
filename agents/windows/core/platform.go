@@ -30,6 +30,8 @@ type Seat struct {
 	Front   *App // the app in front; Self for our own pages
 	URL     string
 	Browser string
+	// Headphones are what the computer plays to; known while there is a limit.
+	Headphones bool
 }
 
 // Active reports whether somebody can use the computer in this seat now.
@@ -66,6 +68,8 @@ type Plan struct {
 	Playing bool
 	// Last are the child's last minutes, which a small bar counts down; nil when there are more.
 	Last *Last
+	// Volume is how loud the computer may get; nil without a limit.
+	Volume *rules.Volume
 	// Filter: DNS goes through this agent.
 	Filter bool
 	// WireGuard is the tunnel's configuration, when the rules want one.
@@ -117,6 +121,12 @@ type Platform interface {
 	Remove() error
 	Wipe() error
 	Uptime() time.Duration
+}
+
+// Player is a Platform whose volume can be set, in percent, within what the last Plan allows. It
+// returns what came of it, in words.
+type Player interface {
+	SetVolume(s Seat, percent int) (string, error)
 }
 
 // Listener is a Platform that can also give what the computer plays; never the microphone.

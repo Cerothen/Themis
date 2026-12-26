@@ -136,7 +136,7 @@ func (h *host) Seat() core.Seat {
 	at.mu.Lock()
 	r, seen := at.last, time.Since(at.at) < 5*time.Second
 	at.mu.Unlock()
-	s.Lang = r.Lang
+	s.Lang, s.Headphones = r.Lang, r.Worn
 	if !seen {
 		return s
 	}
@@ -167,9 +167,10 @@ type attached struct {
 	mu    sync.Mutex
 	last  report
 	at    time.Time
-	cover string     // what it was told to cover the screen for
-	note  string     // what its icon beside the clock was told to say
-	left  *core.Last // what its bar with the last minutes was told to show
+	cover string        // what it was told to cover the screen for
+	note  string        // what its icon beside the clock was told to say
+	left  *core.Last    // what its bar with the last minutes was told to show
+	quiet *rules.Volume // how loud it was told the computer may get
 	noWeb bool
 }
 
@@ -388,6 +389,7 @@ func (h *host) screen(p core.Plan) error {
 	if want == "" && p.Playing {
 		want = "playing"
 	}
+	h.loudness(p.Seat.Session, p.Volume)
 	at, w, err := h.reach(p.Seat.Session)
 	if err == nil {
 		at.mu.Lock()
@@ -442,6 +444,33 @@ func (h *host) screen(p core.Plan) error {
 	return nil
 }
 
+// loudness tells the helper in front how loud the computer may get. The volume belongs to the whole
+// computer, so the others leave it alone. A locked one keeps its limit, as its music plays on.
+func (h *host) loudness(session uint32, v *rules.Volume) {
+	todo := map[*wire]*rules.Volume{}
+	h.mu.Lock()
+	for id, at := range h.helpers {
+		if at.wire == nil {
+			continue
+		}
+		want := v
+		if id != session {
+			want = nil
+		}
+		at.mu.Lock()
+		was := at.quiet
+		at.quiet = want
+		at.mu.Unlock()
+		if (was == nil) != (want == nil) || was != nil && *was != *want {
+			todo[at.wire] = want
+		}
+	}
+	h.mu.Unlock()
+	for w, want := range todo {
+		_ = w.tell("volume", want)
+	}
+}
+
 func disconnect(session uint32) error {
 	if call(wtsapi32.NewProc("WTSDisconnectSession"), 0, uintptr(session), 0) == 0 {
 		return errors.New("Windows didn't lock")
@@ -457,6 +486,7 @@ func (h *host) Lift() error {
 		covered = append(covered, at)
 	}
 	h.mu.Unlock()
+	h.loudness(0, nil)
 	for _, at := range covered {
 		at.mu.Lock()
 		was, left := at.cover, at.left
@@ -546,13 +576,24 @@ func (h *host) Input(s core.Seat, event json.RawMessage) error {
 	return h.see(s, "input", event, nil)
 }
 
+// SetVolume implements core.Player.
+func (h *host) SetVolume(s core.Seat, percent int) (out string, err error) {
+	return out, h.ask(s, "loudness", percent, &out)
+}
+
+type ringing struct {
+	On   bool `json:"on"`
+	Loud bool `json:"loud"` // at full volume; one account does that for the whole computer
+}
+
 // Ring plays in every signed-in account, because it isn't known who hears it.
 func (h *host) Ring(on bool) {
+	front, _ := frontSession()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for _, at := range h.helpers {
+	for id, at := range h.helpers {
 		if at.wire != nil {
-			go func() { _ = at.wire.tell("ring", on) }()
+			go func() { _ = at.wire.tell("ring", ringing{on, id == front}) }()
 		}
 	}
 }

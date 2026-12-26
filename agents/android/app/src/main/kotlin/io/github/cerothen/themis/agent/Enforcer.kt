@@ -112,7 +112,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("home.app_grid", true, ""),
             cap("home.handover", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.status_bar", ownsUser, "needs Device Owner"),
-            cap("apps.self_update", isDeviceOwner, "needs Device Owner for silent updates"),
+            cap("apps.self_update", isDeviceOwner || Root.given(ctx) || Offboarding.canRemoveSilently(ctx), "needs Device Owner, or wireless debugging approved in the USB setup, for updates without a tap"),
             cap("device.location", hasLocation(), "needs the Location permission (granted by Device Owner or allowed in Admin info)"),
             cap("location.history", hasLocation(), "needs the Location permission"),
             cap("places.geofence", hasLocation(), "needs the Location permission"),
@@ -121,6 +121,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("files.delete", DeviceFiles.allowed(ctx), "needs access to all files"),
             cap("apps.install_remote", true, ""),
             cap("device.terminal", true, ""),
+            cap("device.volume_limit", !ctx.getSystemService(android.media.AudioManager::class.java).isVolumeFixed, "the volume of this device can't be changed"),
             cap("connectivity.safe_search", ownsUser || !NetworkControl.needsConsent(ctx), "needs the VPN permission"),
         ) + OWNER_ONLY.map { (id, minSdk) ->
             owned(id, minSdk)

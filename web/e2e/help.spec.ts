@@ -100,7 +100,7 @@ test('agents: newest first, latest bold, default highlighted, a newer upload ask
   });
   await page.route('**/api/v1/agents/*/default', (r) => { chosen = r.request().url(); all.forEach((a) => { a.isDefault = a.id === 'c'; }); return r.fulfill({ status: 200, json: all[2] }); });
   await page.goto('/settings/agents');
-  const rows = page.locator('tbody tr');
+  const rows = page.locator('table').first().locator('tbody tr');
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText('d26.12.210000');
   await expect(rows.first()).toContainText('Latest');

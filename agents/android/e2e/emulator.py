@@ -8,17 +8,18 @@ Android SDK (ANDROID_HOME). It starts its own server with sample data and remove
 
   emulator.py --server dist/themis --apk app/build/outputs/apk/debug/app-debug.apk [--only step,step]
 """
-import argparse, base64, glob, http.cookiejar, json, os, re, shutil, signal, socket, ssl, subprocess, sys, tempfile, time
+import argparse, base64, glob, http.cookiejar, json, os, re, shutil, signal, socket, ssl, struct, subprocess, sys, tempfile, time, zipfile
 import urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CODE = "io.github.cerothen.themis"  # of its classes
-PKG = CODE  # until it is installed: every server names its app itself
+CLS = "io.github.cerothen.themis.agent"
+PKG = ""  # what the server of this run calls the app
 GAME = "com.example.game"
 SETTINGS = "com.android.settings"
 PUSH = "com.example.push"
 PORT = int(os.environ.get("THEMIS_E2E_PORT", 18991))  # with ANDROID_SERIAL, for runs side by side
 SDK = os.environ.get("ANDROID_HOME", "/opt/android-sdk")
+GUIDE = json.load(open(HERE + "/../../../shared/guides/device-owner.json"))
 results = []
 
 
@@ -70,12 +71,6 @@ def app_log():
     return sh(f"run-as {PKG} cat files/debug.log")
 
 
-def find_app():
-    """The name under which the app is on the device."""
-    global PKG
-    PKG = next(iter(re.findall(r"package:(app\.themis\.uid\w+)", sh("pm list packages"))), CODE)
-
-
 def pid():
     return sh(f"pidof {PKG}").split(" ")[0]
 
@@ -104,12 +99,16 @@ def booted():
     return wait(lambda: sh("getprop sys.boot_completed") == "1" and sh("pm path android").startswith("package:") and "Device" in sh("dumpsys device_policy"), 600, 2)
 
 
+def copies():
+    """The app under whatever name a server gave it."""
+    return sorted(set(re.findall(rf"([\w.]+)/{re.escape(CLS)}\.AdminReceiver", sh(GUIDE["checks"]["copies"]))))
+
+
 def reset():
     """Takes an earlier run's app off, Device Owner included. Needs an emulator image that allows root."""
     for user in re.findall(r"UserInfo\{(\d+):", sh("pm list users"))[1:]:
         sh(f"am switch-user 0; pm remove-user --set-ephemeral-if-in-use {user}")
-    find_app()
-    if "package:" not in sh(f"pm path {PKG}"):
+    if not copies():
         return
     print("-- removing the app of an earlier run", flush=True)
     adb("root")
@@ -123,7 +122,8 @@ def reset():
        "rm -f package-restrictions* && xml2abx /data/local/tmp/p.xml $f && chown system:system $f && chmod 660 $f && restorecon $f; fi; sync; setprop sys.boot_completed 0; start")
     time.sleep(5)
     booted()
-    adb("uninstall", PKG)
+    for app in copies():
+        adb("uninstall", app)
 
 
 # --- server -----------------------------------------------------------------------------------
@@ -235,6 +235,7 @@ class Run:
     def __init__(self, a):
         self.a, self.s = a, Server(a.server)
         self.kid = self.s.items("/children")[0]["id"]
+        self.named()
         self.dev = None
 
     def lasting(self):
@@ -253,23 +254,50 @@ class Run:
         p = self.s.call("POST", "/policies", {"name": name, "kind": "child", "settings": settings, "items": list(items)})
         self.s.edit("child", self.kid, f"/children/{self.kid}/policies", {"policyIds": [p["id"]]})
 
-    def enroll(self, owner=True):
-        """A preconfigured APK, installed over ADB, promoted with the commands of the shared guide."""
+    def named(self):
+        global PKG
+        PKG = self.s.call("GET", "/app-id")["packageName"]
+
+    def upload(self, apk):
+        """Puts an app on the server and makes it the one devices get."""
+        mark = "e2e"
+        body = (f'--{mark}\r\nContent-Disposition: form-data; name="os"\r\n\r\nandroid\r\n--{mark}\r\nContent-Disposition: form-data; name="file"; filename="a.apk"\r\n'
+                "Content-Type: application/vnd.android.package-archive\r\n\r\n").encode() + open(apk, "rb").read() + f"\r\n--{mark}--\r\n".encode()
+        a = self.s.call("POST", "/agents", body, f"multipart/form-data; boundary={mark}")
+        if not a["isDefault"]:
+            self.s.call("PUT", f"/agents/{a['id']}/default")
+        return a["version"]
+
+    def newer(self, by):
+        """Uploads the same app as a version that is newer by some minutes."""
+        old = next(a for a in self.s.items("/agents") if a["os"] == "android")["version"]
+        out = self.s.dir + "/newer.apk"
+        with zipfile.ZipFile(self.a.apk) as z, zipfile.ZipFile(out, "w") as w:
+            for i in z.infolist():
+                b = z.read(i)
+                if i.filename == "AndroidManifest.xml":
+                    # A version code and name of the same length, so nothing else moves.
+                    known = b.index(struct.pack("<HH", 0x0180, 8)) + 8
+                    at = next(n for n in range(200) if b[known + 4 * n:known + 4 * n + 4] == struct.pack("<I", 0x0101021B))
+                    at = b.index(struct.pack("<II", at, 0xFFFFFFFF) + b"\x08\0\0\x10") + 12
+                    b = b[:at] + struct.pack("<I", struct.unpack("<I", b[at:at + 4])[0] + by) + b[at + 4:]
+                    name = re.search(rb"d(?:\0\d){2}\0\.(?:\0\d){2}\0\.(?:\0\d){6}", b)[0].decode("latin-1").replace("\0", "")
+                    new = name[:-2] + f"{(int(name[-2:]) + by) % 100:02d}"
+                    b = b.replace(name.encode("utf-16-le"), new.encode("utf-16-le"))
+                w.writestr(i, b)
+        got = self.upload(out)
+        assert got != old, got
+        return got
+
+    def install(self, ticket, owner=True):
         s = self.s
-        sh("settings put global hide_error_dialogs 1")  # a slow emulator covers the app with "not responding"
-        if not s.items("/agents"):
-            mark = "e2e"
-            body = (f'--{mark}\r\nContent-Disposition: form-data; name="os"\r\n\r\nandroid\r\n--{mark}\r\nContent-Disposition: form-data; name="file"; filename="a.apk"\r\n'
-                    "Content-Type: application/vnd.android.package-archive\r\n\r\n").encode() + open(self.a.apk, "rb").read() + f"\r\n--{mark}--\r\n".encode()
-            s.call("POST", "/agents", body, f"multipart/form-data; boundary={mark}")
         apk = s.dir + "/app.apk"
         with open(apk, "wb") as f:
-            f.write(s.call("POST", "/enrollments/app", {"os": "android", "preset": {}}))
+            f.write(s.call("POST", "/enrollments/app", ticket))
         out = adb("install", "-r", "-t", apk)
         check("install the preconfigured app", "Success" in out, "" if "Success" in out else out[-300:])
-        find_app()
         failed = []
-        for c in json.load(open(HERE + "/../../../shared/guides/device-owner.json"))["commands"]:
+        for c in GUIDE["commands"]:
             if not owner and c["id"] == "device_owner":
                 continue
             for _ in range(6):
@@ -286,14 +314,26 @@ class Run:
                 failed.append(c["id"] + ": " + out[:200])
         check("setup commands", not failed, "; ".join(failed))
         wait(lambda: " 0% packet loss" in sh("ping -c1 -W2 10.0.2.2"), 180, 3)  # the network comes up well after the start
-        before = {d["id"] for d in s.items("/devices")}
-        sh(f"am start -n {PKG}/{CODE}.agent.MainActivity")
+
+    def connect(self, there):
+        sh(f"am start -n {PKG}/{CLS}.MainActivity")
         new = None
         for _ in range(3):  # a busy emulator loses a tap now and then
             wait(lambda: tap("Connect") or tap("Wait") and None or sh("input swipe 20 500 20 100 1000") and None, 60)  # below the fold on a small screen
-            new = wait(lambda: [d["id"] for d in s.items("/devices") if d["id"] not in before], 30, 1)
+            new = wait(there, 30, 1)
             if new:
                 break
+        return new
+
+    def enroll(self, owner=True):
+        """A preconfigured APK, installed over ADB, promoted with the commands of the shared guide."""
+        s = self.s
+        sh("settings put global hide_error_dialogs 1")  # a slow emulator covers the app with "not responding"
+        if not s.items("/agents"):
+            self.upload(self.a.apk)
+        self.install({"os": "android", "preset": {}}, owner)
+        before = {d["id"] for d in s.items("/devices")}
+        new = self.connect(lambda: [d["id"] for d in s.items("/devices") if d["id"] not in before])
         if not check("the app reads its settings and connects over a self-signed certificate", new, "" if new else "; ".join(texts()[:3])):
             sys.exit(1)
         self.dev = new[0]
@@ -344,6 +384,33 @@ class Run:
         check("and on again", wait(bar, 90, 2))
         end()
         check("it goes away when there is more time", wait(lambda: not bar(), 90, 2))
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+
+    def volume(self):
+        """Media is turned down to the limit, whatever turns it up. The emulator only has a speaker."""
+        def at():
+            m = re.search(r"- STREAM_MUSIC:.*?streamVolume:(\d+)", sh("dumpsys audio"), re.S)
+            return int(m[1]) if m else None
+
+        def up():
+            """The volume key, as a child presses it: `cmd media_session volume` is refused on Android 14."""
+            sh("input keyevent" + " 24" * 16)
+
+        self.policy("Quiet", {"time.outside_windows": "unlimited", "device.volume_speaker_max": 40, "device.volume_headphones_max": 20})
+        up()
+        check("media is turned down to 40 % of its 15 steps", wait(lambda: at() == 6, 60), at())
+        up()
+        check("again when somebody turns it up", wait(lambda: at() == 6, 5, 0.2), at())
+        for percent, want in ((20, 3), (90, 6), (0, 0)):
+            self.s.command(self.dev, "set_volume", {"percent": percent}, 60)
+            check(f"a parent sets {percent} % once", wait(lambda: at() == want, 10), at())
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+        check("without a limit it stays loud", wait(lambda: (up(), time.sleep(2), at() == 15)[-1], 60), at())
+        sh("input keyevent 223")  # the keys do nothing now, so the limit comes afterwards
+        time.sleep(3)
+        self.policy("Quiet", {"time.outside_windows": "unlimited", "device.volume_speaker_max": 40})
+        check("a new limit holds with the screen off too", wait(lambda: at() == 6, 90), at())
+        awake()
         self.policy("Open", {"time.outside_windows": "unlimited"})
 
     def extra_time(self):
@@ -449,7 +516,7 @@ class Run:
         # Android starts the app again at once, and never force-stops a device owner.
         put = [f"echo '{json.dumps(c)}' | run-as {PKG} sh -c 'cat > files/{n}.json'" for n, c in (("silent_clock", clock), ("wifi_help", {"usedMs": 31 * 60_000, "lastSilent": 25 * 3600_000 - 1}))]
         adb("shell", "; ".join([*put, f"run-as {PKG} kill -9 $(pidof {PKG})"]))
-        sh(f"am start -n {PKG}/{CODE}.agent.MainActivity")
+        sh(f"am start -n {PKG}/{CLS}.MainActivity")
         check("Wi-Fi comes on after a day without contact", wait(lambda: "Wi-Fi on: no contact for 25 hours, accepted: true" in app_log() and "enabled" in sh("cmd wifi status").splitlines()[0], 60, 2))
         sh("svc data enable")  # the emulated Wi-Fi leads nowhere
         check("and goes off once everything is synced", wait(lambda: "Wi-Fi off again, accepted: true" in app_log(), 240, 3) and wait(lambda: "disabled" in sh("cmd wifi status").splitlines()[0], 20, 1))
@@ -523,7 +590,7 @@ class Run:
             """Plays in the debug build's game lab, where nothing is logged; the log from there on."""
             lines = len(app_log().splitlines())
             new = lambda: "\n".join(app_log().splitlines()[lines:])
-            sh(f"su 0 am start -n {PKG}/{CODE}.agent.EarningActivity --activity-clear-task --es key {key} --es grade {grade} --es seed {seed} --ez lab true")
+            sh(f"su 0 am start -n {PKG}/{CLS}.EarningActivity --activity-clear-task --es key {key} --es grade {grade} --es seed {seed} --ez lab true")
             wait(lambda: until in new(), seconds, 1)
             return new()
 
@@ -550,7 +617,7 @@ class Run:
         rounds = lambda: s.call("GET", f"/custom-games/sessions?child={self.kid}&game=builtin-spelling&limit=20")
         before = len(rounds())
         time.sleep(3)
-        sh(f"su 0 am start -n {PKG}/{CODE}.agent.EarningActivity --activity-clear-task")
+        sh(f"su 0 am start -n {PKG}/{CLS}.EarningActivity --activity-clear-task")
         check("a free skip works with no skips left", wait(lambda: tap("Skip"), 60, 1))
         words = lambda: [t for t in texts() if re.fullmatch(r"[A-Za-z]{2,}", t) and t not in ("Skip", "Spelling", "Next", "Done")]
         choices = wait(words, 60, 1)
@@ -573,7 +640,7 @@ class Run:
             s.command(self.dev, "sync")
             wait(lambda: f"custom_games/{name}" in sh(f"run-as {PKG} find files/custom_games -name .package_hash"), 90, 3)
             time.sleep(3)
-            sh(f"su 0 am start -n {PKG}/{CODE}.agent.EarningActivity --activity-clear-task")
+            sh(f"su 0 am start -n {PKG}/{CLS}.EarningActivity --activity-clear-task")
 
         GRADES = ["JK", "SK", *(f"G{i}" for i in range(1, 9))]
         ready = "window.MDM = { init() { MDMBridge.onReady(); %s } };"
@@ -620,7 +687,7 @@ class Run:
             return bool(wait(act, 60, 1) and wait(lambda: '"type":"ready"' in "\n".join(app_log().splitlines()[lines:]), 40, 1))
 
         def show(extras=""):
-            sh(f"su 0 am start -n {PKG}/{CODE}.agent.EarningActivity --activity-clear-task {extras}")
+            sh(f"su 0 am start -n {PKG}/{CLS}.EarningActivity --activity-clear-task {extras}")
             return True
 
         check("a free-time game starts", starts(lambda: show("--es key custom:plain --es grade 3")))
@@ -683,7 +750,7 @@ class Run:
         r = s.command(self.dev, "switch_user", {"key": u["key"]}, 120)
         check("and the other way round", r["status"] == "done" and sh("am get-current-user").strip() == str(id), r.get("result"))
         awake()
-        sh(f"am start --user {id} -n {PKG}/{PKG}.agent.MainActivity")
+        sh(f"am start --user {id} -n {PKG}/{CLS}.MainActivity")
         if wait(lambda: tap("Admin"), 60, 2):
             self.enter(s.call("GET", f"/devices/{self.dev}/pin")["pin"])
             wait(lambda: tap("Set up control"), 60, 2)
@@ -1163,7 +1230,7 @@ class Run:
 
     def cable(self):
         """What the USB wizard does (web/src/lib/adbSetup.ts), so that the app may use the device's own adb."""
-        p = json.load(open(HERE + "/../../../shared/guides/device-owner.json"))["pairing"]
+        p = GUIDE["pairing"]
         if int(sh("getprop ro.build.version.sdk")) < p["minSdk"]:
             return
         at = lambda: re.search(r"SSID: .*?, BSSID: ((?:[0-9a-f]{2}:){5}[0-9a-f]{2})", sh(p["status"]))
@@ -1188,7 +1255,7 @@ class Run:
             adb("install", "-r", build_app(d, "HomeManifest.xml"))
         at = lambda: re.search(r"ResumedActivity[:=].*? (\S+/\S+)", sh("dumpsys activity activities"))[1]
         self.policy("Our home", {"time.outside_windows": "unlimited", "home.launcher": "managed", "home.handover_app": "com.example.home"})
-        ours = f"{PKG}/{CODE}.agent.LauncherActivity"
+        ours = f"{PKG}/{CLS}.LauncherActivity"
         # Somebody answers Android's question once; before the policy arrived there is nothing to choose.
         chosen = wait(lambda: "Success" in sh(f"cmd package set-home-activity {ours}") and "LauncherActivity" in sh("input keyevent HOME; sleep 3; dumpsys activity activities | grep ResumedActivity"), 60, 2)
         check("without Device Owner: this app's home screen can be chosen", chosen, at())
@@ -1206,6 +1273,94 @@ class Run:
         end()
         sh("settings put secure enabled_accessibility_services ''")
         check("parents hear when accessibility is turned off", wait(lambda: self.status()["controlTier"] != "accessibility", 60, 1), self.status()["controlTier"])
+
+    # --- names, keys and updates -------------------------------------------------------------------
+    def updated(self, version, seconds=240):
+        return wait(lambda: self.status()["agentVersion"] == version, seconds, 3)
+
+    def new_key(self):
+        """The server's key changes; the old one vouches for it, so the app goes on updating."""
+        old = self.status()["signedBy"]
+        self.s.call("POST", "/signing-key/new")
+        version = self.newer(1)
+        self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "update_app", "payload": {}})
+        check("the app takes an update signed with a new key", self.updated(version), self.status()["agentVersion"])
+        now = wait(lambda: (lambda d: d if d["signedBy"] != old else None)(self.status()), 60, 2)
+        check("and is still the device owner", now and now["controlTier"] == "device_owner")
+
+    def second_app(self):
+        """The app of another server: the one in control switches it off. Here it is this server under a new name."""
+        app = self.s.call("GET", "/app-id")
+        self.s.call("POST", "/me/confirm", {"password": "demo-demo-demo"})
+        self.other = self.s.call("POST", "/app-id", {"uuid": app["uuid"]})["packageName"]
+        apk = self.s.dir + "/other.apk"
+        with open(apk, "wb") as f:
+            f.write(self.s.call("POST", "/enrollments/app", {"os": "android"}))
+        out = adb("install", "-t", apk)
+        check("the app fits on the device a second time, under another name", "Success" in out, out[-200:])
+        self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "sync", "payload": {}})
+        seen = wait(lambda: self.status().get("otherAgents"), 60, 2)
+        check("the app in control finds it and switches it off", seen and seen[0]["package"] == self.other and seen[0]["off"], seen)
+        out = sh(f"am start -n {self.other}/{CLS}.MainActivity")
+        check("it can't be opened", "Error" in out or "does not exist" in out, out)
+        version = self.newer(2)
+        self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "update_app", "payload": {}})
+        check("the device goes on updating under the name it has", self.updated(version) and self.status()["packageName"] == PKG)
+
+    def move(self):
+        """What the USB wizard does to give a device this server's app and keep its record."""
+        global PKG
+        name, old = self.status()["name"], copies()
+        self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "offboard", "payload": {"keepRecord": True}})
+        owner = lambda: f"{PKG}/" in sh(GUIDE["checks"]["owner"]).partition("Device Owner")[2][:400]
+        check("the old app lets go", wait(lambda: not owner(), 90, 2))
+        check("the device stays on the server", self.status().get("releasedAt"))
+        for app in sorted({*old, *copies()}):
+            sh(GUIDE["remove"]["app"].replace("{{package}}", app))
+        check("every copy can be removed", not copies(), copies())
+        PKG = self.other if getattr(self, "other", None) else PKG
+        self.install({"os": "android", "deviceId": self.dev})
+        check("the new app takes over the record", self.connect(lambda: self.status()["online"]))
+        now = wait(lambda: (lambda d: d if d["controlTier"] == "device_owner" else None)(self.status()), 60, 2) or self.status()
+        check("with its name, in full control", now["name"] == name and now["controlTier"] == "device_owner" and now["packageName"] == PKG and not now.get("releasedAt"), now["controlTier"])
+
+    def self_update(self):
+        """Without Device Owner Android wants a tap for an update; root and the device's own adb don't need one."""
+        if not self.dev or self.s.raw("GET", f"/devices/{self.dev}")[0] == 404 or self.status()["controlTier"] == "device_owner":
+            if self.dev and self.s.raw("GET", f"/devices/{self.dev}")[0] != 404:
+                self.offboard()
+                sh(f"pm uninstall {PKG}")
+            self.enroll(owner=False)
+        self.cable()
+        update = lambda: self.s.call("POST", f"/devices/{self.dev}/commands", {"kind": "update_app", "payload": {}})
+        # A stand-in for a root manager that always says yes: su hands the command to a root shell.
+        adb("root")
+        adb("wait-for-device")
+        d = "/data/local/tmp/xbin"  # over a folder that no app may look into
+        sh(f"mkdir -p {d}; printf '#!/system/bin/sh\\nshift\\n(echo \"$@\"; cat) | nc 127.0.0.1 4455\\n' > {d}/su; chmod 755 {d} {d}/su; setenforce 0; mount --bind {d} /system/xbin")
+        root = subprocess.Popen([f"{SDK}/platform-tools/adb", "shell", "nc -L -p 4455 sh -c 'read -r c; sh -c \"$c\"'"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(2)
+        try:
+            out = sh(GUIDE["root"]["ask"].replace("{{package}}", PKG))
+            check("the app gets root when the USB setup has it ask", "result=1" in out, out)
+            version = self.newer(3)
+            update()
+            check("it updates with root, without a tap", self.updated(version) and "trying with root" in app_log(), self.status().get("updateProblem"))
+        finally:
+            sh("umount /system/xbin; setenforce 1; pkill nc")
+            root.kill()
+        check("the server knows about root", self.status().get("root"))
+        version = self.newer(4)
+        update()
+        check("without root it updates over its own wireless debugging", self.updated(version) and "trying over this device's own wireless debugging" in app_log(), self.status().get("updateProblem"))
+        check("and doesn't ask for root again", not self.status().get("root"))
+        sh("svc wifi disable")
+        time.sleep(5)
+        self.newer(5)
+        update()
+        p = wait(lambda: self.status().get("updateProblem"), 120, 3)
+        check("with neither it tells parents why", p and p["reason"] == "tap" and p["adb"] == "no_wifi", p)
+        sh("svc wifi enable")
 
     def offboard(self):
         self.window("no_access")
@@ -1233,7 +1388,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "countdown", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "terminal", "launcher", "launcher_reboot", "sleep", "reboot", "debug_block", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "countdown", "volume", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "terminal", "launcher", "launcher_reboot", "sleep", "reboot", "new_key", "second_app", "move", "offboard", "fallback", "self_update"]
 
 
 def main():

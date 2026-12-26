@@ -1,4 +1,4 @@
-import { Box, Group, NumberInput, SegmentedControl, Select, Stack, Switch, Text } from '@mantine/core';
+import { Box, Group, NumberInput, SegmentedControl, Select, Slider, Stack, Switch, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconDeviceMobileStar, IconUserStar } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -69,16 +69,20 @@ export function KtSettingField({
       </Group>
       {setting.type === 'bool' && <Switch aria-label={reg(setting.name)} checked={!!shown} disabled={lock} onChange={(e) => onChange(e.currentTarget.checked)} />}
       {setting.type === 'int' && (
-        <NumberInput
-          aria-label={reg(setting.name)}
-          value={typeof shown === 'number' ? shown : ''}
-          min={setting.min ?? undefined}
-          max={setting.max ?? undefined}
-          suffix={setting.unit ? ` ${reg(setting.unit)}` : undefined}
-          disabled={lock}
-          allowDecimal={false}
-          onChange={(v) => typeof v === 'number' && onChange(v)}
-        />
+        <Group gap="md" wrap="nowrap">
+          {setting.unit === '%' && <Slider flex={1} maw={420} label={null} thumbLabel={reg(setting.name)} min={setting.min ?? 0} max={setting.max ?? 100} value={typeof shown === 'number' ? shown : 0} disabled={lock} onChange={onChange} />}
+          <NumberInput
+            aria-label={reg(setting.name)}
+            w={setting.unit === '%' ? 100 : '100%'}
+            value={typeof shown === 'number' ? shown : ''}
+            min={setting.min ?? undefined}
+            max={setting.max ?? undefined}
+            suffix={setting.unit ? ` ${reg(setting.unit)}` : undefined}
+            disabled={lock}
+            allowDecimal={false}
+            onChange={(v) => typeof v === 'number' && onChange(v)}
+          />
+        </Group>
       )}
       {setting.type === 'enum' && (
         <Select aria-label={reg(setting.name)} value={String(shown ?? '')} data={(setting.options ?? []).map((o) => ({ value: o.value, label: reg(o.name) }))} disabled={lock} allowDeselect={false} onChange={(v) => v && onChange(v)} />

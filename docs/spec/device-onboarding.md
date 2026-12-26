@@ -83,7 +83,7 @@ A parent with `agents.manage` uploads the release APK in Settings › Agents. Th
 2. Root, where the app was given it (`Root.kt`): `pm install` through `su`. A parent gives it once, in the USB setup or on the app's admin pages; the app never asks anywhere else. If root is refused once after that, for example because it was only allowed for ten minutes, the app stops using it until a parent gives it again, so nobody is ever asked to approve an update.
 3. The device's own wireless debugging (Android 11 and later, trusted at setup, in a Wi-Fi it is allowed in): `pm install` over the connection of `LocalAdb`. Google exempts installs over ADB from its developer check.
 
-The file is streamed into `pm`, so nothing is left behind when Android ends the app to replace it. What didn't work is remembered per version and tried again once a day, not at every check-in, and reported as `updateProblem`: the reason, and why wireless debugging didn't help. The server shows it with the device and sends `device.update_blocked` once.
+The file is streamed into `pm`, so nothing is left behind when Android ends the app to replace it. What didn't work is remembered per version and tried again once a day, or every three hours when only the right Wi-Fi was missing, not at every check-in, and reported as `updateProblem`: the reason, and why wireless debugging didn't help. The server shows it with the device and sends `device.update_blocked` once.
 
 **A second app of this kind** on a device, such as another server's, works against the first. The device owner finds it by its administrator receiver, suspends and hides it, and reports it (`otherAgents`, `device.other_agent`). Where Android refuses that, parents are asked to remove it.
 
@@ -97,7 +97,7 @@ This is a self-hosted home app, so nobody needs to buy a certificate. One key si
 - Android packages are signed at upload with APK Signature Scheme v2 (`internal/apkstamp`, checked against Google's `apksigner`); every Android the app supports accepts it.
 - Keys that were replaced stay in the sealed file. Android 9 and later let an old key vouch for a new one (APK Signature Scheme v3, proof of rotation), so packages carry the whole chain and devices accept a new key with their next update. Android 8 doesn't know that and checks the v2 signature, which is always by the server's first key. An old key can't take the app back, but it goes on vouching: if one leaked, set the devices up again under a new name.
 - The Windows program gets an Authenticode signature (`internal/exestamp`, SHA-256, no timestamp). Its version is read from the file, and its enrolment settings sit before the signature, so they are covered by it. See [platforms.md](platforms.md#windows).
-- After a change of key all stored packages are signed again, also at the next start if that was cut short. Devices report the certificate of their installed app (`signedBy` at check-in). The web app counts those that accept the current key and marks the others, which have to be set up again.
+- After a change of key all stored packages are signed again, also at the next start if that was cut short. Devices report the certificate of their installed app (`signedBy` at check-in). The web app counts those that accept the current key; the others have to be set up again.
 
 ## User accounts on a device
 

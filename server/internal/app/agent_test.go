@@ -159,9 +159,14 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 	c.do("PUT", v+"/children/"+child+"/policies", obj{"policyIds": []string{had}}, 200, nil)
 
 	// Now, apps, icons.
-	dc.do("PUT", d+"/now", obj{"childId": child, "state": "limited", "remainingSeconds": 60, "bankedSeconds": 40, "usedSeconds": 90, "package": "com.example.game"}, 204, nil)
-	if b := c.raw("GET", v+"/live", "", nil, 200); !bytes.Contains(b, []byte(`"bankedSeconds":40,"usedSeconds":90`)) || !bytes.Contains(b, []byte(`"usualSeconds":0`)) {
+	dc.do("PUT", d+"/now", obj{"childId": child, "state": "limited", "remainingSeconds": 60, "bankedSeconds": 40, "usedSeconds": 90, "volumeMax": 40, "headphones": true, "package": "com.example.game"}, 204, nil)
+	if b := c.raw("GET", v+"/live", "", nil, 200); !bytes.Contains(b, []byte(`"bankedSeconds":40,"usedSeconds":90`)) || !bytes.Contains(b, []byte(`"volumeMax":40,"headphones":true`)) || !bytes.Contains(b, []byte(`"usualSeconds":0`)) {
 		t.Errorf("the dashboard doesn't know about banked and used time: %s", b)
+	}
+	// A locked computer doesn't tell its volume: the last one stays.
+	dc.do("PUT", d+"/now", obj{"state": "screen_off"}, 204, nil)
+	if b := c.raw("GET", v+"/live", "", nil, 200); !bytes.Contains(b, []byte(`"volumeMax":40,"headphones":true`)) {
+		t.Errorf("the limit of the volume was forgotten: %s", b)
 	}
 	// What is usual is the average of the days with any use, without today and what is long ago.
 	today := time.Now()
