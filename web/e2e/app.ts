@@ -78,7 +78,7 @@ export const test = base.extend<{ app: Themis; allow: RegExp[] }>({
     page.on('pageerror', (e) => errors.push(`page: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(`console: ${m.text()}`); });
     // The branding test, which runs beside the others, takes its pictures away again.
-    page.on('response', (r) => { if (r.status() >= 400 && !/\/branding\/(logo|wordmark)/.test(r.url())) errors.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`); });
+    page.on('response', (r) => { if (r.status() >= 400 && !/\/branding\/(background|logo|wordmark)/.test(r.url())) errors.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`); });
     const app = new Themis(page);
     await app.signIn();
     await use(app);
