@@ -1354,6 +1354,7 @@ class Run:
         update()
         check("without root it updates over its own wireless debugging", self.updated(version) and "trying over this device's own wireless debugging" in app_log(), self.status().get("updateProblem"))
         check("and doesn't ask for root again", not self.status().get("root"))
+        check("and leaves wireless debugging off", wait(lambda: sh("settings get global adb_wifi_enabled") == "0", 60, 2))
         sh("svc wifi disable")
         time.sleep(5)
         self.newer(5)
