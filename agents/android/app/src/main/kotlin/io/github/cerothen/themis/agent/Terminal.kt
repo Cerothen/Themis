@@ -105,7 +105,10 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
         val text = if (shell.line) data.toString(Charsets.ISO_8859_1) else ""
         if (INTERRUPT !in text) shell.input.write(data)
         else text.split("$INTERRUPT\n", INTERRUPT).forEachIndexed { i, part ->
-            if (i > 0) shell.interrupt()
+            if (i > 0) {
+                shell.interrupt()
+                Thread.sleep(300) // the shell throws away what it has read by then
+            }
             shell.input.write(part.toByteArray(Charsets.ISO_8859_1))
             shell.input.flush()
         }

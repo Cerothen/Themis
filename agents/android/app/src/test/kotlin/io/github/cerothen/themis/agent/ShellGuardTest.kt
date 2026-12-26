@@ -36,11 +36,11 @@ class ShellGuardTest {
     }
 
     @Test fun `a signal reaches what runs in the shell`() {
-        val shell = ProcessBuilder("sh", "-c", "trap '' INT; sh -c 'trap - INT; sleep 60; :'; echo over; read -r x").redirectErrorStream(true).start()
+        val shell = ProcessBuilder("sh", "-c", "trap 'echo told' TERM; sh -c 'sleep 60; :'; echo over").redirectErrorStream(true).start()
         Thread.sleep(500)
-        assertEquals(0, ProcessBuilder("sh", "-c", ShellGuard.signal(shell.pid().toInt(), "TERM").substringBeforeLast(";")).start().waitFor())
-        assertTrue(shell.inputStream.bufferedReader().readLine().let { "over" in it || "erminated" in it })
-        shell.destroy()
+        assertEquals(0, ProcessBuilder("sh", "-c", ShellGuard.signal(shell.pid().toInt(), "TERM")).start().waitFor())
+        val said = shell.inputStream.bufferedReader().readText() // ends, so nothing sleeps on
+        assertTrue(said, "told" in said && "over" in said)
     }
 
     @Test fun `the adb library takes only ASCII, in single quotes`() {

@@ -14,6 +14,7 @@ import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.math.BigInteger
@@ -185,6 +186,9 @@ class LocalAdb(ctx: Context) : AbsAdbConnectionManager() {
 
     /** Runs one shell command and returns its output (stdout and stderr together). */
     fun shell(command: String): String = openStream("shell:$command").use { s ->
-        s.openInputStream().bufferedReader().readText().trim()
+        val out = ByteArrayOutputStream()
+        // When the command has ended, the library may say so with an exception after the last bytes.
+        try { s.openInputStream().copyTo(out) } catch (e: IOException) { DebugLog.d(TAG) { "the output ended: ${e.message}" } }
+        out.toString().trim()
     }
 }

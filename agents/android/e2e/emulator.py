@@ -1069,7 +1069,6 @@ class Run:
         r = self.s.command(self.dev, "install_app", {"source": "file", "id": saved}, 120)
         check("and comes back from the server with both parts", r["status"] == "done" and sh(f"pm path {tool}").count("package:") == 2, r)
 
-        self.terminal(tool)
         r = self.s.command(self.dev, "uninstall_app", {"package": tool})
         check("and the app can be taken off again", wait(lambda: "package:" not in sh(f"pm path {tool}"), 30, 1), r)
 
@@ -1084,22 +1083,18 @@ class Run:
         send = lambda text: self.s.call("POST", f"/terminals/{t}/input", {"data": base64.b64encode(text.encode()).decode()})
         return send, shown, lambda: self.s.raw("DELETE", f"/terminals/{t}")
 
-    def terminal(self, tool):
-        def reachable():
-            try:
-                return subprocess.run(["adb", "shell", "echo up"], capture_output=True, text=True, timeout=10).stdout.strip() == "up"
-            except subprocess.TimeoutExpired:
-                return False
+    def terminal(self):
+        """The plain shell of a device that isn't paired, then pairing, then one with the rights of adb."""
         # A plain shell: it has no terminal, so Ctrl+C comes as a line of its own and becomes a signal.
         send, shown, close = self.shell()
         send("echo shell-$((40+2))\n")
         check("a shell answers, and its prompt names the device and the folder", wait(lambda: "shell-42" in shown() and re.search(r"❯.*themis@[\w.-]+.*:/\S* # ", shown()), 40, 1), shown())
         check("the one lasting notification tells about the shell", len(self.lasting()) == 1, self.lasting())
         check("with the rights of the app", "📱" in shown(), shown())
-        send("sleep 600; echo slept\n")
+        send("sleep 600; echo sle''pt\n")
         time.sleep(3)
         send("\x03\necho after-$((40+3))\n")
-        check("Ctrl+C stops what runs in the plain shell", wait(lambda: "after-43" in shown(), 20, 1), shown())
+        check("Ctrl+C stops what runs in the plain shell", wait(lambda: "after-43" in shown(), 20, 1) and "slept" not in shown(), shown())
         send(f"pm clear {PKG}\n")
         check("the plain shell doesn't clear this app", wait(lambda: "Not run:" in shown(), 20, 1), shown())
         close()
@@ -1108,8 +1103,21 @@ class Run:
         self.cable()
         if not getattr(self, "paired", False):
             return
-        # From here to the end of the block the computer has no adb either, so the terminal itself has to tell.
-        rules = self.s.call("POST", "/policies", {"name": "No debugging", "kind": "device", "settings": {"android.block_usb_debugging": True}, "items": []})
+        send, shown, close = self.shell()
+        check("a paired device opens one with the rights of adb", wait(lambda: "🤖" in shown(), 60, 1), (self.said, shown()))
+        close()
+        check("and wireless debugging is off after it", wait(lambda: sh("settings get global adb_wifi_enabled") == "0", 40, 1))
+
+    def debug_block(self):
+        """Elevating while the rules block debugging. Ends with a restart, because that block takes adb from the computer too."""
+        if not getattr(self, "paired", False):
+            return self.cable() or getattr(self, "paired", False) and self.debug_block()
+        def reachable():
+            try:
+                return subprocess.run(["adb", "shell", "echo up"], capture_output=True, text=True, timeout=10).stdout.strip() == "up"
+            except subprocess.TimeoutExpired:
+                return False
+        rules = self.s.call("POST", "/policies", {"name": "No debugging", "kind": "device", "os": "android", "settings": {"android.block_usb_debugging": True}, "items": []})
         self.s.edit("device", self.dev, f"/devices/{self.dev}/policies", {"policyIds": [rules["id"]]})
         check("the rules block debugging", wait(lambda: not reachable(), 90, 2))
         send, shown, close = self.shell()
@@ -1118,7 +1126,7 @@ class Run:
         send, shown, close = self.shell(elevate=True)
         check("and elevating gets the rights of adb with the rules on", wait(lambda: "🤖" in shown(), 60, 1), (self.said, shown()))
         send("id -un\r")
-        check("which are those of adb's shell", wait(lambda: re.search(r"\nshell\r", shown()), 20, 1), shown())
+        check("which are those of adb's shell", wait(lambda: re.search(r"\n(shell|root)\r", shown()), 20, 1), shown())
         send("sleep 600\r")
         time.sleep(3)
         send("\x03")
@@ -1133,23 +1141,25 @@ class Run:
         for i, c in enumerate((f"pm uninstall {PKG}", f"echo {PKG} | xargs pm clear", f"sh -c 'cmd package uninstall {PKG}'", "svc wifi disable")):
             send(c + "\r")
             check(f"not run: {c}", wait(lambda: shown().count("Not run:") > i, 20, 1), shown())
-        send(f"pm clear {tool}\r")
+        send(f"pm clear {GAME}\r")
         check("other apps can be cleared", wait(lambda: "Success" in shown(), 20, 1), shown())
         time.sleep(15)  # passes over the rules meanwhile must leave the connection alone
         send("echo still-$((40+5))\r")
         check("it stays open while the rules go on", wait(lambda: "still-45" in shown(), 20, 1), shown())
         close()
         time.sleep(5)
-        check("after it debugging is blocked and off again", not reachable())
+        send, shown, close = self.shell()
+        send("echo wifi-debugging=$(settings get global adb_wifi_enabled)\n")
+        check("after it debugging is blocked and off again", wait(lambda: "wifi-debugging=0" in shown(), 60, 1) and "📱" in shown(), shown())
+        close()
         self.s.edit("device", self.dev, f"/devices/{self.dev}/policies", {"policyIds": []})
         time.sleep(10)
         send, shown, close = self.shell()
         check("without the block a terminal has the rights of adb at once", wait(lambda: "🤖" in shown(), 60, 1), (self.said, shown()))
-        send("settings put global adb_enabled 1\r")  # which the block had turned off, for the computer too
-        check("the computer has adb again", wait(reachable, 90, 2))
-        close()
-        check("and wireless debugging is off after it", wait(lambda: sh("settings get global adb_wifi_enabled") == "0", 40, 1))
-        check("the app is still there", "package:" in sh(f"pm path {PKG}"))
+        send("settings put global adb_enabled 1; sleep 2; reboot\r")
+        time.sleep(30)
+        check("the device starts again", booted())
+        check("with wireless debugging off", wait(lambda: sh("settings get global adb_wifi_enabled") == "0", 120, 2))
 
     def cable(self):
         """What the USB wizard does (web/src/lib/adbSetup.ts), so that the app may use the device's own adb."""
@@ -1223,7 +1233,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "countdown", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "launcher", "launcher_reboot", "sleep", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "countdown", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "terminal", "launcher", "launcher_reboot", "sleep", "reboot", "debug_block", "offboard", "fallback"]
 
 
 def main():

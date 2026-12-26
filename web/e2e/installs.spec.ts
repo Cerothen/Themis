@@ -171,3 +171,59 @@ test('a terminal shows what the shell prints and sends what is typed', async ({ 
   await app.button('Disconnect').click();
   await expect.poll(() => closed).toBe(1);
 });
+
+test('a plain shell on Android can be elevated, and says why when it can\'t', async ({ app, page }) => {
+  const b64 = (s: string) => Buffer.from(s).toString('base64');
+  const asked: boolean[] = [], typed: string[] = [], closed: string[] = [];
+  let why = 'adb_no_wifi';
+  await page.route('**/api/v1/devices/*/terminal', (route) => {
+    const { elevate } = route.request().postDataJSON() as { elevate: boolean };
+    asked.push(elevate);
+    return route.fulfill({ status: 201, json: { id: elevate ? `adb${asked.length}` : 'plain' } });
+  });
+  await page.route('**/api/v1/terminals/*/output*', async (route) => {
+    const url = new URL(route.request().url());
+    const adb = url.pathname.includes('/adb');
+    const text = adb ? 'as adb #' : 'as the app #';
+    if (adb && why) return route.fulfill({ json: { data: '', next: 0, started: true, line: false, ended: true, why } });
+    const again = Number(url.searchParams.get('after')) > 0;
+    if (again) await new Promise((r) => setTimeout(r, 200));
+    return route.fulfill({ json: { data: again ? '' : b64(text), next: text.length, started: true, line: !adb, rights: adb ? 'adb' : 'app', ended: false } });
+  });
+  await page.route('**/api/v1/terminals/*/input', (route) => {
+    typed.push(Buffer.from((route.request().postDataJSON() as { data?: string }).data ?? '', 'base64').toString());
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(/\/api\/v1\/terminals\/\w+$/, (route) => { closed.push(route.request().url().split('/').pop()!); return route.fulfill({ status: 204 }); });
+  await open(page);
+  await app.tab('Terminal');
+  await app.button('Connect').click();
+  const rows = page.getByRole('group', { name: 'Terminal' }).locator('.xterm-rows');
+  await expect(rows).toContainText('as the app #');
+  // A shell without a terminal: the device turns this line into a signal.
+  await page.keyboard.press('Control+c');
+  await expect.poll(() => typed.join('')).toBe('\x03\n');
+  await app.button('Elevate').click();
+  await expect(page.getByText('Not elevated: The device isn\'t on Wi-Fi.')).toBeVisible();
+  await expect(rows).toContainText('as the app #');
+  expect(closed).toEqual(['adb2']);
+  why = '';
+  await app.button('Elevate').click();
+  await expect(rows).toContainText('as adb #');
+  await expect(page.getByRole('button', { name: 'Elevate' })).toHaveCount(0);
+  expect(closed).toEqual(['adb2', 'plain']);
+  typed.length = 0;
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+x');
+  await expect.poll(() => typed.join('')).toBe('\x03\x18');
+  // With text selected they copy, and the shell hears nothing.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await rows.getByText('as adb #').dblclick({ position: { x: 25, y: 5 }, force: true });
+  typed.length = 0;
+  await page.keyboard.press('Control+c');
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^(as|adb)$/);
+  expect(typed.join('')).toBe('');
+  await page.keyboard.press('Control+v');
+  await expect.poll(() => typed.join('')).toMatch(/(as|adb)/);
+  await app.button('Disconnect').click();
+});

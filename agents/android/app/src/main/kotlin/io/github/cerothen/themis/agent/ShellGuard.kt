@@ -46,9 +46,9 @@ internal object ShellGuard {
         """.trimIndent() + "\n"
     }
 
-    /** Sends a signal to what runs in the shell [pid], the innermost first, and then to that shell. */
+    /** Sends a signal to the shell [pid] and all that runs in it. The shell comes first, or it would go on with the rest of the line. */
     fun signal(pid: Int, name: String) =
-        "k() { ps -A -o PID,PPID | while read -r p q; do [ \"\$q\" = \"\$1\" ] && { k \$p; kill -$name \$p; }; done; }; k $pid; kill -$name $pid"
+        "k() { ps -A -o PID,PPID | while read -r p q; do [ \"\$q\" = \"\$1\" ] && { echo \$p; k \$p; }; done; }; kill -$name $pid \$(k $pid)"
 
     /** For adb's shell: puts the guard first in PATH, for everything started from there. */
     fun commands(needed: List<String>, root: Boolean = false): String =
