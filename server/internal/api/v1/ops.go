@@ -326,7 +326,7 @@ func registerOps(api huma.API, d *Deps) {
 	registerAppID(api, d, require)
 
 	srv := []string{"Server"}
-	huma.Register(api, huma.Operation{OperationID: "get-backups", Method: http.MethodGet, Path: Prefix + "/backups", Tags: srv, Summary: "Backup schedule and recent runs"},
+	huma.Register(api, huma.Operation{OperationID: "get-backups", Method: http.MethodGet, Path: Prefix + "/backups", Tags: srv, Summary: "Backup schedule, recent runs and every backup that is still there"},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body Backups }, error) {
 			if _, err := require(ctx, "settings.server"); err != nil {
 				return nil, err
@@ -340,7 +340,7 @@ func registerOps(api huma.API, d *Deps) {
 				return nil, err
 			}
 			out := Backups{Settings: s.BackupSettings, HasPassphrase: len(s.Passphrase) > 0, Overdue: d.backupOverdue(s, last), Runs: []BackupRun{}}
-			rows, err := d.DB.QueryContext(ctx, `SELECT id, started_at, finished_at, scheduled, ok, path, size, error FROM backup_run ORDER BY started_at DESC LIMIT 50`)
+			rows, err := d.DB.QueryContext(ctx, `SELECT id, started_at, finished_at, scheduled, ok, path, size, error FROM backup_run ORDER BY started_at DESC`)
 			if err != nil {
 				return nil, err
 			}
@@ -354,6 +354,9 @@ func registerOps(api huma.API, d *Deps) {
 					if _, err := os.Stat(filepath.Join(d.Cfg.DataDir, backup.Dir, r.File)); err != nil {
 						r.File = "" // pruned
 					}
+				}
+				if r.File == "" && len(out.Runs) >= 50 {
+					continue
 				}
 				out.Runs = append(out.Runs, r)
 			}
@@ -422,6 +425,28 @@ func registerOps(api huma.API, d *Deps) {
 				hctx.SetHeader("Content-Disposition", `attachment; filename="`+filepath.Base(name)+`"`)
 				_, _ = io.Copy(hctx.BodyWriter(), f)
 			}}, nil
+		})
+	huma.Register(api, huma.Operation{OperationID: "delete-backup", Method: http.MethodDelete, Path: Prefix + "/backups/{id}", Tags: srv, Summary: "Delete a backup with its file (administrators)", DefaultStatus: http.StatusNoContent},
+		func(ctx context.Context, in *idPath) (*struct{}, error) {
+			if _, err := adminOnly(ctx); err != nil {
+				return nil, err
+			}
+			var name string
+			if err := d.DB.QueryRowContext(ctx, `SELECT path FROM backup_run WHERE id = ?`, in.ID).Scan(&name); errors.Is(err, sql.ErrNoRows) {
+				return nil, huma.Error404NotFound("not found")
+			} else if err != nil {
+				return nil, err
+			}
+			if name != "" { // a run that failed has no file
+				if err := os.Remove(filepath.Join(d.Cfg.DataDir, backup.Dir, filepath.Base(name))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+					return nil, err
+				}
+			}
+			if _, err := d.DB.ExecContext(ctx, `DELETE FROM backup_run WHERE id = ?`, in.ID); err != nil {
+				return nil, err
+			}
+			d.Audit(ctx, "backup.deleted", "backup/"+in.ID, map[string]string{"file": name})
+			return nil, nil
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "get-health", Method: http.MethodGet, Path: Prefix + "/health", Tags: srv, Summary: "Server health: storage, devices, backups"},

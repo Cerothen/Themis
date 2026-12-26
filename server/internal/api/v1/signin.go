@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/auth"
 	"github.com/Cerothen/themis/server/internal/config"
+	"github.com/Cerothen/themis/server/internal/entity"
 )
 
 // OIDCSettings connect an identity provider.
@@ -102,7 +104,45 @@ func (d *Deps) LoadSignIn(ctx context.Context) error {
 			c.Forward = config.ForwardAuth{Enabled: s.Enabled, UserHeader: s.UserHeader, EmailHeader: s.EmailHeader, GroupsHeader: s.GroupsHeader, NameHeader: s.NameHeader, TrustedProxies: s.TrustedProxies}
 		}
 	}
+	// Only one of the two is ever on. A server from before that rule, or a file that sets one, may
+	// say otherwise: the file wins, else single sign-on, which trusts nobody's headers.
+	if c.OIDC.Enabled && c.Forward.Enabled {
+		off := forwardKey
+		if d.Cfg.Locked.ForwardAuth && !d.Cfg.Locked.OIDC {
+			off = oidcKey
+			c.OIDC.Enabled = false
+		} else {
+			c.Forward.Enabled = false
+		}
+		slog.Warn("single sign-on and forward auth can't both be on; one was turned off", "off", off)
+		if err := turnOff(ctx, d.DB, off); err != nil {
+			return err
+		}
+	}
 	return d.Auth.Configure(c)
+}
+
+func turnOff(ctx context.Context, q entity.Querier, key string) error {
+	_, err := q.ExecContext(ctx, `UPDATE setting SET value_json = json_set(value_json, '$.enabled', json('false')) WHERE key = ?`, key)
+	return err
+}
+
+// putSignIn stores one way to sign in; turning it on turns the other one off.
+func (d *Deps) putSignIn(ctx context.Context, key, other, user string, v any, on bool) error {
+	tx, err := d.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := PutSetting(ctx, tx, key, user, v, d.Now()); err != nil {
+		return err
+	}
+	if on {
+		if err := turnOff(ctx, tx, other); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func some(l []string) []string {
@@ -165,7 +205,7 @@ func registerSignIn(api huma.API, d *Deps) {
 		}
 		return d.Auth.SignInSettings().OIDC.ClientSecret
 	}
-	huma.Register(api, huma.Operation{OperationID: "update-oidc-settings", Method: http.MethodPut, Path: Prefix + "/settings/sign-in/oidc", Tags: tags, Summary: "Set up single sign-on (administrators; refused when the configuration file sets it)"},
+	huma.Register(api, huma.Operation{OperationID: "update-oidc-settings", Method: http.MethodPut, Path: Prefix + "/settings/sign-in/oidc", Tags: tags, Summary: "Set up single sign-on; turning it on turns forward auth off (administrators; refused when the configuration file sets it)"},
 		func(ctx context.Context, in *struct{ Body OIDCSettings }) (*out, error) {
 			p, err := adminOnly(ctx)
 			if err != nil {
@@ -193,7 +233,10 @@ func registerSignIn(api huma.API, d *Deps) {
 				st.Sealed = d.Sealer.Seal([]byte(s))
 			}
 			st.ClientSecret, st.HasSecret = nil, false
-			if err := PutSetting(ctx, d.DB, oidcKey, p.UserID, st, d.Now()); err != nil {
+			if b.Enabled && d.Cfg.Locked.ForwardAuth && d.Auth.SignInSettings().Forward.Enabled {
+				return nil, huma.Error409Conflict("other_in_file")
+			}
+			if err := d.putSignIn(ctx, oidcKey, forwardKey, p.UserID, st, b.Enabled); err != nil {
 				return nil, crud.Err(err)
 			}
 			if err := d.LoadSignIn(ctx); err != nil {
@@ -224,7 +267,7 @@ func registerSignIn(api huma.API, d *Deps) {
 			}
 			return o, nil
 		})
-	huma.Register(api, huma.Operation{OperationID: "update-forward-auth-settings", Method: http.MethodPut, Path: Prefix + "/settings/sign-in/forward-auth", Tags: tags, Summary: "Set up sign-in by the reverse proxy (administrators; refused when the configuration file sets it)"},
+	huma.Register(api, huma.Operation{OperationID: "update-forward-auth-settings", Method: http.MethodPut, Path: Prefix + "/settings/sign-in/forward-auth", Tags: tags, Summary: "Set up sign-in by the reverse proxy; turning it on turns single sign-on off (administrators; refused when the configuration file sets it)"},
 		func(ctx context.Context, in *struct{ Body ForwardAuthSettings }) (*out, error) {
 			p, err := adminOnly(ctx)
 			if err != nil {
@@ -247,7 +290,10 @@ func registerSignIn(api huma.API, d *Deps) {
 			if b.Enabled && len(b.TrustedProxies)+len(d.Cfg.TrustedProxies) == 0 {
 				return nil, fieldError("trustedProxies", "required")
 			}
-			if err := PutSetting(ctx, d.DB, forwardKey, p.UserID, b, d.Now()); err != nil {
+			if b.Enabled && d.Cfg.Locked.OIDC && d.Auth.SignInSettings().OIDC.Enabled {
+				return nil, huma.Error409Conflict("other_in_file")
+			}
+			if err := d.putSignIn(ctx, forwardKey, oidcKey, p.UserID, b, b.Enabled); err != nil {
 				return nil, crud.Err(err)
 			}
 			if err := d.LoadSignIn(ctx); err != nil {

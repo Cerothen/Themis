@@ -128,6 +128,14 @@ func opsAndReports(t *testing.T, c, dc *client, base, child string) {
 	if !strings.HasPrefix(h.Get("X-Body"), "age-encryption.org/") {
 		t.Fatal("backup is not encrypted")
 	}
+	var extra, list obj
+	c.do("POST", "/api/v1/backups/run", nil, 200, &extra)
+	c.do("DELETE", "/api/v1/backups/"+extra["id"].(string), nil, 204, nil)
+	c.do("DELETE", "/api/v1/backups/"+extra["id"].(string), nil, 404, nil)
+	c.do("GET", "/api/v1/backups", nil, 200, &list)
+	if runs := list["runs"].([]any); len(runs) != 1 || runs[0].(obj)["id"] != run["id"] {
+		t.Fatalf("after deleting: %v", runs)
+	}
 	var health obj
 	c.do("GET", "/api/v1/health", nil, 200, &health)
 	if health["backupOverdue"] != false || health["children"] != float64(1) {

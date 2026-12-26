@@ -8,6 +8,7 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 - JSON, camelCase, RFC 3339 times, ULID ids. Errors are RFC 9457 problem details. A refused field is listed in `errors` with its `location` (`body.items[3].limitMinutes`) and a code as `message` (`required`, `duplicate`, `limit_minutes`, …), which clients translate.
 - **Entities** all work the same way: `GET` (list with `os`, `kind`, `q`), `POST`, `GET/PUT/DELETE /{id}`, `PATCH ?ids=` for one change to many, `DELETE ?ids=`, and `GET /{id}/usage` for what links to it. Each has `name`, `note`, `color`, who made and changed it, and `usedBy`. Deleting removes the links to it.
 - **Edit locks:** a `PUT` from a session needs the item's lock (`POST /locks`), which lasts 10 minutes (a setting) and is renewed by the editor while the person is active. Administrators can take one over. A token may save when nobody else holds the lock.
+- Every answer below `/api/v1` has the version of the server's web app in `X-Web-Build` (a hash; missing in a server built without it), so that an open page knows when it is out of date. See [web-ui.md](web-ui.md#updating-itself).
 - Permissions are in `shared/permissions.yaml`; see [auth.md](auth.md).
 
 ## For people (`/api/v1`)
@@ -24,7 +25,7 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 | Custom games | `/custom-games` (`/{id}/active` chooses the version devices get), `…/versions/{version}/package` (a .zip to change and upload again), `/custom-games/sessions`, `…/versions/{version}`, `…/replay-url`, `/children/{child}/custom-games/{id}/state` |
 | Notifications | `/notify/services`, `/notify/targets` (`/{id}/test`), `/notify/push` (the key a browser needs to subscribe; the result is saved as a target of the service `browser`) |
 | Reports | `/reports/usage` (`childId` can repeat: the children are added up; parts of the system are marked `system`), `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps` (software seen on the devices, `os` for one system), `/apps/{id}/icon` (204 when there is none), `/maps`, `/maps/search` |
-| Server | `/settings/server`, `/settings/sign-in` (`/oidc`, `/oidc/test`, `/forward-auth`; administrators), `/updates` (`/check`, `/settings`, `/install`; administrators), `/retention`, `/ca`, `/ca/rotate`, `/backups`, `/health`, `/audit`, `/permissions`, `/locks` |
+| Server | `/settings/server`, `/settings/sign-in` (`/oidc`, `/oidc/test`, `/forward-auth`; administrators), `/updates` (`/check`, `/settings`, `/install`; administrators), `/retention`, `/ca`, `/ca/rotate`, `/backups` (`DELETE /{id}` for administrators), `/health`, `/audit`, `/permissions`, `/locks` |
 | Live | `/ws`: events that tell the page to fetch again; data always comes from REST |
 
 Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets/…` serves custom game files from signed links that last an hour.

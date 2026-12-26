@@ -516,7 +516,41 @@ func TestSignInSettings(t *testing.T) {
 	f["enabled"] = true
 	admin.do("PUT", "/api/v1/settings/sign-in/forward-auth", f, 422, nil) // nobody may set the headers
 	f["trustedProxies"] = []string{"10.0.0.0/8"}
+	// Only one of the two is on, whichever was turned on last.
+	on := func(what string, oidc, forward bool) {
+		t.Helper()
+		s = nil
+		admin.do("GET", "/api/v1/settings/sign-in", nil, 200, &s)
+		if s["oidc"].(obj)["enabled"] != oidc || s["forwardAuth"].(obj)["enabled"] != forward {
+			t.Fatalf("%s: %v", what, s)
+		}
+	}
 	admin.do("PUT", "/api/v1/settings/sign-in/forward-auth", f, 200, nil)
+	on("forward auth turned on", false, true)
+	o["enabled"] = false
+	admin.do("PUT", "/api/v1/settings/sign-in/oidc", o, 200, nil)
+	on("saved while off", false, true)
+	o["enabled"] = true
+	admin.do("PUT", "/api/v1/settings/sign-in/oidc", o, 200, nil)
+	on("single sign-on turned on", true, false)
+	// A database from before that rule has both.
+	if _, err := a.Deps.DB.Exec(`UPDATE setting SET value_json = json_set(value_json, '$.enabled', json('true')) WHERE key = 'signin.forward'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Deps.LoadSignIn(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	on("both stored", true, false)
+	o["enabled"] = false
+	admin.do("PUT", "/api/v1/settings/sign-in/oidc", o, 200, nil)
+	on("turned off after that", false, false)
+	o["enabled"] = true
+
+	_, admin = openWith(t, func(c *config.Config) {
+		c.Locked = config.Locked{ForwardAuth: true}
+		c.Auth.ForwardAuth.Enabled = true
+	})
+	admin.do("PUT", "/api/v1/settings/sign-in/oidc", o, 409, nil)
 
 	_, admin = openWith(t, func(c *config.Config) {
 		c.Locked = config.Locked{OIDC: true, ForwardAuth: true}

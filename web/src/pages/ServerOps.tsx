@@ -7,10 +7,12 @@ import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { info } from '../help/help';
+import { useConfirm } from '../kit/KtConfirm';
 import { KtDataTable } from '../kit/KtDataTable';
 import { useFormat } from '../lib/format';
 
 type Settings = Schemas['BackupSettings'];
+type Run = Schemas['BackupRun'];
 
 function useBytes() {
   const fmt = useFormat();
@@ -55,6 +57,7 @@ export function BackupsCard() {
   const fmt = useFormat();
   const size = useBytes();
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const q = useQuery({ queryKey: ['backups'], queryFn: () => unwrap(api.GET('/api/v1/backups')) });
   const [s, setS] = useState<Settings | null>(null);
   const [pass, setPass] = useState('');
@@ -73,6 +76,17 @@ export function BackupsCard() {
     onSuccess: (r) => { reload(); notifications.show(r.ok ? { message: t('ops.backupDone'), color: 'green' } : { message: r.error ?? '', color: 'red' }); },
     onError: failed,
   });
+  const drop = useMutation({
+    mutationFn: async (rows: Run[]) => { for (const { id } of rows) await unwrap(api.DELETE('/api/v1/backups/{id}', { params: { path: { id } } })); },
+    onSuccess: () => notifications.show({ message: t('f.deleted'), color: 'green' }),
+    onError: failed,
+    // Those before a failed one are gone.
+    onSettled: reload,
+  });
+  const remove = async (rows: Run[]) => {
+    const list = rows.map((r) => ({ id: r.id, label: [fmt.dateTime(r.startedAt), r.file ? size(r.size) : t('ops.noFile')].join(' · ') }));
+    if (await confirm({ title: t('ops.deleteBackups', { count: rows.length }), body: t('ops.deleteBackupsBody'), list, listTitle: t('ops.backups'), confirmLabel: t('common.delete'), danger: true })) drop.mutate(rows);
+  };
   if (!s) return null;
   return (
     <Card withBorder>
@@ -93,6 +107,8 @@ export function BackupsCard() {
         <KtDataTable
           rows={q.data?.runs ?? []}
           id={(r) => r.id}
+          onBulkDelete={admin ? (rows) => void remove(rows) : undefined}
+          actions={admin ? [{ label: t('common.delete'), color: 'red', onClick: (r) => void remove([r]) }] : undefined}
           columns={[
             { key: 'startedAt', title: t('f.when'), card: 'title', value: (r) => r.startedAt, render: (r) => fmt.dateTime(r.startedAt) },
             { key: 'ok', title: t('n.state'), card: 'badge', value: (r) => (r.ok ? t('ops.ok') : r.error ?? '') },

@@ -245,6 +245,7 @@ func TestBackupsAreForAdministrators(t *testing.T) {
 	helper.do("GET", "/api/v1/backups", nil, 200, nil)
 	helper.do("POST", "/api/v1/backups/run", nil, 200, nil)
 	helper.refused("fetching a backup", "GET", "/api/v1/backups/"+run["id"].(string)+"/download", nil)
+	helper.refused("deleting a backup", "DELETE", "/api/v1/backups/"+run["id"].(string), nil)
 	settings := obj{"enabled": true, "frequency": "daily", "keep": 3, "includeMedia": false}
 	helper.do("PUT", "/api/v1/backups/settings", settings, 204, nil)
 	helper.refused("backups without encryption", "PUT", "/api/v1/backups/settings", with(settings, "passphrase", ""))

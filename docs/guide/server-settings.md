@@ -13,6 +13,7 @@ Version, running time, size of the database and of screenshots and files, the da
 - **Back up on a schedule**, daily or weekly, and choose how many to keep (0 keeps all). **Back up now** makes one at once.
 - **Passphrase** encrypts new backups. Without one, anybody who has the file can read everything in it, including the keys your devices trust.
 - **Include screenshots and files** makes backups much larger.
+- **Delete** old ones by hand: in the ⋯ menu of a backup, or tick several. Administrators only; the files are gone for good. If you delete the newest scheduled one, the schedule soon makes another.
 - **Download** a backup and keep a copy somewhere else. A backup on the same disk doesn't help when the disk breaks.
 
 > **Warning:** Write the passphrase down outside the server. Without it an encrypted backup can't be opened by anyone.

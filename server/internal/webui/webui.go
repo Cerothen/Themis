@@ -9,11 +9,23 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 )
 
 //go:embed all:dist
 var embedded embed.FS
+
+var buildTag = regexp.MustCompile(`<meta name="web-build" content="([0-9a-f]+)"`)
+
+// Build names the version of the embedded web UI, which its build wrote into index.html; "" without one.
+func Build() string {
+	page, _ := embedded.ReadFile("dist/index.html")
+	if m := buildTag.FindSubmatch(page); m != nil {
+		return string(m[1])
+	}
+	return ""
+}
 
 // Handler serves static files and falls back to index.html for client routes.
 func Handler() http.Handler {

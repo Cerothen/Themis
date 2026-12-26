@@ -1,7 +1,6 @@
 import { Alert, Anchor, Badge, Button, Card, Group, Loader, Select, NumberInput, Spoiler, Stack, Switch, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { codeFor, errorText } from '../api/errors';
@@ -23,14 +22,6 @@ export function UpdateSettings() {
   const confirm = useConfirm();
   const q = useQuery({ queryKey: KEY, queryFn: () => unwrap(api.GET('/api/v1/updates')), refetchInterval: (s) => (s.state.data?.installing ? 2000 : false) });
   const u = q.data;
-
-  // Once the new version answers, the page has to come from it as well.
-  const first = useRef('');
-  useEffect(() => {
-    if (!u) return;
-    if (first.current && first.current !== u.current) location.reload();
-    first.current = u.current;
-  }, [u]);
 
   const done = (r: Updates) => qc.setQueryData(KEY, r);
   const failed = (e: unknown) => { notifications.show({ message: errorText(e), color: 'red' }); void q.refetch(); };

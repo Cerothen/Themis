@@ -37,6 +37,12 @@ function Locked() {
   return <Alert color="blue" variant="light">{t('sso.locked')}</Alert>;
 }
 
+/** Only one of the two can be on; the server turns the other one off. */
+function OtherOff({ name }: { name: string }) {
+  const { t } = useTranslation();
+  return <Alert color="yellow">{t('sso.otherOff', { name })}</Alert>;
+}
+
 const OIDC_RULES = { issuer: rules.url, clientId: rules.word, groupsClaim: rules.word, usernameClaim: rules.word, emailClaim: rules.word, buttonLabel: rules.any };
 
 const oidcWrong = (v: Settings['oidc']) => (Object.keys(OIDC_RULES) as (keyof typeof OIDC_RULES)[]).some((k) => OIDC_RULES[k](v[k]))
@@ -63,6 +69,7 @@ function Oidc({ s }: { s: Settings }) {
         {state}
       </Group>
       <Text size="sm" c="dimmed">{t('sso.oidcHint')}</Text>
+      {v.enabled && s.forwardAuth.enabled && <OtherOff name={t('sso.forward')} />}
       {ro && <Locked />}
       {s.oidcProblem && <Alert color="red" title={t('sso.broken')}>{s.oidcProblem}</Alert>}
       <div>
@@ -104,6 +111,7 @@ function ForwardAuth({ s }: { s: Settings }) {
     <>
       <Switch label={t('sso.forwardOn')} checked={v.enabled} disabled={ro} onChange={(e) => set('enabled', e.currentTarget.checked)} />
       <Text size="sm" c="dimmed">{t('sso.forwardHint')}</Text>
+      {v.enabled && s.oidc.enabled && <OtherOff name={t('sso.oidc')} />}
       {ro && <Locked />}
       <KtTagsInput rule={rules.address} label={t('sso.proxies')} description={t('sso.proxiesHint')} placeholder="10.0.0.5" value={v.trustedProxies ?? []} disabled={ro} error={error('trustedProxies')} onChange={(x) => set('trustedProxies', x)} />
       {(s.serverProxies ?? []).length > 0 && <Text size="xs" c="dimmed">{t('sso.serverProxies', { list: s.serverProxies!.join(', ') })}</Text>}

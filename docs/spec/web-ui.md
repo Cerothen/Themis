@@ -101,6 +101,10 @@ Text that doesn't fit ends in "…" and shows in full under the mouse, at the ke
 
 One WebSocket. An event makes the page fetch what is on screen again, at most every 2 seconds, and only what it can have changed (`touches` in `web/src/app/live.ts`): the lists of policies, groups and games only after `entity.changed`, the person's own account and permissions only after a user, group, child or device changed. `lock.changed` only refreshes the lists' lock column. A lost connection is tried again after 5 seconds, then ever later up to a minute, and not while the page is in the background; after it, what is older than the connection is fetched again.
 
+## Updating itself
+
+The service worker keeps the app's files, so loading a page gives the old version until the worker has fetched the new one. The build writes a hash of its files into `index.html` (`web-build`, `vite.config.ts`), and the server sends the hash of its own with every API answer (`X-Web-Build`). When they differ, `web/src/lib/webUpdate.ts` has the worker fetch the new version and then loads the page again: at once if nobody has touched it, otherwise when another page is opened or after 10 quiet seconds. It waits while a window is open, something was typed on the page, or something is being saved or uploaded; meanwhile a notification offers **Update now**. The live screen is loaded again by itself only if nobody has touched it since it was opened. If the page is still the old one afterwards, it isn't loaded again for 10 minutes.
+
 ## No refused requests
 
 Many servers stand behind something that blocks whoever makes requests that are refused (fail2ban, CrowdSec). In normal use the app must not cause any, whatever the person may do. All requests go through `web/src/api/http.ts`:

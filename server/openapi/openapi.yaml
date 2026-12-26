@@ -10538,7 +10538,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Backup schedule and recent runs
+      summary: Backup schedule, recent runs and every backup that is still there
       tags:
         - Server
   /api/v1/backups/run:
@@ -10579,6 +10579,27 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: Change the backup schedule
+      tags:
+        - Server
+  /api/v1/backups/{id}:
+    delete:
+      operationId: delete-backup
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Delete a backup with its file (administrators)
       tags:
         - Server
   /api/v1/backups/{id}/download:
@@ -17329,7 +17350,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Set up sign-in by the reverse proxy (administrators; refused when the configuration file sets it)
+      summary: Set up sign-in by the reverse proxy; turning it on turns single sign-on off (administrators; refused when the configuration file sets it)
       tags:
         - Settings
   /api/v1/settings/sign-in/oidc:
@@ -17354,7 +17375,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Set up single sign-on (administrators; refused when the configuration file sets it)
+      summary: Set up single sign-on; turning it on turns forward auth off (administrators; refused when the configuration file sets it)
       tags:
         - Settings
   /api/v1/settings/sign-in/oidc/test:

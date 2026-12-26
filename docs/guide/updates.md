@@ -5,7 +5,7 @@
 ![Updates](images/updates.webp)
 
 - [Versions](versions.md) explains the numbers.
-- **Check now** looks at once. **Install** makes a backup, installs the release, and restarts the server; the web app is away for a moment and the page reloads by itself. Devices keep their rules meanwhile.
+- **Check now** looks at once. **Install** makes a backup, installs the release, and restarts the server; the web app is away for a moment. Devices keep their rules meanwhile.
 - If the backup fails, nothing is installed. The download is checked against the release's checksums first.
 - **New versions** chooses what happens by itself:
 
@@ -16,6 +16,10 @@
 | Install by itself | Backs up, installs and restarts as soon as a new version is found |
 
 During the beta every release is a preview, so **Include previews** is on. Checking sends nothing about your household.
+
+## The web app
+
+Open pages and the installed app notice a new version of the server, however it was installed, and load it by themselves. If you are in the middle of something, a message offers **Update now**; otherwise the page waits until you go to another page or have finished. Nothing you typed is lost unless you choose to update.
 
 ## When it can't install
 

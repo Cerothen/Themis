@@ -5,8 +5,10 @@ import (
 	"net/url"
 	"strings"
 
+	v1 "github.com/Cerothen/themis/server/internal/api/v1"
 	"github.com/Cerothen/themis/server/internal/config"
 	"github.com/Cerothen/themis/server/internal/games"
+	"github.com/Cerothen/themis/server/internal/webui"
 )
 
 // securityHeaders tells browsers what pages of this server may do, so that a hole in one place
@@ -22,6 +24,7 @@ func securityHeaders(cfg config.Config) func(http.Handler) http.Handler {
 			tiles = " " + u.Scheme + "://*" + strings.TrimPrefix(u.Host, "x")
 		}
 	}
+	build := webui.Build()
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			h := w.Header()
@@ -37,6 +40,9 @@ func securityHeaders(cfg config.Config) func(http.Handler) http.Handler {
 			}
 			h.Set("X-Frame-Options", "SAMEORIGIN")
 			if strings.HasPrefix(r.URL.Path, "/api/") {
+				if build != "" && strings.HasPrefix(r.URL.Path, v1.Prefix+"/") {
+					h.Set("X-Web-Build", build) // an open page sees that it is out of date
+				}
 				h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 			} else {
 				host := ""

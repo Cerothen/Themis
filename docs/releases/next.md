@@ -16,6 +16,9 @@
 
 ### Improved
 
+- **Delete old backups by hand** under Settings › Server, one or several at once (administrators).
+- **Single sign-on or forward auth, not both.** Turning one on turns the other off. If your server has both on, the update keeps single sign-on and turns forward auth off, unless only forward auth is set in the configuration file.
+- **The web app updates itself** as soon as the server has a new version, without refreshing several times. If you are in the middle of something, it offers **Update now** and waits. Coming from an older version, refresh one last time.
 - A new signing key no longer means setting devices up again: the old keys vouch for the new one (Android 9 and newer).
 - The Android terminal no longer runs commands that would cut a device off by mistake: clearing, uninstalling, disabling or stopping the app itself or the push app that wakes the device, and turning Wi-Fi off.
 - Percentages in policies have a slider.

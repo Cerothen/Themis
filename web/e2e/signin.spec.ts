@@ -18,6 +18,7 @@ test('sign-in settings: a wrong provider is explained and the server goes on', a
   expect(JSON.stringify(kept)).not.toContain('s3cret-value');
 
   await page.getByRole('switch', { name: 'Trust the sign-in of the reverse proxy' }).click();
+  await expect(page.getByText('Only one of the two can be on.')).toBeVisible();
   const proxies = page.getByRole('combobox', { name: 'Addresses of the proxy' });
   await proxies.fill('nonsense');
   await proxies.press('Enter');

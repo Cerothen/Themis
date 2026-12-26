@@ -7,20 +7,22 @@ import './i18n';
 import './lib/install';
 import { MantineProvider } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { Notifications } from '@mantine/notifications';
+import { Notifications, notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode, useEffect, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ApiError } from './api/errors';
 import { useMe } from './api/hooks';
-import { whenSignedOut } from './api/http';
+import { whenBuildSeen, whenSignedOut } from './api/http';
 import { useBranding, useTabIcon } from './app/branding';
 import { router } from './app/router';
 import { ABOVE_WINDOWS, applyThemeVars, mantineTheme, themeById, usePreviewedTheme } from './app/themes';
 import { HelpProvider } from './help/help';
 import { ConfirmProvider } from './kit/KtConfirm';
 import { KtFullText } from './kit/KtFullText';
+import { NewVersion } from './kit/NewVersion';
+import { webUpdater } from './lib/webUpdate';
 
 // Asking again helps when the server could not be reached, never when it said no.
 const retry = (failures: number, e: unknown) => failures < 3 && !(e instanceof ApiError && e.status < 500);
@@ -57,6 +59,13 @@ window.addEventListener('vite:preloadError', () => {
   sessionStorage.setItem(key, String(Date.now()));
   location.reload();
 });
+
+const updater = webUpdater({
+  busy: () => queryClient.isMutating() > 0,
+  offer: (now) => notifications.show({ id: 'web-update', autoClose: false, message: <NewVersion onUpdate={now} /> }),
+});
+whenBuildSeen((build) => void updater.seen(build));
+router.subscribe('onResolved', (e) => { if (e.pathChanged) updater.moved(); });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

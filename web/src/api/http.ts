@@ -44,6 +44,7 @@ let pausedUntil = 0;
 let trying = 0;
 let alone: Promise<boolean> | undefined;
 let onSignedOut = () => {};
+let onBuild: (build: string | null) => void = () => {};
 
 /** Whether this person may read a path below /api/v1; true for what isn't in the list. */
 export function mayRead(p: Person, path: string): boolean {
@@ -69,6 +70,9 @@ export function setPerson(p: Person | null) {
 
 /** Called once when the server says that nobody is signed in any more. */
 export const whenSignedOut = (f: () => void) => { onSignedOut = f; };
+
+/** Called with every answer: the version of the web app that the server has (lib/webUpdate.ts). */
+export const whenBuildSeen = (f: (build: string | null) => void) => { onBuild = f; };
 
 const answer = (status: number, detail: string) => new Response(JSON.stringify({ status, detail }), { status, headers: { 'Content-Type': 'application/problem+json' } });
 const open = (path: string) => path === '/me' || path.startsWith('/auth/') || path === '/branding';
@@ -112,6 +116,7 @@ async function paced(req: Request): Promise<Response> {
     if (first) trying = sent;
     try {
       const r = await fetch(n < AGAIN ? req.clone() : req);
+      onBuild(r.headers.get('X-Web-Build'));
       const slower = r.status === 425 || (r.status === 429 && req.method === 'GET');
       // Answers to what was sent before the pause say nothing new.
       if (sent >= pausedUntil) {

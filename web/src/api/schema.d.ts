@@ -1045,7 +1045,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Backup schedule and recent runs */
+        /** Backup schedule, recent runs and every backup that is still there */
         get: operations["get-backups"];
         put?: never;
         post?: never;
@@ -1084,6 +1084,23 @@ export interface paths {
         put: operations["update-backup-settings"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a backup with its file (administrators) */
+        delete: operations["delete-backup"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3508,7 +3525,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set up sign-in by the reverse proxy (administrators; refused when the configuration file sets it) */
+        /** Set up sign-in by the reverse proxy; turning it on turns single sign-on off (administrators; refused when the configuration file sets it) */
         put: operations["update-forward-auth-settings"];
         post?: never;
         delete?: never;
@@ -3525,7 +3542,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set up single sign-on (administrators; refused when the configuration file sets it) */
+        /** Set up single sign-on; turning it on turns forward auth off (administrators; refused when the configuration file sets it) */
         put: operations["update-oidc-settings"];
         post?: never;
         delete?: never;
@@ -10202,6 +10219,35 @@ export interface operations {
                 "application/json": components["schemas"]["Update-backup-settingsRequest"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {

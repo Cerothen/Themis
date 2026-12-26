@@ -22,7 +22,7 @@ trustedProxies:                 # only these may set X-Forwarded-* and forward-a
   - 10.0.0.0/8
   - 192.168.0.0/16
 
-auth:                           # oidc and forwardAuth can be set in the web app instead (Settings › Sign-in)
+auth:                           # oidc and forwardAuth can be set in the web app instead (Settings › Sign-in); only one of them can be on
   builtin:
     enabled: true
   forwardAuth:

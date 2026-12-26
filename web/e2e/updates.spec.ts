@@ -8,8 +8,9 @@ const state = (more: object) => ({
 
 test('an administrator updates the server', async ({ app, page }) => {
   let now: object = state({});
+  let build = '';
   let asked: unknown;
-  await page.route('**/api/v1/updates', (r) => r.fulfill({ json: now }));
+  await page.route('**/api/v1/updates', (r) => r.fulfill({ json: now, headers: { 'X-Web-Build': build } }));
   await page.route('**/api/v1/updates/install', (r) => { asked = r.request().postDataJSON(); now = state({ installing: 's26.12.221200' }); return r.fulfill({ status: 202, json: now }); });
   await page.goto('/settings/updates');
   await expect(page.getByText('Update available')).toBeVisible();
@@ -19,9 +20,10 @@ test('an administrator updates the server', async ({ app, page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Install', exact: true }).click();
   await expect(page.getByText('Installing s26.12.221200')).toBeVisible();
   expect(asked).toEqual({ version: 's26.12.221200' });
-  // The new version answers: the page loads itself again.
-  const loaded = page.waitForEvent('load');
+  // The new version answers: the page loads itself again once nobody touches it.
+  const loaded = page.waitForEvent('load', { timeout: 20_000 });
   now = state({ current: 's26.12.221200', available: false });
+  build = 'new';
   await loaded;
   await expect(page.getByText('Up to date')).toBeVisible();
 });

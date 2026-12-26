@@ -4,6 +4,8 @@
 
 ![Sign-in settings](images/sign-in-settings.webp)
 
+Either single sign-on or forward auth can be on, never both: turning one on turns the other off. If the page says that the configuration file sets the other one, turn it off there first.
+
 > **Note:** If the server's [configuration file](configuration.md#auth) sets one of these, the page shows it and it can only be changed there.
 
 ## Single sign-on

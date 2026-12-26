@@ -33,3 +33,17 @@ test('debug apps are marked in the list', async ({ app, page }) => {
   await expect(page.getByText('themis.apk (DEBUG)')).toBeVisible();
   await expect(page.getByText('other.apk', { exact: true })).toBeVisible();
 });
+
+test('old backups are deleted by hand', async ({ app, page }) => {
+  await page.goto('/settings/server');
+  await app.button('Back up now').click();
+  await expect(page.getByText('Backup written')).toBeVisible();
+  const runs = async () => (await app.api('GET', '/backups')).runs.length;
+  const before = await runs();
+  const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Download' }) }).first();
+  await row.getByRole('button').last().click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.screenshot({ path: 'test-results/backup-delete.png' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect.poll(runs).toBe(before - 1);
+});

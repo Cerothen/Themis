@@ -1,10 +1,25 @@
-import { defineConfig } from 'vite';
+import { createHash } from 'node:crypto';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+/** Marks the page with the version of its files, whose names carry their hashes. The server reads it there (webui.go). */
+const webBuild: Plugin = {
+  name: 'web-build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, { bundle }) {
+      if (!bundle) return;
+      const content = createHash('sha256').update(html).update(Object.keys(bundle).sort().join('\n')).digest('hex').slice(0, 16);
+      return [{ tag: 'meta', attrs: { name: 'web-build', content }, injectTo: 'head' }];
+    },
+  },
+};
 
 export default defineConfig({
   plugins: [
     react(),
+    webBuild,
     VitePWA({
       registerType: 'autoUpdate',
       // The server answers with one that has its own name and logo (docs/spec/web-ui.md).
