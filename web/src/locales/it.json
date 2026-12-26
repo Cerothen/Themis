@@ -1378,7 +1378,7 @@
     "notPaired": "Debug wireless non autorizzato: {{why}}. Il terminale ha quindi solo i diritti dell'app. Per riprovare, connetti e scegli “Attiva tutto il resto”.",
     "noWifi": "il dispositivo non è connesso al Wi-Fi",
     "notOwner": "Il dispositivo non riporta l'app come proprietaria.",
-    "done": "Fatto. L'app ha il controllo completo ed è aperta sul dispositivo. Ora puoi riaggiungere gli account.",
+    "done": "Fatto. L’app ha il controllo completo ed è aperta sul dispositivo; premi “Collega” se lo chiede. Ora puoi aggiungere di nuovo gli account.",
     "notOn": "Non attivato perché il dispositivo o la versione di Android ha rifiutato: {{list}}. Le info admin dell'app hanno un pulsante per ciascuno.",
     "stopped": "Interrotto: {{why}}",
     "already": "L'app è già proprietaria di questo dispositivo.",

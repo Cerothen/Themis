@@ -42,11 +42,11 @@ test('a device that no push can wake offers to install ntfy', async ({ app, page
   const devices = await app.api('GET', '/devices?os=android');
   const states = await Promise.all(devices.map((d: { id: string }) => app.api('GET', `/devices/${d.id}/status`)));
   const quiet = states.find((s: { wake?: string }) => !s.wake);
-  await page.goto(`/devices/android?id=${quiet.id}`);
+  await page.goto('/devices/android');
+  await page.getByText(quiet.name, { exact: true }).first().click();
   await app.dialog().getByRole('tab', { name: 'Status' }).first().click();
   await app.dialog().getByRole('button', { name: 'Install ntfy from Google Play' }).click();
   await expect(app.dialog().getByText('The device installs it at its next check-in')).toBeVisible();
   const sent = (await app.api('GET', `/devices/${quiet.id}/commands`)).find((c: { kind: string }) => c.kind === 'install_app');
   expect(sent.payload).toMatchObject({ source: 'play', id: 'io.heckel.ntfy' });
-  await app.api('DELETE', `/devices/${quiet.id}/commands/${sent.id}`);
 });
