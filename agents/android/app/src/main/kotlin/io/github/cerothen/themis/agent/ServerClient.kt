@@ -496,6 +496,10 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         json.parseToJsonElement(e.body).jsonObject["errors"]!!.jsonArray[0].jsonObject["value"]!!.jsonPrimitive.long
     }
 
+    /** Sends the next part of the installer that a backup_app command asks for; answers how much the server has. */
+    suspend fun putBackup(commandId: String, offset: Long, total: Long, bytes: ByteArray): Long =
+        json.decodeFromString<Received>(call("PUT", "/app-backups/${enc(commandId)}?offset=$offset&total=$total", bytes, "application/octet-stream").text).received
+
     suspend fun getChunk(id: String, offset: Long): ByteArray = call("GET", "/transfers/${enc(id)}?offset=$offset").bytes
 
     // --- Screen ---------------------------------------------------------------------------------

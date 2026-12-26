@@ -415,6 +415,7 @@ func Register(api huma.API, d *Deps) {
 	registerAgent(api, d, tags)
 	registerMedia(api, d, tags)
 	registerInstalls(api, d, tags)
+	registerBackups(api, d, tags)
 
 	huma.Register(api, huma.Operation{OperationID: "device-commands", Method: http.MethodGet, Path: Prefix + "/commands", Tags: tags, Summary: "Commands waiting for this device"},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body []devices.Command }, error) {
@@ -438,6 +439,11 @@ func Register(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, err
 			}
+			unlock, err := finishBackup(ctx, d, dev, in.ID, &in.Body)
+			if err != nil {
+				return nil, err
+			}
+			defer unlock()
 			cmd, err := d.Devices.Ack(ctx, dev, in.ID, in.Body.OK, in.Body.Result)
 			if errors.Is(err, devices.ErrNotFound) {
 				return nil, huma.Error404NotFound("not found")

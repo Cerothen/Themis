@@ -35,7 +35,7 @@ var commandPermission = map[string]string{
 	"rotate_pin": "devices.pin", "offboard": "devices.remove", "wipe": "devices.erase",
 	"file_list": "devices.files", "file_delete": "devices.files.write", "file_mkdir": "devices.files.write",
 	"install_app": "devices.install", "package_list": "devices.view", "package_search": "devices.install", "package_update": "devices.install",
-	"package_uninstall": "devices.install", "install_manager": "devices.install",
+	"package_uninstall": "devices.install", "install_manager": "devices.install", "backup_app": "devices.install",
 }
 
 // adminOnlyCommands may only be sent by application administrators.
@@ -401,6 +401,11 @@ func registerDevices(api huma.API, d *Deps) {
 			}
 			if err := d.checkInstall(ctx, in.ID, &in.Body); err != nil {
 				return nil, err
+			}
+			if in.Body.Kind == "backup_app" {
+				if err := d.checkBackup(ctx, in.ID, &in.Body); err != nil {
+					return nil, err
+				}
 			}
 			if in.Body.Kind == "start_logs" {
 				if err := d.debugBuild(ctx, in.ID); err != nil {

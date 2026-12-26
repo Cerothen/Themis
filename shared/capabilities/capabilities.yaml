@@ -680,6 +680,25 @@ features:
       support: partial
       notes: As for a remote install
 
+  - id: apps.backup
+    category: apps
+    name: Back up an app to the server
+    verify: true
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: ApplicationInfo.publicSourceDir and splitPublicSourceDirs
+          notes: The installer with all parts the device has, not the app's data.
+    ios:
+      support: none
+      notes: 'iOS lets no app read another one.'
+    windows:
+      support: none
+      notes: 'Windows keeps no complete installer of its programs.'
+    macos:
+      support: none
+
   - id: apps.package_managers
     category: apps
     name: Package managers (winget, Chocolatey, UniGetUI)

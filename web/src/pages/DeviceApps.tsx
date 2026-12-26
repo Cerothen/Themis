@@ -14,7 +14,7 @@ import { KtFieldset } from '../kit/KtFieldset';
 import { KtTextInput } from '../kit/KtInput';
 import { byName } from '../kit/KtOrderedLinks';
 import { useFormat } from '../lib/format';
-import { softwareKey, softwareQuery, titled, type Software } from '../lib/software';
+import { newerSoftware, softwareKey, softwareQuery, titled, type Software } from '../lib/software';
 import { appStoreId, playId } from '../lib/stores';
 import { needed, rules } from '../lib/validate';
 import { ended, failed, sendCommand, useAnswer } from './DeviceWindow';
@@ -29,7 +29,7 @@ type Command = Schemas['Command'];
 /** Product names, the same in every language. */
 const MANAGERS: Record<ManagerId, string> = { winget: 'winget', chocolatey: 'Chocolatey', unigetui: 'UniGetUI' };
 const SOURCES: Record<string, Source[]> = { android: ['file', 'play'], windows: ['file', 'managers'], ios: ['file', 'appstore'] };
-const JOBS = ['install_app', 'package_update', 'package_uninstall', 'install_manager', 'uninstall_app'];
+const JOBS = ['install_app', 'package_update', 'package_uninstall', 'install_manager', 'uninstall_app', 'backup_app'];
 const STATE_COLORS: Record<string, string> = { suspended: 'red', blocked: 'orange', disabled: 'gray' };
 
 const result = <T,>(c?: Command) => c?.result as (T & { error?: string; message?: string }) | undefined;
@@ -48,6 +48,7 @@ function useJobs(id: string) {
   const finished = list.filter((c) => JOBS.includes(c.kind) && ended(c.status)).length;
   useEffect(() => {
     for (const k of ['device-apps', 'required-software']) void qc.invalidateQueries({ queryKey: [k, id] });
+    void qc.invalidateQueries({ queryKey: softwareQuery.queryKey });
   }, [finished, id, qc]);
   useEffect(() => {
     const done = list.filter((c) => sent.includes(c.id) && ended(c.status));
@@ -235,6 +236,14 @@ export function DeviceAppsPanel({ id, os, groups }: { id: string; os: string; /*
   const [all, setAll] = useState(false);
   const q = useQuery({ queryKey: ['device-apps', id], queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/apps', { params: { path: { id } } })), refetchInterval: 15_000 });
   const required = useQuery({ queryKey: ['required-software', id], queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/required-software', { params: { path: { id } } })), refetchInterval: 15_000 }).data ?? [];
+  // Only Android keeps the installers of its apps.
+  const backs = os === 'android' && can('devices.install', id);
+  const library = useQuery({ ...softwareQuery, enabled: backs }).data;
+  const saved = useMemo(() => {
+    const by = new Map<string, Software>();
+    for (const f of library ?? []) if (f.os === os && f.source === 'file' && f.packageName && !(by.has(f.packageName) && newerSoftware(by.get(f.packageName)!, f))) by.set(f.packageName, f);
+    return by;
+  }, [library, os]);
   const rows = useMemo(() => merged(q.data ?? [], required, all), [q.data, required, all]);
   const remove = async (a: AppRow) => {
     const name = a.label || a.package;
@@ -267,6 +276,7 @@ export function DeviceAppsPanel({ id, os, groups }: { id: string; os: string; /*
           ...(required.length ? [{ key: 'groups', title: t('sw.groupColumn'), card: 'kv' as const, filter: 'text' as const, value: (a: AppRow) => a.required?.groups?.join(', ') ?? '' }] : []),
           { key: 'package', title: t('f.packageName'), card: 'kv', filter: 'text', value: (a) => a.package },
           { key: 'version', title: t('ops.version'), card: 'kv', value: (a) => a.version ?? '' },
+          ...(backs ? [{ key: 'saved', title: t('dev.onServer'), card: 'kv' as const, value: (a: AppRow) => saved.get(a.package)?.version ?? '' }] : []),
           { key: 'category', title: t('f.category'), card: 'kv', filter: 'select', value: (a) => (a.category ? t(`appCategory.${a.category}`) : '') },
           { key: 'system', title: t('dev.system'), card: 'badge', filter: 'select', value: (a) => (a.system ? t('dev.system') : '') },
         ]}
@@ -274,6 +284,7 @@ export function DeviceAppsPanel({ id, os, groups }: { id: string; os: string; /*
           { label: t('sw.installNow'), hidden: (a) => !can('devices.install', id) || !a.required?.source || ['installed', 'waiting', 'installing', 'too_old'].includes(a.required.state), onClick: (a) => install(a.required!) },
           { label: t('dev.suspend'), hidden: (a) => !can('devices.command', id) || !!a.missing || !!a.own || !!a.wakes || a.state === 'suspended', onClick: (a) => send.mutate({ kind: 'suspend_app', payload: { package: a.package } }) },
           { label: t('dev.unsuspend'), hidden: (a) => !can('devices.command', id) || !!a.missing || (!!a.own && a.state !== 'suspended'), onClick: (a) => send.mutate({ kind: 'unsuspend_app', payload: { package: a.package } }) },
+          { label: t('dev.backup'), hidden: (a) => !backs || !!a.missing || !!a.own, onClick: (a) => send.mutate({ kind: 'backup_app', payload: { package: a.package } }) },
           { label: t('dev.uninstall'), color: 'red', hidden: (a) => !can('devices.command', id) || !!a.missing || !!a.own, onClick: (a) => void remove(a) },
         ] : undefined}
       />

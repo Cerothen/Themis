@@ -78,7 +78,12 @@ test('an app from the store and a file go to a tablet, and the list says what is
   await expect(four).toContainText('Not installed');
   await expect(four).toContainText('The last try failed. Not enough space. Next try in ');
   await expect(four).toContainText('School, Fun');
+  // An app is saved to the library with one click, but not one that isn't there.
+  await page.getByRole('row', { name: /One/ }).getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Back up to the server' }).click();
+  await expect(page.getByText('Back up org.example.one: Done')).toBeVisible();
   await four.getByRole('button').click();
+  await expect(page.getByRole('menuitem', { name: 'Back up to the server' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Install now' }).click();
   await page.getByRole('row', { name: /Three/ }).getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Uninstall' }).click();
@@ -101,7 +106,7 @@ test('an app from the store and a file go to a tablet, and the list says what is
   await link.fill('https://play.google.com/store/apps/details?id=org.example.paint&hl=en');
   await app.button('Install').first().click();
   await expect(page.getByText('Installed org.example.paint')).toBeVisible();
-  expect(commands.map((c) => c.payload)).toEqual([{ source: 'file', id: 'f4', name: 'Four' }, { source: 'file', id: 'f1' }, { source: 'play', id: 'org.example.paint' }]);
+  expect(commands.map((c) => c.payload)).toEqual([{ package: 'org.example.one' }, { source: 'file', id: 'f4', name: 'Four' }, { source: 'file', id: 'f1' }, { source: 'play', id: 'org.example.paint' }]);
 });
 
 test('package managers of a Windows computer', async ({ app, page }) => {

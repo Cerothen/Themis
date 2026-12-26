@@ -1047,6 +1047,9 @@ class Run:
         self.s.command(self.dev, "unsuspend_app", {"package": tool})
         check("and no longer once it is let go", wait(lambda: state() != "suspended", 60, 2), state())
 
+        r = self.s.command(self.dev, "backup_app", {"package": tool}, 120)
+        check("the app is saved to the library, which has this file already", r["status"] == "done" and (r.get("result") or {}).get("fileId") == file["id"], r)
+
         self.cable()
         shell = self.s.call("POST", f"/devices/{self.dev}/terminal", {"cols": 80, "rows": 24})["id"]
         shown = lambda: base64.b64decode(self.s.call("GET", f"/terminals/{shell}/output?after=0").get("data") or "").decode("utf-8", "replace")

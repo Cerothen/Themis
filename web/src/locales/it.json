@@ -1007,6 +1007,8 @@
     },
     "backgroundApps": "Mostra app in background",
     "system": "Sistema",
+    "backup": "Salva sul server",
+    "onServer": "Sul server",
     "suspend": "Sospendi",
     "unsuspend": "Consenti di nuovo",
     "uninstall": "Disinstalla",
@@ -1708,6 +1710,7 @@
     "available": "Nuova versione",
     "manager": "Gestore",
     "job": {
+      "backup_app": "Salvare {{name}}",
       "install_app": "Installare {{name}}",
       "package_update": "Aggiornare {{name}}",
       "package_uninstall": "Rimuovere {{name}}",

@@ -8388,6 +8388,54 @@ info:
   version: s0.0.0-dev
 openapi: 3.1.0
 paths:
+  /api/device/v1/app-backups/{id}:
+    put:
+      operationId: device-put-app-backup
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: offset
+          schema:
+            format: int64
+            minimum: 0
+            type: integer
+        - explode: false
+          in: query
+          name: total
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Received"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: "Send the next part (1 MiB at most) of the installer that a backup_app command asks for: an .apk, or a zip of the app's parts. Offset 0 starts again; go on from the number in the answer. The command's result needs the file's sha256"
+      tags:
+        - Device API
   /api/device/v1/app-files/{id}:
     get:
       operationId: device-app-file

@@ -49,7 +49,10 @@ object AppInstaller {
             check(Updater.sha256(file).equals(sha256, ignoreCase = true)) { "the download was damaged; try again" }
             val parts = ZipFile(file).use { zip ->
                 if (zip.getEntry("AndroidManifest.xml") != null) listOf(file)
-                else ApkBundle.parts(zip.entries().asSequence().filter { !it.isDirectory }.map { it.name }.toList(), Build.SUPPORTED_ABIS.toList())
+                else zip.entries().asSequence().filter { !it.isDirectory }.map { it.name }.toList().let { names ->
+                    ApkBundle.otherProcessor(names, Build.SUPPORTED_ABIS.toList())?.let { throw IllegalStateException("this file is for devices with another processor ($it); this one has ${Build.SUPPORTED_ABIS.first()}") }
+                    ApkBundle.parts(names, Build.SUPPORTED_ABIS.toList())
+                }
                     .ifEmpty { throw IllegalStateException("there is no Android app in this file") }
                     .mapIndexed { i, entry -> File(dir, "$i.apk").also { out -> zip.getInputStream(zip.getEntry(entry)).use { s -> out.outputStream().use { s.copyTo(it) } } } }
             }

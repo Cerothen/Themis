@@ -119,6 +119,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
                     else -> throw IllegalArgumentException("Android can't install from $source")
                 },
             )
+            "backup_app" -> return AppBackup.run(ctx, cmd.id, need("package"))
             "start_terminal" -> host.terminal.start(need("terminalId"), text("prompt"))
             "set_lock_password" -> {
                 LockPassword.set(ctx, text("password"))?.let { throw IllegalStateException(it) }

@@ -15,6 +15,8 @@ Press **Upload software**, or **New** beside the software field in a device's **
 | App Store | iPhone and iPad | The link of the app or the number in it |
 | winget, Chocolatey | Windows | The package's ID |
 
+An app that is already on an Android device can be saved here too, with **Back up to the server** in the device's **Apps** tab. See [Devices](devices.md#back-up-an-app).
+
 An Android file says itself what it is called, its package name and version. For other systems fill in:
 
 - **Program** or **Bundle ID:** how devices list the software once it is installed, such as `vlc.exe`. Without it the software can't be chosen in software groups, and the server can't tell whether a device has it.

@@ -64,6 +64,7 @@ These are known and stay, because closing them would take away a function or isn
 - **A code typed by hand without the fingerprint** makes the device trust the first server that answers. The page says so; the QR code, USB setup and downloads carry the fingerprint.
 - **A backup without a passphrase**, or the whole data folder, holds everything.
 - **An enrolled device is trusted about itself.** Someone who takes the app apart on their own device can report wrong screen time or learning results for the children of that device.
+- **An app backed up from a device** is what that device sends. The server checks its package name, not who signed it, so a device that was tampered with can hand over a changed app. Only a person can ask for a backup, and Android refuses such a file where the real app is installed.
 - **A device holds hashes** of its PIN and its children's sign-ins, so that they work offline. Someone who gets full access to its storage can try all six-digit PINs. Each device has its own.
 - **After the device PIN** the admin pages stay open for ten minutes.
 - **On Windows** a child whose account is an administrator can remove anything. A program can be disguised by changing its file; rules by publisher or folder are harder to fool than rules by name.

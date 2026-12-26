@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/device/v1/app-backups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Send the next part (1 MiB at most) of the installer that a backup_app command asks for: an .apk, or a zip of the app's parts. Offset 0 starts again; go on from the number in the answer. The command's result needs the file's sha256 */
+        put: operations["device-put-app-backup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device/v1/app-files/{id}": {
         parameters: {
             query?: never;
@@ -7745,6 +7762,44 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "device-put-app-backup": {
+        parameters: {
+            query: {
+                offset?: number;
+                total: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Received"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "device-app-file": {
         parameters: {
             query?: never;
