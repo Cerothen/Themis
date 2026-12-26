@@ -292,7 +292,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
       <AppTrouble s={s} app={app} />
       {tooNew.length > 0 && <Alert color="yellow">{t('dev.gamesTooNew', { games: tooNew.join(', ') })}</Alert>}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-        {rows.filter(([, v]) => v.trim()).map(([k, v, shown]) => <Group key={k} gap={6}><Text size="sm" c="dimmed">{`${k}:`}</Text><Text size="sm" component="div">{shown ?? v}</Text></Group>)}
+        {rows.filter(([, v]) => v.trim()).map(([k, v, shown]) => <Group key={k} gap={6} style={{ alignContent: 'flex-start' }}><Text size="sm" c="dimmed">{`${k}:`}</Text><Text size="sm" component="div">{shown ?? v}</Text></Group>)}
       </SimpleGrid>
       {place && (
         <Text size="sm">
