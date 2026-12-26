@@ -65,7 +65,7 @@ interface What {
   notIos?: boolean;
   Form: (p: { sending: boolean; disabled: boolean; devices: Devices; onSend: (payload: unknown) => void }) => ReactNode;
 }
-const MESSAGE: What = { kind: 'message', title: tk('dev.message'), missed: tk('dev.messageMissed'), Form: ({ devices: _, ...p }) => <MessageForm {...p} /> };
+const MESSAGE: What = { kind: 'message', title: tk('dev.message'), missed: tk('dev.messageMissed'), Form: ({ sending, disabled, onSend }) => <MessageForm sending={sending} disabled={disabled} onSend={onSend} /> };
 const VOLUME: What = { kind: 'set_volume', title: tk('vol.title'), missed: tk('vol.missed'), notIos: true, Form: ({ devices, ...p }) => <VolumeForm {...p} limits={devices.map(limitOf)} /> };
 
 interface DialogProps { rows: Target[]; onClose: () => void }
