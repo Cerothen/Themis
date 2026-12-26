@@ -3,40 +3,28 @@ package io.github.cerothen.themis.agent
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInstaller
 import android.os.Build
 import android.os.PowerManager
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.app.NotificationCompat
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.cerothen.themis.domain.ApkBundle
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipFile
 
 /**
  * Installs apps for the install_app command: a file from the server, or an app of the store.
- * As Device Owner a file needs nobody at the device; Android lets only the store itself install
+ * A file usually needs nobody at the device ([Installer]); Android lets only the store itself install
  * from the store, so there this app opens the page and presses Install.
  */
 object AppInstaller {
     private const val TAG = "AppInstaller"
-    private const val EXTRA_SESSION = "session"
-    private const val EXTRA_LABEL = "label"
-    private const val INSTALL_MS = 5 * 60_000L
     private const val STORE_MS = 15 * 60_000L
-
-    /** What came of a session: null when it is installed, else why not. [asked] says that a person has to confirm. */
-    private class Outcome(val error: String? = null, val asked: Boolean = false)
-
-    private val waiting = ConcurrentHashMap<Int, CompletableDeferred<Outcome>>()
 
     // --- Files ---------------------------------------------------------------------------------
 
@@ -56,67 +44,28 @@ object AppInstaller {
                     .ifEmpty { throw IllegalStateException("there is no Android app in this file") }
                     .mapIndexed { i, entry -> File(dir, "$i.apk").also { out -> zip.getInputStream(zip.getEntry(entry)).use { s -> out.outputStream().use { s.copyTo(it) } } } }
             }
-            val done = CompletableDeferred<Outcome>()
-            val session = app.enforcer.device.installing { commit(ctx, parts, name, done) }
-            val outcome = try { withTimeoutOrNull(INSTALL_MS) { done.await() } } finally { waiting -= session }
+            val refused = Installer.install(ctx, parts, name)
             when {
-                outcome == null -> throw IllegalStateException("Android didn't finish within five minutes")
-                outcome.asked -> "Asked whoever uses the device to install $name"
-                outcome.error != null -> throw IllegalStateException(outcome.error)
-                else -> "Installed $name"
+                refused == null -> "Installed $name"
+                refused.confirm != null -> {
+                    offer(ctx, name, refused.confirm)
+                    "Asked whoever uses the device to install $name"
+                }
+                refused.reason == Installer.Reason.VERIFICATION -> throw IllegalStateException("Android refused it, because Google doesn't know who made this app" + withoutAdb(refused.adb))
+                else -> throw IllegalStateException(refused.message)
             }
         } finally {
             dir.deleteRecursively()
         }
     }
 
-    private fun commit(ctx: Context, parts: List<File>, label: String, done: CompletableDeferred<Outcome>): Int {
-        val installer = ctx.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setSize(parts.sumOf { it.length() })
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-        }
-        val id = installer.createSession(params)
-        waiting[id] = done
-        try {
-            installer.openSession(id).use { session ->
-                for ((i, part) in parts.withIndex()) session.openWrite("part$i.apk", 0, part.length()).use { out ->
-                    part.inputStream().use { it.copyTo(out) }
-                    session.fsync(out)
-                }
-                val answer = PendingIntent.getBroadcast(
-                    ctx, id, Intent(ctx, InstallResultReceiver::class.java).setPackage(ctx.packageName).putExtra(EXTRA_SESSION, id).putExtra(EXTRA_LABEL, label),
-                    // The installer fills in the status extras, so the PendingIntent must be mutable.
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-                )
-                session.commit(answer.intentSender)
-            }
-        } catch (e: Exception) {
-            waiting -= id
-            runCatching { installer.abandonSession(id) }
-            throw e
-        }
-        return id
-    }
-
-    internal fun onResult(ctx: Context, intent: Intent) {
-        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        val label = intent.getStringExtra(EXTRA_LABEL).orEmpty()
-        val done = waiting[intent.getIntExtra(EXTRA_SESSION, 0)]
-        when (status) {
-            PackageInstaller.STATUS_SUCCESS -> { DebugLog.i(TAG, "$label is installed"); done?.complete(Outcome()) }
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                @Suppress("DEPRECATION")
-                val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                offer(ctx, label, confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                done?.complete(Outcome(asked = true))
-            }
-            else -> {
-                val why = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "code $status"
-                DebugLog.w(TAG, "$label was not installed: $status $why")
-                done?.complete(Outcome(error = why))
-            }
-        }
+    /** Why the device's own wireless debugging couldn't install it either, as the end of a sentence. */
+    internal fun withoutAdb(why: Installer.Adb?): String = if (why == null) "" else ", and " + when (why) {
+        Installer.Adb.OLD_ANDROID -> "installing it without anyone at the device needs Android 11 or newer"
+        Installer.Adb.NO_WIFI -> "the device isn't in a Wi-Fi, which its own wireless debugging needs"
+        Installer.Adb.UNTRUSTED_WIFI -> "wireless debugging isn't allowed in the Wi-Fi it is in"
+        Installer.Adb.FAILED -> "installing it over the device's own wireless debugging failed"
+        Installer.Adb.NOT_PAIRED -> "the app may not use the device's own wireless debugging; the USB setup allows it"
     }
 
     /** A notification that a parent installs [label]; a tap opens [open]. */
@@ -181,8 +130,4 @@ object AppInstaller {
         }
         return false
     }
-}
-
-class InstallResultReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = AppInstaller.onResult(context, intent)
 }

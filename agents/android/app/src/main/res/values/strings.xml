@@ -327,6 +327,8 @@
     <string name="store_text">A parent chose this app. Tap to open it in the store.</string>
     <string name="terminal_title">A parent is using a terminal</string>
     <string name="terminal_text">A parent is working in a terminal on this device.</string>
+    <string name="perm_root">Root, to install updates without anyone here (allow it forever)</string>
+    <string name="no_root">This app has no root: %1$s</string>
     <string name="installing_app">A parent installs %1$s</string>
     <string name="installing_app_tap">Tap to install it</string>
     <string name="control_account_text">Android asks for these again in every user. The main user can turn them on over Wireless debugging if that was set up there once. Otherwise use a computer with these commands, or turn them on one by one below.</string>

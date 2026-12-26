@@ -122,8 +122,12 @@ class Store(private val context: Context) {
     var wakeGuarded: String? by text()
     /** The Firebase app values from the server (JSON), so FCM can start before the first check-in. */
     var wakeFcm: String? by text()
-    /** Highest app versionCode already downloaded and offered for install. */
-    var offeredVersion: Long by long()
+    /** Why the last update of this app didn't work. */
+    var updateProblem: UpdateProblem? by JsonFile("update_problem.json", UpdateProblem.serializer().nullable, null)
+    /** A parent gave this app root and it hasn't been refused since ([Root]). */
+    var root: Boolean by flag()
+    /** Other apps of this kind that this one, as Device Owner, switched off ([OtherAgents]). */
+    var otherAgentsOff: List<String> by list("other_agents_off.json", String.serializer())
 
     // --- Who and what now -----------------------------------------------------------------
 

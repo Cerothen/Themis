@@ -367,6 +367,10 @@ fun MainActivity.ControlPage() {
         }
         @Suppress("BatteryLife")
         ask(R.string.perm_background, background) { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+        if (app.store.accountOf == null && remember { Root.given(this@ControlPage) || Root.likely(this@ControlPage) }) {
+            val scope = rememberCoroutineScope()
+            ask(R.string.perm_root, Root.given(this@ControlPage)) { scope.launch { Root.ask(this@ControlPage)?.let { message = getString(R.string.no_root, it) } } }
+        }
         val push = remember { WakePush.keep(this@ControlPage)?.let { p -> p to runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(p, 0)).toString() }.getOrDefault(p) } }
         if (push != null) {
             val free = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(push.first)
