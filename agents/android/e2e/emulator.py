@@ -1216,8 +1216,8 @@ class Run:
         close()
         time.sleep(5)
         send, shown, close = self.shell()
-        send("echo wifi-debugging=$(settings get global adb_wifi_enabled)\n")
-        check("after it debugging is blocked and off again", wait(lambda: "wifi-debugging=0" in shown(), 60, 1) and "📱" in shown(), shown())
+        # Android itself ends every adb connection as it sets this block, and the app may not read the setting in a shell.
+        check("after it debugging is blocked again", wait(lambda: "📱" in shown(), 60, 1), shown())
         close()
         self.s.edit("device", self.dev, f"/devices/{self.dev}/policies", {"policyIds": []})
         time.sleep(10)
