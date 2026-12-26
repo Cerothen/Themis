@@ -2,7 +2,6 @@ package io.github.cerothen.themis.agent
 
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
@@ -11,17 +10,29 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import java.io.File
 import java.security.MessageDigest
 
+/** Why the app couldn't update itself to one version, kept so that the same file isn't fetched at every check-in. */
+@Serializable
+data class UpdateProblem(
+    val versionCode: Long, val version: String, val reason: String, val adb: String? = null, val message: String? = null,
+    /** When it was last tried, in wall-clock millis. */
+    val at: Long,
+)
+
 /**
- * Updates the app from the release the server offers. As Device Owner the install is silent;
- * on other tiers Android asks the child to confirm through a notification.
+ * Updates the app from the release the server offers, without anyone at the device where that is
+ * possible ([Installer]). What stands in the way is kept and reported to parents.
  */
 object Updater {
     private const val TAG = "Updater"
     private const val NOTIFY_ID = 4
+    private const val HOUR = 3_600_000L
 
     /** What happened, for the command result and logs. */
     sealed class Outcome(val message: String) {
@@ -30,41 +41,73 @@ object Updater {
         class Refused(m: String) : Outcome(m)
     }
 
+    private val one = Mutex()
+
     /**
-     * Checks for a newer release and installs it. Without [force], a tablet that would have to
-     * ask the child offers each version only once.
+     * Checks for a newer release and installs it. Without [force], one that couldn't be installed
+     * is tried again once a day, or every few hours when only the right Wi-Fi was missing.
      */
-    suspend fun check(ctx: Context, force: Boolean): Outcome {
+    suspend fun check(ctx: Context, force: Boolean): Outcome = one.withLock {
         val app = AgentApp.from(ctx)
-        if (app.store.accountOf != null) return Outcome.UpToDate("The app in the device's main user updates it for everybody")
+        val s = app.store
+        if (s.accountOf != null) return Outcome.UpToDate("The app in the device's main user updates it for everybody")
         val latest = app.client.latestApp() ?: return Outcome.UpToDate("The server has no app release")
-        val own = PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
+        val own = ownVersion(ctx)
+        fun problem(reason: Installer.Reason, adb: Installer.Adb? = null, message: String? = null) {
+            val before = s.updateProblem
+            s.updateProblem = UpdateProblem(latest.versionCode, latest.version, reason.name.lowercase(), adb?.name?.lowercase(), message?.take(500)?.ifEmpty { null }, System.currentTimeMillis())
+            // Parents hear about it with the next status; no need to wait for the usual one.
+            if (before?.versionCode != latest.versionCode || before.reason != s.updateProblem?.reason) AgentService.checkinNow(ctx)
+        }
         when {
             latest.packageName != ctx.packageName -> return Outcome.Refused("The server's release is a different app (${latest.packageName})")
-            latest.versionCode <= own -> return Outcome.UpToDate("Already on ${latest.version} or newer")
-            latest.signedBy.isNotEmpty() && latest.signedBy !in ownSigners(ctx) ->
-                return Outcome.Refused("${latest.version} is signed with another key; set this device up again to update")
+            latest.versionCode <= own -> {
+                if (s.updateProblem != null) ctx.getSystemService(NotificationManager::class.java).cancel(NOTIFY_ID)
+                s.updateProblem = null
+                return Outcome.UpToDate("Already on ${latest.version} or newer")
+            }
             latest.minSdk > Build.VERSION.SDK_INT -> return Outcome.Refused("${latest.version} needs a newer Android version")
+            !accepts(ownSigners(ctx), latest) -> {
+                problem(Installer.Reason.KEY)
+                return Outcome.Refused("${latest.version} is signed with a key this app doesn't accept; set this device up again to update")
+            }
         }
-        val silent = app.enforcer.isDeviceOwner
-        if (!silent && !force && app.store.offeredVersion >= latest.versionCode) {
-            return Outcome.UpToDate("${latest.version} was already offered")
-        }
-        DebugLog.i(TAG, "updating from $own to ${latest.versionCode} (${latest.version}), silent: $silent")
+        val last = s.updateProblem?.takeIf { it.versionCode == latest.versionCode }
+        if (last != null && !force && !again(last, System.currentTimeMillis())) return Outcome.UpToDate("${latest.version} couldn't be installed; it is tried again later")
+        DebugLog.i(TAG, "updating from $own to ${latest.versionCode} (${latest.version})")
         val apk = File(ctx.cacheDir, "update.apk")
-        try {
+        val refused = try {
             app.client.downloadApp(apk)
             val sum = withContext(Dispatchers.IO) { sha256(apk) }
             if (!sum.equals(latest.sha256, ignoreCase = true)) return Outcome.Refused("Download was corrupted; will retry")
-            withContext(Dispatchers.IO) { if (silent) app.enforcer.device.installing { install(ctx, apk) } else install(ctx, apk) }
+            Installer.install(ctx, listOf(apk), latest.version)
         } finally {
             apk.delete()
         }
-        app.store.offeredVersion = latest.versionCode
-        return Outcome.Started(
-            if (silent) "Installing ${latest.version}" else "Asked the child to install ${latest.version}",
-        )
+        // Mostly Android has ended this app by now and started the new version.
+        if (refused == null) return Outcome.Started("Installing ${latest.version}")
+        problem(refused.reason, refused.adb, refused.message)
+        if (refused.confirm != null) {
+            offer(ctx, refused.confirm)
+            return Outcome.Started("Android wants somebody at the device to confirm ${latest.version}${AppInstaller.withoutAdb(refused.adb)}")
+        }
+        val why = if (refused.reason == Installer.Reason.VERIFICATION) "Android refused ${latest.version}, because Google doesn't know who made this app" else "Android refused ${latest.version} (${refused.message})"
+        return Outcome.Refused(why + AppInstaller.withoutAdb(refused.adb))
     }
+
+    fun ownVersion(ctx: Context): Long = PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
+
+    /** What still keeps this app from updating; null when nothing does. */
+    fun problem(ctx: Context): UpdateProblem? = AgentApp.from(ctx).store.updateProblem?.takeIf { it.versionCode > ownVersion(ctx) }
+
+    /** Android takes an update by a key this app has, or by a newer one that this app's key vouches for. */
+    internal fun accepts(own: List<String>, latest: ServerClient.LatestApp): Boolean {
+        val takes = latest.signers.ifEmpty { listOf(latest.signedBy).filter { it.isNotEmpty() } }
+        return takes.isEmpty() || own.any { it in takes }
+    }
+
+    internal fun again(last: UpdateProblem, now: Long): Boolean =
+        now - last.at !in 0 until if (last.adb == "no_wifi" || last.adb == "untrusted_wifi") 3 * HOUR else 24 * HOUR
 
     /** Certificates (hex SHA-256) the installed app is signed with; Android only accepts updates signed with the same. */
     fun ownSigners(ctx: Context): List<String> {
@@ -91,59 +134,23 @@ object Updater {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun install(ctx: Context, apk: File) {
-        val installer = ctx.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(ctx.packageName)
-            setSize(apk.length())
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-            }
-        }
-        val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
-            session.openWrite("base.apk", 0, apk.length()).use { out ->
-                apk.inputStream().use { it.copyTo(out) }
-                session.fsync(out)
-            }
-            // The installer fills in the status extras, so the PendingIntent must be mutable.
-            val done = PendingIntent.getBroadcast(
-                ctx, id, Intent(ctx, UpdateResultReceiver::class.java).setPackage(ctx.packageName),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-            )
-            session.commit(done.intentSender)
-        }
-    }
-
     /** Android asks somebody to confirm this app's own update. */
     @Volatile var asking = false
         private set
 
-    /** Called with the installer's answer. A user-confirmation request becomes a notification. */
-    internal fun onResult(ctx: Context, intent: Intent) {
-        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-        asking = status == PackageInstaller.STATUS_PENDING_USER_ACTION
-        if (status == PackageInstaller.STATUS_SUCCESS) DebugLog.i(TAG, "update installed")
-        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            DebugLog.i(TAG, "Android wants a tap to install the update")
-            @Suppress("DEPRECATION")
-            val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-            val tap = PendingIntent.getActivity(ctx, 0, confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val n = NotificationCompat.Builder(ctx, AgentApp.CH_SETUP)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(ctx.getString(R.string.update_ready))
-                .setContentText(ctx.getString(R.string.update_tap))
-                .setContentIntent(tap)
-                .setAutoCancel(true)
-                .build()
-            ctx.getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, n)
-        } else if (status != PackageInstaller.STATUS_SUCCESS) {
-            DebugLog.w(TAG, "update failed: $status $msg")
-        }
-    }
-}
+    /** Whoever was asked has answered. */
+    internal fun answered(status: Int) { if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) asking = false }
 
-class UpdateResultReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = Updater.onResult(context, intent)
+    private fun offer(ctx: Context, confirm: Intent) {
+        asking = true
+        val tap = PendingIntent.getActivity(ctx, 0, confirm, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(ctx, AgentApp.CH_SETUP)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(ctx.getString(R.string.update_ready))
+            .setContentText(ctx.getString(R.string.update_tap))
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .build()
+        ctx.getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, n)
+    }
 }

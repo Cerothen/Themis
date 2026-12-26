@@ -413,6 +413,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     @Suppress("DEPRECATION")
     fun releaseDeviceOwner() {
         home.release()
+        OtherAgents.letGo(ctx)
         lifted = false
         liftAll()
         if (isDeviceOwner) dpm.clearDeviceOwnerApp(ctx.packageName)

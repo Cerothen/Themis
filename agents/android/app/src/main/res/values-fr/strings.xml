@@ -327,6 +327,8 @@
     <string name="store_text">Un parent a choisi cette appli. Touche pour l’ouvrir dans la boutique.</string>
     <string name="terminal_title">Un parent utilise un terminal</string>
     <string name="terminal_text">Un parent travaille dans un terminal sur cet appareil.</string>
+    <string name="perm_root">Root, pour installer les mises à jour sans personne ici (à autoriser pour toujours)</string>
+    <string name="no_root">Cette application n’a pas l’accès root : %1$s</string>
     <string name="installing_app">Un parent installe %1$s</string>
     <string name="installing_app_tap">Touche pour l’installer</string>
     <string name="control_account_text">Android les redemande pour chaque utilisateur. L’utilisateur principal peut les activer par le débogage sans fil s’il y a été configuré une fois. Sinon, utilise un ordinateur avec ces commandes, ou active-les une par une ci-dessous.</string>
