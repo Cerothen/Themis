@@ -3,7 +3,7 @@ import { useRun } from '../../kit/animate';
 import { game, type ViewProps } from '../../kit/game';
 import type { Rng } from '../../kit/rng';
 import { Read } from '../../kit/read';
-import { Button, Split, Stepper, Svg } from '../../kit/ui';
+import { Button, cx, Split, Stepper, Svg } from '../../kit/ui';
 
 /** A light the car reaches so many ticks after leaving; green at tick first, then every so many ticks. */
 interface Light { at: number; every: number; first: number; metres?: number }
@@ -51,7 +51,7 @@ function View({ p, s, set, finish, live, prefs }: ViewProps<Puzzle, number>) {
         <text x={X(driven)} y={196} text-anchor="middle" font-size={52} transform={`matrix(-1 0 0 1 ${2 * X(driven)} 0)`}>🚗</text>
       </Svg>
     }>
-      <ul class="clues">
+      <ul class={cx('clues', clues(p).length > 3 && 'many')}>
         {clues(p).map((t) => <li key={t}><Read text={t} /></li>)}
       </ul>
       <Stepper name="Leave at" text={when(p, s)} value={s} min={1} max={p.last} leap={p.last > 20 ? 10 : undefined} disabled={busy} onChange={set} />

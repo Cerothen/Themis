@@ -189,7 +189,8 @@ test('playing for time and in free time', async ({ page, pc }) => {
   await page.goto(pc.url);
   await page.getByRole('button', { name: 'Earn time' }).click();
   const frame = async () => (await (await page.locator('iframe').elementHandle())!.contentFrame())!;
-  const ready = async () => expect(async () => expect(await (await frame()).evaluate(() => document.body.innerText.length)).toBeGreaterThan(3)).toPass();
+  /** The game shows something and has said that it is ready, which it does right after. */
+  const ready = async () => expect(async () => { expect(await (await frame()).evaluate(() => document.body.innerText.length)).toBeGreaterThan(3); await (await frame()).evaluate(() => new Promise((r) => { setTimeout(r, 100); })); }).toPass();
   /** Presses a button that brings a new round, and waits until the old one is gone. */
   const round = async (button: string) => {
     const src = await page.locator('iframe').getAttribute('src');

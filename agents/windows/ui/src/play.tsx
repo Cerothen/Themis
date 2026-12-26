@@ -49,6 +49,9 @@ export function Play({ play }: { play: Playing }) {
   const [muted, setMuted] = useState(false), [paused, setPaused] = useState(false);
   const allowed = (play.config?.permissions as string[]) ?? [];
   const post = (m: unknown) => frame.current?.contentWindow?.postMessage(m, new URL(play.url).origin);
+  // One after the other: an answer that overtakes "ready" would count as given before the game was there.
+  const line = useRef<Promise<unknown>>(Promise.resolve());
+  const tell = (body: Record<string, unknown>) => { line.current = line.current.then(() => send('game', body)); };
   const command = (cmd: Record<string, unknown>) => post({ type: 'themis-cmd', cmd });
   const now = useRef({ muted, play });
   now.current = { muted, play };
@@ -64,7 +67,7 @@ export function Play({ play }: { play: Playing }) {
         const reply = (r: object) => command({ type: 'MDM_REPLY', id: m.id, ...r });
         answer(m, p.config.permissions as string[], String(p.config.locale), now.current.muted, (start, end) => command({ type: 'MDM_WORD', id: m.id, start, end })).then(() => reply({ ok: true, value: null }), (x) => reply({ ok: false, code: x.code ?? 'FAILED', message: x.message }));
       } else if (['ready', 'save', 'error', 'submit', 'skip'].includes(m.type)) {
-        void send('game', { id: p.id, game: { type: m.type, passed: !!m.passed, result: m.result ?? '', state: m.state ?? '', message: m.message ?? '', fatal: !!m.fatal, crash: !!m.crash } });
+        tell({ id: p.id, game: { type: m.type, passed: !!m.passed, result: m.result ?? '', state: m.state ?? '', message: m.message ?? '', fatal: !!m.fatal, crash: !!m.crash } });
         if (m.type === 'ready' && now.current.muted) command({ type: 'MDM_MUTE', muted: true });
       }
     };
@@ -75,7 +78,7 @@ export function Play({ play }: { play: Playing }) {
       post({ type: 'themis-ping' });
       if (Date.now() - heard.current > 20_000) {
         heard.current = Infinity;
-        void send('game', { id: now.current.play.id, game: { type: 'error', message: 'Not responding', fatal: true } });
+        tell({ id: now.current.play.id, game: { type: 'error', message: 'Not responding', fatal: true } });
       }
     }, 2000);
     return () => {

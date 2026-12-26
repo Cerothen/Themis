@@ -1,6 +1,6 @@
 module github.com/Cerothen/themis/server
 
-go 1.26.10
+go 1.26.12
 
 require (
 	filippo.io/age v1.4.0
