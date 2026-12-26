@@ -64,6 +64,7 @@ test('a built-in game shows its picture, which a parent can replace', async ({ a
   const picture = app.dialog().locator('img');
   await expect(picture).toHaveJSProperty('naturalWidth', 480);
   await replacePicture(app.dialog(), (await picture.getAttribute('src'))!);
+  await app.dialog().getByRole('button', { name: 'Cancel' }).click(); // lets go of the game for the tests after this one
 });
 
 test('the example of the specification installs from a compressed file and plays', async ({ app, page }) => {
