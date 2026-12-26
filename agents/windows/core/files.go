@@ -23,10 +23,11 @@ const chunk = 1 << 20
 func (a *Agent) safe(path string) (string, error) {
 	p := filepath.Clean(filepath.FromSlash(path))
 	if runtime.GOOS == "windows" {
-		p = filepath.Clean(strings.TrimLeft(filepath.FromSlash(path), `\`))
-		if len(p) == 2 && p[1] == ':' {
+		p = strings.TrimLeft(filepath.FromSlash(path), `\`)
+		if len(p) == 2 && p[1] == ':' { // before Clean, which makes "C:." of it: the drive's current folder
 			p += `\`
 		}
+		p = filepath.Clean(p)
 		// Only plain drive paths: no network shares, devices or second streams of a file.
 		if len(p) < 3 || p[1] != ':' || strings.Contains(p[2:], ":") {
 			return "", errors.New("give a path on one of the drives, such as C:/Users")

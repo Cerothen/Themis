@@ -134,7 +134,7 @@ A large app takes a while and uses the connection the device has at that time. T
 
 ## Files
 
-Press **Connect**: that wakes the device and lists its files, on Windows starting with `C:/Users`; **Up** leads to the other drives. Open folders, **Get** a file, send one, make a folder or delete. Files pass through the server and are removed there after 24 hours. On Android 11 and later the private folders of other apps stay hidden, and the app needs access to all files.
+Press **Connect**: that wakes the device and lists its files, on Windows starting with `C:/Users`; **Up** leads to the other drives. To go straight to a folder, type or paste its path under **Folder** and press **Open**; on Windows `C:/Users`, `/C:/Users` and `C:\Users` all work. Open folders, **Get** a file, send one, make a folder or delete. Files pass through the server and are removed there after 24 hours. On Android 11 and later the private folders of other apps stay hidden, and the app needs access to all files.
 
 ## Terminal
 

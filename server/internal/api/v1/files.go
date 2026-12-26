@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -81,9 +82,16 @@ func (d *Deps) ExpireTransfers(ctx context.Context) error {
 	return nil
 }
 
+// drive is how a path on Windows starts: C:/Users, or /C:/Users as in a web address.
+var drive = regexp.MustCompile(`^/?[A-Za-z]:(/|$)`)
+
 // cleanPath accepts absolute device paths without traversal.
 func cleanPath(p string) (string, error) {
-	if !strings.HasPrefix(p, "/") || len(p) > 1000 || path.Clean(p) != p || strings.ContainsRune(p, 0) {
+	rest := p
+	if d := drive.FindString(p); d != "" {
+		rest = "/" + p[len(d):]
+	}
+	if !strings.HasPrefix(rest, "/") || len(p) > 1000 || path.Clean(rest) != rest || strings.ContainsRune(p, 0) {
 		return "", unprocessable("give a full path such as /storage/emulated/0/Download/file.txt")
 	}
 	return p, nil

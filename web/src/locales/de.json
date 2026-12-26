@@ -928,6 +928,8 @@
     "denied": "Abgelehnt"
   },
   "files": {
+    "path": "Ordner",
+    "go": "Öffnen",
     "up": "Nach oben",
     "reload": "Neu laden",
     "waiting": "Warten auf das Gerät…",
@@ -1538,6 +1540,8 @@
     "version": "Verwenden Sie Buchstaben, Ziffern, Punkte und Bindestriche, etwa 1.4.2.",
     "username": "Ein Benutzername darf keine Leerzeichen enthalten.",
     "windows_user": "Höchstens 20 Zeichen, ohne \" / \\ [ ] : ; , + * ? < > = @ und den senkrechten Strich.",
+    "path": "Geben Sie einen vollständigen Pfad an, der mit / beginnt, z. B. /storage/emulated/0.",
+    "path_windows": "Geben Sie einen Pfad auf einem der Laufwerke an, z. B. C:/Users.",
     "folder": "Ein Ordnername darf / \\ : * ? \" < > und den senkrechten Strich nicht enthalten.",
     "wireguard": "Das ist keine vollständige WireGuard-Datei: Nötig sind [Interface] mit PrivateKey und Address sowie [Peer] mit PublicKey und einem Endpoint mit Port.",
     "play": "Ein Link zu Google Play oder eine Paket-ID wie org.example.app",
@@ -1735,6 +1739,8 @@
     "testAt": "Wählen Sie einen Zeitpunkt, etwa Samstag 20:00, um zu sehen, was dann gilt. Leer: jetzt.",
     "seed": "Die Zahl, aus der eine Aufgabe entsteht. Gleicher Startwert, gleiche Klassenstufe und Einstellungen ergeben dieselbe Aufgabe. Auf dem Bildschirm des Kindes steht sie unten links.",
     "approveMinutes": "Die Minuten, die das Kind jetzt bekommt. Sie können mehr oder weniger geben als erbeten.",
+    "filePath": "Pfad eingeben oder einfügen und die Eingabetaste drücken, um direkt zu einem Ordner zu gehen.",
+    "filePathWindows": "Pfad eingeben oder einfügen und die Eingabetaste drücken, um direkt zu einem Ordner zu gehen. C:/Users, /C:/Users und C:\\Users gehen alle; / zeigt die Laufwerke.",
     "newFolder": "Wird in dem Ordner angelegt, den Sie gerade sehen.",
     "checkEvery": "Wie oft der Server die Veröffentlichungsseite prüft. Dabei wird nichts über Ihren Haushalt gesendet.",
     "brandName": "Erscheint auf der Anmeldeseite, im Menü, im Titel des Browsers und in der App auf den Geräten.",

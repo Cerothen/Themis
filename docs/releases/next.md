@@ -6,11 +6,12 @@
 
 - **Windows: one table for all programs.** A computer's Apps tab lists programs from Windows' own list and from winget, Chocolatey and UniGetUI together, each once, with its **Source**, the new version and an **Update** button. Programs without a Start menu entry are there too. Update the server first, then the app on the computers.
 - **One bar for each child on the dashboard:** yellow is the part of the limited time already used, all red means no access or no time left, and an empty bar with a green frame means no limit. The time left and the time in the bank stand beside it, also while the child uses no device.
+- **Files of a device:** type or paste a path to go straight to a folder. On Windows `C:/Users`, `/C:/Users` and `C:\Users` all work.
 
 ### Fixed
 
 - **Windows:** UniGetUI failed with "The IPC API token is not available", also after opening it by hand. The app now starts its own in the background.
 - **Windows:** the app could lose Windows' answer to who is signed in, or break. The page then went back to "One moment", and the computer looked signed out or disconnected on the server.
 - **Windows:** the bar with the last minutes stands still on the desktop, where time isn't used. It counted down a few seconds and jumped back.
-- **Windows:** the Files tab of a computer opens in `C:/Users`. It asked for a folder that only Android has.
+- **Windows:** the Files tab of a computer opens in `C:/Users`. It asked for a folder that only Android has. Going up to the top of a drive (`C:/`) works now; it ended in an error.
 - **Web app:** a device's Actions tab offers only what its system can do. Unlock the screen and Locate were offered for Windows and always failed.

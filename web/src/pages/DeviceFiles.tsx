@@ -8,16 +8,12 @@ import { errorText } from '../api/errors';
 import { useCan } from '../api/hooks';
 import { info } from '../help/help';
 import { KtTextInput } from '../kit/KtInput';
-import { rules } from '../lib/validate';
+import { devicePath, homePath, joinPath, parentPath } from '../lib/devicePath';
+import { needed, pathRule, rules } from '../lib/validate';
 import { useConfirm } from '../kit/KtConfirm';
 import { useFormat } from '../lib/format';
 
 interface Entry { name: string; dir?: boolean; size?: number; modified?: string }
-
-/** Where the list starts; a computer's "/" holds its drives. */
-const home = (os: string) => (os === 'windows' ? '/C:/Users' : '/storage/emulated/0');
-const join = (dir: string, name: string) => `${dir === '/' ? '' : dir}/${name}`;
-const parent = (dir: string) => dir.slice(0, dir.lastIndexOf('/')) || '/';
 
 /** Browse a device's files. Listings and changes are commands the device answers. */
 export function DeviceFiles({ id, os }: { id: string; os: string }) {
@@ -27,15 +23,16 @@ export function DeviceFiles({ id, os }: { id: string; os: string }) {
   const confirm = useConfirm();
   const qc = useQueryClient();
   const write = can('devices.files.write', id);
-  const [dir, setDir] = useState(home(os));
+  const [dir, setDir] = useState(homePath(os));
+  const [typed, setTyped] = useState(dir);
   const [list, setList] = useState<string | null>(null);
   const [folder, setFolder] = useState('');
   const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
   const command = (kind: string, path: string) => unwrap(api.POST('/api/v1/devices/{id}/commands', { params: { path: { id } }, body: { kind, payload: { path } } }));
-  const open = useMutation({ mutationFn: (path: string) => command('file_list', path), onSuccess: (c, path) => { setDir(path); setList(c.id); }, onError: failed });
+  const open = useMutation({ mutationFn: (path: string) => command('file_list', path), onSuccess: (c, path) => { setDir(path); setTyped(path); setList(c.id); }, onError: failed });
   const change = useMutation({ mutationFn: (v: { kind: string; path: string }) => command(v.kind, v.path), onSuccess: () => { setFolder(''); open.mutate(dir); }, onError: failed });
   const listing = open.mutate;
-  useEffect(() => { listing(home(os)); }, [listing, os]);
+  useEffect(() => { listing(homePath(os)); }, [listing, os]);
   const result = useQuery({
     queryKey: ['device-command', id, list],
     enabled: !!list,
@@ -52,7 +49,7 @@ export function DeviceFiles({ id, os }: { id: string; os: string }) {
   const upload = useMutation({
     mutationFn: (file: File) => {
       const form = new FormData();
-      form.set('path', join(dir, file.name));
+      form.set('path', joinPath(os, dir, file.name));
       form.set('file', file);
       return unwrap(api.POST('/api/v1/devices/{id}/uploads', { params: { path: { id } }, body: form as never, bodySerializer: (b) => b as unknown as FormData }));
     },
@@ -61,17 +58,22 @@ export function DeviceFiles({ id, os }: { id: string; os: string }) {
   });
   const status = result.data?.status;
   const entries = ((result.data?.result as { entries?: Entry[] } | undefined)?.entries ?? []).slice().sort((a, b) => Number(!!b.dir) - Number(!!a.dir) || a.name.localeCompare(b.name));
+  const target = devicePath(os, typed);
   const remove = async (e: Entry) => {
     // Folders take everything in them, so their name has to be typed.
-    if (await confirm({ title: t('files.delete'), body: join(dir, e.name), typed: e.dir ? e.name : undefined, confirmLabel: t('common.delete'), danger: true })) change.mutate({ kind: 'file_delete', path: join(dir, e.name) });
+    if (await confirm({ title: t('files.delete'), body: joinPath(os, dir, e.name), typed: e.dir ? e.name : undefined, confirmLabel: t('common.delete'), danger: true })) change.mutate({ kind: 'file_delete', path: joinPath(os, dir, e.name) });
   };
   return (
     <Stack>
+      <Group align="flex-start" className="kt-row">
+        <KtTextInput flex={1} miw={200} rule={needed(pathRule(os))} {...info(os === 'windows' ? 'filePathWindows' : 'filePath', t('files.path'))} value={typed}
+          autoCapitalize="off" autoCorrect="off" spellCheck={false}
+          onChange={(e) => setTyped(e.currentTarget.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (target) open.mutate(target); } }} />
+        <Button variant="default" disabled={!target} onClick={() => target && open.mutate(target)}>{t('files.go')}</Button>
+      </Group>
       <Group justify="space-between">
-        <Group gap="xs">
-          <Button size="compact-sm" variant="light" disabled={dir === '/'} onClick={() => open.mutate(parent(dir))}>{t('files.up')}</Button>
-          <Text size="sm" style={{ wordBreak: 'break-all' }}>{dir}</Text>
-        </Group>
+        <Button size="compact-sm" variant="light" disabled={dir === '/'} onClick={() => open.mutate(parentPath(dir))}>{t('files.up')}</Button>
         <Button size="compact-sm" variant="default" onClick={() => open.mutate(dir)}>{t('files.reload')}</Button>
       </Group>
       {status === 'failed' && <Alert color="red">{(result.data?.result as { error?: string })?.error || t('files.failed')}</Alert>}
@@ -83,12 +85,12 @@ export function DeviceFiles({ id, os }: { id: string; os: string }) {
             {entries.map((e) => (
               <Table.Tr key={e.name}>
                 <Table.Td style={{ wordBreak: 'break-all' }}>
-                  {e.dir ? <Anchor component="button" size="sm" onClick={() => open.mutate(join(dir, e.name))}>{`${e.name}/`}</Anchor> : <Text size="sm">{e.name}</Text>}
+                  {e.dir ? <Anchor component="button" size="sm" onClick={() => open.mutate(joinPath(os, dir, e.name))}>{`${e.name}/`}</Anchor> : <Text size="sm">{e.name}</Text>}
                 </Table.Td>
                 <Table.Td><Text size="xs" c="dimmed">{e.dir ? '' : fmt.number(e.size ?? 0)}</Text></Table.Td>
                 <Table.Td>
                   <Group gap={4} justify="flex-end" wrap="nowrap">
-                    {!e.dir && <Button size="compact-xs" variant="light" onClick={() => fetchFile.mutate(join(dir, e.name))}>{t('files.fetch')}</Button>}
+                    {!e.dir && <Button size="compact-xs" variant="light" onClick={() => fetchFile.mutate(joinPath(os, dir, e.name))}>{t('files.fetch')}</Button>}
                     {write && <Button size="compact-xs" variant="subtle" color="red" onClick={() => void remove(e)}>{t('common.delete')}</Button>}
                   </Group>
                 </Table.Td>
@@ -101,7 +103,7 @@ export function DeviceFiles({ id, os }: { id: string; os: string }) {
         <Group align="flex-start" className="kt-row">
           <FileButton onChange={(f) => f && upload.mutate(f)}>{(props) => <Button {...props} variant="light" loading={upload.isPending}>{t('files.upload')}</Button>}</FileButton>
           <KtTextInput rule={rules.folder} {...info('newFolder', t('files.newFolder'))} value={folder} onChange={(e) => setFolder(e.currentTarget.value)} />
-          <Button variant="default" disabled={!folder.trim() || !!rules.folder(folder)} onClick={() => change.mutate({ kind: 'file_mkdir', path: join(dir, folder.trim()) })}>{t('files.create')}</Button>
+          <Button variant="default" disabled={!folder.trim() || !!rules.folder(folder)} onClick={() => change.mutate({ kind: 'file_mkdir', path: joinPath(os, dir, folder.trim()) })}>{t('files.create')}</Button>
         </Group>
       )}
       {!!transfers.data?.length && (

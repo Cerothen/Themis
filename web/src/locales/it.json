@@ -928,6 +928,8 @@
     "denied": "Rifiutata"
   },
   "files": {
+    "path": "Cartella",
+    "go": "Apri",
     "up": "Su",
     "reload": "Ricarica",
     "waiting": "In attesa del dispositivo…",
@@ -1538,6 +1540,8 @@
     "version": "Usa lettere, cifre, punti e trattini, come 1.4.2.",
     "username": "Un nome utente non può contenere spazi.",
     "windows_user": "Al massimo 20 caratteri, senza \" / \\ [ ] : ; , + * ? < > = @ e la barra verticale.",
+    "path": "Indica un percorso completo che inizia con /, ad esempio /storage/emulated/0.",
+    "path_windows": "Indica un percorso su una delle unità, ad esempio C:/Users.",
     "folder": "Il nome di una cartella non può contenere / \\ : * ? \" < > o una barra verticale.",
     "wireguard": "Questo non è un file WireGuard completo: servono [Interface] con PrivateKey e Address, e [Peer] con PublicKey e un Endpoint con porta.",
     "play": "Un link di Google Play o un ID come org.example.app",
@@ -1735,6 +1739,8 @@
     "testAt": "Scegli un momento, come sabato alle 20:00, per vedere cosa vale. Vuoto: adesso.",
     "seed": "Il numero da cui nasce il rompicapo. Stesso numero, livello e impostazioni danno lo stesso rompicapo. Sullo schermo del bambino è in basso a sinistra.",
     "approveMinutes": "I minuti che il bambino riceve ora. Puoi dare più o meno di quanto chiesto.",
+    "filePath": "Scrivi o incolla un percorso e premi Invio per andare subito a una cartella.",
+    "filePathWindows": "Scrivi o incolla un percorso e premi Invio per andare subito a una cartella. C:/Users, /C:/Users e C:\\Users vanno bene; / mostra le unità.",
     "newFolder": "Creata nella cartella che stai guardando.",
     "checkEvery": "Ogni quanto il server controlla la pagina delle versioni. Non viene inviato nulla sulla tua famiglia.",
     "brandName": "Compare nella pagina di accesso, nel menu, nel titolo del browser e nell'app sui dispositivi.",

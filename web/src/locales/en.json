@@ -928,6 +928,8 @@
     "denied": "Refused"
   },
   "files": {
+    "path": "Folder",
+    "go": "Open",
     "up": "Up",
     "reload": "Reload",
     "waiting": "Waiting for the device…",
@@ -1538,6 +1540,8 @@
     "version": "Use letters, digits, dots and dashes, such as 1.4.2.",
     "username": "A username can’t have spaces.",
     "windows_user": "Use at most 20 characters, without \" / \\ [ ] : ; , + * ? < > = @ and the vertical bar.",
+    "path": "Give a full path that starts with /, such as /storage/emulated/0.",
+    "path_windows": "Give a path on one of the drives, such as C:/Users.",
     "folder": "A folder name can’t have / \\ : * ? \" < > or a vertical bar.",
     "wireguard": "This isn’t a complete WireGuard file: it needs [Interface] with PrivateKey and Address, and [Peer] with PublicKey and an Endpoint with a port.",
     "play": "A Google Play link or a package ID such as org.example.app",
@@ -1735,6 +1739,8 @@
     "testAt": "Choose a moment to see what applies then, such as Saturday at 20:00. Empty means now.",
     "seed": "The number a puzzle is made from. The same seed, grade and settings give the same puzzle again, on any device. The child’s screen shows it in the bottom-left corner.",
     "approveMinutes": "The minutes the child gets now. You can give more or less than they asked for.",
+    "filePath": "Type or paste a path and press Enter to go straight to a folder.",
+    "filePathWindows": "Type or paste a path and press Enter to go straight to a folder. C:/Users, /C:/Users and C:\\Users all work; / lists the drives.",
     "newFolder": "Made inside the folder you are looking at.",
     "checkEvery": "How often the server looks at the release page. Checking sends nothing about your household.",
     "brandName": "Shown on the sign-in page, in the menu, in the browser's title and in the app on the devices.",

@@ -16,6 +16,7 @@ import isTime from 'validator/es/lib/isTime';
 import isURL from 'validator/es/lib/isURL';
 import isUUID from 'validator/es/lib/isUUID';
 import matches from 'validator/es/lib/matches';
+import { devicePath } from './devicePath';
 import { appStoreId, playId } from './stores';
 
 /**
@@ -110,6 +111,9 @@ function wireguard(text: string): boolean {
 
 /** The rule for an app's entry in a software group. */
 export const appRule = (os: string): Rule => (os === 'windows' ? rules.windowsApp : os === 'android' ? rules.androidApp : rules.bundleId);
+
+/** The rule for the path of a folder on a device. */
+export const pathRule = (os: string): Rule => when((v) => !!devicePath(os, v), os === 'windows' ? 'path_windows' : 'path');
 
 const mail = { from: needed(rules.sender), to: needed(each(rules.sender)) };
 const texts = { to: needed(each(rules.phone)) };

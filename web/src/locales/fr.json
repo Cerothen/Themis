@@ -928,6 +928,8 @@
     "denied": "Refusée"
   },
   "files": {
+    "path": "Dossier",
+    "go": "Ouvrir",
     "up": "Remonter",
     "reload": "Actualiser",
     "waiting": "En attente de l'appareil…",
@@ -1538,6 +1540,8 @@
     "version": "Utilisez des lettres, chiffres, points et tirets, comme 1.4.2.",
     "username": "Un nom d’utilisateur ne peut pas contenir d’espace.",
     "windows_user": "Au plus 20 caractères, sans \" / \\ [ ] : ; , + * ? < > = @ ni barre verticale.",
+    "path": "Indiquez un chemin complet qui commence par /, par exemple /storage/emulated/0.",
+    "path_windows": "Indiquez un chemin sur l’un des lecteurs, par exemple C:/Users.",
     "folder": "Un nom de dossier ne peut pas contenir / \\ : * ? \" < > ni de barre verticale.",
     "wireguard": "Ce fichier WireGuard est incomplet : il faut [Interface] avec PrivateKey et Address, et [Peer] avec PublicKey et un Endpoint avec port.",
     "play": "Un lien Google Play ou un identifiant comme org.example.app",
@@ -1735,6 +1739,8 @@
     "testAt": "Choisissez un moment, comme samedi à 20 h, pour voir ce qui s’applique. Vide : maintenant.",
     "seed": "Le nombre dont l’énigme est tirée. Même nombre, même niveau et mêmes réglages donnent la même énigme. Il s’affiche en bas à gauche chez l’enfant.",
     "approveMinutes": "Les minutes accordées maintenant. Vous pouvez donner plus ou moins que demandé.",
+    "filePath": "Saisissez ou collez un chemin et appuyez sur Entrée pour aller directement à un dossier.",
+    "filePathWindows": "Saisissez ou collez un chemin et appuyez sur Entrée pour aller directement à un dossier. C:/Users, /C:/Users et C:\\Users fonctionnent ; / affiche les lecteurs.",
     "newFolder": "Créé dans le dossier affiché.",
     "checkEvery": "À quelle fréquence le serveur consulte la page des versions. Rien sur votre foyer n’est envoyé.",
     "brandName": "Affiché sur la page de connexion, dans le menu, dans le titre du navigateur et dans l'application des appareils.",

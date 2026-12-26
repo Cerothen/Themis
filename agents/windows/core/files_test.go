@@ -3,6 +3,7 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -39,5 +40,22 @@ func TestNoChangesBehindALink(t *testing.T) {
 	}
 	if direct(filepath.Join(link, "x.txt")) == nil {
 		t.Error("a link that leads nowhere is followed")
+	}
+}
+
+func TestDrivePaths(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("drives are a matter of Windows")
+	}
+	a := &Agent{dir: `C:\ProgramData\agent-of-this-test`}
+	for in, want := range map[string]string{
+		"/C:": `C:\`, "C:": `C:\`, "/C:/": `C:\`, "C:/": `C:\`, "C:/..": `C:\`,
+		"C:/test/Testing": `C:\test\Testing`, "/c:/test/Testing": `c:\test\Testing`,
+		"C:.": "", "C:test": "", "//nas/share": "", "test": "", "C:/a:b": "", "/C:/ProgramData/agent-of-this-test/x": "",
+	} {
+		got, err := a.safe(in)
+		if got != want || (err == nil) != (want != "") {
+			t.Errorf("%q: %q, %v; want %q", in, got, err, want)
+		}
 	}
 }

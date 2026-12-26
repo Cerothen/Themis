@@ -39,7 +39,7 @@ Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets
 | `devices.command` | `lock`, `unlock_screen`, `sync`, `pause_restrictions {minutes}`, `resume_restrictions`, `ring`, `stop_ring`, `set_volume {percent}` (0 to 100, once; the device stops at its limit), `locate`, `message {title, body, fullScreen}`, `suspend_app`, `unsuspend_app`, `uninstall_app {package}` (409 `own_app` for the app that manages the device; suspending the push app that wakes it is 409 `wake_app`), `update_app`, `set_lock_password {password}` (administrators) |
 | `devices.screen` | `screenshot`, `start_live_share {control, sound, pause, viewer, takeOver}` (`control` needs the permission `devices.control` too, and `pause` needs `control` and `devices.command`), `stop_live_share {viewer}` |
 | `devices.logs` | `start_logs` (debug builds only) |
-| `devices.files`, `devices.files.write` | `file_list {path}`; `file_delete`, `file_mkdir` |
+| `devices.files`, `devices.files.write` | `file_list {path}` (Windows: `C:/Users`, `/` for the drives); `file_delete`, `file_mkdir` |
 | `devices.install` | `install_app {source, id, name}`, `package_search {manager, query}`, `package_update`, `package_uninstall {manager, id}`, `install_manager {manager}`, `backup_app {package}`; `package_list` needs only `devices.view` |
 | `devices.terminal` | `start_terminal`, sent by `POST /devices/{id}/terminal` |
 | `devices.enroll`, `devices.remove` | `create_user {name}`; `remove_user {key}` |

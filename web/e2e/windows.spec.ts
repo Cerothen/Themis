@@ -52,13 +52,23 @@ test('files start in a folder a computer has, and actions are those it can do', 
   await expect(app.button('Locate')).toHaveCount(0);
   await app.tab('Files');
   await app.button('Connect').click();
-  await expect(app.dialog().getByText('/C:/Users', { exact: true })).toBeVisible();
+  const path = app.dialog().getByRole('textbox', { name: 'Folder', exact: true });
+  await expect(path).toHaveValue('C:/Users');
   const device = (await app.api('GET', '/devices')).find((d: { name: string }) => d.name === 'Study computer');
   const asked = (await app.api('GET', `/devices/${device.id}/commands`)).filter((c: { kind: string }) => c.kind === 'file_list');
-  expect(asked.map((c: { payload: unknown }) => c.payload)).toEqual([{ path: '/C:/Users' }]);
+  expect(asked.map((c: { payload: unknown }) => c.payload)).toEqual([{ path: 'C:/Users' }]);
   await app.dialog().getByRole('button', { name: 'Up', exact: true }).click();
+  await expect(path).toHaveValue('C:/');
   await app.dialog().getByRole('button', { name: 'Up', exact: true }).click();
-  await expect(app.dialog().getByText('/', { exact: true })).toBeVisible();
+  await expect(path).toHaveValue('/');
+  for (const typed of ['C:/test/Testing', '/c:/test/Testing', 'c:\\test\\Testing']) {
+    await path.fill(typed);
+    await path.press('Enter');
+    await expect(path).toHaveValue('C:/test/Testing');
+  }
+  await page.screenshot({ path: 'test-results/windows-files.png' });
+  await path.fill('test');
+  await expect(app.dialog().getByRole('button', { name: 'Open', exact: true })).toBeDisabled();
 });
 
 test.describe('adding a computer', () => {

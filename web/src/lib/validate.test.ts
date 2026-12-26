@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import en from '../locales/en.json';
-import { appRule, each, needed, rules, serviceRule, type RuleName } from './validate';
+import { appRule, each, needed, pathRule, rules, serviceRule, type RuleName } from './validate';
 
 const key = 'yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=';
 const tunnel = `[Interface]\nPrivateKey = ${key}\nAddress = 10.0.0.2/32, fd00::2/128\nDNS = 10.0.0.1\n\n[Peer] # home\nPublicKey = ${key}\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = vpn.example.com:51820\n`;
@@ -50,9 +50,11 @@ describe('rules for typed text', () => {
     expect(serviceRule('smtp', 'port')('')).toBe('required');
     expect(serviceRule('slack', 'token')('')).toBe('');
     expect(appRule('ios')('Minecraft')).toBe('bundle');
+    expect(pathRule('windows')('Users')).toBe('path_windows');
+    expect(pathRule('android')('Download')).toBe('path');
   });
   it('has a text for every code', () => {
     const codes = Object.entries(cases).flatMap(([n, [, bad]]) => bad.map((v) => rules[n as RuleName](v)));
-    expect([...codes, 'number', 'word', 'method', 'network', 'username'].filter((c) => !(c in en.err))).toEqual([]);
+    expect([...codes, 'number', 'word', 'method', 'network', 'username', 'path', 'path_windows'].filter((c) => !(c in en.err))).toEqual([]);
   });
 });
