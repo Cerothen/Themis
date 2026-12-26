@@ -28,6 +28,14 @@ test('software is uploaded, has one active version, goes on several devices and 
   await expect(row('1.10')).toContainText('Active');
   await expect(row('1.9')).not.toContainText('Active');
 
+  // The filter by name shows every version of that software and nothing else; its id finds it too.
+  await app.button('Filter Name').click();
+  await page.getByPlaceholder('Name', { exact: true }).fill('testnotes.exe');
+  await page.getByRole('option', { name: 'Browser Test Notes' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('tbody tr')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Clear all' }).click();
+
   // Both versions ticked: the devices get the active one.
   await page.route('**/api/v1/app-files/push', (route) => {
     const b = route.request().postDataJSON() as { fileIds: string[]; deviceIds: string[] };

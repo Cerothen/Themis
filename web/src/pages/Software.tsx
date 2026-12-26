@@ -120,12 +120,12 @@ export function SoftwareTab({ os }: { os: string }) {
         empty={t('sw.none')}
         onOpen={(f) => ed.open('app-file', f.id)}
         openLabel={t('common.edit')}
-        rowLook={(f) => ({ bold: newest(f), highlight: f.active })}
+        bold={newest}
         bulkActions={pushes ? [{ label: t('sw.push'), onClick: setPushing }] : undefined}
         columns={[
-          { key: 'name', title: t('f.name'), card: 'title', filter: 'text', width: 210, search: (f) => `${f.name}\n${f.packageName ?? ''}\n${f.fileName ?? ''}`, value: (f) => f.name, render: (f) => <AppName id={f.packageName || f.name} label={f.name} /> },
+          { key: 'name', title: t('f.name'), card: 'title', filter: 'select', width: 210, search: (f) => `${f.name}\n${f.packageName ?? ''}\n${f.fileName ?? ''}`, value: (f) => f.name, render: (f) => <AppName id={f.packageName || f.name} label={f.name} /> },
           { key: 'packageName', title: t(os === 'android' ? 'f.packageName' : os === 'windows' ? 'f.programName' : 'f.bundleId'), card: 'kv', filter: 'text', value: (f) => f.packageName ?? '', render: (f) => f.packageName ? <Text size="sm" fw="inherit" style={{ wordBreak: 'break-all' }}>{f.packageName}</Text> : <Text size="xs" c="dimmed">{t('sw.noId')}</Text> },
-          { key: 'version', title: t('ops.version'), card: 'kv', width: 140, value: (f) => f.version ?? '', render: (f) => <Group component="span" gap={6} wrap="nowrap">{f.version}{versions(f).length > 1 && newest(f) && <Badge component="span" size="xs" color="teal">{t('ops.latest')}</Badge>}</Group> },
+          { key: 'version', title: t('ops.version'), card: 'kv', width: 140, value: (f) => f.version ?? '', render: (f) => <Group component="span" gap={6} wrap="nowrap">{f.version}{f.version && newest(f) && <Badge component="span" size="xs" color="teal" style={{ flexShrink: 0 }}>{t('ops.latest')}</Badge>}</Group> },
           { key: 'active', title: t('dev.tab.status'), card: 'badge', filter: 'select', value: (f) => (f.active ? t('sw.active') : ''), render: (f) => f.active && <Badge size="sm" variant="light" color="green">{t('sw.active')}</Badge> },
           { key: 'source', title: t('sw.source'), card: 'kv', filter: 'select', value: (f) => (f.source === 'file' ? t('sw.file') : STORE_NAMES[f.source]) },
           { key: 'size', title: t('inst.size'), card: 'kv', value: (f) => f.size, render: (f) => (f.source === 'file' ? t('inst.mb', { n: fmt.number(Math.max(0.1, Math.round(f.size / 1e5) / 10)) }) : '') },

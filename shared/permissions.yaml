@@ -39,7 +39,7 @@ permissions:
   - { id: defaults.edit, group: Policies, applies: server, name: "Edit the Default Device Policies" }
   - { id: primitives.edit, group: Policies, applies: server, name: "Create, edit and delete software, schedule, holiday, domain and phone groups" }
   - { id: learning.edit, group: Policies, applies: server, name: "Manage mini-games, game groups and earning" }
-  - { id: agents.manage, group: Policies, applies: server, name: "Upload agent packages and choose the default" }
+  - { id: agents.manage, group: Policies, applies: server, name: "Upload agent packages and choose the active one" }
   # Reports
   - { id: reports.view, group: Reports, applies: child, name: "View reports for their children" }
   - { id: screenshots.delete, group: Reports, applies: device, name: "Delete screenshots" }

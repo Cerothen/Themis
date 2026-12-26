@@ -89,7 +89,7 @@ test.describe('signed out', () => {
   });
 });
 
-test('agents: newest first, latest bold, default highlighted, a newer upload asks, old ones go together', async ({ page, app }) => {
+test('agents: newest first, latest bold, badge on the active one, a newer upload asks, old ones go together', async ({ page, app }) => {
   const agent = (id: string, version: string, day: number, isDefault: boolean) => ({ id, name: version, note: '', color: '', os: 'android', version, versionCode: day, packageName: 'x', sha256: id, size: 1, isDefault, createdAt: `2026-12-${day}T10:00:00Z`, updatedAt: `2026-12-${day}T10:00:00Z` });
   const all = [agent('a', 'd26.12.200000', 20, false), agent('b', 'd26.12.210000', 21, true)];
   let chosen = '';
@@ -106,18 +106,20 @@ test('agents: newest first, latest bold, default highlighted, a newer upload ask
   await expect(rows.first()).toContainText('Latest');
   await expect(rows.first()).toHaveCSS('font-weight', '700');
   await expect(rows.last()).toHaveCSS('font-weight', '400');
-  await expect(rows.first()).toHaveClass(/kt-highlight/);
-  await expect(rows.last()).not.toHaveClass(/kt-highlight/);
+  await expect(rows.first()).toContainText('Active');
+  await expect(rows.last()).not.toContainText(/Active|Latest/);
   await page.locator('input[type=file]').first().setInputFiles({ name: 'app.apk', mimeType: 'application/octet-stream', buffer: Buffer.from('x') });
+  await expect(page.getByRole('group', { name: 'Upload' }).getByRole('textbox')).toHaveCount(0);
   await app.button('Upload').click();
-  await expect(page.getByText('Make d26.12.220000 the default?')).toBeVisible();
-  await app.button('Make default').click();
+  await expect(page.getByText('Added d26.12.220000 for Android')).toBeVisible();
+  await expect(page.getByText('Make d26.12.220000 the active version?')).toBeVisible();
+  await app.button('Make active').click();
   await expect.poll(() => chosen).toContain('/agents/c/default');
   await expect(rows.first()).toContainText('d26.12.220000');
   await expect(rows.first()).toHaveCSS('font-weight', '700');
-  await expect(rows.first()).toHaveClass(/kt-highlight/);
+  await expect(rows.first()).toContainText('Active');
 
-  // Ticking all leaves out the default.
+  // Ticking all leaves out the active one.
   const gone: string[] = [];
   await page.route('**/api/v1/agents/*', (r) => {
     const id = r.request().url().split('/').pop()!;

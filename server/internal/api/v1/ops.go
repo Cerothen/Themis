@@ -245,9 +245,9 @@ type fileOut struct {
 
 type agentUpload struct {
 	File    huma.FormFile `form:"file" required:"true"`
-	OS      string        `form:"os" required:"true" enum:"android,ios,windows,macos"`
+	OS      string        `form:"os" required:"false" enum:"android,ios,windows,macos" doc:"Read from the file when left out"`
 	Name    string        `form:"name" required:"false" maxLength:"120"`
-	Version string        `form:"version" required:"false" maxLength:"60" doc:"Needed except for Android, where it is read from the APK"`
+	Version string        `form:"version" required:"false" maxLength:"60" doc:"Needed for macOS and iOS; the Android and Windows apps carry theirs"`
 }
 
 func agentErr(err error) error {

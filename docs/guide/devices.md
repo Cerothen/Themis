@@ -53,7 +53,7 @@ On Android, add users here with **Add user**, not in Android's settings: only th
 | Turn the screen off | Locks it at once |
 | Unlock the screen | Opens a screen without a lock, on devices with full control |
 | Locate | Asks for the position now |
-| Update the app | Installs the default version from [Agents](agents.md) |
+| Update the app | Installs the active version from [Agents](agents.md) |
 | Pause the rules | Nothing applies for the minutes you choose. Everything on the device can be used and changed, Developer options and factory reset included; only removing the app stays blocked. A factory reset does remove it. *Turn rules back on* ends it |
 | Send a message | A notification, or a page over the whole screen |
 | Set the volume | Once, from 0 to what the rules allow. The child can change it again. Not on iPhone and iPad |

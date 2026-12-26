@@ -9379,9 +9379,12 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     name?: string;
-                    /** @enum {string} */
-                    os: "android" | "ios" | "windows" | "macos";
-                    /** @description Needed except for Android, where it is read from the APK */
+                    /**
+                     * @description Read from the file when left out
+                     * @enum {string}
+                     */
+                    os?: "android" | "ios" | "windows" | "macos";
+                    /** @description Needed for macOS and iOS; the Android and Windows apps carry theirs */
                     version?: string;
                 };
             };

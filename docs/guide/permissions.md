@@ -42,7 +42,7 @@ What a [permission group](users.md#permission-groups) can allow or deny. *Applie
 | Edit the Default Device Policies | Whole server | `defaults.edit` |
 | Create, edit and delete software, schedule, holiday, domain and phone groups | Whole server | `primitives.edit` |
 | Manage mini-games, game groups and earning | Whole server | `learning.edit` |
-| Upload agent packages and choose the default | Whole server | `agents.manage` |
+| Upload agent packages and choose the active one | Whole server | `agents.manage` |
 
 ## Reports
 

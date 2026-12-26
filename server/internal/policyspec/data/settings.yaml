@@ -430,7 +430,7 @@ settings:
     tab: device
     section: Agent
     name: Install agent updates automatically
-    help: "Installs the default version from Settings, Agents at the next check-in. Silent with full control; otherwise somebody taps Update."
+    help: "Installs the active version from Settings, Agents at the next check-in. Silent with full control; otherwise somebody taps Update."
     type: bool
     os: [android, windows, macos]
     default: true

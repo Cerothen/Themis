@@ -115,7 +115,58 @@ func unzip(path, osName string) error {
 	return os.WriteFile(path, b, 0o600)
 }
 
-// Add stores an upload. The Android and Windows apps are inspected for their version; other
+// systemOf tells from its contents which system the file at path is an app for.
+func systemOf(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	head := make([]byte, 4)
+	_, _ = io.ReadFull(f, head)
+	switch {
+	case string(head[:2]) == "MZ":
+		return "windows", nil
+	case string(head) == "xar!": // .pkg
+		return "macos", nil
+	}
+	// A .dmg has its mark in the last 512 bytes.
+	if _, err := f.Seek(-512, io.SeekEnd); err == nil {
+		if _, _ = io.ReadFull(f, head); string(head) == "koly" {
+			return "macos", nil
+		}
+	}
+	unknown := errors.Join(ErrInvalid, errors.New("this is not an app for Android, Windows, macOS or iOS"))
+	z, err := zip.OpenReader(path)
+	if err != nil {
+		return "", unknown
+	}
+	defer z.Close()
+	var apk, exe bool
+	for _, e := range z.File {
+		switch ext := strings.ToLower(filepath.Ext(e.Name)); {
+		case e.Name == "AndroidManifest.xml":
+			return "android", nil
+		case strings.HasPrefix(e.Name, "Payload/") && strings.Contains(e.Name, ".app/"):
+			return "ios", nil
+		case ext == ".apk":
+			apk = true
+		case ext == ".exe":
+			exe = true
+		}
+	}
+	switch {
+	case apk && exe:
+		return "", errors.Join(ErrInvalid, errors.New("the .zip holds apps for more than one system"))
+	case apk:
+		return "android", nil
+	case exe:
+		return "windows", nil
+	}
+	return "", unknown
+}
+
+// Add stores an upload. Without a system, the file tells which one it is for. The Android and Windows apps are inspected for their version; other
 // platforms need one typed in. The first package of an OS becomes its default.
 func (s *Store) Add(ctx context.Context, osName, name, version, user string, r io.Reader) (*Package, error) {
 	if err := os.MkdirAll(filepath.Join(s.DataDir, "agents"), 0o700); err != nil {
@@ -138,6 +189,11 @@ func (s *Store) Add(ctx context.Context, osName, name, version, user string, r i
 	}
 	if size == 0 || size > MaxSize {
 		return nil, errors.Join(ErrInvalid, errors.New("the file is empty or too large"))
+	}
+	if osName == "" {
+		if osName, err = systemOf(tmp); err != nil {
+			return nil, err
+		}
 	}
 	if err := unzip(tmp, osName); err != nil {
 		return nil, err

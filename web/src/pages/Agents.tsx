@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Card, Code, FileInput, Group, PasswordInput, Select, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, Code, FileInput, Group, PasswordInput, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -16,8 +16,8 @@ import { useFormat } from '../lib/format';
 import { compareVersions } from '../lib/versions';
 import { AppName } from './AppName';
 
-/** These carry their version inside. */
-const VERSIONED = ['android', 'windows'];
+/** Apps for Android and Windows carry their version inside, these don't. */
+const UNVERSIONED = /\.(ipa|pkg|dmg)$/i;
 const OSES = ['android', 'windows', 'macos', 'ios'] as const;
 
 type Package = Schemas['AgentsPackage'];
@@ -90,20 +90,14 @@ export function Agents() {
   const q = useQuery({ queryKey: ['agents'], queryFn: () => unwrap(api.GET('/api/v1/agents')) });
   const reload = () => void qc.invalidateQueries({ queryKey: ['agents'] });
   const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
-  const [os, setOs] = useState<string>('android');
   const [version, setVersion] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  /** Most file names say which system they are for. */
-  const choose = (f: File | null) => {
-    setFile(f);
-    const of = f && (/\.apk$/i.test(f.name) ? 'android' : /\.exe$|windows.*\.zip$/i.test(f.name) ? 'windows' : undefined);
-    if (of) setOs(of);
-  };
+  const asks = !!file && UNVERSIONED.test(file.name);
   const upload = useMutation({
     mutationFn: () => {
       const form = new FormData();
-      form.set('os', os);
-      if (!VERSIONED.includes(os)) form.set('version', version);
+      // The server sees from the file which system it is for.
+      if (asks) form.set('version', version);
       form.set('file', file!);
       // openapi-fetch sends a FormData body as multipart.
       return unwrap(api.POST('/api/v1/agents', { body: form as never, bodySerializer: (b) => b as unknown as FormData }));
@@ -113,10 +107,11 @@ export function Agents() {
       setFile(null);
       setVersion('');
       reload();
-      notifications.show({ message: t('common.saved'), color: 'green' });
+      const system = t(`os.${added.os as (typeof OSES)[number]}`);
+      notifications.show({ message: t('ops.uploaded', { version: added.version, system }), color: 'green' });
       // The first package of a system is its default already.
       if (added.isDefault || !before || !newer(added, before)) return;
-      if (await confirm({ title: t('ops.newDefaultTitle', { version: added.version }), body: t('ops.newDefaultBody', { version: added.version, old: before.version, system: t(`os.${added.os as (typeof OSES)[number]}`) }), confirmLabel: t('ops.makeDefault'), cancelLabel: t('ops.keepDefault', { version: before.version }) })) setDefault.mutate(added.id);
+      if (await confirm({ title: t('sw.newActiveTitle', { version: added.version }), body: t('ops.newDefaultBody', { version: added.version, old: before.version, system }), confirmLabel: t('sw.makeActive'), cancelLabel: t('ops.keepDefault', { version: before.version }) })) setDefault.mutate(added.id);
     },
     onError: failed,
   });
@@ -138,10 +133,9 @@ export function Agents() {
     <Stack>
       <KtFieldset legend={t('ops.upload')}>
         <Group align="flex-start" className="kt-row">
-          <Select label={t('ops.system')} allowDeselect={false} data={OSES.map((o) => ({ value: o, label: t(`os.${o}`) }))} value={os} onChange={(v) => v && setOs(v)} />
-          {!VERSIONED.includes(os) && <KtTextInput rule={rules.version} {...info('agentVersion', t('ops.version'))} value={version} onChange={(e) => setVersion(e.currentTarget.value)} />}
-          <FileInput {...info('agentFile', t('ops.file'))} value={file} onChange={choose} style={{ flex: 1, minWidth: 200 }} />
-          <Button disabled={!file || (!VERSIONED.includes(os) && !!needed(rules.version)(version))} loading={upload.isPending} onClick={() => upload.mutate()}>{t('ops.upload')}</Button>
+          <FileInput {...info('agentFile', t('ops.file'))} value={file} onChange={setFile} style={{ flex: 1, minWidth: 200 }} />
+          {asks && <KtTextInput rule={rules.version} {...info('agentVersion', t('ops.version'))} value={version} onChange={(e) => setVersion(e.currentTarget.value)} />}
+          <Button disabled={!file || (asks && !!needed(rules.version)(version))} loading={upload.isPending} onClick={() => upload.mutate()}>{t('ops.upload')}</Button>
         </Group>
         <Text size="xs" c="dimmed">{t('ops.downloadAt')} <Anchor href="/app" size="xs">{`${location.origin}/app`}</Anchor></Text>
       </KtFieldset>
@@ -149,21 +143,21 @@ export function Agents() {
         <KtDataTable
           rows={all}
           startSort={{ key: 'createdAt', direction: 'desc' }}
-          rowLook={(r) => ({ bold: newest.has(r.id), highlight: r.isDefault })}
+          bold={(r) => newest.has(r.id)}
           // What devices get stays when all rows are ticked.
           fixed={(r) => r.isDefault}
           onBulkDelete={(rows) => void remove(rows)}
           id={(r) => r.id}
           loading={q.isLoading}
           columns={[
-            { key: 'name', title: t('f.name'), card: 'title', value: named },
+            { key: 'name', title: t('f.name'), card: 'title', filter: 'select', value: named },
             { key: 'os', title: t('ops.system'), card: 'kv', filter: 'select', value: (r) => t(`os.${r.os as (typeof OSES)[number]}`) },
-            { key: 'version', title: t('ops.version'), card: 'kv', value: (r) => r.version, render: (r) => <Group component="span" gap={6} wrap="nowrap">{r.version}{newest.has(r.id) && <Badge component="span" size="xs" color="teal">{t('ops.latest')}</Badge>}</Group> },
+            { key: 'version', title: t('ops.version'), card: 'kv', width: 230, value: (r) => r.version, render: (r) => <Group component="span" gap={6} wrap="nowrap">{r.version}{newest.has(r.id) && <Badge component="span" size="xs" color="teal" style={{ flexShrink: 0 }}>{t('ops.latest')}</Badge>}</Group> },
             { key: 'createdAt', title: t('f.when'), card: 'kv', value: (r) => r.createdAt, render: (r) => fmt.dateTime(r.createdAt) },
-            { key: 'isDefault', title: t('ops.served'), card: 'badge', value: (r) => (r.isDefault ? t('ops.default') : '') },
+            { key: 'isDefault', title: t('dev.tab.status'), card: 'badge', filter: 'select', value: (r) => (r.isDefault ? t('sw.active') : ''), render: (r) => r.isDefault && <Badge size="sm" variant="light" color="green">{t('sw.active')}</Badge> },
           ]}
           actions={[
-            { label: t('ops.makeDefault'), hidden: (r) => r.isDefault, onClick: (r) => setDefault.mutate(r.id) },
+            { label: t('sw.makeActive'), hidden: (r) => r.isDefault, onClick: (r) => setDefault.mutate(r.id) },
             { label: t('common.delete'), color: 'red', onClick: (r) => void remove([r]) },
           ]}
         />

@@ -137,7 +137,9 @@ func upload(t *testing.T, c *client, os, version string, file []byte, want int) 
 	t.Helper()
 	var b bytes.Buffer
 	w := multipart.NewWriter(&b)
-	_ = w.WriteField("os", os)
+	if os != "" { // else the server reads it from the file
+		_ = w.WriteField("os", os)
+	}
 	_ = w.WriteField("version", version)
 	f, _ := w.CreateFormFile("file", "app")
 	_, _ = f.Write(file)

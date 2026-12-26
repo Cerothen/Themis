@@ -9847,6 +9847,7 @@ paths:
                   maxLength: 120
                   type: string
                 os:
+                  description: Read from the file when left out
                   enum:
                     - android
                     - ios
@@ -9854,12 +9855,11 @@ paths:
                     - macos
                   type: string
                 version:
-                  description: Needed except for Android, where it is read from the APK
+                  description: Needed for macOS and iOS; the Android and Windows apps carry theirs
                   maxLength: 60
                   type: string
               required:
                 - file
-                - os
               type: object
       responses:
         "201":

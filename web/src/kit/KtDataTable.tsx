@@ -1,4 +1,4 @@
-import { ActionIcon, Badge, Button, Card, Center, Checkbox, CloseButton, Group, Loader, Menu, Pagination, Select, Stack, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Badge, Button, Card, Center, Checkbox, CloseButton, Group, Loader, Menu, Pagination, Select, Stack, Text, TextInput, type OptionsFilter } from '@mantine/core';
 import { useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { IconDotsVertical, IconDownload, IconFilter } from '@tabler/icons-react';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
@@ -16,7 +16,7 @@ export interface KtColumn<T> {
   render?: (row: T) => ReactNode;
   /** Filter control in the header: free text, or a pick list of the values present. */
   filter?: 'text' | 'select';
-  /** What a text filter looks through instead of the value, such as a name with its id. */
+  /** What is looked through instead of the value, by a text filter or when typing in a pick list, such as a name with its id. */
   search?: (row: T) => string;
   sortable?: boolean;
   width?: number | string;
@@ -63,8 +63,8 @@ export interface KtDataTableProps<T> {
   first?: (row: T) => boolean;
   /** Rows that can't be ticked. */
   fixed?: (row: T) => boolean;
-  /** Emphasis for a whole row: bold text, the theme's colour behind it. */
-  rowLook?: (row: T) => { bold?: boolean; highlight?: boolean };
+  /** Rows in bold, such as the latest version. */
+  bold?: (row: T) => boolean;
 }
 
 const cmp = (a: unknown, b: unknown) =>
@@ -103,8 +103,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
   const page = Math.min(wanted, pages);
   const shown = p.report ? rows.slice((page - 1) * size, page * size) : rows;
 
-  const look = (row: T) => ({ fontWeight: p.rowLook?.(row).bold ? 700 : undefined });
-  const lit = (row: T) => (p.rowLook?.(row).highlight ? 'kt-highlight' : undefined);
+  const look = (row: T) => ({ fontWeight: p.bold?.(row) ? 700 : undefined });
   const setFilter = (k: string, v: string) => { setFilters((f) => ({ ...f, [k]: v })); setPage(1); };
   const active = Object.entries(filters).filter(([, v]) => v);
   const selectable = !p.csvName && (p.onBulkDelete || p.onBulkEdit || p.bulkActions?.length);
@@ -150,8 +149,12 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
     if (c.filter === 'select') {
       // The chosen value stays on the list when the rows behind it are gone.
       const opts = [...new Set([...p.rows.map((r) => String(c.value(r) ?? '')), filters[c.key] ?? ''])].filter(Boolean).sort(cmp);
+      const find: OptionsFilter = ({ options, search }) => {
+        const hits = new Set(p.rows.filter((r) => c.search!(r).toLowerCase().includes(search.trim().toLowerCase())).map((r) => String(c.value(r) ?? '')));
+        return options.filter((o) => 'value' in o && hits.has(String(o.value)));
+      };
       return (
-        <Select size="xs" {...label} clearable searchable={opts.length > 10} data={opts} value={filters[c.key] || null} onChange={(v) => setFilter(c.key, v ?? '')} placeholder={p.report ? t('common.all') : c.title} comboboxProps={{ withinPortal: true }} />
+        <Select size="xs" {...label} clearable searchable={!!c.search || opts.length > 10} filter={c.search && find} data={opts} value={filters[c.key] || null} onChange={(v) => setFilter(c.key, v ?? '')} placeholder={p.report ? t('common.all') : c.title} comboboxProps={{ withinPortal: true }} />
       );
     }
     return (
@@ -243,7 +246,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
         {rows.length === 0 && !p.loading && <Nothing>{p.empty ?? t('common.empty')}</Nothing>}
         {rows.length === 0 && p.loading && <Center py="md"><Loader size="sm" /></Center>}
         {shown.map((row) => (
-          <Card key={p.id(row)} withBorder padding="sm" onClick={() => p.onOpen?.(row)} className={lit(row)} style={{ cursor: p.onOpen ? 'pointer' : undefined, ...look(row) }}>
+          <Card key={p.id(row)} withBorder padding="sm" onClick={() => p.onOpen?.(row)} style={{ cursor: p.onOpen ? 'pointer' : undefined, ...look(row) }}>
             <Group justify="space-between" wrap="nowrap" align="flex-start">
               {selectable && !p.fixed?.(row) && (
                 <Checkbox aria-label={t('common.select')} checked={sel.some((s) => p.id(s) === p.id(row))} onClick={(e) => e.stopPropagation()}
@@ -293,8 +296,7 @@ export function KtDataTable<T>(p: KtDataTableProps<T>) {
         emptyState={p.loading ? <span /> : <Nothing>{p.empty ?? t('common.empty')}</Nothing>}
         pinFirstColumn
         pinLastColumn
-        rowStyle={p.rowLook && look}
-        rowClassName={lit}
+        rowStyle={p.bold && look}
         sortStatus={sort}
         onSortStatusChange={(v) => { setSort(v); setPage(1); }}
         selectedRecords={selectable ? sel : undefined}

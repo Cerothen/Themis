@@ -358,7 +358,7 @@ The same for wired, USB and Bluetooth headphones. Everything connected over Blue
 
 ### Install agent updates automatically
 
-Installs the default version from Settings, Agents at the next check-in. Silent with full control; otherwise somebody taps Update.
+Installs the active version from Settings, Agents at the next check-in. Silent with full control; otherwise somebody taps Update.
 
 | Under | Choices | Default | Systems | Needs |
 | --- | --- | --- | --- | --- |
