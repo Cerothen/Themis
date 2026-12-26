@@ -18,6 +18,7 @@
 - A passkey is two things already (`userVerification: required`), so `POST /auth/passkey` signs in with or without the password. It belongs to the host of `publicUrl`, or the one the browser uses; `passkeyHost` in `/auth/config` says which, and is empty without HTTPS or at an IP address.
 - The first of them brings ten recovery codes and signs the other browsers out. Removing the last one ends the second step.
 - Changing any of it takes the password again (`POST /me/confirm`, good for ten minutes) and never works with an access token.
+- Changing the app's name (`POST /app-id`) asks for the same proof. Who signed in with OIDC goes through the provider again (`GET /auth/oidc/start?confirm=true`, sent with `prompt=login` and `max_age=0`); it counts only if the ID token's `auth_time` shows a new sign-in by the same person. Behind forward auth there is nobody to ask, so the typed UUID has to do.
 - `DELETE /users/{id}/second-step` helps somebody who lost everything, under the same rule as setting their password, and so does `themis user reset-second-step`.
 - App secrets are sealed, recovery codes hashed.
 

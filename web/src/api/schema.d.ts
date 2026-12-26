@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The agent package this server offers for the device's system; 404 when none */
+        /** The agent package this server offers for the device; 404 when there is none, or when the device runs an Android app this server didn't give out */
         get: operations["device-latest-app"];
         put?: never;
         post?: never;
@@ -787,6 +787,30 @@ export interface paths {
         /** Make this version the one devices get when a software group asks for the software */
         put: operations["activate-app-file"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-id": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The name this server gives the Android app
+         * @description Every Android app that is uploaded gets this name and the server's signature. Whoever has a developer account with Google can register both there.
+         */
+        get: operations["get-app-id"];
+        put?: never;
+        /**
+         * Give the Android app another name (administrators; not with an access token)
+         * @description Makes a new UUID, or goes back to an earlier one. To Android and Google the app under another name is another app: devices keep the one they have, and a name that was registered with Google has to be registered again. The person proves who they are first; 403 confirm_password or confirm_oidc otherwise.
+         */
+        post: operations["change-app-id"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2625,7 +2649,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Give your password again, which allows changes to the second step for ten minutes */
+        /** Give your password again, which for ten minutes allows changes to the second step and to the app's name (POST /app-id) */
         post: operations["confirm-my-password"];
         delete?: never;
         options?: never;
@@ -3521,7 +3545,7 @@ export interface paths {
         get: operations["get-signing-key"];
         /**
          * Provide your own signing key (administrators)
-         * @description A PKCS #12 keystore with one key (.p12, .pfx, or a keystore from Android Studio or keytool) and its password, or a PEM file with the private key and its certificate. Every stored app is signed again. Devices that are already set up only accept updates signed with their old key, so they have to be set up again.
+         * @description A PKCS #12 keystore with one key (.p12, .pfx, or a keystore from Android Studio or keytool) and its password, or a PEM file with the private key and its certificate. Every stored app is signed again. The key used before stays on the server and vouches for the new one, so devices with Android 9 and later and Windows devices accept it with their next update. Android 8 can't: its devices stay with the first key.
          */
         put: operations["put-signing-key"];
         post?: never;
@@ -3559,7 +3583,7 @@ export interface paths {
         put?: never;
         /**
          * Replace the signing key with a new one the server makes (administrators)
-         * @description Like providing a key, this means setting up devices again.
+         * @description Devices follow as they do when a key is provided.
          */
         post: operations["new-signing-key"];
         delete?: never;
@@ -3983,6 +4007,8 @@ export interface components {
             sha256: string;
             /** @description Hex SHA-256 of the certificate the server signed it with */
             signedBy?: string;
+            /** @description For the device that asks: the certificates (hex SHA-256) its installed app may be signed with to accept this package as an update */
+            signers?: string[] | null;
             /** Format: int64 */
             size: number;
             version: string;
@@ -4000,6 +4026,49 @@ export interface components {
             allowed: {
                 [key: string]: boolean;
             };
+        };
+        AppID: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/AppID.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description How the person who asks has to prove who they are before a change: POST /me/confirm, GET /auth/oidc/start?confirm=true, or not at all
+             * @enum {string}
+             */
+            confirm: "password" | "oidc" | "none";
+            /** @description That was done in the last ten minutes, or isn't needed */
+            confirmed: boolean;
+            /**
+             * Format: int64
+             * @description Android devices whose app has the current name
+             */
+            devices: number;
+            /** @description Hex SHA-256 of the certificate the app is signed with */
+            fingerprint: string;
+            /**
+             * Format: int64
+             * @description Android devices whose app has a name this server never gave, or doesn't tell: they get no updates from here until they are set up again
+             */
+            foreign: number;
+            /** @description Names used before, oldest first. Devices keep the name they were set up with and get their updates under it */
+            former: components["schemas"]["AppidName"][] | null;
+            /**
+             * Format: int64
+             * @description Android devices whose app has one of the names used before
+             */
+            onFormer: number;
+            /** @description The app's id on Android */
+            packageName: string;
+            /**
+             * Format: date-time
+             * @description When it was used first
+             */
+            since: string;
+            /** Format: uuid */
+            uuid: string;
         };
         AppRequest: {
             childId: string;
@@ -4055,6 +4124,17 @@ export interface components {
             version?: string;
             /** Format: int64 */
             versionCode?: number;
+        };
+        AppidName: {
+            /** @description The app's id on Android */
+            packageName: string;
+            /**
+             * Format: date-time
+             * @description When it was used first
+             */
+            since: string;
+            /** Format: uuid */
+            uuid: string;
         };
         AppsResult: {
             /**
@@ -4384,6 +4464,18 @@ export interface components {
             /** @description PublicKeyCredentialCreationOptions or PublicKeyCredentialRequestOptions as JSON */
             options: unknown;
         };
+        "Change-app-idRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Change-app-idRequest.json
+             */
+            readonly $schema?: string;
+            /** @description The UUID of an earlier name to go back to */
+            back?: string;
+            /** @description The current UUID, typed by hand as proof that this is meant */
+            uuid: string;
+        };
         Checkin: {
             /**
              * Format: uri
@@ -4407,16 +4499,24 @@ export interface components {
              */
             nextCheckinMinutes?: number;
             osVersion?: string;
+            /** @description Other apps of this kind on the device */
+            otherAgents?: components["schemas"]["DevicesOtherAgent"][] | null;
+            /** @description The app's id on Android, which each server chooses. The device only gets updates when this server gave it out */
+            packageName?: string;
             /** @description The device's own number, when it has a SIM and the number is known; empty clears it */
             phoneNumber?: string;
             /** @description The app through which a push reaches the device */
             pushApp?: components["schemas"]["DevicesPushApp"];
+            /** @description The app was given root access */
+            root?: boolean;
             /** Format: int64 */
             sdk?: number;
             /** @description Hex SHA-256 of the certificate the installed app is signed with */
             signedBy?: string;
             /** @description IANA zone, e.g. America/Toronto */
             timezone?: string;
+            /** @description Why the newest app could not be installed; missing when nothing is wrong */
+            updateProblem?: components["schemas"]["DevicesUpdateProblem"];
             /** @description Every user account the app can see, from the account it was set up in */
             users?: components["schemas"]["DevicesReportedUser"][] | null;
             /**
@@ -4602,6 +4702,7 @@ export interface components {
              */
             readonly $schema?: string;
             kind: string;
+            /** @description What the kind needs. offboard takes keepRecord: true when the device is to be set up again: the app lets go, and the device stays here with its settings and history */
             payload?: unknown;
         };
         CommandResult: {
@@ -4879,10 +4980,21 @@ export interface components {
             online: boolean;
             os: string;
             osVersion: string;
+            /** @description Other apps of this kind on the device, which work against this one */
+            otherAgents?: components["schemas"]["DevicesOtherAgent"][] | null;
+            /** @description The app's id on Android. When GET /app-id doesn't list it, this server can't update the app: it comes from a store, or from before the server gave the app its own name */
+            packageName?: string;
             /** @description Set for a user account of another device */
             parentId?: string;
             /** @description The device's own number, if known */
             phoneNumber?: string;
+            /**
+             * Format: date-time
+             * @description The app was let go to be set up again under this record (POST /enrollments with deviceId)
+             */
+            releasedAt?: string;
+            /** @description The app has root access, through which it can install its updates */
+            root?: boolean;
             /**
              * Format: int64
              * @description Rules revision the device holds
@@ -4890,7 +5002,7 @@ export interface components {
             rulesRevision?: number;
             /** Format: int64 */
             sdk: number;
-            /** @description Certificate (hex SHA-256) the installed app is signed with. It only accepts updates signed with the same one: compare with GET /signing-key */
+            /** @description Certificate (hex SHA-256) the installed app is signed with. It accepts updates signed with the same one, or with one that it vouches for: compare with GET /signing-key */
             signedBy?: string;
             /**
              * Format: date-time
@@ -4903,6 +5015,8 @@ export interface components {
              */
             state: "awake" | "waking" | "asleep" | "no_answer" | "quiet" | "missing" | "new";
             timezone: string;
+            /** @description Why the device couldn't install the newest app */
+            updateProblem?: components["schemas"]["DevicesUpdateProblem"];
             /**
              * @description How the server can wake it between check-ins, if at all
              * @enum {string}
@@ -5092,6 +5206,12 @@ export interface components {
              */
             usedSeconds?: number;
         };
+        DevicesOtherAgent: {
+            label?: string;
+            /** @description The app on the device could switch it off */
+            off: boolean;
+            package: string;
+        };
         DevicesPushApp: {
             /** @description Android's battery saving may cut it off while the device sleeps */
             limited?: boolean;
@@ -5125,6 +5245,22 @@ export interface components {
             size: number;
             /** Format: date-time */
             takenAt: string;
+        };
+        DevicesUpdateProblem: {
+            /**
+             * @description Why the device's own wireless debugging didn't help. old_android: it needs Android 11; not_paired: never trusted, or no longer; untrusted_wifi: not allowed in the Wi-Fi in use
+             * @enum {string}
+             */
+            adb?: "old_android" | "not_paired" | "no_wifi" | "untrusted_wifi" | "failed";
+            /** @description What Android said */
+            message?: string;
+            /**
+             * @description Why the normal way failed. verification: Android refuses apps whose developer it doesn't know; tap: Android wants a person to confirm on the device; key: the app is signed with a key the installed one doesn't accept, so the device must be set up again
+             * @enum {string}
+             */
+            reason: "verification" | "tap" | "key" | "other";
+            /** @description The version it tried to install */
+            version: string;
         };
         DevicesWakeups: {
             /** @description Whether the device got in touch after it; missing while the server waits */
@@ -5307,6 +5443,8 @@ export interface components {
              * @example https://example.com/api/schemas/EnrollmentRequest.json
              */
             readonly $schema?: string;
+            /** @description Set this device up again instead of adding one: it keeps its name, settings, PIN and history, and the app it had can't sign in any more. Also needs devices.remove for it */
+            deviceId?: string;
             /** @enum {string} */
             os: "android" | "ios" | "windows" | "macos";
             /** @description Handed to the device at enrolment (e.g. childId, controlType) */
@@ -7169,18 +7307,23 @@ export interface components {
             algorithm: string;
             /**
              * Format: int64
-             * @description Devices whose app is signed with this key. After a change they can't update until they are set up again
+             * @description Devices whose app accepts updates signed with this key
              */
             devices: number;
             /** @description Hex SHA-256 of the certificate, as in 'apksigner verify --print-certs' */
             fingerprint: string;
+            /**
+             * Format: int64
+             * @description How many keys were used before. They are kept, sealed, to vouch for the current one
+             */
+            former: number;
             /** Format: date-time */
             notAfter: string;
             /** Format: date-time */
             notBefore: string;
             /**
              * Format: int64
-             * @description Devices whose app is signed with another key and so can't be updated
+             * @description Devices whose app doesn't: they have to be set up again. Android 8 only accepts the first key this server had, everything newer any of them
              */
             others: number;
             /** @description A parent provided the key; otherwise the server made it */
@@ -9458,6 +9601,68 @@ export interface operations {
             };
         };
     };
+    "get-app-id": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppID"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "change-app-id": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change-app-idRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppID"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
     "list-apps": {
         parameters: {
             query?: {
@@ -9718,6 +9923,8 @@ export interface operations {
         parameters: {
             query?: {
                 returnTo?: string;
+                /** @description For somebody who is signed in: sign in at the identity provider once more, to be allowed what asks for it (GET /app-id: confirm). The browser comes back with ?confirm=done, not_fresh when the provider didn't tell that the sign-in is new, or failed */
+                confirm?: boolean;
             };
             header?: never;
             path?: never;

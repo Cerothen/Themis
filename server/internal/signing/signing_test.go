@@ -52,3 +52,46 @@ func TestKey(t *testing.T) {
 		t.Fatalf("not a new key: %+v", i)
 	}
 }
+
+// Every key used before goes on vouching for the current one, also when an old one comes back.
+func TestHistory(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := seal.Load(dir)
+	open := func() *Key { return New(dir, "Test", s, time.Now) }
+	names := func() (string, []string) {
+		first, all, err := open().History()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var l []string
+		for _, p := range all {
+			l = append(l, Fingerprint(p.Cert))
+		}
+		return Fingerprint(first.Cert), l
+	}
+	store, _ := os.ReadFile("testdata/studio.p12")
+	if err := open().Provide(store, "secret1"); err != nil {
+		t.Fatal(err)
+	}
+	first, l := names()
+	if len(l) != 2 || l[0] != first {
+		t.Fatalf("the key made at the start must vouch for the provided one: %v", l)
+	}
+	if err := open().Provide(store, "secret1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, l := names(); len(l) != 2 {
+		t.Fatalf("the same key again is no change: %v", l)
+	}
+	provided := l[1]
+	if err := open().Renew(); err != nil {
+		t.Fatal(err)
+	}
+	if err := open().Provide(store, "secret1"); err != nil {
+		t.Fatal(err)
+	}
+	f, l := names()
+	if f != first || len(l) != 3 || l[2] != provided || l[0] != first {
+		t.Fatalf("a key that came back belongs at the end, once: %v", l)
+	}
+}

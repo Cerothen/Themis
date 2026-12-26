@@ -168,6 +168,7 @@ func (d *Deps) tellAccounts(ctx context.Context, device string, c CommandRequest
 type EnrollmentRequest struct {
 	OS     string          `json:"os" enum:"android,ios,windows,macos"`
 	Preset json.RawMessage `json:"preset,omitempty" doc:"Handed to the device at enrolment (e.g. childId, controlType)"`
+	Device string          `json:"deviceId,omitempty" maxLength:"64" doc:"Set this device up again instead of adding one: it keeps its name, settings, PIN and history, and the app it had can't sign in any more. Also needs devices.remove for it"`
 }
 
 // EnrollmentTicket is shown once, as a QR code and as text.
@@ -188,7 +189,7 @@ type AppFile struct {
 // CommandRequest queues a command for a device.
 type CommandRequest struct {
 	Kind    string          `json:"kind"`
-	Payload json.RawMessage `json:"payload,omitempty"`
+	Payload json.RawMessage `json:"payload,omitempty" doc:"What the kind needs. offboard takes keepRecord: true when the device is to be set up again: the app lets go, and the device stays here with its settings and history"`
 }
 
 // OverridePIN is a device's override PIN.
@@ -258,6 +259,42 @@ func (in *EnrollmentInput) Resolve(ctx huma.Context) []error {
 	return nil
 }
 
+// ticket makes a single-use ticket for a new device, or for one that is set up again.
+func (d *Deps) ticket(ctx context.Context, in *EnrollmentInput, how string) (*devices.Enrollment, error) {
+	p := auth.FromContext(ctx)
+	if err := auth.Require(p, "devices.enroll"); err != nil {
+		return nil, crud.Err(err)
+	}
+	if d.Devices == nil || d.CA == nil {
+		return nil, huma.Error503ServiceUnavailable("enrolment unavailable")
+	}
+	if in.Body.Device != "" {
+		if err := d.mayDevice(ctx, p, "devices.remove", in.Body.Device); err != nil {
+			return nil, crud.Err(err)
+		}
+		dev, err := d.Devices.Get(ctx, in.Body.Device)
+		if err != nil {
+			return nil, huma.Error404NotFound("not found")
+		}
+		if dev.OS != in.Body.OS || dev.ParentID != "" {
+			return nil, unprocessable("this device can't be set up again with that app")
+		}
+	}
+	e, err := d.Devices.CreateEnrollment(ctx, p.UserID, in.Body.OS, in.Body.Device, in.Body.Preset)
+	if err != nil {
+		return nil, crud.Err(err)
+	}
+	details := map[string]string{"os": in.Body.OS}
+	if how != "" {
+		details["how"] = how
+	}
+	if in.Body.Device != "" {
+		details["again"] = in.Body.Device
+	}
+	d.Audit(ctx, "device.enrollment_created", "enrollment/"+e.ID, details)
+	return e, nil
+}
+
 func (d *Deps) deviceURL(in *EnrollmentInput) string {
 	if d.Cfg.PublicURL != "" {
 		return d.Cfg.PublicURL
@@ -269,21 +306,13 @@ func registerDevices(api huma.API, d *Deps) {
 	tags := []string{"Devices"}
 	huma.Register(api, huma.Operation{OperationID: "create-enrollment", Method: http.MethodPost, Path: Prefix + "/enrollments", Tags: tags, Summary: "Create a single-use enrolment ticket (30 minutes)", DefaultStatus: http.StatusCreated},
 		func(ctx context.Context, in *EnrollmentInput) (*struct{ Body EnrollmentTicket }, error) {
-			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "devices.enroll"); err != nil {
-				return nil, crud.Err(err)
-			}
-			if d.Devices == nil || d.CA == nil {
-				return nil, huma.Error503ServiceUnavailable("enrolment unavailable")
-			}
-			e, err := d.Devices.CreateEnrollment(ctx, p.UserID, in.Body.OS, in.Body.Preset)
+			e, err := d.ticket(ctx, in, "")
 			if err != nil {
-				return nil, crud.Err(err)
+				return nil, err
 			}
 			t := EnrollmentTicket{Enrollment: *e, ServerURL: d.deviceURL(in), CAFingerprint: d.CA.Info().Fingerprint}
 			qr, _ := json.Marshal(d.ticketConfig(d.deviceURL(in), e.Token))
 			t.QR = string(qr)
-			d.Audit(ctx, "device.enrollment_created", "enrollment/"+e.ID, map[string]string{"os": in.Body.OS})
 			return &struct{ Body EnrollmentTicket }{t}, nil
 		})
 
@@ -291,8 +320,7 @@ func registerDevices(api huma.API, d *Deps) {
 		Summary: "Download the Android or Windows app with this server and a new single-use ticket built in", MaxBodyBytes: 1 << 16,
 		Responses: map[string]*huma.Response{"200": {Description: "The APK or program", Content: map[string]*huma.MediaType{"application/vnd.android.package-archive": {}, "application/vnd.microsoft.portable-executable": {}}}}},
 		func(ctx context.Context, in *EnrollmentInput) (*AppFile, error) {
-			p := auth.FromContext(ctx)
-			if err := auth.Require(p, "devices.enroll"); err != nil {
+			if err := auth.Require(auth.FromContext(ctx), "devices.enroll"); err != nil {
 				return nil, crud.Err(err)
 			}
 			if !agents.Signed(in.Body.OS) {
@@ -301,9 +329,9 @@ func registerDevices(api huma.API, d *Deps) {
 			if _, err := d.Agents.Default(ctx, in.Body.OS); err != nil {
 				return nil, huma.Error404NotFound("no app package has been uploaded for this system")
 			}
-			e, err := d.Devices.CreateEnrollment(ctx, p.UserID, in.Body.OS, in.Body.Preset)
+			e, err := d.ticket(ctx, in, "app")
 			if err != nil {
-				return nil, crud.Err(err)
+				return nil, err
 			}
 			cfg, _ := json.Marshal(d.ticketConfig(d.deviceURL(in), e.Token))
 			out, err := d.Agents.Preconfigured(ctx, in.Body.OS, cfg)
@@ -313,7 +341,6 @@ func registerDevices(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, unprocessable("%s", err)
 			}
-			d.Audit(ctx, "device.enrollment_created", "enrollment/"+e.ID, map[string]string{"os": in.Body.OS, "how": "app"})
 			if in.Body.OS == "windows" {
 				return &AppFile{ContentType: "application/vnd.microsoft.portable-executable", Disposition: `attachment; filename="app-setup.exe"`, Body: out}, nil
 			}

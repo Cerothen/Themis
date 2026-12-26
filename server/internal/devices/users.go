@@ -242,3 +242,84 @@ func (d *Device) Merge(u *Device) {
 		d.Connection, d.Online = u.Connection, u.Online
 	}
 }
+
+// Release marks a device whose app was let go to be set up again, and returns the devices of its
+// user accounts, for the caller to remove.
+func (s *Service) Release(ctx context.Context, deviceID string) ([]string, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	gone, err := release(ctx, tx, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE device SET released_at = ?, silent_since = NULL WHERE id = ?`, ts(s.now()), deviceID); err != nil {
+		return nil, err
+	}
+	return gone, tx.Commit()
+}
+
+// release drops everything about a device that only the app it had was good for. What is left is
+// what a parent set and what the children did.
+func release(ctx context.Context, tx *sql.Tx, deviceID string) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM device WHERE parent_id = ?`, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var accounts []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		accounts = append(accounts, id)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	for _, id := range accounts {
+		if err := keepHistory(ctx, tx, id, deviceID); err != nil {
+			return nil, err
+		}
+	}
+	for _, q := range []string{
+		`DELETE FROM device_token WHERE device_id = ?`,
+		`DELETE FROM device_challenge WHERE device_id = ?`,
+		`DELETE FROM device_wake WHERE device_id = ?`,
+		`DELETE FROM device_capability WHERE device_id = ?`,
+		`DELETE FROM device_now WHERE device_id = ?`,
+		`DELETE FROM device_user WHERE device_id = ? AND kind <> 'main'`,
+		`UPDATE device_command SET status = 'cancelled' WHERE device_id = ? AND status IN ('queued', 'delivered')`,
+		// A new app counts its entries from the start again, and must not run into the old ones.
+		`UPDATE web_visit SET device_seq = -rowid WHERE device_id = ? AND device_seq > 0`,
+		`UPDATE call_log SET device_call_id = -rowid WHERE device_id = ? AND device_call_id > 0`,
+		`UPDATE device SET control_tier = 'notify', battery = NULL, package_name = '', signed_by = '', root = 0, other_agents_json = '[]', update_problem_json = NULL,
+			next_checkin_at = NULL, rules_revision = NULL WHERE id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, deviceID); err != nil {
+			return nil, err
+		}
+	}
+	return accounts, nil
+}
+
+// setUpAgain gives a known device the identity of the app that was just set up on it.
+func setUpAgain(ctx context.Context, tx *sql.Tx, deviceID string, key []byte, info DeviceInfo, now time.Time) ([]string, error) {
+	gone, err := release(ctx, tx, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE device SET model = ?, manufacturer = ?, os_version = ?, sdk = ?, agent_version = ?, public_key = ?,
+		last_seen_at = ?, enrolled_at = ?, released_at = NULL, silent_since = NULL WHERE id = ? AND os = ? AND parent_id IS NULL`,
+		info.Model, info.Manufacturer, info.OSVersion, info.SDK, info.AgentVersion, key, ts(now), ts(now), deviceID, info.OS)
+	if err != nil {
+		return nil, err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return nil, errors.Join(err, ErrInvalidToken)
+	}
+	return gone, nil
+}

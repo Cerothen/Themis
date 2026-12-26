@@ -2,7 +2,8 @@
 //
 // The server makes the key itself unless a parent provides one. The key is sealed in
 // <dataDir>/signing, so it is part of backups: devices only accept updates signed with the same
-// key, and losing it means setting them up again.
+// key or one that it vouches for, and losing it means setting them up again. For that the keys used
+// before stay there too, sealed the same way.
 package signing
 
 import (
@@ -22,6 +23,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -45,6 +47,12 @@ type Info struct {
 	NotAfter    time.Time `json:"notAfter"`
 }
 
+// Pair is a key with its certificate.
+type Pair struct {
+	Cert *x509.Certificate
+	Key  crypto.Signer
+}
+
 // Key signs apps. It is made on first use.
 type Key struct {
 	dir    string
@@ -56,13 +64,21 @@ type Key struct {
 	key      crypto.Signer
 	cert     *x509.Certificate
 	provided bool
+	// former are the keys used before, oldest first. The same one can be there more than once.
+	former []Pair
 }
 
 // stored is what the sealed file holds.
 type stored struct {
-	Key      []byte `json:"key"`
-	Cert     []byte `json:"cert"`
-	Provided bool   `json:"provided"`
+	Key      []byte       `json:"key"`
+	Cert     []byte       `json:"cert"`
+	Provided bool         `json:"provided"`
+	Former   []storedPair `json:"former,omitempty"`
+}
+
+type storedPair struct {
+	Key  []byte `json:"key"`
+	Cert []byte `json:"cert"`
 }
 
 // New opens the key kept in dataDir. name goes into the certificate of a key the server makes.
@@ -78,6 +94,23 @@ func (k *Key) Get() (*x509.Certificate, crypto.Signer, error) {
 		return nil, nil, err
 	}
 	return k.cert, k.key, nil
+}
+
+// History is the first key this server ever had, and every key up to the current one, each once.
+// A key that came back counts where it was used last, so that the current one always ends the list.
+func (k *Key) History() (first Pair, all []Pair, err error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if err := k.load(); err != nil {
+		return Pair{}, nil, err
+	}
+	used := append(slices.Clone(k.former), Pair{k.cert, k.key})
+	for i, p := range used {
+		if !slices.ContainsFunc(used[i+1:], func(o Pair) bool { return o.Cert.Equal(p.Cert) }) {
+			all = append(all, p)
+		}
+	}
+	return used[0], all, nil
 }
 
 // Info describes the current key.
@@ -107,6 +140,9 @@ func Fingerprint(c *x509.Certificate) string {
 func (k *Key) Renew() error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if err := k.load(); err != nil {
+		return err
+	}
 	return k.create()
 }
 
@@ -128,6 +164,9 @@ func (k *Key) Provide(file []byte, password string) error {
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if err := k.load(); err != nil {
+		return err
+	}
 	if cert == nil {
 		if cert, err = k.selfSign(key); err != nil {
 			return err
@@ -233,10 +272,22 @@ func (k *Key) load() error {
 	if err != nil {
 		return err
 	}
-	k.key, k.cert, k.provided = key, cert, st.Provided
+	var former []Pair
+	for _, f := range st.Former {
+		p := Pair{}
+		if p.Key, err = parseKey(f.Key); err != nil {
+			return err
+		}
+		if p.Cert, err = x509.ParseCertificate(f.Cert); err != nil {
+			return err
+		}
+		former = append(former, p)
+	}
+	k.key, k.cert, k.provided, k.former = key, cert, st.Provided, former
 	return nil
 }
 
+// create makes a new key. The caller has loaded the one before, if there is any.
 func (k *Key) create() error {
 	key, err := rsa.GenerateKey(rand.Reader, 3072)
 	if err != nil {
@@ -267,12 +318,25 @@ func (k *Key) selfSign(key crypto.Signer) (*x509.Certificate, error) {
 	return x509.ParseCertificate(der)
 }
 
+// save makes key the current one and keeps the one before.
 func (k *Key) save(key crypto.Signer, cert *x509.Certificate, provided bool) error {
-	der, err := x509.MarshalPKCS8PrivateKey(key)
-	if err != nil {
+	former := k.former
+	if k.cert != nil && !k.cert.Equal(cert) {
+		former = append(slices.Clone(former), Pair{k.cert, k.key})
+	}
+	st := stored{Cert: cert.Raw, Provided: provided}
+	var err error
+	if st.Key, err = x509.MarshalPKCS8PrivateKey(key); err != nil {
 		return err
 	}
-	plain, err := json.Marshal(stored{Key: der, Cert: cert.Raw, Provided: provided})
+	for _, p := range former {
+		der, err := x509.MarshalPKCS8PrivateKey(p.Key)
+		if err != nil {
+			return err
+		}
+		st.Former = append(st.Former, storedPair{Key: der, Cert: p.Cert.Raw})
+	}
+	plain, err := json.Marshal(st)
 	if err != nil {
 		return err
 	}
@@ -286,6 +350,6 @@ func (k *Key) save(key crypto.Signer, cert *x509.Certificate, provided bool) err
 	if err := os.Rename(tmp, k.path()); err != nil {
 		return err
 	}
-	k.key, k.cert, k.provided = key, cert, provided
+	k.key, k.cert, k.provided, k.former = key, cert, provided, former
 	return nil
 }

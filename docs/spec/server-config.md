@@ -78,13 +78,14 @@ updates:
 
 branding:
   name: Themis           # the product's name; Settings > Branding puts another in its place
+  appPrefix: app.themis  # what the Android app's id starts with; the server adds .uid and its UUID
 
 wake:                    # wake sleeping devices between check-ins (check-ins stay the fallback)
   unifiedPush: true      # accept UnifiedPush endpoints from devices that have a distributor app (e.g. ntfy)
   fcm:                   # your own Firebase project; off until every field is set
     credentialsFile: ""  # service-account JSON key (Firebase > Project settings > Service accounts)
     projectId: ""        # from google-services.json: project_info.project_id
-    appId: ""            # client[].client_info.mobilesdk_app_id (the Android app registered with the agent's package name)
+    appId: ""            # client[].client_info.mobilesdk_app_id (the Android app registered with the name from Settings > Agents)
     apiKey: ""           # client[].api_key[].current_key
     senderId: ""         # project_info.project_number
 ```

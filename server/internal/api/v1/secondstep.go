@@ -130,7 +130,7 @@ func registerSecondStep(api huma.API, d *Deps) {
 			Password string `json:"password" minLength:"1" maxLength:"1024"`
 		}
 	}
-	huma.Register(api, huma.Operation{OperationID: "confirm-my-password", Method: http.MethodPost, Path: Prefix + "/me/confirm", Tags: me, Summary: "Give your password again, which allows changes to the second step for ten minutes", DefaultStatus: http.StatusNoContent},
+	huma.Register(api, huma.Operation{OperationID: "confirm-my-password", Method: http.MethodPost, Path: Prefix + "/me/confirm", Tags: me, Summary: "Give your password again, which for ten minutes allows changes to the second step and to the app's name (POST /app-id)", DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *confirmIn) (*struct{}, error) {
 			p, err := inBrowser(ctx)
 			if err != nil {

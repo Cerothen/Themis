@@ -5,6 +5,9 @@
   "/app-files": [
     "devices.install"
   ],
+  "/app-id": [
+    "devices.view"
+  ],
   "/apps": [
     "devices.view",
     "policies.view"

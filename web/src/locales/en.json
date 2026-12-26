@@ -682,6 +682,8 @@
       "call_emergency": "Emergency call",
       "device_quiet": "Device went quiet",
       "device_tier_drop": "Control level dropped",
+      "device_update_blocked": "App update blocked",
+      "device_other_agent": "Second device app found",
       "time_overuse": "Overuse warning",
       "earning_revoked": "Clicked through learning games",
       "chore_ticked": "Chore ticked",

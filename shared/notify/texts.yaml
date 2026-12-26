@@ -107,6 +107,21 @@ texts:
     fr: { title: "{device} est revenu à son propre écran d'accueil", body: "L'écran d'accueil de l'application échouait sans cesse et y a été désactivé. Le blocage et les limites de temps continuent." }
     de: { title: "{device} hat wieder seinen eigenen Startbildschirm", body: "Der Startbildschirm der App ist mehrmals abgestürzt und wurde dort ausgeschaltet. Sperren und Zeitlimits gelten weiter." }
     it: { title: "{device} è tornato alla propria schermata iniziale", body: "La schermata iniziale dell'app continuava a bloccarsi ed è stata disattivata. I blocchi e i limiti di tempo restano attivi." }
+  device.update_blocked:
+    en: { title: "{device} could not update its app", body: "Version {version}: {why}. The device's page says what to do." }
+    fr: { title: "{device} n'a pas pu mettre à jour son application", body: "Version {version} : {why}. La page de l'appareil indique quoi faire." }
+    de: { title: "{device} konnte die App nicht aktualisieren", body: "Version {version}: {why}. Auf der Seite des Geräts steht, was zu tun ist." }
+    it: { title: "{device} non ha potuto aggiornare l'app", body: "Versione {version}: {why}. La pagina del dispositivo indica cosa fare." }
+  device.other_agent:
+    en: { title: "{device} has a second app that controls devices", body: "“{app}” could not be switched off from here. Remove it on the device: two such apps work against each other." }
+    fr: { title: "{device} a une deuxième application de contrôle", body: "« {app} » n'a pas pu être désactivée à distance. Supprimez-la sur l'appareil : deux applications de ce type se gênent." }
+    de: { title: "{device} hat eine zweite App zur Gerätekontrolle", body: "„{app}“ ließ sich von hier aus nicht ausschalten. Entfernen Sie sie am Gerät: Zwei solche Apps arbeiten gegeneinander." }
+    it: { title: "{device} ha una seconda app di controllo", body: "«{app}» non si è potuta disattivare da qui. La rimuova sul dispositivo: due app di questo tipo si ostacolano." }
+  device.other_agent_off:
+    en: { title: "{device} had a second app that controls devices", body: "“{app}” was switched off there, because two such apps work against each other." }
+    fr: { title: "{device} avait une deuxième application de contrôle", body: "« {app} » y a été désactivée, car deux applications de ce type se gênent." }
+    de: { title: "{device} hatte eine zweite App zur Gerätekontrolle", body: "„{app}“ wurde dort ausgeschaltet, weil zwei solche Apps gegeneinander arbeiten." }
+    it: { title: "{device} aveva una seconda app di controllo", body: "«{app}» è stata disattivata, perché due app di questo tipo si ostacolano." }
   device.lockout_expiring:
     en: { title: "{device} has not been in contact", body: "Its anti-lockout expiry is in {left}. Connect it to the server's network to reset the countdown." }
     fr: { title: "{device} n'a pas donné de nouvelles", body: "Son délai anti-blocage expire dans {left}. Connectez l'appareil au réseau du serveur pour relancer le compte à rebours." }
@@ -137,6 +152,10 @@ words:
   tier.accessibility: { en: Accessibility, fr: Accessibilité, de: Bedienungshilfe, it: Accessibilità }
   tier.device_admin: { en: Device admin, fr: "Administrateur de l'appareil", de: Geräteadministrator, it: Amministratore del dispositivo }
   tier.device_owner: { en: Device owner, fr: "Propriétaire de l'appareil", de: Geräteeigentümer, it: Proprietario del dispositivo }
+  update.verification: { en: Android refused the app because it doesn't know its developer, fr: "Android a refusé l'application car il ne connaît pas son développeur", de: "Android hat die App abgelehnt, weil es ihren Entwickler nicht kennt", it: "Android ha rifiutato l'app perché non ne conosce lo sviluppatore" }
+  update.tap: { en: Android wants someone to confirm it on the device, fr: "Android demande une confirmation sur l'appareil", de: Android verlangt eine Bestätigung am Gerät, it: Android chiede una conferma sul dispositivo }
+  update.key: { en: the app is signed with a key the device doesn't accept, fr: "l'application est signée avec une clé que l'appareil n'accepte pas", de: "die App ist mit einem Schlüssel signiert, den das Gerät nicht annimmt", it: "l'app è firmata con una chiave che il dispositivo non accetta" }
+  update.other: { en: the installation failed, fr: "l'installation a échoué", de: die Installation ist fehlgeschlagen, it: "l'installazione non è riuscita" }
   approve: { en: Approve, fr: Accepter, de: Erlauben, it: Approva }
   approved: { en: Approved, fr: Accepté, de: Erlaubt, it: Approvato }
   refuse: { en: Reject, fr: Refuser, de: Ablehnen, it: Rifiuta }

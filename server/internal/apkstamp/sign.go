@@ -10,9 +10,11 @@ import (
 	"crypto/x509"
 	"encoding/binary"
 	"errors"
+
+	"github.com/Cerothen/themis/server/internal/signing"
 )
 
-// Signature algorithms of APK Signature Scheme v2, both over SHA-256 digests of 1 MB chunks.
+// Signature algorithms of APK Signature Scheme v2 and v3, both over SHA-256 digests of 1 MB chunks.
 const (
 	algRSA   uint32 = 0x0103 // PKCS #1 v1.5
 	algECDSA uint32 = 0x0201
@@ -20,18 +22,28 @@ const (
 
 const chunkSize = 1 << 20
 
-// Sign returns a copy of apk signed with key by APK Signature Scheme v2, which every Android from
-// 7.0 on checks. Signatures and stamps the file had are dropped. The format is described at
-// https://source.android.com/docs/security/features/apksigning/v2
-func Sign(apk []byte, cert *x509.Certificate, key crypto.Signer) ([]byte, error) {
-	var alg uint32
-	switch key.Public().(type) {
-	case *rsa.PublicKey:
-		alg = algRSA
-	case *ecdsa.PublicKey:
-		alg = algECDSA
-	default:
-		return nil, errors.New("only RSA and elliptic curve keys can sign an APK")
+// Ids of APK Signature Scheme v3, which adds a signer's earlier keys to its signature.
+const (
+	attrRotation   uint32 = 0x3ba06f8c // v3: the signer's history
+	attrNewerThere uint32 = 0xbeeff00d // v2: a v3 signature exists, so its absence means tampering
+	rotationMinSDK        = 28         // Android 9, the first to know v3
+	maxSDK                = 0x7fffffff
+	// An earlier key vouches for data the old app installed, shared users, permissions and
+	// accounts, but can't take the app back (which would be 8). These are Android's defaults.
+	formerKeyMay = 1 | 2 | 4 | 16
+)
+
+// Sign returns a copy of apk signed by the last of keys. Signatures and stamps the file had are
+// dropped. The formats are described at
+// https://source.android.com/docs/security/features/apksigning/v2 and .../v3
+//
+// keys is the signer's history, oldest first and without repetitions, in which every key vouches
+// for the next: Android 9 and later accept the app as an update of one signed by any of them.
+// Android 8 knows no history and only checks base, the key its devices have known from the start.
+// With a single key that is base too, one signature serves every version.
+func Sign(apk []byte, base signing.Pair, keys ...signing.Pair) ([]byte, error) {
+	if len(keys) == 0 {
+		keys = []signing.Pair{base}
 	}
 	eocd := findEOCD(apk)
 	if eocd < 0 {
@@ -50,23 +62,94 @@ func Sign(apk []byte, cert *x509.Certificate, key crypto.Signer) ([]byte, error)
 	// The signature covers the end record as if the directory followed the entries directly.
 	end := bytes.Clone(apk[eocd:])
 	binary.LittleEndian.PutUint32(end[16:], uint32(entries))
+	sum := digest(apk[:entries], directory, end)
 
+	last := keys[len(keys)-1]
+	if len(keys) == 1 && last.Cert.Equal(base.Cert) {
+		v2, err := sign(sum, base, nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		return assemble(apk[:entries], []pair{{id: v2ID, value: v2}}, directory, end)
+	}
+	v2, err := sign(sum, base, nil, lp(u32(attrNewerThere), u32(3)))
+	if err != nil {
+		return nil, err
+	}
+	history, err := rotation(keys)
+	if err != nil {
+		return nil, err
+	}
+	v3, err := sign(sum, last, concat(u32(rotationMinSDK), u32(maxSDK)), lp(u32(attrRotation), history))
+	if err != nil {
+		return nil, err
+	}
+	return assemble(apk[:entries], []pair{{id: v2ID, value: v2}, {id: v3ID, value: v3}}, directory, end)
+}
+
+// sign makes the block of the one signer. sdks is the range of Android versions a v3 signature is
+// for, nil for v2; attrs are its extra attributes, each with its length in front.
+func sign(sum []byte, by signing.Pair, sdks, attrs []byte) ([]byte, error) {
+	alg, err := algorithm(by)
+	if err != nil {
+		return nil, err
+	}
 	signed := concat(
-		lp(lp(u32(alg), lp(digest(apk[:entries], directory, end)))),
-		lp(lp(cert.Raw)),
-		lp(),
+		lp(lp(u32(alg), lp(sum))),
+		lp(lp(by.Cert.Raw)),
+		sdks,
+		lp(attrs),
 	)
-	sum := sha256.Sum256(signed)
-	sig, err := key.Sign(rand.Reader, sum[:], crypto.SHA256)
+	sig, err := signature(by, signed)
 	if err != nil {
 		return nil, err
 	}
-	spki, err := x509.MarshalPKIXPublicKey(key.Public())
+	spki, err := x509.MarshalPKIXPublicKey(by.Key.Public())
 	if err != nil {
 		return nil, err
 	}
-	signer := lp(lp(signed), lp(lp(u32(alg), lp(sig))), lp(spki))
-	return assemble(apk[:entries], []pair{{id: v2ID, value: lp(signer)}}, directory, end)
+	return lp(lp(lp(signed), sdks, lp(lp(u32(alg), lp(sig))), lp(spki))), nil
+}
+
+// rotation is the proof that each key was named by the one before it.
+func rotation(keys []signing.Pair) ([]byte, error) {
+	out := u32(1)
+	var before uint32 // the algorithm the key before signs with
+	for i, k := range keys {
+		alg, err := algorithm(k)
+		if err != nil {
+			return nil, err
+		}
+		signed := concat(lp(k.Cert.Raw), u32(before))
+		var sig []byte
+		if i > 0 {
+			if sig, err = signature(keys[i-1], signed); err != nil {
+				return nil, err
+			}
+		}
+		next := alg
+		if i == len(keys)-1 {
+			next = 0
+		}
+		out = append(out, lp(lp(signed), u32(formerKeyMay), u32(next), lp(sig))...)
+		before = alg
+	}
+	return out, nil
+}
+
+func algorithm(p signing.Pair) (uint32, error) {
+	switch p.Key.Public().(type) {
+	case *rsa.PublicKey:
+		return algRSA, nil
+	case *ecdsa.PublicKey:
+		return algECDSA, nil
+	}
+	return 0, errors.New("only RSA and elliptic curve keys can sign an APK")
+}
+
+func signature(by signing.Pair, data []byte) ([]byte, error) {
+	sum := sha256.Sum256(data)
+	return by.Key.Sign(rand.Reader, sum[:], crypto.SHA256)
 }
 
 // digest is the v2 content digest: a hash over the hashes of all chunks of the sections.

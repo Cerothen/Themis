@@ -323,6 +323,7 @@ func registerOps(api huma.API, d *Deps) {
 		})
 
 	registerSigning(api, d, require)
+	registerAppID(api, d, require)
 
 	srv := []string{"Server"}
 	huma.Register(api, huma.Operation{OperationID: "get-backups", Method: http.MethodGet, Path: Prefix + "/backups", Tags: srv, Summary: "Backup schedule and recent runs"},

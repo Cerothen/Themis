@@ -226,26 +226,44 @@ func Register(api huma.API, d *Deps) {
 			if err != nil {
 				return nil, huma.Error422UnprocessableEntity("invalid key")
 			}
-			id, preset, err := d.Devices.Enroll(ctx, in.Body.Token, base64.StdEncoding.EncodeToString(pub), in.Body.Info)
+			dev, err := d.Devices.Enroll(ctx, in.Body.Token, base64.StdEncoding.EncodeToString(pub), in.Body.Info)
 			if errors.Is(err, devices.ErrInvalidToken) {
 				return nil, huma.Error401Unauthorized("invalid or expired enrolment ticket")
 			}
 			if err != nil {
 				return nil, huma.Error422UnprocessableEntity(err.Error())
 			}
-			cert, err := d.CA.Issue(ctx, d.DB, id, der, d.Now())
+			id := dev.ID
+			if dev.Again {
+				err = letGo(ctx, d, "set_up_again", append(dev.Gone, id)...)
+				for _, account := range dev.Gone {
+					if err == nil {
+						_, err = entity.Delete(ctx, d.DB, "device", account)
+					}
+				}
+			}
+			var cert *x509.Certificate
 			if err == nil {
+				cert, err = d.CA.Issue(ctx, d.DB, id, der, d.Now())
+			}
+			if err == nil && !dev.Again { // a known device keeps its PIN
 				_, err = d.RotatePIN(ctx, d.DB, id)
 			}
 			if err != nil {
-				_, _ = d.DB.ExecContext(ctx, `DELETE FROM device WHERE id = ?`, id)
+				if !dev.Again {
+					_, _ = d.DB.ExecContext(ctx, `DELETE FROM device WHERE id = ?`, id)
+				}
 				return nil, err
 			}
-			audit(ctx, d, id, "device.enrolled", nil)
+			what := "device.enrolled"
+			if dev.Again {
+				what = "device.set_up_again"
+			}
+			audit(ctx, d, id, what, nil)
 			d.Changed(ctx, "device", id)
 			chain := d.CA.ServerChain()
 			return &struct{ Body Identity }{Identity{DeviceID: id, Certificate: base64.StdEncoding.EncodeToString(cert.Raw),
-				CA: base64.StdEncoding.EncodeToString(chain[1]), ServerChain: chainB64(chain), Preset: preset}}, nil
+				CA: base64.StdEncoding.EncodeToString(chain[1]), ServerChain: chainB64(chain), Preset: dev.Preset}}, nil
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "device-session", Method: http.MethodPost, Path: Prefix + "/session", Tags: tags,
@@ -370,6 +388,10 @@ func Register(api huma.API, d *Deps) {
 			}
 			var prevTier string
 			_ = d.DB.QueryRowContext(ctx, `SELECT control_tier FROM device WHERE id = ?`, id).Scan(&prevTier)
+			before, err := d.Devices.Get(ctx, id)
+			if err != nil {
+				return nil, err
+			}
 			n, gone, err := d.Devices.Checkin(ctx, id, in.Body.Status)
 			if err != nil {
 				return nil, err
@@ -384,6 +406,7 @@ func Register(api huma.API, d *Deps) {
 				audit(ctx, d, id, "device.tier_dropped", map[string]string{"from": prevTier, "to": in.Body.ControlTier})
 				d.Tell(notify.Message{Event: "device.tier_drop", DeviceID: id, Urgency: "high", Args: notify.Args{"device": deviceName(ctx, d.DB, id), "from": notify.Word("tier." + prevTier), "to": notify.Word("tier." + in.Body.ControlTier)}, URL: "/devices?open=device:" + id})
 			}
+			tellNews(ctx, d, before, in.Body.Status)
 			out := CheckinResult{Pending: n, Handshake: version.Check(in.Body.AgentVersion, in.Body.MinServer), Wake: d.Wake.Offer(ctx, id)}
 			if err := d.DB.QueryRowContext(ctx, `SELECT revision FROM rules_revision WHERE id = 1`).Scan(&out.Revision); err != nil {
 				return nil, err
@@ -447,7 +470,11 @@ func Register(api huma.API, d *Deps) {
 			}
 			if in.Body.OK && devices.RemovesDevice(cmd.Kind) {
 				// Offboard and erase end the enrolment: revoke, then forget.
-				if err := forget(ctx, d, dev, cmd.Kind); err != nil {
+				end := forget
+				if cmd.KeepsRecord() {
+					end = release
+				}
+				if err := end(ctx, d, dev, cmd.Kind); err != nil {
 					return nil, err
 				}
 			}
@@ -468,20 +495,74 @@ func Register(api huma.API, d *Deps) {
 		})
 }
 
+// tellNews tells parents once about each new thing that keeps a device's app from doing its work:
+// an update that can't be installed from here, and another app that manages devices.
+func tellNews(ctx context.Context, d *Deps, before *devices.Device, now devices.Status) {
+	say := func(event string, args notify.Args) {
+		args["device"] = deviceName(ctx, d.DB, before.ID)
+		d.Tell(notify.Message{Event: event, DeviceID: before.ID, Args: args, URL: "/devices?open=device:" + before.ID})
+	}
+	if p := now.Problem; p != nil && (before.Problem == nil || before.Problem.Version != p.Version || before.Problem.Reason != p.Reason) {
+		audit(ctx, d, before.ID, "device.update_blocked", p)
+		say("device.update_blocked", notify.Args{"version": p.Version, "why": notify.Word("update." + p.Reason)})
+	}
+	for _, o := range now.OtherAgents {
+		if slices.ContainsFunc(before.OtherAgents, func(b devices.OtherAgent) bool { return b.Package == o.Package && b.Off == o.Off }) {
+			continue
+		}
+		audit(ctx, d, before.ID, "device.other_agent", o)
+		event := "device.other_agent"
+		if o.Off {
+			event = "device.other_agent_off"
+		}
+		say(event, notify.Args{"app": orDefault(o.Label, o.Package)})
+	}
+}
+
+// letGo ends what the apps of devices may do here.
+func letGo(ctx context.Context, d *Deps, why string, devs ...string) error {
+	for _, id := range devs {
+		if err := d.CA.Revoke(ctx, d.DB, id, why, d.Now()); err != nil {
+			return err
+		}
+		d.Logs.Forget(id)
+	}
+	return nil
+}
+
+// release lets go of the app on a device that is to be set up again: it can't sign in any more,
+// but the device keeps its settings and history. The user accounts on it must go for that, and
+// leave their history to it.
+func release(ctx context.Context, d *Deps, dev, why string) error {
+	accounts, err := d.Devices.Release(ctx, dev)
+	if err != nil {
+		return err
+	}
+	if err := letGo(ctx, d, why, append(accounts, dev)...); err != nil {
+		return err
+	}
+	for _, id := range accounts {
+		if _, err := entity.Delete(ctx, d.DB, "device", id); err != nil {
+			return err
+		}
+	}
+	d.Changed(ctx, "device", dev)
+	return nil
+}
+
 // forget revokes a device's certificate and removes it, with the user accounts on it.
 func forget(ctx context.Context, d *Deps, dev, why string) error {
 	accounts, err := d.Devices.UserDevices(ctx, dev)
 	if err != nil {
 		return err
 	}
+	if err := letGo(ctx, d, why, append(accounts, dev)...); err != nil {
+		return err
+	}
 	for _, id := range append(accounts, dev) {
-		if err := d.CA.Revoke(ctx, d.DB, id, why, d.Now()); err != nil {
-			return err
-		}
 		if _, err := entity.Delete(ctx, d.DB, "device", id); err != nil {
 			return err
 		}
-		d.Logs.Forget(id)
 	}
 	d.Changed(ctx, "device", dev)
 	return nil

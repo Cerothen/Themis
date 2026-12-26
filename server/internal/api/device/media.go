@@ -138,9 +138,9 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 		})
 
 	// The agent package this device's system should run.
-	huma.Register(api, huma.Operation{OperationID: "device-latest-app", Method: http.MethodGet, Path: Prefix + "/app/latest", Tags: tags, Summary: "The agent package this server offers for the device's system; 404 when none"},
+	huma.Register(api, huma.Operation{OperationID: "device-latest-app", Method: http.MethodGet, Path: Prefix + "/app/latest", Tags: tags, Summary: "The agent package this server offers for the device; 404 when there is none, or when the device runs an Android app this server didn't give out"},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body agents.Package }, error) {
-			p, err := latest(ctx, d)
+			p, _, err := latest(ctx, d)
 			if err != nil {
 				return nil, err
 			}
@@ -148,11 +148,11 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 		})
 	huma.Register(api, huma.Operation{OperationID: "device-download-app", Method: http.MethodGet, Path: Prefix + "/app/package", Tags: tags, Summary: "Download that package (check its SHA-256)", Responses: binary("application/octet-stream")},
 		func(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) {
-			p, err := latest(ctx, d)
+			_, file, err := latest(ctx, d)
 			if err != nil {
 				return nil, err
 			}
-			return sendFile(d.Agents.File(p.ID), "application/octet-stream")
+			return sendFile(file, "application/octet-stream")
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "device-custom-game", Method: http.MethodGet, Path: Prefix + "/custom-games/{id}/versions/{version}/package", Tags: tags, Summary: "Download a game package; check its SHA-256 before unpacking", Responses: binary("application/x-tar")},
@@ -248,18 +248,19 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 }
 
 // latest is the default package for the calling device's system.
-func latest(ctx context.Context, d *Deps) (*agents.Package, error) {
+func latest(ctx context.Context, d *Deps) (*agents.Package, string, error) {
 	dev, err := need(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	var osName string
-	if err := d.DB.QueryRowContext(ctx, `SELECT os FROM device WHERE id = ?`, dev).Scan(&osName); err != nil {
-		return nil, err
+	var osName, pkg string
+	var sdk int
+	if err := d.DB.QueryRowContext(ctx, `SELECT os, package_name, sdk FROM device WHERE id = ?`, dev).Scan(&osName, &pkg, &sdk); err != nil {
+		return nil, "", err
 	}
-	p, err := d.Agents.Default(ctx, osName)
-	if err != nil {
-		return nil, huma.Error404NotFound("no app package has been uploaded for this system")
+	p, file, err := d.Agents.ForDevice(ctx, osName, pkg, sdk)
+	if errors.Is(err, agents.ErrNotFound) {
+		return nil, "", huma.Error404NotFound("there is no app package for this device")
 	}
-	return p, nil
+	return p, file, err
 }

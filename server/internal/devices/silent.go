@@ -20,7 +20,7 @@ type Quiet struct {
 func (s *Service) SilentSweep(ctx context.Context, after time.Duration, online func(string) bool) (silent, back []Quiet, err error) {
 	now := s.now()
 	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, last_seen_at, battery, silent_since IS NOT NULL, coalesce(last_seen_at >= silent_since, 0)
-		FROM device WHERE parent_id IS NULL AND last_seen_at IS NOT NULL AND (silent_since IS NOT NULL OR max(last_seen_at, coalesce(next_checkin_at, '')) < ?)`, ts(now.Add(-after)))
+		FROM device WHERE parent_id IS NULL AND released_at IS NULL AND last_seen_at IS NOT NULL AND (silent_since IS NOT NULL OR max(last_seen_at, coalesce(next_checkin_at, '')) < ?)`, ts(now.Add(-after)))
 	if err != nil {
 		return nil, nil, err
 	}

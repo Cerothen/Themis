@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -89,6 +91,12 @@ func Origin(publicURL string, r *http.Request) string {
 	return scheme + "://" + r.Host
 }
 
+// Errors of a sign-in at the identity provider.
+var (
+	ErrRefused  = errors.New("the identity provider refused")
+	ErrNotFresh = errors.New("the identity provider didn't say that the person signed in just now")
+)
+
 const (
 	sessOIDCState    = "oidcState"
 	sessOIDCVerifier = "oidcVerifier"
@@ -96,10 +104,17 @@ const (
 	sessOIDCReturn   = "oidcReturn"
 	sessOIDCRedirect = "oidcRedirect"
 	sessOIDCIDToken  = "oidcIdToken"
+	// Set while somebody who is signed in proves it again: who, and when they set out.
+	sessOIDCConfirm   = "oidcConfirm"
+	sessOIDCConfirmAt = "oidcConfirmAt"
 )
 
-// StartOIDC stores the flow state in the session and returns the IdP URL.
-func (s *Service) StartOIDC(r *http.Request, returnTo string) (string, error) {
+// clockSkew is how far the identity provider's clock may be off.
+const clockSkew = time.Minute
+
+// StartOIDC stores the flow state in the session and returns the IdP URL. With confirm the person
+// p, who is signed in, has to prove it again there: a sign-in the provider remembers won't do.
+func (s *Service) StartOIDC(r *http.Request, returnTo string, confirm *Principal) (string, error) {
 	ctx := r.Context()
 	o, err := s.Provider(ctx)
 	if err != nil {
@@ -117,12 +132,50 @@ func (s *Service) StartOIDC(r *http.Request, returnTo string) (string, error) {
 	oc := o.oauth
 	oc.RedirectURL = Origin(s.Cfg.PublicURL, r) + CallbackPath
 	s.Sessions.Put(ctx, sessOIDCRedirect, oc.RedirectURL)
-	return oc.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), nil
+	s.Sessions.Remove(ctx, sessOIDCConfirm)
+	opts := []oauth2.AuthCodeOption{oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)}
+	if confirm != nil {
+		s.Sessions.Put(ctx, sessOIDCConfirm, confirm.UserID)
+		s.Sessions.Put(ctx, sessOIDCConfirmAt, int(s.Now().Unix()))
+		opts = append(opts, oauth2.SetAuthURLParam("prompt", "login"), oauth2.SetAuthURLParam("max_age", "0"))
+	}
+	return oc.AuthCodeURL(state, opts...), nil
 }
 
 // FinishOIDC validates the callback, signs the user in and returns the local
-// path to send the browser to.
-func (s *Service) FinishOIDC(r *http.Request, state, code string) (string, error) {
+// path to send the browser to. refused is the provider's own error, if it sent one. When the
+// person only had to prove who they are, the path says how that went ("confirm").
+func (s *Service) FinishOIDC(r *http.Request, state, code, refused string) (string, error) {
+	ctx := r.Context()
+	confirm, back := s.Sessions.PopString(ctx, sessOIDCConfirm), s.Sessions.GetString(ctx, sessOIDCReturn)
+	to, err := "", ErrRefused
+	if refused == "" {
+		to, err = s.finishOIDC(r, state, code, confirm)
+	}
+	if confirm == "" {
+		return to, err
+	}
+	result := "done"
+	switch {
+	case errors.Is(err, ErrNotFresh):
+		result = "not_fresh"
+	case err != nil:
+		result = "failed"
+	}
+	if err != nil {
+		slog.Warn("a person could not be confirmed by single sign-on", "error", err, "refused", refused)
+	}
+	u, err := url.Parse(back)
+	if err != nil {
+		return "/", nil
+	}
+	q := u.Query()
+	q.Set("confirm", result)
+	u.RawQuery = q.Encode()
+	return u.String(), nil
+}
+
+func (s *Service) finishOIDC(r *http.Request, state, code, confirm string) (string, error) {
 	ctx := r.Context()
 	o, err := s.Provider(ctx)
 	if err != nil {
@@ -152,6 +205,9 @@ func (s *Service) FinishOIDC(r *http.Request, state, code string) (string, error
 	}
 	if idt.Nonce != nonce {
 		return "", errors.New("nonce mismatch")
+	}
+	if confirm != "" {
+		return "", s.confirmOIDC(ctx, idt, confirm)
 	}
 	var claims map[string]any
 	if err := idt.Claims(&claims); err != nil {
@@ -184,6 +240,30 @@ func (s *Service) FinishOIDC(r *http.Request, state, code string) (string, error
 		returnTo = "/"
 	}
 	return returnTo, nil
+}
+
+// confirmOIDC notes that the person who is signed in has just signed in at the provider as well.
+func (s *Service) confirmOIDC(ctx context.Context, idt *oidc.IDToken, userID string) error {
+	started := s.Sessions.PopInt(ctx, sessOIDCConfirmAt)
+	var is int
+	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM user_identity WHERE user_id = ? AND provider = 'oidc' AND issuer = ? AND subject = ?`,
+		userID, idt.Issuer, idt.Subject).Scan(&is); err != nil {
+		return err
+	}
+	if is == 0 || s.Sessions.GetString(ctx, sessUser) != userID {
+		return errors.New("somebody else signed in at the identity provider")
+	}
+	var c struct {
+		AuthTime int64 `json:"auth_time"`
+	}
+	if err := idt.Claims(&c); err != nil {
+		return err
+	}
+	if started == 0 || c.AuthTime < int64(started)-int64(clockSkew.Seconds()) {
+		return ErrNotFresh
+	}
+	s.Sessions.Put(ctx, sessConfirmed, s.Now().Add(confirmFor).Unix())
+	return nil
 }
 
 func identityFromClaims(c config.OIDC, issuer, subject string, claims map[string]any) ExternalIdentity {
