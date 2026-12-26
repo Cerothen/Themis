@@ -16,6 +16,8 @@
 
 ### Improved
 
+- **One upload for agents:** choose the file under Settings › Agents, and the server sees which system it is for.
+- **Clearer version lists** under Software and Settings › Agents: the latest version is in bold with a badge, *Active* marks the one devices get, and the name column has a filter that shows all versions of one app. Several old agent versions can be deleted at once.
 - **Delete old backups by hand** under Settings › Server, one or several at once (administrators).
 - **Single sign-on or forward auth, not both.** Turning one on turns the other off. If your server has both on, the update keeps single sign-on and turns forward auth off, unless only forward auth is set in the configuration file.
 - **The web app updates itself** as soon as the server has a new version, without refreshing several times. If you are in the middle of something, it offers **Update now** and waits. Coming from an older version, refresh one last time.
