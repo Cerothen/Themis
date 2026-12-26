@@ -120,7 +120,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
                 },
             )
             "backup_app" -> return AppBackup.run(ctx, cmd.id, need("package"))
-            "start_terminal" -> host.terminal.start(need("terminalId"), text("prompt"))
+            "start_terminal" -> host.terminal.start(need("terminalId"), text("prompt"), flag("elevate"))
             "set_lock_password" -> {
                 LockPassword.set(ctx, text("password"))?.let { throw IllegalStateException(it) }
                 return message(if (text("password").isEmpty()) "Screen lock removed" else "Screen lock set")

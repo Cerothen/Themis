@@ -470,7 +470,7 @@ Apps can then only come from a store. Updates of this app still work with full c
 
 ### Block USB debugging
 
-Developer options can’t be opened either. Applied after setup, and lifted while the rules are paused and before offboarding.
+Developer options can’t be opened either. Applied after setup, and lifted while the rules are paused, while you use an elevated terminal and before offboarding.
 
 | Under | Choices | Default | Systems | Needs |
 | --- | --- | --- | --- | --- |

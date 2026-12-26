@@ -1729,15 +1729,25 @@
   },
   "term": {
     "hint": "Ouvre une ligne de commande sur l’appareil. La personne qui l’utilise en est informée tant qu’elle est ouverte.",
-    "told": "L’appareil indique qu’un terminal est ouvert. Ctrl+Maj+C copie, Ctrl+V colle.",
+    "told": "L’appareil indique qu’un terminal est ouvert. Ctrl+C arrête ce qui tourne, ou copie le texte sélectionné. Ctrl+V colle.",
     "again": "Se reconnecter",
-    "plain": "Un shell simple avec les seuls droits de l’appli. Avec le débogage sans fil approuvé, Android 11 et versions ultérieures en ouvre un avec les droits d’adb.",
+    "plain": "Un shell simple avec les seuls droits de l’appli. « Plus de droits » en ouvre un avec les droits d’adb, même quand les règles bloquent le débogage USB. Les règles restent actives.",
+    "elevate": "Plus de droits",
+    "notElevated": "Droits non étendus : {{why}}",
+    "root": "👑 Ce shell a les droits root : il peut tout modifier ou supprimer sur l’appareil. Une erreur peut le rendre inutilisable.",
     "ended": "Le shell est terminé.",
     "why": {
       "no_answer": "L’appareil n’a pas répondu en deux minutes.",
       "lost": "La connexion à l’appareil est perdue.",
       "left": "Fermé parce que personne ne regardait.",
-      "closed": "Fermé."
+      "closed": "Fermé.",
+      "adb_android": "Il faut Android 11 ou une version ultérieure.",
+      "adb_unpaired": "L’appli n’a jamais été approuvée pour le débogage sans fil. Branchez l’appareil en USB et choisissez « Activer tout le reste » sous « Ajouter un appareil ».",
+      "adb_no_wifi": "L’appareil n’est pas connecté au Wi-Fi.",
+      "adb_network": "Android n’autorise pas encore le débogage sans fil sur ce réseau Wi-Fi. Si l’appareil le demande, autorisez-le puis réessayez.",
+      "adb_refused": "Le débogage sans fil ne fait plus confiance à l’appli. Branchez l’appareil en USB et choisissez « Activer tout le reste » sous « Ajouter un appareil ».",
+      "adb_timeout": "Le débogage sans fil n’a pas répondu à temps. Réessayez.",
+      "adb_old_app": "L’appli de l’appareil est trop ancienne. Mettez-la d’abord à jour."
     }
   },
   "appCategory": {

@@ -135,6 +135,9 @@ class Store(private val context: Context) {
     var sessionChildId: String? by text()
     /** Wall-clock millis until which restrictions are paused by the override PIN or a command. */
     var pausedUntil: Long by long()
+
+    /** This app turned wireless debugging on and has to turn it off again. */
+    var debuggingOn: Boolean by flag()
     /** Wrong sign-ins and PINs of the last minute, so a restart doesn't clear them. */
     var wrongTries: Int by int()
     /** Where the child moved the [CountdownBar]: the shares of the free room beside and above it. */

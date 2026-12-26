@@ -727,7 +727,11 @@ features:
         - tier: notify
           minSdk: 30
           api: Own wireless debugging (libadb-android)
-          notes: As much as adb shell, once wireless debugging was trusted during setup. Needs Wi-Fi.
+          notes: As much as adb shell, once wireless debugging was trusted during setup. Needs Wi-Fi. While the rules block USB debugging it takes Elevate in the terminal.
+        - tier: notify
+          minSdk: 26
+          api: su
+          notes: As root, where a parent gave the app root during setup.
     ios:
       support: none
     windows:
@@ -1508,7 +1512,7 @@ features:
         - tier: device_owner
           minSdk: 28
           api: "UserManager.DISALLOW_DEBUGGING_FEATURES"
-          notes: "Lifted while the rules are paused and before offboarding"
+          notes: "Lifted while the rules are paused, while the app uses the device's own adb (an elevated terminal) and before offboarding"
     ios:
       support: none
     windows:

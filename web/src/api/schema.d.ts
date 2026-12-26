@@ -4903,6 +4903,11 @@ export interface components {
             ended?: boolean;
             /** @description The shell takes whole lines and doesn't echo them */
             line?: boolean;
+            /**
+             * @description Android: what the shell may do. Sent once, when it opens
+             * @enum {string}
+             */
+            rights?: "app" | "adb" | "root";
             /** @description Why it ended, when it wasn't the shell itself */
             why?: string;
         };
@@ -6368,6 +6373,20 @@ export interface components {
             scopes: string[] | null;
             usernameClaim: string;
         };
+        "Open-terminalRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Open-terminalRequest.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            cols: number;
+            /** @description Android: a shell with the rights of adb, also while the rules block USB debugging. The session ends with a reason when there is none */
+            elevate?: boolean;
+            /** Format: int64 */
+            rows: number;
+        };
         "Open-terminalResponse": {
             /**
              * Format: uri
@@ -7480,18 +7499,14 @@ export interface components {
              * @description Pass as after to get what follows
              */
             next: number;
+            /** @description Android: what the shell may do: app, adb or root */
+            rights?: string;
             /** @description The device has opened the shell */
             started: boolean;
             /** @description Why it ended */
             why?: string;
         };
         TerminalSize: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/api/schemas/TerminalSize.json
-             */
-            readonly $schema?: string;
             /** Format: int64 */
             cols: number;
             /** Format: int64 */
@@ -12824,7 +12839,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TerminalSize"];
+                "application/json": components["schemas"]["Open-terminalRequest"];
             };
         };
         responses: {

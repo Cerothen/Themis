@@ -26,6 +26,9 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
     /** Screenshots and live views going on. */
     private val captures = java.util.concurrent.atomic.AtomicInteger()
     private var autoTime: Boolean? = null
+    /** This app uses the device's own adb; [debuggingBlocked] is what the rules want meanwhile. */
+    private var debuggingFree = false
+    private var debuggingBlocked = false
     private var wifi: Any? = null
     /** A push app a parent is removing: not protected again meanwhile. */
     private var leaving: String? = null
@@ -70,16 +73,19 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
      * approves one. [wakeApp] is the push app to protect. [full] sets everything again instead of
      * only what changed.
      */
+    @Synchronized
     fun apply(rules: ChildRules, paused: Boolean, holdClock: Boolean, inCall: Boolean, holdInstalls: Boolean, wakeApp: String?, full: Boolean) {
         if (full) leaving = null
         guard(wakeApp.takeIf { it != leaving }, full)
         if (full) { restrictions = null; cameraOff = null; captureOff = null; autoTime = null; wifi = null }
         fun blocked(feature: String) = !paused && rules.hardwareBlocked(feature)
-        val want = buildSet {
+        val wanted = buildSet {
             for ((setting, limits) in lockdowns) if (rules.flag(setting) && (!paused || holdClock && setting == "android.auto_time")) limits.forEach { add(it.key) }
             for ((feature, limit) in hardware) if (blocked(feature) && !(feature == "microphone" && inCall)) add(limit.key)
             if (holdInstalls) add(UserManager.DISALLOW_INSTALL_APPS)
         } intersect managed
+        debuggingBlocked = UserManager.DISALLOW_DEBUGGING_FEATURES in wanted
+        val want = if (debuggingFree) wanted - UserManager.DISALLOW_DEBUGGING_FEATURES else wanted
         val before = restrictions
         for (key in managed) {
             if (before != null && (key in before) == (key in want)) continue
@@ -141,6 +147,21 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
     /** Runs [block] with new user accounts allowed; Android forbids them by itself once there is a Device Owner. */
     fun <T> addingUser(block: () -> T): T = without(UserManager.DISALLOW_ADD_USER, block)
 
+    /**
+     * Lifts only the block of debugging while [free], and puts it back after. Android ends every adb
+     * connection as soon as that block is set, so it has to stay away for as long as one is used.
+     */
+    @Synchronized
+    fun freeDebugging(free: Boolean) {
+        val key = UserManager.DISALLOW_DEBUGGING_FEATURES
+        debuggingFree = free
+        // Before the first pass over the rules it isn't known what is set.
+        if (!debuggingBlocked && restrictions != null) return
+        DebugLog.i(TAG, "the block of debugging is ${if (free) "lifted for this app's own use" else "back"}")
+        if (free) { attempt(key) { dpm.clearUserRestriction(admin, key) }; restrictions = restrictions?.minus(key) }
+        else if (debuggingBlocked) { attempt(key) { dpm.addUserRestriction(admin, key) }; restrictions = restrictions?.plus(key) }
+    }
+
     /** Lifts one restriction for [block]; the next pass of the enforcement loop sets it again. */
     private fun <T> without(key: String, block: () -> T): T {
         val held = restrictions?.contains(key) == true
@@ -149,7 +170,9 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
     }
 
     /** Lifts everything this class can set. */
+    @Synchronized
     fun lift() {
+        debuggingBlocked = false
         guard(null, false)
         for (key in managed) attempt(key) { dpm.clearUserRestriction(admin, key) }
         attempt("camera") { dpm.setCameraDisabled(admin, false) }

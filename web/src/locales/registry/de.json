@@ -134,7 +134,7 @@
   "Installs": "Installationen",
   "Block installing from unknown sources": "Installation aus unbekannten Quellen blockieren",
   "Block USB debugging": "USB-Debugging blockieren",
-  "Developer options can’t be opened either. Applied after setup, and lifted while the rules are paused and before offboarding.": "Auch die Entwickleroptionen lassen sich dann nicht öffnen. Gilt nach der Einrichtung und wird aufgehoben, solange die Regeln pausiert sind und vor dem Ende der Verwaltung.",
+  "Developer options can’t be opened either. Applied after setup, and lifted while the rules are paused, while you use an elevated terminal and before offboarding.": "Auch die Entwickleroptionen lassen sich dann nicht öffnen. Gilt nach der Einrichtung und wird aufgehoben, solange die Regeln pausiert sind, solange ein Terminal mit mehr Rechten offen ist und vor dem Ende der Verwaltung.",
   "Block deleting apps": "Löschen von Apps blockieren",
   "Block Task Manager for the child account": "Task-Manager für das Kinderkonto blockieren",
   "Block System Settings for the child account": "Systemeinstellungen für das Kinderkonto blockieren",

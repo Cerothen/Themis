@@ -35,10 +35,11 @@ export class LineEditor {
         send += `${line}\n`;
       } else if (c === '\x7f' || c === '\b') {
         if (this.line.pop() !== undefined) echo += '\b \b';
-      } else if (c === '\x03') {
+      } else if (c === '\x03' || c === '\x18') {
+        // Nothing in such a shell could read Ctrl+X, so it stops what runs too.
         this.line = [];
-        echo += '^C\r\n';
-        send += '\n'; // for a new prompt
+        echo += c === '\x03' ? '^C\r\n' : '^X\r\n';
+        send += '\x03\n'; // the device makes a signal of it; the shell answers with a new prompt
       } else if (c === '\t' || c >= ' ') {
         const shown = c === '\t' ? ' ' : c;
         this.line.push(shown);

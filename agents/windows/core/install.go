@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -184,6 +185,9 @@ func (a *Agent) terminal(id, prompt string) error {
 		}()
 		failed := 0
 		for {
+			if sh.Line() { // without a console Ctrl+C can't reach a program, and the shell would take it for text
+				in.Data = bytes.ReplaceAll(in.Data, []byte{3}, nil)
+			}
 			if len(in.Data) > 0 {
 				if _, err := sh.Write(in.Data); err != nil {
 					return

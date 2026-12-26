@@ -13,7 +13,6 @@ import android.os.PersistableBundle
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
-import android.provider.Settings
 import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -227,17 +226,13 @@ object DeviceUsers {
         if (!Offboarding.canRemoveSilently(ctx)) return false
         val id = user.hashCode() // the user's id; there is no public way to read it
         return try {
-            Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 1)
-            LocalAdb(ctx).use { adb ->
-                if (!adb.connectHere(ctx, 20_000)) return false
+            LocalAdb.open(ctx).use { adb ->
                 for (c in SelfPromotion.commands(ctx, id)) DebugLog.i(TAG, "$c: ${adb.shell(c).ifEmpty { "ok" }}")
                 true
             }
         } catch (e: Exception) {
             DebugLog.w(TAG, "could not allow usage access in the new account", e)
             false
-        } finally {
-            runCatching { Settings.Global.putInt(ctx.contentResolver, "adb_wifi_enabled", 0) }
         }
     }
 }

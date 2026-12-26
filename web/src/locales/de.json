@@ -1729,15 +1729,25 @@
   },
   "term": {
     "hint": "Öffnet eine Befehlszeile auf dem Gerät. Wer es benutzt, sieht einen Hinweis, solange sie offen ist.",
-    "told": "Das Gerät zeigt an, dass ein Terminal offen ist. Strg+Umschalt+C kopiert, Strg+V fügt ein.",
+    "told": "Das Gerät zeigt an, dass ein Terminal offen ist. Strg+C beendet, was gerade läuft, oder kopiert markierten Text. Strg+V fügt ein.",
     "again": "Neu verbinden",
-    "plain": "Eine einfache Shell mit den Rechten der App. Ist das Debugging über WLAN eingerichtet, öffnet Android ab Version 11 eine mit den Rechten von adb.",
+    "plain": "Eine einfache Shell mit den Rechten der App. „Mehr Rechte“ öffnet eine mit den Rechten von adb, auch wenn die Regeln USB-Debugging sperren. Die Regeln bleiben aktiv.",
+    "elevate": "Mehr Rechte",
+    "notElevated": "Keine weiteren Rechte: {{why}}",
+    "root": "👑 Diese Shell hat Root-Rechte: Sie darf alles auf dem Gerät ändern oder löschen. Fehler können das Gerät unbrauchbar machen.",
     "ended": "Die Shell wurde beendet.",
     "why": {
       "no_answer": "Das Gerät hat zwei Minuten lang nicht geantwortet.",
       "lost": "Die Verbindung zum Gerät ist abgebrochen.",
       "left": "Es wurde geschlossen, weil niemand zugesehen hat.",
-      "closed": "Es wurde geschlossen."
+      "closed": "Es wurde geschlossen.",
+      "adb_android": "Dafür ist Android 11 oder neuer nötig.",
+      "adb_unpaired": "Die App wurde nie für das Debugging über WLAN zugelassen. Verbinde das Gerät per USB und wähle unter „Gerät hinzufügen“ „Alles Weitere einschalten“.",
+      "adb_no_wifi": "Das Gerät ist nicht im WLAN.",
+      "adb_network": "Android erlaubt das Debugging in diesem WLAN noch nicht. Wenn das Gerät fragt, erlaube es dort und versuche es erneut.",
+      "adb_refused": "Das Debugging über WLAN vertraut der App nicht mehr. Verbinde das Gerät per USB und wähle unter „Gerät hinzufügen“ „Alles Weitere einschalten“.",
+      "adb_timeout": "Das Debugging über WLAN hat nicht rechtzeitig geantwortet. Versuche es erneut.",
+      "adb_old_app": "Die App auf dem Gerät ist dafür zu alt. Aktualisiere sie zuerst."
     }
   },
   "appCategory": {

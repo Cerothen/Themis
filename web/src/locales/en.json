@@ -1729,15 +1729,25 @@
   },
   "term": {
     "hint": "Opens a command line on the device. Whoever uses it is told while it is open.",
-    "told": "The device shows that a terminal is open. Ctrl+Shift+C or a selection copies, Ctrl+V pastes.",
+    "told": "The device shows that a terminal is open. Ctrl+C stops what is running, or copies when text is selected. Ctrl+V pastes.",
     "again": "Connect again",
-    "plain": "A plain shell with only the app's own rights. With wireless debugging trusted, Android 11 and later opens one that may do as much as adb.",
+    "plain": "A plain shell with only the app's own rights. Elevate opens one that may do as much as adb, also while the rules block USB debugging. The rules stay on.",
+    "elevate": "Elevate",
+    "notElevated": "Not elevated: {{why}}",
+    "root": "👑 This shell has root: it may change or delete anything on the device. Mistakes can make the device unusable.",
     "ended": "The shell has ended.",
     "why": {
       "no_answer": "The device didn't answer within two minutes.",
       "lost": "The connection to the device was lost.",
       "left": "It was closed because nobody was looking.",
-      "closed": "It was closed."
+      "closed": "It was closed.",
+      "adb_android": "This needs Android 11 or later.",
+      "adb_unpaired": "The app was never approved for wireless debugging. Connect the device by USB and choose “Turn on everything else” under Add device.",
+      "adb_no_wifi": "The device isn't on Wi-Fi.",
+      "adb_network": "Android doesn't allow wireless debugging on this Wi-Fi network yet. If the device asks, allow it there and try again.",
+      "adb_refused": "Wireless debugging no longer trusts the app. Connect the device by USB and choose “Turn on everything else” under Add device.",
+      "adb_timeout": "Wireless debugging didn't answer in time. Try again.",
+      "adb_old_app": "The app on the device is too old for this. Update it first."
     }
   },
   "appCategory": {

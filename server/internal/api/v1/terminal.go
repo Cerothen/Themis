@@ -46,7 +46,10 @@ func registerTerminal(api huma.API, d *Deps) {
 		Summary: "Open a shell on a device. Only the user who opened it can use it; it ends a minute after its output was last fetched", DefaultStatus: http.StatusCreated},
 		func(ctx context.Context, in *struct {
 			ID   string `path:"id"`
-			Body TerminalSize
+			Body struct {
+				TerminalSize
+				Elevate bool `json:"elevate,omitempty" doc:"Android: a shell with the rights of adb, also while the rules block USB debugging. The session ends with a reason when there is none"`
+			}
 		}) (*struct {
 			Body struct {
 				ID string `json:"id"`
@@ -65,11 +68,15 @@ func registerTerminal(api huma.API, d *Deps) {
 				return nil, err
 			}
 			id := d.Terminals.Open(in.ID, p.UserID, in.Body.Cols, in.Body.Rows)
-			if _, err := d.send(ctx, in.ID, "start_terminal", map[string]string{"terminalId": id, "prompt": terminal.Prompt(cmp.Or(brand.ShortName, brand.Name), name)}, p.UserID); err != nil {
+			if _, err := d.send(ctx, in.ID, "start_terminal", map[string]any{"terminalId": id, "prompt": terminal.Prompt(cmp.Or(brand.ShortName, brand.Name), name), "elevate": in.Body.Elevate}, p.UserID); err != nil {
 				_, _ = d.Terminals.Close(id, p.UserID)
 				return nil, err
 			}
-			d.Audit(ctx, "device.terminal_opened", "device/"+in.ID, map[string]string{"terminal": id})
+			details := map[string]string{"terminal": id}
+			if in.Body.Elevate {
+				details["rights"] = "adb"
+			}
+			d.Audit(ctx, "device.terminal_opened", "device/"+in.ID, details)
 			out := &struct {
 				Body struct {
 					ID string `json:"id"`

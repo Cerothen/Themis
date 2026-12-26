@@ -2,7 +2,7 @@ package io.github.cerothen.themis.agent
 
 import android.content.Context
 import android.os.Environment
-import android.provider.Settings
+import android.os.UserManager
 import android.util.Base64
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -16,11 +16,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A shell for a parent: over this device's own wireless debugging, which may do what `adb shell`
- * can, or where that is not trusted a plain one with this app's rights.
+ * can, or where that is not trusted or the rules block it a plain one with this app's rights. A
+ * parent who elevates gets the first in spite of that block, or the reason why not. Where a parent
+ * gave this app root, the shell has that.
  */
 class Terminal(private val ctx: Context, private val scope: CoroutineScope, private val notices: Notices) {
     private interface Shell : AutoCloseable {
@@ -28,24 +31,28 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
         val input: OutputStream
         /** It takes whole lines and doesn't echo them. */
         val line: Boolean
+        /** What it may do: "app", "adb" or "root". */
+        val rights: String
         fun resize(cols: Int, rows: Int)
+        /** Ctrl+C where there is no terminal that would turn the key into a signal. */
+        fun interrupt() = Unit
     }
 
     private val client = AgentApp.from(ctx).client
 
     /** Opens the shell for the session [id] and goes on with it in the background. [prompt] says who and where, before the folder. */
-    suspend fun start(id: String, prompt: String) {
+    suspend fun start(id: String, prompt: String, elevate: Boolean) {
         val first = client.terminalInput(id, 0, 0, 0)
         check(!first.ended) { "the terminal was closed before it opened" }
         val shell = try {
-            withContext(Dispatchers.IO) { overAdb(first.cols, first.rows, prompt) ?: plain(prompt) }
+            withContext(Dispatchers.IO) { if (elevate) overAdb(first.cols, first.rows, prompt) else if (Root.works(ctx)) plain(prompt, root = true) else unasked(first.cols, first.rows, prompt) ?: plain(prompt) }
         } catch (e: Exception) {
-            runCatching { client.terminalOutput(id, ByteArray(0), line = false, ended = true, why = e.message) }
+            runCatching { client.terminalOutput(id, ByteArray(0), line = false, ended = true, why = (e as? AdbUnavailable)?.reason?.code ?: e.message) }
             throw e
         }
-        client.terminalOutput(id, ByteArray(0), shell.line)
+        client.terminalOutput(id, ByteArray(0), shell.line, rights = shell.rights)
         notices.terminal(open.incrementAndGet())
-        DebugLog.i(TAG, "opened, ${if (shell.line) "with this app's rights" else "over wireless debugging"}")
+        DebugLog.i(TAG, "opened, with the rights of ${shell.rights}")
         scope.launch(Dispatchers.IO) {
             val prompted = CompletableDeferred<Unit>()
             val typing = launch {
@@ -71,7 +78,7 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
         var failed = 0
         try {
             while (true) {
-                if (data.isNotEmpty()) { shell.input.write(data); shell.input.flush() }
+                if (data.isNotEmpty()) feed(shell, data)
                 val next = try {
                     client.terminalInput(id, now.next, now.cols, now.rows)
                 } catch (e: java.io.IOException) {
@@ -91,6 +98,18 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
         } finally {
             runCatching { shell.close() } // which ends show()
         }
+    }
+
+    /** A shell without a terminal gets Ctrl+C as a signal instead; the web app sends it as a line of its own. */
+    private fun feed(shell: Shell, data: ByteArray) {
+        val text = if (shell.line) data.toString(Charsets.ISO_8859_1) else ""
+        if (INTERRUPT !in text) shell.input.write(data)
+        else text.split("$INTERRUPT\n", INTERRUPT).forEachIndexed { i, part ->
+            if (i > 0) shell.interrupt()
+            shell.input.write(part.toByteArray(Charsets.ISO_8859_1))
+            shell.input.flush()
+        }
+        shell.input.flush()
     }
 
     /** Sends what the shell prints, until it ends. */
@@ -113,20 +132,23 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
         }
     }
 
-    private fun overAdb(cols: Int, rows: Int, prompt: String): Shell? {
-        if (!Offboarding.canRemoveSilently(ctx)) return null
-        val settings = ctx.contentResolver
-        val before = Settings.Global.getInt(settings, WIFI_DEBUGGING, 0)
-        fun restore() { if (before == 0 && open.get() == 0) runCatching { Settings.Global.putInt(settings, WIFI_DEBUGGING, 0) } }
-        var adb: LocalAdb? = null
+    /** Without a parent asking for it, only where the rules leave debugging alone. */
+    private fun unasked(cols: Int, rows: Int, prompt: String): Shell? {
+        if (ctx.getSystemService(UserManager::class.java).hasUserRestriction(UserManager.DISALLOW_DEBUGGING_FEATURES)) return null
+        return try { overAdb(cols, rows, prompt) } catch (e: Exception) {
+            DebugLog.w(TAG, "no shell over wireless debugging (${e.message}); opening a plain one")
+            null
+        }
+    }
+
+    private fun overAdb(cols: Int, rows: Int, prompt: String): Shell {
+        val connection = LocalAdb.open(ctx)
         try {
-            Settings.Global.putInt(settings, WIFI_DEBUGGING, 1)
-            val connection = LocalAdb(ctx).also { adb = it }
-            check(connection.connectHere(ctx, 15_000)) { "no connection" }
             // The first line names the terminal, so that a second shell can tell it its size.
             val setup = ShellPrompt.setup(ShellPrompt.ADB, prompt).replace("'", "'\\''")
             val stream = connection.openStream(
                 "shell,pty,TERM=xterm-256color:tty; stty cols $cols rows $rows; cd -P /sdcard 2>/dev/null || cd /sdcard; " +
+                    ShellGuard.commands(needed()) +
                     "f=/data/local/tmp/.prompt\$\$; printf %s '$setup' >\$f && export ENV=\$f; exec sh -i",
             )
             val out = stream.openInputStream()
@@ -137,36 +159,53 @@ class Terminal(private val ctx: Context, private val scope: CoroutineScope, priv
                 override val output = out
                 override val input = stream.openOutputStream()
                 override val line = false
+                override val rights = "adb"
                 override fun resize(cols: Int, rows: Int) { if (name != null) connection.shell("stty -F $name cols $cols rows $rows") }
-                override fun close() { runCatching { stream.close() }; runCatching { connection.close() }; restore() }
+                override fun close() { runCatching { stream.close() }; runCatching { connection.close() } }
             }
         } catch (e: Exception) {
-            DebugLog.w(TAG, "no shell over wireless debugging; opening a plain one", e)
-            runCatching { adb?.close() }
-            restore()
-            return null
+            runCatching { connection.close() }
+            throw e
         }
     }
 
-    private fun plain(prompt: String): Shell {
+    /** The apps without which the server loses this device: this one, whatever its name, and the push app that wakes it. */
+    private fun needed() = listOfNotNull(ctx.packageName, WakePush.keep(ctx))
+
+    /** A shell without a terminal, with the rights of this app or, with [root], of root. */
+    private fun plain(prompt: String, root: Boolean = false): Shell {
         val home = Environment.getExternalStorageDirectory().takeIf { it.canRead() } ?: ctx.filesDir
         val setup = File.createTempFile("prompt", null, ctx.cacheDir)
+        // Made here, so that it stays this app's file when root writes to it.
+        val pid = File(setup.path + ".pid").apply { writeText("") }
+        val guard = if (root) ShellGuard.commands(needed(), root = true) + "\n" else ShellGuard.functions(File(ctx.filesDir, "terminal-guard"), needed())
         // Without a terminal the shell first complains about that, which the setup wipes away.
-        setup.writeText("printf '\\033[H\\033[2J'\n" + ShellPrompt.setup(ShellPrompt.APP, prompt))
-        val p = ProcessBuilder("/system/bin/sh", "+m", "-i").directory(home).redirectErrorStream(true)
+        setup.writeText("echo \$\$ >'${pid.path}'\nprintf '\\033[H\\033[2J'\n" + ShellPrompt.setup(if (root) ShellPrompt.ROOT else ShellPrompt.APP, prompt) + guard)
+        val p = if (root) Root.process(ctx, "cd '${home.path}'; HOME='${home.path}' ENV='${setup.path}' exec /system/bin/sh +m -i")
+        else ProcessBuilder("/system/bin/sh", "+m", "-i").directory(home).redirectErrorStream(true)
             .apply { environment().putAll(mapOf("HOME" to home.path, "ENV" to setup.path)) }.start()
+        fun signal(name: String) {
+            val command = ShellGuard.signal(runCatching { pid.readText().trim().toInt() }.getOrNull() ?: return, name)
+            runCatching { (if (root) Root.process(ctx, command) else ProcessBuilder("/system/bin/sh", "-c", command).start()).waitFor(5, TimeUnit.SECONDS) }
+        }
         return object : Shell {
             override val output: InputStream = p.inputStream
             override val input: OutputStream = p.outputStream
             override val line = true
+            override val rights = if (root) "root" else "app"
             override fun resize(cols: Int, rows: Int) = Unit
-            override fun close() = p.destroy()
+            override fun interrupt() = signal("INT")
+            override fun close() {
+                if (pid.exists()) signal("KILL")
+                pid.delete()
+                p.destroy()
+            }
         }
     }
 
     private companion object {
+        const val INTERRUPT = "\u0003"
         const val TAG = "Terminal"
-        const val WIFI_DEBUGGING = "adb_wifi_enabled"
         val open = AtomicInteger()
     }
 }

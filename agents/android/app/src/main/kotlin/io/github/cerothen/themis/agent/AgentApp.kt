@@ -46,6 +46,7 @@ class AgentApp : Application() {
                 NotificationChannel(CH_SETUP, getString(R.string.ch_setup), NotificationManager.IMPORTANCE_HIGH),
             ),
         )
+        LocalAdb.putBack(this)
         home.started()
         WakePush.initFirebase(this)
         if (store.enrolled) AgentService.start(this) else DeviceUsers.resume(this)

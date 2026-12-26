@@ -33,6 +33,7 @@ type session struct {
 	line           bool // the shell has no terminal of its own: no echo, whole lines
 	ended          bool
 	why            string
+	rights         string // what an Android shell may do: app, adb or root
 	out, in        []byte
 	outFrom        int64 // position of out[0]
 	inFrom         int64
@@ -97,6 +98,7 @@ type Output struct {
 	Next    int64  `json:"next" doc:"Pass as after to get what follows"`
 	Started bool   `json:"started" doc:"The device has opened the shell"`
 	Line    bool   `json:"line" doc:"The shell takes whole lines and doesn't echo them; the terminal has to"`
+	Rights  string `json:"rights,omitempty" doc:"Android: what the shell may do: app, adb or root"`
 	Ended   bool   `json:"ended"`
 	Why     string `json:"why,omitempty" doc:"Why it ended"`
 }
@@ -147,7 +149,7 @@ func (t *Sessions) View(ctx context.Context, id, user string, after int64) (o Ou
 			s.ended, s.why = true, "lost"
 		}
 		at := min(max(after-s.outFrom, 0), int64(len(s.out)))
-		o = Output{Data: append([]byte{}, s.out[at:]...), Next: s.outFrom + int64(len(s.out)), Started: s.started, Line: s.line, Ended: s.ended, Why: s.why}
+		o = Output{Data: append([]byte{}, s.out[at:]...), Next: s.outFrom + int64(len(s.out)), Started: s.started, Line: s.line, Rights: s.rights, Ended: s.ended, Why: s.why}
 		return len(o.Data) > 0 || s.ended || s.started && after < 0
 	})
 	return o, err
@@ -199,7 +201,7 @@ func (t *Sessions) Read(ctx context.Context, id, device string, after int64, col
 }
 
 // Show adds what the shell printed; end closes the session, with a reason when it wasn't the shell's own end.
-func (t *Sessions) Show(id, device string, data []byte, line, end bool, why string) (keepOn bool, err error) {
+func (t *Sessions) Show(id, device string, data []byte, line, end bool, why, rights string) (keepOn bool, err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	s, err := t.find(id, device, "")
@@ -208,6 +210,9 @@ func (t *Sessions) Show(id, device string, data []byte, line, end bool, why stri
 	}
 	s.heard = t.now()
 	s.started, s.line = true, line
+	if rights != "" {
+		s.rights = rights
+	}
 	s.out = append(s.out, data...)
 	if d := len(s.out) - keep; d > 0 {
 		s.out, s.outFrom = append([]byte{}, s.out[d:]...), s.outFrom+int64(d)

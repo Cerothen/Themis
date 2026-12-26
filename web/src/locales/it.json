@@ -1729,15 +1729,25 @@
   },
   "term": {
     "hint": "Apre una riga di comando sul dispositivo. Chi lo usa ne è informato finché è aperta.",
-    "told": "Il dispositivo mostra che un terminale è aperto. Ctrl+Maiusc+C copia, Ctrl+V incolla.",
+    "told": "Il dispositivo mostra che un terminale è aperto. Ctrl+C ferma ciò che è in esecuzione, o copia il testo selezionato. Ctrl+V incolla.",
     "again": "Riconnetti",
-    "plain": "Una shell semplice con i soli diritti dell’app. Con il debug wireless autorizzato, Android 11 e successivi ne apre una con i diritti di adb.",
+    "plain": "Una shell semplice con i soli diritti dell’app. “Più diritti” ne apre una con i diritti di adb, anche quando le regole bloccano il debug USB. Le regole restano attive.",
+    "elevate": "Più diritti",
+    "notElevated": "Diritti non estesi: {{why}}",
+    "root": "👑 Questa shell ha i diritti di root: può modificare o eliminare qualsiasi cosa sul dispositivo. Un errore può renderlo inutilizzabile.",
     "ended": "La shell è terminata.",
     "why": {
       "no_answer": "Il dispositivo non ha risposto entro due minuti.",
       "lost": "La connessione al dispositivo è andata persa.",
       "left": "Chiuso perché nessuno lo guardava.",
-      "closed": "Chiuso."
+      "closed": "Chiuso.",
+      "adb_android": "Serve Android 11 o successivo.",
+      "adb_unpaired": "L’app non è mai stata autorizzata al debug wireless. Collega il dispositivo via USB e scegli “Attiva tutto il resto” in “Aggiungi dispositivo”.",
+      "adb_no_wifi": "Il dispositivo non è connesso al Wi-Fi.",
+      "adb_network": "Android non consente ancora il debug wireless su questa rete Wi-Fi. Se il dispositivo lo chiede, consentilo e riprova.",
+      "adb_refused": "Il debug wireless non si fida più dell’app. Collega il dispositivo via USB e scegli “Attiva tutto il resto” in “Aggiungi dispositivo”.",
+      "adb_timeout": "Il debug wireless non ha risposto in tempo. Riprova.",
+      "adb_old_app": "L’app sul dispositivo è troppo vecchia. Aggiornala prima."
     }
   },
   "appCategory": {

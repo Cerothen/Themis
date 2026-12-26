@@ -572,7 +572,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     data class TerminalInput(val data: String = "", val next: Long = 0, val cols: Int = 80, val rows: Int = 24, val ended: Boolean = false)
 
     @Serializable
-    private data class TerminalOutput(val data: String, val line: Boolean, val ended: Boolean, val why: String? = null)
+    private data class TerminalOutput(val data: String, val line: Boolean, val ended: Boolean, val why: String? = null, val rights: String? = null)
 
     @Serializable
     private data class TerminalAnswer(val keepOpen: Boolean)
@@ -581,8 +581,8 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     suspend fun terminalInput(id: String, after: Long, cols: Int, rows: Int): TerminalInput = get("/terminals/${enc(id)}/input?after=$after&cols=$cols&rows=$rows")
 
     /** Sends what the shell shows. False when the parent has left. */
-    suspend fun terminalOutput(id: String, data: ByteArray, line: Boolean, ended: Boolean = false, why: String? = null): Boolean =
-        json.decodeFromString<TerminalAnswer>(send("POST", "/terminals/${enc(id)}/output", TerminalOutput(Base64.encodeToString(data, Base64.NO_WRAP), line, ended, why?.take(500)))).keepOpen
+    suspend fun terminalOutput(id: String, data: ByteArray, line: Boolean, ended: Boolean = false, why: String? = null, rights: String? = null): Boolean =
+        json.decodeFromString<TerminalAnswer>(send("POST", "/terminals/${enc(id)}/output", TerminalOutput(Base64.encodeToString(data, Base64.NO_WRAP), line, ended, why?.take(500), rights))).keepOpen
 
     // --- App updates and games ----------------------------------------------------------------------
 

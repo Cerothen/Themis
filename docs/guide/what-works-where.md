@@ -82,7 +82,7 @@ The column **Android** names the lowest level and version that has a feature. A 
 
 | Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
 | --- | --- | --- | --- | --- | --- |
-| Terminal | Notify, Android 8+; Notify, Android 11+ | Yes | No | Yes | Notify: Only what the app itself may do. Notify: As much as adb shell, once wireless debugging was trusted during setup. Needs Wi-Fi. Windows: PowerShell as the system, from Windows 10 1809 on. |
+| Terminal | Notify, Android 8+; Notify, Android 11+ | Yes | No | Yes | Notify: Only what the app itself may do. Notify: As much as adb shell, once wireless debugging was trusted during setup. Needs Wi-Fi. While the rules block USB debugging it takes Elevate in the terminal. Notify: As root, where a parent gave the app root during setup. Windows: PowerShell as the system, from Windows 10 1809 on. |
 | Wake a sleeping tablet for a command | Notify, Android 8+ | In part | No | Yes | Rules never suspend a UnifiedPush app in use or cut it off; with Device Owner the child can't uninstall it. iPhone and iPad: The system decides when the app may run in the background, often a few times a day. Windows: A live connection while the computer is awake; a sleeping computer isn't woken. |
 | Ring a missing tablet | Notify, Android 8+ | Yes | In part | Yes | iPhone and iPad: Only while the app is open. |
 | Last known location | Notify, Android 8+ | No | No | In part | iPhone and iPad: Find My does this. |
@@ -97,7 +97,7 @@ The column **Android** names the lowest level and version that has a feature. A 
 | Block factory reset from Settings | Device Owner, Android 8+ | In part | No | In part | Reset from the recovery menu cannot be blocked. Windows: Reset needs an admin account. |
 | Force automatic time and time zone | Device Owner, Android 9+; Device Owner, Android 11+ | Yes | Yes | Yes | iPhone and iPad: Screen Time keeps the clock automatic. Windows: A standard account can't change the clock, but it can change the time zone. |
 | Block installing from unknown sources | Device Owner, Android 8+ | No | No | No |  |
-| Block USB debugging | Device Owner, Android 9+ | No | No | No | Lifted while the rules are paused and before offboarding. |
+| Block USB debugging | Device Owner, Android 9+ | No | No | No | Lifted while the rules are paused, while the app uses the device's own adb (an elevated terminal) and before offboarding. |
 
 ## Connectivity
 

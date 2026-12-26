@@ -196,7 +196,7 @@ export function useDeviceTabs(p: FormProps): FormTab[] {
     ['screen', can('devices.screen', id), () => <DeviceScreenPanel key={who} id={id} />],
     ['apps', true, () => <DeviceAppsPanel key={who} id={id} os={String(p.d.os ?? '')} groups={!p.d.parentId && ['android', 'windows', 'ios'].includes(String(p.d.os)) && <SoftwareLinks p={p} />} />],
     ['files', can('devices.files', id), () => <ConnectFirst key={who} hint={t('files.connectHint')}>{() => <DeviceFiles id={id} />}</ConnectFirst>],
-    ['terminal', ['android', 'windows'].includes(String(p.d.os)) && can('devices.terminal', id), () => <ConnectFirst hint={t('term.hint')}>{() => <Suspense fallback={<Loader size="sm" />}><DeviceTerminal id={id} /></Suspense>}</ConnectFirst>],
+    ['terminal', ['android', 'windows'].includes(String(p.d.os)) && can('devices.terminal', id), () => <ConnectFirst hint={t('term.hint')}>{() => <Suspense fallback={<Loader size="sm" />}><DeviceTerminal id={id} os={String(p.d.os ?? '')} /></Suspense>}</ConnectFirst>],
     ['network', true, () => <DeviceNetworkPanel id={id} />],
     ['logs', !!status.data?.debugBuild && can('devices.logs', id), () => <ConnectFirst key={who} hint={t('dev.logs.connectHint')}>{() => <DeviceLogsPanel id={id} name={String(p.d.name ?? '')} />}</ConnectFirst>],
   ];

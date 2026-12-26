@@ -9,13 +9,16 @@ import { ApiError, errorText } from '../api/errors';
 import { LineEditor, fromBase64, toBase64 } from '../lib/terminal';
 
 /** A shell on the device. Leaving the page, or closing the tab in the browser, ends it. */
-export default function DeviceTerminal({ id }: { id: string }) {
+export default function DeviceTerminal({ id, os }: { id: string; os: string }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'opening' | 'open' | 'ended'>('opening');
   const [why, setWhy] = useState('');
-  const [line, setLine] = useState(false);
+  const [rights, setRights] = useState('');
   const [round, setRound] = useState(0);
+  const [raising, setRaising] = useState(false);
+  const [refused, setRefused] = useState('');
+  const elevate = useRef<() => Promise<void>>(undefined);
 
   useEffect(() => {
     const term = new Terminal({ cursorBlink: true, fontSize: 13, scrollback: 5000, screenReaderMode: true, theme: { background: '#101418' } });
@@ -55,6 +58,19 @@ export default function DeviceTerminal({ id }: { id: string }) {
       typed = all;
       void flush();
     };
+    // With text selected these copy it, as elsewhere; without, they go to the shell.
+    term.attachCustomKeyEventHandler((e) => {
+      const key = e.key.toLowerCase();
+      if (!e.ctrlKey || e.altKey || e.metaKey) return true;
+      if (key === 'v') return false; // the browser pastes
+      if (!(key === 'c' || key === 'x' && !e.shiftKey) || !(term.hasSelection() || e.shiftKey)) return true;
+      e.preventDefault();
+      if (e.type === 'keydown' && term.hasSelection()) {
+        void navigator.clipboard?.writeText(term.getSelection());
+        term.clearSelection();
+      }
+      return false;
+    });
     term.onData((d) => {
       if (!whole) return type(d);
       const { echo, send } = lines.type(d);
@@ -65,30 +81,37 @@ export default function DeviceTerminal({ id }: { id: string }) {
     const resize = new ResizeObserver(() => { if (box.current?.clientWidth) fit.fit(); });
     resize.observe(box.current!);
 
-    const run = async () => {
+    const open = (elevate: boolean) =>
+      unwrap(api.POST('/api/v1/devices/{id}/terminal', { params: { path: { id } }, body: { cols: term.cols, rows: term.rows, elevate } })).then((o) => o.id);
+    const output = (of: string, after: number) =>
+      unwrap(api.GET('/api/v1/terminals/{id}/output', { params: { path: { id: of }, query: { after } } }));
+    const close = (which: string) => { void api.DELETE('/api/v1/terminals/{id}', { params: { path: { id: which } } }); };
+
+    /** Shows one session until it ends, the page is left or another one takes its place. */
+    const follow = async (mine: string) => {
+      session = mine;
+      const over = () => left || session !== mine;
       let end = '';
       try {
-        const opened = await unwrap(api.POST('/api/v1/devices/{id}/terminal', { params: { path: { id } }, body: { cols: term.cols, rows: term.rows } }));
-        if (left) { void api.DELETE('/api/v1/terminals/{id}', { params: { path: { id: opened.id } } }); return; }
-        session = opened.id;
         void flush();
         let after = -1; // which is answered as soon as the shell is there
         let failures = 0;
-        while (!left) {
+        while (!over()) {
           let o;
           try {
-            o = await unwrap(api.GET('/api/v1/terminals/{id}/output', { params: { path: { id: session }, query: { after } } }));
+            o = await output(mine, after);
             failures = 0;
           } catch (e) {
+            if (over()) return;
             if ((e instanceof ApiError && e.status === 404) || ++failures > 5) throw e;
             await new Promise((r) => setTimeout(r, failures * 1000));
             continue;
           }
-          if (left) return;
+          if (over()) return;
           if (o.started) {
             whole = o.line;
             term.options.convertEol = o.line;
-            setLine(o.line);
+            setRights(o.rights ?? (o.line ? 'app' : ''));
             setState('open');
             after = o.next;
           }
@@ -98,29 +121,85 @@ export default function DeviceTerminal({ id }: { id: string }) {
       } catch (e) {
         end = errorText(e);
       }
-      if (left) return;
+      if (over()) return;
       session = '';
       setWhy(end);
       setState('ended');
+    };
+
+    // The shell with more rights is a session of its own. The one in use stays until that is there.
+    elevate.current = async () => {
+      setRaising(true);
+      setRefused('');
+      let next = '', no = '';
+      try {
+        next = await open(true);
+        let o;
+        do o = await output(next, -1); while (!left && !o.started && !o.ended);
+        if (o.ended) no = o.why || 'lost';
+        else if (o.line) no = 'adb_old_app'; // which doesn't know the wish and opened a plain one
+      } catch (e) {
+        no = errorText(e);
+      }
+      if (left || no) {
+        if (next) close(next);
+        if (left) return;
+        setRefused(no);
+      } else {
+        const old = session;
+        typed = new Uint8Array();
+        size = { cols: term.cols, rows: term.rows };
+        term.reset();
+        void follow(next);
+        if (old) close(old);
+        term.focus();
+      }
+      setRaising(false);
+    };
+
+    const run = async () => {
+      let first;
+      try {
+        first = await open(false);
+      } catch (e) {
+        if (left) return;
+        setWhy(errorText(e));
+        setState('ended');
+        return;
+      }
+      if (left) close(first);
+      else await follow(first);
     };
     void run();
     return () => {
       left = true;
       resize.disconnect();
       term.dispose();
-      if (session) void api.DELETE('/api/v1/terminals/{id}', { params: { path: { id: session } } });
+      if (session) close(session);
     };
   }, [id, round]);
 
-  const known = ['no_answer', 'lost', 'left', 'closed'];
+  const known = ['no_answer', 'lost', 'left', 'closed', 'adb_android', 'adb_unpaired', 'adb_no_wifi', 'adb_network', 'adb_refused', 'adb_timeout', 'adb_old_app'];
+  const reason = (r: string) => (known.includes(r) ? t(`term.why.${r as 'lost'}`) : r);
   return (
     <Stack gap="xs">
       <Group justify="space-between">
         <Text size="xs" c="dimmed">{state === 'opening' ? t('files.waiting') : t('term.told')}</Text>
-        {state === 'ended' && <Button size="compact-sm" onClick={() => { setState('opening'); setWhy(''); setRound(round + 1); }}>{t('term.again')}</Button>}
+        {state === 'ended' && <Button size="compact-sm" onClick={() => { setState('opening'); setWhy(''); setRefused(''); setRound(round + 1); }}>{t('term.again')}</Button>}
       </Group>
-      {line && state === 'open' && <Alert color="yellow">{t('term.plain')}</Alert>}
-      {state === 'ended' && <Alert color="blue">{!why ? t('term.ended') : known.includes(why) ? t(`term.why.${why as 'lost'}`) : why}</Alert>}
+      {rights === 'root' && state === 'open' && <Alert color="red" p="xs">{t('term.root')}</Alert>}
+      {rights === 'app' && state === 'open' && os === 'android' && (
+        <Alert color="yellow">
+          <Group justify="space-between" wrap="nowrap" align="flex-start">
+            <Stack gap={4}>
+              <Text size="sm">{t('term.plain')}</Text>
+              {refused && <Text size="sm" fw={600} role="status">{t('term.notElevated', { why: reason(refused) })}</Text>}
+            </Stack>
+            <Button size="compact-sm" loading={raising} onClick={() => void elevate.current?.()} style={{ flexShrink: 0 }}>{t('term.elevate')}</Button>
+          </Group>
+        </Alert>
+      )}
+      {state === 'ended' && <Alert color="blue">{why ? reason(why) : t('term.ended')}</Alert>}
       <div ref={box} role="group" aria-label={t('dev.tab.terminal')} style={{ height: '55vh', background: '#101418', padding: 6, borderRadius: 4, overflow: 'hidden' }} />
     </Stack>
   );

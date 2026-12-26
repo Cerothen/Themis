@@ -67,6 +67,7 @@ func registerInstalls(api huma.API, d *Deps, tags []string) {
 				Line  bool   `json:"line,omitempty" doc:"The shell takes whole lines and doesn't echo them"`
 				Ended bool   `json:"ended,omitempty"`
 				Why   string `json:"why,omitempty" maxLength:"500" doc:"Why it ended, when it wasn't the shell itself"`
+				Rights string `json:"rights,omitempty" enum:"app,adb,root" doc:"Android: what the shell may do. Sent once, when it opens"`
 			}
 		}) (*struct {
 			Body struct {
@@ -77,7 +78,7 @@ func registerInstalls(api huma.API, d *Deps, tags []string) {
 			if err != nil {
 				return nil, err
 			}
-			keep, err := d.Terminals.Show(in.ID, dev, in.Body.Data, in.Body.Line, in.Body.Ended, in.Body.Why)
+			keep, err := d.Terminals.Show(in.ID, dev, in.Body.Data, in.Body.Line, in.Body.Ended, in.Body.Why, in.Body.Rights)
 			if err != nil {
 				return nil, gone(err)
 			}

@@ -33,7 +33,7 @@ func TestSession(t *testing.T) {
 	if in, _ = s.Read(ctx, id, "tablet", 0, 80, 24); string(in.Data) != "ls\r" {
 		t.Fatalf("again: %+v", in)
 	}
-	if on, err := s.Show(id, "tablet", []byte("files\r\n"), false, false, ""); !on || err != nil {
+	if on, err := s.Show(id, "tablet", []byte("files\r\n"), false, false, "", "adb"); !on || err != nil {
 		t.Fatal(on, err)
 	}
 	o, err := s.View(ctx, id, "mum", 0)

@@ -140,10 +140,17 @@ Press **Connect**: that wakes the device and lists its files. Open folders, **Ge
 A command line on the device, for Android and Windows. It needs the permission *Open a terminal on devices*, which can do anything that you could do sitting at the device, so give it to few people. The device shows that a terminal is open. It closes when you leave the tab. The [activity log](activity-log.md) records who opened one, not what they typed.
 
 - **Windows:** PowerShell with the rights of the system.
-- **Android:** the same as `adb shell`, if the app is trusted for wireless debugging (Android 11 and later) and the device is on Wi-Fi. Both the setup on the device and the USB setup see to that. For a device set up over USB earlier, connect it once more and press **Turn on everything else** under **Add device**. Otherwise a plain shell that may do only what the app may.
+- **Android:** the same as `adb shell`, if the app is trusted for wireless debugging (Android 11 and later) and the device is on Wi-Fi. Both the setup on the device and the USB setup see to that. For a device set up over USB earlier, connect it once more and press **Turn on everything else** under **Add device**. Otherwise, and while a rule blocks USB debugging, a plain shell opens that may do only what the app may.
+  Where you gave the app root during setup, the shell has root and may change anything.
 - **iPhone and iPad:** Apple allows none.
 
-Each prompt starts with a symbol for the kind of shell and an arrow, then names the device and the folder: `🤖 ❯ themis@Kitchen-tablet:/storage/emulated/0 #`. The symbols are 🤖 for Android with the rights of `adb`, 📱 for Android with only the app's rights and ⊞ for PowerShell on Windows.
+Each prompt starts with a symbol for the kind of shell and an arrow, then names the device and the folder: `🤖 ❯ themis@Kitchen-tablet:/storage/emulated/0 #`. The symbols are 🤖 for Android with the rights of `adb`, 📱 for Android with only the app's rights, 👑 for Android with root and ⊞ for PowerShell on Windows.
+
+**Elevate**, shown on Android above a plain shell, asks for the rights of `adb` without pausing the rules. Only the block of USB debugging is lifted, for as long as that terminal is open; everything else stays in force. Meanwhile someone at the device could turn on debugging in the developer options, so close the terminal when you are done. If it can't be done, the plain shell stays and you read why, for example because the device isn't on Wi-Fi.
+
+**Ctrl+C** stops what is running, and **Ctrl+X** goes to the program that runs; in a plain shell, where no program could read it, it stops it too. With text selected both copy it instead. **Ctrl+V** pastes.
+
+Some commands on Android don't run because the device would be out of your reach: `pm clear`, `pm uninstall`, `pm disable`, `pm hide`, `pm suspend` and `am force-stop` for this app or the push app that wakes the device, and `svc wifi disable`. With root, `rm` also spares the app's own files and the system's record of who manages the device. The same goes for their longer forms with `cmd`, and in scripts. This protects against slips, not against someone who wants to get around it. To let a device go use **Stop managing**.
 
 ## Network
 

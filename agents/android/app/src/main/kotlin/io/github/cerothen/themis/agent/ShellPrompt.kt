@@ -4,6 +4,7 @@ package io.github.cerothen.themis.agent
 internal object ShellPrompt {
     const val ADB = "🤖"
     const val APP = "📱"
+    const val ROOT = "👑"
     private val NAME = Regex("[\\p{L}\\p{N}._-]+@[\\p{L}\\p{N}._-]+")
 
     /**

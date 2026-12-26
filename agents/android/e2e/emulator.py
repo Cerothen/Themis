@@ -12,7 +12,8 @@ import argparse, base64, glob, http.cookiejar, json, os, re, shutil, signal, soc
 import urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PKG = "io.github.cerothen.themis"
+CODE = "io.github.cerothen.themis"  # of its classes
+PKG = CODE  # until it is installed: every server names its app itself
 GAME = "com.example.game"
 SETTINGS = "com.android.settings"
 PUSH = "com.example.push"
@@ -69,6 +70,12 @@ def app_log():
     return sh(f"run-as {PKG} cat files/debug.log")
 
 
+def find_app():
+    """The name under which the app is on the device."""
+    global PKG
+    PKG = next(iter(re.findall(r"package:(app\.themis\.uid\w+)", sh("pm list packages"))), CODE)
+
+
 def pid():
     return sh(f"pidof {PKG}").split(" ")[0]
 
@@ -101,6 +108,7 @@ def reset():
     """Takes an earlier run's app off, Device Owner included. Needs an emulator image that allows root."""
     for user in re.findall(r"UserInfo\{(\d+):", sh("pm list users"))[1:]:
         sh(f"am switch-user 0; pm remove-user --set-ephemeral-if-in-use {user}")
+    find_app()
     if "package:" not in sh(f"pm path {PKG}"):
         return
     print("-- removing the app of an earlier run", flush=True)
@@ -259,6 +267,7 @@ class Run:
             f.write(s.call("POST", "/enrollments/app", {"os": "android", "preset": {}}))
         out = adb("install", "-r", "-t", apk)
         check("install the preconfigured app", "Success" in out, "" if "Success" in out else out[-300:])
+        find_app()
         failed = []
         for c in json.load(open(HERE + "/../../../shared/guides/device-owner.json"))["commands"]:
             if not owner and c["id"] == "device_owner":
@@ -278,7 +287,7 @@ class Run:
         check("setup commands", not failed, "; ".join(failed))
         wait(lambda: " 0% packet loss" in sh("ping -c1 -W2 10.0.2.2"), 180, 3)  # the network comes up well after the start
         before = {d["id"] for d in s.items("/devices")}
-        sh(f"am start -n {PKG}/.agent.MainActivity")
+        sh(f"am start -n {PKG}/{CODE}.agent.MainActivity")
         new = None
         for _ in range(3):  # a busy emulator loses a tap now and then
             wait(lambda: tap("Connect") or tap("Wait") and None or sh("input swipe 20 500 20 100 1000") and None, 60)  # below the fold on a small screen
@@ -440,7 +449,7 @@ class Run:
         # Android starts the app again at once, and never force-stops a device owner.
         put = [f"echo '{json.dumps(c)}' | run-as {PKG} sh -c 'cat > files/{n}.json'" for n, c in (("silent_clock", clock), ("wifi_help", {"usedMs": 31 * 60_000, "lastSilent": 25 * 3600_000 - 1}))]
         adb("shell", "; ".join([*put, f"run-as {PKG} kill -9 $(pidof {PKG})"]))
-        sh(f"am start -n {PKG}/.agent.MainActivity")
+        sh(f"am start -n {PKG}/{CODE}.agent.MainActivity")
         check("Wi-Fi comes on after a day without contact", wait(lambda: "Wi-Fi on: no contact for 25 hours, accepted: true" in app_log() and "enabled" in sh("cmd wifi status").splitlines()[0], 60, 2))
         sh("svc data enable")  # the emulated Wi-Fi leads nowhere
         check("and goes off once everything is synced", wait(lambda: "Wi-Fi off again, accepted: true" in app_log(), 240, 3) and wait(lambda: "disabled" in sh("cmd wifi status").splitlines()[0], 20, 1))
@@ -514,7 +523,7 @@ class Run:
             """Plays in the debug build's game lab, where nothing is logged; the log from there on."""
             lines = len(app_log().splitlines())
             new = lambda: "\n".join(app_log().splitlines()[lines:])
-            sh(f"su 0 am start -n {PKG}/.agent.EarningActivity --activity-clear-task --es key {key} --es grade {grade} --es seed {seed} --ez lab true")
+            sh(f"su 0 am start -n {PKG}/{CODE}.agent.EarningActivity --activity-clear-task --es key {key} --es grade {grade} --es seed {seed} --ez lab true")
             wait(lambda: until in new(), seconds, 1)
             return new()
 
@@ -541,7 +550,7 @@ class Run:
         rounds = lambda: s.call("GET", f"/custom-games/sessions?child={self.kid}&game=builtin-spelling&limit=20")
         before = len(rounds())
         time.sleep(3)
-        sh(f"su 0 am start -n {PKG}/.agent.EarningActivity --activity-clear-task")
+        sh(f"su 0 am start -n {PKG}/{CODE}.agent.EarningActivity --activity-clear-task")
         check("a free skip works with no skips left", wait(lambda: tap("Skip"), 60, 1))
         words = lambda: [t for t in texts() if re.fullmatch(r"[A-Za-z]{2,}", t) and t not in ("Skip", "Spelling", "Next", "Done")]
         choices = wait(words, 60, 1)
@@ -564,7 +573,7 @@ class Run:
             s.command(self.dev, "sync")
             wait(lambda: f"custom_games/{name}" in sh(f"run-as {PKG} find files/custom_games -name .package_hash"), 90, 3)
             time.sleep(3)
-            sh(f"su 0 am start -n {PKG}/.agent.EarningActivity --activity-clear-task")
+            sh(f"su 0 am start -n {PKG}/{CODE}.agent.EarningActivity --activity-clear-task")
 
         GRADES = ["JK", "SK", *(f"G{i}" for i in range(1, 9))]
         ready = "window.MDM = { init() { MDMBridge.onReady(); %s } };"
@@ -611,7 +620,7 @@ class Run:
             return bool(wait(act, 60, 1) and wait(lambda: '"type":"ready"' in "\n".join(app_log().splitlines()[lines:]), 40, 1))
 
         def show(extras=""):
-            sh(f"su 0 am start -n {PKG}/.agent.EarningActivity --activity-clear-task {extras}")
+            sh(f"su 0 am start -n {PKG}/{CODE}.agent.EarningActivity --activity-clear-task {extras}")
             return True
 
         check("a free-time game starts", starts(lambda: show("--es key custom:plain --es grade 3")))
@@ -1050,18 +1059,87 @@ class Run:
         r = self.s.command(self.dev, "backup_app", {"package": tool}, 120)
         check("the app is saved to the library, which has this file already", r["status"] == "done" and (r.get("result") or {}).get("fileId") == file["id"], r)
 
-        self.cable()
-        shell = self.s.call("POST", f"/devices/{self.dev}/terminal", {"cols": 80, "rows": 24})["id"]
-        shown = lambda: base64.b64decode(self.s.call("GET", f"/terminals/{shell}/output?after=0").get("data") or "").decode("utf-8", "replace")
-        self.s.call("POST", f"/terminals/{shell}/input", {"data": base64.b64encode(b"echo shell-$((40+2))\n").decode()})
-        check("its prompt names the device and the folder", wait(lambda: re.search(r"❯.*themis@[\w.-]+.*:/\S* # ", shown()), 40, 1), shown())
-        if getattr(self, "paired", False):
-            check("with the rights of adb", "🤖" in shown(), shown())
-        check("a shell answers", wait(lambda: "shell-42" in shown(), 40, 1), shown())
-        check("the one lasting notification tells about the shell", len(self.lasting()) == 1, self.lasting())
-        self.s.raw("DELETE", f"/terminals/{shell}")
+        self.terminal(tool)
         r = self.s.command(self.dev, "uninstall_app", {"package": tool})
         check("and the app can be taken off again", wait(lambda: "package:" not in sh(f"pm path {tool}"), 30, 1), r)
+
+    def shell(self, elevate=False):
+        """A terminal like the web app's: a function that types, one that gives what is shown, one that closes it."""
+        t = self.s.call("POST", f"/devices/{self.dev}/terminal", {"cols": 80, "rows": 24, "elevate": elevate})["id"]
+        self.said = {}
+
+        def shown():
+            self.said = self.s.call("GET", f"/terminals/{t}/output?after=0")
+            return base64.b64decode(self.said.get("data") or "").decode("utf-8", "replace")
+        send = lambda text: self.s.call("POST", f"/terminals/{t}/input", {"data": base64.b64encode(text.encode()).decode()})
+        return send, shown, lambda: self.s.raw("DELETE", f"/terminals/{t}")
+
+    def terminal(self, tool):
+        def reachable():
+            try:
+                return subprocess.run(["adb", "shell", "echo up"], capture_output=True, text=True, timeout=10).stdout.strip() == "up"
+            except subprocess.TimeoutExpired:
+                return False
+        # A plain shell: it has no terminal, so Ctrl+C comes as a line of its own and becomes a signal.
+        send, shown, close = self.shell()
+        send("echo shell-$((40+2))\n")
+        check("a shell answers, and its prompt names the device and the folder", wait(lambda: "shell-42" in shown() and re.search(r"❯.*themis@[\w.-]+.*:/\S* # ", shown()), 40, 1), shown())
+        check("the one lasting notification tells about the shell", len(self.lasting()) == 1, self.lasting())
+        check("with the rights of the app", "📱" in shown(), shown())
+        send("sleep 600; echo slept\n")
+        time.sleep(3)
+        send("\x03\necho after-$((40+3))\n")
+        check("Ctrl+C stops what runs in the plain shell", wait(lambda: "after-43" in shown(), 20, 1), shown())
+        send(f"pm clear {PKG}\n")
+        check("the plain shell doesn't clear this app", wait(lambda: "Not run:" in shown(), 20, 1), shown())
+        close()
+        send, shown, close = self.shell(elevate=True)
+        check("without wireless debugging the device says why it can't elevate", wait(lambda: shown() is not None and self.said.get("ended"), 60, 1) and self.said.get("why") == "adb_unpaired", self.said)
+        self.cable()
+        if not getattr(self, "paired", False):
+            return
+        # From here to the end of the block the computer has no adb either, so the terminal itself has to tell.
+        rules = self.s.call("POST", "/policies", {"name": "No debugging", "kind": "device", "settings": {"android.block_usb_debugging": True}, "items": []})
+        self.s.edit("device", self.dev, f"/devices/{self.dev}/policies", {"policyIds": [rules["id"]]})
+        check("the rules block debugging", wait(lambda: not reachable(), 90, 2))
+        send, shown, close = self.shell()
+        check("then a terminal is a plain one", wait(lambda: "📱" in shown(), 60, 1), shown())
+        close()
+        send, shown, close = self.shell(elevate=True)
+        check("and elevating gets the rights of adb with the rules on", wait(lambda: "🤖" in shown(), 60, 1), (self.said, shown()))
+        send("id -un\r")
+        check("which are those of adb's shell", wait(lambda: re.search(r"\nshell\r", shown()), 20, 1), shown())
+        send("sleep 600\r")
+        time.sleep(3)
+        send("\x03")
+        time.sleep(1)
+        send("echo after-$((40+4))\r")
+        check("Ctrl+C stops what runs there", wait(lambda: "after-44" in shown(), 20, 1), shown())
+        send("cat\r")
+        time.sleep(1)
+        send("\x18\r")
+        check("Ctrl+X reaches the program", wait(lambda: "^X" in shown() or "\x18" in shown(), 20, 1), shown())
+        send("\x03")
+        for i, c in enumerate((f"pm uninstall {PKG}", f"echo {PKG} | xargs pm clear", f"sh -c 'cmd package uninstall {PKG}'", "svc wifi disable")):
+            send(c + "\r")
+            check(f"not run: {c}", wait(lambda: shown().count("Not run:") > i, 20, 1), shown())
+        send(f"pm clear {tool}\r")
+        check("other apps can be cleared", wait(lambda: "Success" in shown(), 20, 1), shown())
+        time.sleep(15)  # passes over the rules meanwhile must leave the connection alone
+        send("echo still-$((40+5))\r")
+        check("it stays open while the rules go on", wait(lambda: "still-45" in shown(), 20, 1), shown())
+        close()
+        time.sleep(5)
+        check("after it debugging is blocked and off again", not reachable())
+        self.s.edit("device", self.dev, f"/devices/{self.dev}/policies", {"policyIds": []})
+        time.sleep(10)
+        send, shown, close = self.shell()
+        check("without the block a terminal has the rights of adb at once", wait(lambda: "🤖" in shown(), 60, 1), (self.said, shown()))
+        send("settings put global adb_enabled 1\r")  # which the block had turned off, for the computer too
+        check("the computer has adb again", wait(reachable, 90, 2))
+        close()
+        check("and wireless debugging is off after it", wait(lambda: sh("settings get global adb_wifi_enabled") == "0", 40, 1))
+        check("the app is still there", "package:" in sh(f"pm path {PKG}"))
 
     def cable(self):
         """What the USB wizard does (web/src/lib/adbSetup.ts), so that the app may use the device's own adb."""
@@ -1090,7 +1168,7 @@ class Run:
             adb("install", "-r", build_app(d, "HomeManifest.xml"))
         at = lambda: re.search(r"ResumedActivity[:=].*? (\S+/\S+)", sh("dumpsys activity activities"))[1]
         self.policy("Our home", {"time.outside_windows": "unlimited", "home.launcher": "managed", "home.handover_app": "com.example.home"})
-        ours = f"{PKG}/.agent.LauncherActivity"
+        ours = f"{PKG}/{CODE}.agent.LauncherActivity"
         # Somebody answers Android's question once; before the policy arrived there is nothing to choose.
         chosen = wait(lambda: "Success" in sh(f"cmd package set-home-activity {ours}") and "LauncherActivity" in sh("input keyevent HOME; sleep 3; dumpsys activity activities | grep ResumedActivity"), 60, 2)
         check("without Device Owner: this app's home screen can be chosen", chosen, at())
