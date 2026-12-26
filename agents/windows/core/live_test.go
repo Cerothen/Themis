@@ -18,6 +18,7 @@ import (
 
 	"github.com/Cerothen/themis/agents/windows/core"
 	"github.com/Cerothen/themis/agents/windows/fake"
+	"github.com/Cerothen/themis/agents/windows/rules"
 )
 
 type obj = fake.Obj
@@ -220,6 +221,20 @@ func TestLive(t *testing.T) {
 		return ok && r <= 60
 	})
 	wait("the bar with the last minutes", func() bool { l := pc.Plan().Last; return l != nil && l.Runs && l.Seconds > 0 && l.Seconds <= 60 })
+	// The desktop doesn't use time, so the bar stands still there.
+	pc.Change(func(s *coreSeat) {
+		s.Front = &core.App{App: rules.App{Keys: []string{rules.Shell}, System: true, Essential: true}}
+	})
+	wait("the bar stands still", func() bool { l := pc.Plan().Last; return l != nil && !l.Runs })
+	still := pc.Plan().Last.Seconds
+	for range 12 {
+		pc.Pass(time.Second)
+		a.Tick()
+		if l := pc.Plan().Last; l == nil || l.Runs || l.Seconds != still {
+			t.Fatalf("the bar on the desktop: %+v, was at %d", l, still)
+		}
+	}
+	pc.Show("minecraft.exe")
 	for range 35 {
 		pc.Pass(2 * time.Second)
 		a.Tick()

@@ -527,7 +527,7 @@ func (a *Agent) last(p *rules.Policy, front string) *Last {
 		return &Last{*look, e.Seconds, true}
 	}
 	// What was used and isn't in the ledger yet comes off.
-	return &Last{*look, max(e.Seconds-int64(a.meter.pending[a.meter.last]/time.Second), 0), a.meter.last.counted}
+	return &Last{*look, max(e.Seconds-a.meter.unsaved(), 0), a.meter.last.counted}
 }
 
 // count adds the time since the last tick to the window and the app that were in front then.
@@ -599,6 +599,15 @@ type meter struct {
 	at      time.Duration
 	last    observed
 	pending map[observed]time.Duration
+}
+
+// unsaved is what was used of the child's time and isn't in the ledger yet. Seconds in an app that
+// doesn't use time never get there.
+func (m *meter) unsaved() int64 {
+	if !m.last.counted {
+		return 0
+	}
+	return int64(m.pending[m.last] / time.Second)
 }
 
 func (m *meter) observe(up time.Duration, o observed) map[observed]int64 {
