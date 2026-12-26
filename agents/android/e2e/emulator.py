@@ -1388,7 +1388,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "countdown", "volume", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "terminal", "launcher", "launcher_reboot", "sleep", "reboot", "new_key", "second_app", "move", "offboard", "fallback", "self_update"]
+STEPS = ["enroll", "blocking", "time_limit", "countdown", "volume", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "terminal", "launcher", "launcher_reboot", "sleep", "reboot", "debug_block", "new_key", "second_app", "move", "offboard", "fallback", "self_update"]
 
 
 def main():
