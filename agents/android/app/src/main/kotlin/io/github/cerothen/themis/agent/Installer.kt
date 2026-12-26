@@ -6,13 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
-import android.os.UserManager
-import android.provider.Settings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -80,7 +79,7 @@ object Installer {
             }
         }
         try {
-            overAdb(ctx) { adb ->
+            LocalAdb.session(ctx, CONNECT_MS) { adb ->
                 DebugLog.i(TAG, "$label: trying over this device's own wireless debugging")
                 app.enforcer.device.installing { throughPm(ctx, parts) { command, input -> adb.exec(command, input) } }
             }
@@ -88,8 +87,8 @@ object Installer {
             drop(installer, session)
             null
         } catch (e: AdbUnavailable) {
-            DebugLog.i(TAG, "$label: no wireless debugging: ${e.why}")
-            Refused(reason, answer.message, answer.confirm, e.why)
+            DebugLog.i(TAG, "$label: no wireless debugging: ${e.message}")
+            Refused(reason, answer.message, answer.confirm, why(e))
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             DebugLog.w(TAG, "$label: wireless debugging didn't help", e)
@@ -189,7 +188,13 @@ object Installer {
     private fun LocalAdb.exec(command: String, input: File?): String = openStream("exec:$command").use { s ->
         // pm reads as many bytes as it was told; the stream stays open for its answer.
         send(input, s.openOutputStream())
-        s.openInputStream().bufferedReader().readText().trim()
+        val said = ByteArrayOutputStream()
+        try {
+            s.openInputStream().copyTo(said)
+        } catch (e: IOException) {
+            // The library calls it an error when the end comes after the last bytes were read. Callers look for pm's "Success".
+        }
+        said.toByteArray().decodeToString().trim()
     }
 
     /** When pm stops listening halfway, what it says is worth more than the broken pipe. */
@@ -200,29 +205,13 @@ object Installer {
         DebugLog.w(TAG, "not everything was sent: ${e.message}")
     }
 
-    private class AdbUnavailable(val why: Adb) : Exception(why.name)
-
-    /** Runs [block] connected to this device's own wireless debugging, which is on just for that. */
-    private fun <T> overAdb(ctx: Context, block: (LocalAdb) -> T): T {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) throw AdbUnavailable(Adb.OLD_ANDROID)
-        if (!Offboarding.canRemoveSilently(ctx)) throw AdbUnavailable(Adb.NOT_PAIRED)
-        if (ctx.getSystemService(UserManager::class.java).hasUserRestriction(UserManager.DISALLOW_DEBUGGING_FEATURES)) throw AdbUnavailable(Adb.FAILED)
-        val wifi = ctx.getSystemService(android.net.ConnectivityManager::class.java).run { getNetworkCapabilities(activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
-        if (!wifi) throw AdbUnavailable(Adb.NO_WIFI)
-        val cr = ctx.contentResolver
-        val before = Settings.Global.getInt(cr, "adb_wifi_enabled", 0)
-        try {
-            Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
-            return LocalAdb(ctx).use { adb ->
-                if (!adb.connectHere(ctx, CONNECT_MS)) {
-                    // Android switches it off again by itself in a Wi-Fi that nobody trusted for it.
-                    throw AdbUnavailable(if (Settings.Global.getInt(cr, "adb_wifi_enabled", 0) == 0) Adb.UNTRUSTED_WIFI else Adb.FAILED)
-                }
-                block(adb)
-            }
-        } finally {
-            if (before == 0) runCatching { Settings.Global.putInt(cr, "adb_wifi_enabled", 0) }
-        }
+    private fun why(e: AdbUnavailable) = when (e.reason) {
+        AdbUnavailable.Reason.ANDROID -> Adb.OLD_ANDROID
+        // Pairing over USB helps in both cases.
+        AdbUnavailable.Reason.UNPAIRED, AdbUnavailable.Reason.REFUSED -> Adb.NOT_PAIRED
+        AdbUnavailable.Reason.NO_WIFI -> Adb.NO_WIFI
+        AdbUnavailable.Reason.NETWORK -> Adb.UNTRUSTED_WIFI
+        AdbUnavailable.Reason.TIMEOUT -> Adb.FAILED
     }
 }
 
