@@ -1257,7 +1257,8 @@ class Run:
         # A stand-in for a root manager that always says yes: su hands the command to a root shell.
         adb("root")
         adb("wait-for-device")
-        sh("printf '#!/system/bin/sh\\nshift\\n(echo \"$@\"; cat) | nc 127.0.0.1 4455\\n' > /data/local/tmp/su; chmod 755 /data/local/tmp/su; setenforce 0; mount --bind /data/local/tmp/su /system/xbin/su")
+        d = "/data/local/tmp/xbin"  # over a folder that no app may look into
+        sh(f"mkdir -p {d}; printf '#!/system/bin/sh\\nshift\\n(echo \"$@\"; cat) | nc 127.0.0.1 4455\\n' > {d}/su; chmod 755 {d} {d}/su; setenforce 0; mount --bind {d} /system/xbin")
         root = subprocess.Popen([f"{SDK}/platform-tools/adb", "shell", "nc -L -p 4455 sh -c 'read -r c; sh -c \"$c\"'"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(2)
         try:
@@ -1265,14 +1266,14 @@ class Run:
             check("the app gets root when the USB setup has it ask", "result=1" in out, out)
             version = self.newer(3)
             update()
-            check("it updates with root, without a tap", self.updated(version) and "with root" in app_log(), self.status().get("updateProblem"))
+            check("it updates with root, without a tap", self.updated(version) and "trying with root" in app_log(), self.status().get("updateProblem"))
         finally:
+            sh("umount /system/xbin; setenforce 1; pkill nc")
             root.kill()
-            sh("pkill -f 'nc -L'; umount /system/xbin/su; setenforce 1")
         check("the server knows about root", self.status().get("root"))
         version = self.newer(4)
         update()
-        check("without root it updates over its own wireless debugging", self.updated(version) and "own wireless debugging" in app_log(), self.status().get("updateProblem"))
+        check("without root it updates over its own wireless debugging", self.updated(version) and "trying over this device's own wireless debugging" in app_log(), self.status().get("updateProblem"))
         check("and doesn't ask for root again", not self.status().get("root"))
         sh("svc wifi disable")
         time.sleep(5)

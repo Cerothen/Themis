@@ -112,7 +112,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("home.app_grid", true, ""),
             cap("home.handover", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.status_bar", ownsUser, "needs Device Owner"),
-            cap("apps.self_update", isDeviceOwner, "needs Device Owner for silent updates"),
+            cap("apps.self_update", isDeviceOwner || Root.given(ctx) || Offboarding.canRemoveSilently(ctx), "needs Device Owner, or wireless debugging approved in the USB setup, for updates without a tap"),
             cap("device.location", hasLocation(), "needs the Location permission (granted by Device Owner or allowed in Admin info)"),
             cap("location.history", hasLocation(), "needs the Location permission"),
             cap("places.geofence", hasLocation(), "needs the Location permission"),
