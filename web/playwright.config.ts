@@ -15,6 +15,11 @@ export default defineConfig({
   expect: { timeout: 5_000 },
   // One server and one signed-in person: tests in different files may not change the same thing.
   workers: 2,
+  // The name and the pictures of the app show in every test, so what changes them runs last, by itself.
+  projects: [
+    { name: 'app', testIgnore: 'branding.spec.ts' },
+    { name: 'branding', testMatch: 'branding.spec.ts', dependencies: ['app'] },
+  ],
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     actionTimeout: 10_000,

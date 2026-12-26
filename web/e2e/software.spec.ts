@@ -33,6 +33,8 @@ test('software is uploaded, has one active version, goes on several devices and 
     const b = route.request().postDataJSON() as { fileIds: string[]; deviceIds: string[] };
     return route.fulfill({ json: b.deviceIds.flatMap((deviceId, i) => b.fileIds.map((fileId) => (i ? { fileId, deviceId, error: 'out of room' } : { fileId, deviceId, command: 'c1' }))) });
   });
+  // The devices may take a moment; until then there is nothing to tick.
+  await page.route('**/api/v1/devices?*', async (route) => { await new Promise((r) => { setTimeout(r, 700); }); await route.continue(); });
   await row('1.9').getByRole('checkbox').check();
   await row('1.10').getByRole('checkbox').check();
   await app.button('Install on devices').click();

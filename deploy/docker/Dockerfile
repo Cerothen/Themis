@@ -8,6 +8,7 @@ RUN npm ci
 COPY web/ ./
 COPY server/openapi/ /src/server/openapi/
 COPY docs/ /src/docs/
+COPY shared/ /src/shared/
 RUN mkdir -p /src/server/internal/webui/dist && npm run build
 
 FROM --platform=$BUILDPLATFORM node:22-alpine AS games

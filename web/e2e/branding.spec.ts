@@ -1,5 +1,8 @@
 import { expect, test } from './app';
 
+// A picture that was just taken away may still be asked for once.
+test.beforeEach(({ allow }) => { allow.push(/^404 GET \/api\/v1\/branding\//); });
+
 test('another name, logo and colour show everywhere', async ({ app, page }) => {
   await page.goto('/settings/branding');
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Kids Table');
@@ -20,6 +23,8 @@ test('another name, logo and colour show everywhere', async ({ app, page }) => {
 
   await app.button('Account').click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  // The settings show the same words, until the sign-in page takes their place.
+  await expect(page.getByLabel('Username')).toBeVisible();
   await expect(page.getByText('Ask Alex for an account.')).toBeVisible();
   await expect(page.getByText('Kids Table')).toBeVisible();
   await page.screenshot({ path: 'test-results/branding-login.png' });

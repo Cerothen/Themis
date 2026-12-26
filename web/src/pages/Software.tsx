@@ -61,7 +61,7 @@ function PushDialog({ os, chosen, onClose }: { os: string; chosen: Software[]; o
           <>
             {devices.length > 8 && <TextInput size="xs" placeholder={t('links.find')} aria-label={t('links.find')} value={find} onChange={(e) => setFind(e.currentTarget.value)} />}
             {devices.length === 0 && !list.isLoading ? <Text c="dimmed" size="sm">{t('sw.noDevices')}</Text> : (
-              <Checkbox fw={600} label={t('sw.allDevices')} checked={shown.length > 0 && picked === shown.length} indeterminate={picked > 0 && picked < shown.length}
+              <Checkbox fw={600} label={t('sw.allDevices')} disabled={!shown.length} checked={shown.length > 0 && picked === shown.length} indeterminate={picked > 0 && picked < shown.length}
                 onChange={(e) => { const ids = shown.map((d) => d.id); setOn(e.currentTarget.checked ? [...new Set([...on, ...ids])] : on.filter((x) => !ids.includes(x))); }} />
             )}
             <ScrollArea.Autosize mah="50vh">
