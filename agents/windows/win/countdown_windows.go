@@ -76,7 +76,7 @@ func (b *bar) make() bool {
 	c.size = uint32(unsafe.Sizeof(c))
 	u32("RegisterClassExW", uintptr(unsafe.Pointer(&c)))
 	const onTop, toolWindow, layered, noActivate = 0x8, 0x80, 0x80000, 0x8000000
-	b.window = u32("CreateWindowExW", onTop|toolWindow|layered|noActivate, arg(barName), arg(Product), 0x80000000, 0, 0, scaled(barWidth), scaled(barHeight), 0, 0, instance, 0)
+	b.window = u32("CreateWindowExW", onTop|toolWindow|layered|noActivate, uintptr(unsafe.Pointer(ptr(barName))), uintptr(unsafe.Pointer(ptr(Product))), 0x80000000, 0, 0, scaled(barWidth), scaled(barHeight), 0, 0, instance, 0)
 	if b.window == 0 {
 		return false
 	}
@@ -209,13 +209,13 @@ func (b *bar) paint(to uintptr) {
 	gdi("SelectObject", dc, oldBrush)
 	gdi("DeleteObject", pen)
 
-	font := gdi("CreateFontW", scaled(21), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 4, 0, arg("Segoe UI"))
+	font := call(gdi32.NewProc("CreateFontW"), scaled(21), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 4, 0, uintptr(unsafe.Pointer(ptr("Segoe UI"))))
 	old := gdi("SelectObject", dc, font)
 	gdi("SetBkMode", dc, 1)
 	text := func(dx, dy int32, c [3]uint8) {
 		r := rect{dx, dy, w + dx, h + dy}
 		gdi("SetTextColor", dc, rgb(c))
-		u32("DrawTextW", dc, arg(rules.CountdownText(left)), ^uintptr(0), uintptr(unsafe.Pointer(&r)), 0x25) // one line in the middle
+		u32("DrawTextW", dc, uintptr(unsafe.Pointer(ptr(rules.CountdownText(left)))), ^uintptr(0), uintptr(unsafe.Pointer(&r)), 0x25) // one line in the middle
 	}
 	// A dark edge keeps it readable on every colour.
 	for _, d := range [][2]int32{{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}} {

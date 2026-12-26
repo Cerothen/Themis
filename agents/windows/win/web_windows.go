@@ -524,7 +524,7 @@ func (w *web) policies(sid string, list []policy) error {
 		return err
 	}
 	const settingChange, abortIfHung = 0x1a, 2
-	u32("SendMessageTimeoutW", 0xffff, settingChange, 0, arg("Policy"), abortIfHung, 1000, 0)
+	u32("SendMessageTimeoutW", 0xffff, settingChange, 0, uintptr(unsafe.Pointer(ptr("Policy"))), abortIfHung, 1000, 0)
 	return nil
 }
 

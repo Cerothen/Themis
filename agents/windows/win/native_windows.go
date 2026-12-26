@@ -41,9 +41,14 @@ func ptr(s string) *uint16 {
 	return p
 }
 
-func arg(s string) uintptr { return uintptr(unsafe.Pointer(ptr(s))) }
-
 // call runs a function that may be missing on older versions of Windows.
+//
+// The pragma keeps what the arguments point to alive and in its place during the call. Without it
+// Windows writes into a stack that has moved: its answer is lost and somebody else's memory is
+// damaged. It only sees uintptr(unsafe.Pointer(…)) written in the call itself, so a function that
+// returns such a number, or a closure around this one, must not be used for pointers.
+//
+//go:uintptrescapes
 func call(p *windows.LazyProc, args ...uintptr) uintptr {
 	if p.Find() != nil {
 		return 0
@@ -52,6 +57,7 @@ func call(p *windows.LazyProc, args ...uintptr) uintptr {
 	return r
 }
 
+//go:uintptrescapes
 func u32(name string, args ...uintptr) uintptr { return call(user32.NewProc(name), args...) }
 
 // processPath is the program a process runs.
@@ -185,7 +191,7 @@ func ianaZone() string {
 		return ""
 	}
 	out, status := make([]uint16, 128), int32(0)
-	n, _, _ := f.Call(arg(name), ^uintptr(0), 0, uintptr(unsafe.Pointer(&out[0])), uintptr(len(out)), uintptr(unsafe.Pointer(&status)))
+	n, _, _ := f.Call(uintptr(unsafe.Pointer(ptr(name))), ^uintptr(0), 0, uintptr(unsafe.Pointer(&out[0])), uintptr(len(out)), uintptr(unsafe.Pointer(&status)))
 	if status > 0 || int32(n) <= 0 || int(int32(n)) > len(out) {
 		return ""
 	}

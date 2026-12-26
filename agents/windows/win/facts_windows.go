@@ -3,6 +3,7 @@ package win
 import (
 	"errors"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -150,7 +151,9 @@ func distrustCert(der []byte) {
 }
 
 func inStore(name string, f func(windows.Handle) error) error {
-	s, err := windows.CertOpenStore(windows.CERT_STORE_PROV_SYSTEM, 0, 0, windows.CERT_SYSTEM_STORE_LOCAL_MACHINE, arg(name))
+	p := ptr(name)
+	s, err := windows.CertOpenStore(windows.CERT_STORE_PROV_SYSTEM, 0, 0, windows.CERT_SYSTEM_STORE_LOCAL_MACHINE, uintptr(unsafe.Pointer(p)))
+	runtime.KeepAlive(p)
 	if err != nil {
 		return err
 	}

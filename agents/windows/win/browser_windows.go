@@ -35,7 +35,9 @@ type variant struct {
 	_    uintptr
 }
 
-func bstr(s string) uintptr { return call(oleaut32.NewProc("SysAllocString"), arg(s)) }
+func bstr(s string) uintptr {
+	return call(oleaut32.NewProc("SysAllocString"), uintptr(unsafe.Pointer(ptr(s))))
+}
 
 func (a *addressBar) forget() {
 	release(a.element)

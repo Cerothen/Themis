@@ -69,6 +69,9 @@ One service serves every account of the computer, unlike Android. It reports the
 - `make test-windows` runs the engine, the agent against a real server on a computer that is only pretended, and the pages in a browser.
 - A build with the tag `wine` replaces the named pipes, which Wine can't do, by local connections. With it the service, the full-screen page (as text), closing programs, policies, screenshots, updates and removal run in Wine. DNS, the firewall, WebView2, Store apps and accounts need a real Windows.
 
+- Functions that pass pointers on to Windows as numbers carry `//go:uintptrescapes`, and the pointer is written as `uintptr(unsafe.Pointer(…))` in the call itself. Otherwise Go may move or free the memory during the call, and answers get lost. `win/native_windows_test.go` proves it, in Wine too: `GOOS=windows go test -c -tags wine ./win`.
+- What the service and the helpers print when they break is kept: in `%ProgramData%\Themis\agent.log`, and in `%LocalAppData%\Themis\helper.log`, with the one before as `helper.log.1`.
+
 ### Known gaps
 
 - A standard account can change the time zone. Windows has no per-user switch for that; a change shows in the device's status.

@@ -92,7 +92,7 @@ func members(group string) map[string]bool {
 	}
 	var b *byte
 	var n, total uint32
-	if call(netapi32.NewProc("NetLocalGroupGetMembers"), 0, arg(name), 0, uintptr(unsafe.Pointer(&b)), ^uintptr(0)&0xffffffff, uintptr(unsafe.Pointer(&n)), uintptr(unsafe.Pointer(&total)), 0) != 0 || b == nil {
+	if call(netapi32.NewProc("NetLocalGroupGetMembers"), 0, uintptr(unsafe.Pointer(ptr(name))), 0, uintptr(unsafe.Pointer(&b)), ^uintptr(0)&0xffffffff, uintptr(unsafe.Pointer(&n)), uintptr(unsafe.Pointer(&total)), 0) != 0 || b == nil {
 		return out
 	}
 	defer func() { _ = windows.NetApiBufferFree(b) }()

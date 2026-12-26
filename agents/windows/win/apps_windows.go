@@ -375,7 +375,7 @@ func (p *programs) icon(id string) []byte {
 	}
 	var big uintptr
 	const size = 48
-	if u32("PrivateExtractIconsW", arg(file), 0, size, size, uintptr(unsafe.Pointer(&big)), 0, 1, 0) != 1 || big == 0 {
+	if u32("PrivateExtractIconsW", uintptr(unsafe.Pointer(ptr(file))), 0, size, size, uintptr(unsafe.Pointer(&big)), 0, 1, 0) != 1 || big == 0 {
 		return nil
 	}
 	defer u32("DestroyIcon", big)

@@ -11,7 +11,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// com calls a method of a COM object by its place in the table.
+// com calls a method of a COM object by its place in the table. See call for the pragma.
+//
+//go:uintptrescapes
 func com(obj uintptr, method int, args ...uintptr) uintptr {
 	table := *(*uintptr)(unsafe.Pointer(obj)) //nolint:govet // a pointer Windows gave us
 	f := *(*uintptr)(unsafe.Pointer(table + uintptr(method)*unsafe.Sizeof(uintptr(0))))

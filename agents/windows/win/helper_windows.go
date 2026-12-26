@@ -65,7 +65,11 @@ func noteFile() {
 	}
 	dir = filepath.Join(dir, Product)
 	_ = os.MkdirAll(dir, 0o700)
-	f, err := os.OpenFile(filepath.Join(dir, "helper.log"), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	name := filepath.Join(dir, "helper.log")
+	if st, err := os.Stat(name); err == nil && st.Size() > 0 { // why the last one ended
+		_ = os.Rename(name, name+".1")
+	}
+	f, err := os.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err == nil {
 		os.Stderr = f
 		_ = debug.SetCrashOutput(f, debug.CrashOptions{})
@@ -262,7 +266,7 @@ func indirect(s string) string {
 	if f.Find() != nil {
 		return ""
 	}
-	if r, _, _ := f.Call(arg(s), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), 0); r != 0 {
+	if r, _, _ := f.Call(uintptr(unsafe.Pointer(ptr(s))), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), 0); r != 0 {
 		return ""
 	}
 	return windows.UTF16ToString(buf)
@@ -305,12 +309,13 @@ func (h *helper) windows() error {
 	if r := u32("RegisterClassExW", uintptr(unsafe.Pointer(&c))); r == 0 {
 		return errors.New("no window class")
 	}
-	h.window = u32("CreateWindowExW", 0, arg(className), arg(Product), styleWindow, 0x80000000, 0x80000000, scaled(1100), scaled(780), 0, 0, instance, 0)
+	h.window = u32("CreateWindowExW", 0, uintptr(unsafe.Pointer(ptr(className))), uintptr(unsafe.Pointer(ptr(Product))), styleWindow, 0x80000000, 0x80000000, scaled(1100), scaled(780), 0, 0, instance, 0)
 	if h.window == 0 {
 		return errors.New("no window")
 	}
 	h.tray(0, nil)
 	u32("SetTimer", h.window, 1, 400, 0)
+	u32("PostMessageW", h.window, wmJob, 0, 0) // for what the service asked before there was a window
 	pump()
 	return nil
 }
@@ -399,13 +404,13 @@ func (h *helper) paint(w uintptr) {
 	}
 	var r rect
 	u32("GetClientRect", w, uintptr(unsafe.Pointer(&r)))
-	font := call(gdi32.NewProc("CreateFontW"), scaled(34), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, arg("Segoe UI"))
+	font := call(gdi32.NewProc("CreateFontW"), scaled(34), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(ptr("Segoe UI"))))
 	old := call(gdi32.NewProc("SelectObject"), dc, font)
 	call(gdi32.NewProc("SetTextColor"), dc, 0xf6eee8)
 	call(gdi32.NewProc("SetBkMode"), dc, 1)
 	r.Top = r.h() / 3
 	r.Left, r.Right = r.w()/8, r.w()*7/8
-	u32("DrawTextW", dc, arg(h.text), ^uintptr(0), uintptr(unsafe.Pointer(&r)), 0x11) // centred, more than one line
+	u32("DrawTextW", dc, uintptr(unsafe.Pointer(ptr(h.text))), ^uintptr(0), uintptr(unsafe.Pointer(&r)), 0x11) // centred, more than one line
 	call(gdi32.NewProc("SelectObject"), dc, old)
 	call(gdi32.NewProc("DeleteObject"), font)
 }
@@ -530,7 +535,7 @@ func (h *helper) spread() {
 			continue
 		}
 		const toolWindow, noActivate = 0x80, 0x8000000
-		s := u32("CreateWindowExW", 8|toolWindow|noActivate, arg(className), 0, 0x80000000|0x10000000, uintptr(m.r.Left), uintptr(m.r.Top), uintptr(m.r.w()), uintptr(m.r.h()), 0, 0, call(kernel32.NewProc("GetModuleHandleW"), 0), 0)
+		s := u32("CreateWindowExW", 8|toolWindow|noActivate, uintptr(unsafe.Pointer(ptr(className))), 0, 0x80000000|0x10000000, uintptr(m.r.Left), uintptr(m.r.Top), uintptr(m.r.w()), uintptr(m.r.h()), 0, 0, call(kernel32.NewProc("GetModuleHandleW"), 0), 0)
 		h.shades = append(h.shades, s)
 	}
 }
@@ -962,5 +967,5 @@ func typeRune(r rune) {
 
 // box shows a message to whoever runs the installer.
 func box(text string, flags uintptr) int {
-	return int(u32("MessageBoxW", 0, arg(text), arg(Product), flags|0x10000))
+	return int(u32("MessageBoxW", 0, uintptr(unsafe.Pointer(ptr(text))), uintptr(unsafe.Pointer(ptr(Product))), flags|0x10000))
 }

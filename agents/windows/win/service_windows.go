@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -124,6 +125,7 @@ func logFile(dir string) io.Writer {
 	if err != nil {
 		return io.Discard
 	}
+	_ = debug.SetCrashOutput(f, debug.CrashOptions{}) // nobody sees what a service prints when it breaks
 	return f
 }
 
