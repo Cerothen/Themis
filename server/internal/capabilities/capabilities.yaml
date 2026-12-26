@@ -813,6 +813,26 @@ features:
       support: partial
       notes: CoreLocation with the user's consent
 
+  - id: device.volume_limit
+    category: device
+    name: Limit how loud speakers and headphones get
+    verify: true
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: AudioManager.setStreamVolume on the media stream whenever its volume or the output changes; getAudioDevicesForAttributes tells speakers from headphones (Android 13+), before that the connected outputs
+          notes: "Turned down right after it goes over the limit, in the device's own volume steps. A share of full volume, not decibels."
+    ios:
+      support: none
+      notes: 'No app may change the volume. Screen Time has a limit for headphones.'
+    windows:
+      support: partial
+      notes: "Holds for every sound. Some computers report headphones in the audio jack as speakers; then the limit for speakers holds."
+    macos:
+      support: full
+      notes: CoreAudio volume of the default output device
+
   - id: device.messages
     category: device
     name: Messages from a guardian

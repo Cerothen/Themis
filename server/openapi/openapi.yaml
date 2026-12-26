@@ -2220,6 +2220,9 @@ components:
           type: integer
         childId:
           type: string
+        headphones:
+          description: That output is headphones
+          type: boolean
         package:
           type: string
         remainingSeconds:
@@ -2232,6 +2235,10 @@ components:
           type: string
         usedSeconds:
           description: What was used so far of the time that remainingSeconds is the rest of. Missing from older apps
+          format: int64
+          type: integer
+        volumeMax:
+          description: How loud the rules let it get on the output last in use, in percent. Missing from older apps
           format: int64
           type: integer
       required:
@@ -2344,6 +2351,9 @@ components:
         childId:
           description: Who is using the tablet; empty when no one is
           type: string
+        headphones:
+          description: That output is headphones
+          type: boolean
         package:
           description: App in front
           maxLength: 255
@@ -2367,6 +2377,12 @@ components:
         usedSeconds:
           description: What was used so far of the time that remainingSeconds is the rest of
           format: int64
+          minimum: 0
+          type: integer
+        volumeMax:
+          description: How loud the rules let it get on the output in use, in percent
+          format: int64
+          maximum: 100
           minimum: 0
           type: integer
       required:
@@ -8085,6 +8101,9 @@ components:
         usedNow:
           description: This server takes usedSeconds in that report
           type: boolean
+        volumeNow:
+          description: This server takes volumeMax and headphones in that report
+          type: boolean
       required:
         - server
         - minAgent
@@ -8092,6 +8111,7 @@ components:
         - updateServer
         - bankedNow
         - usedNow
+        - volumeNow
       type: object
     Visit:
       additionalProperties: false

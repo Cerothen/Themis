@@ -5006,6 +5006,8 @@ export interface components {
              */
             bankedSeconds?: number;
             childId?: string;
+            /** @description That output is headphones */
+            headphones?: boolean;
             package?: string;
             /** Format: int64 */
             remainingSeconds?: number;
@@ -5017,6 +5019,11 @@ export interface components {
              * @description What was used so far of the time that remainingSeconds is the rest of. Missing from older apps
              */
             usedSeconds?: number;
+            /**
+             * Format: int64
+             * @description How loud the rules let it get on the output last in use, in percent. Missing from older apps
+             */
+            volumeMax?: number;
         };
         DevicesInstalledApp: {
             /**
@@ -5077,6 +5084,8 @@ export interface components {
             bankedSeconds?: number;
             /** @description Who is using the tablet; empty when no one is */
             childId?: string;
+            /** @description That output is headphones */
+            headphones?: boolean;
             /** @description App in front */
             package?: string;
             /**
@@ -5091,6 +5100,11 @@ export interface components {
              * @description What was used so far of the time that remainingSeconds is the rest of
              */
             usedSeconds?: number;
+            /**
+             * Format: int64
+             * @description How loud the rules let it get on the output in use, in percent
+             */
+            volumeMax?: number;
         };
         DevicesPushApp: {
             /** @description Android's battery saving may cut it off while the device sleeps */
@@ -7614,6 +7628,8 @@ export interface components {
             updateServer: boolean;
             /** @description This server takes usedSeconds in that report */
             usedNow: boolean;
+            /** @description This server takes volumeMax and headphones in that report */
+            volumeNow: boolean;
         };
         Visit: {
             at: string;

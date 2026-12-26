@@ -1831,5 +1831,16 @@
       "too_old": "The active version needs a newer Android.",
       "unknown": "The device hasn’t listed its apps yet."
     }
+  },
+  "vol": {
+    "title": "Set the volume",
+    "short": "Volume",
+    "label": "Volume",
+    "hint": "Once. The child can change it again.",
+    "most": "The rules allow up to {{n}} % on speakers.",
+    "mostEars": "The rules allow up to {{n}} % on headphones.",
+    "each": "Up to {{n}} %. Each device stops at its own limit.",
+    "set": "Set",
+    "missed": "Not using a device right now, so nothing changes for them: {{names}}"
   }
 }

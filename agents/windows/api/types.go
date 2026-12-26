@@ -54,6 +54,7 @@ type Handshake struct {
 	UpdateServer bool   `json:"updateServer"`
 	BankedNow    bool   `json:"bankedNow"` // it knows Now.Banked
 	UsedNow      bool   `json:"usedNow"`   // it knows Now.Used
+	VolumeNow    bool   `json:"volumeNow"` // it knows Now.VolumeMax
 }
 
 type CheckinResult struct {
@@ -73,6 +74,9 @@ type Now struct {
 	Banked int64 `json:"bankedSeconds,omitempty"`
 	// Used is what was used so far of the time that Remaining is the rest of.
 	Used *int64 `json:"usedSeconds,omitempty"`
+	// VolumeMax is how loud the rules let it get on the output in use, in percent.
+	VolumeMax  *int `json:"volumeMax,omitempty"`
+	Headphones bool `json:"headphones,omitempty"`
 }
 
 // Event is something that happened on the computer. Which fields matter depends on Type.

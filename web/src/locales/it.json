@@ -1831,5 +1831,16 @@
       "too_old": "La versione attiva richiede un Android più recente.",
       "unknown": "Il dispositivo non ha ancora elencato le sue app."
     }
+  },
+  "vol": {
+    "title": "Imposta il volume",
+    "short": "Volume",
+    "label": "Volume",
+    "hint": "Una volta sola. Il bambino può cambiarlo di nuovo.",
+    "most": "Le regole consentono fino al {{n}} % sugli altoparlanti.",
+    "mostEars": "Le regole consentono fino al {{n}} % in cuffia.",
+    "each": "Fino al {{n}} %. Ogni dispositivo si ferma al proprio limite.",
+    "set": "Imposta",
+    "missed": "Non stanno usando un dispositivo, quindi per loro non cambia nulla: {{names}}"
   }
 }

@@ -85,6 +85,7 @@ func (a *Agent) handle(ctx context.Context, c api.Command) {
 
 type payload struct {
 	Minutes                                        int
+	Percent                                        *int
 	Seconds                                        int64
 	Size                                           int64
 	Approved, FullScreen, Control                  bool
@@ -219,6 +220,17 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 	case "stop_ring":
 		a.os.Ring(false)
 		return said(""), nil
+	case "set_volume":
+		v, ok := a.os.(Player)
+		switch {
+		case !ok:
+			return nil, errors.New("no app may change the volume here")
+		case p.Percent == nil:
+			return nil, errors.New("percent is missing")
+		case seat.Account == "":
+			return nil, errNoSeat
+		}
+		return text(v.SetVolume(seat, min(max(*p.Percent, 0), 100)))
 	case "create_user":
 		if strings.TrimSpace(p.Name) == "" {
 			return nil, errors.New("name is missing")

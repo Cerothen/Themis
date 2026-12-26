@@ -121,6 +121,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("files.delete", DeviceFiles.allowed(ctx), "needs access to all files"),
             cap("apps.install_remote", true, ""),
             cap("device.terminal", true, ""),
+            cap("device.volume_limit", !ctx.getSystemService(android.media.AudioManager::class.java).isVolumeFixed, "the volume of this device can't be changed"),
             cap("connectivity.safe_search", ownsUser || !NetworkControl.needsConsent(ctx), "needs the VPN permission"),
         ) + OWNER_ONLY.map { (id, minSdk) ->
             owned(id, minSdk)

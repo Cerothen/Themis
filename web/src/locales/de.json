@@ -1831,5 +1831,16 @@
       "too_old": "Die aktive Version braucht ein neueres Android.",
       "unknown": "Das Gerät hat seine Apps noch nicht gemeldet."
     }
+  },
+  "vol": {
+    "title": "Lautstärke einstellen",
+    "short": "Lautstärke",
+    "label": "Lautstärke",
+    "hint": "Einmalig. Das Kind kann sie wieder ändern.",
+    "most": "Die Regeln erlauben bis zu {{n}} % auf Lautsprechern.",
+    "mostEars": "Die Regeln erlauben bis zu {{n}} % auf Kopfhörern.",
+    "each": "Bis zu {{n}} %. Jedes Gerät bleibt unter seinem eigenen Limit.",
+    "set": "Einstellen",
+    "missed": "Nutzen gerade kein Gerät, daher ändert sich für sie nichts: {{names}}"
   }
 }

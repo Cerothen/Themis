@@ -337,6 +337,33 @@ class Run:
         check("it goes away when there is more time", wait(lambda: not bar(), 90, 2))
         self.policy("Open", {"time.outside_windows": "unlimited"})
 
+    def volume(self):
+        """Media is turned down to the limit, whatever turns it up. The emulator only has a speaker."""
+        def at():
+            m = re.search(r"- STREAM_MUSIC:.*?streamVolume:(\d+)", sh("dumpsys audio"), re.S)
+            return int(m[1]) if m else None
+
+        def up():
+            """The volume key, as a child presses it: `cmd media_session volume` is refused on Android 14."""
+            sh("input keyevent" + " 24" * 16)
+
+        self.policy("Quiet", {"time.outside_windows": "unlimited", "device.volume_speaker_max": 40, "device.volume_headphones_max": 20})
+        up()
+        check("media is turned down to 40 % of its 15 steps", wait(lambda: at() == 6, 60), at())
+        up()
+        check("again when somebody turns it up", wait(lambda: at() == 6, 5, 0.2), at())
+        for percent, want in ((20, 3), (90, 6), (0, 0)):
+            self.s.command(self.dev, "set_volume", {"percent": percent}, 60)
+            check(f"a parent sets {percent} % once", wait(lambda: at() == want, 10), at())
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+        check("without a limit it stays loud", wait(lambda: (up(), time.sleep(2), at() == 15)[-1], 60), at())
+        sh("input keyevent 223")  # the keys do nothing now, so the limit comes afterwards
+        time.sleep(3)
+        self.policy("Quiet", {"time.outside_windows": "unlimited", "device.volume_speaker_max": 40})
+        check("a new limit holds with the screen off too", wait(lambda: at() == 6, 90), at())
+        awake()
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+
     def extra_time(self):
         """Time given in a limited window goes on after the window, for as long as it was given."""
         self.policy("Closed", {"time.outside_windows": "no_access"})
@@ -1132,7 +1159,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "countdown", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "launcher", "launcher_reboot", "sleep", "reboot", "offboard", "fallback"]
+STEPS = ["enroll", "blocking", "time_limit", "countdown", "volume", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "launcher", "launcher_reboot", "sleep", "reboot", "offboard", "fallback"]
 
 
 def main():

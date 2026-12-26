@@ -1831,5 +1831,16 @@
       "too_old": "La version active exige un Android plus récent.",
       "unknown": "L’appareil n’a pas encore listé ses applis."
     }
+  },
+  "vol": {
+    "title": "Régler le volume",
+    "short": "Volume",
+    "label": "Volume",
+    "hint": "Une seule fois. L’enfant peut le changer ensuite.",
+    "most": "Les règles autorisent jusqu’à {{n}} % sur les haut-parleurs.",
+    "mostEars": "Les règles autorisent jusqu’à {{n}} % au casque.",
+    "each": "Jusqu’à {{n}} %. Chaque appareil s’arrête à sa propre limite.",
+    "set": "Régler",
+    "missed": "N’utilisent aucun appareil en ce moment, donc rien ne change pour eux : {{names}}"
   }
 }

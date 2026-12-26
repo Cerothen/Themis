@@ -1,6 +1,6 @@
 import { Badge, Button, Card, Group, Modal, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconDeviceDesktop, IconMessage, IconPigMoney } from '@tabler/icons-react';
+import { IconDeviceDesktop, IconMessage, IconPigMoney, IconVolume } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
@@ -14,7 +14,7 @@ import { KtDeviceState, stateColors, type DeviceState } from '../kit/KtDeviceSta
 import { useEditor } from '../kit/KtEditorStack';
 import { useFormat } from '../lib/format';
 import { openScreen } from './DeviceWindow';
-import { ToChildren, usedBy } from './SendMessage';
+import { MessageChildren, usedBy, VolumeOfChildren } from './SendMessage';
 
 const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
 /** Quick gift on a child's card, in seconds. */
@@ -92,9 +92,10 @@ function ChildCard({ child, devices, most }: { child: Schemas['ChildLive']; devi
   const can = useCan();
   const ed = useEditor();
   const qc = useQueryClient();
-  const [writing, setWriting] = useState(false);
+  const [Doing, setDoing] = useState<typeof MessageChildren | null>(null);
   const active = usedBy(child.id, devices);
   const reachable = active.some((d) => can('devices.command', d.id));
+  const adjustable = active.some((d) => d.os !== 'ios' && can('devices.command', d.id));
   const usual = child.usualSeconds;
   const bank = Math.max(child.bankSeconds - Math.max(0, ...devices.map((d) => d.now?.bankedSeconds ?? 0)), 0);
   const give = useMutation({
@@ -124,10 +125,11 @@ function ChildCard({ child, devices, most }: { child: Schemas['ChildLive']; devi
         {child.tempUntil && <Badge color="yellow" variant="light">{t('live.temp', { mode: t(`kid.mode.${child.tempMode ?? 'unlimited'}`), when: fmt.time(child.tempUntil) })}</Badge>}
         <Group gap={4} mt="auto">
           <Button size="compact-xs" variant="subtle" onClick={() => ed.open('child', child.id)}>{t('common.open')}</Button>
-          {can('devices.command') && <Button size="compact-xs" variant="subtle" leftSection={<IconMessage size={14} />} disabled={!reachable} title={reachable ? undefined : t('live.idle')} onClick={() => setWriting(true)}>{t('live.message')}</Button>}
+          {can('devices.command') && <Button size="compact-xs" variant="subtle" leftSection={<IconMessage size={14} />} disabled={!reachable} title={reachable ? undefined : t('live.idle')} onClick={() => setDoing(() => MessageChildren)}>{t('live.message')}</Button>}
+          {can('devices.command') && <Button size="compact-xs" variant="subtle" leftSection={<IconVolume size={14} />} disabled={!adjustable} title={adjustable ? undefined : t('live.idle')} onClick={() => setDoing(() => VolumeOfChildren)}>{t('vol.short')}</Button>}
           {can('devices.screen') && <ScreenButton name={child.name} devices={active.filter((d) => d.os !== 'ios' && can('devices.screen', d.id))} />}
         </Group>
-        {writing && <ToChildren rows={[child]} onClose={() => setWriting(false)} />}
+        {Doing && <Doing rows={[child]} onClose={() => setDoing(null)} />}
       </Stack>
     </Card>
   );

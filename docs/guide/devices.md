@@ -20,7 +20,7 @@ Click a device to open its window. The bar at the bottom has **Wake** (make it c
 
 The **⋯** menu of a row does the common things without opening the window: open the screen, wake, sync, ring, locate, turn the screen off or unlock it, pause the rules for 15 minutes or turn them back on, and update the app. It lists only what that system can do and you may do.
 
-To send one message to several devices, tick them and press **Send a message**. A device that is asleep gets it when it connects.
+To send one message to several devices, tick them and press **Send a message**. A device that is asleep gets it when it connects. **Set the volume** works the same way. Both are in the ⋯ menu of each device too.
 
 > **Note:** The child always sees a notice when you look at the screen or at files or open a terminal, and a permanent one that the device is managed.
 
@@ -56,6 +56,7 @@ On Android, add users here with **Add user**, not in Android's settings: only th
 | Update the app | Installs the default version from [Agents](agents.md) |
 | Pause the rules | Nothing applies for the minutes you choose. Everything on the device can be used and changed, Developer options and factory reset included; only removing the app stays blocked. A factory reset does remove it. *Turn rules back on* ends it |
 | Send a message | A notification, or a page over the whole screen |
+| Set the volume | Once, from 0 to what the rules allow. The child can change it again. Not on iPhone and iPad |
 | Screen lock password | Replaces the device's own lock, or removes it. Administrators only, full control only |
 | Override PIN | Shows the PIN for the [admin pages](on-the-device.md#admin-pages) on the device, or makes a new one |
 

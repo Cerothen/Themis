@@ -400,6 +400,32 @@ settings:
     default: true
     feature: device.location
 
+  - key: device.volume_speaker_max
+    tab: device
+    section: Sound
+    name: Loudest volume on speakers
+    help: "How far the volume can be turned up on the built-in or connected speakers, as a share of full volume. 100 % means no limit, 0 % means silent. On Android it holds for music, videos and games, while calls, alarms and the ringtone keep their own volume. On Windows it holds for every sound. Ringing a lost device is always loud."
+    type: int
+    min: 0
+    max: 100
+    unit: "%"
+    os: [android, windows, macos]
+    default: 100
+    feature: device.volume_limit
+
+  - key: device.volume_headphones_max
+    tab: device
+    section: Sound
+    name: Loudest volume on headphones
+    help: "The same for wired, USB and Bluetooth headphones. Everything connected over Bluetooth counts as headphones, Bluetooth speakers too. The same share is louder on some headphones than on others and says nothing about decibels, so try it with the ones your child uses."
+    type: int
+    min: 0
+    max: 100
+    unit: "%"
+    os: [android, windows, macos]
+    default: 100
+    feature: device.volume_limit
+
   - key: device.auto_update
     tab: device
     section: Agent

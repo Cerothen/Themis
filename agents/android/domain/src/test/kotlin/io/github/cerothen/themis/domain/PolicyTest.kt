@@ -98,6 +98,19 @@ class PolicyTest {
         assertNull(policy(b, at(19, 58), granted).ending(300))
     }
 
+    @Test fun `the volume stays at the highest step a limit allows`() {
+        fun limits(vararg settings: Pair<String, JsonElement>) = VolumeLimits.of(bundle(emptyList(), settings.toMap()).children[0])
+        assertTrue(limits().none)
+        val l = limits("device.volume_speaker_max" to JsonPrimitive(60), "device.volume_headphones_max" to JsonPrimitive(50))
+        assertEquals(VolumeLimits(60, 50), l)
+        assertEquals(9, l.highest(15, onHeadphones = false))
+        assertEquals(7, l.highest(15, onHeadphones = true)) // rounded down
+        assertEquals(listOf(0, 1, 15), listOf(0, 1, 100).map { VolumeLimits(speaker = it).highest(15, false) })
+        // Set once by a parent: the closest step, never over the limit.
+        assertEquals(listOf(0, 1, 5, 7), listOf(0, 1, 33, 90).map { l.chosen(it, 15, onHeadphones = true) })
+        assertEquals(VolumeLimits(40, 50), l.strictest(VolumeLimits(40, 90)))
+    }
+
     @Test fun `the countdown turns from orange to red and then flashes`() {
         fun look(vararg settings: Pair<String, JsonElement>) = CountdownLook.of(bundle(emptyList(), settings.toMap()).children[0])
         val on = "time.countdown" to JsonPrimitive(true)

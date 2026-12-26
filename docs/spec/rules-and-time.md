@@ -118,6 +118,17 @@ With `time.countdown` (on in the Default Device Policies; the apps have no defau
 - **It hides** on the app's own pages, which say how much is left themselves, on the lock screen, during a pause and once time is up. In free-time games it shows.
 - **Android:** a window of the accessibility service, so it needs that service at every control level, and other apps still get all touches beside it. **Windows:** a window of the helper that never takes the keyboard. **iOS:** not possible, no app may draw over others; the notifications at 10, 5 and 1 minutes stay.
 
+## How loud it may get
+
+`device.volume_speaker_max` and `device.volume_headphones_max` are percentages of full volume; 100, the default, is no limit. No system lets an app set an upper limit, so the agents turn the volume down as soon as it is over it, and a short louder moment is possible. They never turn it up. A percentage says nothing about decibels.
+
+- **Which one holds:** wired and USB headphones, and everything on Bluetooth, are headphones; all else is a speaker.
+- **Android** (`VolumeLimit`, `domain/VolumeLimits.kt`): the media stream only, rounded down to the device's steps, though only 0 % is silent. It follows the system's broadcasts about volume and outputs, so it works at every control level and with the screen off. On a shared device nobody is signed in then, so until the screen is on again a limit only gets stricter. Before Android 13 any connected headphones count as used.
+- **Windows** (`rules/volume.go`, `win/volume_windows.go`): the volume of the whole output, looked at five times a second by the helper of the account in front. Headphones are told by the shape Windows names or a Bluetooth bus; some sound chips call the headphone jack a speaker. A locked computer keeps the limit.
+- **Set once** (`set_volume {percent}`): a parent picks a volume from 0 up to the limit, and the child can change it again. The device rounds to its nearest step and never goes over its limit. For the slider it reports `volumeMax` and `headphones`, the limit on the output in use, with who uses it (`PUT /now`), to servers whose handshake says `volumeNow`.
+- **It ends** with a pause and with stopping management. Ringing a lost device goes over it: on Android on the alarm stream, on Windows at full volume on speakers, but not on headphones.
+- **iOS:** no app may set the volume.
+
 ## On the device
 
 - **Home** shows time left or why apps are locked, the bank, use per device, free-time games, chores and asking for time.

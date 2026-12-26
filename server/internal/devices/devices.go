@@ -28,7 +28,7 @@ const (
 )
 
 // Command kinds a guardian can queue.
-var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "start_logs", "suspend_app", "unsuspend_app", "uninstall_app", "update_app", "rotate_pin", "unlock_screen", "offboard", "wipe", "answer_time_request", "set_lock_password", "adjust_time", "ring", "stop_ring", "locate", "message", "allow_install", "create_user", "remove_user", "switch_user", "file_list", "file_get", "file_put", "file_delete", "file_mkdir",
+var CommandKinds = []string{"lock", "sync", "pause_restrictions", "resume_restrictions", "screenshot", "start_live_share", "stop_live_share", "start_logs", "suspend_app", "unsuspend_app", "uninstall_app", "update_app", "rotate_pin", "unlock_screen", "offboard", "wipe", "answer_time_request", "set_lock_password", "adjust_time", "ring", "stop_ring", "set_volume", "locate", "message", "allow_install", "create_user", "remove_user", "switch_user", "file_list", "file_get", "file_put", "file_delete", "file_mkdir",
 	"install_app", "package_list", "package_search", "package_update", "package_uninstall", "install_manager", "start_terminal"}
 
 // Errors returned to callers.

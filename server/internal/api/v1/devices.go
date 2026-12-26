@@ -27,7 +27,7 @@ import (
 // commandPermission is the permission each command kind needs.
 var commandPermission = map[string]string{
 	"lock": "devices.command", "sync": "devices.command", "pause_restrictions": "devices.command", "resume_restrictions": "devices.command",
-	"unlock_screen": "devices.command", "ring": "devices.command", "stop_ring": "devices.command", "locate": "devices.command",
+	"unlock_screen": "devices.command", "ring": "devices.command", "stop_ring": "devices.command", "locate": "devices.command", "set_volume": "devices.command",
 	"message": "devices.command", "uninstall_app": "devices.command", "update_app": "devices.command",
 	"suspend_app": "devices.command", "unsuspend_app": "devices.command", "set_lock_password": "devices.command",
 	"screenshot": "devices.screen", "start_live_share": "devices.screen", "stop_live_share": "devices.screen",
@@ -377,6 +377,12 @@ func registerDevices(api huma.API, d *Deps) {
 				_ = json.Unmarshal(in.Body.Payload, &f)
 				if _, err := cleanPath(f.Path); err != nil {
 					return nil, err
+				}
+			}
+			if in.Body.Kind == "set_volume" {
+				var v struct{ Percent *int }
+				if json.Unmarshal(in.Body.Payload, &v) != nil || v.Percent == nil || *v.Percent < 0 || *v.Percent > 100 {
+					return nil, unprocessable("percent must be a whole number from 0 to 100")
 				}
 			}
 			// Without its own app the device would be out of control; leaving is offboard.
