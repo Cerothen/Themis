@@ -318,7 +318,7 @@ func (d *Deps) installMissing(ctx context.Context, device string) error {
 
 // SoftwareOf names the software that a command installs, updates or removes; empty for other commands.
 func (d *Deps) SoftwareOf(ctx context.Context, kind string, payload json.RawMessage) string {
-	if !slices.Contains([]string{"install_app", "uninstall_app", "package_update", "package_uninstall", "install_manager"}, kind) {
+	if !slices.Contains([]string{"install_app", "uninstall_app", "package_update", "package_uninstall", "install_manager", "backup_app"}, kind) {
 		return ""
 	}
 	var p installRequest

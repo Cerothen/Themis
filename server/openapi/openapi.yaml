@@ -83,6 +83,13 @@ components:
         signedBy:
           description: Hex SHA-256 of the certificate the server signed it with
           type: string
+        signers:
+          description: "For the device that asks: the certificates (hex SHA-256) its installed app may be signed with to accept this package as an update"
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         size:
           format: int64
           type: integer
@@ -119,6 +126,70 @@ components:
           type: object
       required:
         - allowed
+      type: object
+    AppID:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/AppID.json
+          format: uri
+          readOnly: true
+          type: string
+        confirm:
+          description: "How the person who asks has to prove who they are before a change: POST /me/confirm, GET /auth/oidc/start?confirm=true, or not at all"
+          enum:
+            - password
+            - oidc
+            - none
+          type: string
+        confirmed:
+          description: That was done in the last ten minutes, or isn't needed
+          type: boolean
+        devices:
+          description: Android devices whose app has the current name
+          format: int64
+          type: integer
+        fingerprint:
+          description: Hex SHA-256 of the certificate the app is signed with
+          type: string
+        foreign:
+          description: "Android devices whose app has a name this server never gave, or doesn't tell: they get no updates from here until they are set up again"
+          format: int64
+          type: integer
+        former:
+          description: Names used before, oldest first. Devices keep the name they were set up with and get their updates under it
+          items:
+            $ref: "#/components/schemas/AppidName"
+          type:
+            - array
+            - "null"
+        onFormer:
+          description: Android devices whose app has one of the names used before
+          format: int64
+          type: integer
+        packageName:
+          description: The app's id on Android
+          type: string
+        since:
+          description: When it was used first
+          format: date-time
+          type: string
+        uuid:
+          format: uuid
+          type: string
+      required:
+        - fingerprint
+        - former
+        - devices
+        - onFormer
+        - foreign
+        - confirm
+        - confirmed
+        - uuid
+        - packageName
+        - since
       type: object
     AppRequest:
       additionalProperties: false
@@ -247,6 +318,24 @@ components:
         - size
         - active
         - createdAt
+      type: object
+    AppidName:
+      additionalProperties: false
+      properties:
+        packageName:
+          description: The app's id on Android
+          type: string
+        since:
+          description: When it was used first
+          format: date-time
+          type: string
+        uuid:
+          format: uuid
+          type: string
+      required:
+        - uuid
+        - packageName
+        - since
       type: object
     AppsResult:
       additionalProperties: false
@@ -967,6 +1056,27 @@ components:
       required:
         - options
       type: object
+    Change-app-idRequest:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Change-app-idRequest.json
+          format: uri
+          readOnly: true
+          type: string
+        back:
+          description: The UUID of an earlier name to go back to
+          maxLength: 64
+          type: string
+        uuid:
+          description: The current UUID, typed by hand as proof that this is meant
+          maxLength: 64
+          type: string
+      required:
+        - uuid
+      type: object
     Checkin:
       additionalProperties: false
       properties:
@@ -1012,6 +1122,18 @@ components:
           type: integer
         osVersion:
           type: string
+        otherAgents:
+          description: Other apps of this kind on the device
+          items:
+            $ref: "#/components/schemas/DevicesOtherAgent"
+          maxItems: 20
+          type:
+            - array
+            - "null"
+        packageName:
+          description: The app's id on Android, which each server chooses. The device only gets updates when this server gave it out
+          maxLength: 255
+          type: string
         phoneNumber:
           description: The device's own number, when it has a SIM and the number is known; empty clears it
           maxLength: 40
@@ -1019,6 +1141,9 @@ components:
         pushApp:
           $ref: "#/components/schemas/DevicesPushApp"
           description: The app through which a push reaches the device
+        root:
+          description: The app was given root access
+          type: boolean
         sdk:
           format: int64
           type: integer
@@ -1029,6 +1154,9 @@ components:
         timezone:
           description: IANA zone, e.g. America/Toronto
           type: string
+        updateProblem:
+          $ref: "#/components/schemas/DevicesUpdateProblem"
+          description: Why the newest app could not be installed; missing when nothing is wrong
         users:
           description: Every user account the app can see, from the account it was set up in
           items:
@@ -1424,7 +1552,8 @@ components:
           type: string
         kind:
           type: string
-        payload: {}
+        payload:
+          description: "What the kind needs. offboard takes keepRecord: true when the device is to be set up again: the app lets go, and the device stays here with its settings and history"
       required:
         - kind
       type: object
@@ -1978,12 +2107,29 @@ components:
           type: string
         osVersion:
           type: string
+        otherAgents:
+          description: Other apps of this kind on the device, which work against this one
+          items:
+            $ref: "#/components/schemas/DevicesOtherAgent"
+          type:
+            - array
+            - "null"
+        packageName:
+          description: "The app's id on Android. When GET /app-id doesn't list it, this server can't update the app: it comes from a store, or from before the server gave the app its own name"
+          type: string
         parentId:
           description: Set for a user account of another device
           type: string
         phoneNumber:
           description: The device's own number, if known
           type: string
+        releasedAt:
+          description: The app was let go to be set up again under this record (POST /enrollments with deviceId)
+          format: date-time
+          type: string
+        root:
+          description: The app has root access, through which it can install its updates
+          type: boolean
         rulesRevision:
           description: Rules revision the device holds
           format: int64
@@ -1992,7 +2138,7 @@ components:
           format: int64
           type: integer
         signedBy:
-          description: "Certificate (hex SHA-256) the installed app is signed with. It only accepts updates signed with the same one: compare with GET /signing-key"
+          description: "Certificate (hex SHA-256) the installed app is signed with. It accepts updates signed with the same one, or with one that it vouches for: compare with GET /signing-key"
           type: string
         silentSince:
           description: Set when admins were told the tablet went quiet; cleared when it is heard from
@@ -2011,6 +2157,9 @@ components:
           type: string
         timezone:
           type: string
+        updateProblem:
+          $ref: "#/components/schemas/DevicesUpdateProblem"
+          description: Why the device couldn't install the newest app
         wake:
           description: How the server can wake it between check-ins, if at all
           enum:
@@ -2388,6 +2537,23 @@ components:
       required:
         - state
       type: object
+    DevicesOtherAgent:
+      additionalProperties: false
+      properties:
+        label:
+          maxLength: 200
+          type: string
+        "off":
+          description: The app on the device could switch it off
+          type: boolean
+        package:
+          maxLength: 255
+          minLength: 1
+          type: string
+      required:
+        - package
+        - "off"
+      type: object
     DevicesPushApp:
       additionalProperties: false
       properties:
@@ -2459,6 +2625,38 @@ components:
         - takenAt
         - contentType
         - size
+      type: object
+    DevicesUpdateProblem:
+      additionalProperties: false
+      properties:
+        adb:
+          description: "Why the device's own wireless debugging didn't help. old_android: it needs Android 11; not_paired: never trusted, or no longer; untrusted_wifi: not allowed in the Wi-Fi in use"
+          enum:
+            - old_android
+            - not_paired
+            - no_wifi
+            - untrusted_wifi
+            - failed
+          type: string
+        message:
+          description: What Android said
+          maxLength: 500
+          type: string
+        reason:
+          description: "Why the normal way failed. verification: Android refuses apps whose developer it doesn't know; tap: Android wants a person to confirm on the device; key: the app is signed with a key the installed one doesn't accept, so the device must be set up again"
+          enum:
+            - verification
+            - tap
+            - key
+            - other
+          type: string
+        version:
+          description: The version it tried to install
+          maxLength: 50
+          type: string
+      required:
+        - version
+        - reason
       type: object
     DevicesWakeups:
       additionalProperties: false
@@ -2824,6 +3022,10 @@ components:
             - https://example.com/api/schemas/EnrollmentRequest.json
           format: uri
           readOnly: true
+          type: string
+        deviceId:
+          description: "Set this device up again instead of adding one: it keeps its name, settings, PIN and history, and the app it had can't sign in any more. Also needs devices.remove for it"
+          maxLength: 64
           type: string
         os:
           enum:
@@ -7200,12 +7402,16 @@ components:
           description: e.g. RSA 3072
           type: string
         devices:
-          description: Devices whose app is signed with this key. After a change they can't update until they are set up again
+          description: Devices whose app accepts updates signed with this key
           format: int64
           type: integer
         fingerprint:
           description: Hex SHA-256 of the certificate, as in 'apksigner verify --print-certs'
           type: string
+        former:
+          description: How many keys were used before. They are kept, sealed, to vouch for the current one
+          format: int64
+          type: integer
         notAfter:
           format: date-time
           type: string
@@ -7213,7 +7419,7 @@ components:
           format: date-time
           type: string
         others:
-          description: Devices whose app is signed with another key and so can't be updated
+          description: "Devices whose app doesn't: they have to be set up again. Android 8 only accepts the first key this server had, everything newer any of them"
           format: int64
           type: integer
         provided:
@@ -7222,6 +7428,7 @@ components:
         subject:
           type: string
       required:
+        - former
         - devices
         - others
         - fingerprint
@@ -8408,6 +8615,54 @@ info:
   version: s0.0.0-dev
 openapi: 3.1.0
 paths:
+  /api/device/v1/app-backups/{id}:
+    put:
+      operationId: device-put-app-backup
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: offset
+          schema:
+            format: int64
+            minimum: 0
+            type: integer
+        - explode: false
+          in: query
+          name: total
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Received"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: "Send the next part (1 MiB at most) of the installer that a backup_app command asks for: an .apk, or a zip of the app's parts. Offset 0 starts again; go on from the number in the answer. The command's result needs the file's sha256"
+      tags:
+        - Device API
   /api/device/v1/app-files/{id}:
     get:
       operationId: device-app-file
@@ -8447,7 +8702,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: The agent package this server offers for the device's system; 404 when none
+      summary: The agent package this server offers for the device; 404 when there is none, or when the device runs an Android app this server didn't give out
       tags:
         - Device API
   /api/device/v1/app/package:
@@ -9855,6 +10110,51 @@ paths:
       summary: Make this version the one devices get when a software group asks for the software
       tags:
         - Software
+  /api/v1/app-id:
+    get:
+      description: Every Android app that is uploaded gets this name and the server's signature. Whoever has a developer account with Google can register both there.
+      operationId: get-app-id
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppID"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: The name this server gives the Android app
+      tags:
+        - Agents
+    post:
+      description: "Makes a new UUID, or goes back to an earlier one. To Android and Google the app under another name is another app: devices keep the one they have, and a name that was registered with Google has to be registered again. The person proves who they are first; 403 confirm_password or confirm_oidc otherwise."
+      operationId: change-app-id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Change-app-idRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppID"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Give the Android app another name (administrators; not with an access token)
+      tags:
+        - Agents
   /api/v1/apps:
     get:
       operationId: list-apps
@@ -10100,6 +10400,13 @@ paths:
           name: returnTo
           schema:
             type: string
+        - description: "For somebody who is signed in: sign in at the identity provider once more, to be allowed what asks for it (GET /app-id: confirm). The browser comes back with ?confirm=done, not_fresh when the provider didn't tell that the sign-in is new, or failed"
+          explode: false
+          in: query
+          name: confirm
+          schema:
+            description: "For somebody who is signed in: sign in at the identity provider once more, to be allowed what asks for it (GET /app-id: confirm). The browser comes back with ?confirm=done, not_fresh when the provider didn't tell that the sign-in is new, or failed"
+            type: boolean
       responses:
         "204":
           description: No Content
@@ -14891,7 +15198,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Give your password again, which allows changes to the second step for ten minutes
+      summary: Give your password again, which for ten minutes allows changes to the second step and to the app's name (POST /app-id)
       tags:
         - Me
   /api/v1/me/passkeys:
@@ -17065,7 +17372,7 @@ paths:
       tags:
         - Agents
     put:
-      description: "A PKCS #12 keystore with one key (.p12, .pfx, or a keystore from Android Studio or keytool) and its password, or a PEM file with the private key and its certificate. Every stored app is signed again. Devices that are already set up only accept updates signed with their old key, so they have to be set up again."
+      description: "A PKCS #12 keystore with one key (.p12, .pfx, or a keystore from Android Studio or keytool) and its password, or a PEM file with the private key and its certificate. Every stored app is signed again. The key used before stays on the server and vouches for the new one, so devices with Android 9 and later and Windows devices accept it with their next update. Android 8 can't: its devices stay with the first key."
       operationId: put-signing-key
       requestBody:
         content:
@@ -17130,7 +17437,7 @@ paths:
         - Agents
   /api/v1/signing-key/new:
     post:
-      description: Like providing a key, this means setting up devices again.
+      description: Devices follow as they do when a key is provided.
       operationId: new-signing-key
       responses:
         "200":

@@ -1,0 +1,2 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.tool" split="extra" android:versionCode="1">
+<application android:hasCode="false"/></manifest>

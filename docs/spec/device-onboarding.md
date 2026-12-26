@@ -59,11 +59,33 @@ Guide steps, brand screenshots and command templates live in `shared/guides/` (M
 
 Default method: the server writes a config block into the release APK's signing block (the area v2/v3 signatures don't cover, as Walle and VasDolly do for channel IDs). It must update the signing block size fields and the end-of-central-directory offset. No Android SDK needed. Tested by installing stamped APKs on real Android 11 to 15 devices.
 
-Optional: a build sidecar container (JDK, Android SDK, Gradle) for custom app name, icon or package ID, signed as below. Changing the package later means Device Owner must be removed first; the console warns about this.
+Optional: a build sidecar container (JDK, Android SDK, Gradle) for custom app name, icon or package ID, signed as below.
+
+## The app's name
+
+From 2027 Google ties the name (package) of an Android app to one developer and one signing key. Servers with keys of their own can't share a name, so each has one of its own (`internal/appid`):
+
+- On its first start a server makes a UUID, kept in `<dataDir>/signing/app-id.json` and part of backups. The app is called `<branding.appPrefix>.uid<UUID, lower case, no dashes>`, by default `app.themis.uid…`.
+- Every uploaded Android app gets that name before it is signed, and so do packages stored earlier (`apkstamp.Rename`). It changes what Android derives from the name: the package itself, the app's own permissions, its providers' authorities, and the name in the resource table. Class names stay, so the components of `shared/guides/device-owner.json` are the same everywhere. An upload that can't be a device administrator is refused.
+- `GET /app-id` returns the name and the certificate's fingerprint, which is what somebody with a Google developer account needs to register the app. Without that, devices install it over USB, over their own wireless debugging, or after Google's "advanced flow".
+- `POST /app-id` makes a new UUID or goes back to an earlier one. To Android and Google that is another app, so it takes the current UUID typed by hand (the web app refuses pasting, the server compares) and a fresh proof of who asks ([auth.md](auth.md)).
+- Devices report their app's name (`packageName` at check-in) and keep it for as long as the app stays installed. After a change they get updates under their old name (`agents.ForDevice` makes that copy when it is first asked for). A name this server never gave, such as that of an app from a store, gets no updates from here.
+
+**Setting a device up again under its own record.** An app under another name is a new app, and Android lets only one be the device owner. So: `offboard` with `keepRecord` lets go of the app, but the device stays on the server with its settings, PIN and history (`releasedAt`); its certificate is revoked, its user accounts go and leave it their history. `POST /enrollments` with `deviceId` then makes a ticket that gives the new app this record. That also works without letting go first, when the old app is offline or gone. The USB setup of the web app does all of it: it checks accounts and users, lets go, removes the old app, installs the new one and runs the usual setup.
 
 ## Updates
 
-A parent with `agents.manage` uploads the release APK in Settings › Agents. The server reads its package and versionCode, refuses another package ID, and signs the APK with its own key (below), whatever signature it had. The default package is what `/app` serves and what devices update to; they check `GET /app/latest` at every check-in and on the `update_app` command. A newer versionCode is downloaded, its SHA-256 checked, and installed with a PackageInstaller session. Device Owner installs silently. Other tiers get an "An update is ready" notification to tap; each version is offered once unless a parent asks again. Android refuses an update signed with a different key; the device compares the certificates first and says so.
+A parent with `agents.manage` uploads the release APK in Settings › Agents. The server reads its versionCode, gives it its own name (above), and signs it with its own key (below), whatever name and signature it had. The default package is what `/app` serves and what devices update to; they check `GET /app/latest` at every check-in and on the `update_app` command. A newer versionCode is downloaded, its SHA-256 checked, and installed with a PackageInstaller session. Device Owner installs silently. Other tiers get an "An update is ready" notification to tap; each version is offered once unless a parent asks again. Android refuses an update signed with a key it doesn't trust for this app; the device compares the certificates with the `signers` of `GET /app/latest` first and says so.
+
+**When Android refuses or wants a tap** (`Updater.kt`, `AppInstaller.kt`), the app tries other ways by itself, for its own updates and for apps parents upload:
+
+1. A PackageInstaller session, as above.
+2. Root, where the app was given it (`Root.kt`): `pm install` through `su`. A parent gives it once, in the USB setup or on the app's admin pages; the app never asks anywhere else. If root is refused once after that, for example because it was only allowed for ten minutes, the app stops using it until a parent gives it again, so nobody is ever asked to approve an update.
+3. The device's own wireless debugging (Android 11 and later, trusted at setup, in a Wi-Fi it is allowed in): `pm install` over the connection of `LocalAdb`. Google exempts installs over ADB from its developer check.
+
+The file is streamed into `pm`, so nothing is left behind when Android ends the app to replace it. What didn't work is remembered per version and tried again once a day, or every three hours when only the right Wi-Fi was missing, not at every check-in, and reported as `updateProblem`: the reason, and why wireless debugging didn't help. The server shows it with the device and sends `device.update_blocked` once.
+
+**A second app of this kind** on a device, such as another server's, works against the first. The device owner finds it by its administrator receiver, suspends and hides it, and reports it (`otherAgents`, `device.other_agent`). Where Android refuses that, parents are asked to remove it.
 
 ### Signing
 
@@ -73,8 +95,9 @@ This is a self-hosted home app, so nobody needs to buy a certificate. One key si
 - The server makes the key on first use (RSA 3072, self-signed for 30 years, `internal/signing`). It is sealed in `<dataDir>/signing/key` and part of backups.
 - A parent can provide their own instead in Settings › Agents (`PUT /signing-key`): a PKCS #12 keystore with one key, or PEM. `POST /signing-key/new` goes back to a server-made key.
 - Android packages are signed at upload with APK Signature Scheme v2 (`internal/apkstamp`, checked against Google's `apksigner`); every Android the app supports accepts it.
+- Keys that were replaced stay in the sealed file. Android 9 and later let an old key vouch for a new one (APK Signature Scheme v3, proof of rotation), so packages carry the whole chain and devices accept a new key with their next update. Android 8 doesn't know that and checks the v2 signature, which is always by the server's first key. An old key can't take the app back, but it goes on vouching: if one leaked, set the devices up again under a new name.
 - The Windows program gets an Authenticode signature (`internal/exestamp`, SHA-256, no timestamp). Its version is read from the file, and its enrolment settings sit before the signature, so they are covered by it. See [platforms.md](platforms.md#windows).
-- After a change of key all stored packages are signed again, also at the next start if that was cut short. Devices report the certificate of their installed app (`signedBy` at check-in). One that differs can't update until the device is set up again; the web app says how many that affects before the change, and marks such devices afterwards.
+- After a change of key all stored packages are signed again, also at the next start if that was cut short. Devices report the certificate of their installed app (`signedBy` at check-in). The web app counts those that accept the current key; the others have to be set up again.
 
 ## User accounts on a device
 

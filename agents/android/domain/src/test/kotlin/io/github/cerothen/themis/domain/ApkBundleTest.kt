@@ -23,6 +23,15 @@ class ApkBundleTest {
     }
 
     @Test
+    fun `a file saved from a device with another processor is told apart`() {
+        val saved = listOf(null, "config.arm64_v8a", "config.de", "maps.config.arm64_v8a").map(ApkBundle::entry)
+        assertEquals(saved, ApkBundle.parts(saved, phone))
+        assertEquals(null, ApkBundle.otherProcessor(saved, phone))
+        assertEquals("arm64_v8a", ApkBundle.otherProcessor(saved, listOf("armeabi-v7a", "armeabi")))
+        assertEquals(null, ApkBundle.otherProcessor(listOf("base.apk", "split_config.de.apk"), phone))
+    }
+
+    @Test
     fun `only the button's own word counts`() {
         assertTrue(ApkBundle.isInstallWord(" Installieren "))
         assertFalse(ApkBundle.isInstallWord("Install on more devices"))

@@ -265,10 +265,6 @@
         </receiver>
 
         <receiver
-            android:name=".UpdateResultReceiver"
-            android:exported="false" />
-
-        <receiver
             android:name=".InstallResultReceiver"
             android:exported="false" />
 
@@ -287,6 +283,11 @@
         <!-- Only adb's shell and the system hold DUMP. -->
         <receiver
             android:name=".CablePairingReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
+        <receiver
+            android:name=".RootReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
     </application>

@@ -59,4 +59,4 @@ The app's code is in `agents/ios`, but it was written without a Mac, so no part 
 
 ## Upgrading
 
-Take a backup first. Devices update from **Settings › Agents**; the server signs every package with its own key, so a device set up from this server's `/app` can always update. A device whose app came from elsewhere (Android Studio, a downloaded APK) carries another signature and has to be set up again once.
+Take a backup first. Devices update from **Settings › Agents**; the server gives every Android app its own name and signature, so a device set up from this server can always update. A device whose app came from elsewhere, or from a server before this was so, has to be [moved by cable](add-a-device.md#moving-a-device-to-the-new-app) once.

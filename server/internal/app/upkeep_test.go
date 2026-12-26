@@ -150,16 +150,17 @@ func upload(t *testing.T, c *client, os, version string, file []byte, want int) 
 func TestSigningKey(t *testing.T) {
 	_, c := startWithAdmin(t)
 	d := enrolTablet(t, c)
-	apk, _ := os.ReadFile("testdata/small.apk")
+	apk, _ := os.ReadFile("testdata/agent.apk")
 	app := upload(t, c, "android", "", apk, 201)
 	var key obj
 	c.do("GET", "/api/v1/signing-key", nil, 200, &key)
 	if key["provided"] != false || app["signedBy"] != key["fingerprint"] {
 		t.Fatalf("key %v, app %v", key, app)
 	}
-	d.do("POST", "/api/device/v1/checkin", obj{"controlTier": "device_owner", "signedBy": key["fingerprint"]}, 200, nil)
+	d.do("POST", "/api/device/v1/checkin", obj{"controlTier": "device_owner", "signedBy": key["fingerprint"], "packageName": app["packageName"]}, 200, nil)
+	old := enrolWith(t, c, ticket(c), obj{"name": "Android 8", "sdk": 26}, "sdk", 26, "signedBy", key["fingerprint"], "packageName", app["packageName"])
 	c.do("GET", "/api/v1/signing-key", nil, 200, &key)
-	if key["devices"] != 1.0 || key["others"] != 0.0 {
+	if key["devices"] != 2.0 || key["others"] != 0.0 || key["former"] != 0.0 {
 		t.Errorf("devices on the key: %v", key)
 	}
 
@@ -176,13 +177,22 @@ func TestSigningKey(t *testing.T) {
 	}
 	provide("wrong", 422)
 	own := provide("secret1", 200)
-	if own["provided"] != true || own["others"] != 1.0 || own["fingerprint"] == key["fingerprint"] {
+	// The first key vouches for the new one, so every device goes on.
+	if own["provided"] != true || own["devices"] != 2.0 || own["others"] != 0.0 || own["former"] != 1.0 || own["fingerprint"] == key["fingerprint"] {
 		t.Errorf("own key: %v", own)
 	}
 	var latest obj
 	d.do("GET", "/api/device/v1/app/latest", nil, 200, &latest)
 	if latest["signedBy"] != own["fingerprint"] || latest["sha256"] == app["sha256"] {
 		t.Errorf("the stored app was not signed again: %v", latest)
+	}
+	if got := latest["signers"].([]any); len(got) != 2 || got[0] != key["fingerprint"] || got[1] != own["fingerprint"] {
+		t.Errorf("accepted: %v", got)
+	}
+	latest = nil
+	old.do("GET", "/api/device/v1/app/latest", nil, 200, &latest)
+	if got := latest["signers"].([]any); len(got) != 1 || got[0] != key["fingerprint"] {
+		t.Errorf("Android 8 only knows the first key: %v", got)
 	}
 	if crt := c.raw("GET", "/api/v1/signing-key/certificate", "", nil, 200); !strings.Contains(string(crt), "BEGIN CERTIFICATE") {
 		t.Errorf("certificate: %s", crt)
@@ -201,16 +211,20 @@ func TestAgentPackages(t *testing.T) {
 	d.do("GET", "/api/device/v1/app/latest", nil, 404, nil)
 	stranger.do("GET", "/app", nil, 404, nil)
 
-	apk, err := os.ReadFile("testdata/small.apk")
+	apk, err := os.ReadFile("testdata/agent.apk")
 	if err != nil {
 		t.Fatal(err)
 	}
 	upload(t, c, "android", "", []byte("not an apk"), 422)
 	first := upload(t, c, "android", "", apk, 201)
 	win := upload(t, c, "macos", "m26.12.210000", []byte("MZ installer"), 201)
-	if first["packageName"] != "com.example.game" || first["isDefault"] != true || win["isDefault"] != true {
+	small, _ := os.ReadFile("testdata/small.apk")
+	upload(t, c, "android", "", small, 422) // an app, but not one that manages devices
+	if !strings.HasPrefix(first["packageName"].(string), "app.themis.uid") || first["isDefault"] != true || win["isDefault"] != true {
 		t.Fatalf("read from the package: %v", first)
 	}
+	d.do("GET", "/api/device/v1/app/latest", nil, 404, nil) // it runs an app from somewhere else
+	d.do("POST", "/api/device/v1/checkin", obj{"controlTier": "device_owner", "packageName": first["packageName"]}, 200, nil)
 	var latest obj
 	d.do("GET", "/api/device/v1/app/latest", nil, 200, &latest)
 	if latest["id"] != first["id"] || float64(len(d.raw("GET", "/api/device/v1/app/package", "", nil, 200))) != latest["size"] {

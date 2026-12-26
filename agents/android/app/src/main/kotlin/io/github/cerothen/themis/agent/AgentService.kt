@@ -609,6 +609,10 @@ class AgentService : Service(), Commands.Host {
             webEngine = WebEngine.version(this),
             nextCheckinMinutes = nextCheckinMinutes,
             pushApp = WakePush.report(this),
+            packageName = packageName,
+            root = Root.given(this),
+            updateProblem = Updater.problem(this)?.let { ReportedUpdateProblem(it.version, it.reason, it.adb, it.message) },
+            otherAgents = OtherAgents.check(this),
         )
     }
 

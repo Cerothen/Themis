@@ -106,6 +106,57 @@ func (s *Store) Add(ctx context.Context, in File, user string, r io.Reader) (*Fi
 	if f.Size == 0 {
 		return nil, invalid("the file is empty")
 	}
+	return s.keep(ctx, f, tmp, ext, user)
+}
+
+// AddSaved moves an Android app that a device sent, which lies in file, into the library. It has to be
+// the app want, with the checksum sum. The same file again gives the entry that is there, and had is true.
+func (s *Store) AddSaved(ctx context.Context, file, want, sum, name, user string) (f *File, had bool, err error) {
+	in := File{ID: ids.New(), Name: strings.TrimSpace(name), OS: "android", Source: SourceFile}
+	if in.SHA256, in.Size, err = hash(file); err != nil {
+		return nil, false, err
+	}
+	if !strings.EqualFold(in.SHA256, sum) {
+		return nil, false, invalid("the file was damaged on the way; try again")
+	}
+	old, err := scan(s.DB.QueryRowContext(ctx, `SELECT `+cols+` FROM app_file WHERE source = 'file' AND os = 'android' AND package_name = ? AND sha256 = ? LIMIT 1`, want, in.SHA256))
+	if !errors.Is(err, ErrNotFound) {
+		return old, err == nil, err
+	}
+	ext := ".apks"
+	z, err := zip.OpenReader(file)
+	if err != nil {
+		return nil, false, invalid("not an Android app")
+	}
+	for _, e := range z.File {
+		if e.Name == "AndroidManifest.xml" {
+			ext = ".apk"
+			break
+		}
+	}
+	z.Close()
+	info, err := inspect(file, ext)
+	if err != nil {
+		return nil, false, errors.Join(ErrInvalid, err)
+	}
+	if info.Package != want {
+		return nil, false, invalid("the device sent another app: " + info.Package)
+	}
+	in.FileName = want + "-" + strings.Map(func(r rune) rune {
+		if r < ' ' || strings.ContainsRune(`/\:*?"<>|`, r) {
+			return '_'
+		}
+		return r
+	}, cut(cmp.Or(info.VersionName, "0"), 100)) + ext
+	if err := os.MkdirAll(filepath.Join(s.DataDir, "apps"), 0o700); err != nil {
+		return nil, false, err
+	}
+	f, err = s.keep(ctx, in, file, ext, user)
+	return f, false, err
+}
+
+// keep reads what a stored file says about itself, moves it to its place and writes its row.
+func (s *Store) keep(ctx context.Context, f File, tmp, ext, user string) (*File, error) {
 	name := ""
 	switch {
 	case f.OS == "android":
@@ -254,6 +305,17 @@ func save(to string, r io.Reader, limit int64) (sum string, size int64, err erro
 	if err == nil && size > limit {
 		err = errors.Join(ErrInvalid, errors.New("the file is too large"))
 	}
+	return hex.EncodeToString(h.Sum(nil)), size, err
+}
+
+func hash(file string) (sum string, size int64, err error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return "", 0, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	size, err = io.Copy(h, f)
 	return hex.EncodeToString(h.Sum(nil)), size, err
 }
 

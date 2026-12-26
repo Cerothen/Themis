@@ -66,6 +66,13 @@ data class ReportedUser(val key: String, val name: String, val kind: String, val
 @Serializable
 data class PushApp(val name: String, /** Battery saving may cut it off in deep sleep. */ val limited: Boolean)
 
+/** Another app of this kind on the device, and whether this one could switch it [off]. */
+@Serializable
+data class OtherAgent(val `package`: String, val label: String? = null, val off: Boolean)
+
+@Serializable
+data class ReportedUpdateProblem(val version: String, val reason: String, val adb: String? = null, val message: String? = null)
+
 @Serializable
 data class DeviceStatus(
     val controlTier: String,
@@ -88,6 +95,12 @@ data class DeviceStatus(
     val nextCheckinMinutes: Int? = null,
     /** The app that receives wake-ups by push. */
     val pushApp: PushApp? = null,
+    /** What Android calls this app: each server gives it a name of its own. */
+    val packageName: String? = null,
+    /** A parent gave this app root. */
+    val root: Boolean = false,
+    val updateProblem: ReportedUpdateProblem? = null,
+    val otherAgents: List<OtherAgent> = emptyList(),
     /** The oldest server this app can use. */
     val minServer: String = BuildConfig.MIN_SERVER,
 )
@@ -501,6 +514,10 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         json.parseToJsonElement(e.body).jsonObject["errors"]!!.jsonArray[0].jsonObject["value"]!!.jsonPrimitive.long
     }
 
+    /** Sends the next part of the installer that a backup_app command asks for; answers how much the server has. */
+    suspend fun putBackup(commandId: String, offset: Long, total: Long, bytes: ByteArray): Long =
+        json.decodeFromString<Received>(call("PUT", "/app-backups/${enc(commandId)}?offset=$offset&total=$total", bytes, "application/octet-stream").text).received
+
     suspend fun getChunk(id: String, offset: Long): ByteArray = call("GET", "/transfers/${enc(id)}?offset=$offset").bytes
 
     // --- Screen ---------------------------------------------------------------------------------
@@ -575,7 +592,9 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     // --- App updates and games ----------------------------------------------------------------------
 
     @Serializable
-    data class LatestApp(val packageName: String = "", val versionCode: Long = 0, val version: String = "", val sha256: String, val size: Long = 0, val minSdk: Int = 0, val signedBy: String = "")
+    data class LatestApp(val packageName: String = "", val versionCode: Long = 0, val version: String = "", val sha256: String, val size: Long = 0, val minSdk: Int = 0, val signedBy: String = "",
+        /** Every certificate whose apps Android updates to this release. */
+        val signers: List<String> = emptyList())
 
     /** The release the server offers, or null when it has none. */
     suspend fun latestApp(): LatestApp? = orNull { get("/app/latest") }

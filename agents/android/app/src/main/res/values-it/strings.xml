@@ -327,6 +327,8 @@
     <string name="store_text">Un genitore ha scelto questa app. Tocca per aprirla nello store.</string>
     <string name="terminal_title">Un genitore usa un terminale</string>
     <string name="terminal_text">Un genitore sta lavorando in un terminale su questo dispositivo.</string>
+    <string name="perm_root">Root, per installare gli aggiornamenti senza nessuno qui (da consentire per sempre)</string>
+    <string name="no_root">Questa app non ha il root: %1$s</string>
     <string name="installing_app">Un genitore installa %1$s</string>
     <string name="installing_app_tap">Tocca per installarla</string>
     <string name="control_account_text">Android le chiede di nuovo per ogni utente. L’utente principale può attivarle con il debug wireless, se è stato configurato lì una volta. Altrimenti usa un computer con questi comandi, oppure attivale una per una qui sotto.</string>

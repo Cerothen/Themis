@@ -214,10 +214,18 @@ func registerAuth(api huma.API, d *Deps) {
 	}
 	type oidcStartIn struct {
 		ReturnTo string `query:"returnTo"`
+		Confirm  bool   `query:"confirm" doc:"For somebody who is signed in: sign in at the identity provider once more, to be allowed what asks for it (GET /app-id: confirm). The browser comes back with ?confirm=done, not_fresh when the provider didn't tell that the sign-in is new, or failed"`
 	}
 	huma.Register(api, huma.Operation{OperationID: "oidc-start", Method: http.MethodGet, Path: Prefix + "/auth/oidc/start", Tags: tags, Summary: "Start single sign-on (browser redirect)"},
 		func(ctx context.Context, in *oidcStartIn) (*redirectOut, error) {
-			u, err := d.Auth.StartOIDC(requestFrom(ctx), in.ReturnTo)
+			var who *auth.Principal
+			if in.Confirm {
+				var err error
+				if who, err = inBrowser(ctx); err != nil {
+					return nil, err
+				}
+			}
+			u, err := d.Auth.StartOIDC(requestFrom(ctx), in.ReturnTo, who)
 			if err != nil {
 				slog.Warn("single sign-on could not start", "error", err)
 				return &redirectOut{Status: http.StatusFound, Location: "/login?error=setup"}, nil
@@ -234,11 +242,10 @@ func registerAuth(api huma.API, d *Deps) {
 			fail := func(code string) (*redirectOut, error) {
 				return &redirectOut{Status: http.StatusFound, Location: "/login?error=" + code}, nil
 			}
-			if in.Error != "" {
-				return fail("idp")
-			}
-			to, err := d.Auth.FinishOIDC(requestFrom(ctx), in.State, in.Code)
+			to, err := d.Auth.FinishOIDC(requestFrom(ctx), in.State, in.Code, in.Error)
 			switch {
+			case errors.Is(err, auth.ErrRefused):
+				return fail("idp")
 			case errors.Is(err, auth.ErrNoAccount):
 				return fail("no_account")
 			case errors.Is(err, auth.ErrDisabled):

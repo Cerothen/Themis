@@ -12,6 +12,15 @@ import (
 	"github.com/Cerothen/themis/server/internal/signing"
 )
 
+func pairOf(t *testing.T, k *signing.Key) signing.Pair {
+	t.Helper()
+	cert, key, err := k.Get()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return signing.Pair{Cert: cert, Key: key}
+}
+
 func key(t *testing.T) *signing.Key {
 	t.Helper()
 	dir := t.TempDir()
@@ -23,16 +32,13 @@ func key(t *testing.T) *signing.Key {
 }
 
 func TestSignReplacesSignature(t *testing.T) {
-	cert, k, err := key(t).Get()
-	if err != nil {
-		t.Fatal(err)
-	}
+	by := pairOf(t, key(t))
 	apk, _ := fakeAPK(t, true)
 	stamped, err := Stamp(apk, []byte("old"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := Sign(stamped, cert, k)
+	a, err := Sign(stamped, by)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +49,7 @@ func TestSignReplacesSignature(t *testing.T) {
 		t.Fatal("entries changed")
 	}
 	// Same content, whatever was in the block before.
-	b, err := Sign(apk, cert, k)
+	b, err := Sign(apk, by)
 	if err != nil || string(a) != string(b) {
 		t.Fatalf("signature depends on the old block: %v", err)
 	}
@@ -54,24 +60,37 @@ func TestSignReplacesSignature(t *testing.T) {
 	}
 }
 
-// TestApksigner has Android's own tool check a signed and stamped app: set THEMIS_TEST_APK to any
-// APK and APKSIGNER to the tool in the SDK's build-tools.
+// TestApksigner has Android's own tools check a renamed, signed and stamped app: set
+// THEMIS_TEST_APK to the device app and ANDROID_BUILD_TOOLS to the SDK's build-tools.
 func TestApksigner(t *testing.T) {
-	src, tool := os.Getenv("THEMIS_TEST_APK"), os.Getenv("APKSIGNER")
-	if src == "" || tool == "" {
-		t.Skip("THEMIS_TEST_APK and APKSIGNER are not set")
+	src, tools := os.Getenv("THEMIS_TEST_APK"), os.Getenv("ANDROID_BUILD_TOOLS")
+	if src == "" || tools == "" {
+		t.Skip("THEMIS_TEST_APK and ANDROID_BUILD_TOOLS are not set")
 	}
 	apk, err := os.ReadFile(src)
 	if err != nil {
 		t.Fatal(err)
 	}
+	const name = "app.themis.uid0123456789abcdef0123456789abcdef"
+	if apk, err = Rename(apk, name); err != nil {
+		t.Fatal(err)
+	}
+	run := func(tool string, args ...string) string {
+		t.Helper()
+		out, err := exec.Command(filepath.Join(tools, tool), args...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", tool, err, out)
+		}
+		return string(out)
+	}
 	own := key(t)
-	check := func(name string) {
-		cert, k, err := own.Get()
+	check := func(step string) {
+		t.Helper()
+		first, all, err := own.History()
 		if err != nil {
 			t.Fatal(err)
 		}
-		signed, err := Sign(apk, cert, k)
+		signed, err := Sign(apk, first, all...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,9 +101,20 @@ func TestApksigner(t *testing.T) {
 		if err := os.WriteFile(f, signed, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		out, err := exec.Command(tool, "verify", "--print-certs", f).CombinedOutput()
-		if err != nil || !strings.Contains(string(out), signing.Fingerprint(cert)) {
-			t.Fatalf("%s: %v\n%s", name, err, out)
+		last := all[len(all)-1]
+		for sdk, by := range map[string]signing.Pair{"26": first, "28": last, "36": last} {
+			if out := run("apksigner", "verify", "--print-certs", "--min-sdk-version", sdk, "--max-sdk-version", sdk, f); !strings.Contains(out, signing.Fingerprint(by.Cert)) {
+				t.Fatalf("%s on %s: another signer\n%s", step, sdk, out)
+			}
+		}
+		if len(all) > 1 {
+			if out := run("apksigner", "lineage", "--in", f, "--print-certs"); strings.Count(out, "certificate SHA-256 digest") != len(all) {
+				t.Fatalf("%s: lineage\n%s", step, out)
+			}
+		}
+		run("zipalign", "-c", "-P", "16", "4", f)
+		if out := run("aapt2", "dump", "badging", f); !strings.Contains(out, "package: name='"+name+"'") {
+			t.Fatal(out)
 		}
 	}
 	check("RSA")
@@ -96,4 +126,8 @@ func TestApksigner(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("EC")
+	if err := own.Renew(); err != nil {
+		t.Fatal(err)
+	}
+	check("a third key")
 }

@@ -38,6 +38,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import kotlin.random.Random
+import java.io.File
 import java.time.Instant
 
 /**
@@ -214,6 +215,43 @@ class LiveServerTest {
         val t = admin("POST", "/devices/$id/transfers", """{"path":"$root/in.bin"}""").jsonObject["id"]!!.jsonPrimitive.content
         DeviceFiles.run(app, app.client, app.client.pendingCommands().single())
         assertArrayEquals(bytes, send("GET", "/transfers/$t/content", null))
+    }
+
+    /** An app in several parts arrives in the library as one file that this app can install again. */
+    @Test
+    fun backsUpAnApp(): Unit = runBlocking {
+        val id = enrol()
+        app.client.checkin(status)
+        val dir = File(app.cacheDir, "installed").apply { mkdirs() }
+        val apk = File("../../../server/internal/app/testdata/small.apk")
+        val pkg = "com.example.game"
+        val extra = File(dir, "split_config.arm64_v8a.apk").apply { writeBytes(Random(2).nextBytes(2_500_000)) }
+        val info = android.content.pm.PackageInfo().apply {
+            packageName = pkg
+            applicationInfo = android.content.pm.ApplicationInfo().apply {
+                packageName = pkg
+                publicSourceDir = apk.path
+                sourceDir = apk.path
+                splitNames = arrayOf("config.arm64_v8a")
+                splitPublicSourceDirs = arrayOf(extra.path)
+            }
+        }
+        shadowOf(app.packageManager).installPackage(info)
+        app.client.putApps(listOf(ServerClient.InstalledApp(pkg, "Small", launchable = true)))
+        val sent = admin("POST", "/devices/$id/commands", """{"kind":"backup_app","payload":{"package":"$pkg"}}""").jsonObject["id"]!!.jsonPrimitive.content
+        app.client.commandResult(sent, true, AppBackup.run(app, app.client.pendingCommands().single().id, pkg))
+
+        val r = admin("GET", "/devices/$id/commands/$sent").jsonObject
+        assertEquals(r.toString(), "done", r["status"]!!.jsonPrimitive.content)
+        val file = r["result"]!!.jsonObject["fileId"]!!.jsonPrimitive.content
+        admin("POST", "/devices/$id/commands", """{"kind":"install_app","payload":{"source":"file","id":"$file"}}""")
+        val back = File(dir, "back.apks").also { app.client.downloadAppFile(file, it) }
+        java.util.zip.ZipFile(back).use { zip ->
+            assertEquals(listOf("base.apk", "split_config.arm64_v8a.apk"), zip.entries().asSequence().map { it.name }.toList())
+            assertArrayEquals(apk.readBytes(), zip.getInputStream(zip.getEntry("base.apk")).readBytes())
+            assertArrayEquals(extra.readBytes(), zip.getInputStream(zip.getEntry("split_config.arm64_v8a.apk")).readBytes())
+        }
+        assertTrue("nothing stays behind", app.cacheDir.list().orEmpty().none { it.startsWith("backup-") })
     }
 
     @Test

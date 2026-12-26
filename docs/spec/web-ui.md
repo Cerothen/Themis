@@ -78,7 +78,7 @@ The **policy editor** draws its fields from `GET /settings/registry`. Each setti
 | Rules | Who uses it, its policies |
 | Actions | One-tap commands, pause, message, screen lock password, override PIN, stop managing, erase, force delete |
 | Screen | Opens the live screen in a tab of its own; screenshots |
-| Apps | Install from the library (a pick list with "New"), a store or a package manager; the software groups that are always installed; the installed apps (suspend, uninstall) with those missing on top. What came of a command is a notification and an entry of the activity log |
+| Apps | Install from the library (a pick list with "New"), a store or a package manager; the software groups that are always installed; the installed apps (suspend, uninstall, on Android back up to the library, with the newest version saved there) with those missing on top. What came of a command is a notification and an entry of the activity log |
 | Files | After "Connect", which wakes the device: browse, fetch, send, delete |
 | Network | The device's own WireGuard tunnel |
 | Logs | Only for a debug build of the app, after "Connect": its log, live, with scroll-back, filter, copy all and download |

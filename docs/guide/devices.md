@@ -30,7 +30,7 @@ To send one message to several devices, tick them and press **Send a message**. 
 
 Everything the device last reported: model, system and app version, battery, time zone, last contact and the next check-in, when it fetched rules, the app in front, time left, and its last known position.
 
-**What this device can do** lists every feature and why some don't work here: the system is too old, the app needs [more control](add-a-device.md#2-choose-how-much-control), or a permission is missing. **Push wake-up** says how it can be woken.
+**What this device can do** lists every feature and why some don't work here: the system is too old, the app needs [more control](add-a-device.md#2-choose-how-much-control), or a permission is missing. **Push wake-up** says how it can be woken; while nothing can, a button installs ntfy from Google Play. If the app can't be updated or another server's app is in the way, it says so here, with a button to [set the device up again by cable](add-a-device.md#moving-a-device-to-the-new-app) where that helps.
 
 ## Rules
 
@@ -120,6 +120,17 @@ An app that can't be installed is tried again after an hour, then less and less 
 Apps that a group under *Always installed* asks for but that aren't there come first with the red status **Not installed** and what the device is waiting for. **Install now** in the row's menu tries at once. An iPhone never tells what is on it, so there the status is *Not known*.
 
 For the others **Status** says what can't be used right now: *Suspended by you*, *Blocked by the rules now*, or *Turned off* on the device itself. **Suspend** greys an app out until you press **Allow again**; **Uninstall** removes it. The app marked *Manages this device* has neither, because without it the device would be out of control; to let a device go use **Stop managing**. *Wakes this device* marks the push app, such as ntfy, through which the server reaches an Android device that sleeps. It can't be suspended, and you are warned before it is removed. *Show background apps* adds parts of the system. To block an app for good or in groups use a [software group](groups.md#software-groups) in a policy.
+
+### Back up an app
+
+On Android, **Back up to the server** in an app's row menu saves its installer in your [software library](software.md). From there you can install it again or put it on other devices. **On the server** shows the newest version saved there. This needs the permission *Upload apps and install, update or remove software*.
+
+- **What is saved:** the complete installer as one file. An app from Google Play usually comes in several parts; all parts on the device are packed together as `.apks`.
+- **What isn't:** the app's data, such as saved games, settings and sign-ins. Android opens those to no other app. A few large games also keep extra files of their own that aren't included; most fetch them again when they start.
+- **Other devices:** Google Play gives each device only the parts for its own processor. A backup from a current tablet may not install on an old one, and the other way round; the device then says so. Back the app up from a similar device instead. An app may also need a newer version of Android.
+- **Paid apps** may still ask Google Play whether they were bought.
+
+A large app takes a while and uses the connection the device has at that time. The app that manages the device can't be backed up here; its versions are under [Agents](agents.md).
 
 ## Files
 

@@ -45,7 +45,7 @@ object DeviceFiles {
                 if (!file.exists()) throw IOException("it isn't there")
                 if (!file.deleteRecursively()) throw IOException("some of it could not be deleted")
             }
-            "file_get" -> send(client, text("transferId"), file)
+            "file_get" -> text("transferId").let { id -> send(file) { at, total, part -> client.putChunk(id, at, total, part) } }
             "file_put" -> receive(client, text("transferId"), file, (p["size"] as? JsonPrimitive)?.longOrNull ?: 0, text("sha256"))
             else -> throw IOException("not supported by this app version")
         }
@@ -78,7 +78,8 @@ object DeviceFiles {
         }
     }
 
-    private suspend fun send(client: ServerClient, id: String, file: File) {
+    /** Sends a file in parts; [put] answers with how much of it the server has. */
+    suspend fun send(file: File, put: suspend (at: Long, total: Long, part: ByteArray) -> Long) {
         if (!file.isFile) throw IOException("the file isn't there")
         val total = file.length()
         RandomAccessFile(file, "r").use { f ->
@@ -87,7 +88,7 @@ object DeviceFiles {
                 val buf = ByteArray(minOf(CHUNK.toLong(), total - at).toInt())
                 f.seek(at)
                 f.readFully(buf)
-                val next = retry { client.putChunk(id, at, total, buf) }
+                val next = retry { put(at, total, buf) }
                 if (next == at && total > 0) throw IOException("the transfer is stuck")
                 at = next
             } while (at < total)

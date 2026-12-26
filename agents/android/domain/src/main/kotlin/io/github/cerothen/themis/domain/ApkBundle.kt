@@ -6,11 +6,24 @@ object ApkBundle {
 
     /** The entries among [names] to install together on a device that runs [abis], best first. */
     fun parts(names: List<String>, abis: List<String>): List<String> {
-        val apks = names.filter { it.endsWith(".apk", ignoreCase = true) }
-        // Google's bundletool puts whole apps for old devices beside the parts.
-        val all = apks.filter { it.startsWith("splits/") }.ifEmpty { apks.filter { it.substringAfterLast('/') == "universal.apk" } }.ifEmpty { apks }
+        val all = candidates(names)
         val best = abis.map { it.replace('-', '_') }.firstOrNull { abi -> all.any { abiOf(it) == abi } }
         return all.filter { abiOf(it).let { abi -> abi == null || abi == best } }
+    }
+
+    /** The processors a file is made for when none of them is among [abis], else null. */
+    fun otherProcessor(names: List<String>, abis: List<String>): String? {
+        val made = candidates(names).mapNotNull(::abiOf).distinct()
+        return made.joinToString().takeIf { made.isNotEmpty() && abis.none { it.replace('-', '_') in made } }
+    }
+
+    /** What an app's part is called in a file made of the parts a device has; [split] is null for the main one. */
+    fun entry(split: String?) = if (split == null) "base.apk" else "split_$split.apk"
+
+    private fun candidates(names: List<String>): List<String> {
+        val apks = names.filter { it.endsWith(".apk", ignoreCase = true) }
+        // Google's bundletool puts whole apps for old devices beside the parts.
+        return apks.filter { it.startsWith("splits/") }.ifEmpty { apks.filter { it.substringAfterLast('/') == "universal.apk" } }.ifEmpty { apks }
     }
 
     /** The processor a part is for, such as split_config.arm64_v8a.apk; null when it is for all. */
