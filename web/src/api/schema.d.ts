@@ -4612,10 +4612,20 @@ export interface components {
             childId: string;
         };
         ChildLive: {
+            /**
+             * @description What the rules allow now; no_access also when the time is used up. Worked out from what the devices sent so far. Missing without a device to tell the rules for
+             * @enum {string}
+             */
+            access?: "unlimited" | "time_limited" | "no_access";
             /** Format: int64 */
             bankSeconds: number;
             color: string;
             id: string;
+            /**
+             * Format: int64
+             * @description Time left; only when time_limited
+             */
+            leftSeconds?: number;
             name: string;
             /**
              * @description What the temporary window running now allows
@@ -4629,6 +4639,11 @@ export interface components {
             tempUntil?: string;
             /** Format: int64 */
             todaySeconds: number;
+            /**
+             * Format: int64
+             * @description What was used of the time that leftSeconds is the rest of
+             */
+            usedSeconds?: number;
             /**
              * Format: int64
              * @description Average of the last 7 days before today on which the child used a device; 0 without any
@@ -5150,6 +5165,8 @@ export interface components {
             userName?: string;
         };
         DevicesDeviceNow: {
+            /** @description Policies whose triggers are met now, by id */
+            activePolicies?: string[] | null;
             appLabel?: string;
             /** @description Another user account of the device is on its screen */
             away?: boolean;
@@ -5228,6 +5245,8 @@ export interface components {
              * @example https://example.com/api/schemas/DevicesNowReport.json
              */
             readonly $schema?: string;
+            /** @description Policies whose triggers are met now, by id */
+            activePolicies?: string[] | null;
             /** @description Another user account of the device is on its screen */
             away?: boolean;
             /**
@@ -6530,6 +6549,8 @@ export interface components {
             settings: {
                 [key: string]: unknown;
             };
+            /** @description The policy applies only while this is met, in its usual place in the order. Left out: always. Not for default policies */
+            triggers?: components["schemas"]["PolicyTrigger"];
             readonly updatedAt?: string;
             readonly updatedBy?: string;
             readonly usedBy?: components["schemas"]["UsedBy"];
@@ -6570,6 +6591,7 @@ export interface components {
             noChild: components["schemas"]["PolicyBundleChild"];
             /** Format: int64 */
             revision: number;
+            triggers?: components["schemas"]["PolicyBundleTrigger"][] | null;
             /** Format: int64 */
             version: number;
         };
@@ -6606,6 +6628,7 @@ export interface components {
                 [key: string]: unknown;
             };
             software: components["schemas"]["PolicyRule"][] | null;
+            variants?: components["schemas"]["PolicyVariant"][] | null;
             week: components["schemas"]["PolicySegment"][] | null;
             wifi: components["schemas"]["PolicyWifiDecision"][] | null;
             windowGroups: {
@@ -6628,6 +6651,11 @@ export interface components {
             };
             timezone: string;
             wireguard?: string;
+        };
+        PolicyBundleTrigger: {
+            name: string;
+            policyId: string;
+            when: components["schemas"]["PolicyTrigger"];
         };
         PolicyChore: {
             /** Format: int64 */
@@ -6710,6 +6738,7 @@ export interface components {
                 [key: string]: components["schemas"]["PolicyValue"];
             };
             software: components["schemas"]["PolicyRule"][] | null;
+            waiting?: components["schemas"]["PolicySource"][] | null;
             wifi: components["schemas"]["PolicyWifiDecision"][] | null;
         };
         PolicyHardwareDecision: {
@@ -6890,9 +6919,32 @@ export interface components {
             policyId: string;
             policyName: string;
         };
+        PolicyTrigger: {
+            /** @description Bluetooth address, or that of the Wi-Fi network's router, as 00:11:22:AA:BB:CC. It decides wherever the system tells it */
+            address?: string;
+            items?: components["schemas"]["PolicyTrigger"][] | null;
+            /**
+             * @description One thing the device notices
+             * @enum {string}
+             */
+            kind?: "bluetooth_connected" | "bluetooth_seen" | "wifi" | "charging" | "no_internet";
+            /** @description Name of the Bluetooth device or Wi-Fi network */
+            name?: string;
+            /**
+             * @description A block: all or any of items
+             * @enum {string}
+             */
+            op?: "all" | "any";
+        };
         PolicyValue: {
             source: components["schemas"]["PolicySource"];
             value: unknown;
+        };
+        PolicyVariant: {
+            active: string[] | null;
+            set: {
+                [key: string]: unknown;
+            };
         };
         PolicyWeightedGame: {
             /** Format: int64 */
@@ -7005,6 +7057,8 @@ export interface components {
              * @example https://example.com/api/schemas/PreviewRequest.json
              */
             readonly $schema?: string;
+            /** @description Ids of the policies whose triggers count as met. Left out: those that are met on the device now */
+            active?: string[];
             app?: string;
             /**
              * Format: date-time
@@ -7816,6 +7870,8 @@ export interface components {
             bankedNow: boolean;
             minAgent: string;
             server: string;
+            /** @description This server takes activePolicies in that report */
+            triggersNow: boolean;
             updateAgent: boolean;
             updateServer: boolean;
             /** @description This server takes usedSeconds in that report */

@@ -20,6 +20,8 @@ type Document struct {
 	Note     string         `yaml:"note,omitempty"`
 	Color    string         `yaml:"color,omitempty"`
 	Settings map[string]any `yaml:"settings"`
+	// Triggers say when the policy applies, as in the API; left out: always.
+	Triggers Item `yaml:"triggers,omitempty"`
 	// Items are the policy's links in order: kind, name, action, limitMinutes.
 	// When left out, every schedule in the document is linked.
 	Items []Item `yaml:"items,omitempty"`

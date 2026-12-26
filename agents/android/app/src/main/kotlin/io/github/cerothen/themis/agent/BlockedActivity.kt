@@ -27,6 +27,7 @@ import io.github.cerothen.themis.domain.Verdict
 class BlockedActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AgentService.lockedTapped()
         val app = AgentApp.from(this)
         val reason = runCatching { BlockReason.valueOf(intent.getStringExtra(EXTRA_REASON) ?: "") }.getOrNull()
         val label = intent.getStringExtra(EXTRA_LABEL).orEmpty()

@@ -41,9 +41,14 @@ type host struct {
 
 	users    map[uint32]account
 	covering time.Time // since when the cover is wanted but not seen
+
+	scans sync.Mutex // one search for Bluetooth LE devices at a time
 }
 
-var _ core.Platform = (*host)(nil)
+var (
+	_ core.Platform = (*host)(nil)
+	_ core.Senser   = (*host)(nil)
+)
 
 type account struct{ sid, name string }
 

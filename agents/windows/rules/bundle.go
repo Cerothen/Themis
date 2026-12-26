@@ -132,6 +132,7 @@ type Child struct {
 	AvatarSymbol  string                    `json:"avatarSymbol"`
 	Avatar        string                    `json:"avatar"` // hash of the picture; empty without one
 	Accessibility json.RawMessage           `json:"accessibility"`
+	Variants      []Variant                 `json:"variants"` // see During
 }
 
 // Flag, Int and Text read a resolved setting; def matters only for a server older than the setting.
@@ -239,6 +240,8 @@ type Bundle struct {
 	NoChild     Child   `json:"noChild"`
 	Children    []Child `json:"children"`
 	CustomGames []Game  `json:"customGames"`
+	// Triggers belong to the policies that apply only at times.
+	Triggers []PolicyTrigger `json:"triggers"`
 }
 
 // Child finds a child by id.

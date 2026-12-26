@@ -42,8 +42,8 @@ type Agent struct {
 	s       state
 	dirty   bool
 	saved   time.Time
-	sending bool // ledger entries are on their way
-	rules   *rules.Bundle
+	sending bool          // ledger entries are on their way
+	rules   *rules.Bundle // in force: received, with the policies whose triggers are met
 	seat    Seat
 	facts   Facts
 	// signed is who signed in to our pages, in which account, until the screen is locked.
@@ -66,12 +66,16 @@ type Agent struct {
 	filterFor     *rules.Child
 	play          *round // the game on the screen
 	playing       playState
-	live, sharing bool // a parent controls, or sees, the screen
-	loud          bool // and hears what the computer plays
-	lifted        bool // and paused the rules until control ends
-	adding        bool // something is being installed for a parent
-	shells        int  // open terminals
-	shares        int  // counts the live views, so that one that ends leaves a newer one alone
+	received      *rules.Bundle // as the server sent them
+	triggers      triggers
+	inForce       []string      // the policies with triggers in rules
+	followed      *rules.Bundle // what rules was made of
+	live, sharing bool          // a parent controls, or sees, the screen
+	loud          bool          // and hears what the computer plays
+	lifted        bool          // and paused the rules until control ends
+	adding        bool          // something is being installed for a parent
+	shells        int           // open terminals
+	shares        int           // counts the live views, so that one that ends leaves a newer one alone
 	pages         *pages
 	quick         time.Time // last upload between check-ins
 	nextCheckin   time.Time
@@ -89,13 +93,14 @@ type Agent struct {
 	wake     chan struct{}
 	due      chan struct{} // check in now
 	send     chan struct{} // something parents should hear about now
+	look     chan struct{} // a trigger may be met or over
 	sent     map[string]api.Event
 }
 
 // New makes an agent that keeps its files in dir.
 func New(dir string, os Platform, logs *LogBuffer) *Agent {
 	a := &Agent{os: os, dir: dir, Logs: logs, log: slog.New(logs), Now: time.Now, zones: map[string]*time.Location{},
-		wake: make(chan struct{}, 1), due: make(chan struct{}, 1), send: make(chan struct{}, 1), symbols: map[string]string{}, sent: map[string]api.Event{}}
+		wake: make(chan struct{}, 1), due: make(chan struct{}, 1), send: make(chan struct{}, 1), look: make(chan struct{}, 1), symbols: map[string]string{}, sent: map[string]api.Event{}}
 	a.load()
 	a.pages = newPages(a)
 	a.facts = os.Facts()
@@ -160,9 +165,9 @@ func (a *Agent) Run(ctx context.Context) {
 // jobs are what goes on all the time. An iPhone's DNS isn't ours to answer.
 func (a *Agent) jobs() []func(context.Context) {
 	if a.system() == "ios" {
-		return []func(context.Context){a.ticks, a.syncs, a.socket}
+		return []func(context.Context){a.ticks, a.syncs, a.socket, a.watchTriggers}
 	}
-	return []func(context.Context){a.ticks, a.syncs, a.socket, a.filterDNS}
+	return []func(context.Context){a.ticks, a.syncs, a.socket, a.watchTriggers, a.filterDNS}
 }
 
 func (a *Agent) ticks(ctx context.Context) {
@@ -354,6 +359,7 @@ func (a *Agent) Tick() {
 	if seat.Active() && !was.Active() {
 		// The child may have used another device meanwhile.
 		poke(a.due)
+		poke(a.look)
 		if a.asks() {
 			do(func() { _ = a.os.Open(seat, "who") })
 		}
@@ -403,6 +409,9 @@ func (a *Agent) Tick() {
 	plan.Last = last
 	if cover != a.cover || front != a.front {
 		a.log.Debug("now", "app", front, "cover", cover, "child", childName(p))
+	}
+	if cover != "" && front != Self && (a.cover == "" || front != a.front) { // somebody opened what is locked
+		a.tapped()
 	}
 	a.cover, a.front = cover, front
 	report := a.report(p, front)
@@ -676,8 +685,11 @@ func (a *Agent) report(p *rules.Policy, front string) *api.Now {
 		}
 		n.VolumeMax = &most
 	}
+	if a.Client.Handshake().TriggersNow && a.seat.Active() {
+		n.Active = a.triggers.clock.Active
+	}
 	since := time.Since(a.nowAt)
-	same := n.State == a.now.State && n.ChildID == a.now.ChildID && n.Package == a.now.Package && n.Headphones == a.now.Headphones &&
+	same := slices.Equal(n.Active, a.now.Active) && n.State == a.now.State && n.ChildID == a.now.ChildID && n.Package == a.now.Package && n.Headphones == a.now.Headphones &&
 		(n.VolumeMax == nil || a.now.VolumeMax != nil && *n.VolumeMax == *a.now.VolumeMax)
 	minute := n.Remaining != nil && a.now.Remaining != nil && *n.Remaining/60 != *a.now.Remaining/60 && since > 55*time.Second
 	if same && !minute && since < 10*time.Minute {
@@ -877,7 +889,8 @@ func (a *Agent) syncRules(ctx context.Context) error {
 		return err
 	}
 	a.mu.Lock()
-	a.rules, a.filter, a.s.RulesBy = &r, nil, Version
+	a.received, a.s.RulesBy = &r, Version
+	a.follow()
 	keep := a.s.Temp[:0]
 	for _, w := range a.s.Temp {
 		if !w.Uploaded { // the rules carry the others now
@@ -886,6 +899,7 @@ func (a *Agent) syncRules(ctx context.Context) error {
 	}
 	a.s.Temp, a.dirty = keep, true
 	a.mu.Unlock()
+	poke(a.look)
 	a.log.Info("new rules", "revision", r.Revision, "children", len(r.Children))
 	poke(a.wake)
 	return a.downloads(ctx)
@@ -894,7 +908,7 @@ func (a *Agent) syncRules(ctx context.Context) error {
 // downloads fetches the lists, pictures and games the rules name.
 func (a *Agent) downloads(ctx context.Context) error {
 	a.mu.Lock()
-	r := a.rules
+	r := a.received
 	a.mu.Unlock()
 	if r == nil {
 		return nil

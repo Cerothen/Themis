@@ -22,6 +22,8 @@ A setting that is **Unset** has no answer, so the next policy is asked. Set only
 
 When nobody is signed in on a shared device, the child's policies are left out.
 
+A policy can also apply [only when triggered](policies.md#triggers), for example in the car. It is skipped the rest of the time and keeps its place in the order.
+
 ## How groups are read
 
 - **Apps, websites, phone numbers, hardware and Wi-Fi:** the links of all policies form one long list in the order above. The first group with a match decides: **Allow** or **Deny**, and for apps **On schedule**, **Always**, **Limit** or **Deny** ([what they mean](groups.md#software-groups)). Put an exception above the rule it is an exception to.

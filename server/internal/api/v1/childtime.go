@@ -50,43 +50,102 @@ func (d *Deps) currentSegment(ctx context.Context, child, device string) (seg po
 	if device == "" && d.Devices != nil {
 		device, _ = d.Devices.DeviceFor(ctx, child)
 	}
+	_, seg, extra, ok = d.governing(ctx, child, device)
+	return seg, extra, ok
+}
+
+// governing is currentSegment with all the rules it comes from.
+func (d *Deps) governing(ctx context.Context, child, device string) (e policy.Effective, seg policy.Segment, extra, ok bool) {
 	if device == "" {
-		return policy.Segment{}, false, false
+		return e, seg, false, false
 	}
 	in, _, err := LoadInput(ctx, d.DB, nil, device, child, d.Now(), false)
 	if err != nil {
-		return policy.Segment{}, false, false
+		return e, seg, false, false
 	}
-	e, err := policy.Resolve(d.Spec, in)
-	if err != nil {
-		return policy.Segment{}, false, false
+	if e, err = policy.Resolve(d.Spec, in); err != nil {
+		return e, seg, false, false
 	}
 	if seg, ok = e.Extra(d.Now(), func(s policy.Segment) int64 { return d.grantedLeft(ctx, child, &e, s) }); ok {
-		return seg, true, true
+		return e, seg, true, true
 	}
 	seg, ok = e.At(d.Now())
-	return seg, false, ok
+	return e, seg, false, ok
+}
+
+// access is what a child may do now, for the dashboard: on the device they use or used last, else
+// on the first of theirs. The time left leaves out banked time only set aside on a device, which
+// the device itself tells.
+func (d *Deps) access(ctx context.Context, child string) (mode string, left, used *int64) {
+	var device, zone string
+	if d.DB.QueryRowContext(ctx, `SELECT d.id, d.timezone FROM device d LEFT JOIN device_now n ON n.device_id = d.id AND n.child_id = ?1
+		WHERE n.child_id IS NOT NULL OR EXISTS (SELECT 1 FROM device_assignment_child a WHERE a.device_id = d.id AND a.child_id = ?1)
+		ORDER BY n.state <> 'screen_off' DESC, n.reported_at DESC, d.id LIMIT 1`, child).Scan(&device, &zone) != nil {
+		return "", nil, nil
+	}
+	now := d.Now()
+	if l, err := time.LoadLocation(zone); err == nil {
+		now = now.In(l)
+	}
+	e, seg, extra, ok := d.governing(ctx, child, device)
+	if !ok {
+		return "", nil, nil
+	}
+	if seg.Mode == "no_access" && !extra {
+		return "no_access", nil, nil
+	}
+	changes, err := d.timeChanges(ctx, child, now.AddDate(0, 0, -2))
+	if err != nil {
+		return "", nil, nil
+	}
+	tight := func(l, u int64) {
+		if left == nil || l < *left {
+			left, used = &l, &u
+		}
+	}
+	if extra || seg.Mode == "time_limited" {
+		tight(policy.TimeLeft(seg, extra, append(e.Later(seg, now), changes...), now))
+	}
+	if n, _ := e.Settings["time.daily_limit_minutes"].Value.(float64); n > 0 && seg.Mode != "pause" { // numbers from JSON
+		tight(policy.DayLeft(int(n), changes, now))
+	}
+	switch {
+	case left == nil:
+		return "unlimited", nil, nil
+	case *left == 0:
+		return "no_access", nil, nil
+	}
+	return "time_limited", left, used
 }
 
 // grantedLeft is what remains of the time granted in a window.
 func (d *Deps) grantedLeft(ctx context.Context, child string, e *policy.Effective, s policy.Segment) int64 {
-	rows, err := d.DB.QueryContext(ctx, `SELECT kind, window_ref, seconds, occurred_at FROM time_ledger
-		WHERE child_id = ? AND window_ref IS NOT NULL AND occurred_at >= ?`, child, entity.Timestamp(s.Start.AddDate(0, 0, -1)))
+	changes, err := d.timeChanges(ctx, child, s.Start.AddDate(0, 0, -1))
 	if err != nil {
 		return 0
 	}
+	return policy.GrantedLeft(s, append(e.Later(s, d.Now()), changes...), d.Now())
+}
+
+// timeChanges are the entries about windows since a moment.
+func (d *Deps) timeChanges(ctx context.Context, child string, since time.Time) ([]policy.Used, error) {
+	rows, err := d.DB.QueryContext(ctx, `SELECT kind, window_ref, seconds, occurred_at FROM time_ledger
+		WHERE child_id = ? AND window_ref IS NOT NULL AND occurred_at >= ?`, child, entity.Timestamp(since))
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
-	changes := e.Later(s, d.Now())
+	var out []policy.Used
 	for rows.Next() {
 		var u policy.Used
 		var at string
-		if rows.Scan(&u.Kind, &u.Ref, &u.Seconds, &at) != nil {
-			return 0
+		if err := rows.Scan(&u.Kind, &u.Ref, &u.Seconds, &at); err != nil {
+			return nil, err
 		}
 		u.At, _ = time.Parse(time.RFC3339, at)
-		changes = append(changes, u)
+		out = append(out, u)
 	}
-	return policy.GrantedLeft(s, changes, d.Now())
+	return out, rows.Err()
 }
 
 // giveTime adds time to (or takes it from) a child's current window. Outside a

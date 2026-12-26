@@ -18,6 +18,7 @@ const cases: Partial<Record<RuleName, [good: string[], bad: string[]]>> = {
   androidApp: [['com.example.game', 'android', 'com.Foo_bar.x1'], ['minecraft', 'com.example.', 'com example']],
   bundleId: [['com.example.game', 'com.my-app.x'], ['Minecraft']],
   windowsApp: [['minecraft.exe', 'Microsoft.MinecraftUWP_8wekyb3d8bbwe', 'C:\\Games\\*', 'publisher:Mojang AB'], ['C:\\*\\x.exe', 'a|b', '*']],
+  mac: [['00:11:22:AA:bb:cc', '00-11-22-aa-bb-cc'], ['00:11:22', '0011.22aa.bbcc', '00:11:22:aa:bb:gg']],
   ssid: [['Home', 'Zuhause ü'], ['ü'.repeat(17)]],
   wpaPassword: [['12345678', 'a'.repeat(63), 'ab'.repeat(32)], ['1234567', 'x'.repeat(64)]],
   color: [['', '#1a2B3c'], ['#fff', 'red']],

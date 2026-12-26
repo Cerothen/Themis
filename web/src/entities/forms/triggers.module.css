@@ -1,0 +1,13 @@
+.item { position: relative; }
+.row { background: var(--mantine-color-body); }
+.block { --at: var(--mantine-primary-color-filled); border-left: 3px solid var(--at); border-right: 3px solid var(--at); border-radius: var(--mantine-radius-md); padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm); background: var(--mantine-color-body); }
+.block[data-op='any'] { --at: var(--mantine-color-orange-filled); }
+.dragged { opacity: 0.35; }
+
+/* Between two entries, with the word that joins them; while something is dragged it can go here. */
+.gap { position: relative; min-height: 6px; padding: 3px 0; margin-left: 12px; }
+.gap[data-over]::after { content: ''; position: absolute; left: -12px; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--mantine-primary-color-filled); }
+.empty { padding: var(--mantine-spacing-sm); border: 2px dashed var(--mantine-color-default-border); border-radius: var(--mantine-radius-md); text-align: center; }
+.empty[data-over] { border-color: var(--mantine-primary-color-filled); }
+
+@media (max-width: 36em) { .block { padding-inline: 6px; } }

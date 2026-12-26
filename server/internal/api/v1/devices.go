@@ -27,7 +27,7 @@ import (
 // commandPermission is the permission each command kind needs.
 var commandPermission = map[string]string{
 	"lock": "devices.command", "sync": "devices.command", "pause_restrictions": "devices.command", "resume_restrictions": "devices.command",
-	"unlock_screen": "devices.command", "ring": "devices.command", "stop_ring": "devices.command", "locate": "devices.command", "set_volume": "devices.command",
+	"unlock_screen": "devices.command", "ring": "devices.command", "stop_ring": "devices.command", "locate": "devices.command", "set_volume": "devices.command", "find_nearby": "devices.command",
 	"message": "devices.command", "uninstall_app": "devices.command", "update_app": "devices.command",
 	"suspend_app": "devices.command", "unsuspend_app": "devices.command", "set_lock_password": "devices.command",
 	"screenshot": "devices.screen", "start_live_share": "devices.screen", "stop_live_share": "devices.screen",

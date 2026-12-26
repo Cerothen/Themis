@@ -87,6 +87,8 @@ categories:
     name: Location and places
   - id: files
     name: Files
+  - id: triggers
+    name: Policy triggers
 
 features:
   # ---------------------------------------------------------------- usage
@@ -1676,6 +1678,98 @@ features:
       notes: 'When the app next runs.'
     windows:
       support: full
+    macos:
+      support: none
+    verify: true
+  # ---------------------------------------------------------------- triggers
+  # What a policy can wait for. The app checks it itself, without the server.
+  - id: trigger.bluetooth_connected
+    category: triggers
+    name: "Policy trigger: connected to Bluetooth"
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: "ACTION_ACL_CONNECTED and the connected bonded devices"
+          notes: "Android 12 and later need the Nearby devices permission, which a Device Owner gives itself"
+    ios:
+      support: partial
+      notes: "Checked only while the app runs: when it is opened, and in the moments iOS gives it. iOS only tells the name of the speaker, headphones or car in use for sound."
+    windows:
+      support: full
+      notes: "Classic devices (audio, cars, phones) with BluetoothFindFirstDevice; mice and keyboards on Bluetooth LE aren't told apart"
+    macos:
+      support: none
+    verify: true
+  - id: trigger.bluetooth_seen
+    category: triggers
+    name: "Policy trigger: can see Bluetooth"
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: "BLE scan of a few seconds, and a service lookup for a device whose address is known"
+          notes: "A scan needs location to be on and allowed, and from Android 12 on the Nearby devices permission as well"
+    ios:
+      support: partial
+      notes: "Checked only while the app runs: when it is opened, and in the moments iOS gives it. Bluetooth LE devices only, by name: iOS hides addresses."
+    windows:
+      support: full
+      notes: "BLE advertisement scan, and a service lookup over the air for a classic device whose address is known"
+    macos:
+      support: none
+    verify: true
+  - id: trigger.wifi
+    category: triggers
+    name: "Policy trigger: connected to Wi-Fi"
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: "WifiInfo of the current network"
+          notes: "Android tells the name only while location is on and allowed"
+    ios:
+      support: partial
+      notes: "Checked only while the app runs: when it is opened, and in the moments iOS gives it. iOS tells the name only with permission for the precise location."
+    windows:
+      support: full
+      notes: "WlanQueryInterface, current connection"
+    macos:
+      support: none
+    verify: true
+  - id: trigger.charging
+    category: triggers
+    name: "Policy trigger: charging"
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: "ACTION_BATTERY_CHANGED, plugged"
+          notes: "Any power source counts, also a car charger"
+    ios:
+      support: partial
+      notes: "Checked only while the app runs: when it is opened, and in the moments iOS gives it."
+    windows:
+      support: full
+      notes: "GetSystemPowerStatus, mains power"
+    macos:
+      support: none
+    verify: true
+  - id: trigger.no_internet
+    category: triggers
+    name: "Policy trigger: no internet connection"
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: "NetworkCapabilities VALIDATED"
+          notes: "A Wi-Fi without internet counts as none"
+    ios:
+      support: partial
+      notes: "Checked only while the app runs: when it is opened, and in the moments iOS gives it."
+    windows:
+      support: full
+      notes: "Network List Manager connectivity"
     macos:
       support: none
     verify: true

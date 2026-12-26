@@ -8,6 +8,22 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Trouve le serveur de votre famille à la maison." } },
         "it": { "stringUnit": { "state": "translated", "value": "Trova il server della famiglia a casa." } }
       }
+    },
+    "NSBluetoothAlwaysUsageDescription": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Some of your family’s rules apply only near a Bluetooth device." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Einige Regeln Ihrer Familie gelten nur in der Nähe eines Bluetooth-Geräts." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Certaines règles de votre famille ne s’appliquent que près d’un appareil Bluetooth." } },
+        "it": { "stringUnit": { "state": "translated", "value": "Alcune regole della famiglia valgono solo vicino a un dispositivo Bluetooth." } }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Some of your family’s rules apply only on one Wi-Fi. Its name is only told to apps that may use the location." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Einige Regeln Ihrer Familie gelten nur in einem bestimmten WLAN. Seinen Namen erfahren nur Apps, die den Standort verwenden dürfen." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Certaines règles de votre famille ne s’appliquent que sur un Wi-Fi précis. Son nom n’est donné qu’aux apps autorisées à utiliser la position." } },
+        "it": { "stringUnit": { "state": "translated", "value": "Alcune regole della famiglia valgono solo su una rete Wi-Fi. Il suo nome viene indicato solo alle app che possono usare la posizione." } }
+      }
     }
   },
   "version": "1.0"

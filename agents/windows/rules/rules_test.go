@@ -15,6 +15,7 @@ type fixture struct {
 		ChildID, Mode, WindowRef, EarningID, App string
 		LimitMinutes                             int
 		AppAllowed                               bool
+		Active                                   []string
 	}
 }
 
@@ -45,7 +46,8 @@ func TestFixtures(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, e := range f.Expect {
-			p := Decide(Input{Bundle: &f.Bundle, Child: f.Bundle.Child(e.ChildID), Now: e.At, Zone: zone})
+			b := f.Bundle.During(e.Active)
+			p := Decide(Input{Bundle: b, Child: b.Child(e.ChildID), Now: e.At, Zone: zone})
 			s := p.Slot
 			if s == nil || s.Mode != e.Mode || s.Ref != e.WindowRef || s.LimitMinutes != e.LimitMinutes || s.EarningID != e.EarningID {
 				t.Errorf("%s %v %s: %+v, want %+v", filepath.Base(name), e.At, e.ChildID, s, e)

@@ -223,6 +223,11 @@ func (e *exporter) link(ctx context.Context, row policyspec.Item, idKey, nameKey
 func exportPolicy(ctx context.Context, q entity.Querier, pol *Policy) (policyspec.Document, error) {
 	e := &exporter{q: q, names: map[string]string{}, os: map[string]string{}, taken: map[string]bool{},
 		doc: policyspec.Document{Name: pol.Name, Kind: pol.Kind, OS: deref(pol.OS), Note: pol.Note, Color: pol.Color, Settings: pol.Settings}}
+	if pol.Triggers != nil {
+		if err := recode(pol.Triggers, &e.doc.Triggers); err != nil {
+			return e.doc, err
+		}
+	}
 	for _, it := range pol.Items {
 		row := policyspec.Item{}
 		if err := recode(it, &row); err != nil {
@@ -378,6 +383,11 @@ func (m *importer) policy(ctx context.Context, doc policyspec.Document) error {
 	pol.Name, pol.Note, pol.Color = doc.Name, doc.Note, doc.Color
 	if doc.OS != "" {
 		pol.OS = &doc.OS
+	}
+	if doc.Triggers != nil {
+		if err := recode(doc.Triggers, &pol.Triggers); err != nil {
+			return unprocessable("triggers: %v", err)
+		}
 	}
 	for _, row := range doc.Items {
 		kind, _ := row["kind"].(string)

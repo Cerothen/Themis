@@ -110,7 +110,7 @@ class LauncherTest {
         install("com.android.phone")
         pm.addActivityIfNotPresent(dial)
         pm.addIntentFilterForActivity(dial, IntentFilter(Intent.ACTION_DIAL).apply { addCategory(Intent.CATEGORY_DEFAULT) })
-        app.store.rules = rules()
+        app.store.received = rules()
     }
 
     private fun settle(c: ActivityController<LauncherActivity>) {
@@ -194,7 +194,7 @@ class LauncherTest {
     fun `without time apps are closed or gone, the call stays`() {
         val used = listOf(LedgerEntry(LedgerKind.USED, 5400, "s/w/1", "c", 1, Instant.now().toString()))
         for ((name, set) in mapOf("closed" to "show", "hidden" to "hide")) {
-            app.store.rules = rules(Mode.TIME_LIMITED, "home.closed_apps" to set)
+            app.store.received = rules(Mode.TIME_LIMITED, "home.closed_apps" to set)
             app.store.ledger = used
             RuntimeEnvironment.setQualifiers("w1280dp-h800dp-land-mdpi")
             val c = Robolectric.buildActivity(LauncherActivity::class.java).setup()
@@ -221,9 +221,9 @@ class LauncherTest {
         for (l in listOf("en", "de", "fr", "it")) { RuntimeEnvironment.setQualifiers("+$l"); shot("phone-$l") }
         RuntimeEnvironment.setQualifiers("+en")
         app.enforcer.changeBank("c", "s/w/1", 1200); shot("banked")
-        app.store.rules = rules(Mode.UNLIMITED); shot("unlimited")
-        app.store.rules = rules(login = "ask"); shot("nobody")
-        app.store.rules = null; shot("no-rules")
+        app.store.received = rules(Mode.UNLIMITED); shot("unlimited")
+        app.store.received = rules(login = "ask"); shot("nobody")
+        app.store.received = null; shot("no-rules")
     }
 
     @Test
@@ -235,7 +235,7 @@ class LauncherTest {
             val used = listOf(LedgerEntry(LedgerKind.USED, 5400, "s/w/1", "c", 1, Instant.now().toString()))
             val states = mapOf("limited" to (Mode.TIME_LIMITED to emptyList()), "used up" to (Mode.TIME_LIMITED to used), "no limit" to (Mode.UNLIMITED to emptyList()), "locked" to (Mode.NO_ACCESS to emptyList<LedgerEntry>()))
             val at = states.mapValues { (_, s) ->
-                app.store.rules = rules(s.first)
+                app.store.received = rules(s.first)
                 app.store.ledger = s.second
                 val c = Robolectric.buildActivity(LauncherActivity::class.java).setup()
                 settle(c)
@@ -258,7 +258,7 @@ class LauncherTest {
         assertFalse("nothing changes until a policy says so", enabled(own))
         assertNull(app.store.homePinned)
 
-        app.store.rules = rules(Mode.TIME_LIMITED, "home.launcher" to "managed", "home.handover_app" to OTHER)
+        app.store.received = rules(Mode.TIME_LIMITED, "home.launcher" to "managed", "home.handover_app" to OTHER)
         apply()
         assertTrue(enabled(own))
         assertEquals(own.flattenToShortString(), app.store.homePinned)
@@ -276,14 +276,14 @@ class LauncherTest {
         assertEquals("whoever looks at the other home screen gets this one", own, generateSequence { shadowOf(app).nextStartedActivity }.last().component)
 
         // Without another one picked, or when it is gone, a pause gives the device its own back.
-        app.store.rules = rules(Mode.PAUSE, "home.launcher" to "managed", "home.handover_app" to "not.installed")
+        app.store.received = rules(Mode.PAUSE, "home.launcher" to "managed", "home.handover_app" to "not.installed")
         apply()
         assertNull(app.store.homePinned)
         assertFalse(enabled(own))
 
-        app.store.rules = rules(Mode.TIME_LIMITED, "home.launcher" to "managed")
+        app.store.received = rules(Mode.TIME_LIMITED, "home.launcher" to "managed")
         apply()
-        app.store.rules = rules()
+        app.store.received = rules()
         apply()
         assertNull("a free choice again", app.store.homePinned)
         assertFalse(enabled(own))
@@ -294,7 +294,7 @@ class LauncherTest {
     fun `letting go of the device gives its own home screen back`() {
         shadowOf(dpm).setDeviceOwner(app.enforcer.admin)
         install("other.bare", home = true, icon = false)
-        app.store.rules = rules(Mode.TIME_LIMITED, "home.launcher" to "managed")
+        app.store.received = rules(Mode.TIME_LIMITED, "home.launcher" to "managed")
         apply()
         assertTrue(suspended("other.bare"))
         app.enforcer.releaseDeviceOwner()
@@ -307,7 +307,7 @@ class LauncherTest {
     @Test
     fun `a home screen that keeps failing steps aside`() {
         shadowOf(dpm).setDeviceOwner(app.enforcer.admin)
-        app.store.rules = rules(Mode.NO_ACCESS, "home.launcher" to "managed")
+        app.store.received = rules(Mode.NO_ACCESS, "home.launcher" to "managed")
         apply()
         repeat(3) { assertFalse(app.home.failed); app.home.shown(true); app.home.started() }
         assertTrue(app.home.failed)
@@ -319,9 +319,9 @@ class LauncherTest {
         app.home.started()
         assertEquals("told once", 1, app.store.events.size)
         // Turned off and on again by a parent, it gets another try.
-        app.store.rules = rules()
+        app.store.received = rules()
         apply()
-        app.store.rules = rules(Mode.NO_ACCESS, "home.launcher" to "managed")
+        app.store.received = rules(Mode.NO_ACCESS, "home.launcher" to "managed")
         apply()
         assertTrue(enabled(own))
     }
@@ -336,7 +336,7 @@ class LauncherTest {
     fun `locked down lets only open apps start`() {
         shadowOf(dpm).setDeviceOwner(app.enforcer.admin)
         fun listed() = dpm.getLockTaskPackages(app.enforcer.admin).toSet()
-        app.store.rules = rules(Mode.NO_ACCESS, "home.launcher" to "locked")
+        app.store.received = rules(Mode.NO_ACCESS, "home.launcher" to "locked")
         assertEquals(HomeOwner.Own(true), app.home.owner(app.enforcer.policy()))
         apply(); SignInHold.step(app, "app.chess", true)
         assertTrue(listed().containsAll(listOf(app.packageName, "app.reader", "com.android.phone")))
@@ -348,12 +348,12 @@ class LauncherTest {
 
     @Test
     fun `without full control it is offered, and stays off when nobody wants it`() {
-        app.store.rules = rules(Mode.TIME_LIMITED, "home.launcher" to "managed")
+        app.store.received = rules(Mode.TIME_LIMITED, "home.launcher" to "managed")
         apply(STOCK)
         assertTrue(enabled(own))
         assertNull(app.store.homePinned)
         assertTrue(app.home.needsChoice(app.enforcer.policy()))
-        app.store.rules = rules()
+        app.store.received = rules()
         apply(STOCK)
         assertFalse(enabled(own))
         assertTrue(app.home.offers)

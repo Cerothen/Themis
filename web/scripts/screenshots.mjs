@@ -137,6 +137,12 @@ try {
   await plain('software', '/software');
   await shot('add-device', then(at('/devices'), () => button('Add device').click(), () => button('Create a code').click()));
   await shot('policy-editor', then(open('/policies', 'School child'), () => tab('Time')));
+  if (wanted('policy-triggers')) {
+    await page.goto('/policies');
+    await page.evaluate(() => fetch('/api/v1/policies', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'In the car', color: '#e8590c', kind: 'child', settings: {}, items: [],
+      triggers: { op: 'any', items: [{ kind: 'bluetooth_connected', name: 'Family car', address: '00:11:22:AA:BB:CC' }, { op: 'all', items: [{ kind: 'bluetooth_seen', name: 'Car beacon', address: '00:11:22:AA:BB:DD' }, { kind: 'no_internet' }] }] } }) }));
+  }
+  await shot('policy-triggers', then(open('/policies', 'In the car'), () => tab('Triggers')));
   await shot('policy-home', then(open('/policies', 'School child'), () => tab('Apps'), () => tab('Home screen'), () => page.getByText('No time left').click()));
   await shot('policy-import', then(at('/policies'), () => button('Import or use a template').click()));
   await shot('software-group', then(open('/groups', 'Video apps'), () => tab('Apps')));

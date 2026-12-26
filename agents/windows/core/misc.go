@@ -37,7 +37,13 @@ func hex64(s string) bool { return len(s) == 64 && strings.Trim(s, "0123456789ab
 
 func (a *Agent) syncLists(ctx context.Context, r *rules.Bundle) error {
 	want := map[string]bool{}
-	for _, c := range append([]rules.Child{r.NoChild}, r.Children...) {
+	all := append([]rules.Child{r.NoChild}, r.Children...)
+	for _, c := range all {
+		for _, v := range c.Variants {
+			all = append(all, c.During(v.Active))
+		}
+	}
+	for _, c := range all {
 		for _, d := range c.Domains {
 			for _, h := range d.Lists {
 				if hex64(h) {

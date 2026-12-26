@@ -134,6 +134,8 @@ class MainActivity : ComponentActivity() {
         app.store.behind = false
         DebugLog.d("Main") { "shown, page $page" }
         if (app.store.enrolled) runCatching { AgentService.checkinNow(this) }
+        // The button on Android's page over a locked app leads here.
+        AgentService.lockedTapped()
         if (page.admin && !unlocked) page = Page.HOME
     }
 

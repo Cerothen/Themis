@@ -2,6 +2,7 @@ package io.github.cerothen.themis.agent
 
 import android.content.Context
 import io.github.cerothen.themis.domain.RulesBundle
+import io.github.cerothen.themis.domain.during
 import java.io.File
 
 /** Downloaded domain lists the rules name by hash, one domain per line in filesDir/lists/. */
@@ -14,7 +15,7 @@ object DomainLists {
 
     /** Fetches the lists that are missing and removes the ones no rule names. Returns whether any arrived. */
     suspend fun sync(ctx: Context, client: ServerClient, bundle: RulesBundle): Boolean {
-        val want = (bundle.children + bundle.noChild).flatMap { c -> c.domains.flatMap { it.lists } }.filter(hash::matches).toSet()
+        val want = (bundle.children + bundle.noChild).flatMap { c -> (listOf(c) + c.variants.map { c.during(it.active.toSet()) }).flatMap { v -> v.domains.flatMap { it.lists } } }.filter(hash::matches).toSet()
         dir(ctx).listFiles()?.filter { it.name !in want }?.forEach { it.delete() }
         var got = false
         for (h in want) {

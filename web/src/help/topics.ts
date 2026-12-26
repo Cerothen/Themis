@@ -68,6 +68,7 @@ export const EDITOR_HELP: Record<string, string> = {
   'device/logs': 'devices.md#logs',
   'app-file': 'software.md#add-software',
   policy: 'policies.md',
+  'policy/triggers': 'policies.md#triggers',
   'policy/time': 'settings-reference.md#time-and-schedules',
   'policy/software': 'settings-reference.md#software',
   'policy/home': 'home-screen.md',

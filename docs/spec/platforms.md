@@ -48,6 +48,10 @@ One service serves every account of the computer, unlike Android. It reports the
 - When the page can't come up for 20 seconds, the computer goes to its lock screen instead. Without the WebView2 runtime the page is a plain text.
 - AppLocker isn't used: it needs a service that Home editions only have since version 2004, and a mistake in its rules can lock everyone out.
 
+### Triggers
+
+The agent looks for what [policies with triggers](rules-and-time.md#triggers) need (`core/triggers.go`); a platform that can notice something implements `core.Senser`. On Windows the service does it all (`win/around_windows.go`). Every 5 seconds it asks what costs nothing (power, Wi-Fi, connected devices, internet), so a change makes a check at once. The search is a Bluetooth LE scan, and for a device whose address is known a service lookup without cache, which a car or speaker answers without being paired or in pairing mode. Windows 11 refuses to tell the Wi-Fi's name while location is off; the name of the network from the Network List Manager stands in, without the router's address. Never tried with real Bluetooth.
+
 ### Web
 
 - With **DNS filter**, the service answers the computer's DNS and points the network adapters to itself, whatever network they join. With the lockdown setting, the firewall also stops the child's account from asking other DNS servers.
@@ -114,6 +118,8 @@ What follows from that:
 - **Permission:** with a child's Apple Account in Family Sharing a parent approves, and only a parent can undo it (reported as full control). On any other account the device's passcode is enough to undo it (reported as device admin). The agent reports a missing permission like any other.
 - Not possible: names of the apps used, browsing history, screenshots, live view, remote lock, install or uninstall, calls, location while closed.
 - Supervised devices with an MDM of their own could do more (single app mode, installing apps). Not planned.
+
+**Triggers:** the Swift side (`App/Surroundings.swift`) tells the charger, the internet, the Wi-Fi (needs the entitlement *Access Wi-Fi Information* and the location permission), the name of the car or speaker that plays the sound, and Bluetooth LE devices by name. Only while the app is in front, see [Triggers](rules-and-time.md#triggers).
 
 ## Next
 

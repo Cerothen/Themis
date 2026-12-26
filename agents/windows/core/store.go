@@ -111,7 +111,7 @@ func (a *Agent) load() {
 	if b, err := os.ReadFile(a.path("rules.json")); err == nil {
 		var r rules.Bundle
 		if err := json.Unmarshal(b, &r); err == nil {
-			a.rules = &r
+			a.received, a.rules = &r, &r // whether triggers are met isn't known after a start
 		} else {
 			a.log.Warn("the saved rules are damaged", "err", err)
 		}

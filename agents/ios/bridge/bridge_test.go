@@ -10,6 +10,7 @@ import (
 
 	"github.com/Cerothen/themis/agents/windows/core"
 	"github.com/Cerothen/themis/agents/windows/fake"
+	"github.com/Cerothen/themis/agents/windows/rules"
 )
 
 // app stands in for the Swift side.
@@ -20,6 +21,7 @@ type app struct {
 	plans int
 	said  []string
 	ended bool
+	kinds string
 }
 
 func (a *app) Facts() string {
@@ -31,6 +33,18 @@ func (a *app) Notify(title, body string) {
 	a.Lock()
 	a.said = append(a.said, title+"|"+body)
 	a.Unlock()
+}
+func (a *app) Around(kinds string) string {
+	a.Lock()
+	defer a.Unlock()
+	a.kinds = kinds
+	return `{"charging":true,"connected":[{"name":"Car"}]}`
+}
+func (a *app) Search(names string) string {
+	if names == "[]" {
+		return ""
+	}
+	return `[{"name":"Beacon"}]`
 }
 func (a *app) Ring(bool)                   {}
 func (a *app) Store(id, name, note string) { a.store = id }
@@ -44,6 +58,28 @@ func (a *app) Ahead(plan string) {
 	}
 }
 func (a *app) now() core.Ahead { a.Lock(); defer a.Unlock(); return a.plan }
+
+// What the Swift side says about triggers, and what it can't.
+func TestSurroundings(t *testing.T) {
+	host := &app{}
+	a, err := New(t.TempDir(), "i26.12.221530", host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &phone{a}
+	if s := p.Around([]string{"charging"}); !s.Charging || s.Connected[0].Name != "Car" || s.Wifi != nil || host.kinds != `["charging"]` {
+		t.Errorf("%+v %s", s, host.kinds)
+	}
+	if got := p.Search([]rules.Trigger{{Name: "Beacon"}}); len(got) != 1 || got[0].Name != "Beacon" {
+		t.Errorf("%+v", got)
+	}
+	if got := p.Search([]rules.Trigger{{Address: "00:11:22:33:44:55"}}); got != nil {
+		t.Errorf("found without a name: %+v", got)
+	}
+	if _, err := p.Everything(); err == nil {
+		t.Error("Bluetooth is off")
+	}
+}
 
 // TestLive runs the agent of the iPhone app against the real server: THEMIS_SERVER names it.
 func TestLive(t *testing.T) {

@@ -65,7 +65,7 @@ test('a parent sets the volume once, up to what the rules allow', async ({ app, 
   };
 
   await page.reload();
-  await page.getByRole('button', { name: 'Volume', exact: true }).and(page.locator(':enabled')).click();
+  await page.getByRole('button', { name: 'Vol', exact: true }).and(page.locator(':enabled')).click();
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'test-results/volume-once.png' });
   // The slider ends at the limit too.

@@ -18,6 +18,10 @@ export interface LinkItem {
   limitMinutes?: number;
   /** A few words that tell items apart, such as the operating system. */
   hint?: string;
+  /** Something to notice about it, beside the name. */
+  mark?: ReactNode;
+  /** A line under the name. */
+  below?: string;
   error?: string;
 }
 
@@ -195,6 +199,7 @@ function Row({ it, index, last, actions, disabled, sorted, extra, onUp, onDown, 
         <Text size="sm" style={{ flex: '1 1 120px', minWidth: 0, cursor: onOpen ? 'pointer' : undefined }} truncate onClick={onOpen}>
           {it.label}
         </Text>
+        {it.mark}
         {it.hint && <Badge size="sm" variant="light" color="gray" tt="none">{it.hint}</Badge>}
         {extra}
         {actions && (
@@ -217,6 +222,7 @@ function Row({ it, index, last, actions, disabled, sorted, extra, onUp, onDown, 
           </Group>
         )}
       </Group>
+      {it.below && <Text size="xs" c="dimmed" ml={36}>{it.below}</Text>}
       {it.error && <Text size="xs" c="red" mt={4}>{it.error}</Text>}
     </Paper>
   );

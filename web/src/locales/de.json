@@ -29,7 +29,8 @@
     "signOut": "Abmelden",
     "copy": "Kopieren",
     "copied": "Kopiert",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "quoted": "„{{text}}“"
   },
   "confirm": {
     "alsoAffects": "Das betrifft außerdem",
@@ -889,7 +890,11 @@
       "earning": "Zeit verdienen",
       "free": "Freizeit"
     },
-    "shares": "Aufteilung"
+    "shares": "Aufteilung",
+    "triggered": "Richtlinien mit Auslösern",
+    "asNow": "Wie das Gerät jetzt meldet",
+    "noneMet": "Keine erfüllt",
+    "waiting": "Übersprungen, nicht ausgelöst:"
   },
   "loc": {
     "search": "Adresse suchen",
@@ -1447,7 +1452,6 @@
     "title": "Gerade jetzt",
     "give": "+{{time}}",
     "idle": "Benutzt kein Gerät",
-    "left": "noch {{time}}",
     "banked": "davon {{time}} gespart",
     "today": "Heute genutzt",
     "bank": "Auf dem Zeitkonto",
@@ -1455,6 +1459,9 @@
     "waiting": "Wartet auf Ihre Antwort",
     "usual": "sonst {{time}}",
     "leftOf": "noch {{time}} von {{all}}",
+    "msg": "Nachr.",
+    "vol": "Ton",
+    "view": "Ansehen",
     "using": "{{n}} von {{all}} gerade an einem Gerät",
     "message": "Nachricht",
     "screen": "Bildschirm ansehen",
@@ -1538,7 +1545,13 @@
     "query": "2 bis 100 Zeichen, nicht mit einem Strich beginnend",
     "package_id": "Geben Sie die Paket-ID so ein, wie der Paketmanager sie zeigt, zum Beispiel Mozilla.Firefox.",
     "uuid": "Das ist keine vollständige UUID.",
-    "uuid_other": "Das ist nicht die jetzige UUID."
+    "uuid_other": "Das ist nicht die jetzige UUID.",
+    "mac": "Geben Sie eine Adresse wie 00:11:22:AA:BB:CC ein.",
+    "trigger_empty": "Fügen Sie mindestens einen Auslöser hinzu oder entfernen Sie diesen Block.",
+    "trigger_deep": "Es sind zu viele Blöcke ineinander.",
+    "trigger_many": "Das sind zu viele Auslöser für eine Richtlinie.",
+    "triggers_default": "Eine Standardrichtlinie gilt immer.",
+    "triggers_linked": "Ein Kind kann höchstens 4 Richtlinien mit Auslösern haben, ein Gerät 2."
   },
   "sso": {
     "oidc": "Einmalige Anmeldung (OIDC)",
@@ -1739,7 +1752,13 @@
     "allowedAppsNoAccess": "Apps dieser Gruppe öffnen sich in diesem Zeitfenster, obwohl es keinen Zugriff gibt. Danach folgen sie wieder der Richtlinie. Für Apps, die sich immer öffnen sollen, stellen Sie ihre Gruppe in der Richtlinie auf „Immer“.",
     "softwareAction": "Legt fest, wann sich die Apps einer Gruppe öffnen. „Nach Zeitplan“ passt für Spiele und Videos, „Immer“ für einen Taschenrechner oder eine Lese-App. Auch „Immer“ öffnet keine App, die Sie angehalten haben, die nicht in der Liste erlaubter Apps des Kontos steht oder solange auf einem gemeinsamen Gerät niemand angemeldet ist.",
     "homePreview": "Nur diese Richtlinie, mit den Apps ihrer verknüpften App-Gruppen. Die übrigen Richtlinien von Kind und Gerät zählen auch, und nur installierte Apps erscheinen. Apps, die Android diese App nicht sperren lässt, sind ausgeblendet, außer eine Gruppe nennt sie.",
-    "appUuid": "Tippen Sie sie von der Zeile darüber ab; Einfügen geht nicht. So ändert niemand den Namen aus Versehen."
+    "appUuid": "Tippen Sie sie von der Zeile darüber ab; Einfügen geht nicht. So ändert niemand den Namen aus Versehen.",
+    "testActive": "Welche Richtlinien mit Auslösern für diesen Test als erfüllt gelten.",
+    "triggerWifi": "Der Netzwerkname genau so, wie ihn Geräte anzeigen. Jeder kann einem Netzwerk diesen Namen geben; mit der Router-Adresse ist es eindeutig.",
+    "triggerRouter": "Optional: Nur dieser Router zählt, etwa 00:11:22:AA:BB:CC. Ein Mesh oder ein Router mit 2,4 und 5 GHz hat mehrere; dort leer lassen.",
+    "triggerDevice": "Der Name, wie ihn Geräte anzeigen. Er entscheidet nur, wo die Adresse nicht bekannt ist: Ein Name lässt sich nachahmen, eine Adresse kaum.",
+    "triggerAddress": "Etwa 00:11:22:AA:BB:CC. „Suchen“ trägt sie ein. Handys, Uhren und Ohrhörer wechseln ihre, wenn sie nicht gekoppelt sind; nehmen Sie Autos, Lautsprecher oder Beacons. iPhones nennen sie nie und richten sich nach dem Namen.",
+    "triggerSystems": "iPhones und iPads prüfen nur, wenn die App dort läuft; eine Richtlinie kann also verspätet beginnen oder enden. Wo ein Auslöser nicht funktioniert, gilt er als nicht erfüllt."
   },
   "brand": {
     "intro": "Geben Sie der App Ihren eigenen Namen und Ihr eigenes Aussehen. Leere Felder behalten, was {{name}} mitbringt.",
@@ -1943,5 +1962,54 @@
     "each": "Bis zu {{n}} %. Jedes Gerät bleibt unter seinem eigenen Limit.",
     "set": "Einstellen",
     "missed": "Nutzen gerade kein Gerät, daher ändert sich für sie nichts: {{names}}"
+  },
+  "trg": {
+    "tab": "Auslöser",
+    "when": "Wann diese Richtlinie gilt",
+    "always": "Immer",
+    "only": "Nur bei Auslösern",
+    "alwaysHint": "Diese Richtlinie gilt immer, an ihrer Stelle in der Reihenfolge.",
+    "onlyHint": "Jedes Gerät prüft das selbst, auch ohne Internet. Solange es nicht erfüllt ist, wird die Richtlinie übersprungen; ihre Stelle in der Reihenfolge bleibt. Limits zählen weiterhin, was schon verbraucht ist.",
+    "and": "UND",
+    "or": "ODER",
+    "all": "UND: alle",
+    "any": "ODER: einer",
+    "combine": "Wie diese verknüpft werden",
+    "add": "Auslöser",
+    "addBlock": "UND/ODER-Block",
+    "none": "Noch keine Auslöser. Oben hinzufügen.",
+    "dropHere": "Unten einen Auslöser hinzufügen oder hierher ziehen.",
+    "notChosen": "(nicht gewählt)",
+    "applies": "Gilt, solange:",
+    "offlineAlone": "„Keine Internetverbindung“ reicht hier allein aus. Ein Kind kann das auslösen, indem es das WLAN ausschaltet. In einem UND-Block mit einem weiteren Auslöser geht das nicht.",
+    "works": "Wo das funktioniert",
+    "checking": "Prüfung",
+    "checkingHint": "Ein Gerät prüft, wenn der Bildschirm angeht, wenn eine gesperrte App angetippt wird und alle 3 Minuten, solange der Bildschirm an ist. Nach einem Fehlschlag versucht es das innerhalb von 2 Minuten noch 6-mal, bevor die Richtlinie endet. Ein Gerät ohne eine solche Richtlinie sucht nie.",
+    "device": "Bluetooth-Name",
+    "address": "Bluetooth-Adresse",
+    "network": "Netzwerkname",
+    "router": "Router-Adresse",
+    "find": "Suchen …",
+    "findBluetooth": "Bluetooth-Gerät suchen",
+    "findWifi": "Netzwerk eines Geräts übernehmen",
+    "findBluetoothHint": "Eines Ihrer Geräte sucht etwa 15 Sekunden lang. Bringen Sie es in die Nähe des gesuchten Geräts und schalten Sie dieses ein.",
+    "findWifiHint": "Fragt eines Ihrer Geräte nach dem Netzwerk, mit dem es gerade verbunden ist.",
+    "look": "Jetzt suchen",
+    "looking": "Das Gerät sucht …",
+    "findFailed": "Das Gerät konnte nicht suchen.",
+    "noBluetooth": "Nichts gefunden. Viele Autos sind nur im Kopplungsmodus zu sehen; ein gekoppeltes wird gefunden, wenn es an ist.",
+    "noWifi": "Das Gerät ist in keinem WLAN, oder sein System nennt den Namen nicht, weil der Standort aus ist.",
+    "noName": "Ohne Namen",
+    "connected": "Verbunden",
+    "activeNow": "Jetzt aktiv",
+    "waiting": "Wartet",
+    "badge": "Gilt nur bei Auslösern",
+    "kind": {
+      "bluetooth_connected": "Verbunden mit Bluetooth",
+      "bluetooth_seen": "Sieht Bluetooth",
+      "wifi": "Verbunden mit WLAN",
+      "charging": "Wird geladen",
+      "no_internet": "Keine Internetverbindung"
+    }
   }
 }

@@ -1,11 +1,15 @@
 package v1
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/Cerothen/themis/server/internal/entity"
+	"github.com/Cerothen/themis/server/internal/policy"
 )
 
 // problems collects what is wrong with an item, field by field, so the web app
@@ -113,4 +117,31 @@ func checkNames(n int, at func(int) *string, field string, pr *problems) {
 		}
 		seen[key] = true
 	}
+}
+
+// checkTriggers checks when a policy applies, and that nobody it is linked to gets too many
+// policies with triggers.
+func checkTriggers(ctx context.Context, q entity.Querier, old, pol *Policy, pr *problems) error {
+	if pol.Triggers == nil {
+		return nil
+	}
+	if old != nil && old.IsDefault {
+		pr.add("triggers_default", "triggers")
+		return nil
+	}
+	policy.CheckTrigger(pol.Triggers, "triggers", func(code, path string) { pr.add(code, "%s", path) })
+	if old == nil {
+		return nil // linked to nobody yet
+	}
+	var most int
+	for col, limit := range map[string]int{"child_id": policy.MaxTriggeredChild, "device_id": policy.MaxTriggeredDevice} {
+		if err := q.QueryRowContext(ctx, `SELECT coalesce(max(n), 0) FROM (SELECT count(*) AS n FROM policy_link l JOIN policy p ON p.id = l.policy_id
+			WHERE p.triggers_json <> 'null' AND p.id <> ? AND l.`+col+` IN (SELECT `+col+` FROM policy_link WHERE policy_id = ?) GROUP BY l.`+col+`)`, old.ID, old.ID).Scan(&most); err != nil {
+			return err
+		}
+		if most >= limit {
+			pr.add("triggers_linked", "triggers")
+		}
+	}
+	return nil
 }

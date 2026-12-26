@@ -1,12 +1,16 @@
 package io.github.cerothen.themis.agent
 
 import android.content.Context
+import io.github.cerothen.themis.domain.Nearby
+import io.github.cerothen.themis.domain.RulesBundle
+import io.github.cerothen.themis.domain.Trigger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -29,6 +33,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
         val notices: Notices
         val location: LocationReporter
         val volume: VolumeLimit
+        val around: Surroundings
         /** Check in again now. */
         fun checkin()
         /** Look at the rules again now. */
@@ -134,6 +139,16 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
             "ring" -> withContext(Dispatchers.Main) { Ringer.start(ctx) }
             "stop_ring" -> withContext(Dispatchers.Main) { Ringer.stop(ctx) }
             "set_volume" -> return message(host.volume.setOnce(value("percent")?.intOrNull ?: throw IllegalArgumentException("percent is missing")))
+            "find_nearby" -> {
+                host.around.allow(app.enforcer, setOf(Trigger.SEEN, Trigger.WIFI))
+                val wifi = host.around.wifi()
+                // Without Bluetooth the Wi-Fi is still an answer.
+                val devices = runCatching { host.around.everything() }.getOrElse { if (wifi == null) throw it else emptyList() }
+                return buildJsonObject {
+                    put("bluetooth", RulesBundle.json.encodeToJsonElement(ListSerializer(Nearby.serializer()), devices))
+                    wifi?.let { put("wifi", RulesBundle.json.encodeToJsonElement(Nearby.serializer(), it)) }
+                }
+            }
             "locate" -> return message(
                 withTimeoutOrNull(60_000L) {
                     suspendCancellableCoroutine { k -> host.location.locateNow { if (k.isActive) k.resumeWith(kotlin.Result.success(it)) } }

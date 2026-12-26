@@ -528,6 +528,9 @@ func (d *Deps) preparePolicy(ctx context.Context, tx *sql.Tx, p *auth.Principal,
 		}
 	}
 	checkItems(pol.Items, &pr)
+	if err := checkTriggers(ctx, tx, old, pol, &pr); err != nil {
+		return err
+	}
 	for i, it := range pol.Items {
 		if pol.OS == nil {
 			continue

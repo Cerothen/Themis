@@ -1,0 +1,58 @@
+{
+  "description": "Triggers of policies, for every agent. match: what the device noticed, whether that meets the triggers, and whether the answer depends on a Bluetooth search that has not been made. clock: checks in the order they happen (seconds), what was met, which policies apply after each, and when the next check is due.",
+  "match": [
+    {"name": "connected by address, whatever its name", "when": {"kind": "bluetooth_connected", "name": "Car", "address": "00:11:22:AA:BB:CC"}, "facts": {"connected": [{"name": "Renamed", "address": "00:11:22:aa:bb:cc"}]}, "met": true, "search": false},
+    {"name": "the same name with another address", "when": {"kind": "bluetooth_connected", "name": "Car", "address": "00:11:22:AA:BB:CC"}, "facts": {"connected": [{"name": "Car", "address": "00:11:22:AA:BB:DD"}]}, "met": false, "search": false},
+    {"name": "by name where the system hides addresses", "when": {"kind": "bluetooth_connected", "name": "Car", "address": "00:11:22:AA:BB:CC"}, "facts": {"connected": [{"name": " car "}]}, "met": true, "search": false},
+    {"name": "by name when no address was given", "when": {"kind": "bluetooth_seen", "name": "Car"}, "facts": {"seen": [{"name": "Car", "address": "00:11:22:AA:BB:DD"}]}, "met": true, "search": false},
+    {"name": "a device without a name is not every device", "when": {"kind": "bluetooth_seen", "name": "Car", "address": "00:11:22:AA:BB:CC"}, "facts": {"seen": [{"name": ""}]}, "met": false, "search": true},
+    {"name": "only an address, and the system hides it", "when": {"kind": "bluetooth_seen", "address": "00:11:22:AA:BB:CC"}, "facts": {"seen": [{"name": ""}]}, "met": false, "search": true},
+    {"name": "connected is also seen, without a search", "when": {"kind": "bluetooth_seen", "name": "Car"}, "facts": {"connected": [{"name": "Car"}]}, "met": true, "search": false},
+    {"name": "nothing seen", "when": {"kind": "bluetooth_seen", "name": "Car"}, "facts": {}, "met": false, "search": true},
+    {"name": "Wi-Fi by name", "when": {"kind": "wifi", "name": "Home"}, "facts": {"wifi": {"name": "Home", "address": "00:00:00:00:00:01"}}, "met": true, "search": false},
+    {"name": "Wi-Fi names have capital letters", "when": {"kind": "wifi", "name": "Home"}, "facts": {"wifi": {"name": "home"}}, "met": false, "search": false},
+    {"name": "another router with the name", "when": {"kind": "wifi", "name": "Home", "address": "00:00:00:00:00:02"}, "facts": {"wifi": {"name": "Home", "address": "00:00:00:00:00:01"}}, "met": false, "search": false},
+    {"name": "the router isn't known", "when": {"kind": "wifi", "name": "Home", "address": "00:00:00:00:00:02"}, "facts": {"wifi": {"name": "Home"}}, "met": true, "search": false},
+    {"name": "the router alone isn't enough", "when": {"kind": "wifi", "name": "Home", "address": "00:00:00:00:00:02"}, "facts": {"wifi": {"name": "Other", "address": "00:00:00:00:00:02"}}, "met": false, "search": false},
+    {"name": "no Wi-Fi", "when": {"kind": "wifi", "name": "Home"}, "facts": {}, "met": false, "search": false},
+    {"name": "all: no search when something else is missing", "when": {"op": "all", "items": [{"kind": "charging"}, {"kind": "bluetooth_seen", "name": "Car"}]}, "facts": {}, "met": false, "search": false},
+    {"name": "all: search when only that is missing", "when": {"op": "all", "items": [{"kind": "charging"}, {"kind": "bluetooth_seen", "name": "Car"}]}, "facts": {"charging": true}, "met": false, "search": true},
+    {"name": "any: no search when something else is enough", "when": {"op": "any", "items": [{"kind": "no_internet"}, {"kind": "bluetooth_seen", "name": "Car"}]}, "facts": {"offline": true}, "met": true, "search": false},
+    {"name": "brackets", "when": {"op": "any", "items": [{"kind": "wifi", "name": "Car"}, {"op": "all", "items": [{"kind": "no_internet"}, {"op": "any", "items": [{"kind": "charging"}, {"kind": "bluetooth_connected", "name": "Van"}]}]}]}, "facts": {"offline": true, "charging": true}, "met": true, "search": false},
+    {"name": "an empty block", "when": {"op": "all", "items": []}, "facts": {"charging": true}, "met": false, "search": false},
+    {"name": "a kind this app doesn't know", "when": {"op": "any", "items": [{"kind": "full_moon"}]}, "facts": {"charging": true}, "met": false, "search": false}
+  ],
+  "clock": [
+    {"name": "on at the first hit, off after 7 misses in two minutes", "policies": ["car"], "steps": [
+      {"at": 0, "met": [], "active": [], "next": 180},
+      {"at": 180, "met": ["car"], "active": ["car"], "next": 360},
+      {"at": 360, "met": [], "active": ["car"], "next": 390},
+      {"at": 390, "met": [], "active": ["car"], "next": 420},
+      {"at": 420, "met": [], "active": ["car"], "next": 435},
+      {"at": 435, "met": [], "active": ["car"], "next": 450},
+      {"at": 450, "met": [], "active": ["car"], "next": 465},
+      {"at": 465, "met": [], "active": ["car"], "next": 480},
+      {"at": 480, "met": [], "active": [], "next": 660}
+    ]},
+    {"name": "one hit starts over", "policies": ["car"], "steps": [
+      {"at": 0, "met": ["car"], "active": ["car"], "next": 180},
+      {"at": 180, "met": [], "active": ["car"], "next": 210},
+      {"at": 210, "met": [], "active": ["car"], "next": 240},
+      {"at": 240, "met": ["car"], "active": ["car"], "next": 420},
+      {"at": 420, "met": [], "active": ["car"], "next": 450}
+    ]},
+    {"name": "tapping a locked app again and again doesn't use the misses up", "policies": ["car"], "steps": [
+      {"at": 0, "met": ["car"], "active": ["car"], "next": 180},
+      {"at": 100, "met": [], "active": ["car"], "next": 130},
+      {"at": 105, "met": [], "active": ["car"], "next": 130},
+      {"at": 110, "met": [], "active": ["car"], "next": 130},
+      {"at": 130, "met": [], "active": ["car"], "next": 160}
+    ]},
+    {"name": "policies count for themselves", "policies": ["car", "home"], "steps": [
+      {"at": 0, "met": ["car", "home"], "active": ["car", "home"], "next": 180},
+      {"at": 180, "met": ["home"], "active": ["car", "home"], "next": 210},
+      {"at": 210, "met": ["car"], "active": ["car", "home"], "next": 240},
+      {"at": 240, "met": ["car", "home"], "active": ["car", "home"], "next": 420}
+    ]}
+  ]
+}

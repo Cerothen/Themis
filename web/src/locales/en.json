@@ -29,7 +29,8 @@
     "signOut": "Sign out",
     "copy": "Copy",
     "copied": "Copied",
-    "retry": "Try again"
+    "retry": "Try again",
+    "quoted": "“{{text}}”"
   },
   "confirm": {
     "alsoAffects": "This also affects",
@@ -889,7 +890,11 @@
       "earning": "Earning time",
       "free": "Free time"
     },
-    "shares": "Breakdown"
+    "shares": "Breakdown",
+    "triggered": "Policies with triggers",
+    "asNow": "As the device reports now",
+    "noneMet": "None met",
+    "waiting": "Skipped, not triggered:"
   },
   "loc": {
     "search": "Search for an address",
@@ -1447,7 +1452,6 @@
     "title": "Right now",
     "give": "+{{time}}",
     "idle": "Not using a device",
-    "left": "{{time}} left",
     "banked": "{{time}} from the bank",
     "today": "Used today",
     "bank": "In the bank",
@@ -1455,6 +1459,9 @@
     "waiting": "Waiting for your answer",
     "usual": "usually {{time}}",
     "leftOf": "{{time}} left of {{all}}",
+    "msg": "Msg",
+    "vol": "Vol",
+    "view": "View",
     "using": "{{n}} of {{all}} on a device now",
     "message": "Message",
     "screen": "View screen",
@@ -1538,7 +1545,13 @@
     "query": "2 to 100 characters, not starting with a dash",
     "package_id": "Enter the package ID as the package manager shows it, such as Mozilla.Firefox.",
     "uuid": "This is not a complete UUID.",
-    "uuid_other": "This is not the current UUID."
+    "uuid_other": "This is not the current UUID.",
+    "mac": "Enter an address such as 00:11:22:AA:BB:CC.",
+    "trigger_empty": "Add at least one trigger, or remove this block.",
+    "trigger_deep": "There are too many blocks inside each other.",
+    "trigger_many": "That is too many triggers for one policy.",
+    "triggers_default": "A default policy always applies.",
+    "triggers_linked": "A child can have at most 4 policies with triggers, and a device 2."
   },
   "sso": {
     "oidc": "Single sign-on (OIDC)",
@@ -1739,7 +1752,13 @@
     "allowedAppsNoAccess": "Apps of this group open during this window although it gives no access. Outside it they follow the policy again. For apps that should always open, set their group to Always in the policy instead.",
     "softwareAction": "Says when the apps of a group open. On schedule suits games and videos, Always suits a calculator or a reading app. Even Always doesn’t open an app that you suspended, that isn’t in the account’s list of allowed apps, or while nobody is signed in on a shared device.",
     "homePreview": "This policy alone, with the apps of its linked software groups. The child’s and the device’s other policies count as well, and only installed apps appear. Apps that Android won’t let this app block are hidden unless a group names them.",
-    "appUuid": "Copy it by hand from the line above; pasting is off. This makes sure that nobody changes the name by accident."
+    "appUuid": "Copy it by hand from the line above; pasting is off. This makes sure that nobody changes the name by accident.",
+    "testActive": "Which policies with triggers count as met for this test.",
+    "triggerWifi": "The network’s name exactly as devices show it. Anyone can give a network this name; add the router address to be sure.",
+    "triggerRouter": "Optional: only this router counts, such as 00:11:22:AA:BB:CC. A mesh or a router with 2.4 and 5 GHz has several, so leave it empty there.",
+    "triggerDevice": "The name as devices show it. It only decides where the address isn’t known: a name can be copied, an address hardly.",
+    "triggerAddress": "Such as 00:11:22:AA:BB:CC. “Find” fills it in. Phones, watches and earbuds change theirs when not paired, so use cars, speakers or beacons. iPhones never tell it and go by the name.",
+    "triggerSystems": "iPhones and iPads check only when the app runs there, so a policy can start or end late. On a system where a trigger doesn’t work, it counts as not met."
   },
   "brand": {
     "intro": "Give the app your own name and look. An empty field keeps what {{name}} brings.",
@@ -1943,5 +1962,54 @@
     "each": "Up to {{n}} %. Each device stops at its own limit.",
     "set": "Set",
     "missed": "Not using a device right now, so nothing changes for them: {{names}}"
+  },
+  "trg": {
+    "tab": "Triggers",
+    "when": "When this policy applies",
+    "always": "Always",
+    "only": "Only when triggered",
+    "alwaysHint": "This policy always applies, in its place in the order.",
+    "onlyHint": "Each device checks this by itself, also without internet. While it isn’t met, the policy is skipped; its place in the order stays the same. Limits still count what was already used.",
+    "and": "AND",
+    "or": "OR",
+    "all": "AND: all",
+    "any": "OR: any",
+    "combine": "How these are combined",
+    "add": "Trigger",
+    "addBlock": "AND/OR block",
+    "none": "No triggers yet. Add one above.",
+    "dropHere": "Add a trigger below, or drag one here.",
+    "notChosen": "(not chosen)",
+    "applies": "Applies while:",
+    "offlineAlone": "“No internet connection” is enough by itself here. A child can cause that by turning Wi-Fi off. Put it in an AND block with another trigger to prevent that.",
+    "works": "Where these work",
+    "checking": "Checking",
+    "checkingHint": "A device checks when the screen turns on, when a locked app is tapped, and every 3 minutes while the screen is on. After a miss it tries again 6 times within 2 minutes before the policy ends. A device without such a policy never looks around.",
+    "device": "Bluetooth name",
+    "address": "Bluetooth address",
+    "network": "Network name",
+    "router": "Router address",
+    "find": "Find...",
+    "findBluetooth": "Find a Bluetooth device",
+    "findWifi": "Use the network a device is on",
+    "findBluetoothHint": "One of your devices looks around for about 15 seconds. Bring it close to what you are looking for, and turn that on.",
+    "findWifiHint": "Asks one of your devices for the network it is connected to now.",
+    "look": "Look now",
+    "looking": "The device is looking...",
+    "findFailed": "The device couldn’t look.",
+    "noBluetooth": "Nothing found. Many cars can only be seen while they are in pairing mode; one that is paired is found when it is on.",
+    "noWifi": "The device isn’t on a Wi-Fi network, or its system doesn’t tell the name because location is off.",
+    "noName": "No name",
+    "connected": "Connected",
+    "activeNow": "Active now",
+    "waiting": "Waiting",
+    "badge": "Only applies when triggered",
+    "kind": {
+      "bluetooth_connected": "Connected to Bluetooth",
+      "bluetooth_seen": "Can see Bluetooth",
+      "wifi": "Connected to Wi-Fi",
+      "charging": "Charging",
+      "no_internet": "No internet connection"
+    }
   }
 }

@@ -29,7 +29,8 @@
     "signOut": "Se déconnecter",
     "copy": "Copier",
     "copied": "Copié",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "quoted": "« {{text}} »"
   },
   "confirm": {
     "alsoAffects": "Cela touche aussi",
@@ -889,7 +890,11 @@
       "earning": "Pour gagner du temps",
       "free": "Temps libre"
     },
-    "shares": "Répartition"
+    "shares": "Répartition",
+    "triggered": "Politiques à déclencheurs",
+    "asNow": "Comme l’appareil l’indique maintenant",
+    "noneMet": "Aucune remplie",
+    "waiting": "Ignorées, non déclenchées :"
   },
   "loc": {
     "search": "Rechercher une adresse",
@@ -1447,7 +1452,6 @@
     "title": "En ce moment",
     "give": "+{{time}}",
     "idle": "N'utilise aucun appareil",
-    "left": "{{time}} restantes",
     "banked": "dont {{time}} de la banque",
     "today": "Utilisé aujourd'hui",
     "bank": "En banque",
@@ -1455,6 +1459,9 @@
     "waiting": "En attente de votre réponse",
     "usual": "d’habitude {{time}}",
     "leftOf": "{{time}} restantes sur {{all}}",
+    "msg": "Msg",
+    "vol": "Vol.",
+    "view": "Voir",
     "using": "{{n}} sur {{all}} sur un appareil en ce moment",
     "message": "Message",
     "screen": "Voir l’écran",
@@ -1538,7 +1545,13 @@
     "query": "2 à 100 caractères, sans tiret au début",
     "package_id": "Saisissez l’identifiant du paquet tel que le gestionnaire l’affiche, par exemple Mozilla.Firefox.",
     "uuid": "Ce n’est pas un UUID complet.",
-    "uuid_other": "Ce n’est pas l’UUID actuel."
+    "uuid_other": "Ce n’est pas l’UUID actuel.",
+    "mac": "Saisissez une adresse telle que 00:11:22:AA:BB:CC.",
+    "trigger_empty": "Ajoutez au moins un déclencheur, ou retirez ce bloc.",
+    "trigger_deep": "Trop de blocs sont imbriqués.",
+    "trigger_many": "Cela fait trop de déclencheurs pour une politique.",
+    "triggers_default": "Une politique par défaut s’applique toujours.",
+    "triggers_linked": "Un enfant peut avoir au plus 4 politiques à déclencheurs, et un appareil 2."
   },
   "sso": {
     "oidc": "Authentification unique (OIDC)",
@@ -1739,7 +1752,13 @@
     "allowedAppsNoAccess": "Les applis de ce groupe s’ouvrent pendant cette plage bien qu’elle ne donne aucun accès. En dehors, elles suivent de nouveau la politique. Pour des applis qui doivent toujours s’ouvrir, mettez plutôt leur groupe sur « Toujours » dans la politique.",
     "softwareAction": "Indique quand les applis d’un groupe s’ouvrent. « Selon l’horaire » convient aux jeux et aux vidéos, « Toujours » à une calculatrice ou une appli de lecture. Même « Toujours » n’ouvre pas une appli que vous avez suspendue, qui n’est pas dans la liste des applis autorisées du compte, ou tant que personne n’est connecté sur un appareil partagé.",
     "homePreview": "Cette politique seule, avec les applications de ses groupes associés. Les autres politiques de l’enfant et de l’appareil comptent aussi, et seules les applications installées apparaissent. Celles qu’Android ne laisse pas bloquer sont masquées, sauf si un groupe les nomme.",
-    "appUuid": "Recopiez-le depuis la ligne au-dessus, sans le coller. Ainsi, personne ne change le nom par accident."
+    "appUuid": "Recopiez-le depuis la ligne au-dessus, sans le coller. Ainsi, personne ne change le nom par accident.",
+    "testActive": "Quelles politiques à déclencheurs comptent comme remplies pour ce test.",
+    "triggerWifi": "Le nom du réseau exactement comme il s’affiche. N’importe qui peut donner ce nom à un réseau ; ajoutez l’adresse du routeur pour en être sûr.",
+    "triggerRouter": "Facultatif : seul ce routeur compte, par exemple 00:11:22:AA:BB:CC. Un réseau maillé ou un routeur 2,4 et 5 GHz en a plusieurs : laissez vide dans ce cas.",
+    "triggerDevice": "Le nom tel que les appareils l’affichent. Il ne décide que si l’adresse est inconnue : un nom se copie, une adresse difficilement.",
+    "triggerAddress": "Par exemple 00:11:22:AA:BB:CC. « Chercher » la remplit. Téléphones, montres et écouteurs changent la leur s’ils ne sont pas associés ; préférez voitures, enceintes ou balises. Les iPhone ne la donnent jamais et se fient au nom.",
+    "triggerSystems": "Les iPhone et iPad ne vérifient que lorsque l’app y fonctionne ; une politique peut donc commencer ou finir en retard. Là où un déclencheur ne fonctionne pas, il compte comme non rempli."
   },
   "brand": {
     "intro": "Donnez à l'application votre nom et votre apparence. Un champ vide garde ce que {{name}} propose.",
@@ -1943,5 +1962,54 @@
     "each": "Jusqu’à {{n}} %. Chaque appareil s’arrête à sa propre limite.",
     "set": "Régler",
     "missed": "N’utilisent aucun appareil en ce moment, donc rien ne change pour eux : {{names}}"
+  },
+  "trg": {
+    "tab": "Déclencheurs",
+    "when": "Quand cette politique s’applique",
+    "always": "Toujours",
+    "only": "Seulement si déclenchée",
+    "alwaysHint": "Cette politique s’applique toujours, à sa place dans l’ordre.",
+    "onlyHint": "Chaque appareil le vérifie lui-même, même sans internet. Tant que ce n’est pas rempli, la politique est ignorée ; sa place dans l’ordre ne change pas. Les limites comptent toujours ce qui est déjà utilisé.",
+    "and": "ET",
+    "or": "OU",
+    "all": "ET : tous",
+    "any": "OU : un seul",
+    "combine": "Comment ils sont combinés",
+    "add": "Déclencheur",
+    "addBlock": "Bloc ET/OU",
+    "none": "Aucun déclencheur. Ajoutez-en un ci-dessus.",
+    "dropHere": "Ajoutez un déclencheur ci-dessous ou faites-en glisser un ici.",
+    "notChosen": "(non choisi)",
+    "applies": "S’applique tant que :",
+    "offlineAlone": "« Pas de connexion internet » suffit ici à elle seule. Un enfant peut la provoquer en coupant le Wi-Fi. Placez-la dans un bloc ET avec un autre déclencheur pour l’éviter.",
+    "works": "Où cela fonctionne",
+    "checking": "Vérification",
+    "checkingHint": "Un appareil vérifie quand l’écran s’allume, quand une app verrouillée est touchée et toutes les 3 minutes tant que l’écran est allumé. Après un échec, il réessaie 6 fois en 2 minutes avant que la politique prenne fin. Un appareil sans une telle politique ne cherche jamais.",
+    "device": "Nom Bluetooth",
+    "address": "Adresse Bluetooth",
+    "network": "Nom du réseau",
+    "router": "Adresse du routeur",
+    "find": "Chercher…",
+    "findBluetooth": "Chercher un appareil Bluetooth",
+    "findWifi": "Utiliser le réseau d’un appareil",
+    "findBluetoothHint": "Un de vos appareils cherche pendant environ 15 secondes. Rapprochez-le de ce que vous cherchez, et allumez-le.",
+    "findWifiHint": "Demande à un de vos appareils le réseau auquel il est connecté.",
+    "look": "Chercher maintenant",
+    "looking": "L’appareil cherche…",
+    "findFailed": "L’appareil n’a pas pu chercher.",
+    "noBluetooth": "Rien trouvé. Beaucoup de voitures ne sont visibles qu’en mode d’association ; une voiture associée est trouvée quand elle est allumée.",
+    "noWifi": "L’appareil n’est sur aucun réseau Wi-Fi, ou son système ne donne pas le nom car la localisation est désactivée.",
+    "noName": "Sans nom",
+    "connected": "Connecté",
+    "activeNow": "Active maintenant",
+    "waiting": "En attente",
+    "badge": "Ne s’applique que si elle est déclenchée",
+    "kind": {
+      "bluetooth_connected": "Connecté au Bluetooth",
+      "bluetooth_seen": "Voit le Bluetooth",
+      "wifi": "Connecté au Wi-Fi",
+      "charging": "En charge",
+      "no_internet": "Pas de connexion internet"
+    }
   }
 }

@@ -83,6 +83,7 @@ type PreviewRequest struct {
 	Domain   string     `json:"domain,omitempty"`
 	Number   string     `json:"number,omitempty"`
 	SSID     string     `json:"ssid,omitempty"`
+	Active   *[]string  `json:"active,omitempty" doc:"Ids of the policies whose triggers count as met. Left out: those that are met on the device now"`
 }
 
 // Credential sets how a child signs in on shared devices.
@@ -148,6 +149,16 @@ func (d *Deps) writeLinks(ctx context.Context, p *auth.Principal, kind, col, id 
 		if _, err := tx.ExecContext(ctx, `INSERT INTO policy_link (policy_id, `+col+`, position) VALUES (?, ?, ?)`, pid, id, i); err != nil {
 			return nil, crud.Err(fmt.Errorf("policy %s: %w", pid, err))
 		}
+	}
+	most := policy.MaxTriggeredChild
+	if col == "device_id" {
+		most = policy.MaxTriggeredDevice
+	}
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM policy_link l JOIN policy p ON p.id = l.policy_id WHERE l.`+col+` = ? AND p.triggers_json <> 'null'`, id).Scan(&n); err != nil {
+		return nil, err
+	} else if n > most {
+		return nil, fieldError("policyIds", "triggers_linked")
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
@@ -440,6 +451,12 @@ func registerLinks(api huma.API, d *Deps) {
 			input, caps, err := LoadInput(ctx, d.DB, d.Sealer, b.DeviceID, b.ChildID, at, false)
 			if err != nil {
 				return nil, crud.Err(err)
+			}
+			if b.Active != nil {
+				input.Active = map[string]bool{}
+				for _, id := range *b.Active {
+					input.Active[id] = true
+				}
 			}
 			// Matching needs the downloaded lists too.
 			for id, g := range input.Library.Domains {

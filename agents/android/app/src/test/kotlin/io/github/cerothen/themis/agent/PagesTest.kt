@@ -85,7 +85,7 @@ class PagesTest {
         app.store.clear()
         app.store.serverUrl = "https://example.org"
         app.store.deviceId = "dev"
-        app.store.rules = rules()
+        app.store.received = rules()
         app.store.symbols = mapOf(PIN to "cat")
         app.store.shared = SharedState(children = listOf(SharedChild("c1", bankSeconds = 1500)))
         app.store.clock = SilentClock().contact(System.currentTimeMillis(), System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime())
@@ -190,11 +190,11 @@ class PagesTest {
         open<EarningActivity>("earning")
         open<EarningActivity>("free-game", EarningActivity.playIntent(app, "timing", "3"))
         open<ShareActivity>("share", Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, "https://play.google.com/store/apps/details?id=com.example.app"))
-        app.store.rules = rules(login = "ask")
+        app.store.received = rules(login = "ask")
         open<ChildPickerActivity>("picker")
         app.store.sessionChildId = "c1"
         open<MainActivity>("home-shared")
-        app.store.rules = rules(Mode.NO_ACCESS)
+        app.store.received = rules(Mode.NO_ACCESS)
         assertEquals(Verdict.Block(BlockReason.NO_ACCESS, Source("p", "School week", "s", "After school")), app.enforcer.policy()!!.verdict("com.example.app"))
         open<MainActivity>("home-locked")
         app.store.clear()
@@ -205,12 +205,12 @@ class PagesTest {
     @Test
     fun ownLook() {
         val r = rules(login = "ask")
-        app.store.rules = r.copy(device = r.device.copy(branding = Branding(name = "Kids Table", color = "#e8590c", background = "blocks")))
+        app.store.received = r.copy(device = r.device.copy(branding = Branding(name = "Kids Table", color = "#e8590c", background = "blocks")))
         open<ChildPickerActivity>("own-picker")
         val red = Bitmap.createBitmap(300, 100, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.RED) }
         val dir = File(app.filesDir, "avatars").apply { mkdirs() }
         for (kind in listOf("logo", "wordmark", "background")) dir.resolve("$kind-aa.png").outputStream().use { red.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        app.store.rules = r.copy(device = r.device.copy(branding = Branding(logo = "aa", wordmark = "aa", background = "picture", picture = "aa")))
+        app.store.received = r.copy(device = r.device.copy(branding = Branding(logo = "aa", wordmark = "aa", background = "picture", picture = "aa")))
         open<ChildPickerActivity>("own-pictures") { a ->
             assertEquals(300, Avatars.background(a, app.store.rules!!.device.branding!!)!!.width)
         }
@@ -224,7 +224,7 @@ class PagesTest {
         app.store.clock = long
         assertEquals(Lockout.State.RELEASED, Lockout.state(app.store))
         open<MainActivity>("lockout-released")
-        app.store.rules = rules(lockout = LockoutConfig(wipeOnExpiry = true))
+        app.store.received = rules(lockout = LockoutConfig(wipeOnExpiry = true))
         assertEquals(Lockout.State.LOCKED, Lockout.state(app.store))
         open<MainActivity>("lockout-locked")
         // A parent with the PIN can still pause the rules.

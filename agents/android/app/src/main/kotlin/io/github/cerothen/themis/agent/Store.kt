@@ -15,6 +15,7 @@ import io.github.cerothen.themis.domain.Segment
 import io.github.cerothen.themis.domain.SharedState
 import io.github.cerothen.themis.domain.SilentClock
 import io.github.cerothen.themis.domain.WifiHelp
+import io.github.cerothen.themis.domain.during
 import io.github.cerothen.themis.domain.games.CustomSession
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -166,13 +167,26 @@ class Store(private val context: Context) {
 
     // --- Rules and time -------------------------------------------------------------------
 
-    var rules: RulesBundle? by JsonFile("rules.json", RulesBundle.serializer().nullable, null)
-    /** The version of this app that fetched [rules]. An older one left out what it didn't know. */
+    /** The rules as the server sent them. */
+    var received: RulesBundle? by JsonFile("rules.json", RulesBundle.serializer().nullable, null)
+    /** The policies with triggers that apply now, found by [TriggerWatch]; none after a restart. */
+    @Volatile var active: Set<String> = emptySet()
+    private var effective: Triple<RulesBundle, Set<String>, RulesBundle>? = null
+
+    /** The rules in force: [received], with the policies in [active]. */
+    val rules: RulesBundle?
+        @Synchronized get() {
+            val b = received ?: return null
+            val now = active
+            effective?.let { (from, with, made) -> if (from === b && with == now) return made }
+            return b.during(now).also { effective = Triple(b, now, it) }
+        }
+    /** The version of this app that fetched [received]. An older one left out what it didn't know. */
     var rulesBy: String? by text()
 
     /** Whether to fetch the rules again: they changed, the app was updated, or they run out soon (they cover a week). */
     fun rulesOutdated(revision: Long, app: String?, now: Instant = Instant.now()): Boolean {
-        val r = rules ?: return true
+        val r = received ?: return true
         val made = runCatching { Instant.parse(r.generatedAt) }.getOrNull() ?: return true
         return r.revision != revision || rulesBy != app || made < now.minusSeconds(12 * 3600)
     }
@@ -261,6 +275,7 @@ class Store(private val context: Context) {
         val given = root // by the device's owner, whatever server it belongs to
         prefs.edit { clear() }
         root = given
+        active = emptySet()
         files.forEach { it.clear() }
         File(context.filesDir, "lists").deleteRecursively()
         File(context.filesDir, "avatars").deleteRecursively()

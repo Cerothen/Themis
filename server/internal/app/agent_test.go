@@ -150,12 +150,23 @@ func agentAPI(t *testing.T, a *App, c, dc *client, child, dev string) {
 	if seg["mode"] != "time_limited" {
 		t.Errorf("granted time must outlast its window: %v", seg)
 	}
+	left := func(want ...string) {
+		t.Helper()
+		b := c.raw("GET", v+"/live", "", nil, 200)
+		for _, w := range want {
+			if !bytes.Contains(b, []byte(w)) {
+				t.Errorf("the dashboard lacks %s: %s", w, b)
+			}
+		}
+	}
+	left(`"access":"time_limited","leftSeconds":600,"usedSeconds":0`)
 	c.do("POST", v+"/children/"+child+"/time", obj{"seconds": 60, "target": "now"}, 204, nil)
 	var n int
 	if err := a.DB.QueryRow(`SELECT sum(seconds) FROM time_ledger WHERE window_ref = ? AND kind = 'granted'`, "temp/"+later["id"].(string)).Scan(&n); err != nil || n != 660 {
 		t.Errorf("more time while granted time runs: %d %v", n, err)
 	}
 	c.do("DELETE", v+"/children/"+child+"/temp-windows/"+later["id"].(string), nil, 204, nil)
+	left(`"access":"no_access"`)
 	c.do("PUT", v+"/children/"+child+"/policies", obj{"policyIds": []string{had}}, 200, nil)
 
 	// Now, apps, icons.

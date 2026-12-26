@@ -4,6 +4,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/games"
+	"github.com/Cerothen/themis/server/internal/policy"
 )
 
 // The editable entities. Field tags are explained in package crud.
@@ -55,12 +56,13 @@ type Device struct {
 type Policy struct {
 	ID string `json:"id" db:"id" readOnly:"true"`
 	entity.Meta
-	Kind      string         `json:"kind" db:"kind,create" enum:"child,device"`
-	OS        *string        `json:"os,omitempty" db:"os,create" enum:"android,ios,windows,macos" doc:"Device policies only"`
-	IsDefault bool           `json:"isDefault" db:"is_default,ro" readOnly:"true"`
-	Settings  map[string]any `json:"settings" db:"settings_json,json" doc:"Setting id to value; see GET /settings/registry"`
-	Items     []PolicyItem   `json:"items" child:"policy_item,policy_id,order=position,group=kind" doc:"Linked building blocks, ordered per kind; first match wins"`
-	UsedBy    *crud.UsedBy   `json:"usedBy,omitempty" readOnly:"true"`
+	Kind      string          `json:"kind" db:"kind,create" enum:"child,device"`
+	OS        *string         `json:"os,omitempty" db:"os,create" enum:"android,ios,windows,macos" doc:"Device policies only"`
+	IsDefault bool            `json:"isDefault" db:"is_default,ro" readOnly:"true"`
+	Settings  map[string]any  `json:"settings" db:"settings_json,json" doc:"Setting id to value; see GET /settings/registry"`
+	Triggers  *policy.Trigger `json:"triggers,omitempty" db:"triggers_json,json" doc:"The policy applies only while this is met, in its usual place in the order. Left out: always. Not for default policies"`
+	Items     []PolicyItem    `json:"items" child:"policy_item,policy_id,order=position,group=kind" doc:"Linked building blocks, ordered per kind; first match wins"`
+	UsedBy    *crud.UsedBy    `json:"usedBy,omitempty" readOnly:"true"`
 }
 
 // PolicyItem links one building block into a policy.

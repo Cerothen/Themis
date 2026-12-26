@@ -118,6 +118,7 @@ func (a *Agent) Blocked(x App) {
 	if p != nil && p.Rules.Flag("device.show_block_reason", true) {
 		rule = p.Verdict(x.App).Source.Label()
 	}
+	a.tapped()
 	seat := a.seat
 	a.mu.Unlock()
 	label := x.Label

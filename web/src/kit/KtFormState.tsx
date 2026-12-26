@@ -47,6 +47,8 @@ export interface FormTab {
   part?: { of: (d: Values) => unknown; has: (path: string, d: Values) => boolean };
   /** Uses all the width a window with many tabs has; forms stay as narrow as in other windows. */
   wide?: boolean;
+  /** Not the tab a saved item is opened with, although it comes first. */
+  aside?: boolean;
   content: () => ReactNode;
 }
 

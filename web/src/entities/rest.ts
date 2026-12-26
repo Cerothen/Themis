@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { ApiError, codeFor } from '../api/errors';
 import { http } from '../api/http';
 
@@ -50,6 +51,9 @@ export interface Option {
   color?: string;
   /** Shown beside the name, such as the operating system. */
   hint?: string;
+  /** Beside the name of a linked item, and a line under it. */
+  mark?: ReactNode;
+  below?: string;
 }
 
 /** Items of one entity as pick-list options. */

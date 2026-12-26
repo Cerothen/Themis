@@ -220,6 +220,8 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 	case "stop_ring":
 		a.os.Ring(false)
 		return said(""), nil
+	case "find_nearby":
+		return a.findNearby()
 	case "set_volume":
 		v, ok := a.os.(Player)
 		switch {

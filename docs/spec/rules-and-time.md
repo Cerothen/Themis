@@ -21,6 +21,20 @@ For a child on a device the server walks: the child's policies top to bottom, th
 
 `POST /api/v1/preview` answers what applies to a child on a device at a moment, with the source of each value, tests for an app, domain, number or network, and what the device can't enforce (`os_version`, `control_tier`, `agent_version`, `os_unsupported`, `hardware_missing`, `permission_missing`, `not_reported`). Reports › Policy shows it.
 
+### Triggers
+
+`policy.triggers` holds when a policy applies; without it, always. It is a tree: a block `{op: all|any, items}` or one trigger `{kind, name, address}` with `kind` `bluetooth_connected`, `bluetooth_seen`, `wifi`, `charging` or `no_internet`. At most 5 levels and 40 triggers; default policies have none. A policy whose triggers aren't met is left out of the walk above; met, it stands in its usual place. Used time doesn't depend on the policy, so limits carry over by themselves.
+
+The device decides, also offline, but the engine stays on the server: the bundle's plain rules are those with **no** triggered policy, and `variants[]` beside them (in `noChild` and each child) has the difference for every mix: `active` (sorted policy ids) and `set` (whole fields that replace the plain ones). `triggers[]` at the top lists `{policyId, name, when}`. An app that doesn't know them follows the plain rules. Every such policy doubles the rule sets, hence at most 4 on a child and 2 on a device (`policy.MaxTriggered*`).
+
+On the device (`domain/Triggers.kt`, `rules/triggers.go`):
+
+- **Matching:** addresses when both sides know one, otherwise names. For Wi-Fi the name has to fit, and the router's address too if one is given and known. What the device can't tell counts as not met. *No internet* counts once it has lasted 15 seconds, as every device is without it for a moment when it wakes up.
+- **Checks** run only while the bundle has triggers: when the screen comes on, when a locked app is tapped, and every 3 minutes with the screen on. Events of the system (Bluetooth connected, power, network) make one at once. A Bluetooth search runs only if the outcome depends on it after everything else is known (three-valued logic).
+- **On** at the first hit. **Off** after 7 misses in a row: the first, two more 30 seconds apart, four more 15 seconds apart. In between, only checks that are due count as misses, so waking the screen repeatedly doesn't end a policy early. Tapping a locked app checks at most every 10 seconds. With the screen off nothing is checked and nothing changes. Nothing is kept over a restart.
+- **iOS** checks only while the app is in front. The plan its Screen Time parts follow keeps the policy for an hour after the last check and then goes on with the plain rules (`core/ahead.go`).
+- `PUT /now` reports `activePolicies`, so the server counts granted time and answers "may this child ..." with the same rules (`LoadInput`). `find_nearby` makes a device look around once for the web app.
+
 The engine is `server/internal/policy` (pure Go). The app gets the finished result and only matches against it.
 
 ## Schedules
@@ -105,7 +119,7 @@ Parents are warned at 30, 14, 7 and 1 days, by the server.
 
 ## Rules bundle (version 2)
 
-`GET /api/device/v1/bundle` returns `device` (sign-in mode, override PIN hash, lockout, retention, WireGuard), `noChild`, `children[]` (settings, ordered `software`, `domains` and `phones` rules, `hardware`, `wifi`, `places`, `segments`, `week`, `earnings`, `arcade`, `chores`, sign-in hash, look) and `customGames`. Long domain lists are sent as a hash and fetched from `/lists/{hash}`. Wi-Fi passwords go only to devices whose policy links that network. Every change bumps `revision` and pings connected devices. A device fetches the bundle when the revision differs from its own, when the app was updated since (an older version dropped fields it did not know), and every 12 hours.
+`GET /api/device/v1/bundle` returns `device` (sign-in mode, override PIN hash, lockout, retention, WireGuard), `noChild`, `children[]` (settings, ordered `software`, `domains` and `phones` rules, `hardware`, `wifi`, `places`, `segments`, `week`, `earnings`, `arcade`, `chores`, sign-in hash, look) `customGames`, and `triggers` with the `variants` of each child's rules ([Triggers](#triggers)). Long domain lists are sent as a hash and fetched from `/lists/{hash}`. Wi-Fi passwords go only to devices whose policy links that network. Every change bumps `revision` and pings connected devices. A device fetches the bundle when the revision differs from its own, when the app was updated since (an older version dropped fields it did not know), and every 12 hours.
 
 Fixtures in `shared/fixtures/bundle-v2/` hold bundles with expected decisions. The Go engine writes them (`go test ./internal/policy -run TestFixtures -update`) and every agent must pass them.
 

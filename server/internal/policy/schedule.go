@@ -333,6 +333,63 @@ func GrantedLeft(s Segment, changes []Used, t time.Time) int64 {
 	return left()
 }
 
+// TimeLeft is what remains at t of the time in s with all that was added to it, and what was used.
+// extra is [Effective.Extra]'s: s has ended and only its granted time goes on.
+func TimeLeft(s Segment, extra bool, changes []Used, t time.Time) (left, used int64) {
+	granted := GrantedLeft(s, changes, t)
+	own := int64(s.LimitMinutes) * 60
+	var given, bank int64
+	for _, c := range changes {
+		if strings.TrimPrefix(c.Ref, "extra/") != s.WindowRef {
+			continue
+		}
+		switch c.Kind {
+		case "used":
+			used += c.Seconds
+			own -= c.Seconds
+		case "granted":
+			given += c.Seconds
+		case "bank_spent":
+			bank += c.Seconds
+		case "taken", "revoked_window":
+			own -= c.Seconds
+		}
+	}
+	switch {
+	case extra:
+		return granted, used
+	case own < 0 && granted == 0: // banked time is used last
+		return max(min(own+given, 0)+bank, 0), used
+	}
+	return max(own, 0) + granted + bank, used
+}
+
+// DayLeft is what remains at t of a limit for the whole day, and what was used. Only granted time
+// adds to it.
+func DayLeft(minutes int, changes []Used, t time.Time) (left, used int64) {
+	today := t.Format(time.DateOnly)
+	left = int64(minutes) * 60
+	for _, c := range changes {
+		day := c.Ref[strings.LastIndex(c.Ref, "/")+1:]
+		if _, err := time.Parse(time.DateOnly, day); err != nil { // a temporary window: the day it happened
+			day = c.At.In(t.Location()).Format(time.DateOnly)
+		}
+		if day != today {
+			continue
+		}
+		switch c.Kind {
+		case "used":
+			used += c.Seconds
+			left -= c.Seconds
+		case "taken":
+			left -= c.Seconds
+		case "granted":
+			left += c.Seconds
+		}
+	}
+	return max(left, 0), used
+}
+
 // EarningProfile is an Earning with its games expanded.
 type EarningProfile struct {
 	ID                  string         `json:"id"`

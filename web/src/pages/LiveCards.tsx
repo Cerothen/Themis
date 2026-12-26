@@ -1,6 +1,6 @@
 import { Badge, Button, Card, Group, Modal, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconDeviceDesktop, IconMessage, IconPigMoney, IconVolume } from '@tabler/icons-react';
+import { IconDeviceDesktop, IconInfinity, IconMessage, IconPencil, IconPigMoney, IconVolume } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
@@ -19,10 +19,6 @@ import { MessageChildren, usedBy, VolumeOfChildren } from './SendMessage';
 const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
 /** Quick gift on a child's card, in seconds. */
 const GIFT = 15 * 60;
-/** Bars without a limit of their own are at least this long, so that a few minutes look like a few. */
-const LEAST = 2 * 3600;
-/** Time left turns orange and red below these. */
-const SOON = 15 * 60, NOW = 5 * 60;
 
 /** Events refresh this at once; the interval is for time running down. */
 const useLiveNow = () => useQuery({ queryKey: ['live'], queryFn: () => unwrap(api.GET('/api/v1/live')), refetchInterval: 60_000 }).data;
@@ -53,14 +49,37 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
   return <Group justify="space-between" gap="xs" wrap="nowrap"><Text size="sm" c="dimmed">{label}</Text><Text size="sm" ta="right">{children}</Text></Group>;
 }
 
-/** The time left on a device as a part of all the time there was, with banked time in its own colour. */
-function LeftBar({ now }: { now: NonNullable<Schemas['DeviceLive']['now']> }) {
+type Access = { mode: 'unlimited' | 'time_limited' | 'no_access'; left: number; used: number; banked: number };
+
+/** What a child may do now: what a device in use says, which is the newest, else what the server worked out. */
+function accessOf(child: Schemas['ChildLive'], devices: Schemas['DeviceLive'][]): Access | undefined {
+  const told = devices.flatMap((d): Access[] => {
+    const n = d.now;
+    if (n?.state === 'unlimited' || n?.state === 'paused') return [{ mode: 'unlimited', left: 0, used: 0, banked: 0 }];
+    if (n?.state === 'locked' || n?.remainingSeconds === 0) return [{ mode: 'no_access', left: 0, used: 0, banked: 0 }];
+    if (n?.state !== 'limited' || n.remainingSeconds === undefined) return [];
+    return [{ mode: 'time_limited', left: n.remainingSeconds, used: n.usedSeconds ?? child.usedSeconds ?? 0, banked: n.bankedSeconds ?? 0 }];
+  });
+  // Time is the child's on all devices. Where two differ, the one that still allows something counts.
+  const found = told.find((a) => a.mode === 'time_limited') ?? told.find((a) => a.mode === 'unlimited') ?? told[0];
+  return found ?? (child.access && { mode: child.access, left: child.leftSeconds ?? 0, used: child.usedSeconds ?? 0, banked: 0 });
+}
+
+/** The time left as a number and one bar: yellow is used, all red is nothing left, an empty green frame is no limit. */
+function TimeLeft({ access: { mode, left, used, banked } }: { access: Access }) {
   const { t } = useTranslation();
   const fmt = useFormat();
-  const { remainingSeconds: left, usedSeconds: used, bankedSeconds: banked = 0 } = now;
-  if (left === undefined || used === undefined) return null; // no limit, or an app from before it told
-  return <KtBar label={t('live.leftOf', { time: fmt.duration(left), all: fmt.duration(left + used) })} full={left + used}
-    parts={[{ value: left - Math.min(banked, left), color: left <= NOW ? 'red' : left <= SOON ? 'orange' : 'green' }, { value: Math.min(banked, left), color: 'yellow' }]} />;
+  const label = mode === 'unlimited' ? t('kid.mode.unlimited') : mode === 'no_access' ? t('kid.mode.no_access') : t('live.leftOf', { time: fmt.duration(left), all: fmt.duration(left + used) });
+  return (
+    <>
+      <Line label={t('dev.timeLeft')}>
+        {mode === 'unlimited' ? <IconInfinity size={20} role="img" aria-label={label} style={{ verticalAlign: 'middle' }} /> : fmt.duration(left)}
+        {banked > 0 && <> <IconPigMoney size={16} style={{ verticalAlign: '-3px' }} aria-hidden /> {t('live.banked', { time: fmt.duration(banked) })}</>}
+      </Line>
+      <KtBar label={label} full={mode === 'time_limited' ? left + used : 1} frame={mode === 'unlimited' ? 'green' : undefined}
+        parts={mode === 'time_limited' ? [{ value: used, color: 'yellow' }] : mode === 'no_access' ? [{ value: 1, color: 'red' }] : []} />
+    </>
+  );
 }
 
 /** One device's screen at once, or a choice of them. */
@@ -69,8 +88,8 @@ function ScreenButton({ name, devices }: { name: string; devices: Schemas['Devic
   const [picking, setPicking] = useState(false);
   return (
     <>
-      <Button size="compact-xs" variant="subtle" leftSection={<IconDeviceDesktop size={14} />} disabled={!devices.length} title={devices.length ? undefined : t('live.idle')}
-        onClick={() => (devices.length === 1 ? openScreen(devices[0].id) : setPicking(true))}>{t('live.screen')}</Button>
+      <Button size="compact-xs" variant="subtle" leftSection={<IconDeviceDesktop size={14} />} disabled={!devices.length} title={t(devices.length ? 'live.screen' : 'live.idle')}
+        onClick={() => (devices.length === 1 ? openScreen(devices[0].id) : setPicking(true))}>{t('live.view')}</Button>
       <Modal opened={picking && devices.length > 0} onClose={() => setPicking(false)} title={t('live.screen')}>
         <Stack gap="xs">
           <Text size="sm">{t('live.pickScreen', { name })}</Text>
@@ -85,8 +104,7 @@ function ScreenButton({ name, devices }: { name: string; devices: Schemas['Devic
   );
 }
 
-/** [most] is the longest use today and the fullest bank among the children, so that their bars compare. */
-function ChildCard({ child, devices, most }: { child: Schemas['ChildLive']; devices: Schemas['DeviceLive'][]; most: { today: number; bank: number } }) {
+function ChildCard({ child, devices }: { child: Schemas['ChildLive']; devices: Schemas['DeviceLive'][] }) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const can = useCan();
@@ -96,6 +114,7 @@ function ChildCard({ child, devices, most }: { child: Schemas['ChildLive']; devi
   const active = usedBy(child.id, devices);
   const reachable = active.some((d) => can('devices.command', d.id));
   const adjustable = active.some((d) => d.os !== 'ios' && can('devices.command', d.id));
+  const access = accessOf(child, devices);
   const usual = child.usualSeconds;
   const bank = Math.max(child.bankSeconds - Math.max(0, ...devices.map((d) => d.now?.bankedSeconds ?? 0)), 0);
   const give = useMutation({
@@ -111,22 +130,15 @@ function ChildCard({ child, devices, most }: { child: Schemas['ChildLive']; devi
           {can('children.time', child.id) && <Button size="compact-xs" variant="light" loading={give.isPending} onClick={() => give.mutate()}>{t('live.give', { time: fmt.duration(GIFT) })}</Button>}
         </Group>
         {devices.length === 0 && <Text size="sm" c="dimmed">{t('live.idle')}</Text>}
-        {devices.map((d) => (
-          <Stack key={d.id} gap={4}><Line label={d.name}>
-            {[d.now?.appLabel || d.now?.package, d.now?.remainingSeconds !== undefined && t('live.left', { time: fmt.duration(d.now.remainingSeconds) })].filter(Boolean).join(' · ') || t('devState.awake')}
-            {!!d.now?.bankedSeconds && <> <IconPigMoney size={16} style={{ verticalAlign: '-3px' }} aria-hidden /> {t('live.banked', { time: fmt.duration(d.now.bankedSeconds) })}</>}
-          </Line>{d.now && <LeftBar now={d.now} />}</Stack>
-        ))}
-        <Line label={t('live.today')}>{fmt.duration(child.todaySeconds)}{usual > 0 && <Text span size="sm" c="dimmed"> · {t('live.usual', { time: fmt.duration(usual) })}</Text>}</Line>
-        <KtBar label={`${t('live.today')}: ${fmt.duration(child.todaySeconds)}`} full={usual ? Math.max(usual, child.todaySeconds) : most.today}
-          parts={usual ? [{ value: Math.min(child.todaySeconds, usual), color: 'blue' }, { value: child.todaySeconds - usual, color: 'orange' }] : [{ value: child.todaySeconds, color: 'blue' }]} />
+        {devices.map((d) => <Line key={d.id} label={d.name}>{d.now?.appLabel || d.now?.package || t('devState.awake')}</Line>)}
+        {access && <TimeLeft access={access} />}
         <Line label={t('live.bank')}>{fmt.duration(bank)}</Line>
-        <KtBar label={`${t('live.bank')}: ${fmt.duration(bank)}`} full={most.bank} parts={[{ value: bank, color: 'yellow' }]} />
+        <Line label={t('live.today')}>{fmt.duration(child.todaySeconds)}{usual > 0 && <Text span size="sm" c="dimmed"> · {t('live.usual', { time: fmt.duration(usual) })}</Text>}</Line>
         {child.tempUntil && <Badge color="yellow" variant="light">{t('live.temp', { mode: t(`kid.mode.${child.tempMode ?? 'unlimited'}`), when: fmt.time(child.tempUntil) })}</Badge>}
         <Group gap={4} mt="auto">
-          <Button size="compact-xs" variant="subtle" onClick={() => ed.open('child', child.id)}>{t('common.open')}</Button>
-          {can('devices.command') && <Button size="compact-xs" variant="subtle" leftSection={<IconMessage size={14} />} disabled={!reachable} title={reachable ? undefined : t('live.idle')} onClick={() => setDoing(() => MessageChildren)}>{t('live.message')}</Button>}
-          {can('devices.command') && <Button size="compact-xs" variant="subtle" leftSection={<IconVolume size={14} />} disabled={!adjustable} title={adjustable ? undefined : t('live.idle')} onClick={() => setDoing(() => VolumeOfChildren)}>{t('vol.short')}</Button>}
+          <Button size="compact-xs" variant="subtle" leftSection={<IconPencil size={14} />} onClick={() => ed.open('child', child.id)}>{t('common.open')}</Button>
+          {can('devices.command') && <Button size="compact-xs" variant="subtle" leftSection={<IconMessage size={14} />} disabled={!reachable} title={t(reachable ? 'live.message' : 'live.idle')} onClick={() => setDoing(() => MessageChildren)}>{t('live.msg')}</Button>}
+          {can('devices.command') && <Button size="compact-xs" variant="subtle" leftSection={<IconVolume size={14} />} disabled={!adjustable} title={t(adjustable ? 'vol.short' : 'live.idle')} onClick={() => setDoing(() => VolumeOfChildren)}>{t('live.vol')}</Button>}
           {can('devices.screen') && <ScreenButton name={child.name} devices={active.filter((d) => d.os !== 'ios' && can('devices.screen', d.id))} />}
         </Group>
         {Doing && <Doing rows={[child]} onClose={() => setDoing(null)} />}
@@ -143,14 +155,13 @@ export function LiveCards() {
   const live = useLiveNow();
   const children = live?.children ?? [];
   const devices = live?.devices ?? [];
-  const most = { today: Math.max(LEAST, ...children.map((c) => c.todaySeconds)), bank: Math.max(LEAST, ...children.map((c) => c.bankSeconds)) };
   return (
     <>
       {children.length > 0 && (
         <Stack gap="xs">
           <Title order={5}>{t('live.title')}</Title>
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
-            {children.map((c) => <ChildCard key={c.id} child={c} most={most} devices={devices.filter((d) => d.connection === 'online' && d.now?.childId === c.id)} />)}
+            {children.map((c) => <ChildCard key={c.id} child={c} devices={devices.filter((d) => d.connection === 'online' && d.now?.childId === c.id)} />)}
           </SimpleGrid>
         </Stack>
       )}

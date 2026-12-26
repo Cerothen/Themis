@@ -54,6 +54,7 @@ type PlaceRule struct {
 type Effective struct {
 	NoChild  bool                        `json:"noChild"`
 	Chain    []Source                    `json:"chain"`
+	Waiting  []Source                    `json:"waiting,omitempty"` // linked, but their triggers aren't met
 	Settings map[string]Value            `json:"settings"`
 	Software []Rule                      `json:"software"`
 	Domains  []Rule                      `json:"domains"`
@@ -72,6 +73,7 @@ type Effective struct {
 func Resolve(spec policyspec.Spec, in Input) (Effective, error) {
 	os := in.Device.OS
 	var chain []Policy
+	var waiting []Source
 	add := func(ids []string, kind string) error {
 		for _, id := range ids {
 			p, ok := in.Policies[id]
@@ -80,6 +82,10 @@ func Resolve(spec policyspec.Spec, in Input) (Effective, error) {
 			}
 			if p.Kind != kind || p.IsDefault || (kind == "device" && p.OS != os) {
 				return fmt.Errorf("policy %s cannot be linked here", id)
+			}
+			if p.Triggers != nil && !in.Active[p.ID] {
+				waiting = append(waiting, Source{PolicyID: p.ID, PolicyName: p.Name})
+				continue
 			}
 			chain = append(chain, p)
 		}
@@ -99,7 +105,7 @@ func Resolve(spec policyspec.Spec, in Input) (Effective, error) {
 	}
 	chain = append(chain, def)
 
-	e := Effective{NoChild: in.Child == nil, Settings: map[string]Value{}, Hardware: map[string]HardwareDecision{}, Earnings: map[string]EarningProfile{}}
+	e := Effective{NoChild: in.Child == nil, Waiting: waiting, Settings: map[string]Value{}, Hardware: map[string]HardwareDecision{}, Earnings: map[string]EarningProfile{}}
 	for _, p := range chain {
 		e.Chain = append(e.Chain, Source{PolicyID: p.ID, PolicyName: p.Name})
 	}

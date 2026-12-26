@@ -255,6 +255,9 @@
     <string name="perm_background">Resta attiva in background</string>
     <string name="perm_push">Lascia %1$s senza limiti di batteria (Batteria, Senza limitazioni), così il server può riattivare questo dispositivo</string>
     <string name="perm_location">Posizione</string>
+    <string name="perm_nearby">Dispositivi vicini (Bluetooth)</string>
+    <string name="trigger_active">attiva ora</string>
+    <string name="trigger_waiting">in attesa</string>
     <string name="perm_files">Accesso a tutti i file</string>
     <string name="perm_sound">Inviare l’audio dello schermo (Android lo chiama microfono, che però non viene mai usato per questo)</string>
     <string name="perm_notifications">Notifiche</string>

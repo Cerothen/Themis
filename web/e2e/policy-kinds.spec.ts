@@ -22,7 +22,7 @@ test('related tabs share a main tab, which shows their changes and remembers the
   await app.button('New policy').first().click();
   const dialog = app.dialog();
   const main = dialog.getByRole('tablist').first().getByRole('tab');
-  await expect(main).toHaveText(['General', 'Time and schedules', 'Apps', 'Web and calls', 'Device', 'Platforms']);
+  await expect(main).toHaveText(['General', 'Triggers', 'Time and schedules', 'Apps', 'Web and calls', 'Device', 'Platforms']);
   await app.tab('Platforms');
   await app.tab('Windows');
   await expect(dialog.getByText('Block Task Manager for the child account')).toBeVisible();

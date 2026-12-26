@@ -17,7 +17,7 @@ Every table a parent edits has `name`, `note`, `color`, and when and by whom it 
 
 ## Policies
 
-- `policy`: `kind` (`child` or `device`), `os` for device policies, `settings_json` with only the settings that are set, `is_default`. Triggers keep the defaults from being deleted.
+- `policy`: `kind` (`child` or `device`), `os` for device policies, `settings_json` with only the settings that are set, `triggers_json` (when it applies, `null` for always; [rules-and-time.md](rules-and-time.md#triggers)), `is_default`. Database triggers keep the defaults from being deleted.
 - `policy_link`: a policy on a child **or** a device, ordered.
 - `policy_item`: a group in a policy, ordered, with its action (allow, block, limit with minutes, arrive, leave).
 

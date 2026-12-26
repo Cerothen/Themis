@@ -154,3 +154,13 @@ The column **Android** names the lowest level and version that has a feature. A 
 | Browse files on the device | Device Owner, Android 11+; Notify, Android 8+ | Yes | No | No | Device Owner: /Android/data and /Android/obb of other apps stay hidden on Android 11 and later. |
 | Download and upload files | Device Owner, Android 11+ | Yes | No | No |  |
 | Delete files and create folders | Device Owner, Android 11+ | Yes | No | No |  |
+
+## Policy triggers
+
+| Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
+| --- | --- | --- | --- | --- | --- |
+| Policy trigger: connected to Bluetooth | Notify, Android 8+ | Yes | In part | No | Android 12 and later need the Nearby devices permission, which a Device Owner gives itself. iPhone and iPad: Checked only while the app runs: when it is opened, and in the moments iOS gives it. iOS only tells the name of the speaker, headphones or car in use for sound. Windows: Classic devices (audio, cars, phones) with BluetoothFindFirstDevice; mice and keyboards on Bluetooth LE aren't told apart. |
+| Policy trigger: can see Bluetooth | Notify, Android 8+ | Yes | In part | No | A scan needs location to be on and allowed, and from Android 12 on the Nearby devices permission as well. iPhone and iPad: Checked only while the app runs: when it is opened, and in the moments iOS gives it. Bluetooth LE devices only, by name: iOS hides addresses. Windows: BLE advertisement scan, and a service lookup over the air for a classic device whose address is known. |
+| Policy trigger: connected to Wi-Fi | Notify, Android 8+ | Yes | In part | No | Android tells the name only while location is on and allowed. iPhone and iPad: Checked only while the app runs: when it is opened, and in the moments iOS gives it. iOS tells the name only with permission for the precise location. Windows: WlanQueryInterface, current connection. |
+| Policy trigger: charging | Notify, Android 8+ | Yes | In part | No | Any power source counts, also a car charger. iPhone and iPad: Checked only while the app runs: when it is opened, and in the moments iOS gives it. Windows: GetSystemPowerStatus, mains power. |
+| Policy trigger: no internet connection | Notify, Android 8+ | Yes | In part | No | A Wi-Fi without internet counts as none. iPhone and iPad: Checked only while the app runs: when it is opened, and in the moments iOS gives it. Windows: Network List Manager connectivity. |

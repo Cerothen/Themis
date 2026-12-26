@@ -101,7 +101,7 @@ class LiveServerTest {
         admin("POST", "/locks", """{"kind":"device","id":"$id"}""")
         admin("PUT", "/devices/$id/assignment", """{"loginMode":"default_child","defaultChildId":"$child","childIds":["$child"]}""")
         app.client.checkin(status)
-        app.store.rules = app.client.bundle()
+        app.store.received = app.client.bundle()
         val stored = app.store.rules!!
         assertEquals(29, stored.customGames.size)
         Avatars.sync(app, app.client, stored)
@@ -120,7 +120,7 @@ class LiveServerTest {
         assertEquals(first.revision, b.revision)
         assertEquals(id, b.device.id)
         assertEquals(child, b.device.defaultChildId)
-        app.store.rules = b
+        app.store.received = b
         assertEquals(child, app.enforcer.childId())
         val policy = app.enforcer.policy()!!
         assertNotNull(policy.child)

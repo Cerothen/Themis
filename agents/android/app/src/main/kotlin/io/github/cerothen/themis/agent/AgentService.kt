@@ -80,6 +80,8 @@ class AgentService : Service(), Commands.Host {
     override val notices by lazy { Notices(this) }
     override val live by lazy { LiveShare(this, scope, notices) }
     override val location by lazy { LocationReporter(this, app) { uploadDue = true; wake.trySend(Unit) } }
+    override val around by lazy { Surroundings(this) }
+    val triggers by lazy { TriggerWatch(app, around, { screenOn }) { wake.trySend(Unit) } }
     override val volume by lazy { VolumeLimit(this) }
     private val commands by lazy { Commands(this, scope, this) }
 
@@ -112,6 +114,7 @@ class AgentService : Service(), Commands.Host {
         scope.launch {
             LocationReporter.selfGrant(app.enforcer)
             CallControl.selfGrant(app.enforcer)
+            around.allow(app.enforcer, emptySet())
             // An account that no computer set up has nobody else to allow it.
             if (Build.VERSION.SDK_INT >= 33 && app.enforcer.ownsUser) runCatching { app.enforcer.grantSelf(android.Manifest.permission.POST_NOTIFICATIONS) }
         }
@@ -129,6 +132,8 @@ class AgentService : Service(), Commands.Host {
         }
         volume.start()
         scope.launch { enforceLoop() }
+        scope.launch { triggers.run() }
+        triggers.look()
         scope.launch { socketLoop() }
         scope.launch { for (env in inputs) act(env) }
     }
@@ -276,6 +281,7 @@ class AgentService : Service(), Commands.Host {
                     nextCheckinAt = minOf(nextCheckinAt, lastCheckinAt + checkinWait(0) * 60_000L)
                     socketWake.trySend(Unit)
                     if (intent.action != Intent.ACTION_SCREEN_ON) askWho()
+                    triggers.look()
                     if (Lockout.state(app.store) == Lockout.State.LOCKED) MainActivity.open(context)
                 }
             }
@@ -350,6 +356,7 @@ class AgentService : Service(), Commands.Host {
         if (scopeNow != lastScope) {
             lastScope = scopeNow
             ChildPickerActivity.hush(this)
+            triggers.look()
             scope.launch(Dispatchers.IO) { runCatching { NetworkControl.reapply(this@AgentService) }.onFailure { DebugLog.w(TAG, "network", it) } }
             withContext(Dispatchers.Main) { location.follow(e.rulesNow()) }
             if (now.third != Lockout.State.NORMAL) notices.tell(getString(R.string.lockout_title), getString(if (now.third == Lockout.State.LOCKED) R.string.notice_lockout else R.string.notice_released), Notices.LOCKOUT_ID, MainActivity.intent(this, Page.HOME))
@@ -451,7 +458,8 @@ class AgentService : Service(), Commands.Host {
         val loud = volume.now().takeIf { app.client.takesVolume && DeviceUsers.inFront(this) }
         val now = NowReport(child, state, remaining, fg?.takeIf { it != packageName }, true.takeIf { !DeviceUsers.inFront(this) },
             policy?.plannedBank?.takeIf { remaining != null && it > 0 && app.client.takesBanked },
-            policy?.usedOfRemaining?.takeIf { remaining != null && app.client.takesUsed }, loud?.first, loud?.second)
+            policy?.usedOfRemaining?.takeIf { remaining != null && app.client.takesUsed }, loud?.first, loud?.second,
+            app.store.active.sorted().takeIf { app.client.takesTriggers && it.isNotEmpty() })
         val last = lastNow
         val elapsed = SystemClock.elapsedRealtime() - lastNowAt
         val changed = last == null || last.copy(remainingSeconds = null, bankedSeconds = null, usedSeconds = null) != now.copy(remainingSeconds = null, bankedSeconds = null, usedSeconds = null)
@@ -620,7 +628,8 @@ class AgentService : Service(), Commands.Host {
         val s = app.store
         if (s.handshake == "update_agent") return@withLock
         val b = app.client.bundle()
-        s.rules = b
+        s.received = b
+        triggers.look()
         s.rulesBy = appVersion()
         QuickCheck.prune(s)
         DebugLog.i(TAG, "rules ${b.revision} stored: ${b.children.size} children, asks who: ${b.asks}")
@@ -638,7 +647,7 @@ class AgentService : Service(), Commands.Host {
 
     /** Lists, pictures and games the rules name. */
     private suspend fun downloads() {
-        val b = app.store.rules ?: return
+        val b = app.store.received ?: return
         step(R.string.step_lists) { if (DomainLists.sync(this, app.client, b)) DnsFilterService.listsVersion++ }
         step(R.string.step_pictures) { Avatars.sync(this, app.client, b) }
         step(R.string.step_custom_games) { CustomGameFiles.sync(this, app.client, b.customGames) }
@@ -841,6 +850,9 @@ class AgentService : Service(), Commands.Host {
 
         val current get() = running
         fun wakeChanged() { running?.wakeChanged() }
+
+        /** Somebody tapped an app that is locked: a policy with triggers may open it. */
+        fun lockedTapped() { running?.triggers?.tapped() }
 
         fun checkinNow(ctx: Context) = ctx.startForegroundService(Intent(ctx, AgentService::class.java).setAction(ACTION_CHECKIN))
 

@@ -208,12 +208,14 @@ export function PolicyReport() {
   const kids = useOptions('/children');
   const devices = useOptions('/devices');
   const known = useKnownApps();
-  const [f, setF] = useState({ deviceId: '', childId: '', at: '', app: '', domain: '', number: '', ssid: '' });
+  const [f, setF] = useState({ deviceId: '', childId: '', at: '', app: '', domain: '', number: '', ssid: '', active: 'now' });
+  const triggered = useOptions('/policies', (e) => !!e.triggers);
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const run = useMutation({
     mutationFn: () => unwrap(api.POST('/api/v1/preview', { body: {
       deviceId: f.deviceId, childId: f.childId || undefined, at: f.at ? new Date(f.at).toISOString() : undefined,
       app: f.app || undefined, domain: f.domain || undefined, number: f.number || undefined, ssid: f.ssid || undefined,
+      active: f.active === 'now' ? undefined : f.active === 'none' ? [] : [f.active],
     } })),
   });
   const r = run.data;
@@ -228,6 +230,7 @@ export function PolicyReport() {
       <Group align="flex-start" className="kt-row">
         <Select label={t('rep.device')} data={devices} value={f.deviceId || null} onChange={(v) => set('deviceId')(v ?? '')} />
         <Select label={t('rep.child')} data={kids} value={f.childId || null} onChange={(v) => set('childId')(v ?? '')} clearable />
+        {triggered.length > 0 && <Select {...info('testActive', t('rep.triggered'))} data={[{ value: 'now', label: t('rep.asNow') }, { value: 'none', label: t('rep.noneMet') }, ...triggered]} value={f.active} allowDeselect={false} onChange={(v) => set('active')(v ?? 'now')} />}
         <TextInput type="datetime-local" {...info('testAt', t('rep.at'))} value={f.at} onChange={(e) => set('at')(e.currentTarget.value)} />
       </Group>
       <Group align="flex-start" className="kt-row">
@@ -245,6 +248,7 @@ export function PolicyReport() {
               <Text size="sm">{t(`rep.mode.${r.window.mode}`)} · {fmt.dateTime(r.window.start)} – {fmt.dateTime(r.window.end)}{r.window.limitMinutes ? ` · ${t('rep.limit', { n: r.window.limitMinutes })}` : ''}{r.window.source ? ` · ${r.window.source.policyName}` : ''}</Text>
             ) : <Text size="sm" c="dimmed">{t('rep.noWindow')}</Text>}
           </Block>
+          {(r.effective.waiting ?? []).length > 0 && <Text size="sm"><b>{t('rep.waiting')}</b> {(r.effective.waiting ?? []).map((x) => x.policyName).join(', ')}</Text>}
           {Object.keys(r.tests ?? {}).length > 0 && (
             <Block title={t('rep.tests')}>
               {Object.entries(r.tests ?? {}).map(([k, m]) => (

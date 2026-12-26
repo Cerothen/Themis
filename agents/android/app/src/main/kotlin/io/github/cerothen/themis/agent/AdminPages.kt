@@ -43,6 +43,7 @@ import io.github.cerothen.themis.domain.Credential
 import io.github.cerothen.themis.domain.LocalTempWindow
 import io.github.cerothen.themis.domain.Mode
 import io.github.cerothen.themis.domain.UntrustedServerException
+import io.github.cerothen.themis.domain.triggered
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -314,6 +315,10 @@ fun MainActivity.StatusPage() {
             NetworkControl.Mode.DNS -> "DNS"
             NetworkControl.Mode.WIREGUARD -> "WireGuard"
         })
+        val watch = AgentService.current?.triggers
+        for (t in b?.triggers.orEmpty().filter { it.policyId in p.rules.triggered }) {
+            Line(t.name, stringResource(if (t.policyId in s.active) R.string.trigger_active else R.string.trigger_waiting) + (watch?.last?.let { " · " + ago(it.at) } ?: ""))
+        }
         if (p.rules.notApplied > 0) Line(stringResource(R.string.not_applied), p.rules.notApplied.toString(), bad = true)
     }
     Section(stringResource(R.string.capabilities)) {
@@ -382,6 +387,7 @@ fun MainActivity.ControlPage() {
             permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
         if (!e.ownsUser && app.home.owner(e.policy()) !is io.github.cerothen.themis.domain.HomeOwner.Free) ask(R.string.home_use, app.home.isHome) { app.home.choose(this@ControlPage) }
+        if (Build.VERSION.SDK_INT >= 31) ask(R.string.perm_nearby, Surroundings.PERMISSIONS.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) { permission.launch(Surroundings.PERMISSIONS.toTypedArray()) }
         if (Build.VERSION.SDK_INT >= 29 && !e.ownsUser) ask(R.string.perm_sound, ScreenSound.permitted(this@ControlPage)) { permission.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }
         ask(R.string.perm_files, files) {
             if (Build.VERSION.SDK_INT >= 30) startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))

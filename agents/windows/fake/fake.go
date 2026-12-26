@@ -44,6 +44,9 @@ type Computer struct {
 	Events    []string
 	upstreams []string
 	awake     bool
+	around    rules.Surroundings
+	hidden    []rules.Nearby // found by a search only
+	searches  int
 }
 
 // Program makes an installed program.
@@ -170,6 +173,39 @@ func (c *Computer) Sound(core.Seat) ([]byte, error) {
 
 func (c *Computer) SetVolume(_ core.Seat, percent int) (string, error) {
 	return "Volume at " + strconv.Itoa(percent) + " % on speakers", c.note("volume " + strconv.Itoa(percent))
+}
+
+// Surround sets what is around the computer, and what only a search finds.
+func (c *Computer) Surround(s rules.Surroundings, hidden ...rules.Nearby) {
+	c.mu.Lock()
+	c.around, c.hidden = s, hidden
+	c.mu.Unlock()
+}
+
+func (c *Computer) Around([]string) rules.Surroundings {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.around
+}
+
+func (c *Computer) Search([]rules.Trigger) []rules.Nearby {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.searches++
+	return c.hidden
+}
+
+// Searches is how often Search ran.
+func (c *Computer) Searches() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.searches
+}
+
+func (c *Computer) Everything() ([]rules.Nearby, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append(slices.Clone(c.around.Connected), c.hidden...), nil
 }
 
 func (c *Computer) Ring(on bool) {

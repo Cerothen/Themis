@@ -136,6 +136,17 @@ type Listener interface {
 	Sound(s Seat) ([]byte, error)
 }
 
+// Senser is a Platform that notices what is around it, for policies with triggers.
+type Senser interface {
+	// Around is what is known without searching about these kinds of triggers. It is asked every few
+	// seconds while a policy needs it.
+	Around(kinds []string) rules.Surroundings
+	// Search looks for the Bluetooth devices that wanted names, for a few seconds or until one is found.
+	Search(wanted []rules.Trigger) []rules.Nearby
+	// Everything lists all Bluetooth devices around, which takes a little longer.
+	Everything() ([]rules.Nearby, error)
+}
+
 // SoundRate is how many samples a second of a live view's sound has.
 const SoundRate = 24000
 

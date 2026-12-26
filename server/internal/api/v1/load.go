@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -28,7 +29,7 @@ func LoadPolicies(ctx context.Context, q entity.Querier) (map[string]policy.Poli
 	}
 	out := make(map[string]policy.Policy, len(list))
 	for _, p := range list {
-		pp := policy.Policy{ID: p.ID, Name: p.Name, Kind: p.Kind, OS: deref(p.OS), IsDefault: p.IsDefault, Settings: p.Settings}
+		pp := policy.Policy{ID: p.ID, Name: p.Name, Kind: p.Kind, OS: deref(p.OS), IsDefault: p.IsDefault, Settings: p.Settings, Triggers: p.Triggers}
 		for _, it := range p.Items {
 			ref := deref(it.SoftwareGroupID) + deref(it.HardwareGroupID) + deref(it.WifiGroupID) + deref(it.ScheduleID) +
 				deref(it.DomainGroupID) + deref(it.PhoneGroupID) + deref(it.PlaceID)
@@ -324,7 +325,26 @@ func AddDeviceTemp(ctx context.Context, db *sql.DB, childID string, t TempWindow
 	return err == nil, err
 }
 
-// LoadInput builds the resolution input for a device and (optionally) a child.
+// activePolicies are the policies whose triggers were met when the device last reported.
+func activePolicies(ctx context.Context, q entity.Querier, deviceID string) (map[string]bool, error) {
+	var raw string
+	err := q.QueryRowContext(ctx, `SELECT active_policies FROM device_now WHERE device_id = ?`, deviceID).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	var ids []string
+	if err == nil {
+		err = json.Unmarshal([]byte(raw), &ids)
+	}
+	out := map[string]bool{}
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, err
+}
+
+// LoadInput builds the resolution input for a device and (optionally) a child, with the policies
+// whose triggers are met on the device now.
 func LoadInput(ctx context.Context, q entity.Querier, s *seal.Sealer, deviceID, childID string, now time.Time, withSecrets bool) (policy.Input, policy.DeviceCaps, error) {
 	var in policy.Input
 	var caps policy.DeviceCaps
@@ -345,6 +365,9 @@ func LoadInput(ctx context.Context, q entity.Querier, s *seal.Sealer, deviceID, 
 		if in.Temp, err = LoadTemp(ctx, q, childID, now); err != nil {
 			return in, caps, err
 		}
+	}
+	if in.Active, err = activePolicies(ctx, q, deviceID); err != nil {
+		return in, caps, err
 	}
 	in.Now = now
 	return in, caps, nil

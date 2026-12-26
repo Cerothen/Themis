@@ -43,13 +43,14 @@ func TestPolicyExportAndImport(t *testing.T) {
 	sch := createdID(c, "/api/v1/schedules", obj{"name": "Week", "holidays": []obj{{"holidayId": hol}}, "windows": []obj{
 		{"daysMask": 31, "start": "15:00", "end": "20:00", "mode": "time_limited", "limitMinutes": 60, "earningAllowed": true, "earningId": earn, "allowBank": true, "lockStatusBar": false},
 		{"daysMask": 127, "start": "20:00", "end": "24:00", "mode": "no_access", "limitMinutes": 0, "earningAllowed": false, "allowBank": false, "lockStatusBar": true, "softwareGroupId": apps}}})
-	pol := createdID(c, "/api/v1/policies", obj{"name": "Kids", "kind": "child", "settings": obj{"web.safe_search": true}, "items": []obj{
-		{"kind": "schedule", "scheduleId": sch, "action": "", "limitMinutes": 0},
-		{"kind": "software", "softwareGroupId": apps, "action": "limit", "limitMinutes": 20},
-		{"kind": "wifi", "wifiGroupId": wifi, "action": "", "limitMinutes": 0}}})
+	pol := createdID(c, "/api/v1/policies", obj{"name": "Kids", "kind": "child", "settings": obj{"web.safe_search": true},
+		"triggers": obj{"op": "any", "items": []obj{{"kind": "wifi", "name": "Grandma"}, {"op": "all", "items": []obj{{"kind": "bluetooth_seen", "address": "aa-bb-cc-00-11-22"}, {"kind": "no_internet"}}}}}, "items": []obj{
+			{"kind": "schedule", "scheduleId": sch, "action": "", "limitMinutes": 0},
+			{"kind": "software", "softwareGroupId": apps, "action": "limit", "limitMinutes": 20},
+			{"kind": "wifi", "wifiGroupId": wifi, "action": "", "limitMinutes": 0}}})
 	doc := c.do("GET", "/api/v1/policies/"+pol+"/export", nil, 200, nil).Get("X-Body")
-	if strings.Contains(doc, "secret-wifi") || strings.Contains(doc, "createdAt") || strings.Contains(doc, apps) {
-		t.Fatalf("export holds a password, a server field or an id:\n%s", doc)
+	if strings.Contains(doc, "secret-wifi") || strings.Contains(doc, "createdAt") || !strings.Contains(doc, "AA:BB:CC:00:11:22") || strings.Contains(doc, apps) {
+		t.Fatalf("export holds a password, a server field or an id, or lacks its triggers:\n%s", doc)
 	}
 
 	type result struct {

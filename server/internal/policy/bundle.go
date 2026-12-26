@@ -20,6 +20,9 @@ type Bundle struct {
 	NoChild     BundleChild   `json:"noChild"` // applies while nobody is signed in
 	Children    []BundleChild `json:"children"`
 	CustomGames []CustomGame  `json:"customGames"` // packages the children on this device can play
+	// Triggers are the policies that apply only at times; the device checks them and uses the variant
+	// of the rules that fits. Absent without any.
+	Triggers []BundleTrigger `json:"triggers,omitempty"`
 }
 
 // CustomGame is an uploaded game package the device keeps a copy of.
@@ -163,6 +166,8 @@ type BundleChild struct {
 	AvatarSymbol  string              `json:"avatarSymbol,omitempty"`
 	Avatar        string              `json:"avatar,omitempty"` // sha256 of the picture; fetch with GET /children/{id}/avatar
 	Accessibility Accessibility       `json:"accessibility"`
+	// Variants are the rules while policies with triggers apply; absent without any.
+	Variants []Variant `json:"variants,omitempty"`
 }
 
 // BundleChildInput is one child allowed on the device.
@@ -177,7 +182,7 @@ type BundleChildInput struct {
 
 // BundleInput is what BuildBundle needs besides the registries.
 type BundleInput struct {
-	Base            Input // Policies, Library, Device, Now; Child and Temp are ignored
+	Base            Input // Policies, Library, Device, Now; Child, Temp and Active are ignored
 	Children        []BundleChildInput
 	Revision        int64
 	LoginMode       string
@@ -239,12 +244,17 @@ func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (B
 		return c, nil
 	}
 	base := bi.Base
-	base.Child, base.Temp = nil, nil
+	base.Child, base.Temp, base.Active = nil, nil, nil
 	nc, err := one(base)
 	if err != nil {
 		return Bundle{}, err
 	}
+	if nc.Variants, _, err = variants(base, nc, one); err != nil {
+		return Bundle{}, err
+	}
 	b.NoChild = nc
+	lists := [][]Variant{nc.Variants}
+	var every []BundleChild // the children in every variant
 	for _, ci := range bi.Children {
 		in := base
 		child := ci.Child
@@ -253,6 +263,11 @@ func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (B
 		if err != nil {
 			return Bundle{}, err
 		}
+		vs, full, err := variants(in, c, one)
+		if err != nil {
+			return Bundle{}, err
+		}
+		c.Variants, lists, every = vs, append(lists, vs), append(append(every, c), full...)
 		c.ID, c.Name, c.Grade, c.Credential = child.ID, child.Name, child.Grade, ci.Credential
 		c.Color, c.AvatarSymbol, c.Avatar, c.Accessibility = ci.Look.Color, ci.Look.AvatarSymbol, ci.Look.AvatarHash, ci.Access
 		if ci.Chores != nil {
@@ -260,8 +275,11 @@ func BuildBundle(spec policyspec.Spec, m capabilities.Matrix, bi BundleInput) (B
 		}
 		b.Children = append(b.Children, c)
 	}
+	if t := bundleTriggers(bi.Base.Policies, lists...); len(t) > 0 {
+		b.Triggers = t
+	}
 	used := map[string]bool{}
-	for _, c := range b.Children {
+	for _, c := range every {
 		// A device that can't run any of the chosen games falls back on this one.
 		if len(c.Arcade)+len(c.Earnings) > 0 {
 			used[BasicGame] = true

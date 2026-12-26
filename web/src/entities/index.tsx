@@ -5,6 +5,7 @@ import { api, unwrap } from '../api/client';
 import { tk } from '../i18n';
 import { KtAgentVersion } from '../kit/KtAgentVersion';
 import { KtColorBadge } from '../kit/KtColorBadge';
+import { KtTriggerBadge } from '../kit/KtTriggerBadge';
 import { KtDeviceState, type DeviceState } from '../kit/KtDeviceState';
 import { useFormat } from '../lib/format';
 import { rules } from '../lib/validate';
@@ -66,6 +67,7 @@ export const policy = defineEntity({
     { key: 'kind', title: t('f.policyKind'), filter: 'select', card: 'badge', value: (r) => t(r.kind === 'device' ? 'f.devicePolicy' : 'f.childPolicy') },
     osCol(t),
     { key: 'isDefault', title: t('f.default'), card: false, value: (r) => (r.isDefault ? t('f.default') : ''), render: (r) => (r.isDefault ? <KtColorBadge>{t('f.default')}</KtColorBadge> : null) },
+    { key: 'triggers', title: t('trg.applies'), card: 'badge', filter: 'select', value: (r) => t(r.triggers ? 'trg.only' : 'trg.always'), render: (r) => (r.triggers ? <KtTriggerBadge /> : null) },
     { key: 'settings', title: t('f.settingsSet'), card: 'kv', value: (r) => Object.keys((r.settings as object | null) ?? {}).length },
   ],
   blank: () => ({ name: '', kind: 'child', settings: {}, items: [] }), useTabs: usePolicyTabs, check: policyProblems, General: PolicyKind, generalFields: ['kind', 'os'], keep: (r) => !!r.isDefault, serverKeys: ['isDefault'],

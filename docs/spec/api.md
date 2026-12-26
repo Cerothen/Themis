@@ -21,7 +21,7 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 | Device | `/devices/{id}/policies`, `/assignment` (default children, and the child and app list of each account), `/status` (everything it reports), `/apps`, `/pin`, `/pin/rotate`, `/commands` (sent to a device; with several user accounts the server picks which carries it out, 409 `switch_user` when the one on the screen can't), `/wake` (a push so that it connects now; the answer says `online`, `sent`, `no_target` or `failed`), `/screenshots`, `/live` (the newest picture with its number in `X-Frame`; `?wait=true&after=` answers as soon as there is another one), `/live/ws` (the same over one connection, used by the web app), `/live/input`, `/logs` (debug builds), `/locations`, `/transfers`, `/uploads`, `/wireguard`; `DELETE ?pin=` is force delete |
 | Adding devices | `/enrollments` (ticket), `/enrollments/app` (app with a ticket built in), `/reconnect-requests`, `/agents` (packages), `/signing-key` (the key every app is signed with), `/app-id` (the name this server gives the Android app) |
 | Requests | `/requests`, `/requests/time/{id}`, `/requests/apps/{id}`, `/requests/chores/{id}` |
-| What applies | `/settings/registry`, `/templates`, `/policies/{id}/export`, `/policies/import` (a file or a template; missing building blocks are created, same names reused), `/preview`, `/capabilities`, `/live` (who is using what right now) |
+| What applies | `/settings/registry`, `/templates`, `/policies/{id}/export`, `/policies/import` (a file or a template; missing building blocks are created, same names reused), `/preview` (`active` names the triggered policies that count as met; without it those the device reports), `/capabilities`, `/live` (who is using what right now) |
 | Custom games | `/custom-games` (`/{id}/active` chooses the version devices get), `…/versions/{version}/package` (a .zip to change and upload again), `/custom-games/sessions`, `…/versions/{version}`, `…/replay-url`, `/children/{child}/custom-games/{id}/state` |
 | Notifications | `/notify/services`, `/notify/targets` (`/{id}/test`), `/notify/push` (the key a browser needs to subscribe; the result is saved as a target of the service `browser`) |
 | Reports | `/reports/usage` (`childId` can repeat: the children are added up; parts of the system are marked `system`), `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps` (software seen on the devices, `os` for one system), `/apps/{id}/icon` (204 when there is none), `/maps`, `/maps/search` |
@@ -32,7 +32,7 @@ Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets
 
 ### Commands
 
-`POST /devices/{id}/commands` with `kind` and `payload`. It is queued, sent at once to a connected device, or the device is woken. `GET …/commands/{command}` has the answer.
+`POST /devices/{id}/commands` with `kind` and `payload`. It is queued, sent at once to a connected device, or the device is woken. `GET …/commands/{command}` has the answer. `find_nearby` answers with `{bluetooth: [{name, address, paired, connected}], wifi: {name, address}}`, for choosing a trigger.
 
 | Permission | Kinds |
 | --- | --- |
@@ -108,7 +108,7 @@ Every request carries `X-Request-Nonce`. Every answer carries `X-Themis-Time`, `
 | `POST /users/ticket` | An enrolment ticket for the app in another account of this device |
 | `POST /ledger`, `GET /shared` | Time entries up, the child's totals over all devices down |
 | `POST /events` | Batches of `usage`, `dns`, `web`, `call`, `time_request`, `chore_done`, `app_request`, `location` (`history` adds it to the trail), `place`, `overuse`, `earning_revoked`, `server_untrusted` and `home_failed`. Repeats are ignored |
-| `PUT /now` | Who uses it, time left, app in front |
+| `PUT /now` | Who uses it, time left, app in front, and the policies whose triggers are met (`activePolicies`; only to a server whose handshake says `triggersNow`) |
 | `PUT /temp-windows`, `DELETE /temp-windows/{id}` | Temporary windows started on the device |
 | `POST /sign-in/check` | Whether a child's sign-in or the device PIN is right now; 5 wrong ones a minute |
 | `PUT /children/{id}/credential`, `GET /children/{id}/avatar` | A child's own new sign-in (hash only); their picture |

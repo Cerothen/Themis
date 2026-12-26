@@ -7,12 +7,14 @@ import { useRegistryText } from '../../lib/registryText';
 import { KtFieldset } from '../../kit/KtFieldset';
 import { useProblem, type FormTab } from '../../kit/KtFormState';
 import { KtSettingField, type Setting } from '../../kit/KtSettingField';
+import { triggerProblems, type Trigger } from '../../lib/triggers';
 import { rules } from '../../lib/validate';
 import { partAt } from '../../lib/problems';
 import { Info } from '../../help/help';
 import type { FormProps } from '../define';
 import { useOptions } from '../rest';
 import { HomePreview } from './homePreview';
+import { TriggerEditor } from './triggers';
 import { LinkRows, useBind, type Row } from './ui';
 
 interface ItemKind {
@@ -106,11 +108,11 @@ function Section({ p, settings, name, os }: { p: FormProps; settings: Setting[];
   );
 }
 
-/** An app that is named by hand must at least look like one. */
+/** An app that is named by hand must at least look like one, and triggers must be complete. */
 export function policyProblems(d: FormProps['d']) {
   const path = 'home.handover_app';
   const code = rules.androidApp(String((d.settings as Record<string, unknown> | null)?.[path] ?? ''));
-  return code ? [{ path: `settings.${path}`, code }] : [];
+  return [...(code ? [{ path: `settings.${path}`, code }] : []), ...triggerProblems(d.triggers as Trigger | undefined)];
 }
 
 /** Whether this kind of policy has the setting. */
@@ -122,10 +124,11 @@ export function usePolicyTabs(p: FormProps): FormTab[] {
   const word = useRegistryText();
   const reg = useRegistry().data;
   const os = p.d.kind === 'device' ? String(p.d.os ?? 'android') : undefined;
-  return (reg?.tabs ?? [])
+  const triggers: FormTab[] = p.d.isDefault ? [] : [{ id: 'triggers', label: t('trg.tab'), fields: ['triggers'], aside: true, content: () => <TriggerEditor p={p} /> }];
+  return [...triggers, ...(reg?.tabs ?? [])
     .map((tab) => ({ tab, settings: (reg?.settings ?? []).filter((s) => s.tab === tab.id && inKind(s, String(p.d.kind)) && (!os || (s.os ?? []).includes(os))), links: ITEM_KINDS[tab.id] ?? [] }))
     .filter((x) => x.settings.length || x.links.length)
-    .map((x) => {
+    .map((x): FormTab => {
       const keys = x.settings.map((s) => s.key);
       const kinds = x.links.map((k) => k.kind);
       const mine = (d: FormProps['d']) => ((d.items as Row[] | null) ?? []).filter((i) => kinds.includes(String(i.kind)));
@@ -147,5 +150,5 @@ export function usePolicyTabs(p: FormProps): FormTab[] {
           </Stack>
         ),
       };
-    });
+    })];
 }

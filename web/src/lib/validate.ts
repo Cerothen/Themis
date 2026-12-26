@@ -9,6 +9,7 @@ import isIP from 'validator/es/lib/isIP';
 import isIPRange from 'validator/es/lib/isIPRange';
 import isISO8601 from 'validator/es/lib/isISO8601';
 import isLength from 'validator/es/lib/isLength';
+import isMACAddress from 'validator/es/lib/isMACAddress';
 import isNumeric from 'validator/es/lib/isNumeric';
 import isPort from 'validator/es/lib/isPort';
 import isTime from 'validator/es/lib/isTime';
@@ -57,6 +58,8 @@ export const rules = {
   /** What winget and Chocolatey call a package. */
   packageId: when((v) => matches(v, /^[A-Za-z0-9][A-Za-z0-9._+/@-]{0,254}$/), 'package_id'),
   ssid: when((v) => isByteLength(v, { min: 1, max: 32 }), 'ssid'),
+  /** Of a Bluetooth device or a router. */
+  mac: when((v) => isMACAddress(v, { eui: '48' }) && matches(v, /^(..[:-]){5}..$/), 'mac'),
   wpaPassword: when((v) => matches(v, /^[\x20-\x7e]{8,63}$/) || matches(v, /^[0-9a-f]{64}$/i), 'wpa'),
   color: when((v) => isHexColor(v) && isLength(v, { min: 7, max: 7 }), 'color'),
   date: when((v) => isISO8601(v, { strict: true }), 'date'),

@@ -1,0 +1,33 @@
+package win
+
+import (
+	"log/slog"
+	"testing"
+
+	"github.com/Cerothen/themis/agents/windows/rules"
+)
+
+// Asking Windows must do no harm on a computer without a radio, however often.
+func TestAround(t *testing.T) {
+	h := &host{log: slog.Default()}
+	for range 20 {
+		if s := h.Around(rules.Kinds); s.Wifi != nil && s.Wifi.Name == "" {
+			t.Errorf("a Wi-Fi without a name: %+v", s.Wifi)
+		}
+	}
+	t.Logf("%+v", h.Around(rules.Kinds))
+	if hasBluetooth() {
+		return
+	}
+	if got := h.Search([]rules.Trigger{{Kind: rules.BluetoothSeen, Address: "00:11:22:33:44:55"}}); got != nil {
+		t.Errorf("found %+v without Bluetooth", got)
+	}
+	if _, err := h.Everything(); err == nil {
+		t.Error("searched without Bluetooth")
+	}
+	if answers(0x001122334455) {
+		t.Error("nobody can have answered")
+	}
+	stop := h.advertised(func(rules.Nearby) {})
+	stop()
+}

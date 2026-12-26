@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,6 +36,7 @@ type Expect struct {
 	EarningID string    `json:"earningId,omitempty"`
 	App       string    `json:"app,omitempty"`
 	AppAllow  *bool     `json:"appAllowed,omitempty"`
+	Active    []string  `json:"active,omitempty"` // policies whose triggers are met
 }
 
 func scenarios() map[string]Fixture {
@@ -68,17 +70,29 @@ func scenarios() map[string]Fixture {
 			bi.Children[0].Child.EarningOverride = "words"
 			bi.Children[0].Temp = []TempWindow{{ID: "t1", Mode: "no_access", Starts: monday.Add(time.Hour), Ends: monday.Add(2 * time.Hour)}}
 		})
+	f["triggers"] = mk("Two policies with triggers: the one above the normal policy changes its schedule and limit, the one below only adds a rule for an app nothing else names; a device policy with a trigger holds with nobody signed in too",
+		&Policy{ID: "pc", Name: "Kids", Items: []Item{{Kind: KindSchedule, Ref: "low"}, {Kind: KindSoftware, Ref: "video", Action: "limit", LimitMinutes: 30}}},
+		&Policy{ID: "pd", Name: "At home", Settings: map[string]any{"time.outside_windows": "unlimited"}, Triggers: &Trigger{Kind: "wifi", Name: "Home"}},
+		func(bi *BundleInput) {
+			ps := bi.Base.Policies
+			ps["car"] = Policy{ID: "car", Name: "In the car", Kind: "child", Triggers: &Trigger{Op: "any", Items: []Trigger{{Kind: "bluetooth_connected", Name: "Family car", Address: "00:11:22:AA:BB:CC"},
+				{Op: "all", Items: []Trigger{{Kind: "bluetooth_seen", Name: "Car beacon", Address: "00:11:22:AA:BB:DD"}, {Kind: "no_internet"}}}}},
+				Items: []Item{{Kind: KindSchedule, Ref: "high"}, {Kind: KindSoftware, Ref: "video", Action: "limit", LimitMinutes: 45}}}
+			ps["below"] = Policy{ID: "below", Name: "Charging", Kind: "child", Triggers: &Trigger{Kind: "charging"},
+				Items: []Item{{Kind: KindSoftware, Ref: "video", Action: "deny"}, {Kind: KindSoftware, Ref: "social", Action: "deny"}}}
+			bi.Children[0].Child.Policies = []string{"car", "pc", "below"}
+		})
 	for name, fx := range f {
 		for _, hh := range []string{"03:00", "09:00", "11:30", "15:00", "16:30", "22:00"} {
 			for _, day := range []int{0, 1, 3, 5} {
 				h, m, _ := clock(hh)
 				at := time.Date(2026, 12, 21+day, h, m, 0, 0, toronto)
-				for _, c := range append([]BundleChild{fx.Bundle.NoChild}, fx.Bundle.Children...) {
+				for _, c := range states(append([]BundleChild{fx.Bundle.NoChild}, fx.Bundle.Children...)) {
 					s, ok := Effective{Segments: c.Segments}.At(at)
 					if !ok {
 						panic("no segment")
 					}
-					x := Expect{At: at, ChildID: c.ID, Mode: s.Mode, WindowRef: s.WindowRef, Limit: s.LimitMinutes, EarningID: s.EarningID}
+					x := Expect{At: at, ChildID: c.ID, Mode: s.Mode, WindowRef: s.WindowRef, Limit: s.LimitMinutes, EarningID: s.EarningID, Active: c.active}
 					if len(c.Software) > 0 && hh == "09:00" && day == 0 {
 						e := Effective{Software: c.Software, Settings: map[string]Value{"software.unmatched": {Value: c.Settings["software.unmatched"]}}}
 						for _, app := range []string{"com.video", "com.chat", "org.unknown"} {
@@ -97,6 +111,37 @@ func scenarios() map[string]Fixture {
 		f[name] = fx
 	}
 	return f
+}
+
+type state struct {
+	BundleChild
+	active []string
+}
+
+// states are the rules without any policy with triggers, and each variant, as a device works them out.
+func states(cs []BundleChild) []state {
+	must := func(err error) {
+		if err != nil {
+			panic(err)
+		}
+	}
+	var out []state
+	for _, c := range cs {
+		out = append(out, state{c, nil})
+		plain, err := json.Marshal(c)
+		must(err)
+		for _, v := range c.Variants {
+			fields := map[string]json.RawMessage{}
+			must(json.Unmarshal(plain, &fields))
+			maps.Copy(fields, v.Set)
+			b, err := json.Marshal(fields)
+			must(err)
+			var x BundleChild // a new one: decoding into c would change c
+			must(json.Unmarshal(b, &x))
+			out = append(out, state{x, v.Active})
+		}
+	}
+	return out
 }
 
 func TestFixtures(t *testing.T) {

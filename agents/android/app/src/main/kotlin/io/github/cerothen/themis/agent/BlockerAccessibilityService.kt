@@ -45,6 +45,8 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (rules?.flag("android.settings_guard", true) == true) guardSettings(pkg)
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         if (pkg == "com.android.systemui" && SignInHold.held) closeShade()
+        // Android's own page over an app this one suspended.
+        if (event.className?.endsWith("SuspendedAppActivity") == true) AgentService.lockedTapped()
         if (pkg == currentPackage) return
         currentPackage = pkg
         DebugLog.d(TAG) { "in front: $pkg" }

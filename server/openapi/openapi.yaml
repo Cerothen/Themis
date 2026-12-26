@@ -1299,6 +1299,13 @@ components:
     ChildLive:
       additionalProperties: false
       properties:
+        access:
+          description: What the rules allow now; no_access also when the time is used up. Worked out from what the devices sent so far. Missing without a device to tell the rules for
+          enum:
+            - unlimited
+            - time_limited
+            - no_access
+          type: string
         bankSeconds:
           format: int64
           type: integer
@@ -1306,6 +1313,10 @@ components:
           type: string
         id:
           type: string
+        leftSeconds:
+          description: Time left; only when time_limited
+          format: int64
+          type: integer
         name:
           type: string
         tempMode:
@@ -1321,6 +1332,10 @@ components:
           format: date-time
           type: string
         todaySeconds:
+          format: int64
+          type: integer
+        usedSeconds:
+          description: What was used of the time that leftSeconds is the rest of
           format: int64
           type: integer
         usualSeconds:
@@ -2365,6 +2380,13 @@ components:
     DevicesDeviceNow:
       additionalProperties: false
       properties:
+        activePolicies:
+          description: Policies whose triggers are met now, by id
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         appLabel:
           type: string
         away:
@@ -2496,6 +2518,14 @@ components:
           format: uri
           readOnly: true
           type: string
+        activePolicies:
+          description: Policies whose triggers are met now, by id
+          items:
+            type: string
+          maxItems: 100
+          type:
+            - array
+            - "null"
         away:
           description: Another user account of the device is on its screen
           type: boolean
@@ -5453,6 +5483,9 @@ components:
           additionalProperties: {}
           description: Setting id to value; see GET /settings/registry
           type: object
+        triggers:
+          $ref: "#/components/schemas/PolicyTrigger"
+          description: "The policy applies only while this is met, in its usual place in the order. Left out: always. Not for default policies"
         updatedAt:
           readOnly: true
           type: string
@@ -5550,6 +5583,12 @@ components:
         revision:
           format: int64
           type: integer
+        triggers:
+          items:
+            $ref: "#/components/schemas/PolicyBundleTrigger"
+          type:
+            - array
+            - "null"
         version:
           format: int64
           type: integer
@@ -5651,6 +5690,12 @@ components:
           type:
             - array
             - "null"
+        variants:
+          items:
+            $ref: "#/components/schemas/PolicyVariant"
+          type:
+            - array
+            - "null"
         week:
           items:
             $ref: "#/components/schemas/PolicySegment"
@@ -5731,6 +5776,20 @@ components:
         - loginMode
         - lockout
         - retention
+      type: object
+    PolicyBundleTrigger:
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        policyId:
+          type: string
+        when:
+          $ref: "#/components/schemas/PolicyTrigger"
+      required:
+        - policyId
+        - name
+        - when
       type: object
     PolicyChore:
       additionalProperties: false
@@ -5959,6 +6018,12 @@ components:
         software:
           items:
             $ref: "#/components/schemas/PolicyRule"
+          type:
+            - array
+            - "null"
+        waiting:
+          items:
+            $ref: "#/components/schemas/PolicySource"
           type:
             - array
             - "null"
@@ -6405,6 +6470,40 @@ components:
         - policyId
         - policyName
       type: object
+    PolicyTrigger:
+      additionalProperties: false
+      properties:
+        address:
+          description: Bluetooth address, or that of the Wi-Fi network's router, as 00:11:22:AA:BB:CC. It decides wherever the system tells it
+          maxLength: 17
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/PolicyTrigger"
+          maxItems: 20
+          type:
+            - array
+            - "null"
+        kind:
+          description: One thing the device notices
+          enum:
+            - bluetooth_connected
+            - bluetooth_seen
+            - wifi
+            - charging
+            - no_internet
+          type: string
+        name:
+          description: Name of the Bluetooth device or Wi-Fi network
+          maxLength: 64
+          type: string
+        op:
+          description: "A block: all or any of items"
+          enum:
+            - all
+            - any
+          type: string
+      type: object
     PolicyValue:
       additionalProperties: false
       properties:
@@ -6414,6 +6513,22 @@ components:
       required:
         - value
         - source
+      type: object
+    PolicyVariant:
+      additionalProperties: false
+      properties:
+        active:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        set:
+          additionalProperties: {}
+          type: object
+      required:
+        - active
+        - set
       type: object
     PolicyWeightedGame:
       additionalProperties: false
@@ -6690,6 +6805,11 @@ components:
           format: uri
           readOnly: true
           type: string
+        active:
+          description: "Ids of the policies whose triggers count as met. Left out: those that are met on the device now"
+          items:
+            type: string
+          type: array
         app:
           type: string
         at:
@@ -8331,6 +8451,9 @@ components:
           type: string
         server:
           type: string
+        triggersNow:
+          description: This server takes activePolicies in that report
+          type: boolean
         updateAgent:
           type: boolean
         updateServer:
@@ -8348,6 +8471,7 @@ components:
         - updateServer
         - bankedNow
         - usedNow
+        - triggersNow
         - volumeNow
       type: object
     Visit:

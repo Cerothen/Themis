@@ -74,13 +74,13 @@ class EnforcementTest {
 
     @Test
     fun `without time every app is blocked except the ones a child must always have`() {
-        app.store.rules = rules(mode = Mode.NO_ACCESS)
+        app.store.received = rules(mode = Mode.NO_ACCESS)
         assertTrue(apply())
         assertTrue(suspended(GAME))
         assertFalse("the phone app stays for emergency calls", suspended("com.android.phone"))
         assertFalse(suspended(app.packageName))
 
-        app.store.rules = rules()
+        app.store.received = rules()
         assertFalse(apply())
         assertFalse(suspended(GAME))
     }
@@ -89,7 +89,7 @@ class EnforcementTest {
     fun `the device PIN opens Android's settings for a parent although the rules block them`() {
         install(SETTINGS)
         for (rules in listOf(rules(mode = Mode.NO_ACCESS), rules().let { it.copy(device = it.device.copy(onlyApps = OnlyApps("g", "List", listOf(GAME)))) })) {
-            app.store.rules = rules
+            app.store.received = rules
             app.enforcer.closeForAdmin()
             apply()
             assertTrue(suspended(SETTINGS))
@@ -117,7 +117,7 @@ class EnforcementTest {
         install(PUSH)
         app.store.wakeRegistered = "unifiedpush:$PUSH"
         app.store.manualSuspended = setOf(GAME)
-        app.store.rules = rules(*on.toTypedArray())
+        app.store.received = rules(*on.toTypedArray())
         assertTrue(apply())
         assertEquals("no limit on time, but every lock", all, held())
         assertTrue(suspended(GAME))
@@ -136,7 +136,7 @@ class EnforcementTest {
         assertTrue(suspended(GAME))
         assertTrue(dpm.isUninstallBlocked(app.enforcer.admin, PUSH))
 
-        app.store.rules = rules(*on.toTypedArray(), mode = Mode.PAUSE)
+        app.store.received = rules(*on.toTypedArray(), mode = Mode.PAUSE)
         apply()
         assertEquals("a pause started on the device is a window", emptyList<String>(), held())
         // Its hour is over, but the clock doesn't say so: the clock is made right again.
@@ -150,9 +150,9 @@ class EnforcementTest {
         shadowOf(app.packageManager).getInternalMutablePackageInfo(GAME).applicationInfo!!.category = android.content.pm.ApplicationInfo.CATEGORY_GAME
         assertEquals(listOf("game"), app.enforcer.installedApps().filter { it.`package` == GAME }.map { it.category })
         fun state(pkg: String) = app.enforcer.installedApps().first { it.`package` == pkg }.state
-        app.store.rules = rules()
+        app.store.received = rules()
         assertEquals(null, state(GAME))
-        app.store.rules = rules(mode = Mode.NO_ACCESS)
+        app.store.received = rules(mode = Mode.NO_ACCESS)
         assertEquals("blocked", state(GAME))
         assertEquals(null, state("com.android.phone"))
         app.store.manualSuspended = setOf(GAME)
@@ -160,14 +160,14 @@ class EnforcementTest {
         apply()
         app.enforcer.appsChanged = false
         app.store.manualSuspended = emptySet()
-        app.store.rules = rules()
+        app.store.received = rules()
         apply()
         assertTrue("the server hears about it soon", app.enforcer.appsChanged)
     }
 
     @Test
     fun `an app blocked by a parent stays blocked, and lifting frees everything`() {
-        app.store.rules = rules()
+        app.store.received = rules()
         app.store.manualSuspended = setOf(GAME, "com.android.phone", app.packageName)
         assertTrue(apply())
         assertTrue(suspended(GAME))
@@ -181,12 +181,12 @@ class EnforcementTest {
         install(PUSH)
         app.store.wakeRegistered = "unifiedpush:$PUSH"
         fun kept(why: String) { apply(); assertTrue(why, suspended(GAME)); assertFalse(why, suspended(PUSH)) }
-        app.store.rules = rules(mode = Mode.NO_ACCESS)
+        app.store.received = rules(mode = Mode.NO_ACCESS)
         kept("no access")
         assertTrue(dpm.isUninstallBlocked(app.enforcer.admin, PUSH))
-        app.store.rules = rules("software.unmatched" to "deny")
+        app.store.received = rules("software.unmatched" to "deny")
         kept("in no group")
-        app.store.rules = rules()
+        app.store.received = rules()
         app.store.manualSuspended = setOf(GAME, PUSH)
         kept("blocked by a parent")
         fun wakes() = app.enforcer.installedApps().filter { it.wakes == true }.map { it.`package` }
@@ -215,7 +215,7 @@ class EnforcementTest {
     fun `lifting stops protecting the push app`() {
         install(PUSH)
         app.store.wakeRegistered = "unifiedpush:$PUSH"
-        app.store.rules = rules()
+        app.store.received = rules()
         apply()
         assertTrue(dpm.isUninstallBlocked(app.enforcer.admin, PUSH))
         app.enforcer.liftAll()
@@ -225,7 +225,7 @@ class EnforcementTest {
 
     @Test
     fun `a pause lifts blocking for its time only`() {
-        app.store.rules = rules(mode = Mode.NO_ACCESS)
+        app.store.received = rules(mode = Mode.NO_ACCESS)
         app.store.pausedUntil = System.currentTimeMillis() + 60_000
         assertFalse(apply())
         app.store.pausedUntil = System.currentTimeMillis() - 1
@@ -241,7 +241,7 @@ class EnforcementTest {
 
     @Test
     fun `call rules never stop an emergency call`() {
-        app.store.rules = rules("calling.restrict_incoming" to true, "calling.restrict_outgoing" to true, "calling.all_calls" to "both", "calling.unknown_calls" to "both")
+        app.store.received = rules("calling.restrict_incoming" to true, "calling.restrict_outgoing" to true, "calling.all_calls" to "both", "calling.unknown_calls" to "both")
         for (incoming in listOf(true, false)) {
             assertFalse(CallControl.allows(app, "6505550199", incoming))
             assertFalse("hidden number", CallControl.allows(app, null, incoming))
@@ -256,9 +256,9 @@ class EnforcementTest {
 
     @Test
     fun `calls are free without call rules and during a pause`() {
-        app.store.rules = rules("calling.all_calls" to "both")
+        app.store.received = rules("calling.all_calls" to "both")
         assertTrue("nothing restricted", CallControl.allows(app, "6505550199", incoming = true))
-        app.store.rules = rules("calling.restrict_incoming" to true, "calling.all_calls" to "both")
+        app.store.received = rules("calling.restrict_incoming" to true, "calling.all_calls" to "both")
         app.store.pausedUntil = System.currentTimeMillis() + 60_000
         assertTrue(CallControl.allows(app, "6505550199", incoming = true))
     }
@@ -297,7 +297,7 @@ class EnforcementTest {
 
     @Test
     fun `the state snapshot answers every question without failing`() {
-        app.store.rules = rules()
+        app.store.received = rules()
         DebugLog.clear()
         DebugLog.state(app)
         val text = DebugLog.read()

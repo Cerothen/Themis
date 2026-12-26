@@ -66,7 +66,7 @@ class GamesPageTest {
         val now = Instant.now()
         val child = ChildRules("c", "Sam", grade = "3", settings = mapOf("games.arcade" to JsonPrimitive(true)), arcade = games.map { ArcadeGame(it.first, it.second) },
             segments = listOf(Segment(now.minusSeconds(3600).toString(), now.plusSeconds(7200).toString(), Mode.UNLIMITED, windowRef = "s/w/1", source = Source("p", "Week", "s", "Day"))))
-        app.store.rules = RulesBundle(revision = 1, generatedAt = now.toString(), device = BundleDevice("dev", defaultChildId = "c"), children = listOf(child), customGames = packages)
+        app.store.received = RulesBundle(revision = 1, generatedAt = now.toString(), device = BundleDevice("dev", defaultChildId = "c"), children = listOf(child), customGames = packages)
     }
 
     private fun picture(v: android.view.View, name: String) {
@@ -119,7 +119,7 @@ class GamesPageTest {
     @Test
     fun anUpdatedAppFetchesTheRulesAgain() {
         val now = Instant.now()
-        app.store.rules = RulesBundle(revision = 7, generatedAt = now.toString())
+        app.store.received = RulesBundle(revision = 7, generatedAt = now.toString())
         assertTrue(app.store.rulesOutdated(7, "d2", now)) // stored before the app kept its version
         app.store.rulesBy = "d1"
         assertTrue(app.store.rulesOutdated(7, "d2", now))

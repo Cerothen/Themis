@@ -36,6 +36,7 @@ func lib() Library {
 	return Library{
 		Software: map[string]SoftwareGroup{
 			"homework": {ID: "homework", Name: "Homework", OS: "android", Packages: []string{"org.school", "com.video"}},
+			"video":    {ID: "video", Name: "Video", OS: "android", Packages: []string{"com.video"}},
 			"social":   {ID: "social", Name: "Social", OS: "android", Packages: []string{"com.video", "com.chat"}},
 			"winapps":  {ID: "winapps", Name: "Win", OS: "windows", Packages: []string{"com.chat"}},
 		},

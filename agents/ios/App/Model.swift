@@ -179,6 +179,11 @@ final class Phone: NSObject, BridgeHostProtocol, UNUserNotificationCenterDelegat
     func ahead(_ plan: String?) { Task { @MainActor in Model.shared.follow(plan ?? "") } }
     func ended() { Task { @MainActor in Model.shared.ended() } }
 
+    private let surroundings = Surroundings()
+    func around(_ kinds: String?) -> String { surroundings.around(list(kinds)) }
+    func search(_ names: String?) -> String { surroundings.search(list(names)) }
+    private func list(_ json: String?) -> [String] { (try? JSONDecoder().decode([String].self, from: Data((json ?? "").utf8))) ?? [] }
+
     /// Only while the app runs: the system lets no app make a sound from the background just so.
     func ring(_ on: Bool) {
         lock.withLock {

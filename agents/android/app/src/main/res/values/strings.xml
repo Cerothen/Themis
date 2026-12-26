@@ -255,6 +255,9 @@
     <string name="perm_background">Keep running in the background</string>
     <string name="perm_push">Let %1$s run without battery limits (Battery, Unrestricted), so that the server can wake this device</string>
     <string name="perm_location">Location</string>
+    <string name="perm_nearby">Nearby devices (Bluetooth)</string>
+    <string name="trigger_active">active now</string>
+    <string name="trigger_waiting">waiting</string>
     <string name="perm_files">All files access</string>
     <string name="perm_sound">Send the sound of the screen (Android calls it the microphone; that is never used for this)</string>
     <string name="perm_notifications">Notifications</string>

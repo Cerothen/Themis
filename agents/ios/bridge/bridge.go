@@ -41,6 +41,12 @@ type Host interface {
 	Ring(on bool)
 	// Store asks whoever uses the device to open an app's page in the App Store, by its number.
 	Store(id, name, note string)
+	// Around says what is known without searching about these kinds of triggers (a JSON list), as
+	// JSON of rules.Surroundings. The first time it may ask whoever holds the device for permission.
+	Around(kinds string) string
+	// Search looks for Bluetooth devices with one of these names (a JSON list) for a few seconds, or
+	// for all with an empty list. The answer is a JSON list of rules.Nearby.
+	Search(names string) string
 	// Ahead is called with what the rules will say over the next days (core.Ahead) when it changed.
 	Ahead(plan string)
 	// Ended: this device doesn't belong to a server any more, and nothing is restricted.
@@ -258,6 +264,38 @@ func (p *phone) Notify(_ core.Seat, title, body string) {
 	p.b.host.Notify(title, body)
 }
 func (p *phone) Ring(on bool) { p.b.host.Ring(on) }
+
+func (p *phone) Around(kinds []string) (s rules.Surroundings) {
+	in, _ := json.Marshal(kinds)
+	_ = json.Unmarshal([]byte(p.b.host.Around(string(in))), &s)
+	return s
+}
+
+// Search goes by name: iOS hides every address.
+func (p *phone) Search(wanted []rules.Trigger) []rules.Nearby {
+	names := []string{}
+	for _, w := range wanted {
+		if w.Name != "" {
+			names = append(names, w.Name)
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	out, _ := p.search(names)
+	return out
+}
+
+func (p *phone) Everything() ([]rules.Nearby, error) { return p.search([]string{}) }
+
+func (p *phone) search(names []string) (out []rules.Nearby, err error) {
+	in, _ := json.Marshal(names)
+	said := p.b.host.Search(string(in))
+	if json.Unmarshal([]byte(said), &out) != nil {
+		return nil, errors.New("Bluetooth is off, or this app may not use it")
+	}
+	return out, nil
+}
 
 func (p *phone) Remove() error {
 	p.b.host.Ended()

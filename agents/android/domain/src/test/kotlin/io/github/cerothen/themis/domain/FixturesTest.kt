@@ -16,7 +16,7 @@ class FixturesTest {
     @Serializable
     private data class Expect(
         val at: String, val childId: String? = null, val mode: Mode, val windowRef: String, val limitMinutes: Int = 0,
-        val earningId: String = "", val app: String? = null, val appAllowed: Boolean? = null,
+        val earningId: String = "", val app: String? = null, val appAllowed: Boolean? = null, val active: Set<String> = emptySet(),
     )
 
     @Serializable
@@ -35,21 +35,66 @@ class FixturesTest {
             val x = RulesBundle.json.decodeFromString(Fixture.serializer(), f.readText())
             val zone = ZoneId.of(x.bundle.device.timezone)
             for (e in x.expect) {
-                val what = "${f.name} ${e.at} ${e.childId}"
+                val what = "${f.name} ${e.at} ${e.childId} ${e.active}"
+                val bundle = x.bundle.during(e.active)
                 val now = Segment.parseInstant(e.at)
-                val rules = if (e.childId == null) x.bundle.noChild else x.bundle.child(e.childId)!!
+                val rules = if (e.childId == null) bundle.noChild else bundle.child(e.childId)!!
                 val slot = assertNotNull(Timeline.at(rules, now, zone), what)
                 assertEquals(e.mode, slot.mode, what)
                 assertEquals(e.windowRef, slot.ref, what)
                 assertEquals(e.limitMinutes, slot.segment.limitMinutes, what)
                 assertEquals(e.earningId, slot.segment.earningId, what)
                 if (e.app != null) {
-                    val v = Policy(x.bundle, e.childId, now, zone, emptyList(), emptySet(), localTemp = emptyList()).verdict(e.app)
+                    val v = Policy(bundle, e.childId, now, zone, emptyList(), emptySet(), localTemp = emptyList()).verdict(e.app)
                     val blockedByRule = v is Verdict.Block && v.reason == BlockReason.ALWAYS_BLOCKED
                     if (e.childId != null) assertEquals(e.appAllowed, !blockedByRule, "$what ${e.app}")
                 }
             }
         }
+    }
+
+    @Serializable
+    private data class Match(val name: String, val `when`: Trigger, val facts: Facts, val met: Boolean, val search: Boolean)
+
+    @Serializable
+    private data class Step(val at: Long, val met: Set<String>, val active: Set<String>, val next: Long)
+
+    @Serializable
+    private data class Run(val name: String, val policies: Set<String>, val steps: List<Step>)
+
+    @Serializable
+    private data class TriggerCases(val description: String, val match: List<Match>, val clock: List<Run>)
+
+    @Test
+    fun triggersAsInEveryAgent() {
+        val x = RulesBundle.json.decodeFromString(TriggerCases.serializer(), File(dir, "triggers.json").readText())
+        for (m in x.match) {
+            assertEquals(m.met, m.`when`.met(m.facts), m.name)
+            assertEquals(m.search, m.`when`.needsSearch(m.facts), "${m.name}: search")
+        }
+        for (r in x.clock) {
+            var clock = TriggerClock()
+            for (s in r.steps) {
+                clock = clock.checked(s.at * 1000, r.policies, s.met)
+                assertEquals(s.active, clock.active, "${r.name} at ${s.at}")
+                assertEquals(s.next * 1000, clock.nextAt, "${r.name} after ${s.at}")
+            }
+            assertEquals(emptySet(), clock.checked(10_000_000, emptySet(), r.policies).active, "a policy taken away")
+        }
+    }
+
+    @Test
+    fun variantsChangeOnlyWhatTheySay() {
+        val b = RulesBundle.json.decodeFromString(Fixture.serializer(), File(dir, "bundle-v2/triggers.json").readText()).bundle
+        assertEquals(b, b.during(emptySet()))
+        assertEquals(b, b.during(setOf("unknown")))
+        val kid = b.children[0]
+        val car = b.during(setOf("car")).children[0]
+        assertEquals(30, kid.software.first().limitMinutes)
+        assertEquals(45, car.software.first().limitMinutes)
+        assertEquals(listOf(kid.id, kid.name, kid.credential, kid.chores), listOf(car.id, car.name, car.credential, car.chores))
+        assertEquals(kid, b.during(setOf("car")).during(emptySet()).children[0].copy(segments = kid.segments, week = kid.week, software = kid.software, earnings = kid.earnings), "nothing else changes")
+        assertEquals(RulesBundle.fromJson(b.toJson()), b)
     }
 
     @Serializable

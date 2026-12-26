@@ -190,6 +190,8 @@ data class ChildRules(
     /** Hash of the profile picture; empty without one. */
     val avatar: String = "",
     val accessibility: GameAccessibility = GameAccessibility(),
+    /** What changes while policies with triggers apply; see [during]. */
+    val variants: List<Variant> = emptyList(),
 ) {
     private fun value(key: String): JsonPrimitive? = settings[key] as? JsonPrimitive
 
@@ -254,6 +256,8 @@ data class RulesBundle(
     val noChild: ChildRules = ChildRules(),
     val children: List<ChildRules> = emptyList(),
     val customGames: List<CustomPackage> = emptyList(),
+    /** The policies that apply only while something is met. */
+    val triggers: List<BundleTrigger> = emptyList(),
 ) {
     fun child(id: String): ChildRules? = children.firstOrNull { it.id == id }
 

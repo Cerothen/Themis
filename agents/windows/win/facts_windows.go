@@ -54,6 +54,7 @@ func (h *host) Facts() core.Facts {
 	cannot(true, "screen.live_sound", "")
 	cannot(true, "screen.live_pause", "")
 	cannot(true, "device.volume_limit", "")
+	triggerFacts(cannot)
 	err := error(nil)
 	if h.filterErr != nil {
 		err = h.filterErr()

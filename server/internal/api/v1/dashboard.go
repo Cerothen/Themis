@@ -36,6 +36,9 @@ type ChildLive struct {
 	BankSeconds  int64   `json:"bankSeconds"`
 	TodaySeconds int64   `json:"todaySeconds"`
 	UsualSeconds int64   `json:"usualSeconds" doc:"Average of the last 7 days before today on which the child used a device; 0 without any"`
+	Access       string  `json:"access,omitempty" enum:"unlimited,time_limited,no_access" doc:"What the rules allow now; no_access also when the time is used up. Worked out from what the devices sent so far. Missing without a device to tell the rules for"`
+	LeftSeconds  *int64  `json:"leftSeconds,omitempty" doc:"Time left; only when time_limited"`
+	UsedSeconds  *int64  `json:"usedSeconds,omitempty" doc:"What was used of the time that leftSeconds is the rest of"`
 	TempUntil    *string `json:"tempUntil,omitempty" format:"date-time" doc:"End of the temporary window running now"`
 	TempMode     *string `json:"tempMode,omitempty" enum:"unlimited,time_limited,no_access,pause" doc:"What the temporary window running now allows"`
 }
@@ -83,6 +86,7 @@ func registerDashboard(api huma.API, d *Deps) {
 						c.ID, now, now).Scan(&c.TempUntil, &c.TempMode); err != nil && !errors.Is(err, sql.ErrNoRows) {
 						return nil, err
 					}
+					c.Access, c.LeftSeconds, c.UsedSeconds = d.access(ctx, c.ID)
 				}
 			}
 			if p.Can("devices.view") {

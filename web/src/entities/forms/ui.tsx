@@ -111,7 +111,7 @@ export function LinkRows({ rows, onChange, field, options, kind, kindOf, made, a
   };
   const items: LinkItem[] = rows.map((r, i) => {
     const o = byId.get(String(r[field]));
-    return { key: String(r[field]), label: o?.label ?? '…', color: o?.color, hint: o?.hint, error: wrong(r, i), action: r.action as string | undefined, limitMinutes: r.limitMinutes as number | undefined };
+    return { key: String(r[field]), label: o?.label ?? '…', color: o?.color, hint: o?.hint, mark: o?.mark, below: o?.below, error: wrong(r, i), action: r.action as string | undefined, limitMinutes: r.limitMinutes as number | undefined };
   });
   const open = kindOf ? (key: string) => ed.open(...kindOf(key)) : kind ? (key: string) => ed.open(kind, key) : undefined;
   const def = kind ? entityDefs.get(kind) : undefined;

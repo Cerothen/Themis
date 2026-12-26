@@ -27,6 +27,7 @@ import io.github.cerothen.themis.domain.Slot
 import io.github.cerothen.themis.domain.SuspendPlan
 import io.github.cerothen.themis.domain.TimeAccount
 import io.github.cerothen.themis.domain.Timeline
+import io.github.cerothen.themis.domain.Trigger
 import io.github.cerothen.themis.domain.Verdict
 import java.time.Instant
 import java.time.ZoneId
@@ -87,6 +88,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
 
     fun capabilities(): List<Capability> {
         val t = tier
+        val around = Surroundings(ctx)
         fun cap(id: String, ok: Boolean, why: String) = Capability(id, ok, if (ok) null else why)
         fun owned(id: String, minSdk: Int) = when {
             !ownsUser -> Capability(id, false, "needs Device Owner")
@@ -122,6 +124,11 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("apps.install_remote", true, ""),
             cap("device.terminal", true, ""),
             cap("device.volume_limit", !ctx.getSystemService(android.media.AudioManager::class.java).isVolumeFixed, "the volume of this device can't be changed"),
+            around.missing(Trigger.CONNECTED).let { cap("trigger.bluetooth_connected", it == null, it.orEmpty()) },
+            around.missing(Trigger.SEEN).let { cap("trigger.bluetooth_seen", it == null, it.orEmpty()) },
+            around.missing(Trigger.WIFI).let { cap("trigger.wifi", it == null, it.orEmpty()) },
+            cap("trigger.charging", true, ""),
+            cap("trigger.no_internet", true, ""),
             cap("connectivity.safe_search", ownsUser || !NetworkControl.needsConsent(ctx), "needs the VPN permission"),
         ) + OWNER_ONLY.map { (id, minSdk) ->
             owned(id, minSdk)
@@ -139,6 +146,9 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     private fun hasLocation() = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED || androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
+
+    /** Device Owner only, Android 11 and newer: switches location on. */
+    fun locationOn() { if (Build.VERSION.SDK_INT >= 30) dpm.setLocationEnabled(admin, true) }
 
     /** Device Owner only: grants this app one of its own runtime permissions. */
     fun grantSelf(permission: String) {

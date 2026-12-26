@@ -350,7 +350,7 @@ fun MainActivity.SignInPage() {
             runCatching { app.client.putCredential(child.id, kind, hash) }
                 .onSuccess {
                     // The rules with the new sign-in arrive in a moment; use it at once.
-                    app.store.rules = app.store.rules?.let { r -> r.copy(children = r.children.map { if (it.id == child.id) it.copy(credential = Credential(kind, hash)) else it }) }
+                    app.store.received = app.store.received?.let { r -> r.copy(children = r.children.map { if (it.id == child.id) it.copy(credential = Credential(kind, hash)) else it }) }
                     if (kind == Credential.SYMBOL) app.store.symbols += hash to secret
                     if (hash.isNotEmpty()) QuickCheck.keep(app.store, hash, secret)
                     go(Page.HOME)

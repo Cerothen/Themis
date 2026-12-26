@@ -52,9 +52,10 @@ type Handshake struct {
 	Server       string `json:"server"`
 	UpdateAgent  bool   `json:"updateAgent"`
 	UpdateServer bool   `json:"updateServer"`
-	BankedNow    bool   `json:"bankedNow"` // it knows Now.Banked
-	UsedNow      bool   `json:"usedNow"`   // it knows Now.Used
-	VolumeNow    bool   `json:"volumeNow"` // it knows Now.VolumeMax
+	BankedNow    bool   `json:"bankedNow"`   // it knows Now.Banked
+	UsedNow      bool   `json:"usedNow"`     // it knows Now.Used
+	VolumeNow    bool   `json:"volumeNow"`   // it knows Now.VolumeMax
+	TriggersNow  bool   `json:"triggersNow"` // it knows Now.Active
 }
 
 type CheckinResult struct {
@@ -77,6 +78,8 @@ type Now struct {
 	// VolumeMax is how loud the rules let it get on the output in use, in percent.
 	VolumeMax  *int `json:"volumeMax,omitempty"`
 	Headphones bool `json:"headphones,omitempty"`
+	// Active are the policies whose triggers are met.
+	Active []string `json:"activePolicies,omitempty"`
 }
 
 // Event is something that happened on the computer. Which fields matter depends on Type.

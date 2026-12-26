@@ -1,6 +1,6 @@
 import { Button, Checkbox, Group, Loader, SimpleGrid, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap } from '../../api/client';
@@ -9,19 +9,23 @@ import { tk } from '../../i18n';
 import { useConfirm } from '../../kit/KtConfirm';
 import type { FormTab } from '../../kit/KtFormState';
 import { KtFieldset } from '../../kit/KtFieldset';
+import { KtTriggerBadge } from '../../kit/KtTriggerBadge';
+import type { Trigger } from '../../lib/triggers';
 import { ChildAvatar, ChildSignIn, ChildTempWindows, ChildTime } from '../../pages/ChildWindow';
 import { DeviceFiles } from '../../pages/DeviceFiles';
 import { DeviceAppsPanel } from '../../pages/DeviceApps';
 import { DeviceLogsPanel } from '../../pages/DeviceLogs';
 import { AccountOfDevice, ActiveUser, DeviceUsers, type DeviceUser } from '../../pages/DeviceUsers';
 import { ConnectFirst, DeviceActionsPanel, DeviceNetworkPanel, DeviceScreenPanel, DeviceStatusPanel, useDeviceStatus } from '../../pages/DeviceWindow';
+import { usedBy } from '../../pages/SendMessage';
 import type { FormProps, Related } from '../define';
-import { useOptions } from '../rest';
+import { useList, useOptions } from '../rest';
 import { errorText } from '../../api/errors';
 import { PermissionTable } from './permissions';
 import { ResetPassword, ResetSecondStep } from './resetPassword';
 import { LinkRows, PickLink, useBind, type Row } from './ui';
 import { useGameRefs } from './learning';
+import { useTriggerText } from './triggers';
 
 /** The terminal is big and rarely needed, so it is only loaded when it is opened. */
 const DeviceTerminal = lazy(() => import('../../pages/DeviceTerminal'));
@@ -72,7 +76,16 @@ export const deviceAssignment: Related = {
 /** Policies linked to a child or device, in order. Device editors only offer policies for the device's OS. */
 function PolicyLinks({ p, kind, os }: { p: FormProps; kind: 'child' | 'device'; os?: string }) {
   const { t } = useTranslation();
-  const opts = useOptions('/policies', (e) => !e.isDefault, { kind, ...(os ? { os } : {}) });
+  const query = { kind, ...(os ? { os } : {}) };
+  const say = useTriggerText();
+  const triggers = new Map((useList('/policies', query).data ?? []).flatMap((e) => (e.triggers ? [[e.id, e.triggers as Trigger]] : [])));
+  const devices = useQuery({ queryKey: ['live'], queryFn: () => unwrap(api.GET('/api/v1/live')), refetchInterval: 60_000, enabled: !!p.id && triggers.size > 0 }).data?.devices ?? [];
+  const here = kind === 'device' ? devices.filter((d) => d.id === p.id) : usedBy(p.id ?? '', devices);
+  const active = new Set(here.flatMap((d) => d.now?.activePolicies ?? []));
+  const opts = useOptions('/policies', (e) => !e.isDefault, query).map((o) => {
+    const x = triggers.get(o.value);
+    return x ? { ...o, mark: <KtTriggerBadge active={active.has(o.value)} />, below: say(x) } : o;
+  });
   const ids = (p.d.policyIds as string[]) ?? [];
   return (
     <KtFieldset legend={t(kind === 'child' ? tk('f.childPolicies') : tk('f.devicePolicies'))}>

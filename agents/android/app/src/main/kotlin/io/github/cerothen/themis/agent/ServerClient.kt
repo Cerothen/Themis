@@ -122,6 +122,8 @@ data class NowReport(
     /** How loud the rules let it get on the output in use, in percent, and whether that is headphones. */
     val volumeMax: Int? = null,
     val headphones: Boolean? = null,
+    /** Policies whose triggers are met. */
+    val activePolicies: List<String>? = null,
 )
 
 @Serializable
@@ -335,7 +337,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     private data class SessionBody(val certificate: String, val nonce: String? = null, val signature: String? = null, val info: Info)
 
     @Serializable
-    data class Handshake(val server: String = "", val minAgent: String = "", val updateAgent: Boolean = false, val updateServer: Boolean = false, val bankedNow: Boolean = false, val usedNow: Boolean = false, val volumeNow: Boolean = false)
+    data class Handshake(val server: String = "", val minAgent: String = "", val updateAgent: Boolean = false, val updateServer: Boolean = false, val bankedNow: Boolean = false, val usedNow: Boolean = false, val volumeNow: Boolean = false, val triggersNow: Boolean = false)
 
     /** The server knows [NowReport.bankedSeconds]. One from before it refuses the whole report. */
     @Volatile var takesBanked = false
@@ -344,6 +346,8 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     /** The same for [NowReport.usedSeconds]. */
     @Volatile var takesUsed = false
     @Volatile var takesVolume = false
+        private set
+    @Volatile var takesTriggers = false
         private set
 
     @Serializable
@@ -393,6 +397,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         takesBanked = h.bankedNow
         takesUsed = h.usedNow
         takesVolume = h.volumeNow
+        takesTriggers = h.triggersNow
         store.handshake = when { h.updateAgent -> "update_agent"; h.updateServer -> "update_server"; else -> null }
     }
 

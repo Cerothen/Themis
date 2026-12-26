@@ -7,6 +7,8 @@ test('dashboard at a glance', async ({ app, page, context }) => {
   const children = (await app.api('GET', '/children')) as Item[];
   const alex = children.find((c) => c.name === 'Alex')!;
   let both = false;
+  // Without a device in use the server says it.
+  let others: object = { access: 'no_access' };
   await context.route('**/api/v1/live', async (route) => {
     const r = await route.fetch();
     const live = await r.json();
@@ -16,7 +18,7 @@ test('dashboard at a glance', async ({ app, page, context }) => {
       { ...live.devices[0], id: 'laptop', name: 'Laptop', os: 'windows', connection: both ? 'online' : 'asleep', state: both ? 'awake' : 'asleep', battery: 12, now: now(alex.id, 'Paint') },
       { ...live.devices[0], id: 'phone', name: 'Phone', os: 'ios', connection: 'online', state: 'awake', battery: 50, now: now(alex.id, 'Chess') },
     ];
-    for (const c of live.children) Object.assign(c, c.id === alex.id ? { todaySeconds: 7200, usualSeconds: 3600, bankSeconds: 3600 } : { todaySeconds: 1800, usualSeconds: 0, bankSeconds: 0 });
+    for (const c of live.children) Object.assign(c, c.id === alex.id ? { todaySeconds: 7200, usualSeconds: 3600, bankSeconds: 3600 } : { todaySeconds: 1800, usualSeconds: 0, bankSeconds: 0, ...others });
     await route.fulfill({ response: r, json: live });
   });
   await context.route('**/api/v1/devices/*/live/**', (route) => route.abort());
@@ -26,21 +28,26 @@ test('dashboard at a glance', async ({ app, page, context }) => {
   const main = page.getByRole('main');
   await expect(main.getByRole('img', { name: `1 of ${children.length} on a device now` })).toBeVisible();
   await expect(main.getByRole('img', { name: '2 Awake · 1 Asleep' })).toBeVisible();
-  await expect(main.getByRole('img', { name: '30m left of 2h' }).first()).toBeVisible();
+  await expect(main.getByRole('img', { name: '30m left of 2h' })).toHaveCount(1); // one bar for the child, not one per device
+  await expect(main.getByRole('img', { name: 'No access' }).first()).toBeVisible();
+  await expect(main.getByText('0m', { exact: true })).toHaveCount((children.length - 1) * 2); // none left, and nothing in the bank
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-none.png`, fullPage: true });
+  others = { access: 'unlimited' };
+  await page.reload();
+  await expect(main.getByRole('img', { name: 'No limit' })).toHaveCount((children.length - 1) * 2); // the sign and the bar
   await expect(main.getByText('usually 1h')).toBeVisible();
-  await expect(main.getByRole('img', { name: 'Used today: 2h' })).toBeVisible();
   await expect(main.getByRole('img', { name: 'Battery: 12%' })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-dashboard.png`, fullPage: true });
 
   // Without a device in use there is nobody to write to and no screen.
-  await expect(main.getByRole('button', { name: 'View screen' }).and(main.locator(':disabled'))).toHaveCount(children.length - 1);
-  await main.getByRole('button', { name: 'Message', exact: true }).and(main.locator(':enabled')).click();
+  await expect(main.getByRole('button', { name: 'View', exact: true }).and(main.locator(':disabled'))).toHaveCount(children.length - 1);
+  await main.getByRole('button', { name: 'Msg', exact: true }).and(main.locator(':enabled')).click();
   await expect(app.dialog().getByText(/^To: Alex \(Kitchen tablet\)/)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // One device that can show its screen: it opens at once, for watching only.
-  const view = main.getByRole('button', { name: 'View screen' }).and(main.locator(':enabled'));
+  const view = main.getByRole('button', { name: 'View', exact: true }).and(main.locator(':enabled'));
   const [tab] = await Promise.all([context.waitForEvent('page'), view.click()]);
   await expect(tab).toHaveURL(/\/screen\/tablet$/);
   await tab.close();

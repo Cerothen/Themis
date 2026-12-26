@@ -126,7 +126,7 @@ function TabbedForm({ def, p }: { def: EntityDef; p: FormProps }) {
     ...def.useTabs!(p),
   ];
   // A new item needs a name first; a saved one is opened for what is in it.
-  return <KtFormTabs tabs={tabs} start={p.id ? tabs[1]?.id ?? 'general' : 'general'} />;
+  return <KtFormTabs tabs={tabs} start={p.id ? tabs.slice(1).find((x) => !x.aside)?.id ?? 'general' : 'general'} />;
 }
 
 function PlainForm({ def, p }: { def: EntityDef; p: FormProps }) {

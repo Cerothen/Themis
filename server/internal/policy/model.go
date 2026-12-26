@@ -26,6 +26,7 @@ type Policy struct {
 	IsDefault bool
 	Settings  map[string]any // a missing key means unset
 	Items     []Item         // in position order within each kind
+	Triggers  *Trigger       // applies only while this is met; nil: always
 }
 
 // Item links one building block into a policy.
@@ -210,6 +211,8 @@ type Input struct {
 	Child    *Child // nil: nobody signed in on a shared device
 	Device   Device
 	Temp     []TempWindow
-	Now      time.Time
-	Days     int // days of segments to precompute; 0 = 8
+	// Active are the policies whose triggers are met. The others with triggers are left out.
+	Active map[string]bool
+	Now    time.Time
+	Days   int // days of segments to precompute; 0 = 8
 }

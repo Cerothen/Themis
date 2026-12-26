@@ -29,7 +29,8 @@
     "signOut": "Esci",
     "copy": "Copia",
     "copied": "Copiato",
-    "retry": "Riprova"
+    "retry": "Riprova",
+    "quoted": "“{{text}}”"
   },
   "confirm": {
     "alsoAffects": "Questo riguarda anche",
@@ -889,7 +890,11 @@
       "earning": "Per guadagnare tempo",
       "free": "Tempo libero"
     },
-    "shares": "Ripartizione"
+    "shares": "Ripartizione",
+    "triggered": "Politiche con condizioni",
+    "asNow": "Come segnala ora il dispositivo",
+    "noneMet": "Nessuna soddisfatta",
+    "waiting": "Saltate, non attivate:"
   },
   "loc": {
     "search": "Cerca un indirizzo",
@@ -1447,7 +1452,6 @@
     "title": "In questo momento",
     "give": "+{{time}}",
     "idle": "Non sta usando dispositivi",
-    "left": "{{time}} rimasti",
     "banked": "di cui {{time}} dalla banca",
     "today": "Usato oggi",
     "bank": "In banca",
@@ -1455,6 +1459,9 @@
     "waiting": "In attesa della tua risposta",
     "usual": "di solito {{time}}",
     "leftOf": "{{time}} rimasti su {{all}}",
+    "msg": "Msg",
+    "vol": "Vol.",
+    "view": "Vedi",
     "using": "{{n}} su {{all}} su un dispositivo ora",
     "message": "Messaggio",
     "screen": "Vedi lo schermo",
@@ -1538,7 +1545,13 @@
     "query": "Da 2 a 100 caratteri, senza trattino iniziale",
     "package_id": "Inserisci l’ID del pacchetto come lo mostra il gestore, ad esempio Mozilla.Firefox.",
     "uuid": "Non è un UUID completo.",
-    "uuid_other": "Non è l’UUID attuale."
+    "uuid_other": "Non è l’UUID attuale.",
+    "mac": "Inserisci un indirizzo come 00:11:22:AA:BB:CC.",
+    "trigger_empty": "Aggiungi almeno una condizione o togli questo blocco.",
+    "trigger_deep": "Ci sono troppi blocchi uno dentro l’altro.",
+    "trigger_many": "Sono troppe condizioni per una politica.",
+    "triggers_default": "Una politica predefinita vale sempre.",
+    "triggers_linked": "Un bambino può avere al massimo 4 politiche con condizioni, e un dispositivo 2."
   },
   "sso": {
     "oidc": "Accesso unico (OIDC)",
@@ -1739,7 +1752,13 @@
     "allowedAppsNoAccess": "Le app di questo gruppo si aprono in questa fascia anche se non dà accesso. Fuori da essa seguono di nuovo il criterio. Per le app che devono aprirsi sempre, imposta invece il loro gruppo su «Sempre» nel criterio.",
     "softwareAction": "Dice quando si aprono le app di un gruppo. «Secondo l’orario» è adatto a giochi e video, «Sempre» a una calcolatrice o a un’app di lettura. Neanche «Sempre» apre un’app che hai sospeso, che non è nell’elenco di app consentite dell’account, o finché nessuno ha effettuato l’accesso su un dispositivo condiviso.",
     "homePreview": "Solo questa politica, con le app dei gruppi collegati. Contano anche le altre politiche del bambino e del dispositivo, e appaiono solo le app installate. Quelle che Android non lascia bloccare sono nascoste, a meno che un gruppo le nomini.",
-    "appUuid": "Ricopialo dalla riga sopra, senza incollarlo. Così nessuno cambia il nome per sbaglio."
+    "appUuid": "Ricopialo dalla riga sopra, senza incollarlo. Così nessuno cambia il nome per sbaglio.",
+    "testActive": "Quali politiche con condizioni contano come soddisfatte per questa prova.",
+    "triggerWifi": "Il nome della rete esattamente come appare. Chiunque può dare questo nome a una rete; aggiungi l’indirizzo del router per esserne certo.",
+    "triggerRouter": "Facoltativo: conta solo questo router, ad esempio 00:11:22:AA:BB:CC. Una rete mesh o un router a 2,4 e 5 GHz ne ha diversi: in quel caso lascia vuoto.",
+    "triggerDevice": "Il nome come lo mostrano i dispositivi. Decide solo dove l’indirizzo non è noto: un nome si può copiare, un indirizzo difficilmente.",
+    "triggerAddress": "Ad esempio 00:11:22:AA:BB:CC. “Cerca” lo compila. Telefoni, orologi e auricolari lo cambiano se non sono associati: usa auto, altoparlanti o beacon. Gli iPhone non lo dicono mai e si basano sul nome.",
+    "triggerSystems": "iPhone e iPad controllano solo quando l’app è in esecuzione, quindi una politica può iniziare o finire in ritardo. Dove una condizione non funziona, conta come non soddisfatta."
   },
   "brand": {
     "intro": "Dia all'app un nome e un aspetto suoi. Un campo vuoto mantiene ciò che offre {{name}}.",
@@ -1943,5 +1962,54 @@
     "each": "Fino al {{n}} %. Ogni dispositivo si ferma al proprio limite.",
     "set": "Imposta",
     "missed": "Non stanno usando un dispositivo, quindi per loro non cambia nulla: {{names}}"
+  },
+  "trg": {
+    "tab": "Attivazione",
+    "when": "Quando vale questa politica",
+    "always": "Sempre",
+    "only": "Solo se attivata",
+    "alwaysHint": "Questa politica vale sempre, al suo posto nell’ordine.",
+    "onlyHint": "Ogni dispositivo lo controlla da solo, anche senza internet. Finché non è soddisfatto, la politica viene saltata; il suo posto nell’ordine resta lo stesso. I limiti contano comunque quanto già usato.",
+    "and": "E",
+    "or": "O",
+    "all": "E: tutti",
+    "any": "O: almeno uno",
+    "combine": "Come si combinano",
+    "add": "Condizione",
+    "addBlock": "Blocco E/O",
+    "none": "Ancora nessuna condizione. Aggiungine una qui sopra.",
+    "dropHere": "Aggiungi una condizione qui sotto o trascinala qui.",
+    "notChosen": "(non scelto)",
+    "applies": "Vale mentre:",
+    "offlineAlone": "“Nessuna connessione internet” qui basta da sola. Un bambino può causarla spegnendo il Wi-Fi. Mettila in un blocco E con un’altra condizione per evitarlo.",
+    "works": "Dove funzionano",
+    "checking": "Controllo",
+    "checkingHint": "Un dispositivo controlla quando si accende lo schermo, quando si tocca un’app bloccata e ogni 3 minuti a schermo acceso. Dopo un tentativo a vuoto riprova 6 volte in 2 minuti prima che la politica finisca. Un dispositivo senza una politica del genere non cerca mai.",
+    "device": "Nome Bluetooth",
+    "address": "Indirizzo Bluetooth",
+    "network": "Nome della rete",
+    "router": "Indirizzo del router",
+    "find": "Cerca...",
+    "findBluetooth": "Cerca un dispositivo Bluetooth",
+    "findWifi": "Usa la rete di un dispositivo",
+    "findBluetoothHint": "Uno dei tuoi dispositivi cerca per circa 15 secondi. Avvicinalo a ciò che cerchi e accendilo.",
+    "findWifiHint": "Chiede a uno dei tuoi dispositivi la rete a cui è connesso ora.",
+    "look": "Cerca ora",
+    "looking": "Il dispositivo sta cercando...",
+    "findFailed": "Il dispositivo non ha potuto cercare.",
+    "noBluetooth": "Non è stato trovato nulla. Molte auto sono visibili solo in modalità di associazione; una già associata si trova quando è accesa.",
+    "noWifi": "Il dispositivo non è su una rete Wi-Fi, oppure il sistema non ne dice il nome perché la posizione è disattivata.",
+    "noName": "Senza nome",
+    "connected": "Connesso",
+    "activeNow": "Attiva ora",
+    "waiting": "In attesa",
+    "badge": "Vale solo se attivata",
+    "kind": {
+      "bluetooth_connected": "Connesso al Bluetooth",
+      "bluetooth_seen": "Vede il Bluetooth",
+      "wifi": "Connesso al Wi-Fi",
+      "charging": "In carica",
+      "no_internet": "Nessuna connessione internet"
+    }
   }
 }

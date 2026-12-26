@@ -80,6 +80,10 @@ func (a *Agent) Ahead() Ahead {
 		return out
 	}
 	r := first.Rules
+	software := r.Software
+	if b, c := a.rulesAt(a.triggersUntil()); c != nil && b != a.rules { // the steps after that know other groups
+		software = append(slices.Clone(software), c.Software...)
+	}
 	if first.Child != nil {
 		out.Child = first.Child.ID
 	}
@@ -89,8 +93,8 @@ func (a *Agent) Ahead() Ahead {
 			out.Groups = append(out.Groups, l)
 		}
 	}
-	for i := range r.Software {
-		g := &r.Software[i]
+	for i := range software {
+		g := &software[i]
 		l := Lot{ID: g.Source.BlockID, Name: g.Source.Label(), Apps: g.Entries, Always: g.Action == "allow"}
 		if g.Action == "limit" && g.LimitMinutes > 0 && len(g.Entries) > 0 {
 			n := int64(g.LimitMinutes) * 60
@@ -139,13 +143,31 @@ func app(entry string) rules.App { return rules.App{Keys: []string{strings.ToLow
 func (a *Agent) decideAt(t time.Time) *rules.Policy { return a.decide(t, false) }
 
 func (a *Agent) decide(t time.Time, windowsOnly bool) *rules.Policy {
-	c := a.child()
-	in := rules.Input{Bundle: a.rules, Account: a.account(), Child: c, Now: t, Zone: a.zone(), Paused: a.pausedAt(t), Local: a.s.Temp, WindowsOnly: windowsOnly}
+	b, c := a.rulesAt(t)
+	in := rules.Input{Bundle: b, Account: a.account(), Child: c, Now: t, Zone: a.zone(), Paused: a.pausedAt(t), Local: a.s.Temp, WindowsOnly: windowsOnly}
 	if c != nil {
 		in.Entries, in.UsedToday = a.entries(c.ID), a.usedOn(c.ID, t.In(in.Zone).Format(time.DateOnly))
 		in.Bank, in.Allowance = a.bank(c.ID), func(ref string) int64 { return a.allowance(c.ID, ref) }
 	}
 	return rules.Decide(in)
+}
+
+// triggersHold is how long a policy with triggers goes on applying while this agent can't look
+// again, as when an iPhone shows other apps.
+const triggersHold = time.Hour
+
+func (a *Agent) triggersUntil() time.Time { return a.triggers.at.Add(triggersHold) }
+
+// rulesAt are the rules and the child at another moment.
+func (a *Agent) rulesAt(t time.Time) (*rules.Bundle, *rules.Child) {
+	c := a.child()
+	if len(a.inForce) == 0 || t.Before(a.triggersUntil()) {
+		return a.rules, c
+	}
+	if c != nil {
+		c = a.received.Child(c.ID)
+	}
+	return a.received, c
 }
 
 // next15 is the next moment at which something may change: the end of the window, of the day or of
@@ -163,6 +185,9 @@ func (a *Agent) next15(p *rules.Policy, t time.Time) time.Time {
 		next = earliest(next, end, t)
 	}
 	next = earliest(next, a.s.Paused, t)
+	if len(a.inForce) > 0 {
+		next = earliest(next, a.triggersUntil(), t)
+	}
 	for _, w := range a.s.Temp {
 		next = earliest(next, w.StartsAt, t)
 	}
