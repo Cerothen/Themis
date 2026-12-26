@@ -13,6 +13,7 @@ import isNumeric from 'validator/es/lib/isNumeric';
 import isPort from 'validator/es/lib/isPort';
 import isTime from 'validator/es/lib/isTime';
 import isURL from 'validator/es/lib/isURL';
+import isUUID from 'validator/es/lib/isUUID';
 import matches from 'validator/es/lib/matches';
 import { appStoreId, playId } from './stores';
 
@@ -75,6 +76,7 @@ export const rules = {
   username: when((v) => !matches(v, /\s/), 'username'),
   /** Windows' own rule for names of accounts. */
   windowsUser: when((v) => isLength(v, { max: 20 }) && !matches(v, /["/\\[\]:;|=,+*?<>@]/) && !matches(v, /^[. ]+$/), 'windows_user'),
+  uuid: when((v) => isUUID(v), 'uuid'),
   folder: when((v) => !matches(v, /[/\\:*?"<>|]/) && v !== '.' && v !== '..', 'folder'),
   wireguard: when(wireguard, 'wireguard'),
 } satisfies Record<string, Rule>;

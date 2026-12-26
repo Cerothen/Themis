@@ -1,4 +1,4 @@
-**Parents must do this once:** update the server, upload the Android app again under Settings › Agents, and connect each Android device by cable to move it to the new app. Read [Moving a device to the new app](https://github.com/Cerothen/themis/blob/main/docs/guide/add-a-device.md) first: accounts and extra Android users have to be removed before and added again after.
+**Parents must do this once:** update the server, upload the Android app again under Settings › Agents, and connect each Android device by cable to move it to the new app. Read [Moving a device to the new app](https://github.com/Cerothen/themis/blob/main/docs/guide/add-a-device.md#moving-a-device-to-the-new-app) first: accounts and extra Android users have to be removed before and added again after.
 
 ### New
 

@@ -32,6 +32,8 @@ You are only told about children you may see.
 | Emergency call | A child called an emergency number. Call rules are off for 2 hours | High, ignores quiet hours |
 | Device went quiet | A device didn't make contact when it was due ([how long](configuration.md#alerts)) | Normal |
 | Control level dropped | The app lost permissions it needs, for example because a child turned accessibility off | High |
+| App update blocked | A device can't install the new version of the app ([why](troubleshooting.md#the-app-doesnt-update)) | Normal |
+| Second device app found | Another server's app is on the device too. The one with full control switches it off | Normal |
 | Overuse warning | Devices that were offline went past a limit together | Normal |
 | Clicked through learning games | Time was taken back ([why](learning.md#children-who-click-through)) | Normal |
 | Temporary window started | Somebody changed the rules for a while, here or on the device | Low |

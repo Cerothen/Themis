@@ -1,13 +1,15 @@
-import { Alert, Badge, Button, Group, Image, Loader, PasswordInput, Select, SimpleGrid, Stack, Switch, Table, Text, Textarea, TextInput, UnstyledButton } from '@mantine/core';
+import { Alert, Badge, Button, Group, Image, Loader, Modal, PasswordInput, Select, SimpleGrid, Stack, Switch, Table, Text, Textarea, TextInput, UnstyledButton } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconBell, IconBellOff, IconBolt, IconDeviceDesktop, IconDownload, IconExternalLink, IconLock, IconLockOpen, IconMapPin, IconPlayerPause, IconPlayerPlay, IconRefresh } from '@tabler/icons-react';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { useCan, useCapabilities, useMe } from '../api/hooks';
-import { info } from '../help/help';
+import { HelpTitle, info } from '../help/help';
+import { WINDOW_HELP } from '../help/topics';
+import { useAppId } from '../lib/appId';
 import i18n from '../i18n';
 import { KtTextarea } from '../kit/KtInput';
 import { rules } from '../lib/validate';
@@ -22,6 +24,8 @@ import { KtDeviceState } from '../kit/KtDeviceState';
 import { KtTierBadge } from '../kit/KtTierBadge';
 import { minAndroid } from '../kit/support';
 import { useFormat } from '../lib/format';
+
+const UsbSetup = lazy(() => import('./UsbSetup').then((m) => ({ default: m.UsbSetup })));
 
 export const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
 export const sendCommand = (id: string, kind: string, payload?: unknown) => unwrap(api.POST('/api/v1/devices/{id}/commands', { params: { path: { id } }, body: { kind, payload } }));
@@ -184,6 +188,63 @@ function WakeTrouble({ w }: { w?: Schemas['DevicesWakeups'] }) {
   );
 }
 
+type Status = Schemas['DeviceStatus'];
+
+/** An Android device that no push can wake yet. */
+const needsPush = (s: Status) => s.os === 'android' && !s.wake && !s.releasedAt;
+
+const NTFY = 'io.heckel.ntfy';
+
+/** Installs ntfy from the store, the push app this app registers with by itself at its next check-in. */
+function GetNtfy({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const can = useCan();
+  const [sent, setSent] = useState<string | null>(null);
+  const apps = useQuery({ queryKey: ['device-apps', id], queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/apps', { params: { path: { id } } })) });
+  const go = useMutation({ mutationFn: () => sendCommand(id, 'install_app', { source: 'play', id: NTFY, name: 'ntfy' }), onSuccess: (c) => setSent(c.id), onError: failed });
+  const answer = useAnswer(id, sent).data;
+  if ((apps.data ?? []).some((a) => a.package === NTFY)) return <Text size="sm" component="span">{t('dev.ntfyThere')}</Text>;
+  if (!can('devices.install', id)) return <Text size="sm" component="span" c="dimmed">{t('dev.ntfyWhy')}</Text>;
+  const over = ended(answer?.status);
+  const said = answer?.result as { message?: string; error?: string } | undefined;
+  return (
+    <Stack gap={4} align="flex-start">
+      <Button size="compact-sm" variant="light" leftSection={<IconDownload size={14} />} loading={go.isPending || (!!sent && !over)} onClick={() => go.mutate()}>{t('dev.ntfyGet')}</Button>
+      <Text size="xs" c={answer?.status === 'failed' ? 'red' : 'dimmed'}>{over ? said?.error ?? said?.message ?? '' : t(sent ? 'dev.ntfySent' : 'dev.ntfyWhy')}</Text>
+    </Stack>
+  );
+}
+
+/** What keeps the app from being updated, and a way to put it right. */
+function AppTrouble({ s, app }: { s: Status; app?: Schemas['AppID'] }) {
+  const { t } = useTranslation();
+  const can = useCan();
+  const [usb, setUsb] = useState(false);
+  if (s.os !== 'android') return null;
+  const p = s.updateProblem;
+  const foreign = !!app && !!s.packageName && s.packageName !== app.packageName && !(app.former ?? []).some((f) => f.packageName === s.packageName);
+  const others = s.otherAgents ?? [];
+  const again = s.releasedAt || foreign || p?.reason === 'key';
+  if (!again && !p && !others.length) return null;
+  return (
+    <>
+      {s.releasedAt ? <Alert color="orange" title={t('dev.released')}>{t('dev.releasedText')}</Alert> : foreign && <Alert color="orange" title={t('dev.foreign')}>{t('dev.foreignText')}</Alert>}
+      {p && (
+        <Alert color="orange" title={t('dev.noUpdate', { version: p.version })}>
+          <Text size="sm">{t(`dev.noUpdateWhy.${p.reason}`)}</Text>
+          {p.adb && <Text size="sm">{t(`dev.noUpdateAdb.${p.adb}`)}</Text>}
+          {p.message && <Text size="xs" c="dimmed">{t('dev.androidSaid', { text: p.message })}</Text>}
+        </Alert>
+      )}
+      {others.map((o) => <Alert key={o.package} color={o.off ? 'blue' : 'red'} title={t(o.off ? 'dev.otherOff' : 'dev.otherOn')}>{t(o.off ? 'dev.otherOffText' : 'dev.otherOnText', { name: `${o.label ?? ''} (${o.package})`.trim() })}</Alert>)}
+      {again && can('devices.enroll') && can('devices.remove', s.id) && <Group><Button variant="light" onClick={() => setUsb(true)}>{t('dev.setUpAgain')}</Button></Group>}
+      <Modal opened={usb} onClose={() => setUsb(false)} title={<HelpTitle to={WINDOW_HELP.moveDevice}>{t('dev.setUpAgain')}</HelpTitle>} size="lg">
+        {usb && <Suspense><UsbSetup device={{ id: s.id, name: s.name }} /></Suspense>}
+      </Modal>
+    </>
+  );
+}
+
 /** Everything the device reports about itself. */
 export function DeviceStatusPanel({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -191,7 +252,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
   const word = useRegistryText();
   const caps = useCapabilities();
   const q = useDeviceStatus(id);
-  const key = useQuery({ queryKey: ['signing-key'], queryFn: () => unwrap(api.GET('/api/v1/signing-key')) });
+  const app = useAppId().data;
   const packages = useGamePackages();
   const s = q.data;
   if (!s) return <Loader size="sm" />;
@@ -202,6 +263,8 @@ export function DeviceStatusPanel({ id }: { id: string }) {
     [t('f.model'), `${s.manufacturer} ${s.model}`],
     [t('f.os'), s.os === 'android' && s.sdk ? minAndroid(s.sdk) : `${t(`os.${s.os}`)} ${s.osVersion}`],
     [t('f.agentVersion'), s.agentVersion, <KtAgentVersion key="v" os={s.os} version={s.agentVersion} />],
+    [t('dev.appName'), s.packageName ?? ''],
+    [t('dev.root'), s.root ? t('dev.rootOn') : ''],
     [t('dev.webEngine'), s.webEngine ? `Chrome ${s.webEngine}` : ''],
     [t('dev.battery'), s.battery === undefined ? '' : `${s.battery}%`],
     [t('dev.timezone'), s.timezone],
@@ -210,6 +273,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
     [t('f.lastSeen'), fmt.relative(s.lastSeenAt)],
     [t('f.nextCheckin'), s.connection === 'asleep' && s.nextCheckinAt ? fmt.dateTime(s.nextCheckinAt) : ''],
     [t('dev.wake'), [t(`dev.wakeBy_${s.wake ?? 'none'}`), s.wakeups?.app].filter(Boolean).join(', ')],
+    ...(needsPush(s) ? [[t('dev.wakeGet'), ' - ', <GetNtfy key="ntfy" id={id} />] as [string, string, ReactNode]] : []),
     [t('dev.wakeLast'), s.wakeups?.sentAt ? `${fmt.relative(s.wakeups.sentAt)}, ${t(`dev.wakeWas.${s.wakeups.answered === undefined ? 'open' : s.wakeups.answered ? 'answered' : 'missed'}`)}` : ''],
     [t('dev.rulesAt'), fmt.relative(s.lastRulesAt)],
     [t('dev.uploadAt'), fmt.relative(s.lastUploadAt)],
@@ -224,7 +288,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
       </Group>
       {s.silentSince && <Alert color="orange">{t('dev.silent', { when: fmt.relative(s.silentSince) })}</Alert>}
       <WakeTrouble w={s.wakeups} />
-      {s.signedBy && key.data && s.signedBy !== key.data.fingerprint && <Alert color="orange">{t('ops.otherKeyDevice')}</Alert>}
+      <AppTrouble s={s} app={app} />
       {tooNew.length > 0 && <Alert color="yellow">{t('dev.gamesTooNew', { games: tooNew.join(', ') })}</Alert>}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
         {rows.filter(([, v]) => v.trim()).map(([k, v, shown]) => <Group key={k} gap={6}><Text size="sm" c="dimmed">{`${k}:`}</Text><Text size="sm" component="div">{shown ?? v}</Text></Group>)}
