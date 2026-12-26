@@ -14,19 +14,20 @@ import { useFormat } from '../lib/format';
 
 interface Entry { name: string; dir?: boolean; size?: number; modified?: string }
 
-const HOME = '/storage/emulated/0';
+/** Where the list starts; a computer's "/" holds its drives. */
+const home = (os: string) => (os === 'windows' ? '/C:/Users' : '/storage/emulated/0');
 const join = (dir: string, name: string) => `${dir === '/' ? '' : dir}/${name}`;
 const parent = (dir: string) => dir.slice(0, dir.lastIndexOf('/')) || '/';
 
 /** Browse a device's files. Listings and changes are commands the device answers. */
-export function DeviceFiles({ id }: { id: string }) {
+export function DeviceFiles({ id, os }: { id: string; os: string }) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const can = useCan();
   const confirm = useConfirm();
   const qc = useQueryClient();
   const write = can('devices.files.write', id);
-  const [dir, setDir] = useState(HOME);
+  const [dir, setDir] = useState(home(os));
   const [list, setList] = useState<string | null>(null);
   const [folder, setFolder] = useState('');
   const failed = (e: unknown) => notifications.show({ message: errorText(e), color: 'red' });
@@ -34,7 +35,7 @@ export function DeviceFiles({ id }: { id: string }) {
   const open = useMutation({ mutationFn: (path: string) => command('file_list', path), onSuccess: (c, path) => { setDir(path); setList(c.id); }, onError: failed });
   const change = useMutation({ mutationFn: (v: { kind: string; path: string }) => command(v.kind, v.path), onSuccess: () => { setFolder(''); open.mutate(dir); }, onError: failed });
   const listing = open.mutate;
-  useEffect(() => { listing(HOME); }, [listing]);
+  useEffect(() => { listing(home(os)); }, [listing, os]);
   const result = useQuery({
     queryKey: ['device-command', id, list],
     enabled: !!list,

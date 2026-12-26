@@ -51,8 +51,8 @@ On Android, add users here with **Add user**, not in Android's settings: only th
 | Action | What it does |
 | --- | --- |
 | Turn the screen off | Locks it at once |
-| Unlock the screen | Opens a screen without a lock, on devices with full control |
-| Locate | Asks for the position now |
+| Unlock the screen | Opens a screen without a lock, on Android devices with full control |
+| Locate | Asks for the position now. Android only |
 | Update the app | Installs the active version from [Agents](agents.md) |
 | Pause the rules | Nothing applies for the minutes you choose. Everything on the device can be used and changed, Developer options and factory reset included; only removing the app stays blocked. A factory reset does remove it. *Turn rules back on* ends it |
 | Send a message | A notification, or a page over the whole screen |
@@ -134,7 +134,7 @@ A large app takes a while and uses the connection the device has at that time. T
 
 ## Files
 
-Press **Connect**: that wakes the device and lists its files. Open folders, **Get** a file, send one, make a folder or delete. Files pass through the server and are removed there after 24 hours. On Android 11 and later the private folders of other apps stay hidden, and the app needs access to all files.
+Press **Connect**: that wakes the device and lists its files, on Windows starting with `C:/Users`; **Up** leads to the other drives. Open folders, **Get** a file, send one, make a folder or delete. Files pass through the server and are removed there after 24 hours. On Android 11 and later the private folders of other apps stay hidden, and the app needs access to all files.
 
 ## Terminal
 

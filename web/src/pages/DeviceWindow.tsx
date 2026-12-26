@@ -119,6 +119,10 @@ export function DeviceFooter({ id }: { id: string }) {
 /** Minutes the rules pause for from the list; the device's window offers more. */
 const PAUSE = 15;
 
+/** The systems that can do a command; one that isn't here works on all. */
+const ONLY: Record<string, string[]> = { lock: ['android', 'windows'], unlock_screen: ['android'], locate: ['android'], update_app: ['android', 'windows'] };
+const works = (kind: string, os: unknown) => !ONLY[kind] || ONLY[kind].includes(String(os));
+
 /** What the list of devices offers for each one without opening its window. */
 export function useDeviceActions(): KtRowAction<Ent>[] {
   const { t } = useTranslation();
@@ -126,8 +130,8 @@ export function useDeviceActions(): KtRowAction<Ent>[] {
   const can = useCan();
   const wake = useWake();
   const send = useSend();
-  const command = (group: string, label: string, Icon: typeof IconLock, kind: string, os?: string[], payload?: unknown): KtRowAction<Ent> => ({
-    group, label, icon: <Icon size={16} />, hidden: (r) => !can('devices.command', r.id) || !!os && !os.includes(String(r.os)), onClick: (r) => send.mutate({ id: r.id, kind, payload }),
+  const command = (group: string, label: string, Icon: typeof IconLock, kind: string, payload?: unknown): KtRowAction<Ent> => ({
+    group, label, icon: <Icon size={16} />, hidden: (r) => !can('devices.command', r.id) || !works(kind, r.os), onClick: (r) => send.mutate({ id: r.id, kind, payload }),
   });
   return [
     { group: 'screen', label: t('dev.openScreen'), icon: <IconDeviceDesktop size={16} />, hidden: (r) => r.os === 'ios' || !can('devices.screen', r.id), onClick: (r) => openScreen(r.id) },
@@ -135,12 +139,12 @@ export function useDeviceActions(): KtRowAction<Ent>[] {
     command('contact', t('dev.syncNow'), IconRefresh, 'sync'),
     command('find', t('dev.cmd.ring'), IconBell, 'ring'),
     command('find', t('dev.cmd.stop_ring'), IconBellOff, 'stop_ring'),
-    command('find', t('dev.cmd.locate'), IconMapPin, 'locate', ['android']),
-    command('lock', t('dev.cmd.lock'), IconLock, 'lock', ['android', 'windows']),
-    command('lock', t('dev.cmd.unlock_screen'), IconLockOpen, 'unlock_screen', ['android']),
-    command('rules', `${t('dev.pause')} (${fmt.duration(PAUSE * 60)})`, IconPlayerPause, 'pause_restrictions', undefined, { minutes: PAUSE }),
+    command('find', t('dev.cmd.locate'), IconMapPin, 'locate'),
+    command('lock', t('dev.cmd.lock'), IconLock, 'lock'),
+    command('lock', t('dev.cmd.unlock_screen'), IconLockOpen, 'unlock_screen'),
+    command('rules', `${t('dev.pause')} (${fmt.duration(PAUSE * 60)})`, IconPlayerPause, 'pause_restrictions', { minutes: PAUSE }),
     command('rules', t('dev.resume'), IconPlayerPlay, 'resume_restrictions'),
-    command('app', t('dev.cmd.update_app'), IconDownload, 'update_app', ['android', 'windows']),
+    command('app', t('dev.cmd.update_app'), IconDownload, 'update_app'),
   ];
 }
 
@@ -338,7 +342,7 @@ export function MessageForm({ onSend, sending, disabled }: { onSend: (m: Message
 }
 
 /** One-tap commands, a message, the override PIN, and ways to stop managing the device. */
-export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
+export function DeviceActionsPanel({ id, name, os }: { id: string; name: string; os: string }) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const can = useCan();
@@ -367,7 +371,7 @@ export function DeviceActionsPanel({ id, name }: { id: string; name: string }) {
       failed(e);
     }
   };
-  const quick = ['lock', 'unlock_screen', 'locate', 'update_app'] as const;
+  const quick = (['lock', 'unlock_screen', 'locate', 'update_app'] as const).filter((k) => works(k, os));
   return (
     <Stack>
       {can('devices.command', id) && (

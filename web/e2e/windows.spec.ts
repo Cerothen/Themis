@@ -43,6 +43,24 @@ test('a computer always has the software of a group', async ({ app, page }) => {
   await expect(page.getByRole('row', { name: /device\.software_set.*Study computer.*groups: Always there/ })).toBeVisible();
 });
 
+test('files start in a folder a computer has, and actions are those it can do', async ({ app, page }) => {
+  await page.goto('/devices/windows');
+  await page.locator('tr', { hasText: 'Study computer' }).getByRole('button', { name: 'Edit' }).click();
+  await app.tab('Actions');
+  await expect(app.button('Turn the screen off')).toBeVisible();
+  await expect(app.button('Unlock the screen')).toHaveCount(0);
+  await expect(app.button('Locate')).toHaveCount(0);
+  await app.tab('Files');
+  await app.button('Connect').click();
+  await expect(app.dialog().getByText('/C:/Users', { exact: true })).toBeVisible();
+  const device = (await app.api('GET', '/devices')).find((d: { name: string }) => d.name === 'Study computer');
+  const asked = (await app.api('GET', `/devices/${device.id}/commands`)).filter((c: { kind: string }) => c.kind === 'file_list');
+  expect(asked.map((c: { payload: unknown }) => c.payload)).toEqual([{ path: '/C:/Users' }]);
+  await app.dialog().getByRole('button', { name: 'Up', exact: true }).click();
+  await app.dialog().getByRole('button', { name: 'Up', exact: true }).click();
+  await expect(app.dialog().getByText('/', { exact: true })).toBeVisible();
+});
+
 test.describe('adding a computer', () => {
   // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture names from the pattern
   test.use({ allow: async ({}, use) => { await use([/^401 GET \/api\/v1\/me$/, /^404 POST \/api\/v1\/enrollments\/app$/]); } });
