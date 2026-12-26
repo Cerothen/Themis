@@ -413,10 +413,10 @@ func TestSignInWithProvider(t *testing.T) {
 		return c
 	}
 	sam := person()
-	var landed string
+	var landed, query string
 	sam.http.CheckRedirect = func(r *http.Request, _ []*http.Request) error {
 		if !strings.HasPrefix(r.URL.String(), idp.URL) && !strings.HasPrefix(r.URL.Path, "/api/") {
-			landed = r.URL.Path
+			landed, query = r.URL.Path, r.URL.RawQuery
 			return http.ErrUseLastResponse
 		}
 		return nil
@@ -429,6 +429,34 @@ func TestSignInWithProvider(t *testing.T) {
 	sam.do("GET", "/api/v1/me", nil, 200, &me)
 	sam.do("GET", "/api/v1/children", nil, 200, nil) // through the group of the claim
 	sam.do("GET", "/api/v1/users", nil, 403, nil)
+
+	// Proving it again takes a sign-in that is new, and by the same person.
+	a.mustExec(t, `UPDATE user SET is_admin = 1 WHERE username = 'sam'`)
+	var app obj
+	sam.do("GET", "/api/v1/app-id", nil, 200, &app)
+	if app["confirm"] != "oidc" || app["confirmed"] != false {
+		t.Fatalf("app-id: %v", app)
+	}
+	sam.do("POST", "/api/v1/app-id", obj{"uuid": app["uuid"]}, 403, nil)
+	confirm := func(with map[string]any, want string) {
+		t.Helper()
+		for k, v := range with {
+			claims[k] = v
+		}
+		landed, query = "", ""
+		sam.do("GET", "/api/v1/auth/oidc/start?confirm=true&returnTo=%2Fsettings%3Ftab%3Dserver", nil, 302, nil)
+		if landed != "/settings" || query != "confirm="+want+"&tab=server" {
+			t.Fatalf("%v: landed on %q with %q", with, landed, query)
+		}
+	}
+	confirm(nil, "not_fresh")
+	confirm(map[string]any{"auth_time": time.Now().Add(-time.Hour).Unix()}, "not_fresh")
+	confirm(map[string]any{"auth_time": time.Now().Unix(), "sub": "43"}, "failed")
+	sam.do("POST", "/api/v1/app-id", obj{"uuid": app["uuid"]}, 403, nil)
+	confirm(map[string]any{"sub": "42"}, "done")
+	sam.do("POST", "/api/v1/app-id", obj{"uuid": app["uuid"]}, 200, nil)
+	stranger := person()
+	stranger.do("GET", "/api/v1/auth/oidc/start?confirm=true", nil, 401, nil)
 
 	// A callback that this browser did not start is refused, and lands on the sign-in page.
 	other := person()

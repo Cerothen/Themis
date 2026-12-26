@@ -51,6 +51,9 @@ type Config struct {
 // Branding is the product's own name, for as long as nobody sets another in the web app.
 type Branding struct {
 	Name string `koanf:"name"`
+	// AppPrefix is what the Android app's id starts with; the server adds its own UUID. Changing
+	// it only counts for a UUID made afterwards.
+	AppPrefix string `koanf:"appPrefix"`
 }
 
 // Locked marks settings the web app may not change.
@@ -236,7 +239,7 @@ func Defaults() Config {
 		Transfers: Transfers{MaxMB: 500},
 		Maps:      Maps{TileURL: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", SearchURL: "https://nominatim.openstreetmap.org/search"},
 		Updates:   Updates{ReleasesURL: "https://api.github.com/repos/Cerothen/themis/releases?per_page=30"},
-		Branding:  Branding{Name: "Themis"},
+		Branding:  Branding{Name: "Themis", AppPrefix: "app.themis"},
 	}
 }
 

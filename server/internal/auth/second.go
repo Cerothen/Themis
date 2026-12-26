@@ -221,6 +221,35 @@ func (s *Service) Confirm(ctx context.Context, p *Principal, password, addr stri
 	return nil
 }
 
+// Ways for a person to prove again who they are.
+const (
+	ByPassword = "password"
+	ByOIDC     = "oidc"
+	ByNothing  = "none" // whoever vouches for them, such as a proxy, can't be asked again
+)
+
+// HowToConfirm is how p can prove who they are again.
+func (s *Service) HowToConfirm(ctx context.Context, p *Principal) (string, error) {
+	switch p.Provider {
+	case "oidc":
+		return ByOIDC, nil
+	case "builtin":
+		if ok, err := s.hasPassword(ctx, p.UserID); err != nil || ok {
+			return ByPassword, err
+		}
+	}
+	return ByNothing, nil
+}
+
+// Confirmed reports whether p proved a moment ago who they are, as far as they can.
+func (s *Service) Confirmed(ctx context.Context, p *Principal) error {
+	how, err := s.HowToConfirm(ctx, p)
+	if err != nil || how == ByNothing {
+		return err
+	}
+	return s.confirmed(ctx)
+}
+
 func (s *Service) confirmed(ctx context.Context) error {
 	if s.Now().Unix() > s.Sessions.GetInt64(ctx, sessConfirmed) {
 		return ErrUnconfirmed

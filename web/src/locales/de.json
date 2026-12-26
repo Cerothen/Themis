@@ -682,6 +682,8 @@
       "call_emergency": "Notruf",
       "device_quiet": "Gerät meldet sich nicht",
       "device_tier_drop": "Kontrollstufe gesunken",
+      "device_update_blocked": "App-Update blockiert",
+      "device_other_agent": "Zweite Geräte-App gefunden",
       "time_overuse": "Zeitüberschreitung",
       "earning_revoked": "Durch Lernspiele geklickt",
       "chore_ticked": "Aufgabe abgehakt",

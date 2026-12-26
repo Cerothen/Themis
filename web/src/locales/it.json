@@ -682,6 +682,8 @@
       "call_emergency": "Chiamata di emergenza",
       "device_quiet": "Dispositivo non risponde",
       "device_tier_drop": "Livello di controllo ridotto",
+      "device_update_blocked": "Aggiornamento dell’app bloccato",
+      "device_other_agent": "Trovata una seconda app di gestione",
       "time_overuse": "Avviso di uso eccessivo",
       "earning_revoked": "Clic a caso nei giochi educativi",
       "chore_ticked": "Faccenda completata",

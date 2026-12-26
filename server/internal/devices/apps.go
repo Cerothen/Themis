@@ -4,14 +4,16 @@ import (
 	"context"
 )
 
-// defaultAgent is the Android app's id unless it is built with another one (themisApplicationId).
+// defaultAgent is the id the Android app is built with (themisApplicationId). Servers give it one of
+// their own (package appid).
 const defaultAgent = "io.github.cerothen.themis"
 
 // isOwn is the condition that an app id is the app that manages devices: the Android app, built in
-// or uploaded, and on Windows its program, its folder (older versions list that) or its entry
+// or under the name a device reports, and on Windows its program, its folder (older versions list that) or its entry
 // under Installed apps (names: agents/windows/win/brand.go).
 func isOwn(id string) string {
-	return `(` + id + ` IN (SELECT '` + defaultAgent + `' UNION SELECT package_name FROM agent_package WHERE package_name <> '')
+	return `(` + id + ` IN (SELECT '` + defaultAgent + `' UNION SELECT package_name FROM agent_package WHERE package_name <> ''
+		UNION SELECT package_name FROM device WHERE package_name <> '')
 		OR lower(` + id + `) IN ('themis', 'themis-agent.exe', 'themisagent') OR ` + id + ` LIKE '%\themis\*' OR ` + id + ` LIKE '%\themis-agent.exe' OR ` + id + ` LIKE '%\themisagent')`
 }
 

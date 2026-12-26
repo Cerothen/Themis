@@ -682,6 +682,8 @@
       "call_emergency": "Appel d'urgence",
       "device_quiet": "Appareil silencieux",
       "device_tier_drop": "Niveau de contrôle réduit",
+      "device_update_blocked": "Mise à jour de l’app bloquée",
+      "device_other_agent": "Deuxième app de gestion trouvée",
       "time_overuse": "Dépassement de temps",
       "earning_revoked": "Réponses au hasard dans les jeux éducatifs",
       "chore_ticked": "Tâche cochée",

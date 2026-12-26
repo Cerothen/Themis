@@ -18,6 +18,7 @@ import (
 	"sync"
 
 	"github.com/Cerothen/themis/server/internal/apkstamp"
+	"github.com/Cerothen/themis/server/internal/appid"
 	"github.com/Cerothen/themis/server/internal/exestamp"
 	"github.com/Cerothen/themis/server/internal/ids"
 	"github.com/Cerothen/themis/server/internal/release"
@@ -42,6 +43,8 @@ type Package struct {
 	IsDefault   bool   `json:"isDefault"`
 	Debug       bool   `json:"debug" doc:"A debug build: it keeps a log and accepts a test PIN"`
 	CreatedAt   string `json:"createdAt"`
+	// Signers is only set in the answer to a device.
+	Signers []string `json:"signers,omitempty" doc:"For the device that asks: the certificates (hex SHA-256) its installed app may be signed with to accept this package as an update"`
 }
 
 var (
@@ -57,8 +60,11 @@ type Store struct {
 	DataDir string
 	// Signing is the key every app is signed with.
 	Signing *signing.Key
+	// Names are the names this server gives the Android app.
+	Names *appid.Store
 
 	resign sync.Mutex
+	copies map[string]Package // by path: the default app under names used before
 }
 
 // File is where a package's bytes are kept.
@@ -145,14 +151,6 @@ func (s *Store) Add(ctx context.Context, osName, name, version, user string, r i
 			return nil, errors.Join(ErrInvalid, err)
 		}
 		p.Version, p.PackageName, p.VersionCode, p.MinSDK, p.Debug = info.VersionName, info.Package, info.VersionCode, info.MinSDK, info.Debug
-		var other string
-		err = s.DB.QueryRowContext(ctx, `SELECT package_name FROM agent_package WHERE os = 'android' AND package_name <> ? LIMIT 1`, info.Package).Scan(&other)
-		if err == nil {
-			return nil, errors.Join(ErrInvalid, errors.New("the app id differs from the stored "+other+"; devices could not update to it"))
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return nil, err
-		}
 	}
 	if osName == "windows" {
 		b, err := os.ReadFile(tmp)
@@ -192,20 +190,26 @@ func (s *Store) Add(ctx context.Context, osName, name, version, user string, r i
 	return s.Get(ctx, id)
 }
 
-// sign signs the app at path with the server's key, in place, and notes what changed in p.
+// sign signs the app at path with the server's key, in place, and notes what changed in p. The
+// Android app gets this server's name on the way.
 func (s *Store) sign(ctx context.Context, path string, p *Package) error {
-	cert, key, err := s.Signing.Get()
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	b, err := os.ReadFile(path)
+	cert, key, err := s.Signing.Get()
 	if err != nil {
 		return err
 	}
 	if p.OS == "windows" {
 		b, err = exestamp.Sign(ctx, b, nil, cert, key)
 	} else {
-		b, err = apkstamp.Sign(b, cert, key)
+		var name appid.Name
+		if name, _, err = s.Names.Get(); err != nil {
+			return err
+		}
+		b, err = s.signAs(b, p.PackageName, name.Package)
+		p.PackageName = name.Package
 	}
 	if err != nil {
 		return err
@@ -223,8 +227,109 @@ func (s *Store) sign(ctx context.Context, path string, p *Package) error {
 	return nil
 }
 
-// Resign signs every stored app that carries another key's signature. It runs after the key
-// changed and at every start, which finishes a run that was cut short.
+// signAs signs an Android app under the app id to; from is the one it has.
+func (s *Store) signAs(apk []byte, from, to string) ([]byte, error) {
+	first, keys, err := s.Signing.History()
+	if err != nil {
+		return nil, err
+	}
+	if from != to {
+		if apk, err = apkstamp.Rename(apk, to); err != nil {
+			return nil, err
+		}
+	}
+	return apkstamp.Sign(apk, first, keys...)
+}
+
+// ForDevice is the package an OS runs, as one device needs it: the Android app under the name it
+// has there. pkg is that name and sdk its Android version. An Android app that this server never
+// gave out, such as one from a store, gets ErrNotFound.
+func (s *Store) ForDevice(ctx context.Context, osName, pkg string, sdk int) (*Package, string, error) {
+	p, err := s.Default(ctx, osName)
+	if err != nil || osName != "android" {
+		if err != nil {
+			return nil, "", err
+		}
+		return p, s.File(p.ID), nil
+	}
+	if known, err := s.Names.Knows(pkg); err != nil || !known {
+		return nil, "", errors.Join(err, ErrNotFound)
+	}
+	path := s.File(p.ID)
+	if pkg != p.PackageName {
+		if path, err = s.copyAs(p, pkg); err != nil {
+			return nil, "", err
+		}
+	}
+	p.Signers, err = s.Accepted(sdk)
+	return p, path, err
+}
+
+// rotationSDK is the first Android that accepts a new key because an old one vouches for it.
+const rotationSDK = 28
+
+// Accepted are the certificates an installed app may have to be updated on that Android version.
+func (s *Store) Accepted(sdk int) ([]string, error) {
+	first, keys, err := s.Signing.History()
+	if err != nil {
+		return nil, err
+	}
+	if sdk > 0 && sdk < rotationSDK {
+		return []string{signing.Fingerprint(first.Cert)}, nil
+	}
+	out := make([]string, len(keys))
+	for i, k := range keys {
+		out[i] = signing.Fingerprint(k.Cert)
+	}
+	return out, nil
+}
+
+// copyAs makes p under another name, once, and changes p to describe that copy.
+func (s *Store) copyAs(p *Package, name string) (string, error) {
+	s.resign.Lock()
+	defer s.resign.Unlock()
+	path := s.File(p.ID) + "@" + name
+	if c, ok := s.copies[path]; ok {
+		if _, err := os.Stat(path); err == nil {
+			p.PackageName, p.SHA256, p.Size = c.PackageName, c.SHA256, c.Size
+			return path, nil
+		}
+	}
+	b, err := os.ReadFile(s.File(p.ID))
+	if err != nil {
+		return "", err
+	}
+	if b, err = s.signAs(b, p.PackageName, name); err != nil {
+		return "", err
+	}
+	tmp := path + ".new"
+	defer os.Remove(tmp)
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(b)
+	p.PackageName, p.SHA256, p.Size = name, hex.EncodeToString(sum[:]), int64(len(b))
+	if s.copies == nil {
+		s.copies = map[string]Package{}
+	}
+	s.copies[path] = *p
+	return path, nil
+}
+
+// dropCopies removes what copyAs made of a package.
+func (s *Store) dropCopies(id string) {
+	l, _ := filepath.Glob(s.File(id) + "@*")
+	for _, f := range l {
+		_ = os.Remove(f)
+		delete(s.copies, f)
+	}
+}
+
+// Resign signs every stored app that carries another key's signature or another name. It runs
+// after either changed and at every start, which finishes a run that was cut short.
 func (s *Store) Resign(ctx context.Context) error {
 	s.resign.Lock()
 	defer s.resign.Unlock()
@@ -236,14 +341,19 @@ func (s *Store) Resign(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	name, _, err := s.Names.Get()
+	if err != nil {
+		return err
+	}
 	for _, p := range l {
-		if !Signed(p.OS) || p.SignedBy == info.Fingerprint {
+		if !Signed(p.OS) || p.SignedBy == info.Fingerprint && (p.OS != "android" || p.PackageName == name.Package) {
 			continue
 		}
+		s.dropCopies(p.ID)
 		if err := s.sign(ctx, s.File(p.ID), &p); err != nil {
 			return fmt.Errorf("sign %s: %w", p.Name, err)
 		}
-		if _, err := s.DB.ExecContext(ctx, `UPDATE agent_package SET sha256 = ?, size = ?, signed_by = ? WHERE id = ?`, p.SHA256, p.Size, p.SignedBy, p.ID); err != nil {
+		if _, err := s.DB.ExecContext(ctx, `UPDATE agent_package SET sha256 = ?, size = ?, signed_by = ?, package_name = ? WHERE id = ?`, p.SHA256, p.Size, p.SignedBy, p.PackageName, p.ID); err != nil {
 			return err
 		}
 	}
@@ -368,6 +478,9 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	if _, err := s.DB.ExecContext(ctx, `DELETE FROM agent_package WHERE id = ?`, id); err != nil {
 		return err
 	}
+	s.resign.Lock()
+	s.dropCopies(id)
+	s.resign.Unlock()
 	if err := os.Remove(s.File(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
