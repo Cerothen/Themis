@@ -101,7 +101,7 @@ Who may do this has the permission *Upload apps and install, update or remove so
 | An uploaded file | Android | `.apk`, or an app in parts as `.apks`, `.apkm` or `.xapk`. With full control it installs by itself, otherwise whoever uses the device confirms it |
 | Google Play | Android | Paste the link of the app or its package ID. The store's page opens on the device and the app presses **Install** there. That needs the screen on and unlocked and the accessibility service; otherwise a notification asks for a tap. Buying isn't possible this way |
 | App Store | iPhone and iPad | A notification opens the app's page. Apple lets only a person install it |
-| Package managers | Windows | Search winget, Chocolatey or UniGetUI, and install, update or remove packages. See [Windows computers](windows.md#install-software) |
+| Package managers | Windows | Search winget, Chocolatey or UniGetUI, and install packages; the table below updates and removes them. See [Windows computers](windows.md#install-software) |
 | An uploaded file | Windows | `.msi` and `.msix` install by themselves. An `.exe` needs the arguments that keep it from asking questions, often `/S`; the maker's site names them |
 
 Uploaded files stay in the software library for other devices until you delete them there.

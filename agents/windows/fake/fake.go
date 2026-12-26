@@ -250,7 +250,8 @@ func (c *Computer) Install(in core.Install) (string, error) {
 
 func (c *Computer) Packages() (core.Packages, error) {
 	return core.Packages{Managers: []core.Manager{{ID: "winget", Installed: true}, {ID: "chocolatey"}, {ID: "unigetui"}},
-		Packages: []core.Package{{Manager: "winget", ID: "Git.Git", Name: "Git", Version: "2.40", Available: "2.47"}}}, nil
+		Packages: []core.Package{{Manager: "winget", ID: "Git.Git", Name: "Git", Version: "2.40", Available: "2.47"},
+			{Manager: "manual", ID: `ARP\Paint_is1`, Name: "Paint", Version: "1.0", Apps: []string{"paint.exe"}}}}, nil
 }
 
 func (c *Computer) FindPackages(manager, query string) ([]core.Package, error) {

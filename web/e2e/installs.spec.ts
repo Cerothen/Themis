@@ -110,25 +110,52 @@ test('an app from the store and a file go to a tablet, and the list says what is
 });
 
 test('package managers of a Windows computer', async ({ app, page }) => {
-  const git = { manager: 'winget', id: 'Git.Git', name: 'Git', version: '2.40', available: '2.47' };
+  const packages = [
+    { manager: 'winget', id: 'Git.Git', name: 'Git', version: '2.40', available: '2.47', apps: ['git-bash.exe', 'c:/git/*'] },
+    { manager: 'manual', id: 'ARP\\Paint_is1', name: 'Paint 1.0', version: '1.0', apps: ['paint.exe'] },
+    { manager: 'manual', id: 'ARP\\{1-2}', name: 'Some Runtime', version: '14' },
+    { manager: 'unigetui', id: 'npm/typescript', name: 'TypeScript', version: '5.9' },
+  ];
+  await page.route('**/api/v1/devices/*/apps', (route) => route.fulfill({ json: [
+    { package: 'git-bash.exe', label: 'Git Bash', launchable: true, system: false },
+    { package: 'c:/git/*', label: 'Git', launchable: false, system: false },
+    { package: 'paint.exe', label: 'Paint', launchable: true, system: false },
+    { package: 'example.blocks_8wekyb3d8bbwe', label: 'Blocks', launchable: true, system: false },
+    { package: 'notepad.exe', label: 'Notepad', launchable: true, system: true },
+  ] }));
   const commands = await play(page, (c) => {
-    if (c.kind === 'package_list') return { managers: [{ id: 'winget', installed: true }, { id: 'chocolatey', installed: false }, { id: 'unigetui', installed: false }], packages: [git] };
+    if (c.kind === 'package_list') return { managers: [{ id: 'winget', installed: true }, { id: 'chocolatey', installed: false }, { id: 'unigetui', installed: false }], packages };
     if (c.kind === 'package_search') return { packages: [{ manager: 'winget', id: 'Mozilla.Firefox', name: 'Mozilla Firefox', version: '146.0' }] };
     return { message: 'Fine' };
   }, 'windows');
   await open(page, 'windows');
   await app.tab('Apps');
+  // The computer is asked by itself, and each program is there once, with its source.
+  const from = (row: RegExp, source: string) => expect(page.getByRole('row', { name: row })).toContainText(source);
+  await from(/Git Bash/, 'winget');
+  await expect(page.getByRole('row', { name: /Git/ })).toHaveCount(1);
+  await from(/paint\.exe/, 'Manual');
+  await from(/Some Runtime/, 'Manual');
+  await from(/TypeScript/, 'npm (UniGetUI)');
+  await from(/Blocks/, 'Microsoft Store');
+  await from(/Notepad/, 'Windows');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.getByRole('row', { name: /Some Runtime/ }).getByRole('button').last().click();
+  await expect(page.getByRole('menuitem', { name: 'Suspend' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Uninstall' }).click();
+  await page.getByRole('button', { name: 'Uninstall', exact: true }).click();
+  await expect(page.getByText('Remove Some Runtime: Done')).toBeVisible();
+  // Something changed, so it is asked again.
+  await expect.poll(() => commands.filter((c) => c.kind === 'package_list').length).toBe(2);
   await page.getByText('Package managers', { exact: true }).click();
-  await app.button('Get the list').click();
-  await expect(page.getByRole('row', { name: /Git\.Git/ })).toBeVisible();
   await app.button('Install Chocolatey').click();
   await page.getByRole('row', { name: /Git\.Git/ }).getByRole('button', { name: 'Update' }).click();
   await page.getByLabel('Name of the software').fill('firefox');
   await page.keyboard.press('Enter');
   await page.getByRole('row', { name: /Mozilla\.Firefox/ }).getByRole('button', { name: 'Install' }).click();
   await expect(page.getByText('Install Mozilla Firefox: Done')).toBeVisible();
-  expect(commands.map((c) => [c.kind, c.payload.manager ?? c.payload.source, c.payload.id ?? c.payload.query])).toEqual([
-    ['package_list', undefined, undefined], ['install_manager', 'chocolatey', undefined], ['package_update', 'winget', 'Git.Git'],
+  expect(commands.filter((c) => c.kind !== 'package_list').map((c) => [c.kind, c.payload.manager ?? c.payload.source, c.payload.id ?? c.payload.query ?? c.payload.package])).toEqual([
+    ['uninstall_app', undefined, 'ARP\\{1-2}'], ['install_manager', 'chocolatey', undefined], ['package_update', 'winget', 'Git.Git'],
     ['package_search', 'winget', 'firefox'], ['install_app', 'winget', 'Mozilla.Firefox'],
   ]);
   // Leaves the computer to the tests that change it.

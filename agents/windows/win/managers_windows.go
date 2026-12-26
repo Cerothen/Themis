@@ -2,6 +2,7 @@ package win
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"github.com/UserExistsError/conpty"
 	"golang.org/x/sys/windows"
@@ -194,10 +196,7 @@ func (h *host) change(what, manager, id, name string, s core.Seat) (string, erro
 	if !ok || via == "" || id == "" || id[0] == '-' {
 		return "", errors.New("name the package manager too, such as npm/typescript")
 	}
-	if err := h.wakeUniget(file); err != nil {
-		return "", err
-	}
-	out, code, err := tool(installLimit, 0, file, "package", what, "--manager", via, "--id", id, "--wait", "true")
+	out, code, err := h.uniget.run(installLimit, file, "package", what, "--manager", via, "--id", id, "--wait", "true")
 	return said(done, out, code, err)
 }
 
@@ -298,17 +297,38 @@ func (h *host) Packages() (l core.Packages, _ error) {
 		return newer(chocoRows(out), chocoRows(updates)), nil
 	})
 	add("unigetui", func(file string) ([]core.Package, error) {
-		if err := h.wakeUniget(file); err != nil {
-			return nil, err
-		}
-		out, _, err := tool(listLimit, 0, file, "package", "installed")
+		out, _, err := h.uniget.run(listLimit, file, "package", "installed")
 		if err != nil {
 			return nil, err
 		}
 		own["msstore"] = own["winget"]
 		return unigetRows(out, own)
 	})
+	_, _ = h.Apps() // so that the ids of the apps are known
+	l.Packages = sources(l.Packages, h.programs.entries(), chocoNotes(l.Packages))
 	return l, nil
+}
+
+// chocoNotes are the entries under Installed apps of each Chocolatey package.
+func chocoNotes(l []core.Package) map[string][]string {
+	keys := map[string][]string{}
+	for _, p := range l {
+		if p.Manager != "chocolatey" {
+			continue
+		}
+		at := programData("chocolatey", ".chocolatey", p.ID+"."+p.Version, ".registry")
+		if !exists(at) { // the folder's name can have the version with another number of zeros
+			all, _ := filepath.Glob(programData("chocolatey", ".chocolatey", p.ID+".[0-9]*", ".registry"))
+			if len(all) == 0 {
+				continue
+			}
+			at = all[len(all)-1]
+		}
+		if b, err := small(at, 4<<20); err == nil {
+			keys[p.ID] = chocoKeys(b)
+		}
+	}
+	return keys
 }
 
 func (h *host) FindPackages(manager, query string) ([]core.Package, error) {
@@ -331,10 +351,7 @@ func (h *host) FindPackages(manager, query string) ([]core.Package, error) {
 		}
 		l = chocoRows(out)
 	default:
-		if err := h.wakeUniget(file); err != nil {
-			return nil, err
-		}
-		out, _, err := tool(listLimit, 0, file, "package", "search", "--query", query, "--max-results", "50")
+		out, _, err := h.uniget.run(listLimit, file, "package", "search", "--query", query, "--max-results", "50")
 		if err != nil {
 			return nil, err
 		}
@@ -345,28 +362,106 @@ func (h *host) FindPackages(manager, query string) ([]core.Package, error) {
 	return append([]core.Package{}, l...), nil
 }
 
-// wakeUniget makes sure that UniGetUI works in the background, which its command line needs.
-func (h *host) wakeUniget(file string) error {
-	const noSession = 3
-	asleep := func() bool {
-		_, code, err := tool(time.Minute, 0, file, "status")
-		return err != nil || code == noSession
+// uniget is a UniGetUI of our own in the background, which its command line needs. One that a person
+// opened can't be used: its key is in that person's account. The two are kept apart by the name of
+// the pipe, which nobody can guess and take before.
+type uniget struct {
+	mu   sync.Mutex
+	pipe string
+	job  windows.Handle // closing it ends the program, also when this service ends
+	busy int
+	idle *time.Timer
+}
+
+const unigetIdle = 10 * time.Minute
+
+func (u *uniget) run(limit time.Duration, file string, args ...string) (string, uint32, error) {
+	u.mu.Lock()
+	if err := u.wake(file); err != nil {
+		u.mu.Unlock()
+		return "", 0, err
 	}
-	if !asleep() {
+	u.busy++
+	u.mu.Unlock()
+	defer func() {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		u.busy--
+		if u.idle != nil {
+			u.idle.Stop()
+		}
+		u.idle = time.AfterFunc(unigetIdle, func() {
+			u.mu.Lock()
+			defer u.mu.Unlock()
+			if u.busy == 0 {
+				u.end()
+			}
+		})
+	}()
+	return tool(limit, 0, file, append(args, "--transport", "named-pipe", "--pipe-name", u.pipe)...)
+}
+
+func (u *uniget) end() {
+	if u.job != 0 {
+		_ = windows.CloseHandle(u.job)
+		u.job = 0
+	}
+}
+
+func (u *uniget) awake(file string) bool {
+	out, _, err := tool(time.Minute, 0, file, "status", "--transport", "named-pipe", "--pipe-name", u.pipe)
+	return err == nil && unigetRuns(out)
+}
+
+func (u *uniget) wake(file string) error {
+	if u.pipe == "" {
+		u.pipe = "UniGetUI." + rand.Text()
+	}
+	if u.job != 0 && (u.busy > 0 || u.awake(file)) {
 		return nil
 	}
-	c := exec.Command(filepath.Join(filepath.Dir(file), "UniGetUI.exe"), "--headless")
-	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
-	if err := c.Start(); err != nil {
+	u.end()
+	job, err := windows.CreateJobObject(nil, nil)
+	if err != nil {
 		return err
 	}
-	go func() { _ = c.Wait() }()
-	for range 20 {
-		time.Sleep(3 * time.Second)
-		if !asleep() {
+	u.job = job
+	limits := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{BasicLimitInformation: windows.JOBOBJECT_BASIC_LIMIT_INFORMATION{LimitFlags: windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE}}
+	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits))); err != nil {
+		u.end()
+		return err
+	}
+	c := exec.Command(filepath.Join(filepath.Dir(file), "UniGetUI.exe"), "--headless", "--ipc-api-transport", "named-pipe", "--ipc-api-pipe-name", u.pipe)
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	if err := c.Start(); err != nil {
+		u.end()
+		return err
+	}
+	p, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false, uint32(c.Process.Pid))
+	if err == nil {
+		err = windows.AssignProcessToJobObject(job, p)
+		_ = windows.CloseHandle(p)
+	}
+	if err != nil {
+		_ = c.Process.Kill()
+		_ = c.Wait()
+		u.end()
+		return err
+	}
+	ended := make(chan struct{})
+	go func() { _ = c.Wait(); close(ended) }()
+	for late := time.Now().Add(2 * time.Minute); time.Now().Before(late); {
+		select {
+		case <-ended:
+			u.end()
+			return errors.New("UniGetUI ended right after its start in the background; update it, or do without it")
+		case <-time.After(2 * time.Second):
+		}
+		if u.awake(file) {
 			return nil
 		}
 	}
+	u.end()
 	return errors.New("UniGetUI didn't start in the background")
 }
 

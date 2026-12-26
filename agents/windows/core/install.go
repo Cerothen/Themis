@@ -36,14 +36,16 @@ type Manager struct {
 
 // Package is software that a package manager knows.
 type Package struct {
-	Manager   string `json:"manager"`
+	Manager   string `json:"manager"` // "manual" for a program that no package manager knows
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Version   string `json:"version,omitempty"`
 	Available string `json:"available,omitempty"`
+	// Apps are its ids in the device's list of apps.
+	Apps []string `json:"apps,omitempty"`
 }
 
-// Packages is what the package managers have installed.
+// Packages is what is installed, each program once, with the package manager it came from.
 type Packages struct {
 	Managers []Manager `json:"managers"`
 	Packages []Package `json:"packages"`

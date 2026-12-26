@@ -32,10 +32,21 @@ Programs are named by file name, folder or publisher in a [software group](group
 
 ## Install software
 
-Your own installers are in the [software library](software.md). For package managers use the device's **Apps** tab, **Package managers**: **Get the list** asks the computer what it has; a package with a new version has an **Update** button.
+Your own installers are in the [software library](software.md). For package managers use the device's **Apps** tab, **Package managers**: search there and install.
+
+The table on the same tab has every program once, whether it came from an installer or a package manager. **Source** says which:
+
+| Source | Meaning |
+| --- | --- |
+| winget, Chocolatey | The package manager knows the program and can update and remove it. winget also recognizes many programs that were installed by hand |
+| npm (UniGetUI) and the like | The package manager behind UniGetUI |
+| Manual | Installed another way, such as with a downloaded installer |
+| Microsoft Store, Windows | An app of the Store; a part of Windows |
+
+A program with a new version has an **Update** button. The computer is asked when you open the tab, which can take a minute; **Get it again** asks once more.
 
 - **winget** comes with Windows 11 and most of Windows 10.
-- **Chocolatey** and **UniGetUI** aren't part of Windows. **Install** beside their name sets each up in one go. UniGetUI also reaches npm, pip, Scoop, PowerShell and more; packages of winget and Chocolatey are only listed once.
+- **Chocolatey** and **UniGetUI** aren't part of Windows. **Install** beside their name sets each up in one go. UniGetUI also reaches npm, pip, Scoop, PowerShell and more, mostly tools for programmers. For ordinary programs and games winget and Chocolatey are enough. It works in the background by itself; nobody has to open it.
 - A program that sits in a folder the child can change, such as one a child installed for their own account, may have to be uninstalled on the computer itself. Themis doesn't start such an uninstaller with its own rights, because a child could have swapped it.
 
 Everything installs for all accounts of the computer. A program whose maker allows only one account goes into the account that is signed in.

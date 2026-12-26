@@ -42,6 +42,8 @@ type host struct {
 	users    map[uint32]account
 	covering time.Time // since when the cover is wanted but not seen
 
+	uniget uniget
+
 	scans sync.Mutex // one search for Bluetooth LE devices at a time
 }
 

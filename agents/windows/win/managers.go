@@ -3,7 +3,9 @@ package win
 import (
 	"cmp"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -105,7 +107,7 @@ func chocoRows(out string) (l []core.Package) {
 }
 
 // unigetRows reads UniGetUI's JSON. A package's id here names the manager behind it: npm/typescript.
-// Those that have a list of their own are left out.
+// Those that have a list of their own are left out, and so are those that only read Windows' own lists.
 func unigetRows(out string, without map[string]bool) ([]core.Package, error) {
 	i := strings.IndexByte(out, '{')
 	if i < 0 {
@@ -123,12 +125,104 @@ func unigetRows(out string, without map[string]bool) ([]core.Package, error) {
 	}
 	var l []core.Package
 	for _, p := range a.Packages {
-		if p.ID == "" || p.Manager == "" || without[strings.ToLower(p.Manager)] {
+		switch m := strings.ToLower(p.Manager); {
+		case p.ID == "" || m == "" || without[m]:
+			continue
+		case without != nil && slices.Contains([]string{"installer", "microsoftstore"}, strings.NewReplacer("-", "", " ", "").Replace(m)):
 			continue
 		}
 		l = append(l, core.Package{Manager: "unigetui", ID: strings.ToLower(p.Manager) + "/" + p.ID, Name: p.Name, Version: p.Version, Available: p.NewVersion})
 	}
 	return l, nil
+}
+
+// unigetRuns reads the answer of "uniget status", which is no failure when nothing runs.
+func unigetRuns(out string) bool {
+	i := strings.IndexByte(out, '{')
+	var a struct{ Running bool }
+	return i >= 0 && json.NewDecoder(strings.NewReader(out[i:])).Decode(&a) == nil && a.Running
+}
+
+// chocoKeys reads which entries under Installed apps came with a package: Chocolatey notes them in
+// a file named .registry.
+func chocoKeys(b []byte) (keys []string) {
+	var a struct {
+		Keys []struct {
+			Path string `xml:"KeyPath"`
+		} `xml:"keys>key"`
+	}
+	if xml.Unmarshal([]byte(strings.TrimPrefix(string(b), "\ufeff")), &a) != nil {
+		return nil
+	}
+	for _, k := range a.Keys {
+		if key := k.Path[strings.LastIndexByte(k.Path, '\\')+1:]; key != "" {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
+// arp stands before the key of an entry under Installed apps where an id is expected, as winget writes it.
+const arp = `ARP\`
+
+// entry is a program under Installed apps, or an app of the Store, with the ids that the list of
+// apps has for it.
+type entry struct {
+	key, name, version string
+	store              bool
+	apps               []string
+}
+
+// sources says for each package which apps of the device it is, and adds the programs that no
+// package manager knows. winget also recognizes what others installed, so Chocolatey's own notes
+// (keys, by package) count first.
+func sources(found []core.Package, entries []entry, keys map[string][]string) []core.Package {
+	by := make([]string, len(entries))
+	link := func(p *core.Package, fits func(entry) bool) (known bool) {
+		for i, e := range entries {
+			if !fits(e) {
+				continue
+			}
+			if by[i] == "" || by[i] == p.Manager {
+				by[i] = p.Manager
+				p.Apps = append(p.Apps, e.apps...)
+			} else {
+				known = true
+			}
+		}
+		return known && len(p.Apps) == 0
+	}
+	out := []core.Package{}
+	for _, p := range found {
+		if p.Manager == "chocolatey" {
+			link(&p, func(e entry) bool {
+				return !e.store && slices.ContainsFunc(keys[p.ID], func(k string) bool { return strings.EqualFold(k, e.key) })
+			})
+		}
+		if p.Manager != "winget" {
+			out = append(out, p)
+		}
+	}
+	for _, p := range found {
+		if p.Manager != "winget" {
+			continue
+		}
+		start, cut := strings.CutSuffix(p.Name, "…")
+		named := func(e entry) bool { return e.name == p.Name || cut && strings.HasPrefix(e.name, start) }
+		fits := func(e entry) bool { return named(e) && e.version == p.Version }
+		if !slices.ContainsFunc(entries, fits) { // two versions can be there side by side
+			fits = named
+		}
+		if !link(&p, fits) {
+			out = append(out, p)
+		}
+	}
+	for i, e := range entries {
+		if by[i] == "" && !e.store {
+			out = append(out, core.Package{Manager: "manual", ID: arp + e.key, Name: e.name, Version: e.version, Apps: e.apps})
+		}
+	}
+	return out
 }
 
 // newer puts the updates that were found into a list of what is installed.

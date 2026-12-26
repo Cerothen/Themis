@@ -463,6 +463,36 @@ func uninstallers() (out []uninstaller) {
 	return out
 }
 
+// entries are the programs under Installed apps and the apps of the Store, with their ids in the
+// list that installed made last.
+func (p *programs) entries() (out []entry) {
+	var list []uninstaller
+	seen := map[string]bool{}
+	for _, u := range uninstallers() {
+		// Without a way to remove it, Windows doesn't show an entry either.
+		if id := u.key + "\n" + u.name; u.name != "" && !u.hidden && !own(u.key) && (u.msi || u.plain != "" || u.quiet != "") && !seen[id] {
+			seen[id] = true
+			list = append(list, u)
+		}
+	}
+	apps := map[string][]string{}
+	p.mu.Lock()
+	for id, at := range p.at {
+		if p.open[id].Store {
+			out = append(out, entry{key: id, name: p.store[id].label, version: p.store[id].version, store: true, apps: []string{id}})
+		} else if u := owner(list, at); u != nil {
+			apps[u.key+"\n"+u.name] = append(apps[u.key+"\n"+u.name], id)
+		}
+	}
+	p.mu.Unlock()
+	for _, u := range list {
+		ids := apps[u.key+"\n"+u.name]
+		slices.Sort(ids)
+		out = append(out, entry{key: u.key, name: u.name, version: u.version, apps: ids})
+	}
+	return out
+}
+
 // uninstall removes a program without questions, or says why that can't be done.
 func (p *programs) uninstall(id string) (string, error) {
 	p.mu.Lock()
@@ -475,10 +505,20 @@ func (p *programs) uninstall(id string) (string, error) {
 		}
 		return "Removed " + label, nil
 	}
-	if at == "" {
+	list := uninstallers()
+	var u *uninstaller
+	if key, ok := strings.CutPrefix(id, arp); ok {
+		if own(key) {
+			return "", errors.New("this app manages the computer and can't be removed that way")
+		}
+		if i := slices.IndexFunc(list, func(u uninstaller) bool { return u.key == key && u.name != "" }); i >= 0 {
+			u = &list[i]
+		}
+	} else if at == "" {
 		return "", errors.New("this program isn't in the Start menu, so it isn't known where it is")
+	} else {
+		u = owner(list, at)
 	}
-	u := owner(uninstallers(), at)
 	if u == nil {
 		return "", errors.New("Windows has no entry for removing it (it may belong to one account only)")
 	}

@@ -64,3 +64,56 @@ func TestOtherManagers(t *testing.T) {
 		t.Errorf("reason: %q", s)
 	}
 }
+
+func TestUnigetStatus(t *testing.T) {
+	for out, want := range map[string]bool{`{"running":true,"transport":"named-pipe"}`: true, `{"running":false}`: false, "": false, "uniget: Could not start": false} {
+		if unigetRuns(out) != want {
+			t.Errorf("%q: not %v", out, want)
+		}
+	}
+	l, err := unigetRows(`{"status":"success","packages":[{"id":"VLC","manager":"installer"},{"id":"9N","manager":"microsoft-store"},{"id":"7zip","manager":"scoop"}]}`, map[string]bool{})
+	if err != nil || len(l) != 1 || l[0].ID != "scoop/7zip" {
+		t.Errorf("Windows' own lists: %+v %v", l, err)
+	}
+}
+
+func TestSources(t *testing.T) {
+	keys := chocoKeys([]byte("\ufeff" + `<?xml version="1.0" encoding="utf-8"?><registrySnapshot xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><user>S-1-5-18</user><keys><key installerType="InnoSetup" displayName="Git"><RegistryView>Registry64</RegistryView><KeyPath>HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Git_is1</KeyPath><UninstallString><![CDATA["C:\Git\unins000.exe"]]></UninstallString></key></keys></registrySnapshot>`))
+	if !reflect.DeepEqual(keys, []string{"Git_is1"}) {
+		t.Fatalf("notes: %q", keys)
+	}
+	found := []core.Package{
+		{Manager: "winget", ID: "Git.Git", Name: "Git", Version: "2.47"},
+		{Manager: "winget", ID: "Mozilla.Firefox", Name: "Mozilla Firefox (x64 en-US)", Version: "146"},
+		{Manager: "winget", ID: "Long.Name", Name: "A very long na…", Version: "1"},
+		{Manager: "winget", ID: "Tool.8", Name: "Tool", Version: "8"},
+		{Manager: "winget", ID: "9NBLGGH4", Name: "Paint 3D", Version: "6"},
+		{Manager: "chocolatey", ID: "git.install", Name: "git.install", Version: "2.47"},
+		{Manager: "unigetui", ID: "npm/git", Name: "Git"},
+	}
+	entries := []entry{
+		{key: "Git_is1", name: "Git", version: "2.47", apps: []string{"git-bash.exe", "git-cmd.exe"}},
+		{key: "Mozilla Firefox", name: "Mozilla Firefox (x64 en-US)", version: "146.0", apps: []string{"firefox.exe"}},
+		{key: "{1}", name: "A very long name indeed", version: "1"},
+		{key: "{8}", name: "Tool", version: "8", apps: []string{"tool8.exe"}},
+		{key: "{9}", name: "Tool", version: "9", apps: []string{"tool9.exe"}},
+		{key: "paint_x", name: "Paint 3D", version: "6", store: true, apps: []string{"paint_x"}},
+		{key: "clock_x", name: "Clock", version: "1", store: true, apps: []string{"clock_x"}},
+	}
+	got := map[string][]string{}
+	for _, p := range sources(found, entries, map[string][]string{"git.install": keys}) {
+		got[p.Manager+" "+p.ID] = p.Apps
+	}
+	want := map[string][]string{
+		"chocolatey git.install": {"git-bash.exe", "git-cmd.exe"}, // and not once more from winget
+		"unigetui npm/git":       nil,
+		"winget Mozilla.Firefox": {"firefox.exe"},
+		"winget Long.Name":       nil,
+		"winget Tool.8":          {"tool8.exe"},
+		"winget 9NBLGGH4":        {"paint_x"},
+		`manual ARP\{9}`:         {"tool9.exe"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%v", got)
+	}
+}
