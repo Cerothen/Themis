@@ -1058,6 +1058,16 @@ class Run:
 
         r = self.s.command(self.dev, "backup_app", {"package": tool}, 120)
         check("the app is saved to the library, which has this file already", r["status"] == "done" and (r.get("result") or {}).get("fileId") == file["id"], r)
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as d2:
+            part = shutil.move(build_app(d2, "SplitManifest.xml"), d2 + "/part.apk")  # adb wants different names
+            adb("install-multiple", "-r", build_app(d, "InstallManifest.xml"), part)
+        r = self.s.command(self.dev, "backup_app", {"package": tool}, 120)
+        saved = (r.get("result") or {}).get("fileId")
+        check("an app in two parts is saved as one file", r["status"] == "done" and saved not in (None, file["id"]), r)
+        self.s.command(self.dev, "uninstall_app", {"package": tool})
+        check("then it is taken off", wait(lambda: "package:" not in sh(f"pm path {tool}"), 30, 1))
+        r = self.s.command(self.dev, "install_app", {"source": "file", "id": saved}, 120)
+        check("and comes back from the server with both parts", r["status"] == "done" and sh(f"pm path {tool}").count("package:") == 2, r)
 
         self.terminal(tool)
         r = self.s.command(self.dev, "uninstall_app", {"package": tool})

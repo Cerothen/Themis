@@ -65,12 +65,14 @@ trustedProxies: [127.0.0.1]
 
 `branding.name` (`Themis`): the product's name wherever [Branding](branding.md) sets no other.
 
+`branding.appPrefix` (`app.themis`): what the [package name of the Android app](agents.md#name-of-the-android-app) begins with. Set it before the first device; a change makes another app of it, like a change of the name.
+
 ## Waking devices
 
 A push makes a sleeping device connect at once ([why](add-a-device.md#4-let-the-server-wake-it)). It carries nothing about children or rules.
 
 - `wake.unifiedPush` (`true`): use a push app on the device, such as ntfy, where Firebase isn't set up or doesn't work.
-- `wake.fcm.*`: your own Firebase project. Once every field is set, devices with Google Play services use it instead of a push app. In Firebase, add an Android app with the package name of the agent, and download `google-services.json` and a service account key (Project settings, Service accounts):
+- `wake.fcm.*`: your own Firebase project. Once every field is set, devices with Google Play services use it instead of a push app. In Firebase, add an Android app with the package name from **Settings › Agents** ([every server has its own](agents.md#name-of-the-android-app); after a change of the name, add another app there), and download `google-services.json` and a service account key (Project settings, Service accounts):
 
 | Key | From |
 | --- | --- |

@@ -30,7 +30,7 @@ To send one message to several devices, tick them and press **Send a message**. 
 
 Everything the device last reported: model, system and app version, battery, time zone, last contact and the next check-in, when it fetched rules, the app in front, time left, and its last known position.
 
-**What this device can do** lists every feature and why some don't work here: the system is too old, the app needs [more control](add-a-device.md#2-choose-how-much-control), or a permission is missing. **Push wake-up** says how it can be woken.
+**What this device can do** lists every feature and why some don't work here: the system is too old, the app needs [more control](add-a-device.md#2-choose-how-much-control), or a permission is missing. **Push wake-up** says how it can be woken; while nothing can, a button installs ntfy from Google Play. If the app can't be updated or another server's app is in the way, it says so here, with a button to [set the device up again by cable](add-a-device.md#moving-a-device-to-the-new-app) where that helps.
 
 ## Rules
 

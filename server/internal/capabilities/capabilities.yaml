@@ -749,11 +749,19 @@ features:
         - tier: notify
           minSdk: 26
           api: PackageInstaller session
-          notes: Child must tap Update.
+          notes: Somebody must tap Update, unless one of the ways below works.
+        - tier: notify
+          minSdk: 26
+          api: Root (su, pm install)
+          notes: Only when a parent gave the app root during setup.
+        - tier: notify
+          minSdk: 30
+          api: Own wireless debugging (libadb-android, pm install)
+          notes: Once wireless debugging was trusted during setup. Needs Wi-Fi. Google's developer check doesn't apply.
         - tier: device_owner
           minSdk: 26
           api: PackageInstaller session + manifest result receiver + MY_PACKAGE_REPLACED
-          notes: Silent. Must keep the same signing key and package ID or Device Owner is lost.
+          notes: Silent. The package ID must stay the same, and the signing key too or a new one that the old one vouches for (Android 9+). When Android refuses it, the ways above are tried.
     ios:
       support: none
       notes: 'Through the App Store or TestFlight, or by hand.'

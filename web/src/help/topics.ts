@@ -106,6 +106,7 @@ export const EDITOR_HELP: Record<string, string> = {
 export const WINDOW_HELP = {
   login: 'getting-started.md#sign-in',
   addDevice: 'add-a-device.md',
+  moveDevice: 'add-a-device.md#moving-a-device-to-the-new-app',
   personal: 'personal-settings.md',
   'personal/notifications': 'notifications.md',
   'personal/sessions': 'personal-settings.md#sessions-and-password',

@@ -45,7 +45,13 @@ Something else answered in the server's place: a hotel or school sign-in page, a
 
 ## The app doesn't update
 
-*Signed with another key* means that the app came from somewhere else, or the server's key was changed. Set the device up again once ([App signing](agents.md#app-signing)).
+The device's **Status** says why.
+
+- **Android refuses it, because Google doesn't know who made this app:** register the app's name with Google, or let the app use the device's own wireless debugging ([Name of the Android app](agents.md#name-of-the-android-app)).
+- **The app may not use the device's own wireless debugging:** connect the device by cable in your home Wi-Fi, open **Add device › Set up over USB** and choose **Turn on everything else**.
+- **Wireless debugging isn't allowed in the Wi-Fi:** the same, in the Wi-Fi the device is mostly in.
+- **Signed with a key the app doesn't accept,** or **This server can't update the app on this device:** the app came from somewhere else. [Set it up again by cable](add-a-device.md#moving-a-device-to-the-new-app).
+- **A second app like this one is on this device:** another server's app, or an old one. The app with full control switches it off by itself; uninstall it if you don't need it.
 
 ## I can't sign in
 

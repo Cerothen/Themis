@@ -258,7 +258,9 @@ class Store(private val context: Context) {
     fun markTempUploaded(ids: Set<String>) { localTemp = localTemp.map { if (it.id in ids) it.copy(uploaded = true) else it } }
 
     fun clear() {
+        val given = root // by the device's owner, whatever server it belongs to
         prefs.edit { clear() }
+        root = given
         files.forEach { it.clear() }
         File(context.filesDir, "lists").deleteRecursively()
         File(context.filesDir, "avatars").deleteRecursively()
