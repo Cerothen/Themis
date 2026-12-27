@@ -5,6 +5,7 @@ The **agent** is the app on the devices. **Settings › Agents** holds the app f
 ![Agents](images/agents.webp)
 
 - The list starts with the newest. [Versions](versions.md) explains the numbers. The **latest** version of each system is in **bold** and marked *Latest*. The one devices get is marked *Active*. The filter of the **Name** column shows one app only.
+- **[Settings › Updates](updates.md#the-agents)** can get the newest apps from the release for you.
 - **Upload** a file from the release: the `.apk` for Android, the `.exe` for Windows, or the `.zip` it came in. The server sees which system it is for. If it is newer than the active one, you are asked whether it should become the active one.
 - **Make active** in the row menu changes it later, also back to an older one for devices you add from now on. Devices never go back to an older version.
 - The active version of each system is what `https://<your server>/app` offers.

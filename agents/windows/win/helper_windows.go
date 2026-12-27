@@ -99,6 +99,7 @@ type helper struct {
 
 	ears   ears
 	volume limiter
+	radio  bluetoothSwitch
 
 	mu    sync.Mutex
 	cover bool
@@ -162,6 +163,12 @@ func (h *helper) handle(kind string, data json.RawMessage) (any, error) {
 			return nil, err
 		}
 		h.volume.limit(v)
+	case "bluetooth": // it has to be on, or off
+		var on bool
+		if err := read(&on); err != nil {
+			return nil, err
+		}
+		return h.radio.keep(on)
 	case "loudness": // a parent sets it once
 		var percent int
 		if err := read(&percent); err != nil {

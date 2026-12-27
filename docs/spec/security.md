@@ -20,7 +20,7 @@ Themis can watch, lock and erase a family's devices. This page says what it defe
 - **The child is told.** Screenshots and live view always show a notice, which also says when a parent hears the sound. The microphone is never sent, and the app lists what parents can see.
 - **Emergency calls always work**, whatever the rules, and alert the parents.
 - **Nobody is locked out for good.** A device releases its rules after a long silence of the server, the device PIN works offline, and no device erases itself over a lost server without a person confirming it there ([anti-lockout](rules-and-time.md#anti-lockout)).
-- **Each family signs its own apps.** Apps in GitHub releases are unsigned on purpose. A server signs them with a key that no other has, so devices take updates from their own server only.
+- **Each family signs its own apps.** Apps in GitHub releases are unsigned on purpose. A server signs them with a key that no other has, so devices take updates from their own server only. Where an administrator asks for it, the server fetches them from the release by itself, checks them against its checksums and signs them (`updater/agents.go`).
 - **Least by default.** Nobody has a permission until a group gives it, nothing is collected until a policy turns it on, and reports are deleted after a time.
 
 ## Server

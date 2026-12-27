@@ -25,7 +25,7 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 | Custom games | `/custom-games` (`/{id}/active` chooses the version devices get), `…/versions/{version}/package` (a .zip to change and upload again), `/custom-games/sessions`, `…/versions/{version}`, `…/replay-url`, `/children/{child}/custom-games/{id}/state` |
 | Notifications | `/notify/services`, `/notify/targets` (`/{id}/test`), `/notify/push` (the key a browser needs to subscribe; the result is saved as a target of the service `browser`) |
 | Reports | `/reports/usage` (`childId` can repeat: the children are added up; parts of the system are marked `system`), `/reports/app-times` (when apps were in front, and whether time was counted; at most 20,000), `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps` (software seen on the devices, `os` for one system), `/apps/{id}/icon` (204 when there is none), `/maps`, `/maps/search` |
-| Server | `/settings/server`, `/settings/sign-in` (`/oidc`, `/oidc/test`, `/forward-auth`; administrators), `/updates` (`/check`, `/settings`, `/install`; administrators), `/retention`, `/ca`, `/ca/rotate`, `/backups` (`DELETE /{id}` for administrators), `/health`, `/audit`, `/permissions`, `/locks` |
+| Server | `/settings/server`, `/settings/sign-in` (`/oidc`, `/oidc/test`, `/forward-auth`; administrators), `/updates` (`/check`, `/settings`, `/install`, `/agents`; administrators), `/retention`, `/ca`, `/ca/rotate`, `/backups` (`DELETE /{id}` for administrators), `/health`, `/audit`, `/permissions`, `/locks` |
 | Live | `/ws`: events that tell the page to fetch again; data always comes from REST |
 
 Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets/…` serves custom game files from signed links that last an hour.
@@ -124,7 +124,7 @@ Every request carries `X-Request-Nonce`. Every answer carries `X-Themis-Time`, `
 | `GET /bundle`, `GET /lists/{hash}` | Rules; domain lists |
 | `GET /commands`, `POST /commands/{id}/result` | Commands. The WebSocket only hints that some are waiting |
 | `POST /users/ticket` | An enrolment ticket for the app in another account of this device |
-| `POST /ledger`, `GET /shared` | Time entries up, the child's totals over all devices down |
+| `POST /ledger`, `GET /shared` | Time entries up, the child's totals over all devices down, without what this device used at the same moment |
 | `POST /events` | Batches of `usage`, `app_time` (when the handshake says `appTimes`), `dns`, `web`, `call`, `time_request`, `chore_done`, `app_request`, `location` (`history` adds it to the trail), `place`, `overuse`, `earning_revoked`, `server_untrusted` and `home_failed`. Repeats are ignored |
 | `PUT /now` | Who uses it, time left, app in front, and the policies whose triggers are met (`activePolicies`; only to a server whose handshake says `triggersNow`) |
 | `PUT /temp-windows`, `DELETE /temp-windows/{id}` | Temporary windows started on the device |

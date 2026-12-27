@@ -73,6 +73,8 @@ type Plan struct {
 	Last *Last
 	// Volume is how loud the computer may get; nil without a limit.
 	Volume *rules.Volume
+	// Radios says whether Wi-Fi and Bluetooth stay on or off.
+	Radios rules.Radios
 	// ScreenOff: nobody has used the computer for as long as the rules allow the screen to stay on.
 	ScreenOff bool
 	// Filter: DNS goes through this agent.

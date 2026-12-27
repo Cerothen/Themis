@@ -69,6 +69,7 @@ func (service) Execute(_ []string, requests <-chan svc.ChangeRequest, status cha
 	for _, f := range []func(){
 		func() { a.Run(ctx) },
 		func() { h.watch(ctx.Done()) },
+		func() { h.keepRadios(ctx.Done()) },
 		func() { time.Sleep(time.Second); h.web.run(ctx.Done(), a.FilterError) }, // the filter needs a moment
 		func() { h.answerDoor(ctx) },
 	} {

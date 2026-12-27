@@ -610,6 +610,30 @@ settings:
     os: [android]
     default: allow
 
+  - key: hardware.bluetooth_power
+    tab: hardware
+    section: Bluetooth on or off
+    name: Bluetooth on or off
+    help: "Keep on: turned back on within seconds when somebody turns it off; Android blocks airplane mode as well. Keep off: Android locks the switch, Windows turns it back off within seconds. Bluetooth keyboards, mice and headphones stop working then, and triggers with Bluetooth no longer notice anything. On Android, a hardware group that blocks Bluetooth wins over Keep on."
+    type: enum
+    options:
+      - { value: free, name: Not managed }
+      - { value: "on", name: Keep on }
+      - { value: "off", name: Keep off }
+    os: [android, windows]
+    default: free
+    feature: connectivity.bluetooth_power
+
+  - key: wifi.keep_on
+    tab: wifi
+    section: Wi-Fi on or off
+    name: Keep Wi-Fi on
+    help: "Nobody can leave Wi-Fi off. Android 13 and newer lock the switch; older Android and Windows turn it back on within seconds. Android blocks airplane mode as well. Which network is used stays open: that is up to Wi-Fi groups and the hardware feature Wi-Fi configuration."
+    type: bool
+    os: [android, windows]
+    default: false
+    feature: connectivity.keep_wifi_on
+
   - key: wifi.unmatched
     tab: wifi
     section: Networks in no group

@@ -62,7 +62,7 @@ export function UpdateSettings() {
         {u.available && u.latest && <Notes r={u.latest} />}
       </KtFieldset>
       {(u.agents.available || u.agents.running || u.agents.error) && (
-        <KtFieldset legend={t('settings.agents')}>
+        <KtFieldset legend={t('tabs.agents')}>
           {u.agents.running
             ? <Alert color="blue" icon={<Loader size="xs" />} title={t('up.agentsRunning')}>{u.installing ? t('up.agentsAfter') : t('up.agentsRunningHint')}</Alert>
             : u.agents.available && (

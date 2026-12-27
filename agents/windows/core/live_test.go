@@ -189,11 +189,14 @@ func TestLive(t *testing.T) {
 	wait("back to the usual child", func() bool { return name() == kid })
 
 	// A policy that wants everybody to sign in: also here, where it would be the usual child.
-	must1, err := s.Create("/policies", obj{"name": "Sign in", "kind": "device", "os": "windows", "settings": obj{"device.no_child_access": "must_sign_in", "device.volume_headphones_max": 40}, "items": []obj{}})
+	must1, err := s.Create("/policies", obj{"name": "Sign in", "kind": "device", "os": "windows", "settings": obj{"device.no_child_access": "must_sign_in", "device.volume_headphones_max": 40, "wifi.keep_on": true, "hardware.bluetooth_power": "off"}, "items": []obj{}})
 	must(err)
 	must(s.Edit("device", dev, "/devices/"+dev+"/policies", obj{"policyIds": []string{must1}}))
 	pc.Show("explorer.exe")
 	wait("nobody gets past the sign-in", func() bool { a.Tick(); return name() == "" && pc.Plan().Cover == "no_child" })
+	if r := pc.Plan().Radios; r != (rules.Radios{WifiOn: true, Bluetooth: "off"}) {
+		t.Errorf("the policy's Wi-Fi and Bluetooth: %+v", r)
+	}
 	if v := pc.Plan().Volume; v == nil || v.Headphones != 40 || v.Speaker != 100 {
 		t.Errorf("the policy's limit for headphones: %+v", v)
 	}

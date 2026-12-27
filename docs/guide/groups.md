@@ -35,6 +35,8 @@ A Windows program marked with * stands for its whole folder. A software group ca
 
 What may be used on a device: camera, microphone, Bluetooth, Wi-Fi and mobile data settings, NFC, USB file transfer, SD cards, hotspot, airplane mode and screen capture. Allow or deny each one, or leave it unset for the next group. The badge shows what a device needs to enforce it. The rest follows [Hardware feature in no group](settings-reference.md#hardware).
 
+To keep Bluetooth on or off, also on Windows, use the policy setting [Bluetooth on or off](settings-reference.md#bluetooth-on-or-off). A group that blocks Bluetooth wins over keeping it on.
+
 ![A hardware group](images/hardware-group.webp)
 
 ## Wi-Fi groups
@@ -50,6 +52,7 @@ Networks by name, each with one action:
 - The **SSID** must be exactly the network's name; capital letters count.
 - Passwords are stored encrypted, never shown again, and sent only to devices whose policy links the group.
 - Drag networks into order; the first match decides. All others follow [Wi-Fi network in no group](settings-reference.md#wi-fi).
+- Groups are about networks, not about the switch: the policy setting [Keep Wi-Fi on](settings-reference.md#keep-wi-fi-on) sees to it that nobody leaves Wi-Fi off.
 
 > **Warning:** Before you block unknown networks, make sure your own network is in a linked group. A device that can't reach any network can't get a corrected rule either; use the [PIN on the device](on-the-device.md#admin-pages) then.
 

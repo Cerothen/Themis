@@ -111,6 +111,20 @@ class PolicyTest {
         assertEquals(VolumeLimits(40, 50), l.strictest(VolumeLimits(40, 90)))
     }
 
+    @Test fun `Wi-Fi and Bluetooth stay as the rules want`() {
+        fun radios(hardware: Map<String, HardwareDecision> = emptyMap(), vararg settings: Pair<String, JsonElement>) =
+            Radios.of(bundle(emptyList(), settings.toMap()).children[0].copy(hardware = hardware))
+        assertEquals(Radios.FREE, radios())
+        assertFalse(Radios.FREE.noAirplane)
+        val on = "hardware.bluetooth_power" to JsonPrimitive("on")
+        assertEquals(Radios(wifiOn = true, bluetooth = true), radios(emptyMap(), "wifi.keep_on" to JsonPrimitive(true), on))
+        assertEquals(false, radios(emptyMap(), "hardware.bluetooth_power" to JsonPrimitive("off")).bluetooth)
+        assertFalse(Radios(bluetooth = false).noAirplane)
+        // A group that blocks Bluetooth wins; one that blocks something else doesn't matter.
+        assertEquals(false, radios(mapOf("bluetooth" to HardwareDecision(action = "block")), on).bluetooth)
+        assertEquals(true, radios(mapOf("bluetooth" to HardwareDecision(action = "allow"), "*" to HardwareDecision(action = "block")), on).bluetooth)
+    }
+
     @Test fun `the countdown turns from orange to red and then flashes`() {
         fun look(vararg settings: Pair<String, JsonElement>) = CountdownLook.of(bundle(emptyList(), settings.toMap()).children[0])
         val on = "time.countdown" to JsonPrimitive(true)

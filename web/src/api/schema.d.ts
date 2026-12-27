@@ -3801,6 +3801,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/updates/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get newer apps for devices from the release this server runs, sign them and make them active (administrators) */
+        post: operations["get-latest-agents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/updates/check": {
         parameters: {
             query?: never;
@@ -6102,6 +6119,8 @@ export interface components {
              * @example https://example.com/api/schemas/Install-updateRequest.json
              */
             readonly $schema?: string;
+            /** @description Also get the apps for devices once the new server runs; as in the settings when left out */
+            agents?: boolean;
             /** @description The newest one when left out */
             version?: string;
         };
@@ -7401,7 +7420,7 @@ export interface components {
             childId: string;
             /** @description Last 8 days */
             chores: components["schemas"]["ChoreStatus"][] | null;
-            /** @description Last 3 days */
+            /** @description Last 3 days: what the child's other devices and parents changed. What was used on another device while this one was used too is left out, so the sum counts it once */
             ledger: components["schemas"]["SharedLedger"][] | null;
             request?: components["schemas"]["RequestStatus"];
             /** @description Last 3 days */
@@ -7758,6 +7777,17 @@ export interface components {
             /** @description Left out keeps it; empty removes encryption (administrators) */
             passphrase?: string;
         };
+        UpdaterAgentState: {
+            /** @description There is at least one */
+            available: boolean;
+            error?: string;
+            /** @description They are being fetched, or will be as soon as the new server runs */
+            running: boolean;
+            /** @description The systems it has a newer app for than this server keeps */
+            systems: string[] | null;
+            /** @description The release the apps would come from: the newest one this server isn't too old for */
+            version?: string;
+        };
         UpdaterInstall: {
             /** @enum {string} */
             how: "self" | "helper" | "manual";
@@ -7783,6 +7813,8 @@ export interface components {
              * @example https://example.com/api/schemas/UpdaterSettings.json
              */
             readonly $schema?: string;
+            /** @description Also get the apps for devices from the release: by itself in the mode auto, and with an installation unless it says otherwise */
+            agents?: boolean;
             /** Format: int64 */
             intervalHours: number;
             /**
@@ -7800,6 +7832,7 @@ export interface components {
              * @example https://example.com/api/schemas/Updates.json
              */
             readonly $schema?: string;
+            agents: components["schemas"]["UpdaterAgentState"];
             /** @description latest is newer than this server */
             available: boolean;
             checkError?: string;
@@ -18622,6 +18655,35 @@ export interface operations {
         responses: {
             /** @description OK */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Updates"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-latest-agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

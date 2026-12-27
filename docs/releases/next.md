@@ -2,7 +2,11 @@
 
 - **Policies that apply only when triggered:** while a device is connected to the car's Bluetooth, sees a Bluetooth device, is on a certain Wi-Fi or has it in range, charges, or has no internet. Combine triggers with AND and OR in the policy's new **Triggers** tab. The policy keeps its place in the order, a bolt marks it there, and used time carries over. It works without internet, on Android and Windows; iPhones and iPads check only while the app is open. Update the server first, then the apps on the devices: older apps leave such policies out.
 - **Timeline in the usage report:** a bar shows which app was open when, and a line under it when the child's time was running. Zoom in down to seconds; the table below lists when each app was opened and closed. Update the server first, then the apps on the devices: the timeline starts with the update. Not on iPhones and iPads.
-- **Turn the screen off when nobody touches it** (policy, **Time** tab, Android): games keep the screen on whatever the device's screen timeout says. This switch turns it off anyway; videos and calls keep it on. Off at first.
+- **Turn the screen off when nobody touches it** (policy, **Time** tab, Android and Windows): games keep the screen on whatever the device's screen timeout says. Now it can go off anyway, after the device's screen timeout or after a time you set, at least 5 minutes. Videos and calls keep it on. Off at first.
+- **Screen timeout by policy** (**Device** tab): sets how long the screen stays on, and the child can't change it. Android 9 and newer with full control, and Windows.
+- **Get the latest agents with an update:** a new box under Settings, Updates and in the question before an installation. The server then downloads the Android and Windows apps of the release, signs them and makes them the active versions. The page also offers them when only the agents are newer, also in Docker.
+- **Keep Wi-Fi on:** a policy setting for Android with full control and for Windows. Android 13 and newer lock the switch; older Android and Windows turn Wi-Fi back on within seconds. Android blocks airplane mode as well. It is in the policy's **Wi-Fi** tab.
+- **Bluetooth on or off:** the same for Bluetooth, which a policy can keep on or keep off. It is in the **Hardware** tab. Update the server first, then the apps on the devices.
 
 ### Improved
 
@@ -15,7 +19,8 @@
 
 ### Fixed
 
-- **A tablet that was put down with a game open used up the child's time**, because games keep the screen on. Android now stops counting when nobody has touched the screen for as long as the device's own screen timeout (at least 5 minutes), and gives three quarters of that wait back. Videos that play keep counting. Needs the Accessibility permission. Windows, which stops after 10 minutes, now gives 7½ of them back.
+- **A tablet that was put down with a game open used up the child's time**, because games keep the screen on. Android now stops counting when nobody has touched the screen for as long as the device's own screen timeout (at least 5 minutes), and gives three quarters of that wait back. Videos that play keep counting. Needs the Accessibility permission. Windows does the same, instead of always waiting 10 minutes and giving nothing back.
+- **Two devices used at the same moment count once.** A child on the tablet and the computer at the same time used up twice the time.
 - **Android: time could go on while the device wasn't used.** A lock screen lit by a notification or the charger counted for the app that was open before, and so did sleep when the screen went off during a check-in. Both no longer count. Time also counts again right after the notifications were pulled down.
 - **Windows:** UniGetUI failed with "The IPC API token is not available", also after opening it by hand. The app now starts its own in the background.
 - **Windows:** the app could lose Windows' answer to who is signed in, or break. The page then went back to "One moment", and the computer looked signed out or disconnected on the server.

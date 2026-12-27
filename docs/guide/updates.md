@@ -15,6 +15,18 @@
 | Tell administrators | Looks once a day (you can change how often) and sends a [notification](notifications.md) with an **Install** button |
 | Install by itself | Backs up, installs and restarts as soon as a new version is found |
 
+## The agents
+
+**Get the latest agents** also downloads the Android and Windows apps of the release, signs them with this server's key and makes them the active versions under [Agents](agents.md). Devices then update as their policy says. The files are checked against the release's checksums, like the server itself.
+
+- **When you install a version,** the box is in the question that asks you to confirm. The apps follow a minute or two after the restart.
+- **Under When to update,** the box is the start value for that question. With *Install by itself* the apps come by themselves after every update.
+- **When only the agents are newer** than the ones on this server, for example after an update without them or in Docker, the page shows **Get the agents**. With the box ticked, *Tell administrators* sends a notification and *Install by itself* gets them.
+
+The apps always come from a release that isn't newer than this server, so update the server first. Old versions stay until you delete them.
+
+## Previews
+
 During the beta every release is a preview, so **Include previews** is on. Checking sends nothing about your household.
 
 ## The web app

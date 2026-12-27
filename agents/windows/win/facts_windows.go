@@ -55,6 +55,8 @@ func (h *host) Facts() core.Facts {
 	cannot(true, "screen.live_pause", "")
 	cannot(true, "device.volume_limit", "")
 	triggerFacts(cannot)
+	cannot(wlanAPI.Load() == nil, "connectivity.keep_wifi_on", "This computer has no Wi-Fi")
+	cannot(roAPI.Load() == nil, "connectivity.bluetooth_power", "Needs Windows 10 or later")
 	err := error(nil)
 	if h.filterErr != nil {
 		err = h.filterErr()

@@ -1127,6 +1127,48 @@ features:
     macos:
       support: none
 
+  - id: connectivity.keep_wifi_on
+    category: connectivity
+    name: Keep Wi-Fi on
+    verify: true
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 33
+          api: UserManager.DISALLOW_CHANGE_WIFI_STATE and DISALLOW_AIRPLANE_MODE
+          notes: The switch is locked
+        - tier: device_owner
+          minSdk: 26
+          api: WifiManager.setWifiEnabled when Wi-Fi goes off; DISALLOW_AIRPLANE_MODE from Android 9
+          notes: Turned back on within seconds before Android 13. On Android 8 not during airplane mode, which can't be blocked there
+    ios:
+      support: none
+      notes: Only for supervised devices in a management system
+    windows:
+      support: partial
+      notes: Turned back on within seconds, also in airplane mode. Not with a physical switch, an unplugged adapter or one that an administrator disabled
+    macos:
+      support: none
+
+  - id: connectivity.bluetooth_power
+    category: connectivity
+    name: Keep Bluetooth on or off
+    verify: true
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 26
+          api: UserManager.DISALLOW_BLUETOOTH to keep it off; BluetoothAdapter.enable when it goes off, and DISALLOW_AIRPLANE_MODE from Android 9, to keep it on
+          notes: Off is locked, on is turned back on within seconds. On Android 8 not during airplane mode, which can't be blocked there
+    ios:
+      support: none
+      notes: No app may turn Bluetooth on or off
+    windows:
+      support: partial
+      notes: Turned back within seconds while somebody is signed in to Windows. Not with a physical switch
+    macos:
+      support: none
+
   - id: connectivity.dns_filter
     category: connectivity
     name: DNS filter (domain log and blocking)

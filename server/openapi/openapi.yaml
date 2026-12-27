@@ -4357,6 +4357,9 @@ components:
           format: uri
           readOnly: true
           type: string
+        agents:
+          description: Also get the apps for devices once the new server runs; as in the settings when left out
+          type: boolean
         version:
           description: The newest one when left out
           type: string
@@ -7470,7 +7473,7 @@ components:
             - array
             - "null"
         ledger:
-          description: Last 3 days
+          description: "Last 3 days: what the child's other devices and parents changed. What was used on another device while this one was used too is left out, so the sum counts it once"
           items:
             $ref: "#/components/schemas/SharedLedger"
           type:
@@ -8204,6 +8207,32 @@ components:
         - keep
         - includeMedia
       type: object
+    UpdaterAgentState:
+      additionalProperties: false
+      properties:
+        available:
+          description: There is at least one
+          type: boolean
+        error:
+          type: string
+        running:
+          description: They are being fetched, or will be as soon as the new server runs
+          type: boolean
+        systems:
+          description: The systems it has a newer app for than this server keeps
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        version:
+          description: "The release the apps would come from: the newest one this server isn't too old for"
+          type: string
+      required:
+        - systems
+        - available
+        - running
+      type: object
     UpdaterInstall:
       additionalProperties: false
       properties:
@@ -8255,6 +8284,9 @@ components:
           format: uri
           readOnly: true
           type: string
+        agents:
+          description: "Also get the apps for devices from the release: by itself in the mode auto, and with an installation unless it says otherwise"
+          type: boolean
         intervalHours:
           format: int64
           maximum: 720
@@ -8285,6 +8317,8 @@ components:
           format: uri
           readOnly: true
           type: string
+        agents:
+          $ref: "#/components/schemas/UpdaterAgentState"
         available:
           description: latest is newer than this server
           type: boolean
@@ -8316,6 +8350,7 @@ components:
           $ref: "#/components/schemas/UpdaterSettings"
       required:
         - settings
+        - agents
         - releases
         - current
         - available
@@ -18162,6 +18197,25 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: This server's version, newer releases and how it updates (administrators)
+      tags:
+        - Updates
+  /api/v1/updates/agents:
+    post:
+      operationId: get-latest-agents
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Updates"
+          description: Accepted
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Get newer apps for devices from the release this server runs, sign them and make them active (administrators)
       tags:
         - Updates
   /api/v1/updates/check:

@@ -25,6 +25,7 @@ import io.github.cerothen.themis.domain.CountdownLook
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.PinHash
 import io.github.cerothen.themis.domain.Policy
+import io.github.cerothen.themis.domain.Radios
 import io.github.cerothen.themis.domain.SleepSchedule
 import io.github.cerothen.themis.domain.Symbols
 import io.github.cerothen.themis.domain.UntrustedServerException
@@ -89,6 +90,7 @@ class AgentService : Service(), Commands.Host {
     override val around by lazy { Surroundings(this) }
     val triggers by lazy { TriggerWatch(app, around, { screenOn }) { wake.trySend(Unit) } }
     override val volume by lazy { VolumeLimit(this) }
+    private val radios by lazy { RadioKeeper(this, app.enforcer) }
     private val commands by lazy { Commands(this, scope, this) }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -138,6 +140,7 @@ class AgentService : Service(), Commands.Host {
             })
         }
         volume.start()
+        radios.start()
         scope.launch { enforceLoop() }
         scope.launch { triggers.run() }
         triggers.look()
@@ -174,6 +177,7 @@ class AgentService : Service(), Commands.Host {
         runCatching { unregisterReceiver(appsReceiver) }
         location.follow(null)
         volume.stop()
+        radios.stop()
         running = null
         scope.cancel()
         socket?.close(1001, null)
@@ -424,6 +428,7 @@ class AgentService : Service(), Commands.Host {
         SignInHold.step(app, fg, screenOn)
         if (now.third == Lockout.State.RELEASED) volume.set(VolumeLimits.NONE, screenOn = true)
         else volume.set(policy?.takeIf { !it.paused }?.let { VolumeLimits.of(it.rules) } ?: VolumeLimits.NONE, screenOn)
+        radios.set(policy?.takeIf { !it.paused && now.third != Lockout.State.RELEASED }?.let { Radios.of(it.rules) } ?: Radios.FREE)
         countDown(policy, fg, counted, used)
         DebugLog.change(TAG) {
             "child ${policy?.childId ?: "nobody"}, window ${policy?.slot?.ref ?: "none"}, ${policy?.blockReason?.let { "locked: $it" } ?: if (policy == null) "no rules yet" else "open"}" +
@@ -477,7 +482,7 @@ class AgentService : Service(), Commands.Host {
         wifiHelp = new
         val saved = app.store.wifiHelp
         if (todo != WifiHelp.Do.NOTHING || new.triedAt != saved.triedAt || new.leftMs == 0L != (saved.leftMs == 0L) || now - saved.lastElapsed !in 0..5 * 60_000L) app.store.wifiHelp = new
-        if (todo != WifiHelp.Do.NOTHING) {
+        if (todo != WifiHelp.Do.NOTHING && !(todo == WifiHelp.Do.TURN_OFF && radios.wanted.wifiOn)) {
             val done = runCatching { wm.setWifiEnabled(todo == WifiHelp.Do.TURN_ON) }.getOrDefault(false)
             DebugLog.i(TAG, "Wi-Fi ${if (todo == WifiHelp.Do.TURN_ON) "on: no contact for ${silent / 3_600_000} hours" else "off again"}, accepted: $done")
         }

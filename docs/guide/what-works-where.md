@@ -45,7 +45,7 @@ The column **Android** names the lowest level and version that has a feature. A 
 | Lock the screen now | Device Admin, Android 8+ | Yes | No | Yes | Windows: LockWorkStation in the child's session. |
 | Disable status bar and Quick Settings during No access | Device Owner, Android 8+ | No | No | No |  |
 | Kiosk (single-app or allowlisted apps) | Device Owner, Android 8+; Device Owner, Android 9+ | No | No | No | Device Owner: The home screen set to locked down. On Android 8 it also hides Home, recent apps and notifications. Device Owner: Choose which system UI stays visible in kiosk. iPhone and iPad: Guided Access can be turned on by hand. |
-| Turn the screen off when nobody touches it, also in games | Accessibility, Android 8+ | No | No | No | Without device admin from Android 9 on. |
+| Turn the screen off when nobody touches it, also in games | Accessibility, Android 8+ | In part | No | No | Without device admin from Android 9 on. iPhone and iPad: Apple tells no app about touches in others. Windows: Knows as games what Windows' Game Bar knows. Other programs that keep the screen on count as videos. |
 
 ## Home screen
 
@@ -83,6 +83,7 @@ The column **Android** names the lowest level and version that has a feature. A 
 
 | Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
 | --- | --- | --- | --- | --- | --- |
+| Set the screen timeout | Device Owner, Android 9+ | Yes | No | No | iPhone and iPad: Only a management server (MDM) can set it. Windows: Power plan, on mains and on battery. Set again within a minute when somebody changes it. |
 | The app's log | Notify, Android 8+ | Yes | In part | Yes | The last days, on the device and in the web app. iPhone and iPad: Sent only while the app is open. |
 | Terminal | Notify, Android 8+; Notify, Android 11+ | Yes | No | Yes | Notify: Only what the app itself may do. Notify: As much as adb shell, once wireless debugging was trusted during setup. Needs Wi-Fi. While the rules block USB debugging it takes Elevate in the terminal. Notify: As root, where a parent gave the app root during setup. Windows: PowerShell as the system, from Windows 10 1809 on. |
 | Wake a sleeping tablet for a command | Notify, Android 8+ | In part | No | Yes | Rules never suspend a UnifiedPush app in use or cut it off; with Device Owner the child can't uninstall it. iPhone and iPad: The system decides when the app may run in the background, often a few times a day. Windows: A live connection while the computer is awake; a sleeping computer isn't woken. |
@@ -108,6 +109,8 @@ The column **Android** names the lowest level and version that has a feature. A 
 | --- | --- | --- | --- | --- | --- |
 | Block airplane mode | Device Owner, Android 9+ | No | No | No |  |
 | Block Wi-Fi changes | Device Owner, Android 8+ | No | No | No | Windows: Standard accounts can still switch networks. |
+| Keep Wi-Fi on | Device Owner, Android 13+; Device Owner, Android 8+ | In part | No | No | Device Owner: The switch is locked. Device Owner: Turned back on within seconds before Android 13. On Android 8 not during airplane mode, which can't be blocked there. iPhone and iPad: Only for supervised devices in a management system. Windows: Turned back on within seconds, also in airplane mode. Not with a physical switch, an unplugged adapter or one that an administrator disabled. |
+| Keep Bluetooth on or off | Device Owner, Android 8+ | In part | No | No | Off is locked, on is turned back on within seconds. On Android 8 not during airplane mode, which can't be blocked there. iPhone and iPad: No app may turn Bluetooth on or off. Windows: Turned back within seconds while somebody is signed in to Windows. Not with a physical switch. |
 | DNS filter (domain log and blocking) | Notify, Android 8+; Device Owner, Android 8+ | Yes | In part | Yes | Notify: The child allows the VPN once and can turn it off in Settings. Apps with their own encrypted DNS (DoH/DoT) bypass it. Device Owner: Android 10+ also forces Private DNS to automatic and blocks changing it (setGlobalPrivateDnsModeOpportunistic, DISALLOW_CONFIG_PRIVATE_DNS). Only one VPN can run at a time. iPhone and iPad: Up to 50 of the blocked sites, in every browser. Lists and logs of visited sites are not possible. Windows: DNS server in the service; the network adapters are pointed to it. |
 | Which app looked up each domain (domain report) | Notify, Android 10+ | No | No | Yes | The system resolver sends each lookup from a socket owned by the asking app. Lookups answered from the resolver's cache are not seen again. Android 9 and older show "Unknown". iPhone and iPad: Not planned. |
 | WireGuard tunnel pushed from the server | Notify, Android 8+; Device Owner, Android 8+ | In part | No | In part | Notify: The child allows the VPN once and can turn it off. Replaces the DNS filter while on (one VPN at a time). iPhone and iPad: The WireGuard app can be set up by hand. Windows: Needs WireGuard for Windows installed. |

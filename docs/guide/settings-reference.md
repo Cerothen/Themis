@@ -38,11 +38,19 @@ On: time on the home screen, in the system settings and in other parts of the sy
 
 ### Turn the screen off when nobody touches it
 
-Games and some other apps keep the screen on by themselves. On: the screen still goes off after the screen timeout set on the device, but not before 5 minutes, and after 10 when it is set to more than 30. An app that plays sound, such as a video, keeps it on; a game does not. It stays on during calls and with a game controller, mouse or keyboard connected. Needs the accessibility service.
+Games and some other apps keep the screen on by themselves. This turns it off anyway once nobody has touched it for the time chosen here, but never before 5 minutes. A video or another app that plays sound keeps it on; a game does not. It stays on during calls and while a game controller is connected, on Android also with a mouse or keyboard. Android needs the accessibility service for it. Time stops counting at the same moment.
 
 | Under | Choices | Default | Systems | Needs |
 | --- | --- | --- | --- | --- |
-| Device nobody uses | On or off | Off | Android | [Turn the screen off when nobody touches it, also in games](what-works-where.md) |
+| Device nobody uses | Leave it to the app, After the device's screen timeout, After the time set here | Leave it to the app | Android, Windows | [Turn the screen off when nobody touches it, also in games](what-works-where.md) |
+
+### Time without a touch
+
+Only for After the time set here.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Device nobody uses | 300 to 7200 seconds | 600 seconds | Android, Windows | [Turn the screen off when nobody touches it, also in games](what-works-where.md) |
 
 ### Count the last minutes down on the screen
 
@@ -348,6 +356,14 @@ Stores each fix for the retention period so a path can be drawn on a map.
 | --- | --- | --- | --- | --- |
 | Location | On or off | Off | Android | [Location history](what-works-where.md) |
 
+### Screen timeout
+
+How long the screen stays on without use, on the device itself. The child can't change it then. 0 leaves it to whoever uses the device.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Screen | 0 to 7200 seconds | 0 seconds | Android, Windows | [Set the screen timeout](what-works-where.md) |
+
 ### Loudest volume on speakers
 
 How far the volume can be turned up on the built-in or connected speakers, as a share of full volume. 100 % means no limit, 0 % means silent. On Android it holds for music, videos and games, while calls, alarms and the ringtone keep their own volume. On Windows it holds for every sound. Ringing a lost device is always loud.
@@ -412,11 +428,27 @@ What happens to a hardware feature that no linked hardware group names.
 | --- | --- | --- | --- | --- |
 | Features in no group | Allow, Block | Allow | Android | Nothing special |
 
+### Bluetooth on or off
+
+Keep on: turned back on within seconds when somebody turns it off; Android blocks airplane mode as well. Keep off: Android locks the switch, Windows turns it back off within seconds. Bluetooth keyboards, mice and headphones stop working then, and triggers with Bluetooth no longer notice anything. On Android, a hardware group that blocks Bluetooth wins over Keep on.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Bluetooth on or off | Not managed, Keep on, Keep off | Not managed | Android, Windows | [Keep Bluetooth on or off](what-works-where.md) |
+
 ## Wi-Fi
 
 In the editor: **Device › Wi-Fi**.
 
 Wi-Fi groups are linked on this tab. See [Wi-Fi groups](groups.md#wi-fi-groups).
+
+### Keep Wi-Fi on
+
+Nobody can leave Wi-Fi off. Android 13 and newer lock the switch; older Android and Windows turn it back on within seconds. Android blocks airplane mode as well. Which network is used stays open: that is up to Wi-Fi groups and the hardware feature Wi-Fi configuration.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Wi-Fi on or off | On or off | Off | Android, Windows | [Keep Wi-Fi on](what-works-where.md) |
 
 ### Wi-Fi network in no group
 
