@@ -34,7 +34,7 @@ Just looking? `themis demo --data-dir demo` makes up a family and `themis serve 
 > [!IMPORTANT]
 > ### The apps in the releases are not signed, on purpose
 >
-> **Never install them straight from GitHub. Upload the Android and Windows apps from the [releases](https://github.com/Cerothen/themis/releases) to your own server, under Settings › Agents, and install them on your devices from there.**
+> **Never install them straight from GitHub. Upload the Android and Windows apps from the [releases](https://github.com/Cerothen/themis/releases) to your own server, under Settings › Agents, or let the server get them under Settings › Updates, and install them on your devices from there.**
 >
 > Your server signs them with a private key that **only it has**. So your children's devices take apps and updates from **your server and from nobody else**, not even from us. [How signing works](docs/guide/agents.md#app-signing)
 

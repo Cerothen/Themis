@@ -21,6 +21,7 @@ class TouchWatch(private val service: AccessibilityService) {
     private val wm get() = service.getSystemService(WindowManager::class.java)
     private var view: View? = null
     @Volatile private var touchedAt = 0L
+    private var darkenedFor = -1L
 
     /** Milliseconds without a touch on the clock that stands still in sleep, or null when touches can't be seen. */
     val untouchedMs: Long? get() = if (view == null) null else SystemClock.uptimeMillis() - touchedAt
@@ -36,6 +37,9 @@ class TouchWatch(private val service: AccessibilityService) {
         touchedAt = SystemClock.uptimeMillis()
         if (before != null && before >= Away.doubtMs(waitMs)) AgentService.poke(service)
     }
+
+    /** Whether to turn the screen off now: once after each touch, so that somebody who turns it on again isn't interrupted. */
+    fun mayDarken(): Boolean = (darkenedFor != touchedAt).also { darkenedFor = touchedAt }
 
     fun start() {
         if (view != null) return

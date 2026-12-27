@@ -95,6 +95,14 @@ def open_game(host=None, app=GAME):
     sh(f"am force-stop {app}; am start -W -n {app}/com.example.game.Main" + (f" --es host {host}" if host else ""))
 
 
+def play():
+    """Opens the game once the rules allow it, so that it is really the app in front."""
+    state = lambda: (re.findall(r"AgentService: (child .*)", app_log()) or [""])[-1]
+    wait(lambda: "window temp/" in state() and ", open" in state(), 60)
+    open_game()
+    return check("the game is in front", wait(lambda: f"app {GAME}" in state(), 40), state())
+
+
 def booted():
     return wait(lambda: sh("getprop sys.boot_completed") == "1" and sh("pm path android").startswith("package:") and "Device" in sh("dumpsys device_policy"), 600, 2)
 
@@ -381,12 +389,15 @@ class Run:
         self.policy("Open", {"time.outside_windows": "unlimited"})
         end = self.window("time_limited", 30)
         before = used()
-        open_game()
+        play()
         time.sleep(40)
         check("the report has the time in front, counted", wait(lambda: 25 <= used() - before <= 150, 60, 5), f"{used() - before} s")
         sh("cmd statusbar expand-notifications; sleep 6; cmd statusbar collapse")
         time.sleep(20)
         check("the app is in front again after the notifications", app_log().rstrip().rsplit("in front", 1)[-1].split("\n")[0].split(",")[0].endswith(GAME), app_log().rsplit("in front", 1)[-1][:80])
+        if "deviceHasKeyguard=false" in sh("dumpsys window"):
+            print("     (this image has no lock screen)")
+            return end()
         sh("locksettings set-pin 1379")
         try:
             sh("input keyevent 223")
@@ -411,7 +422,7 @@ class Run:
         self.policy("Untouched", {"time.outside_windows": "unlimited", "device.screen_timeout_seconds": 1800, "time.screen_off_untouched": "seconds", "time.untouched_seconds": 300})
         end = self.window("time_limited", 30)
         check("the policy sets the screen timeout", wait(lambda: timeout() == "1800000", 60), timeout())
-        open_game()
+        play()
         sh("input tap 200 400")
         start = time.time()
         off = wait(lambda: "mWakefulness=Awake" not in sh("dumpsys power"), 420, 5)
@@ -419,7 +430,7 @@ class Run:
         given = re.findall(r"left alone.*?(\d+) s", app_log())
         check("three quarters of the wait are given back", given and 200 <= int(given[-1]) <= 260, given)
         awake()
-        open_game()
+        play()
         sh("input tap 200 400")
         check("time goes on with the next touch", wait(lambda: app_log().rstrip().rsplit("\n", 1)[-1] and app_log().rfind(", counting") > app_log().rfind("left alone"), 60))
         end()

@@ -420,7 +420,7 @@ class AgentService : Service(), Commands.Host {
         val away = use == Use.LEFT
         val counted = if (away) false else if (fg != null && fg == game) policy?.counting == true && policy.blockReason == null else verdict is Verdict.Allow && verdict.counted
         val used = recordUsage(fg.takeUnless { dreaming }, policy, counted, use)
-        if (away && screenOn && !dreaming && !e.inCall && !live.active && policy != null && !policy.paused && Away.screenOff(policy.rules)) {
+        if (away && screenOn && !dreaming && !e.inCall && !live.active && policy != null && !policy.paused && Away.screenOff(policy.rules) && touches?.mayDarken() == true) {
             DebugLog.i(TAG, "nobody touches the screen, turning it off")
             e.screenOff()
         }

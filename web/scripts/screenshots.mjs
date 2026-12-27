@@ -85,7 +85,7 @@ try {
   await change('**/api/v1/live', (l) => { l.devices.forEach((d) => { d.connection = 'online'; }); return l; });
   await change('**/api/v1/domain-groups/*', (g) => ({ ...g, lastError: '', lastRefreshedAt: iso(-200) }));
   const release = (version, published, notes) => ({ version, prerelease: true, url: 'https://example.org', notes, published });
-  await page.route('**/api/v1/updates', (r) => r.fulfill({ json: { current: 's26.12.201200', available: true, checkedAt: iso(-20), install: { how: 'helper' }, settings: { mode: 'notify', previews: true, intervalHours: 24 }, latest: release('s26.12.221200', iso(-900), '- Built-in help\n- Faster reports'), releases: [release('s26.12.221200', iso(-900), '- Built-in help\n- Faster reports'), release('s26.12.201200', iso(-4000), '- New games')] } }));
+  await page.route('**/api/v1/updates', (r) => r.fulfill({ json: { current: 's26.12.201200', available: true, agents: { version: 's26.12.201200', systems: ['android', 'windows'], available: true, running: false }, checkedAt: iso(-20), install: { how: 'helper' }, settings: { mode: 'notify', previews: true, intervalHours: 24 }, latest: release('s26.12.221200', iso(-900), '- Built-in help\n- Faster reports'), releases: [release('s26.12.221200', iso(-900), '- Built-in help\n- Faster reports'), release('s26.12.201200', iso(-4000), '- New games')] } }));
 
   const settle = async () => { await page.waitForLoadState('networkidle', { timeout: 1500 }).catch(() => {}); await page.waitForTimeout(350); };
   /** `go` brings the page to what the picture shows and may return the part to take. */
@@ -170,7 +170,13 @@ try {
   await shot('earning-mix', then(open('/learning/earning', 'Weekend earning'), () => tab('Question mix')));
   await shot('earning-preview', then(open('/learning/earning', 'Weekend earning'), () => tab('Preview'), () => page.locator('tr', { hasText: 'Spelling' }).waitFor()));
   await plain('custom-games', '/learning/customGames');
-  await plain('report-usage', '/reports');
+  // The sample use of a day is there from the afternoon on, so the day before is shown.
+  await shot('report-usage', async () => {
+    await page.goto('/reports');
+    const day = iso(-1440).slice(0, 10);
+    for (const label of ['From', 'To']) await page.getByLabel(label, { exact: true }).fill(day);
+    await page.waitForLoadState('networkidle');
+  });
   await plain('report-activity', '/reports/activity');
   await plain('report-learning', '/reports/learning');
   await shot('report-policy', async () => {
