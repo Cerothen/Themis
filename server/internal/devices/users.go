@@ -152,6 +152,7 @@ func keepHistory(ctx context.Context, tx *sql.Tx, account, deviceID string) erro
 		`INSERT INTO dns_daily (device_id, child_id, day, domain, app, queries, blocked)
 		 SELECT ?2, child_id, day, domain, app, queries, blocked FROM dns_daily WHERE device_id = ?1
 		 ON CONFLICT DO UPDATE SET queries = queries + excluded.queries, blocked = blocked + excluded.blocked`,
+		`UPDATE OR IGNORE app_time SET device_id = ?2 WHERE device_id = ?1`,
 		// The numbers a device gives its entries only tell repeated uploads apart; negative ones are never its own.
 		`UPDATE web_visit SET device_id = ?2, device_seq = -rowid WHERE device_id = ?1`,
 		`UPDATE call_log SET device_id = ?2, device_call_id = -rowid WHERE device_id = ?1`,

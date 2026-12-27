@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"slices"
 	"time"
@@ -127,10 +128,17 @@ func (d *Deps) grantedLeft(ctx context.Context, child string, e *policy.Effectiv
 	return policy.GrantedLeft(s, append(e.Later(s, d.Now()), changes...), d.Now())
 }
 
-// timeChanges are the entries about windows since a moment.
+// timeChanges are the entries about windows since a moment, with time used on two devices at once
+// counted once.
 func (d *Deps) timeChanges(ctx context.Context, child string, since time.Time) ([]policy.Used, error) {
-	rows, err := d.DB.QueryContext(ctx, `SELECT kind, window_ref, seconds, occurred_at FROM time_ledger
-		WHERE child_id = ? AND window_ref IS NOT NULL AND occurred_at >= ?`, child, entity.Timestamp(since))
+	list, err := TimeChanges(ctx, d.DB, child, since)
+	return policy.Once(list, ""), err
+}
+
+// TimeChanges are a child's entries about windows since a moment, as their devices sent them.
+func TimeChanges(ctx context.Context, db *sql.DB, child string, since time.Time) ([]policy.Used, error) {
+	rows, err := db.QueryContext(ctx, `SELECT kind, window_ref, seconds, occurred_at, coalesce(device_id, '') FROM time_ledger
+		WHERE child_id = ? AND window_ref IS NOT NULL AND occurred_at >= ? ORDER BY occurred_at`, child, entity.Timestamp(since))
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +147,7 @@ func (d *Deps) timeChanges(ctx context.Context, child string, since time.Time) (
 	for rows.Next() {
 		var u policy.Used
 		var at string
-		if err := rows.Scan(&u.Kind, &u.Ref, &u.Seconds, &at); err != nil {
+		if err := rows.Scan(&u.Kind, &u.Ref, &u.Seconds, &at, &u.Device); err != nil {
 			return nil, err
 		}
 		u.At, _ = time.Parse(time.RFC3339, at)

@@ -61,7 +61,7 @@ func pretend(t *testing.T) *github {
 		var list []map[string]any
 		for _, v := range []string{older, preview, current, next, "v1.0", "d26.12.040000"} {
 			var assets []map[string]any
-			for _, n := range []string{archiveName(v, runtime.GOOS, runtime.GOARCH), sumsName} {
+			for _, n := range []string{archiveName(v, runtime.GOOS, runtime.GOARCH), sumsName, agentName(v, ".apk"), agentName(v, ".exe")} {
 				assets = append(assets, map[string]any{"name": n, "browser_download_url": g.URL + "/" + v + "/" + n})
 			}
 			list = append(list, map[string]any{"tag_name": v, "prerelease": v == preview, "assets": assets, "body": "Notes of " + v})
@@ -140,14 +140,14 @@ func TestFindsAndInstalls(t *testing.T) {
 	backups := 0
 	m.Before = func(context.Context) error { backups++; return nil }
 	for v, want := range map[string]error{older: ErrOlder, current: ErrNewest, "s99.01.010000": ErrNewest} {
-		if _, err := m.Start(t.Context(), v); !errors.Is(err, want) {
+		if _, err := m.Start(t.Context(), v, false); !errors.Is(err, want) {
 			t.Errorf("%s: %v, want %v", v, err, want)
 		}
 	}
-	if v, err := m.Start(t.Context(), next); err != nil || v != next {
+	if v, err := m.Start(t.Context(), next, false); err != nil || v != next {
 		t.Fatal(v, err)
 	}
-	if _, err := m.Start(t.Context(), ""); !errors.Is(err, ErrBusy) {
+	if _, err := m.Start(t.Context(), "", false); !errors.Is(err, ErrBusy) {
 		t.Error("two at once:", err)
 	}
 	<-restarted
@@ -180,7 +180,7 @@ func TestRefusesBadDownloads(t *testing.T) {
 		m.Before = nil
 		g.put(next, program26(next))
 		spoil()
-		if _, err := m.Start(t.Context(), ""); err != nil {
+		if _, err := m.Start(t.Context(), "", false); err != nil {
 			t.Fatal(err)
 		}
 		if st := settled(t, m); !strings.Contains(st.InstallError, want) {
@@ -254,7 +254,7 @@ func TestHelper(t *testing.T) {
 	m.Check(t.Context())
 	start := func() {
 		t.Helper()
-		if _, err := m.Start(t.Context(), ""); err != nil {
+		if _, err := m.Start(t.Context(), "", false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -312,5 +312,113 @@ func TestHelper(t *testing.T) {
 	}
 	if _, err := Requested(m.Spool); err == nil || helperReady(m.Spool) {
 		t.Error("a folder everyone can write to is not trusted")
+	}
+}
+
+// shelf keeps the apps for devices in a test.
+type shelf struct {
+	have, got map[string]string
+	fail      error
+}
+
+func (s *shelf) Newest(_ context.Context, system string) (string, error) { return s.have[system], nil }
+
+func (s *shelf) Take(_ context.Context, system string, app []byte) error {
+	if s.fail != nil {
+		return s.fail
+	}
+	s.got[system] = string(app)
+	s.have[system] = "x" + strings.TrimPrefix(string(app), "app s")
+	return nil
+}
+
+func TestAgents(t *testing.T) {
+	g := pretend(t)
+	s := Settings{Mode: "auto", IntervalHours: 24}
+	m, restarted := manager(t, g, &s)
+	store := &shelf{have: map[string]string{"android": "d26.11.010000", "windows": "w" + current[1:]}, got: map[string]string{}}
+	wanted := false
+	m.Apps, m.Want, m.Wanted = store, func(_ context.Context, on bool) { wanted = on }, func(context.Context) bool { return wanted }
+	for _, v := range []string{current, next} {
+		for _, ext := range []string{".apk", ".exe"} {
+			b := []byte("app " + v)
+			g.files[v+"/"+agentName(v, ext)] = b
+			g.files[v+"/"+sumsName] = fmt.Appendf(g.files[v+"/"+sumsName], "%x  %s\n", sha256.Sum256(b), agentName(v, ext))
+		}
+	}
+	idle := func() AgentState {
+		t.Helper()
+		for range 500 {
+			if a := m.Agents(t.Context()); !a.Running {
+				return a
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatal("still fetching")
+		return AgentState{}
+	}
+	at := func(d time.Duration) { m.Tick(t.Context(), m.started.Add(d)) }
+
+	// Only the Android app is older than this server's release; a newer server isn't needed for it.
+	if err := m.GetAgents(t.Context()); !errors.Is(err, ErrNewest) {
+		t.Error("before a check:", err)
+	}
+	m.Check(t.Context())
+	if a := idle(); !a.Available || a.Version != current || strings.Join(a.Systems, " ") != "android" {
+		t.Fatalf("%+v", a)
+	}
+	store.fail = errors.New("disk full")
+	if err := m.GetAgents(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if a := idle(); !strings.Contains(a.Error, "disk full") || !a.Available {
+		t.Errorf("%+v", a)
+	}
+	store.fail = nil
+
+	// The update comes first, and the apps of the new version follow it.
+	s.Agents = true
+	at(time.Hour)
+	<-restarted
+	if !wanted || len(store.got) != 0 {
+		t.Fatal("the apps must wait for the new server", wanted, store.got)
+	}
+	version.Version = next
+	m, _ = manager(t, g, &s)
+	m.Apps, m.Want, m.Wanted = store, func(_ context.Context, on bool) { wanted = on }, func(context.Context) bool { return wanted }
+	s.Mode, s.Agents = "off", false // asked for with the update, so the settings don't matter
+	at(time.Minute)
+	if a := idle(); a.Available || a.Error != "" || wanted || store.got["android"] != "app "+next || store.got["windows"] != "app "+next {
+		t.Errorf("%+v %v %v", a, wanted, store.got)
+	}
+
+	// Only the agents are newer: told once, or fetched by itself.
+	store.have["windows"], store.got = "w26.11.010000", map[string]string{}
+	told := 0
+	m.AgentsFound = func(context.Context, string) { told++ }
+	s.Mode = "notify"
+	at(time.Hour)
+	if told != 0 {
+		t.Error("nobody asked for agents")
+	}
+	s.Agents, m.triedAgents = true, ""
+	at(time.Hour)
+	at(2 * time.Hour)
+	if told != 1 || len(store.got) != 0 {
+		t.Error("told", told, store.got)
+	}
+	s.Mode, m.triedAgents = "auto", ""
+	at(3 * time.Hour)
+	if a := idle(); a.Available || store.got["windows"] != "app "+next {
+		t.Errorf("%+v %v", a, store.got)
+	}
+
+	// Without a release that has them there is nothing to offer.
+	version.Version = "s26.01.010000"
+	m, _ = manager(t, g, &s)
+	m.Apps = store
+	m.Check(t.Context())
+	if a := idle(); a.Available || a.Version != "" {
+		t.Errorf("%+v", a)
 	}
 }

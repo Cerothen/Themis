@@ -716,6 +716,61 @@ features:
       support: partial
       notes: Homebrew and mas
 
+  - id: blocking.screen_off_untouched
+    category: blocking
+    name: Turn the screen off when nobody touches it, also in games
+    verify: true
+    android:
+      mechanisms:
+        - tier: accessibility
+          minSdk: 26
+          api: FLAG_WATCH_OUTSIDE_TOUCH + DevicePolicyManager.lockNow or GLOBAL_ACTION_LOCK_SCREEN
+          notes: Without device admin from Android 9 on.
+    ios:
+      support: none
+      notes: Apple tells no app about touches in others.
+    windows:
+      support: partial
+      notes: Knows as games what Windows' Game Bar knows. Other programs that keep the screen on count as videos.
+    macos:
+      support: none
+
+  - id: device.screen_timeout
+    category: device
+    name: Set the screen timeout
+    verify: true
+    android:
+      mechanisms:
+        - tier: device_owner
+          minSdk: 28
+          api: DevicePolicyManager.setSystemSetting(SCREEN_OFF_TIMEOUT) + DISALLOW_CONFIG_SCREEN_TIMEOUT
+    ios:
+      support: none
+      notes: Only a management server (MDM) can set it.
+    windows:
+      support: full
+      notes: Power plan, on mains and on battery. Set again within a minute when somebody changes it.
+    macos:
+      support: none
+
+  - id: device.log
+    category: device
+    name: The app's log
+    verify: true
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: Own file
+          notes: The last days, on the device and in the web app.
+    ios:
+      support: partial
+      notes: Sent only while the app is open.
+    windows:
+      support: full
+    macos:
+      support: full
+
   - id: device.terminal
     category: device
     name: Terminal

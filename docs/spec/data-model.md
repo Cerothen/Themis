@@ -33,7 +33,7 @@ Learning: `game` (built-in and custom; `arcade` is the kind of the active versio
 
 | Kind | Table |
 | --- | --- |
-| App time | `usage_daily` (also `arcade:<key>`) |
+| App time | `usage_daily` (totals, also `arcade:<key>`), `app_time` (from when to when each app was in front, and whether time was counted) |
 | Web pages, domains | `web_visit`, `dns_daily`, `dns_hidden` |
 | Calls | `call_log` |
 | Rounds played | `custom_game_session` |

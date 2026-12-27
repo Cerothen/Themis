@@ -204,7 +204,7 @@
     <string name="collected">raccolto</string>
     <string name="kept_forever">finché un genitore non lo elimina</string>
     <string name="kept_days">conservato %1$d giorni</string>
-    <string name="data_usage">App usate e per quanto</string>
+    <string name="data_usage">App usate, quando e per quanto</string>
     <string name="data_web">Pagine web visitate</string>
     <string name="data_dns">Indirizzi web cercati</string>
     <string name="data_calls">Telefonate</string>
@@ -282,6 +282,13 @@
     <string name="temp_bank">Può usare il tempo in banca</string>
     <string name="start_now">Inizia ora</string>
     <string name="status_title">Stato e sincronizzazione</string>
+    <string name="log_title">Registro dell’app</string>
+    <string name="log_share">Condividi</string>
+    <string name="log_copy">Copia</string>
+    <string name="log_refresh">Aggiorna</string>
+    <string name="log_clear">Svuota</string>
+    <string name="log_empty">Ancora niente nel registro.</string>
+    <string name="log_send">Invia il registro</string>
     <string name="last_sync">Ultima sincronizzazione</string>
     <string name="live_link">Connessione in tempo reale</string>
     <string name="waiting_up">In attesa di invio</string>

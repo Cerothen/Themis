@@ -27,7 +27,7 @@ What a [permission group](users.md#permission-groups) can allow or deny. *Applie
 | View and rotate override PINs | Devices | `devices.pin` |
 | Take screenshots and view the live screen | Devices | `devices.screen` |
 | Control the live screen remotely | Devices | `devices.control` |
-| Read the app log of devices on a debug build | Devices | `devices.logs` |
+| Read the app's log on devices | Devices | `devices.logs` |
 | Offboard devices and force delete them from the server | Devices | `devices.remove` |
 | Erase devices | Devices | `devices.erase` |
 | Browse and download files on devices | Devices | `devices.files` |

@@ -11,7 +11,7 @@ import (
 
 func registerLogs(api huma.API, d *Deps) {
 	huma.Register(api, huma.Operation{OperationID: "get-device-logs", Method: http.MethodGet, Path: Prefix + "/devices/{id}/logs", Tags: []string{"Devices"},
-		Summary: "The agent's own log, from devices on a debug build. Send the start_logs command first; fetching keeps the device sending, and it stops 30 s after the last fetch"},
+		Summary: "The agent's own log. Send the start_logs command first; fetching keeps the device sending, and it stops 30 s after the last fetch"},
 		func(ctx context.Context, in *struct {
 			ID    string `path:"id"`
 			Epoch int64  `query:"epoch"`
@@ -20,7 +20,7 @@ func registerLogs(api huma.API, d *Deps) {
 			if _, err := d.device(ctx, "devices.logs", in.ID); err != nil {
 				return nil, err
 			}
-			if err := d.debugBuild(ctx, in.ID); err != nil {
+			if err := d.keepsLog(ctx, in.ID); err != nil {
 				return nil, err
 			}
 			use, err := d.Devices.InUse(ctx, in.ID)
@@ -31,14 +31,14 @@ func registerLogs(api huma.API, d *Deps) {
 		})
 }
 
-// debugBuild refuses a device whose app is not a debug build: those keep no log.
-func (d *Deps) debugBuild(ctx context.Context, id string) error {
+// keepsLog refuses a device whose app is from before release builds kept a log.
+func (d *Deps) keepsLog(ctx context.Context, id string) error {
 	dev, err := d.Devices.Get(ctx, id)
 	if err != nil {
 		return huma.Error404NotFound("not found")
 	}
-	if !dev.DebugBuild {
-		return huma.Error409Conflict("not_debug_build")
+	if !dev.KeepsLog {
+		return huma.Error409Conflict("no_log")
 	}
 	return nil
 }

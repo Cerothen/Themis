@@ -16,7 +16,8 @@ export function append(have: LogState, page: { epoch: number; next: number; line
   const lines = fresh ? [] : have.lines.slice();
   let level = lines.at(-1)?.level ?? 'I';
   for (const text of page.lines) {
-    level = /^\d{4}-\d\d-\d\dT\S+ ([DIWE]) /.exec(text)?.[1] ?? level;
+    // Android's form, then that of the Go apps.
+    level = (/^\d{4}-\d\d-\d\dT\S+ ([DIWE]) /.exec(text) ?? /^time=\S+ level=([DIWE])/.exec(text))?.[1] ?? level;
     lines.push({ text, level });
   }
   return { epoch: page.epoch, next: page.next, lines: lines.length > MAX ? lines.slice(-MAX) : lines };

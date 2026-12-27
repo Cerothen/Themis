@@ -20,15 +20,17 @@ import (
 
 // Event is something that happened on a device. Which fields matter depends on Type.
 type Event struct {
-	Type    string `json:"type" enum:"usage,dns,web,call,time_request,chore_done,app_request,overuse,earning_revoked,location,place,server_untrusted,home_failed"`
+	Type    string `json:"type" enum:"usage,app_time,dns,web,call,time_request,chore_done,app_request,overuse,earning_revoked,location,place,server_untrusted,home_failed"`
 	ChildID string `json:"childId,omitempty" doc:"Required except for call, location, place, server_untrusted and home_failed"`
-	At      string `json:"at,omitempty" format:"date-time" doc:"Default: now"`
+	At      string `json:"at,omitempty" format:"date-time" doc:"Default: now. app_time: when the app came to the front"`
 	Day     string `json:"day,omitempty" format:"date" doc:"usage, dns, chore_done: the device's local day"`
 	Seq     int64  `json:"seq,omitempty" doc:"web, call: the device's own id, so re-uploads are ignored"`
 
 	Package string `json:"package,omitempty" maxLength:"255"`
 	Label   string `json:"label,omitempty" maxLength:"200"`
-	Seconds int    `json:"seconds,omitempty" minimum:"0" doc:"usage: total for the day; overuse: seconds over; earning_revoked: seconds taken back"`
+	Seconds int    `json:"seconds,omitempty" minimum:"0" doc:"usage: total for the day; app_time: how long it has been in front, at most a day; overuse: seconds over; earning_revoked: seconds taken back"`
+
+	Counted bool `json:"counted,omitempty" doc:"app_time: the child's time was running"`
 
 	Domain  string `json:"domain,omitempty" maxLength:"253"`
 	App     string `json:"app,omitempty" maxLength:"255"`
@@ -226,6 +228,16 @@ func store1(ctx context.Context, tx *sql.Tx, d *Deps, dev, child string, e Event
 		}
 		_, err := exec(`INSERT INTO usage_daily (device_id, child_id, day, package_name, seconds) VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT DO UPDATE SET seconds = max(seconds, excluded.seconds)`, dev, e.ChildID, day, e.Package, e.Seconds)
+		return nil, err
+	case "app_time":
+		// Not eventTime: sent again as it grows, a span must keep its start.
+		start, err := time.Parse(time.RFC3339, e.At)
+		if err != nil || e.Package == "" || e.Seconds < 1 || e.Seconds > 24*3600 || start.After(d.Now().Add(24*time.Hour)) {
+			return nil, errInvalid
+		}
+		_, err = exec(`INSERT INTO app_time (device_id, child_id, package_name, started_at, ended_at, counted) VALUES (?, ?, ?, ?, ?, ?)
+			ON CONFLICT DO UPDATE SET ended_at = max(ended_at, excluded.ended_at)`,
+			dev, e.ChildID, e.Package, entity.Timestamp(start), entity.Timestamp(start.Add(time.Duration(e.Seconds)*time.Second)), e.Counted)
 		return nil, err
 	case "dns":
 		if e.Domain == "" {

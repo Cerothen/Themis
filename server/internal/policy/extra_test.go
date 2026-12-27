@@ -31,18 +31,18 @@ func TestGrantedTimeEnds(t *testing.T) {
 	at := func(m int) time.Time { return four.Add(time.Duration(m) * time.Minute) }
 	w := Segment{Start: at(-60), End: at(30), Mode: "time_limited", LimitMinutes: 60, WindowRef: "a"}
 	// An hour of its own, then 30 minutes granted: 20 used in the window, 5 after it.
-	list := []Used{{"used", "a", 3600, at(0)}, {"granted", "a", 1800, at(0)}, {"used", "a", 1200, at(20)}, {"used", "extra/a", 300, at(40)}}
+	list := []Used{{"used", "a", 3600, at(0), ""}, {"granted", "a", 1800, at(0), ""}, {"used", "a", 1200, at(20), ""}, {"used", "extra/a", 300, at(40), ""}}
 	for m, want := range map[int]int64{40: 300, 69: 300, 70: 0} {
 		if n := GrantedLeft(w, list, at(m)); n != want {
 			t.Errorf("after %d minutes: %d, want %d", m, n, want)
 		}
 	}
-	if n := GrantedLeft(w, append(list, Used{"granted", "a", 600, at(100)}), at(100)); n != 600 {
+	if n := GrantedLeft(w, append(list, Used{"granted", "a", 600, at(100), ""}), at(100)); n != 600 {
 		t.Errorf("granted again: %d", n)
 	}
 	// 40 minutes left and a new window with 30.
 	e := Effective{Segments: []Segment{w, {Start: at(30), End: at(90), Mode: "time_limited", LimitMinutes: 30, WindowRef: "b"}, {Start: at(90), End: at(200), Mode: "no_access", WindowRef: "c"}}}
-	forty := []Used{{"used", "a", 3600, at(20)}, {"granted", "a", 2400, at(20)}, {"used", "b", 1800, at(75)}}
+	forty := []Used{{"used", "a", 3600, at(20), ""}, {"granted", "a", 2400, at(20), ""}, {"used", "b", 1800, at(75), ""}}
 	for m, want := range map[int]int64{29: 2400, 30: 600, 100: 600, 105: 0} {
 		if n := GrantedLeft(w, append(e.Later(w, at(m)), forty[:min(3, 2+m/75)]...), at(m)); n != want {
 			t.Errorf("with a new window, after %d minutes: %d, want %d", m, n, want)
@@ -54,7 +54,7 @@ func TestTimeLeft(t *testing.T) {
 	four := time.Date(2026, 1, 5, 16, 0, 0, 0, time.UTC)
 	at := func(m int) time.Time { return four.Add(time.Duration(m) * time.Minute) }
 	w := Segment{Start: at(-60), End: at(60), Mode: "time_limited", LimitMinutes: 60, WindowRef: "a/2026-01-05"}
-	use := func(kind string, n int64) Used { return Used{kind, "a/2026-01-05", n, at(0)} }
+	use := func(kind string, n int64) Used { return Used{kind, "a/2026-01-05", n, at(0), ""} }
 	for name, c := range map[string]struct {
 		list       []Used
 		left, used int64
@@ -74,7 +74,7 @@ func TestTimeLeft(t *testing.T) {
 	if l, _ := TimeLeft(w, true, []Used{use("used", 1800), use("granted", 900)}, at(1)); l != 900 {
 		t.Errorf("only granted time outlasts the window: %d", l)
 	}
-	day := []Used{use("used", 1200), {"used", "b/2026-01-04", 999, at(-1000)}, {"granted", "temp/x", 60, at(0)}, use("bank_spent", 500)}
+	day := []Used{use("used", 1200), {"used", "b/2026-01-04", 999, at(-1000), ""}, {"granted", "temp/x", 60, at(0), ""}, use("bank_spent", 500)}
 	if l, u := DayLeft(30, day, at(1)); l != 660 || u != 1200 {
 		t.Errorf("the day's limit: %d left, %d used", l, u)
 	}

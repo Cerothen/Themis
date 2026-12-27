@@ -211,7 +211,9 @@ export function useDeviceTabs(p: FormProps): FormTab[] {
     ['files', can('devices.files', id), () => <ConnectFirst key={who} hint={t('files.connectHint')}>{() => <DeviceFiles id={id} os={String(p.d.os ?? '')} />}</ConnectFirst>],
     ['terminal', ['android', 'windows'].includes(String(p.d.os)) && can('devices.terminal', id), () => <ConnectFirst hint={t('term.hint')}>{() => <Suspense fallback={<Loader size="sm" />}><DeviceTerminal id={id} os={String(p.d.os ?? '')} /></Suspense>}</ConnectFirst>],
     ['network', true, () => <DeviceNetworkPanel id={id} />],
-    ['logs', !!status.data?.debugBuild && can('devices.logs', id), () => <ConnectFirst key={who} hint={t('dev.logs.connectHint')}>{() => <DeviceLogsPanel id={id} name={String(p.d.name ?? '')} />}</ConnectFirst>],
+    ['logs', can('devices.logs', id), () => (status.data && !status.data.keepsLog
+      ? <Text size="sm" c="dimmed">{t('errors.no_log')}</Text>
+      : <ConnectFirst key={who} hint={t('dev.logs.connectHint')}>{() => <DeviceLogsPanel id={id} name={String(p.d.name ?? '')} />}</ConnectFirst>)],
   ];
   return panels.filter(([, ok]) => ok).map(([k, , body]) => ({
     id: k, label: t(`dev.tab.${k}`), fields: fields[k], wide: wide.includes(k),

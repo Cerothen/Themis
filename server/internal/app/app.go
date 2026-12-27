@@ -155,6 +155,7 @@ func Open(ctx context.Context, cfg config.Config) (*App, error) {
 	if cfg.Updates.ReleasesURL != "" {
 		m := updater.New(cfg.Updates.ReleasesURL, updater.Executable(), updateClient())
 		m.Settings, m.Found, m.Before = a.Deps.UpdateSettings, a.Deps.UpdateFound, a.Deps.BeforeUpdate
+		m.Apps, m.AgentsFound, m.Want, m.Wanted = v1.ReleasedApps{Deps: a.Deps}, a.Deps.AgentsFound, a.Deps.WantAgents, a.Deps.AgentsWanted
 		m.Restart = func() { a.restart <- struct{}{} }
 		a.Deps.Updates = m
 	}

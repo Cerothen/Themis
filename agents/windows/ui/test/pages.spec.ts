@@ -78,9 +78,9 @@ test('home, asking, chores, the bank and what parents see', async ({ page, pc })
   await expect(page.getByRole('heading', { name: /^1 h (29|30) min$/ })).toBeVisible();
   await expect(page.getByText('Added to this session')).toBeHidden();
   await page.getByRole('button', { name: 'What parents can see' }).click();
-  await expect(page.getByText('Apps used and for how long')).toBeVisible();
+  await expect(page.getByText('Apps used, when and for how long')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByText('Apps used and for how long')).toBeHidden();
+  await expect(page.getByText('Apps used, when and for how long')).toBeHidden();
 });
 
 test('time is up, a closed program and a message', async ({ page, pc }) => {

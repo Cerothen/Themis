@@ -13,6 +13,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
 import android.telecom.TelecomManager
+import io.github.cerothen.themis.domain.AppUsageDay
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.EarningProfile
@@ -109,6 +110,8 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             cap("blocking.app_block", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.time_limits", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("blocking.lock_now", isAdminActive || ownsUser, "needs Device admin"),
+            cap("blocking.screen_off_untouched", hasAccessibility && (isAdminActive || ownsUser || Build.VERSION.SDK_INT >= 28), "needs Accessibility, and Device admin before Android 9"),
+            cap("device.screen_timeout", isDeviceOwner && Build.VERSION.SDK_INT >= 28, if (isDeviceOwner) "needs Android 9 or later" else "needs Device Owner"),
             cap("blocking.kiosk", ownsUser, "needs Device Owner"),
             cap("home.launcher", t >= Tier.ACCESSIBILITY, "needs Accessibility or Device Owner"),
             cap("home.app_grid", true, ""),
@@ -421,6 +424,12 @@ class Enforcer(private val ctx: Context, private val store: Store) {
 
     fun lockNow() { if (isAdminActive || ownsUser) dpm.lockNow() }
 
+    /** Turns the screen off, also without device admin. */
+    fun screenOff() {
+        if (isAdminActive || ownsUser) dpm.lockNow()
+        else if (Build.VERSION.SDK_INT >= 28) BlockerAccessibilityService.service()?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+    }
+
     /** Removes Device Owner and device admin. Only reachable from Admin info and offboarding. */
     @Suppress("DEPRECATION")
     fun releaseDeviceOwner() {
@@ -433,9 +442,16 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         if (isAdminActive) dpm.removeActiveAdmin(admin)
     }
 
+    /** Whether [pkg] calls itself a game. */
+    fun isGame(pkg: String): Boolean = runCatching {
+        val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
+        @Suppress("DEPRECATION") // older games only have the flag
+        ai.category == android.content.pm.ApplicationInfo.CATEGORY_GAME || ai.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME != 0
+    }.getOrDefault(false)
+
     /** The app in front: from the accessibility service when on, otherwise from usage events. */
     fun foregroundPackage(): String? {
-        BlockerAccessibilityService.currentPackage?.let { return it }
+        BlockerAccessibilityService.front()?.let { return it }
         if (!hasUsageAccess) return null
         val usm = ctx.getSystemService(UsageStatsManager::class.java)
         val end = System.currentTimeMillis()
@@ -470,20 +486,28 @@ class Enforcer(private val ctx: Context, private val store: Store) {
     }
 
     /**
+     * Seconds the child in front of the device used per window, and per app, while nobody touched
+     * it. They count like any others but aren't noted yet, because most of it is given back
+     * when it turns out that the device was left alone ([io.github.cerothen.themis.domain.Use]).
+     */
+    @Volatile var doubtful: Pair<Map<String, Long>, List<AppUsageDay>> = emptyMap<String, Long>() to emptyList()
+
+    /**
      * [child]'s time: this device's ledger plus the window totals from the child's other devices
      * and parents. Limits belong to the child, not the device. Granted time left unused has
      * lapsed, and gives way to a later window.
      */
     fun entriesFor(child: String): List<LedgerEntry> {
-        val all = store.ledger.filter { it.childId == child } + (store.shared.child(child)?.entries() ?: emptyList())
-        val rules = store.rules?.child(child) ?: return all
         val now = Instant.now()
+        val held = if (child != childId()) emptyList() else doubtful.first.map { (ref, s) -> LedgerEntry(LedgerKind.USED, s, ref, child, 0, now.toString()) }
+        val all = store.ledger.filter { it.childId == child } + held + (store.shared.child(child)?.entries() ?: emptyList())
+        val rules = store.rules?.child(child) ?: return all
         return TimeAccount.lapse(all, now) { Timeline.grantWindow(rules, it, now, ZoneId.systemDefault(), store.localTemp) }
     }
 
     /** [child]'s foreground seconds per package on [day], on this device and their others. */
     fun usedOn(child: String, day: String): Map<String, Long> {
-        val mine = store.usage.filter { it.day == day && it.childId == child }.associate { it.packageName to it.seconds }
+        val mine = (store.usage + doubtful.second).filter { it.day == day && it.childId == child }.groupingBy { it.packageName }.fold(0L) { n, x -> n + x.seconds }
         val others = store.shared.child(child)?.usageOn(day) ?: emptyMap()
         return (mine.keys + others.keys).associateWith { (mine[it] ?: 0L) + (others[it] ?: 0L) }
     }

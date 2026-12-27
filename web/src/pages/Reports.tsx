@@ -1,7 +1,7 @@
 import { Button, Group, MultiSelect, SegmentedControl, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useLocalStorage } from '@mantine/hooks';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '../api/hooks';
 import { api, unwrap, type Schemas } from '../api/client';
@@ -19,14 +19,16 @@ import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { KtPercent } from '../kit/KtPercent';
 import { KtShares } from '../kit/KtShares';
+import { KtTimeline } from '../kit/KtTimeline';
 import { useFormat } from '../lib/format';
 import { linkParam } from '../lib/link';
+import { daysView, overlap, sessions, type View } from '../lib/timeline';
 import { ReplayModal, reported, useGamePackages } from './GamePlay';
 
 /** A date as YYYY-MM-DD in a time zone. */
 const day = (d: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
-/** Child and date range pickers shared by the history reports (default: last 7 days). */
+/** Child and date range pickers shared by the history reports (default: today). */
 function Ranged({ children }: { children: (q: Query) => ReactNode }) {
   const { t } = useTranslation();
   const can = useCan();
@@ -43,7 +45,7 @@ function Ranged({ children }: { children: (q: Query) => ReactNode }) {
 function Dates({ picker, children }: { picker: ReactNode; children: (days: Days) => ReactNode }) {
   const { t } = useTranslation();
   const tz = useMe().data?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const [from, setFrom] = useState(() => day(new Date(Date.now() - 6 * 86400_000), tz));
+  const [from, setFrom] = useState(() => day(new Date(), tz));
   const [to, setTo] = useState(() => day(new Date(), tz));
   return (
     <Stack>
@@ -92,6 +94,7 @@ function Usage({ query }: { query: Days & { childId: string[] } }) {
   return (
     <>
       <Switch label={t('rep.showSystem')} description={t('rep.showSystemHint')} checked={system} onChange={(e) => setSystem(e.currentTarget.checked)} />
+      <AppTimes key={JSON.stringify(query)} query={query} system={system} />
       <Block title={t('rep.byDay')}>
         <KtDataTable report csvName="usage-by-day" loading={q.isLoading} rows={days} id={(r) => r.day} columns={[
           { key: 'day', title: t('rep.day'), card: 'title', filter: 'text', value: (r) => r.day, total: () => t('rep.total') },
@@ -113,6 +116,54 @@ function Usage({ query }: { query: Days & { childId: string[] } }) {
         </Block>
       )}
     </>
+  );
+}
+
+/** Which app was open when, and which of that used the child's time. */
+function AppTimes({ query, system }: { query: Days & { childId: string[] }; system: boolean }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const kids = useOptions('/children');
+  const range = useMemo(() => daysView(query.from, query.to, query.tz), [query]);
+  const [view, setView] = useState<View>(range);
+  const q = useQuery({ queryKey: ['report-app-times', query], queryFn: () => unwrap(api.GET('/api/v1/reports/app-times', { params: { query } })) });
+  const { spans, lanes, labels, devices } = useMemo(() => {
+    const times = (q.data?.times ?? []).filter((x) => system || !x.system);
+    const labels = new Map(times.map((x) => [x.package, x.label || x.package]));
+    const devices = new Map(times.map((x) => [x.deviceId, x.device]));
+    // What began before the first day or goes on after the last one is cut there.
+    const spans = times.map((x) => ({ ...x, start: Math.max(range[0], Date.parse(x.start)), end: Math.min(range[1], Date.parse(x.end)) })).filter((x) => x.end > x.start);
+    const kid = (id: string) => kids.find((k) => k.value === id)?.label ?? '';
+    const by = new Map<string, typeof spans>();
+    for (const s of spans) { const key = `${s.childId}|${s.deviceId}`; const list = by.get(key); if (list) list.push(s); else by.set(key, [s]); }
+    const lanes = [...by].map(([key, list]) => ({
+      key, spans: list, name: query.childId.length > 1 ? `${kid(list[0].childId)} · ${list[0].device}` : list[0].device,
+    })).sort((a, b) => a.name.localeCompare(b.name));
+    return { spans, lanes, labels, devices };
+  }, [q.data, system, range, kids, query]);
+  const rows = useMemo(() => sessions(spans).filter((s) => overlap([s.start, s.end], view)).map((s) => ({ ...s, name: labels.get(s.package) ?? s.package, seconds: Math.round((s.end - s.start) / 1000), counted: Math.round(s.countedMs / 1000) })), [spans, view, labels]);
+  const one = query.from === query.to;
+  const when = (n: number) => (one ? fmt.timeExact : fmt.dateTimeExact)(new Date(n));
+  const sum = (n: number[]) => fmt.exact(n.reduce((a, b) => a + b, 0));
+  if (q.isError) return <Text c="red">{errorText(q.error)}</Text>;
+  return (
+    <Block title={t('rep.timeline')}>
+      {!q.isLoading && lanes.length === 0 ? <Text size="sm" c="dimmed">{t('rep.noTimes')}</Text> : (
+        <Stack>
+          {q.data?.more && <Text size="sm" c="orange">{t('rep.moreTimes')}</Text>}
+          {lanes.length > 0 && <KtTimeline lanes={lanes} range={range} view={view} onView={setView} label={(p) => labels.get(p) ?? p} tz={query.tz} />}
+          <KtDataTable report csvName="app-times" loading={q.isLoading} rows={rows} id={(r) => `${r.childId}|${r.deviceId}|${r.start}|${r.package}`} startSort={{ key: 'start', direction: 'desc' }} columns={[
+            { key: 'app', title: t('rep.app'), card: 'title', filter: 'text', search: (r) => `${r.name}\n${r.package}`, value: (r) => r.name, render: (r) => <AppName id={r.package} label={r.name} />, total: () => t('rep.total') },
+            { key: 'start', title: t('rep.opened'), card: 'kv', value: (r) => new Date(r.start).toISOString(), render: (r) => when(r.start) },
+            { key: 'end', title: t('rep.closed'), card: 'kv', value: (r) => new Date(r.end).toISOString(), render: (r) => when(r.end) },
+            { key: 'seconds', title: t('rep.length'), card: 'kv', value: (r) => r.seconds, render: (r) => fmt.exact(r.seconds), total: (x) => sum(x.map((r) => r.seconds)) },
+            { key: 'counted', title: t('rep.countedTime'), card: 'kv', value: (r) => r.counted, render: (r) => (r.counted ? fmt.exact(r.counted) : '–'), total: (x) => sum(x.map((r) => r.counted)) },
+            ...(query.childId.length > 1 ? [{ key: 'child', title: t('rep.child'), card: 'kv' as const, filter: 'select' as const, value: (r: (typeof rows)[number]) => kids.find((k) => k.value === r.childId)?.label ?? '' }] : []),
+            ...(devices.size > 1 ? [{ key: 'device', title: t('rep.device'), card: 'kv' as const, filter: 'select' as const, value: (r: (typeof rows)[number]) => devices.get(r.deviceId) ?? '' }] : []),
+          ]} />
+        </Stack>
+      )}
+    </Block>
   );
 }
 

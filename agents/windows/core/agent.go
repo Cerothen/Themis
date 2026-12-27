@@ -25,8 +25,49 @@ var (
 
 func init() { Version = strings.TrimSuffix(Marker[strings.Index(Marker, ":")+1:], ";") }
 
-// idleAfter without a key, the mouse or a film, time isn't counted any more.
-const idleAfter = 10 * time.Minute
+// waitFor is how long without a key, the mouse or a film means that the computer was left. Time isn't
+// counted any more then, and what was counted since a quarter of the wait is given back. It is what a
+// parent chose, or the computer's own time until the screen goes off, but at least 5 minutes.
+func waitFor(screen time.Duration, c *rules.Child) time.Duration {
+	const shortest, usual, longest = 5 * time.Minute, 10 * time.Minute, 30 * time.Minute
+	if c != nil && c.Text(screenOff, "off") == "seconds" {
+		return max(time.Duration(c.Int("time.untouched_seconds", 600))*time.Second, shortest)
+	}
+	if screen <= 0 || screen > longest { // it stays on for hours or forever, or isn't known
+		return usual
+	}
+	return max(screen, shortest)
+}
+
+// screenOff is the setting that turns the screen off when the computer was left.
+const screenOff = "time.screen_off_untouched"
+
+// wait is waitFor the rules in force.
+func (a *Agent) wait(p *rules.Policy) time.Duration {
+	if p == nil {
+		return waitFor(a.seat.ScreenTimeout, nil)
+	}
+	return waitFor(a.seat.ScreenTimeout, p.Rules)
+}
+
+// use is how sure it is that somebody is there.
+type use int
+
+const (
+	sure   use = iota
+	doubt      // time runs on, but is given back if the computer turns out to be left
+	isLeft     // nothing counts
+)
+
+func useOf(idle, wait time.Duration) use {
+	switch {
+	case idle >= wait:
+		return isLeft
+	case idle >= wait/4:
+		return doubt
+	}
+	return sure
+}
 
 // Agent keeps one computer's rules.
 type Agent struct {
@@ -50,6 +91,7 @@ type Agent struct {
 	signed        struct{ account, child string }
 	apps          map[string]App // installed ones by id
 	meter         meter
+	times         timeline
 	remaining     *int64 // at the last tick, in the window lastRef
 	lastRef       string
 	cover         string
@@ -506,6 +548,7 @@ func (a *Agent) plan(p *rules.Policy, cover string) Plan {
 	}
 	plan.Playing = cover == "" && a.play != nil && !a.playing.free && p.Reason != "" && a.lockout() == ""
 	plan.Rules, plan.Volume = p.Rules, p.Rules.Volume()
+	plan.ScreenOff = p.Rules.Text(screenOff, "off") != "off" && !a.sharing && useOf(a.seat.Idle, a.wait(p)) == isLeft
 	switch p.Rules.Text("web.network_mode", "off") {
 	case "dns_filter":
 		plan.Filter = true
@@ -547,7 +590,7 @@ func (a *Agent) count(p *rules.Policy, front, cover string) {
 		shown = a.seat.Front.App
 		shown.Part = a.part(shown)
 	}
-	if p != nil && p.Child != nil && front != "" && a.seat.Idle < idleAfter && cover == "" {
+	if p != nil && p.Child != nil && front != "" && cover == "" {
 		child = p.Child.ID
 		if p.Slot != nil {
 			ref = p.Slot.Ref
@@ -572,7 +615,21 @@ func (a *Agent) count(p *rules.Policy, front, cover string) {
 			a.s.Labels[front] = f.Label
 		}
 	}
-	for k, s := range a.meter.observe(a.os.Uptime(), observed{child, ref, app, counted}) {
+	up, now := a.os.Uptime(), a.Now()
+	if a.s.Open != nil && a.times.open() == nil { // from before a restart
+		a.endTime(*a.s.Open)
+	}
+	u := useOf(a.seat.Idle, a.wait(p))
+	counted = counted && u != isLeft
+	for _, e := range a.times.observe(up, now, now.In(a.zone()).Format(time.DateOnly), child, app, counted, u) {
+		a.endTime(e)
+	}
+	a.s.Open = a.times.open()
+	seen := observed{child, ref, app, counted}
+	if u == isLeft {
+		seen = observed{}
+	}
+	for k, s := range a.meter.observe(up, seen, u) {
 		if k.counted && k.ref != "" {
 			a.record(k.child, rules.Used, s, k.ref)
 		}
@@ -608,6 +665,10 @@ type meter struct {
 	at      time.Duration
 	last    observed
 	pending map[observed]time.Duration
+	// held is what was used while nobody touched the computer: it counts, but is noted only when
+	// somebody turns out to be there.
+	held  map[observed]time.Duration
+	doubt bool
 }
 
 // unsaved is what was used of the child's time and isn't in the ledger yet. Seconds in an app that
@@ -619,13 +680,24 @@ func (m *meter) unsaved() int64 {
 	return int64(m.pending[m.last] / time.Second)
 }
 
-func (m *meter) observe(up time.Duration, o observed) map[observed]int64 {
+func (m *meter) observe(up time.Duration, o observed, u use) map[observed]int64 {
 	if m.pending == nil {
-		m.pending = map[observed]time.Duration{}
+		m.pending, m.held = map[observed]time.Duration{}, map[observed]time.Duration{}
 	}
-	// After a longer gap the computer slept.
-	if step := up - m.at; m.at > 0 && step > 0 && step < 30*time.Second && m.last.child != "" {
-		m.pending[m.last] += step
+	if step := up - m.at; m.at > 0 && step > 0 && step < longGap && m.last.child != "" {
+		if m.doubt {
+			m.held[m.last] += step
+		} else {
+			m.pending[m.last] += step
+		}
+	}
+	if u == sure {
+		for k, d := range m.held {
+			m.pending[k] += d
+		}
+	}
+	if m.doubt = u == doubt; !m.doubt {
+		clear(m.held)
 	}
 	m.at, m.last = up, o
 	out := map[observed]int64{}
@@ -640,6 +712,86 @@ func (m *meter) observe(up time.Duration, o observed) map[observed]int64 {
 	}
 	return out
 }
+
+// timeline turns looks at the screen into the exact times programs were in front. A stretch ends
+// when another program comes to the front, when time starts or stops being counted, at midnight,
+// and after a gap. Counted time in doubt isn't shown until it is sure: when the computer turns out to
+// be left, the stretch stopped counting where the doubt began.
+type timeline struct {
+	start    time.Time
+	from, at time.Duration
+	last     stretch
+	since    time.Time // when the doubt began, or zero
+	doubtAt  time.Duration
+}
+
+type stretch struct {
+	day, child, app string
+	counted         bool
+}
+
+// open is what is in front now, with its time up to the last look.
+func (l *timeline) open() *api.Event {
+	if !l.since.IsZero() {
+		return l.event(l.doubtAt)
+	}
+	return l.event(l.at)
+}
+
+func (l *timeline) event(until time.Duration) *api.Event {
+	s := int64((until - l.from) / time.Second)
+	if l.last.app == "" || s < 1 {
+		return nil
+	}
+	return &api.Event{Type: "app_time", ChildID: l.last.child, Package: l.last.app, At: l.start.UTC().Format(time.RFC3339), Seconds: s, Counted: l.last.counted}
+}
+
+// observe returns the stretches that ended with this look.
+func (l *timeline) observe(up time.Duration, now time.Time, day, child, app string, counted bool, u use) []api.Event {
+	var ended []api.Event
+	end := func(until time.Duration) {
+		if e := l.event(until); e != nil {
+			ended = append(ended, *e)
+		}
+	}
+	if u == isLeft && !l.since.IsZero() {
+		end(l.doubtAt)
+		l.start, l.from, l.last.counted = l.since, l.doubtAt, false
+	}
+	if u != doubt {
+		l.since = time.Time{}
+	}
+	s := stretch{}
+	if app != "" {
+		s = stretch{day, child, app, counted}
+	}
+	gap := up-l.at >= longGap
+	if s != l.last || gap {
+		until := up
+		if gap {
+			until = l.at
+		}
+		end(until)
+		*l = timeline{start: now, from: up, last: s}
+	}
+	l.at = up
+	if u == doubt && s.counted && l.since.IsZero() {
+		l.since, l.doubtAt = now, up
+	}
+	return ended
+}
+
+// endTime queues a stretch that ended for the server.
+func (a *Agent) endTime(e api.Event) {
+	a.s.Times = append(a.s.Times, e)
+	if n := len(a.s.Times) - 20000; n > 0 {
+		a.s.Times = a.s.Times[n:]
+	}
+	a.dirty = true
+}
+
+// longGap between two looks at the screen means that the computer slept.
+const longGap = 30 * time.Second
 
 // report is who uses the computer, when that changed since the last report.
 func (a *Agent) report(p *rules.Policy, front string) *api.Now {
@@ -812,7 +964,7 @@ func (a *Agent) sync(ctx context.Context) time.Duration {
 }
 
 func (a *Agent) checkin(ctx context.Context, f Facts, wait int) error {
-	st := api.Status{ControlTier: f.Tier, Timezone: f.Zone, Battery: f.Battery, AgentVersion: Version, OSVersion: f.OSVersion, SDK: f.Build, Debug: Debug,
+	st := api.Status{ControlTier: f.Tier, Timezone: f.Zone, Battery: f.Battery, AgentVersion: Version, OSVersion: f.OSVersion, SDK: f.Build, Debug: Debug, Logs: true,
 		SignedBy: f.SignedBy, WebEngine: f.WebEngine, Capabilities: f.Capabilities, Users: a.os.Users(), NextCheckin: wait, MinServer: MinServer}
 	r, err := a.Client.Checkin(ctx, st)
 	if err != nil {
@@ -1048,6 +1200,9 @@ func (a *Agent) upload(ctx context.Context) error {
 	if err := a.uploadTotals(ctx); err != nil {
 		return err
 	}
+	if err := a.uploadTimes(ctx); err != nil {
+		return err
+	}
 	for {
 		a.mu.Lock()
 		part := append([]api.Event{}, a.s.Events[:min(len(a.s.Events), 1000)]...)
@@ -1064,6 +1219,37 @@ func (a *Agent) upload(ctx context.Context) error {
 		}
 		a.mu.Lock()
 		a.s.Events, a.dirty = append([]api.Event{}, a.s.Events[min(len(part), len(a.s.Events)):]...), true
+		a.mu.Unlock()
+	}
+}
+
+// uploadTimes sends when programs were in front. The one that goes on is sent again as it grows.
+func (a *Agent) uploadTimes(ctx context.Context) error {
+	if !a.Client.Handshake().AppTimes { // an older server refuses the whole upload
+		return nil
+	}
+	for {
+		a.mu.Lock()
+		n := min(len(a.s.Times), 1000)
+		part := append([]api.Event{}, a.s.Times[:n]...)
+		if a.s.Open != nil && n < 1000 {
+			part = append(part, *a.s.Open)
+		}
+		part = slices.DeleteFunc(part, func(e api.Event) bool {
+			c := a.rules.Child(e.ChildID)
+			return c == nil || !c.Flag("software.report_usage", true)
+		})
+		a.mu.Unlock()
+		if len(part) > 0 {
+			if _, err := a.Client.PutEvents(ctx, part); err != nil {
+				return err
+			}
+		}
+		if n == 0 {
+			return nil
+		}
+		a.mu.Lock()
+		a.s.Times, a.dirty = append([]api.Event{}, a.s.Times[min(n, len(a.s.Times)):]...), true
 		a.mu.Unlock()
 	}
 }

@@ -51,7 +51,7 @@ test('device window: every tab', async ({ app, page }) => {
   const dialog = app.dialog();
   await expect(dialog).toBeVisible();
   const names = await dialog.getByRole('tab').allInnerTexts();
-  expect(names).not.toContain('Logs'); // only for a debug build
+  expect(names).toContain('Logs');
   for (const name of names) {
     await dialog.getByRole('tab', { name, exact: true }).click();
     await page.waitForLoadState('networkidle');

@@ -80,6 +80,22 @@ func demoCmd() *cobra.Command {
 						exec(`INSERT INTO usage_daily (device_id, child_id, day, package_name, seconds) VALUES (?, ?, ?, ?, ?)`, device, child, day, app, 600+300*((back+i+j)%4))
 					}
 					exec(`INSERT INTO usage_daily (device_id, child_id, day, package_name, seconds) VALUES (?, ?, ?, 'org.example.home', ?)`, device, child, day, 120+60*(back%3))
+					// The last three hours, with short looks at the home screen and a break.
+					from := at.Add(-3 * time.Hour).Truncate(time.Minute)
+					for j, s := range []struct {
+						app     string
+						seconds int
+						counted bool
+						pause   int
+					}{
+						{"org.example.home", 25, false, 0}, {"org.example.video", 1510, true, 4}, {"org.example.home", 12, false, 0}, {"org.example.draw", 640, true, 2},
+						{"org.example.video", 95, true, 0}, {"org.example.home", 8, false, 0}, {"org.example.blocks", 1330, true, 2400}, {"org.example.home", 15, false, 0},
+						{"org.example.blocks", 720, true, 0}, {"org.example.blocks", 260, false, 6}, {"org.example.draw", 410, false, 0},
+					} {
+						to := from.Add(time.Duration(s.seconds+7*((back+i+j)%5)) * time.Second)
+						exec(`INSERT INTO app_time (device_id, child_id, package_name, started_at, ended_at, counted) VALUES (?, ?, ?, ?, ?, ?)`, device, child, s.app, entity.Timestamp(from), entity.Timestamp(to), s.counted)
+						from = to.Add(time.Duration(s.pause) * time.Second)
+					}
 					exec(`INSERT INTO dns_daily (device_id, child_id, day, domain, queries, blocked) VALUES (?, ?, ?, 'example.org', ?, 0)`, device, child, day, 20+back)
 					for q := range 6 {
 						outcome, credit := "correct", 60

@@ -275,9 +275,6 @@ func (a *Agent) run(ctx context.Context, c api.Command) (map[string]any, error) 
 	case "stop_live_share":
 		return set(func() { a.sharing = false })
 	case "start_logs":
-		if !Debug {
-			return nil, errors.New("only debug builds keep a log")
-		}
 		go a.streamLogs()
 		return said(""), nil
 	}

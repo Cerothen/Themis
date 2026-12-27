@@ -8,7 +8,7 @@ Android SDK (ANDROID_HOME). It starts its own server with sample data and remove
 
   emulator.py --server dist/themis --apk app/build/outputs/apk/debug/app-debug.apk [--only step,step]
 """
-import argparse, base64, glob, http.cookiejar, json, os, re, shutil, signal, socket, ssl, struct, subprocess, sys, tempfile, time, zipfile
+import argparse, base64, calendar, glob, http.cookiejar, json, os, re, shutil, signal, socket, ssl, struct, subprocess, sys, tempfile, time, zipfile
 import urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -369,6 +369,39 @@ class Run:
         check("a used-up minute blocks the app", wait(suspended, 110, 2), f"{time.time() - t:.0f} s")
         end()
         wait(lambda: not suspended())
+
+    def app_times(self):
+        """When apps were in front, and that a lit lock screen uses no time."""
+        day = lambda n: time.strftime("%Y-%m-%d", time.gmtime(time.time() + n * 86400))
+        def seen():
+            self.s.command(self.dev, "sync")
+            r = self.s.call("GET", f"/reports/app-times?childId={self.kid}&tz=UTC&from={day(-1)}&to={day(1)}")
+            return [x for x in r["times"] if x["package"] == GAME and x["deviceId"] == self.dev]
+        used = lambda: sum(calendar.timegm(time.strptime(x["end"][:19], "%Y-%m-%dT%H:%M:%S")) - calendar.timegm(time.strptime(x["start"][:19], "%Y-%m-%dT%H:%M:%S")) for x in seen() if x["counted"])
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+        end = self.window("time_limited", 30)
+        before = used()
+        open_game()
+        time.sleep(40)
+        first = used() - before
+        check("the report has the time in front, counted", 25 <= first <= 90, f"{first} s")
+        sh("cmd statusbar expand-notifications; sleep 6; cmd statusbar collapse")
+        time.sleep(20)
+        check("the app is in front again after the notifications", app_log().rstrip().rsplit("in front", 1)[-1].split("\n")[0].split(",")[0].endswith(GAME), app_log().rsplit("in front", 1)[-1][:80])
+        sh("locksettings set-pin 1379")
+        try:
+            sh("input keyevent 223")
+            time.sleep(6)
+            off = used()
+            sh("svc power stayon true; input keyevent 224")
+            time.sleep(45)
+            check("the lock screen is lit", "mWakefulness=Awake" in sh("dumpsys power") and re.search(r"(isKeyguardShowing|mIsShowing|mKeyguardShowing|showing)=true", sh("dumpsys window; dumpsys activity activities")))
+            lit = used() - off
+            check("a lit lock screen uses no time", lit <= 1, f"{lit} s")
+        finally:
+            sh("locksettings clear --old 1379; svc power stayon false")
+            awake()
+            end()
 
     def countdown(self):
         """The bar with the last minutes; uiautomator would stop the service that draws it."""
@@ -1405,7 +1438,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "countdown", "volume", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "terminal", "launcher", "launcher_reboot", "sleep", "reboot", "debug_block", "new_key", "second_app", "move", "offboard", "fallback", "self_update"]
+STEPS = ["enroll", "blocking", "time_limit", "app_times", "countdown", "volume", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "terminal", "launcher", "launcher_reboot", "sleep", "reboot", "debug_block", "new_key", "second_app", "move", "offboard", "fallback", "self_update"]
 
 
 def main():

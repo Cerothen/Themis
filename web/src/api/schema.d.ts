@@ -440,7 +440,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send log lines (debug builds only); stop when keepSending is false */
+        /** Send log lines; stop when keepSending is false */
         post: operations["device-logs"];
         delete?: never;
         options?: never;
@@ -1840,7 +1840,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The agent's own log, from devices on a debug build. Send the start_logs command first; fetching keeps the device sending, and it stops 30 s after the last fetch */
+        /** The agent's own log. Send the start_logs command first; fetching keeps the device sending, and it stops 30 s after the last fetch */
         get: operations["get-device-logs"];
         put?: never;
         post?: never;
@@ -3255,6 +3255,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/app-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When apps were in front, and whether the child's time was running */
+        get: operations["report-app-times"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/learning": {
         parameters: {
             query?: never;
@@ -4029,7 +4046,7 @@ export interface components {
              */
             readonly $schema?: string;
             createdAt: string;
-            /** @description A debug build: it keeps a log and accepts a test PIN */
+            /** @description A debug build: it accepts a test PIN */
             debug: boolean;
             id: string;
             isDefault: boolean;
@@ -4123,6 +4140,34 @@ export interface components {
             seconds: number;
             /** @description Part of the system: the launcher, the settings, and preinstalled apps without an icon to open them. A preinstalled app that a child can open, such as a browser, isn't */
             system: boolean;
+        };
+        AppTime: {
+            childId: string;
+            /** @description The child's time was running. When that changes while an app is open, a new entry starts */
+            counted: boolean;
+            /** @description The device's name */
+            device: string;
+            deviceId: string;
+            /** Format: date-time */
+            end: string;
+            label?: string;
+            package: string;
+            /** Format: date-time */
+            start: string;
+            /** @description Part of the system, as in the usage report */
+            system: boolean;
+        };
+        AppTimes: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/AppTimes.json
+             */
+            readonly $schema?: string;
+            /** @description The range has more entries than fit; the newest are left out */
+            more: boolean;
+            /** @description Oldest first */
+            times: components["schemas"]["AppTime"][] | null;
         };
         AppfilesFile: {
             /**
@@ -4525,6 +4570,8 @@ export interface components {
             controlTier: "notify" | "usage_access" | "accessibility" | "device_admin" | "device_owner";
             /** @description The app is a debug build */
             debug?: boolean;
+            /** @description The app keeps a log that it can send (start_logs) */
+            logs?: boolean;
             /** @description Oldest server this agent supports */
             minServer?: string;
             /**
@@ -4999,13 +5046,15 @@ export interface components {
              */
             connection: "online" | "asleep" | "offline";
             controlTier: string;
-            /** @description The app is a debug build, which keeps a log (GET /devices/{id}/logs) */
+            /** @description The app is a debug build */
             debugBuild: boolean;
             /** Format: date-time */
             enrolledAt: string;
             id: string;
             /** @description On a device with several user accounts that each run the app: the one on its screen, or that was last. Who uses it, the battery and what it can do are that account's */
             inUse?: components["schemas"]["DevicesAccountInUse"];
+            /** @description The app keeps a log (GET /devices/{id}/logs); false for release builds from before they did */
+            keepsLog: boolean;
             /**
              * Format: date-time
              * @description Last time the device fetched its rules
@@ -5551,7 +5600,7 @@ export interface components {
             app?: string;
             /**
              * Format: date-time
-             * @description Default: now
+             * @description Default: now. app_time: when the app came to the front
              */
             at?: string;
             /** Format: int64 */
@@ -5560,6 +5609,8 @@ export interface components {
             /** @description Required except for call, location, place, server_untrusted and home_failed */
             childId?: string;
             choreId?: string;
+            /** @description app_time: the child's time was running */
+            counted?: boolean;
             /**
              * Format: date
              * @description usage, dns, chore_done: the device's local day
@@ -5593,7 +5644,7 @@ export interface components {
             reason?: string;
             /**
              * Format: int64
-             * @description usage: total for the day; overuse: seconds over; earning_revoked: seconds taken back
+             * @description usage: total for the day; app_time: how long it has been in front, at most a day; overuse: seconds over; earning_revoked: seconds taken back
              */
             seconds?: number;
             /**
@@ -5604,7 +5655,7 @@ export interface components {
             /** @enum {string} */
             transition?: "" | "arrive" | "leave";
             /** @enum {string} */
-            type: "usage" | "dns" | "web" | "call" | "time_request" | "chore_done" | "app_request" | "overuse" | "earning_revoked" | "location" | "place" | "server_untrusted" | "home_failed";
+            type: "usage" | "app_time" | "dns" | "web" | "call" | "time_request" | "chore_done" | "app_request" | "overuse" | "earning_revoked" | "location" | "place" | "server_untrusted" | "home_failed";
             url?: string;
         };
         EventsResult: {
@@ -7870,6 +7921,8 @@ export interface components {
             type: string;
         };
         VersionHandshake: {
+            /** @description This server takes events of the type app_time */
+            appTimes: boolean;
             /** @description This server takes bankedSeconds in the report of who uses the device */
             bankedNow: boolean;
             minAgent: string;
@@ -17137,6 +17190,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityReport"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "report-app-times": {
+        parameters: {
+            query: {
+                /** @description Repeat it for several children */
+                childId: string[] | null;
+                /** @description Default: six days before to */
+                from?: string;
+                /** @description Default: today */
+                to?: string;
+                /** @description Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's */
+                tz?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppTimes"];
                 };
             };
             /** @description Error */

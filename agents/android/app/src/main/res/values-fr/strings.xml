@@ -204,7 +204,7 @@
     <string name="collected">recueilli</string>
     <string name="kept_forever">jusqu’à ce qu’un parent l’efface</string>
     <string name="kept_days">gardé %1$d jours</string>
-    <string name="data_usage">Applications utilisées et durée</string>
+    <string name="data_usage">Applications utilisées, quand et combien de temps</string>
     <string name="data_web">Pages web visitées</string>
     <string name="data_dns">Adresses web recherchées</string>
     <string name="data_calls">Appels téléphoniques</string>
@@ -282,6 +282,13 @@
     <string name="temp_bank">Peut utiliser le temps en banque</string>
     <string name="start_now">Commencer</string>
     <string name="status_title">État et synchronisation</string>
+    <string name="log_title">Journal de l’application</string>
+    <string name="log_share">Partager</string>
+    <string name="log_copy">Copier</string>
+    <string name="log_refresh">Actualiser</string>
+    <string name="log_clear">Vider</string>
+    <string name="log_empty">Rien dans le journal pour l’instant.</string>
+    <string name="log_send">Envoyer le journal</string>
     <string name="last_sync">Dernière synchronisation</string>
     <string name="live_link">Connexion en direct</string>
     <string name="waiting_up">En attente d’envoi</string>

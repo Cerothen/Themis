@@ -203,7 +203,7 @@ fun MainActivity.AdminPage() {
     }
     OutlinedButton(onClick = { go(Page.PAUSE) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pause_title)) }
     OutlinedButton(onClick = { go(Page.STATUS) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.status_title)) }
-    if (BuildConfig.DEBUG) OutlinedButton(onClick = { startActivity(DebugLogActivity.intent(this)) }) { Text("Debug log") }
+    OutlinedButton(onClick = { startActivity(DebugLogActivity.intent(this)) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.log_title)) }
     ConfirmButton(stringResource(R.string.offboard), stringResource(R.string.offboard_admin_q)) { offboard() }
 }
 

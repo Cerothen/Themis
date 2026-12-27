@@ -8,10 +8,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -75,7 +75,8 @@ func New(dir, version string, host Host) (*Agent, error) {
 	}
 	core.Version = version
 	b := &Agent{host: host, lang: "en", ended: make(chan struct{})}
-	b.agent = core.New(dir, &phone{b}, core.NewLog(io.Discard))
+	log, _ := core.OpenLog(filepath.Join(dir, "agent.log"), 1<<20)
+	b.agent = core.New(dir, &phone{b}, log)
 	return b, nil
 }
 

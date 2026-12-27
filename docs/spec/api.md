@@ -24,7 +24,7 @@ One API serves the web UI and anything else. It is written in Go with Huma v2, w
 | What applies | `/settings/registry`, `/templates`, `/policies/{id}/export`, `/policies/import` (a file or a template; missing building blocks are created, same names reused), `/preview` (`active` names the triggered policies that count as met; without it those the device reports), `/capabilities`, `/live` (who is using what right now) |
 | Custom games | `/custom-games` (`/{id}/active` chooses the version devices get), `…/versions/{version}/package` (a .zip to change and upload again), `/custom-games/sessions`, `…/versions/{version}`, `…/replay-url`, `/children/{child}/custom-games/{id}/state` |
 | Notifications | `/notify/services`, `/notify/targets` (`/{id}/test`), `/notify/push` (the key a browser needs to subscribe; the result is saved as a target of the service `browser`) |
-| Reports | `/reports/usage` (`childId` can repeat: the children are added up; parts of the system are marked `system`), `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps` (software seen on the devices, `os` for one system), `/apps/{id}/icon` (204 when there is none), `/maps`, `/maps/search` |
+| Reports | `/reports/usage` (`childId` can repeat: the children are added up; parts of the system are marked `system`), `/reports/app-times` (when apps were in front, and whether time was counted; at most 20,000), `/reports/activity` (web, domains, calls), `/reports/learning`; `/screenshots/{id}`, `/apps` (software seen on the devices, `os` for one system), `/apps/{id}/icon` (204 when there is none), `/maps`, `/maps/search` |
 | Server | `/settings/server`, `/settings/sign-in` (`/oidc`, `/oidc/test`, `/forward-auth`; administrators), `/updates` (`/check`, `/settings`, `/install`; administrators), `/retention`, `/ca`, `/ca/rotate`, `/backups` (`DELETE /{id}` for administrators), `/health`, `/audit`, `/permissions`, `/locks` |
 | Live | `/ws`: events that tell the page to fetch again; data always comes from REST |
 
@@ -38,7 +38,7 @@ Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets
 | --- | --- |
 | `devices.command` | `lock`, `unlock_screen`, `sync`, `pause_restrictions {minutes}`, `resume_restrictions`, `ring`, `stop_ring`, `set_volume {percent}` (0 to 100, once; the device stops at its limit), `locate`, `message {title, body, fullScreen}`, `suspend_app`, `unsuspend_app`, `uninstall_app {package}` (409 `own_app` for the app that manages the device; suspending the push app that wakes it is 409 `wake_app`), `update_app`, `set_lock_password {password}` (administrators) |
 | `devices.screen` | `screenshot`, `start_live_share {control, sound, pause, viewer, takeOver}` (`control` needs the permission `devices.control` too, and `pause` needs `control` and `devices.command`), `stop_live_share {viewer}` |
-| `devices.logs` | `start_logs` (debug builds only) |
+| `devices.logs` | `start_logs` |
 | `devices.files`, `devices.files.write` | `file_list {path}` (Windows: `C:/Users`, `/` for the drives); `file_delete`, `file_mkdir` |
 | `devices.install` | `install_app {source, id, name}`, `package_search {manager, query}`, `package_update`, `package_uninstall {manager, id}`, `install_manager {manager}`, `backup_app {package}`; `package_list` needs only `devices.view` |
 | `devices.terminal` | `start_terminal`, sent by `POST /devices/{id}/terminal` |
@@ -107,7 +107,7 @@ The code: `agents/windows/tiles`, `LiveScreen` and `LivePace` on Android, `serve
 
 ### Device logs
 
-A debug build of the app keeps a detailed log of what it does and why. `start_logs` asks the device to send it: first everything it kept, then new lines about once a second to `POST /api/device/v1/logs`. `GET /devices/{id}/logs?epoch&after` returns the lines after a position; a new `epoch` means that the device started over. Reading keeps the device sending, and it stops 30 seconds after the last read. The server holds at most 4 MB per device, in memory only. A release build has no log, and every one of these calls answers 409 `not_debug_build`.
+The app keeps a detailed log of what it does and why. `start_logs` asks the device to send it: first everything it kept, then new lines about once a second to `POST /api/device/v1/logs`. `GET /devices/{id}/logs?epoch&after` returns the lines after a position; a new `epoch` means that the device started over. Reading keeps the device sending, and it stops 30 seconds after the last read. The server holds at most 4 MB per device, in memory only. The device says in its status that it keeps a log (`logs`, `keepsLog` in `GET /devices/{id}/status`). Release builds from before they did have none, and every one of these calls answers 409 `no_log`.
 
 ### Files
 
@@ -125,14 +125,14 @@ Every request carries `X-Request-Nonce`. Every answer carries `X-Themis-Time`, `
 | `GET /commands`, `POST /commands/{id}/result` | Commands. The WebSocket only hints that some are waiting |
 | `POST /users/ticket` | An enrolment ticket for the app in another account of this device |
 | `POST /ledger`, `GET /shared` | Time entries up, the child's totals over all devices down |
-| `POST /events` | Batches of `usage`, `dns`, `web`, `call`, `time_request`, `chore_done`, `app_request`, `location` (`history` adds it to the trail), `place`, `overuse`, `earning_revoked`, `server_untrusted` and `home_failed`. Repeats are ignored |
+| `POST /events` | Batches of `usage`, `app_time` (when the handshake says `appTimes`), `dns`, `web`, `call`, `time_request`, `chore_done`, `app_request`, `location` (`history` adds it to the trail), `place`, `overuse`, `earning_revoked`, `server_untrusted` and `home_failed`. Repeats are ignored |
 | `PUT /now` | Who uses it, time left, app in front, and the policies whose triggers are met (`activePolicies`; only to a server whose handshake says `triggersNow`) |
 | `PUT /temp-windows`, `DELETE /temp-windows/{id}` | Temporary windows started on the device |
 | `POST /sign-in/check` | Whether a child's sign-in or the device PIN is right now; 5 wrong ones a minute |
 | `PUT /children/{id}/credential`, `GET /children/{id}/avatar` | A child's own new sign-in (hash only); their picture |
 | `GET /logo`, `GET /branding/{wordmark\|background}` | The server's own pictures; the bundle's `device.branding` has their hashes |
 | `PUT /apps`, `PUT /apps/{package}/icon` | Installed apps; `home` marks those that can be the home screen |
-| `POST /logs` | Log lines of a debug build while somebody reads them |
+| `POST /logs` | Log lines while somebody reads them |
 | `POST /screenshots`, `POST/DELETE /live/frame`, `GET/PUT /transfers/{id}` | Screen and files |
 | `GET /custom-games/{id}/versions/{version}/package`, `POST /custom-games/sessions`, `GET /custom-games/states?childId=`, `GET/PUT /custom-games/{id}/state` | Custom games; a child's saved progress in all of them, or in one (empty and from 1970 when there is none) |
 | `GET /app/latest`, `GET /app/package` | Updates |

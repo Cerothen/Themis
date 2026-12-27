@@ -168,7 +168,7 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
                 if (flag("control") && !SelfHelp.accessibility(ctx)) return message("View only until the accessibility service is on")
             }
             "stop_live_share" -> host.live.stop(cmd.id)
-            "start_logs" -> if (!host.logs.start()) throw IllegalStateException("Only debug builds keep a log")
+            "start_logs" -> host.logs.start()
             "screenshot" -> {
                 val jpeg = try {
                     app.enforcer.device.capturing { ScreenCapture.frame(ctx) }

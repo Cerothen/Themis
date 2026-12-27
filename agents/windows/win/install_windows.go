@@ -315,8 +315,8 @@ func Remove() error {
 		_ = m.Disconnect()
 	}
 	dir, state := installDir(), StateDir()
-	out := logFile(state)
-	log := slog.New(slog.NewTextHandler(out, nil))
+	logs := openLog(state)
+	log := slog.New(logs)
 	if err := newWeb(state, log).lift(); err != nil {
 		log.Error("could not undo everything", "err", err)
 		errs = append(errs, err)
@@ -337,9 +337,7 @@ func Remove() error {
 	for _, home := range profiles() { // what the pages kept
 		_ = os.RemoveAll(filepath.Join(home, `AppData\Local`, Product))
 	}
-	if c, ok := out.(io.Closer); ok {
-		_ = c.Close()
-	}
+	logs.Close()
 	if errors.Join(errs...) == nil { // otherwise the list of what to undo is still needed
 		_ = os.RemoveAll(state)
 	}

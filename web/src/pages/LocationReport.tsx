@@ -21,7 +21,7 @@ export function LocationReport() {
   // Where a device was belongs to the reports of the children who use it.
   const devices = useOptions('/devices', (d) => can('reports.view', d.id));
   const [picked, setDevice] = useState(() => linkParam('device'));
-  const [from, setFrom] = useState(() => local(new Date(Date.now() - 86400_000)));
+  const [from, setFrom] = useState(() => `${local(new Date()).slice(0, 10)}T00:00`);
   const [to, setTo] = useState(() => local(new Date()));
   const id = devices.some((d) => d.value === picked) ? picked : devices[0]?.value;
   const q = useQuery({

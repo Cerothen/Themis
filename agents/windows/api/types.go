@@ -40,6 +40,7 @@ type Status struct {
 	OSVersion    string       `json:"osVersion,omitempty"`
 	SDK          int          `json:"sdk,omitempty"`
 	Debug        bool         `json:"debug,omitempty"`
+	Logs         bool         `json:"logs,omitempty"` // it keeps a log that it can send
 	SignedBy     string       `json:"signedBy,omitempty"`
 	WebEngine    int          `json:"webEngine,omitempty"`
 	Capabilities []Capability `json:"capabilities,omitempty"`
@@ -56,6 +57,7 @@ type Handshake struct {
 	UsedNow      bool   `json:"usedNow"`     // it knows Now.Used
 	VolumeNow    bool   `json:"volumeNow"`   // it knows Now.VolumeMax
 	TriggersNow  bool   `json:"triggersNow"` // it knows Now.Active
+	AppTimes     bool   `json:"appTimes"`    // it knows events of the type app_time
 }
 
 type CheckinResult struct {
@@ -96,6 +98,7 @@ type Event struct {
 	App       string `json:"app,omitempty"`
 	Queries   int64  `json:"queries,omitempty"`
 	Blocked   int64  `json:"blocked,omitempty"`
+	Counted   bool   `json:"counted,omitempty"`
 	Questions int    `json:"questions,omitempty"`
 	URL       string `json:"url,omitempty"`
 	Browser   string `json:"browser,omitempty"`

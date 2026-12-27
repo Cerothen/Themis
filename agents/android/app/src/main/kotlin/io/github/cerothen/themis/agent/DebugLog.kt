@@ -20,7 +20,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,18 +34,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 /**
  * What the app does and why, for finding problems on real devices: blocking decisions, check-ins,
- * commands, screen and battery events, setup, calls, live view, games and crashes. Debug builds
- * only: release builds write nothing. Kept in filesDir/debug.log, cut to the newest half at [MAX].
+ * commands, screen and battery events, setup, calls, live view, games and crashes. Every
+ * build keeps it. In filesDir/debug.log, cut to the newest half at [MAX].
  * Read it in Admin info, or in the Logs tab of the web app ([LogStream]). PINs, passwords, tokens
  * and phone numbers are never written.
  */
@@ -53,13 +55,11 @@ object DebugLog {
     private const val MAX = 1024 * 1024
     private var file: File? = null
     private val changes = mutableMapOf<String, String>()
-    val enabled get() = BuildConfig.DEBUG
 
     /** Gets each new entry (one or more lines) while the log is being followed. */
     @Volatile private var follower: ((String) -> Unit)? = null
 
     fun init(ctx: Context) {
-        if (!enabled) return
         file = File(ctx.filesDir, "debug.log")
         i("App", "started ${ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName} on Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}")
         runCatching { lastExits(ctx) }
@@ -70,11 +70,11 @@ object DebugLog {
         }
     }
 
-    /** Detail: built and written in debug builds only. */
-    inline fun d(tag: String, msg: () -> String) { if (enabled) write("D", tag, msg(), null) }
+    /** Detail, which Android's own log doesn't get. */
+    inline fun d(tag: String, msg: () -> String) = write("D", tag, msg(), null)
 
     /** Like [d], but only when the text differs from the last one of [tag]. */
-    inline fun change(tag: String, msg: () -> String) { if (enabled) msg().let { if (differs(tag, it)) write("D", tag, it, null) } }
+    inline fun change(tag: String, msg: () -> String) { msg().let { if (differs(tag, it)) write("D", tag, it, null) } }
 
     fun i(tag: String, msg: String) { Log.i(tag, msg); write("I", tag, msg, null) }
     fun w(tag: String, msg: String, t: Throwable? = null) { Log.w(tag, msg, t); write("W", tag, msg, t) }
@@ -91,7 +91,9 @@ object DebugLog {
         runCatching {
             val entry = buildString {
                 append(Instant.now().truncatedTo(ChronoUnit.MILLIS)).append(' ').append(level).append(' ').append(tag).append(": ").append(msg)
-                if (t != null) append('\n').append(Log.getStackTraceString(t).trimEnd().lines().take(25).joinToString("\n"))
+                // No connection is everyday life, and where it was noticed says nothing: hours of it would push out the rest.
+                if (t is IOException) append(": ").append(generateSequence<Throwable>(t) { it.cause }.take(4).joinToString(", by ") { "${it.javaClass.simpleName} ${it.message}" })
+                else if (t != null) append('\n').append(Log.getStackTraceString(t).trimEnd().lines().take(25).joinToString("\n"))
             }
             f.appendText(entry + "\n")
             follower?.invoke(entry)
@@ -138,7 +140,6 @@ object DebugLog {
 
     /** Everything about this device that decides whether blocking and staying alive can work. */
     fun state(ctx: Context) {
-        if (!enabled) return
         fun line(name: String, value: () -> Any?) = d("State") { "$name: ${runCatching { value() }.getOrElse { "? (${it.message})" }}" }
         val app = AgentApp.from(ctx)
         val e = app.enforcer
@@ -165,29 +166,28 @@ object DebugLog {
     }
 }
 
-/** Shows the debug log with Copy, Share and Clear (debug builds). */
+/** Shows the log with Copy, Share and Clear, from the admin menu. */
 class DebugLogActivity : ComponentActivity() {
     private var text by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!DebugLog.enabled) { finish(); return }
         text = DebugLog.read()
         setContent {
             BrandTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { share() }) { Text("Share") }
-                            OutlinedButton(onClick = { copy() }) { Text("Copy") }
-                            OutlinedButton(onClick = { text = DebugLog.read() }) { Text("Refresh") }
-                            OutlinedButton(onClick = { DebugLog.clear(); text = "" }) { Text("Clear") }
-                            OutlinedButton(onClick = { finish() }) { Text("Close") }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { share() }) { Text(stringResource(R.string.log_share)) }
+                            OutlinedButton(onClick = { copy() }) { Text(stringResource(R.string.log_copy)) }
+                            OutlinedButton(onClick = { text = DebugLog.read() }) { Text(stringResource(R.string.log_refresh)) }
+                            OutlinedButton(onClick = { DebugLog.clear(); text = "" }) { Text(stringResource(R.string.log_clear)) }
+                            OutlinedButton(onClick = { finish() }) { Text(stringResource(R.string.close)) }
                         }
                         val shown = text.takeLast(200_000)
                         SelectionContainer {
                             Text(
-                                shown.ifEmpty { "Nothing logged yet." }, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+                                shown.ifEmpty { stringResource(R.string.log_empty) }, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState(Int.MAX_VALUE)).horizontalScroll(rememberScrollState()),
                             )
                         }
@@ -200,12 +200,12 @@ class DebugLogActivity : ComponentActivity() {
     private fun report() = "${SyncStatus.report()}\n\n--- log ---\n${DebugLog.read()}"
 
     private fun copy() {
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Debug log", report().takeLast(500_000)))
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.log_title), report().takeLast(500_000)))
     }
 
     private fun share() {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Debug log").putExtra(Intent.EXTRA_TEXT, report().takeLast(400_000))
-        startActivity(Intent.createChooser(send, "Send the debug log"))
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, getString(R.string.log_title)).putExtra(Intent.EXTRA_TEXT, report().takeLast(400_000))
+        startActivity(Intent.createChooser(send, getString(R.string.log_send)))
     }
 
     companion object {

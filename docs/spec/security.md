@@ -48,7 +48,7 @@ Themis can watch, lock and erase a family's devices. This page says what it defe
 
 ## Agents
 
-**Android.** With full control the system itself refuses to remove the app, and policy settings block safe mode, a factory reset and extra users. Only the parts that the system must call are exported. The PIN is limited to five tries a minute, together with the children's sign-ins. Only debug builds know the development PIN and keep a detailed log; releases hold release builds only.
+**Android.** With full control the system itself refuses to remove the app, and policy settings block safe mode, a factory reset and extra users. Only the parts that the system must call are exported. The PIN is limited to five tries a minute, together with the children's sign-ins. Only debug builds know the development PIN; releases hold release builds only. The log that every build keeps stays in the app's private storage, opens only from the admin pages or for people with `devices.logs`, and never gets PINs, passwords, tokens or phone numbers.
 
 **Windows.** The service runs as the system; the part in a child's session has the child's rights and decides nothing. Both talk through a pipe open to that one user, and the service checks which process is at the other end. The service never starts, as the system, a program that an ordinary account could have placed or changed, reads shortcuts and icons only from local drives, and looks at the running programs itself.
 

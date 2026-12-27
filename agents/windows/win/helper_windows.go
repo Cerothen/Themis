@@ -173,6 +173,8 @@ func (h *helper) handle(kind string, data json.RawMessage) (any, error) {
 		)
 		h.do(func() { said, err = h.volume.set(percent) })
 		return said, err
+	case "dark": // nobody is there
+		darken()
 	case "lock":
 		if u32("LockWorkStation") == 0 {
 			return nil, errors.New("Windows didn't lock")
@@ -766,7 +768,9 @@ func (h *helper) watch() {
 	}
 	var bar addressBar
 	var last report
-	names := map[uint32]string{}
+	names, files := map[uint32]string{}, map[uint32]string{}
+	var known games
+	var pad pads
 	at := time.Time{}
 	for ; ; time.Sleep(250 * time.Millisecond) {
 		w := uintptr(windows.GetForegroundWindow())
@@ -789,18 +793,16 @@ func (h *helper) watch() {
 			continue
 		}
 		at = time.Now()
-		if n := idle(); !displayWanted() {
-			r.Idle = n.Milliseconds()
-		}
 		if r.PID != 0 && !r.Own {
 			name, ok := names[r.PID]
 			if !ok {
 				if len(names) > 500 {
 					clear(names)
+					clear(files)
 				}
 				if p, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, r.PID); err == nil {
 					file, _ := processPath(p)
-					name = base(file)
+					name, files[r.PID] = base(file), file
 					_ = windows.CloseHandle(p)
 				}
 				names[r.PID] = name
@@ -808,6 +810,10 @@ func (h *helper) watch() {
 			if browsers[name] != "" {
 				r.URL = bar.read(w, name)
 			}
+		}
+		// A film keeps the screen on for somebody who only watches. A game does so by itself.
+		if n := min(idle(), pad.idle()); !displayWanted() || known.has(files[r.PID]) {
+			r.Idle = n.Milliseconds()
 		}
 		last = r
 		if h.wire.tell("seen", r) != nil {

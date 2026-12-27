@@ -14,7 +14,7 @@ import { LEVELS, append, empty, filterLog, levelOf, type LogState } from '../lib
 const LINE = 18;
 const COLORS: Record<string, string> = { E: 'red', W: 'orange', D: 'dimmed' };
 
-/** The app log of a device on a debug build: live, with everything the device kept before. */
+/** The app's log on a device: live, with everything the device kept before. */
 export function DeviceLogsPanel({ id, name }: { id: string; name: string }) {
   const { t } = useTranslation();
   const fmt = useFormat();

@@ -1,14 +1,14 @@
 import { expect, test } from './app';
 
-/** The Logs tab against a device played by the test: only debug builds have it. */
-test('log of a debug build: live, filtered, copied whole', async ({ app, page, context }) => {
+/** The Logs tab against a device played by the test. */
+test('log of a device: live, filtered, copied whole', async ({ app, page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const line = (n: number, level = 'D') => `2026-12-21T10:00:${String(n % 60).padStart(2, '0')}.000Z ${level} Enforcer: line ${n}`;
   const lines = Array.from({ length: 500 }, (_, i) => line(i, i === 250 ? 'E' : 'D'));
   let asked = 0;
   await page.route('**/api/v1/devices/*/status', async (route) => {
     const r = await route.fetch();
-    await route.fulfill({ response: r, json: { ...(await r.json()), debugBuild: true } });
+    await route.fulfill({ response: r, json: { ...(await r.json()), keepsLog: true } });
   });
   await page.route('**/api/v1/devices/*/commands', async (route) => {
     if (route.request().method() !== 'POST') return route.continue();

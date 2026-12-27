@@ -29,7 +29,7 @@ type service struct{}
 func (service) Execute(_ []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
 	status <- svc.Status{State: svc.StartPending}
 	dir := StateDir()
-	log := core.NewLog(logFile(dir))
+	log := openLog(dir)
 	self, err := os.Executable()
 	if err != nil {
 		return true, 2
@@ -115,18 +115,12 @@ loop:
 	return false, 0
 }
 
-func logFile(dir string) io.Writer {
-	name := filepath.Join(dir, "agent.log")
-	if st, err := os.Stat(name); err == nil && st.Size() > 5<<20 {
-		_ = os.Remove(name + ".1")
-		_ = os.Rename(name, name+".1")
+func openLog(dir string) *core.LogBuffer {
+	log, f := core.OpenLog(filepath.Join(dir, "agent.log"), 5<<20)
+	if f != nil {
+		_ = debug.SetCrashOutput(f, debug.CrashOptions{}) // nobody sees what a service prints when it breaks
 	}
-	f, err := os.OpenFile(name, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return io.Discard
-	}
-	_ = debug.SetCrashOutput(f, debug.CrashOptions{}) // nobody sees what a service prints when it breaks
-	return f
+	return log
 }
 
 func (h *host) answerDoor(ctx context.Context) {

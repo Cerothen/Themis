@@ -15,22 +15,30 @@ data class AppUsageDay(
 /**
  * Adds up foreground time per (day, child, app) from periodic observations. Time between two
  * observations goes to what was in front at the first one. Gaps longer than [maxGapMs] (the
- * device slept or the process died) count nothing.
+ * device slept or the process died) count nothing. Doubtful time is held as in [UsageMeter].
  */
-class AppUsageMeter(private val maxGapMs: Long = 120_000) {
+class AppUsageMeter(private val maxGapMs: Long = UsageMeter.MAX_GAP_MS) {
     private val ms = linkedMapOf<Triple<String, String, String>, Long>()
+    private val heldMs = linkedMapOf<Triple<String, String, String>, Long>()
+    private var lastDoubt = false
     private var last: Pair<Long, Triple<String, String, String>?>? = null
 
     /** [pkg] is the app in front, or null when the screen is off or nothing counts. */
-    fun observe(elapsedMs: Long, day: String, childId: String?, pkg: String?) {
+    fun observe(elapsedMs: Long, day: String, childId: String?, pkg: String?, use: Use = Use.SURE) {
         val prev = last
         if (prev != null) {
             val gap = elapsedMs - prev.first
             val key = prev.second
-            if (key != null && gap in 1..maxGapMs) ms.merge(key, gap, Long::plus)
+            if (key != null && gap in 1..maxGapMs) (if (lastDoubt) heldMs else ms).merge(key, gap, Long::plus)
         }
+        if (use == Use.SURE) heldMs.forEach { (k, v) -> ms.merge(k, v, Long::plus) }
+        if (use != Use.DOUBT) heldMs.clear()
+        lastDoubt = use == Use.DOUBT
         last = elapsedMs to (if (childId != null && pkg != null) Triple(day, childId, pkg) else null)
     }
+
+    /** Time that counts for now and may be given back. */
+    val held: List<AppUsageDay> get() = heldMs.map { (k, v) -> AppUsageDay(k.first, k.second, k.third, v / 1000) }
 
     /** Merges the collected time into [days] (whole seconds; remainders stay) and returns the result. */
     fun drainInto(days: List<AppUsageDay>, keepDays: Set<String>): List<AppUsageDay> {

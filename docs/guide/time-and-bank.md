@@ -6,7 +6,8 @@
 - Time runs while the screen is on and an app is in front. Apps allowed during no access, essential apps such as the phone, and the earning screen don't count.
 - The home screen, the system's settings and other parts of the system don't count, and the child doesn't see time in them on the device. The policy setting [System apps use screen time](settings-reference.md#time-and-schedules) changes both. System apps you put in a software group with *On schedule* or *Limit* always count. An iPhone or iPad can't tell them apart.
 - Free-time games count like any other app.
-- On Windows, time stops after 10 minutes without anybody at the keyboard or mouse, unless a program such as a film keeps the screen on.
+- On Android, time stops when nobody has touched the screen for as long as the device's own **screen timeout** is set to, for example when a tablet is put down with a game open. The wait is at least 5 minutes, and 10 minutes when the screen is set to stay on for more than 30. Three quarters of the wait are given back: with 10 minutes the child loses 2½. Time goes on with the next touch. A video or other app that plays sound keeps counting, a game doesn't. Needs the *Accessibility* permission, and doesn't apply while a game controller, mouse or keyboard is connected. The policy switch [Turn the screen off when nobody touches it](settings-reference.md#time-and-schedules) also turns the screen off then.
+- On Windows, time stops after 10 minutes without anybody at the keyboard or mouse, unless a program such as a film keeps the screen on. Of those 10 minutes 7½ are given back.
 - Time follows the device's time zone. Changing the clock doesn't help: the device measures with a clock that can't be set.
 
 ## Limits

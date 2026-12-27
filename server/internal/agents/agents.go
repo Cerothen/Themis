@@ -41,7 +41,7 @@ type Package struct {
 	Size        int64  `json:"size"`
 	SignedBy    string `json:"signedBy,omitempty" doc:"Hex SHA-256 of the certificate the server signed it with"`
 	IsDefault   bool   `json:"isDefault"`
-	Debug       bool   `json:"debug" doc:"A debug build: it keeps a log and accepts a test PIN"`
+	Debug       bool   `json:"debug" doc:"A debug build: it accepts a test PIN"`
 	CreatedAt   string `json:"createdAt"`
 	// Signers is only set in the answer to a device.
 	Signers []string `json:"signers,omitempty" doc:"For the device that asks: the certificates (hex SHA-256) its installed app may be signed with to accept this package as an update"`

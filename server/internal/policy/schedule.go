@@ -272,6 +272,7 @@ type Used struct {
 	Ref     string
 	Seconds int64
 	At      time.Time
+	Device  string // empty for a parent's
 }
 
 // Later are the windows with time of their own that began after s ended, up to t. Temporary ones

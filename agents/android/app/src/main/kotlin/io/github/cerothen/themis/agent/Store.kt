@@ -3,6 +3,7 @@ package io.github.cerothen.themis.agent
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import io.github.cerothen.themis.domain.AppTime
 import io.github.cerothen.themis.domain.AppUsageDay
 import io.github.cerothen.themis.domain.DeviceEvent
 import io.github.cerothen.themis.domain.DnsDay
@@ -121,6 +122,8 @@ class Store(private val context: Context) {
     var selfHelpAt: Long by long()
     /** The push app this device protects from being uninstalled or stopped, as Device Owner. */
     var wakeGuarded: String? by text()
+    /** The device's screen timeout (ms) from before the rules set one. */
+    var screenTimeoutBefore: String? by text()
     /** The Firebase app values from the server (JSON), so FCM can start before the first check-in. */
     var wakeFcm: String? by text()
     /** Why the last update of this app didn't work. */
@@ -217,6 +220,10 @@ class Store(private val context: Context) {
 
     /** Foreground time per app, child and day for the last few days (absolute totals). */
     var usage: List<AppUsageDay> by list("usage.json", AppUsageDay.serializer())
+    /** When apps were in front, until the server has it. */
+    var appTimes: List<AppTime> by list("app_times.json", AppTime.serializer())
+    /** The one in front now, so that a restart doesn't lose it. */
+    var appTimeOpen: AppTime? by JsonFile("app_time_open.json", AppTime.serializer().nullable, null)
     /** DNS lookups per domain, child and day for the last few days (absolute totals). */
     var dns: List<DnsDay> by list("dns.json", DnsDay.serializer())
     /** Everything else that happened, oldest first. */
@@ -236,6 +243,12 @@ class Store(private val context: Context) {
 
     @Synchronized
     fun addEvent(e: DeviceEvent) { events = (events + e).takeLast(5000) }
+
+    @Synchronized
+    fun addAppTime(t: AppTime) { appTimes = (appTimes + t).takeLast(5000) }
+
+    @Synchronized
+    fun dropAppTimes(sent: List<AppTime>) { val gone = sent.toSet(); appTimes = appTimes.filterNot { it in gone } }
 
     @Synchronized
     fun dropEvents(sent: List<DeviceEvent>) { val gone = sent.toSet(); events = events.filterNot { it in gone } }

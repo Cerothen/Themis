@@ -20,6 +20,7 @@ import kotlin.coroutines.resumeWithException
 class BlockerAccessibilityService : AccessibilityService() {
     /** Counts the last minutes down, on top of every app. Only this service may do that without another permission. */
     val countdown = CountdownBar(this)
+    val touches = TouchWatch(this)
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -28,6 +29,7 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        touches.start()
         DebugLog.i(TAG, "accessibility service connected")
         AgentService.poke(this)
     }
@@ -48,6 +50,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (event.className?.endsWith("SuspendedAppActivity") == true) AgentService.lockedTapped()
         if (pkg == currentPackage) return
         currentPackage = pkg
+        changedAt = SystemClock.uptimeMillis()
         DebugLog.d(TAG) { "in front: $pkg" }
         AgentService.poke(this)
     }
@@ -107,7 +110,7 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = DebugLog.d(TAG) { "interrupted" }
 
-    override fun onDestroy() { DebugLog.w(TAG, "accessibility service stopped"); countdown.show(null); instance = null; currentPackage = null; super.onDestroy() }
+    override fun onDestroy() { DebugLog.w(TAG, "accessibility service stopped"); countdown.show(null); touches.stop(); instance = null; currentPackage = null; super.onDestroy() }
 
     companion object {
         private const val TAG = "Accessibility"
@@ -122,6 +125,27 @@ class BlockerAccessibilityService : AccessibilityService() {
             "com.sec.android.app.sbrowser" to listOf("location_bar_edit_text"),
         )
         @Volatile private var instance: BlockerAccessibilityService? = null
+        /** When [currentPackage] last changed, on the clock that stands still in sleep. */
+        @Volatile private var changedAt = 0L
+
+        /** The app whose window has the focus, asked of Android; null when it doesn't say. */
+        fun focused(): String? = runCatching { instance?.rootInActiveWindow?.packageName?.toString() }.getOrNull()
+
+        /**
+         * The app in front. Android doesn't announce every change: going back to an app from the
+         * notifications or the lock screen often comes without one. So once the last news is a few
+         * seconds old, the focused window decides.
+         */
+        fun front(): String? {
+            val told = currentPackage ?: return focused().also { currentPackage = it }
+            if (SystemClock.uptimeMillis() - changedAt < 3_000) return told
+            val now = focused() ?: return told
+            if (now != told && currentPackage == told) {
+                DebugLog.d(TAG) { "in front without news: $now, not $told" }
+                currentPackage = now
+            }
+            return now
+        }
         // Since the start of the device: setting the clock back must not make it longer.
         @Volatile private var graceUntil = 0L
 

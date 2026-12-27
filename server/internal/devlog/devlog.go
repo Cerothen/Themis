@@ -1,4 +1,4 @@
-// Package devlog holds the log lines devices on a debug build send while a
+// Package devlog holds the log lines devices send while a
 // parent has the Logs tab open. Memory only: nothing is written to disk, and
 // a device's lines are dropped a day after the last one.
 package devlog

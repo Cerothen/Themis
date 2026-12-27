@@ -10,6 +10,7 @@ import android.net.wifi.WifiManager
 import android.net.wifi.WifiSsid
 import android.os.Build
 import android.os.UserManager
+import android.provider.Settings
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.WifiDecision
 
@@ -30,11 +31,14 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
     private var debuggingFree = false
     private var debuggingBlocked = false
     private var wifi: Any? = null
+    private var screenTimeout: Int? = null
     /** A push app a parent is removing: not protected again meanwhile. */
     private var leaving: String? = null
 
     /** Sets a restriction whose constant is newer than some supported Android versions. */
     private class Limit(val key: String, val minSdk: Int = 26)
+
+    private val noScreenTimeout = Limit("no_config_screen_timeout", 28)
 
     private val lockdowns = mapOf(
         "android.block_safe_boot" to listOf(Limit(UserManager.DISALLOW_SAFE_BOOT)),
@@ -65,7 +69,7 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
     private val wholeDevice get() = dpm.isDeviceOwnerApp(ctx.packageName)
     private val managed: Set<String> get() = if (wholeDevice) all else all intersect forAccount
     private val all: Set<String> = (lockdowns.values.flatten() + hardware.values).filter { Build.VERSION.SDK_INT >= it.minSdk }.mapTo(mutableSetOf()) { it.key } +
-        UserManager.DISALLOW_INSTALL_APPS
+        UserManager.DISALLOW_INSTALL_APPS + (if (Build.VERSION.SDK_INT >= noScreenTimeout.minSdk) setOf(noScreenTimeout.key) else emptySet())
 
     /**
      * Applies [rules]. [paused] lifts everything, but [holdClock] keeps the clock automatic even
@@ -77,12 +81,14 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
     fun apply(rules: ChildRules, paused: Boolean, holdClock: Boolean, inCall: Boolean, holdInstalls: Boolean, wakeApp: String?, full: Boolean) {
         if (full) leaving = null
         guard(wakeApp.takeIf { it != leaving }, full)
-        if (full) { restrictions = null; cameraOff = null; captureOff = null; autoTime = null; wifi = null }
+        if (full) { restrictions = null; cameraOff = null; captureOff = null; autoTime = null; wifi = null; screenTimeout = null }
         fun blocked(feature: String) = !paused && rules.hardwareBlocked(feature)
+        val timeout = if (paused) 0 else rules.int("device.screen_timeout_seconds")
         val wanted = buildSet {
             for ((setting, limits) in lockdowns) if (rules.flag(setting) && (!paused || holdClock && setting == "android.auto_time")) limits.forEach { add(it.key) }
             for ((feature, limit) in hardware) if (blocked(feature) && !(feature == "microphone" && inCall)) add(limit.key)
             if (holdInstalls) add(UserManager.DISALLOW_INSTALL_APPS)
+            if (timeout > 0) add(noScreenTimeout.key)
         } intersect managed
         debuggingBlocked = UserManager.DISALLOW_DEBUGGING_FEATURES in wanted
         val want = if (debuggingFree) wanted - UserManager.DISALLOW_DEBUGGING_FEATURES else wanted
@@ -108,8 +114,26 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
             }
             autoTime = on
         }
+        // During a pause it stays as it is and can be changed.
+        if (paused) screenTimeout = null
+        else if (timeout != screenTimeout) { attempt("screen timeout") { keepScreenTimeout(timeout) }; screenTimeout = timeout }
         val nets = Triple(rules.wifi, rules.text("wifi.unmatched"), paused)
         if (nets != wifi) { attempt("Wi-Fi") { applyWifi(if (paused) emptyList() else rules.wifi, !paused && nets.second == "block", rules.wifi) }; wifi = nets }
+    }
+
+    /** Sets the screen timeout, or for 0 [seconds] what it was before the rules did. */
+    private fun keepScreenTimeout(seconds: Int) {
+        if (Build.VERSION.SDK_INT < noScreenTimeout.minSdk) return
+        val key = Settings.System.SCREEN_OFF_TIMEOUT
+        val before = store.screenTimeoutBefore
+        if (seconds > 0) {
+            if (before == null) store.screenTimeoutBefore = Settings.System.getString(ctx.contentResolver, key)
+            dpm.setSystemSetting(admin, key, (seconds * 1000L).toString())
+        } else if (before != null) {
+            dpm.setSystemSetting(admin, key, before)
+            store.screenTimeoutBefore = null
+        } else return
+        DebugLog.i(TAG, "screen timeout: ${if (seconds > 0) "$seconds s" else "as before the rules"}")
     }
 
     /**
@@ -177,6 +201,8 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
         for (key in managed) attempt(key) { dpm.clearUserRestriction(admin, key) }
         attempt("camera") { dpm.setCameraDisabled(admin, false) }
         attempt("screen capture") { dpm.setScreenCaptureDisabled(admin, false) }
+        if (wholeDevice) attempt("screen timeout") { keepScreenTimeout(0) }
+        screenTimeout = null
         if (wholeDevice && Build.VERSION.SDK_INT >= 33) attempt("Wi-Fi") { dpm.setWifiSsidPolicy(null) }
         restrictions = emptySet(); cameraOff = false; captureOff = false; wifi = null
     }

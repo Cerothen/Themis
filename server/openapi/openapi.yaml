@@ -63,7 +63,7 @@ components:
         createdAt:
           type: string
         debug:
-          description: "A debug build: it keeps a log and accepts a test PIN"
+          description: "A debug build: it accepts a test PIN"
           type: boolean
         id:
           type: string
@@ -249,6 +249,66 @@ components:
         - package
         - system
         - seconds
+      type: object
+    AppTime:
+      additionalProperties: false
+      properties:
+        childId:
+          type: string
+        counted:
+          description: The child's time was running. When that changes while an app is open, a new entry starts
+          type: boolean
+        device:
+          description: The device's name
+          type: string
+        deviceId:
+          type: string
+        end:
+          format: date-time
+          type: string
+        label:
+          type: string
+        package:
+          type: string
+        start:
+          format: date-time
+          type: string
+        system:
+          description: Part of the system, as in the usage report
+          type: boolean
+      required:
+        - childId
+        - deviceId
+        - device
+        - package
+        - system
+        - start
+        - end
+        - counted
+      type: object
+    AppTimes:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/AppTimes.json
+          format: uri
+          readOnly: true
+          type: string
+        more:
+          description: The range has more entries than fit; the newest are left out
+          type: boolean
+        times:
+          description: Oldest first
+          items:
+            $ref: "#/components/schemas/AppTime"
+          type:
+            - array
+            - "null"
+      required:
+        - times
+        - more
       type: object
     AppfilesFile:
       additionalProperties: false
@@ -1110,6 +1170,9 @@ components:
           type: string
         debug:
           description: The app is a debug build
+          type: boolean
+        logs:
+          description: The app keeps a log that it can send (start_logs)
           type: boolean
         minServer:
           description: Oldest server this agent supports
@@ -2085,7 +2148,7 @@ components:
         controlTier:
           type: string
         debugBuild:
-          description: The app is a debug build, which keeps a log (GET /devices/{id}/logs)
+          description: The app is a debug build
           type: boolean
         enrolledAt:
           format: date-time
@@ -2095,6 +2158,9 @@ components:
         inUse:
           $ref: "#/components/schemas/DevicesAccountInUse"
           description: "On a device with several user accounts that each run the app: the one on its screen, or that was last. Who uses it, the battery and what it can do are that account's"
+        keepsLog:
+          description: The app keeps a log (GET /devices/{id}/logs); false for release builds from before they did
+          type: boolean
         lastRulesAt:
           description: Last time the device fetched its rules
           format: date-time
@@ -2205,6 +2271,7 @@ components:
         - sdk
         - agentVersion
         - debugBuild
+        - keepsLog
         - controlTier
         - timezone
         - enrolledAt
@@ -3136,7 +3203,7 @@ components:
           maxLength: 255
           type: string
         at:
-          description: "Default: now"
+          description: "Default: now. app_time: when the app came to the front"
           format: date-time
           type: string
         blocked:
@@ -3151,6 +3218,9 @@ components:
           type: string
         choreId:
           type: string
+        counted:
+          description: "app_time: the child's time was running"
+          type: boolean
         day:
           description: "usage, dns, chore_done: the device's local day"
           format: date
@@ -3215,7 +3285,7 @@ components:
           maxLength: 500
           type: string
         seconds:
-          description: "usage: total for the day; overuse: seconds over; earning_revoked: seconds taken back"
+          description: "usage: total for the day; app_time: how long it has been in front, at most a day; overuse: seconds over; earning_revoked: seconds taken back"
           format: int64
           minimum: 0
           type: integer
@@ -3232,6 +3302,7 @@ components:
         type:
           enum:
             - usage
+            - app_time
             - dns
             - web
             - call
@@ -8452,6 +8523,9 @@ components:
     VersionHandshake:
       additionalProperties: false
       properties:
+        appTimes:
+          description: This server takes events of the type app_time
+          type: boolean
         bankedNow:
           description: This server takes bankedSeconds in the report of who uses the device
           type: boolean
@@ -8481,6 +8555,7 @@ components:
         - usedNow
         - triggersNow
         - volumeNow
+        - appTimes
       type: object
     Visit:
       additionalProperties: false
@@ -9522,7 +9597,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: Send log lines (debug builds only); stop when keepSending is false
+      summary: Send log lines; stop when keepSending is false
       tags:
         - Device API
   /api/device/v1/now:
@@ -12807,7 +12882,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: The agent's own log, from devices on a debug build. Send the start_logs command first; fetching keeps the device sending, and it stops 30 s after the last fetch
+      summary: The agent's own log. Send the start_logs command first; fetching keeps the device sending, and it stops 30 s after the last fetch
       tags:
         - Devices
   /api/v1/devices/{id}/pin:
@@ -16787,6 +16862,63 @@ paths:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
       summary: A child's domains, web pages and calls
+      tags:
+        - Reports
+  /api/v1/reports/app-times:
+    get:
+      operationId: report-app-times
+      parameters:
+        - description: Repeat it for several children
+          explode: true
+          in: query
+          name: childId
+          required: true
+          schema:
+            description: Repeat it for several children
+            items:
+              type: string
+            maxItems: 100
+            minItems: 1
+            type:
+              - array
+              - "null"
+        - description: "Default: six days before to"
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: "Default: six days before to"
+            format: date
+            type: string
+        - description: "Default: today"
+          explode: false
+          in: query
+          name: to
+          schema:
+            description: "Default: today"
+            format: date
+            type: string
+        - description: "Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's"
+          explode: false
+          in: query
+          name: tz
+          schema:
+            description: "Time zone of the days, e.g. America/Toronto. Default: the caller's personal setting, else the server's"
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppTimes"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: When apps were in front, and whether the child's time was running
       tags:
         - Reports
   /api/v1/reports/learning:

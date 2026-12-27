@@ -441,7 +441,7 @@ func registerDevices(api huma.API, d *Deps) {
 				}
 			}
 			if in.Body.Kind == "start_logs" {
-				if err := d.debugBuild(ctx, in.ID); err != nil {
+				if err := d.keepsLog(ctx, in.ID); err != nil {
 					return nil, err
 				}
 			}

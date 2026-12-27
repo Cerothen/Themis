@@ -55,7 +55,7 @@ The app's code is in `agents/ios`, but it was written without a Mac, so no part 
 - Files need "All files access". Other apps' private folders stay hidden on Android 11 and later.
 - Installing from the Play Store presses the store's own button, which was never tried with a real Google account. It can't buy apps.
 - Exported policies hold no Wi-Fi passwords. After an import, type them again.
-- Debug builds of the app accept the development PIN `123456`; release builds never do. They also keep a detailed log, shown in the device window's **Logs** tab. Use release builds for real use.
+- Debug builds of the app accept the development PIN `123456`; release builds never do. Use release builds for real use.
 
 ## Upgrading
 

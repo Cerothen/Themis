@@ -1,12 +1,30 @@
 # Reports
 
-Five views of what happened. Choose the child, the device and the dates at the top; the last 7 days are shown first. How far back they go depends on [retention](server-settings.md#retention).
+Five views of what happened. Choose the child, the device and the dates at the top; today is shown first. How far back they go depends on [retention](server-settings.md#retention).
 
 The child can see in the app what is collected ([What the child sees](on-the-device.md#what-parents-can-see)).
 
 ## Usage
 
 Screen time by day and by app, and **Time totals**: used, earned, given, spent from the bank, taken away. Choose several children to see them added up.
+
+### Timeline
+
+One bar for each device shows which app was open when. Point at a part of the bar for the app and the exact times. Zoom in for a closer look:
+
+- Click an app to zoom to it, or use the buttons above the bar.
+- Turn the mouse wheel with Ctrl held, or pinch with two fingers.
+- Drag the bar to move earlier or later.
+
+The thin line under the bar is when the child's time was running. It is missing while nothing limits the time, during a pause, and in apps that are always allowed.
+
+The table below the bar lists every time an app in view was opened and closed, with its length and the **Counted time**.
+
+Only the app in front counts, on a screen that is on and unlocked. Apps in the background, such as music with the screen off, use no time. A device that is [left alone](time-and-bank.md) stops counting, but not while a video plays: the app stays in the timeline without the line under it.
+
+The timeline starts with the day the device's app was updated. iPhones and iPads have none.
+
+### Totals
 
 The bar in each row is the app's share of all the app time shown. The last row is the total; with a filter in the table's header, it is the total of the rows that are left. **Show system** adds the home screen, the settings and preinstalled apps that have no icon. While it is off, they are left out of the totals and shares too. Preinstalled apps that a child can open, such as a browser, are always shown.
 

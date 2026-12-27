@@ -166,7 +166,10 @@
 
         <activity
             android:name=".DebugLogActivity"
-            android:exported="false" />
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|fontScale|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true" />
         <activity
             android:name=".GameLabActivity"
             android:exported="false" />

@@ -45,6 +45,7 @@ The column **Android** names the lowest level and version that has a feature. A 
 | Lock the screen now | Device Admin, Android 8+ | Yes | No | Yes | Windows: LockWorkStation in the child's session. |
 | Disable status bar and Quick Settings during No access | Device Owner, Android 8+ | No | No | No |  |
 | Kiosk (single-app or allowlisted apps) | Device Owner, Android 8+; Device Owner, Android 9+ | No | No | No | Device Owner: The home screen set to locked down. On Android 8 it also hides Home, recent apps and notifications. Device Owner: Choose which system UI stays visible in kiosk. iPhone and iPad: Guided Access can be turned on by hand. |
+| Turn the screen off when nobody touches it, also in games | Accessibility, Android 8+ | No | No | No | Without device admin from Android 9 on. |
 
 ## Home screen
 
@@ -82,6 +83,7 @@ The column **Android** names the lowest level and version that has a feature. A 
 
 | Feature | Android | Windows | iPhone, iPad | macOS (planned) | Good to know |
 | --- | --- | --- | --- | --- | --- |
+| The app's log | Notify, Android 8+ | Yes | In part | Yes | The last days, on the device and in the web app. iPhone and iPad: Sent only while the app is open. |
 | Terminal | Notify, Android 8+; Notify, Android 11+ | Yes | No | Yes | Notify: Only what the app itself may do. Notify: As much as adb shell, once wireless debugging was trusted during setup. Needs Wi-Fi. While the rules block USB debugging it takes Elevate in the terminal. Notify: As root, where a parent gave the app root during setup. Windows: PowerShell as the system, from Windows 10 1809 on. |
 | Wake a sleeping tablet for a command | Notify, Android 8+ | In part | No | Yes | Rules never suspend a UnifiedPush app in use or cut it off; with Device Owner the child can't uninstall it. iPhone and iPad: The system decides when the app may run in the background, often a few times a day. Windows: A live connection while the computer is awake; a sleeping computer isn't woken. |
 | Ring a missing tablet | Notify, Android 8+ | Yes | In part | Yes | iPhone and iPad: Only while the app is open. |

@@ -86,6 +86,33 @@ settings:
     default: false
     feature: blocking.time_limits
 
+  - key: time.screen_off_untouched
+    tab: time
+    section: Device nobody uses
+    name: Turn the screen off when nobody touches it
+    help: "Games and some other apps keep the screen on by themselves. This turns it off anyway once nobody has touched it for the time chosen here, but never before 5 minutes. A video or another app that plays sound keeps it on; a game does not. It stays on during calls and while a game controller is connected, on Android also with a mouse or keyboard. Android needs the accessibility service for it. Time stops counting at the same moment."
+    type: enum
+    options:
+      - { value: "off", name: Leave it to the app }
+      - { value: timeout, name: After the device's screen timeout }
+      - { value: seconds, name: After the time set here }
+    os: [android, windows]
+    default: "off"
+    feature: blocking.screen_off_untouched
+
+  - key: time.untouched_seconds
+    tab: time
+    section: Device nobody uses
+    name: Time without a touch
+    help: "Only for After the time set here."
+    type: int
+    min: 300
+    max: 7200
+    unit: seconds
+    os: [android, windows]
+    default: 600
+    feature: blocking.screen_off_untouched
+
   - key: time.countdown
     tab: time
     section: Last minutes
@@ -399,6 +426,19 @@ settings:
     os: [android]
     default: true
     feature: device.location
+
+  - key: device.screen_timeout_seconds
+    tab: device
+    section: Screen
+    name: Screen timeout
+    help: "How long the screen stays on without use, on the device itself. The child can't change it then. 0 leaves it to whoever uses the device."
+    type: int
+    min: 0
+    max: 7200
+    unit: seconds
+    os: [android, windows]
+    default: 0
+    feature: device.screen_timeout
 
   - key: device.volume_speaker_max
     tab: device

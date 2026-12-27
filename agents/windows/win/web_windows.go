@@ -40,11 +40,12 @@ type web struct {
 
 // changes are what has to be undone.
 type changes struct {
-	DNS      map[string]adapterDNS `json:"dns"`      // by the adapter's GUID
-	Policies map[string][]policy   `json:"policies"` // by account
-	Firewall []string              `json:"firewall"` // accounts
-	Tunnel   string                `json:"tunnel"`   // its configuration
-	Last     []string              `json:"last"`     // DNS servers that were in use
+	DNS      map[string]adapterDNS  `json:"dns"`      // by the adapter's GUID
+	Policies map[string][]policy    `json:"policies"` // by account
+	Firewall []string               `json:"firewall"` // accounts
+	Tunnel   string                 `json:"tunnel"`   // its configuration
+	Screen   map[string]screenTimes `json:"screen"`   // by power plan
+	Last     []string               `json:"last"`     // DNS servers that were in use
 }
 
 type adapterDNS struct{ V4, V6 string }
@@ -152,6 +153,11 @@ func (w *web) settle(p *core.Plan) {
 	}
 	if p.Seat.Active() {
 		warn("the tunnel", w.tunnel(p.WireGuard))
+		seconds := 0
+		if p.Rules != nil {
+			seconds = max(p.Rules.Int("device.screen_timeout_seconds", 0), 0)
+		}
+		warn("the screen timeout", w.screen(uint32(seconds)))
 	}
 }
 
@@ -162,7 +168,7 @@ func (w *web) lift() error {
 	w.mu.Unlock()
 	w.doing.Lock()
 	defer w.doing.Unlock()
-	errs := []error{w.unpoint(), w.tunnel("")}
+	errs := []error{w.unpoint(), w.tunnel(""), w.screen(0)}
 	for _, sid := range slices.Clone(w.s.Firewall) {
 		errs = append(errs, w.firewall(sid, false))
 	}

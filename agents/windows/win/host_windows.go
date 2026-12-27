@@ -41,7 +41,9 @@ type host struct {
 	secured  map[uint32]*secured // by session
 
 	users    map[uint32]account
-	covering time.Time // since when the cover is wanted but not seen
+	covering time.Time     // since when the cover is wanted but not seen
+	offAfter time.Duration // until the display goes off by itself, as of timeAt
+	timeAt   time.Time
 
 	uniget uniget
 
@@ -148,7 +150,7 @@ func (h *host) Seat() core.Seat {
 	if !seen {
 		return s
 	}
-	s.Idle = time.Duration(r.Idle) * time.Millisecond
+	s.Idle, s.ScreenTimeout = time.Duration(r.Idle)*time.Millisecond, h.screenTime()
 	switch {
 	case r.Own:
 		s.Front = &core.App{App: rules.App{Keys: []string{core.Self}}}
@@ -177,6 +179,7 @@ type attached struct {
 	at    time.Time
 	cover string        // what it was told to cover the screen for
 	note  string        // what its icon beside the clock was told to say
+	dark  bool          // it was told to turn the screen off, and nobody came since
 	left  *core.Last    // what its bar with the last minutes was told to show
 	quiet *rules.Volume // how loud it was told the computer may get
 	noWeb bool
@@ -405,12 +408,18 @@ func (h *host) screen(p core.Plan) error {
 		at.cover = want
 		note := at.note
 		at.note = p.Note
+		dark := p.ScreenOff && !at.dark
+		at.dark = p.ScreenOff
 		left := at.left
 		at.left = p.Last
 		covered := at.last.Covered && time.Since(at.at) < 5*time.Second
 		at.mu.Unlock()
 		if note != p.Note {
 			_ = w.tell("status", p.Note)
+		}
+		if dark {
+			h.log.Info("nobody is there, turning the screen off")
+			_ = w.tell("dark", nil)
 		}
 		if left != nil || p.Last != nil {
 			_ = w.tell("last", p.Last)
@@ -450,6 +459,16 @@ func (h *host) screen(p core.Plan) error {
 		return disconnect(p.Seat.Session)
 	}
 	return nil
+}
+
+// screenTime is the time until the display goes off by itself, looked up now and then.
+func (h *host) screenTime() time.Duration {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if time.Since(h.timeAt) > 20*time.Second {
+		h.offAfter, h.timeAt = screenTimeout(), time.Now()
+	}
+	return h.offAfter
 }
 
 // loudness tells the helper in front how loud the computer may get. The volume belongs to the whole

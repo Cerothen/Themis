@@ -5,12 +5,13 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 )
 
-// LogBuffer is the agent's log: to a file or the console, and in debug builds also kept in memory
-// for the Logs tab of the web app.
+// LogBuffer is the agent's log: written to a file or the console, with its end kept in memory for
+// the Logs tab of the web app. PINs, passwords and tokens never go into it.
 type LogBuffer struct {
 	slog.Handler
 	mu    sync.Mutex
@@ -23,26 +24,77 @@ const keepLines = 5000
 
 func NewLog(out io.Writer) *LogBuffer {
 	l := &LogBuffer{out: out}
-	level := slog.LevelInfo
-	if Debug {
-		level = slog.LevelDebug
-	}
-	l.Handler = slog.NewTextHandler(l, &slog.HandlerOptions{Level: level})
+	l.Handler = slog.NewTextHandler(l, &slog.HandlerOptions{Level: slog.LevelDebug})
 	return l
+}
+
+// OpenLog is a log in a file, together with what the file held from earlier runs. At most bytes the
+// file starts again; the full one stays beside it as ".1". Where it can't be written the log is only
+// in memory and the file is nil.
+func OpenLog(name string, most int64) (*LogBuffer, *os.File) {
+	f, err := os.OpenFile(name, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return NewLog(io.Discard), nil
+	}
+	out := &logFile{File: f, name: name, most: most}
+	l := NewLog(out)
+	for _, n := range []string{name + ".1", name} {
+		b, err := os.ReadFile(n)
+		if err != nil {
+			continue
+		}
+		l.keep(b)
+		out.size = int64(len(b))
+	}
+	return l, f
+}
+
+type logFile struct {
+	*os.File
+	name       string
+	size, most int64
+}
+
+func (f *logFile) Write(b []byte) (int, error) {
+	if f.size+int64(len(b)) > f.most {
+		// Emptied instead of renamed: Windows renames no open file, and crashes are written to it too.
+		if old, err := os.ReadFile(f.name); err == nil {
+			_ = os.WriteFile(f.name+".1", old, 0o600)
+		}
+		if os.Truncate(f.name, 0) == nil {
+			f.size = 0
+		}
+	}
+	n, err := f.File.Write(b)
+	f.size += int64(n)
+	return n, err
 }
 
 func (l *LogBuffer) Write(b []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if Debug {
-		for _, s := range strings.Split(string(bytes.TrimRight(b, "\n")), "\n") {
-			l.lines = append(l.lines, s)
-		}
-		if n := len(l.lines) - keepLines; n > 0 {
-			l.lines, l.first = append([]string{}, l.lines[n:]...), l.first+n
-		}
-	}
+	l.keep(b)
 	return l.out.Write(b)
+}
+
+// Close lets go of the file; later lines are only in memory.
+func (l *LogBuffer) Close() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if c, ok := l.out.(io.Closer); ok {
+		_ = c.Close()
+	}
+	l.out = io.Discard
+}
+
+func (l *LogBuffer) keep(b []byte) {
+	if b = bytes.TrimRight(b, "\n"); len(b) == 0 {
+		return
+	}
+	l.lines = append(l.lines, strings.Split(string(b), "\n")...)
+	if n := len(l.lines) - keepLines; n > 0 {
+		l.lines, l.first = append([]string{}, l.lines[n:]...), l.first+n
+	}
 }
 
 // from returns the lines since number n, and the number of the next one.

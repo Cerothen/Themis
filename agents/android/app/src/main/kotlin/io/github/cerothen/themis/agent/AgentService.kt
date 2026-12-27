@@ -17,7 +17,9 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.ServiceCompat
+import io.github.cerothen.themis.domain.AppTimeline
 import io.github.cerothen.themis.domain.AppUsageMeter
+import io.github.cerothen.themis.domain.Away
 import io.github.cerothen.themis.domain.ChildRules
 import io.github.cerothen.themis.domain.CountdownLook
 import io.github.cerothen.themis.domain.DeviceEvent
@@ -26,15 +28,18 @@ import io.github.cerothen.themis.domain.Policy
 import io.github.cerothen.themis.domain.SleepSchedule
 import io.github.cerothen.themis.domain.Symbols
 import io.github.cerothen.themis.domain.UntrustedServerException
+import io.github.cerothen.themis.domain.Use
 import io.github.cerothen.themis.domain.UsageMeter
 import io.github.cerothen.themis.domain.Verdict
 import io.github.cerothen.themis.domain.VolumeLimits
 import io.github.cerothen.themis.domain.WifiHelp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -68,6 +73,7 @@ class AgentService : Service(), Commands.Host {
     private val app get() = AgentApp.from(this)
     private val meter = UsageMeter()
     private val appUsage = AppUsageMeter()
+    private val appTimeline = AppTimeline()
     /** When the next check-in is due (elapsed time); 0 asks for one now. */
     @Volatile private var nextCheckinAt = 0L
     @Volatile private var lastCheckinAt = 0L
@@ -100,14 +106,15 @@ class AgentService : Service(), Commands.Host {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_DREAMING_STARTED)
+            addAction(Intent.ACTION_DREAMING_STOPPED)
             addAction(Intent.ACTION_USER_FOREGROUND)
             addAction(Intent.ACTION_USER_BACKGROUND)
-            if (DebugLog.enabled) {
-                addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
-                addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
-                addAction(Intent.ACTION_POWER_CONNECTED)
-                addAction(Intent.ACTION_POWER_DISCONNECTED)
-            }
+            // For the log only.
+            addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
+            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
         })
         runCatching { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkBack) }
         scope.launch { runCatching { LockPassword.ensureToken(this@AgentService) } }
@@ -215,6 +222,9 @@ class AgentService : Service(), Commands.Host {
         }.onFailure { DebugLog.w(TAG, "could not set the alarm", it) }
     }
 
+    /** The screen saver runs. */
+    @Volatile private var dreaming = false
+
     /** This user account is on the screen and the screen is on. */
     private val screenOn get() = getSystemService(PowerManager::class.java).isInteractive && DeviceUsers.inFront(this)
 
@@ -262,7 +272,15 @@ class AgentService : Service(), Commands.Host {
             }
             when (intent.action) {
                 PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED, PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED -> return
+                Intent.ACTION_DREAMING_STARTED, Intent.ACTION_DREAMING_STOPPED -> {
+                    dreaming = intent.action == Intent.ACTION_DREAMING_STARTED
+                    if (dreaming) stopCounting()
+                    wake.trySend(Unit)
+                    return
+                }
                 Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_BACKGROUND -> {
+                    dreaming = false
+                    stopCounting()
                     // The processor stays on until the connection is closed properly: otherwise the
                     // server would send into a dead one instead of waking the device with a push.
                     socketUntil = SystemClock.elapsedRealtime() + SCREEN_OFF_LINGER_MS
@@ -276,6 +294,7 @@ class AgentService : Service(), Commands.Host {
                 }
                 else -> {
                     // The child may have used another device meanwhile: fetch their shared time first.
+                    BlockerAccessibilityService.service()?.touches?.used()
                     sharedDue = true
                     asleepDone = 0
                     nextCheckinAt = minOf(nextCheckinAt, lastCheckinAt + checkinWait(0) * 60_000L)
@@ -303,7 +322,7 @@ class AgentService : Service(), Commands.Host {
         while (true) {
             try { tick() } catch (e: Exception) { DebugLog.w(TAG, "tick failed", e) }
             when {
-                SystemClock.elapsedRealtime() >= nextCheckinAt -> syncAll()
+                SystemClock.elapsedRealtime() >= nextCheckinAt -> whileLooking { syncAll() }
                 else -> {
                     if (sharedDue) { sharedDue = false; runCatching { syncShared() }.onFailure { DebugLog.w(TAG, "shared time", it) } }
                     quickUpload()
@@ -321,6 +340,23 @@ class AgentService : Service(), Commands.Host {
                 else -> (nextCheckinAt - SystemClock.elapsedRealtime()).coerceIn(15_000L, 5 * 60_000L)
             }
             withTimeoutOrNull(wait) { wake.receive() }
+        }
+    }
+
+    /**
+     * Goes on looking at the screen during [work]: a check-in can take minutes on a slow network or
+     * with a large download, and what is used and what is allowed must not wait for it.
+     */
+    private suspend fun whileLooking(work: suspend () -> Unit) = coroutineScope {
+        val looking = launch {
+            while (true) {
+                withTimeoutOrNull(if (screenOn) 15_000L else 60_000L) { wake.receive() }
+                try { tick() } catch (e: CancellationException) { throw e } catch (e: Exception) { DebugLog.w(TAG, "tick failed", e) }
+            }
+        }
+        try { work() } finally {
+            looking.cancel()
+            wake.trySend(Unit) // what woke it may also be something for the main loop
         }
     }
 
@@ -364,22 +400,34 @@ class AgentService : Service(), Commands.Host {
         offerBank(policy)
         // A free-time game runs inside this app but uses screen time: it counts as its own app.
         val game = EarningActivity.playing
-        val fg = if (!screenOn) null else e.foregroundPackage().let { p -> if (game != null && (p == null || p == packageName)) game else p }
-        e.inCall = fg != null && fg == getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage
+        val front = if (!screenOn) null else e.foregroundPackage()
+        e.inCall = front != null && front == getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage
+        // A notification or the charger lights the lock screen: the app under it isn't used, only one that shows on top of it.
+        val locked = screenOn && getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+        val fg = if (locked && BlockerAccessibilityService.focused() != front) null
+            else if (!locked && screenOn && game != null && (front == null || front == packageName)) game else front
         val verdict = fg?.let { policy?.verdict(it) }
-        val counted = if (fg != null && fg == game) policy?.counting == true && policy.blockReason == null else verdict is Verdict.Allow && verdict.counted
-        meter.observe(SystemClock.elapsedRealtime(), counted, policy?.slot?.ref, screenOn)
-        val used = meter.drain()
-        e.recordUsed(used)
-        recordUsage(fg, policy?.rules)
+        // A screen saver counts as "interactive" for Android.
+        val touches = BlockerAccessibilityService.service()?.touches
+        touches?.chosenMs = Away.chosenMs(policy?.rules)
+        use = if (dreaming) Use.LEFT else if (touches == null) Use.SURE else Away.use(touches.untouchedMs, touches.waitMs, fg != null && (fg == game || e.isGame(fg)),
+            // A call by an app is no "music".
+            getSystemService(android.media.AudioManager::class.java).let { it.isMusicActive || it.mode == android.media.AudioManager.MODE_IN_CALL || it.mode == android.media.AudioManager.MODE_IN_COMMUNICATION }, TouchWatch.controller())
+        val away = use == Use.LEFT
+        val counted = if (away) false else if (fg != null && fg == game) policy?.counting == true && policy.blockReason == null else verdict is Verdict.Allow && verdict.counted
+        val used = recordUsage(fg.takeUnless { dreaming }, policy, counted, use)
+        if (away && screenOn && !dreaming && !e.inCall && !live.active && policy != null && !policy.paused && Away.screenOff(policy.rules)) {
+            DebugLog.i(TAG, "nobody touches the screen, turning it off")
+            e.screenOff()
+        }
         val blockedNow = e.apply(policy, if (fg == game) null else fg, screenOn)
         SignInHold.step(app, fg, screenOn)
         if (now.third == Lockout.State.RELEASED) volume.set(VolumeLimits.NONE, screenOn = true)
         else volume.set(policy?.takeIf { !it.paused }?.let { VolumeLimits.of(it.rules) } ?: VolumeLimits.NONE, screenOn)
-        countDown(policy, fg, counted, used[policy?.slot?.ref] ?: 0)
+        countDown(policy, fg, counted, used)
         DebugLog.change(TAG) {
             "child ${policy?.childId ?: "nobody"}, window ${policy?.slot?.ref ?: "none"}, ${policy?.blockReason?.let { "locked: $it" } ?: if (policy == null) "no rules yet" else "open"}" +
-                "${if (policy?.paused == true) ", paused" else ""}, app ${fg ?: "unknown"}${if (blockedNow) " blocked" else ""}"
+                "${if (policy?.paused == true) ", paused" else ""}, app ${fg ?: "unknown"}${if (blockedNow) " blocked" else ""}${when (use) { Use.SURE -> ""; Use.DOUBT -> ", not touched for a while"; Use.LEFT -> ", left alone" }}${if (counted) ", counting" else ""}"
         }
         if (policy != null) e.noteOveruse(policy)
         val remaining = policy?.totalSeconds
@@ -398,7 +446,8 @@ class AgentService : Service(), Commands.Host {
 
     /**
      * The bar with the last minutes. The app's own pages say how much is left themselves, so it
-     * keeps out of their way. [justUsed] seconds were used since [policy] was made.
+     * keeps out of their way. [justUsed] seconds were used since [policy]
+     * was made, less than 0 when time was given back.
      */
     private fun countDown(policy: Policy?, fg: String?, counted: Boolean, justUsed: Long) {
         val ownPage = fg == packageName && !LauncherActivity.front
@@ -475,17 +524,41 @@ class AgentService : Service(), Commands.Host {
     /**
      * Time per app, for app limits and Home. Our own screens and the system UI don't count. It
      * is kept on the device even when parents turned the usage report off, but not sent then.
+     * Returns the seconds that this took from the window.
      */
-    private fun recordUsage(fg: String?, rules: ChildRules?) {
+    @Synchronized
+    private fun recordUsage(fg: String?, policy: Policy?, counted: Boolean, use: Use): Long {
+        val rules = policy?.rules
+        // The screen may have gone off since the caller looked.
+        val on = screenOn
+        val clock = SystemClock.uptimeMillis()
+        meter.observe(clock, counted, policy?.slot?.ref, on, use)
+        val used = meter.drain()
+        val (doubted, doubtedApps) = app.enforcer.doubtful
         val today = LocalDate.now()
         // This app's own home screen shows as used where other home screens do.
         val own = LauncherActivity.front && rules?.flag("time.count_system_apps") == true
-        val pkg = fg?.takeUnless { rules == null || it == packageName && !own || it == "com.android.systemui" || it == "android" }
-        appUsage.observe(SystemClock.elapsedRealtime(), today.toString(), app.enforcer.childId(), pkg)
+        val pkg = fg?.takeUnless { !on || rules == null || it == packageName && !own || it == "com.android.systemui" || it == "android" }
+        val child = app.enforcer.childId()
+        appUsage.observe(clock, today.toString(), child, pkg.takeUnless { use == Use.LEFT }, use)
+        app.store.appTimeOpen?.let { if (appTimeline.open == null) app.store.addAppTime(it) } // from before a restart
+        appTimeline.observe(clock, Instant.now(), today.toString(), child, pkg, counted, use).forEach(app.store::addAppTime)
+        appTimeline.open.let { if (it != app.store.appTimeOpen) app.store.appTimeOpen = it }
         val before = app.store.usage
         val after = appUsage.drainInto(before, recentDays())
         if (after != before) app.store.usage = after
+        app.enforcer.doubtful = meter.held to appUsage.held
+        app.enforcer.recordUsed(used)
+        if (use == Use.LEFT && doubtedApps.isNotEmpty()) DebugLog.i(TAG, "left alone: ${doubted.values.sum()} s given back")
+        val ref = policy?.slot?.ref ?: return 0
+        return (used[ref] ?: 0) + (meter.held[ref] ?: 0) - (doubted[ref] ?: 0)
     }
+
+    /** The screen went off: what was in front ends now and not at the next look, before the child who signed in is forgotten. */
+    private fun stopCounting() { recordUsage(null, null, false, BlockerAccessibilityService.service()?.touches?.let { Away.atScreenOff(it.untouchedMs, it.waitMs) } ?: Use.SURE) }
+
+    /** Whether somebody uses the device, as of the last look. */
+    private var use = Use.SURE
 
     private fun recentDays() = LocalDate.now().let { d -> (0L..2L).mapTo(mutableSetOf()) { d.minusDays(it).toString() } }
 
@@ -493,7 +566,8 @@ class AgentService : Service(), Commands.Host {
     private fun offerBank(policy: Policy?) {
         val ref = policy?.slot?.ref ?: return
         val key = "${policy.childId}|$ref"
-        if (!screenOn || app.store.bankAsked == key || !app.enforcer.offersBank(policy)) return
+        // Nobody is there to answer; the page would also end the game.
+        if (!screenOn || use != Use.SURE || app.store.bankAsked == key || !app.enforcer.offersBank(policy)) return
         app.store.bankAsked = key
         MainActivity.open(this, Page.BANK)
         notices.offerBank()
@@ -612,6 +686,7 @@ class AgentService : Service(), Commands.Host {
             phoneNumber = CallControl.ownNumber(this),
             capabilities = e.capabilities(),
             debug = BuildConfig.DEBUG,
+            logs = true,
             users = DeviceUsers.report(this),
             signedBy = Updater.ownSigners(this).firstOrNull(),
             webEngine = WebEngine.version(this),
@@ -710,6 +785,17 @@ class AgentService : Service(), Commands.Host {
         val fresh = totals - sentTotals
         for (part in fresh.chunked(1000)) app.client.sendEvents(part)
         sentTotals = totals
+        if (rules?.flag("software.report_usage", true) == false) { if (s.appTimes.isNotEmpty()) s.appTimes = emptyList() }
+        else if (app.client.takesAppTimes) {
+            while (true) {
+                val done = s.appTimes.take(1000)
+                if (done.isEmpty()) break
+                app.client.sendEvents(done.map { it.event() })
+                s.dropAppTimes(done)
+            }
+            // The one that goes on is sent again as it grows.
+            s.appTimeOpen?.let { app.client.sendEvents(listOf(it.event())) }
+        }
         while (true) {
             val events = s.events.take(1000)
             if (events.isEmpty()) break

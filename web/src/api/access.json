@@ -238,6 +238,9 @@
   "/reports/activity": [
     "reports.view"
   ],
+  "/reports/app-times": [
+    "reports.view"
+  ],
   "/reports/learning": [
     "reports.view"
   ],

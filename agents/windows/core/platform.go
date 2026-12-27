@@ -25,12 +25,14 @@ type Seat struct {
 	Session uint32
 	Account string // the account's SID; empty when nobody is signed in to Windows
 	Name    string
-	Lang    string // the account's language, such as "de-AT"
-	Locked  bool   // or the sign-in screen
-	Idle    time.Duration
-	Front   *App // the app in front; Self for our own pages
-	URL     string
-	Browser string
+	Lang    string        // the account's language, such as "de-AT"
+	Locked  bool          // or the sign-in screen
+	Idle    time.Duration // without anybody there; 0 while a film plays
+	// ScreenTimeout is after how long without use Windows turns the screen off; 0 for never or unknown.
+	ScreenTimeout time.Duration
+	Front         *App // the app in front; Self for our own pages
+	URL           string
+	Browser       string
 	// Headphones are what the computer plays to; known while there is a limit.
 	Headphones bool
 }
@@ -71,6 +73,8 @@ type Plan struct {
 	Last *Last
 	// Volume is how loud the computer may get; nil without a limit.
 	Volume *rules.Volume
+	// ScreenOff: nobody has used the computer for as long as the rules allow the screen to stay on.
+	ScreenOff bool
 	// Filter: DNS goes through this agent.
 	Filter bool
 	// WireGuard is the tunnel's configuration, when the rules want one.

@@ -44,11 +44,12 @@ type Handshake struct {
 	UsedNow      bool   `json:"usedNow" doc:"This server takes usedSeconds in that report"`
 	TriggersNow  bool   `json:"triggersNow" doc:"This server takes activePolicies in that report"`
 	VolumeNow    bool   `json:"volumeNow" doc:"This server takes volumeMax and headphones in that report"`
+	AppTimes     bool   `json:"appTimes" doc:"This server takes events of the type app_time"`
 }
 
 // Check compares an agent's version and the oldest server it supports with this server.
 func Check(agent, agentMinServer string) Handshake {
-	h := Handshake{Server: Version, MinAgent: MinAgent, BankedNow: true, UsedNow: true, VolumeNow: true, TriggersNow: true}
+	h := Handshake{Server: Version, MinAgent: MinAgent, BankedNow: true, UsedNow: true, VolumeNow: true, TriggersNow: true, AppTimes: true}
 	h.UpdateAgent = Number(agent) < Number(MinAgent)
 	h.UpdateServer = agentMinServer != "" && Number(Version) < Number(agentMinServer)
 	return h

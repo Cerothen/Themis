@@ -18,7 +18,7 @@ Give each child an account of the type **Standard user**. An administrator can r
 
 | | |
 | --- | --- |
-| Time | Counts while the account is in front and unlocked. It stops after 10 minutes without anybody there |
+| Time | Counts while the account is in front and unlocked. It stops after 10 minutes without anybody there, and 7½ of them are given back |
 | Time is up | A page covers every screen. Programs stay open behind it, so nothing is lost, and their sound is off. **Lock** and **Sign out** always work |
 | Programs | One that isn't allowed closes when it starts, first politely, then by force. The page says why and lets the child ask |
 | Websites | With the DNS filter the app answers the computer's name lookups. Encrypted DNS in Chrome, Edge, Firefox, Brave and Vivaldi is turned off for the child |

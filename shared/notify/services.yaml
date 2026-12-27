@@ -125,6 +125,7 @@ events:
   - { id: place.left, name: Left a place }
   - { id: summary.weekly, name: Weekly summary }
   - { id: server.update, name: New version of the server }
+  - { id: server.agents, name: New versions of the agents }
   - { id: device.reconnect_requested, name: Device waiting to reconnect }
   - { id: device.server_untrusted, name: Device could not verify the server, always: true }
   - { id: device.update_blocked, name: App on a device could not be updated }

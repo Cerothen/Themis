@@ -42,6 +42,28 @@ type UsageReport struct {
 	Ledger map[string]int64 `json:"ledger" doc:"Seconds by ledger kind (earned, banked, granted, ...)"`
 }
 
+// AppTime is a stretch of time in which one app was in front.
+type AppTime struct {
+	ChildID  string `json:"childId"`
+	DeviceID string `json:"deviceId"`
+	Device   string `json:"device" doc:"The device's name"`
+	Package  string `json:"package"`
+	Label    string `json:"label,omitempty"`
+	System   bool   `json:"system" doc:"Part of the system, as in the usage report"`
+	Start    string `json:"start" format:"date-time"`
+	End      string `json:"end" format:"date-time"`
+	Counted  bool   `json:"counted" doc:"The child's time was running. When that changes while an app is open, a new entry starts"`
+}
+
+// AppTimes is the timeline of Reports > Usage.
+type AppTimes struct {
+	Times []AppTime `json:"times" doc:"Oldest first"`
+	More  bool      `json:"more" doc:"The range has more entries than fit; the newest are left out"`
+}
+
+// maxAppTimes is some weeks of a child who switches between apps all day.
+const maxAppTimes = 20000
+
 // DomainCount is lookups of one domain over the range.
 type DomainCount struct {
 	Domain  string `json:"domain"`
@@ -232,6 +254,25 @@ func registerReports(api huma.API, d *Deps) {
 			for _, k := range kinds {
 				r.Ledger[k.K] = k.S
 			}
+			// What was used on two devices at once was used once.
+			if r.Ledger["used"] > 0 {
+				since, err := time.Parse(time.RFC3339, span.Since)
+				if err != nil {
+					return nil, err
+				}
+				r.Ledger["used"] = 0
+				for _, child := range in.ChildIDs {
+					list, err := d.timeChanges(ctx, child, since)
+					if err != nil {
+						return nil, err
+					}
+					for _, u := range list {
+						if u.Kind == "used" && entity.Timestamp(u.At) < span.Before {
+							r.Ledger["used"] += u.Seconds
+						}
+					}
+				}
+			}
 			// Time that was taken back wasn't earned.
 			if back := r.Ledger["revoked"] + r.Ledger["revoked_window"]; back > 0 {
 				r.Ledger["earned"] = max(r.Ledger["earned"]-back, 0)
@@ -239,6 +280,37 @@ func registerReports(api huma.API, d *Deps) {
 			}
 			delete(r.Ledger, "revoked_window")
 			return &struct{ Body UsageReport }{r}, nil
+		})
+
+	huma.Register(api, huma.Operation{OperationID: "report-app-times", Method: http.MethodGet, Path: Prefix + "/reports/app-times", Tags: tags, Summary: "When apps were in front, and whether the child's time was running"},
+		func(ctx context.Context, in *struct {
+			ChildIDs []string `query:"childId,explode" required:"true" minItems:"1" maxItems:"100" doc:"Repeat it for several children"`
+			ReportDays
+		}) (*struct{ Body AppTimes }, error) {
+			span, err := check(ctx, &in.ReportDays, in.ChildIDs...)
+			if err != nil {
+				return nil, err
+			}
+			ids, err := json.Marshal(in.ChildIDs)
+			if err != nil {
+				return nil, err
+			}
+			since, err := time.Parse(time.RFC3339, span.Since)
+			if err != nil {
+				return nil, err
+			}
+			// No entry is longer than a day, which keeps the index useful.
+			list, err := query(ctx, d, func(v *AppTime) []any {
+				return []any{&v.ChildID, &v.DeviceID, &v.Device, &v.Package, &v.Label, &v.System, &v.Start, &v.End, &v.Counted}
+			}, `SELECT u.child_id, u.device_id, d.name, u.package_name, coalesce(a.label, ''), `+devices.PartOfSystem+`, u.started_at, u.ended_at, u.counted
+				FROM app_time u JOIN device d ON d.id = u.device_id LEFT JOIN app a ON a.package_name = u.package_name
+				WHERE u.child_id IN (SELECT value FROM json_each(?)) AND u.started_at >= ? AND u.started_at < ? AND u.ended_at > ? ORDER BY u.started_at LIMIT ?`,
+				string(ids), entity.Timestamp(since.Add(-24*time.Hour)), span.Before, span.Since, maxAppTimes+1)
+			if err != nil {
+				return nil, err
+			}
+			more := len(list) > maxAppTimes
+			return &struct{ Body AppTimes }{AppTimes{list[:min(len(list), maxAppTimes)], more}}, nil
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "report-activity", Method: http.MethodGet, Path: Prefix + "/reports/activity", Tags: tags, Summary: "A child's domains, web pages and calls"},

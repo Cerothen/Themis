@@ -12,6 +12,8 @@ export function useFormat() {
     const dt = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: tz });
     const d = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: tz });
     const tm = new Intl.DateTimeFormat(lang, { timeStyle: 'short', timeZone: tz });
+    const exact = new Intl.DateTimeFormat(lang, { timeStyle: 'medium', timeZone: tz });
+    const dateExact = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'medium', timeZone: tz });
     const rel = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
     const num = new Intl.NumberFormat(lang);
     const parse = (v: string | Date | null | undefined) => (v ? new Date(v) : null);
@@ -38,6 +40,15 @@ export function useFormat() {
         if (h === 0) return g.format(m);
         return m % 60 ? `${f.format(h)} ${g.format(m % 60)}` : f.format(h);
       },
+      /** 125 seconds -> "2m 5s", for times that are exact. */
+      exact: (seconds: number) => {
+        const s = Math.round(seconds);
+        const parts = ([['hour', Math.floor(s / 3600)], ['minute', Math.floor(s / 60) % 60], ['second', s % 60]] as const).filter(([u, n]) => n > 0 || (u === 'second' && s === 0));
+        return parts.map(([unit, n]) => new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'narrow' }).format(n)).join(' ');
+      },
+      /** The time of day with seconds. */
+      timeExact: (v?: string | Date | null) => (parse(v) ? exact.format(parse(v)!) : ''),
+      dateTimeExact: (v?: string | Date | null) => (parse(v) ? dateExact.format(parse(v)!) : ''),
     };
   }, [lang, tz]);
 }

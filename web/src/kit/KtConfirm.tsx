@@ -1,4 +1,4 @@
-import { Button, Code, Group, List, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Checkbox, Code, Group, List, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -15,6 +15,8 @@ export interface ConfirmOptions {
   /** The person must type this to confirm (force delete PIN, ERASE, folder name). */
   typed?: string;
   typedLabel?: string;
+  /** A choice that goes with the action; `set` hears of every change. */
+  choice?: { label: string; hint?: string; on: boolean; set: (on: boolean) => void };
 }
 
 type Ask = (o: ConfirmOptions) => Promise<boolean>;
@@ -25,10 +27,12 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [state, setState] = useState<{ o: ConfirmOptions; done: (v: boolean) => void } | null>(null);
   const [typed, setTyped] = useState('');
+  const [ticked, setTicked] = useState(false);
   const ask = useCallback<Ask>(
     (o) =>
       new Promise((resolve) => {
         setTyped('');
+        setTicked(!!o.choice?.on);
         setState({ o, done: resolve });
       }),
     [],
@@ -55,6 +59,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 ))}
               </List>
             </div>
+          )}
+          {o?.choice && (
+            <Checkbox label={o.choice.label} description={o.choice.hint} checked={ticked} onChange={(e) => { setTicked(e.currentTarget.checked); o.choice?.set(e.currentTarget.checked); }} />
           )}
           {o?.typed && (
             <TextInput

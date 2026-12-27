@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the Windows app on any system with Go and Node:
 #   build.sh <version> <file.exe> [debug]
-# Debug builds keep a log for the web app and accept the extra PIN; never hand them out.
+# Debug builds accept the extra PIN; never hand them out.
 set -eu
 version=$1 out=$(realpath -m "$2") kind=${3:-release}
 echo "$version" | grep -Eqx 'w[0-9]{2}\.[0-9]{2}\.[0-9]{6}' || { echo "the version must look like w26.12.220900" >&2; exit 2; }

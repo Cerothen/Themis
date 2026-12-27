@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Cerothen/themis/server/internal/entity"
 )
 
 // opsAndReports covers notifications, uploads from a device, reports, agent
@@ -58,6 +60,35 @@ func opsAndReports(t *testing.T, c, dc *client, base, child string) {
 		if !strings.Contains(h.Get("X-Body"), want) {
 			t.Fatalf("%s report: %s", path, h.Get("X-Body"))
 		}
+	}
+
+	// When apps were in front. The device sends the one it is in again as it grows; what began on the day before shows too.
+	start := time.Now().UTC().Truncate(24 * time.Hour)
+	at := func(d time.Duration) string { return start.Add(d).Format(time.RFC3339) }
+	dc.do("POST", "/api/device/v1/events", obj{"events": []obj{
+		{"type": "app_time", "childId": child, "package": "com.example.game", "at": at(-72 * time.Hour), "seconds": 60},
+		{"type": "app_time", "childId": child, "package": "com.example.game", "at": at(-time.Minute), "seconds": 90, "counted": true},
+		{"type": "app_time", "childId": child, "package": "com.example.game", "at": at(-time.Minute), "seconds": 100, "counted": true},
+		{"type": "app_time", "childId": child, "package": "com.example.game", "at": at(-time.Minute), "seconds": 80, "counted": true},
+		{"type": "app_time", "childId": child, "package": "com.example.game", "at": at(50 * time.Second), "seconds": 5},
+		{"type": "app_time", "childId": child, "package": "com.example.game", "at": at(0), "seconds": 90000},
+		{"type": "app_time", "childId": child, "at": at(0), "seconds": 9},
+		{"type": "app_time", "childId": child, "package": "com.example.game", "at": at(72 * time.Hour), "seconds": 9},
+	}}, 200, &res)
+	if res["accepted"] != float64(5) || res["rejected"] != float64(3) {
+		t.Fatalf("app times: %v", res)
+	}
+	var times struct {
+		Times []struct {
+			Label, Start, End string
+			Counted           bool
+		}
+		More bool
+	}
+	c.do("GET", "/api/v1/reports/app-times?tz=UTC&childId="+child+"&from="+today+"&to="+today, nil, 200, &times)
+	if len(times.Times) != 2 || times.More || !times.Times[0].Counted || times.Times[1].Counted || times.Times[0].Label != "Blocks" ||
+		times.Times[0].End != entity.Timestamp(start.Add(40*time.Second)) {
+		t.Fatalf("app times: %+v", times)
 	}
 
 	// The home screen counts apart, a preinstalled app with an icon doesn't; several children add up.

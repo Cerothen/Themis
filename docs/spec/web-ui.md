@@ -15,7 +15,7 @@ A React single-page app (Vite, TypeScript, Mantine), embedded in the server bina
 | Policies | Child, Device, Defaults. Export from the row menu; import a file or start from a template. The default policies can only be edited: they can't be made, deleted or changed in bulk, and none of their settings can be unset |
 | Policy groups | Software, Hardware, Wi-Fi, Domains, Phone numbers, Schedules, Holidays, Places |
 | Learning | Games (every one can be tried and downloaded), Custom games (uploads, which also replace built-in games), Game groups, Earning |
-| Reports | Usage, Activity, Learning, Policy, Location. The last 7 days unless changed. Usage adds up several children and leaves out parts of the system unless **Show system** is on. Every table has its filters in a row above it, a dropdown for each column with categories, and pages of 10, 25, 50, 100 or 250 rows (`KtDataTable report`); totals and CSV cover all filtered rows |
+| Reports | Usage, Activity, Learning, Policy, Location. Today unless changed. Usage has a timeline (`KtTimeline`, with d3-zoom): a bar for each child and device, the counted time under it, and a table of what is in view. It adds up several children and leaves out parts of the system unless **Show system** is on. Every table has its filters in a row above it, a dropdown for each column with categories, and pages of 10, 25, 50, 100 or 250 rows (`KtDataTable report`); totals and CSV cover all filtered rows |
 | Settings | Server, Users and groups, Sign-in (administrators: OIDC and forward auth, read-only when the configuration file sets them), Notifications, Agents (newest first; the latest of each system in bold with a badge, a badge on the active one; ticked rows are deleted together, the active one can't be ticked; one upload for every system: the server reads from the file which it is for; uploading a newer one asks whether it becomes the active one), Activity log |
 | Help | The documents of `docs/guide`, with contents and search. Also readable signed out |
 
@@ -83,7 +83,7 @@ Its **Triggers** tab (`forms/triggers.tsx`, tree in `lib/triggers.ts`) switches 
 | Apps | Install from the library (a pick list with "New"), a store or a package manager; the software groups that are always installed; the installed apps (suspend, uninstall, on Android back up to the library, with the newest version saved there; on Windows one table with the programs of Windows' own list and of the package managers, with source and update) with those missing on top. What came of a command is a notification and an entry of the activity log |
 | Files | After "Connect", which wakes the device: browse, go to a typed path, fetch, send, delete |
 | Network | The device's own WireGuard tunnel |
-| Logs | Only for a debug build of the app, after "Connect": its log, live, with scroll-back, filter, copy all and download |
+| Logs | After "Connect": the app's log, live, with scroll-back, filter, copy all and download |
 
 The ⋯ menu of the device list has the common ones without opening the window (`useDeviceActions`): the live screen, wake, sync, ring, stop ringing, locate, screen off, unlock, pause the rules for 15 minutes, rules back on, update the app; each only where the system has it and the person may.
 

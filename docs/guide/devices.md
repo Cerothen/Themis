@@ -159,4 +159,4 @@ A WireGuard tunnel for this device. Paste the whole `.conf` file from your WireG
 
 ## Logs
 
-Only for a debug build of the Android app: what it does and why, live, with search, levels, copy and download. Times are in UTC. It holds web and app names but no PINs or passwords. The device stops sending when you leave the tab.
+What the app does and why, live, with search, levels, copy and download. Times are in UTC. It holds web and app names but no PINs or passwords. The device always keeps its log, also without internet, and sends it only while this tab is open. On Android it is in the app's admin pages too, under **App log**, where you can share it. An app from before release builds kept a log has to be updated first.

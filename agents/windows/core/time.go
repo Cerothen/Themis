@@ -47,6 +47,11 @@ func (a *Agent) entries(child string) []rules.Entry {
 			out = append(out, e)
 		}
 	}
+	for k, d := range a.meter.held { // counts for now, and may be given back
+		if s := int64(d / time.Second); k.child == child && k.counted && k.ref != "" && s > 0 {
+			out = append(out, rules.Entry{ChildID: child, Kind: rules.Used, Seconds: s, Ref: k.ref, At: a.Now().UTC().Truncate(time.Second)})
+		}
+	}
 	for _, l := range a.s.Shared.Child(child).Ledger {
 		out = append(out, rules.Entry{ChildID: child, Kind: l.Kind, Seconds: max(l.Seconds, 0), Ref: l.Ref, At: l.At})
 	}
@@ -74,6 +79,11 @@ func (a *Agent) usedOn(child, day string) map[string]int64 {
 	for k, s := range a.s.Usage {
 		if app, ok := strings.CutPrefix(k, day+"|"+child+"|"); ok {
 			out[app] += s
+		}
+	}
+	for k, d := range a.meter.held {
+		if k.child == child && k.app != "" && a.Now().In(a.zone()).Format(time.DateOnly) == day {
+			out[k.app] += int64(d / time.Second)
 		}
 	}
 	for _, u := range a.s.Shared.Child(child).Usage {

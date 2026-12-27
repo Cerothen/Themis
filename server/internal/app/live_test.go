@@ -267,12 +267,13 @@ func TestQuietDevicesAndLockoutWarnings(t *testing.T) {
 	}
 }
 
-// The log of a debug build goes device → server → Logs tab; a release build has none.
+// A log goes device → server → Logs tab; an app from before release builds kept one has none.
 func TestDeviceLogs(t *testing.T) {
 	_, c := startWithAdmin(t)
-	release, d := enrolTablet(t, c), enrolTablet(t, c, "debug", true)
-	c.do("GET", "/api/v1/devices/"+release.id+"/logs", nil, 409, nil)
-	release.do("POST", "/api/device/v1/logs", obj{"lines": []string{"x"}}, 409, nil)
+	old, d := enrolTablet(t, c), enrolTablet(t, c, "logs", true)
+	enrolTablet(t, c, "debug", true) // debug builds always kept one
+	c.do("GET", "/api/v1/devices/"+old.id+"/logs", nil, 409, nil)
+	old.do("POST", "/api/device/v1/logs", obj{"lines": []string{"x"}}, 409, nil)
 
 	var page struct {
 		Epoch, Next int
@@ -281,7 +282,7 @@ func TestDeviceLogs(t *testing.T) {
 	var keep struct{ KeepSending bool }
 	// The tab asks the device to send when nothing comes.
 	c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "start_logs", "payload": obj{}}, 201, nil)
-	c.do("POST", "/api/v1/devices/"+release.id+"/commands", obj{"kind": "start_logs", "payload": obj{}}, 409, nil)
+	c.do("POST", "/api/v1/devices/"+old.id+"/commands", obj{"kind": "start_logs", "payload": obj{}}, 409, nil)
 	c.do("GET", "/api/v1/devices/"+d.id+"/logs", nil, 200, &page)
 	var cmds []obj
 	d.do("GET", "/api/device/v1/commands", nil, 200, &cmds)

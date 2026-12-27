@@ -36,6 +36,14 @@ On: time on the home screen, in the system settings and in other parts of the sy
 | --- | --- | --- | --- | --- |
 | What counts | On or off | Off | Android, Windows, macOS | [Time limits per app group and whole device](what-works-where.md) |
 
+### Turn the screen off when nobody touches it
+
+Games and some other apps keep the screen on by themselves. On: the screen still goes off after the screen timeout set on the device, but not before 5 minutes, and after 10 when it is set to more than 30. An app that plays sound, such as a video, keeps it on; a game does not. It stays on during calls and with a game controller, mouse or keyboard connected. Needs the accessibility service.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Device nobody uses | On or off | Off | Android | [Turn the screen off when nobody touches it, also in games](what-works-where.md) |
+
 ### Count the last minutes down on the screen
 
 A small bar on top of every app shows the minutes and seconds left. It turns from orange to red and flashes at the end. The child can move it, but not close it. Android needs the accessibility service for it; on Windows, games that take over the whole screen can cover it.

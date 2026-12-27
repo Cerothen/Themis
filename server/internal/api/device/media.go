@@ -119,7 +119,7 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 			return nil, nil
 		})
 
-	huma.Register(api, huma.Operation{OperationID: "device-logs", Method: http.MethodPost, Path: Prefix + "/logs", Tags: tags, Summary: "Send log lines (debug builds only); stop when keepSending is false", MaxBodyBytes: 4 << 20},
+	huma.Register(api, huma.Operation{OperationID: "device-logs", Method: http.MethodPost, Path: Prefix + "/logs", Tags: tags, Summary: "Send log lines; stop when keepSending is false", MaxBodyBytes: 4 << 20},
 		func(ctx context.Context, in *struct {
 			Body struct {
 				Restart bool     `json:"restart,omitempty" doc:"These are the first lines of the whole log"`
@@ -134,8 +134,8 @@ func registerMedia(api huma.API, d *Deps, tags []string) {
 			if err != nil {
 				return nil, err
 			}
-			if !got.DebugBuild {
-				return nil, huma.Error409Conflict("not_debug_build")
+			if !got.KeepsLog {
+				return nil, huma.Error409Conflict("no_log")
 			}
 			return &struct{ Body LogsResult }{LogsResult{d.Logs.Put(dev, in.Body.Lines, in.Body.Restart, d.Now())}}, nil
 		})

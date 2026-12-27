@@ -204,7 +204,7 @@
     <string name="collected">gesammelt</string>
     <string name="kept_forever">bis ein Elternteil es löscht</string>
     <string name="kept_days">%1$d Tage gespeichert</string>
-    <string name="data_usage">Genutzte Apps und wie lange</string>
+    <string name="data_usage">Genutzte Apps, wann und wie lange</string>
     <string name="data_web">Besuchte Webseiten</string>
     <string name="data_dns">Aufgerufene Webadressen</string>
     <string name="data_calls">Telefonate</string>
@@ -282,6 +282,13 @@
     <string name="temp_bank">Kann gesparte Zeit nutzen</string>
     <string name="start_now">Jetzt starten</string>
     <string name="status_title">Status und Abgleich</string>
+    <string name="log_title">App-Protokoll</string>
+    <string name="log_share">Teilen</string>
+    <string name="log_copy">Kopieren</string>
+    <string name="log_refresh">Aktualisieren</string>
+    <string name="log_clear">Leeren</string>
+    <string name="log_empty">Noch nichts protokolliert.</string>
+    <string name="log_send">Protokoll senden</string>
     <string name="last_sync">Letzter Abgleich</string>
     <string name="live_link">Live-Verbindung</string>
     <string name="waiting_up">Wartet auf Versand</string>

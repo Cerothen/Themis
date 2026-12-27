@@ -284,15 +284,17 @@ class EnforcementTest {
         assertTrue(kept.trimEnd().endsWith(" I A: before"))
         repeat(3) { DebugLog.change("B") { "same" } }
         DebugLog.w("C", "failed", IllegalStateException("why"))
-        assertEquals(2, seen.size)
-        assertTrue(seen[1].contains("IllegalStateException: why"))
+        DebugLog.w("C", "no server", java.net.ConnectException("refused").apply { initCause(IllegalStateException("why")) })
+        assertEquals(3, seen.size)
+        assertTrue(seen[1].contains("IllegalStateException: why\n\tat "))
+        assertTrue("a lost connection takes one line", seen[2].endsWith(" W C: no server: ConnectException refused, by IllegalStateException why"))
         DebugLog.unfollow()
         repeat(12_000) { DebugLog.d("D") { "$it ".repeat(20) } }
         val text = DebugLog.read()
         assertTrue("${text.length}", text.length in 300_000..1024 * 1024 + 1000)
         assertTrue("cut at a line", Regex("""^\d{4}-\d\d-\d\dT""").containsMatchIn(text))
         assertTrue("the newest stay", text.contains("11999 11999"))
-        assertEquals(2, seen.size)
+        assertEquals(3, seen.size)
     }
 
     @Test
@@ -304,10 +306,6 @@ class EnforcementTest {
         for (line in listOf("device", "control", "battery", "background", "notices", "permissions refused", "network", "VPN wanted", "rules", "phone", "not available")) assertTrue(line, " D State: $line:" in text)
         assertFalse(text, "State: rules: ?" in text)
     }
-
-    @Test
-    fun `the log stream needs a debug build`() =
-        assertEquals(BuildConfig.DEBUG, LogStream(app, app.client, CoroutineScope(Dispatchers.Unconfined)).run { start().also { stop() } })
 
     @Test
     fun `every text exists in every language with the same blanks`() {

@@ -36,9 +36,12 @@ data class DeviceEvent(
     val history: Boolean? = null,
     val placeId: String? = null,
     val transition: String? = null,
+    /** The child's time was running. */
+    val counted: Boolean? = null,
 ) {
     companion object {
         const val USAGE = "usage"
+        const val APP_TIME = "app_time"
         const val DNS = "dns"
         const val WEB = "web"
         const val CALL = "call"

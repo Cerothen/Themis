@@ -12,16 +12,13 @@ import java.io.IOException
 /**
  * Sends the debug log to the server while a parent has the Logs tab open: first everything kept
  * on the device, then new lines about once a second, until the server says nobody reads them.
- * Debug builds only.
  */
 class LogStream(private val ctx: Context, private val client: ServerClient, private val scope: CoroutineScope, private val everyMs: Long = 1000) {
     private var job: Job? = null
     val active get() = job?.isActive == true
 
-    /** False in a release build, which has no log. */
-    fun start(): Boolean {
-        if (!DebugLog.enabled) return false
-        if (active) return true
+    fun start() {
+        if (active) return
         job = scope.launch {
             val fresh = Channel<String>(Channel.UNLIMITED)
             try {
@@ -42,7 +39,6 @@ class LogStream(private val ctx: Context, private val client: ServerClient, priv
                 DebugLog.unfollow()
             }
         }
-        return true
     }
 
     fun stop() { job?.cancel() }

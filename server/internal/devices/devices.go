@@ -274,6 +274,7 @@ type Status struct {
 	SDK          int            `json:"sdk,omitempty"`
 	PhoneNumber  *string        `json:"phoneNumber,omitempty" maxLength:"40" doc:"The device's own number, when it has a SIM and the number is known; empty clears it"`
 	Debug        bool           `json:"debug,omitempty" doc:"The app is a debug build"`
+	Logs         bool           `json:"logs,omitempty" doc:"The app keeps a log that it can send (start_logs)"`
 	SignedBy     string         `json:"signedBy,omitempty" maxLength:"64" doc:"Hex SHA-256 of the certificate the installed app is signed with"`
 	WebEngine    int            `json:"webEngine,omitempty" minimum:"0" doc:"Chrome version (major) of the web view that runs games"`
 	PackageName  string         `json:"packageName,omitempty" maxLength:"255" doc:"The app's id on Android, which each server chooses. The device only gets updates when this server gave it out"`
@@ -358,9 +359,9 @@ func (s *Service) Checkin(ctx context.Context, deviceID string, st Status) (int,
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE device SET control_tier = coalesce(nullif(?, ''), control_tier), timezone = coalesce(nullif(?, ''), timezone),
 		battery = ?, agent_version = coalesce(nullif(?, ''), agent_version), os_version = coalesce(nullif(?, ''), os_version),
-		debug_build = ?, signed_by = ?, web_engine = ?, sdk = CASE WHEN ? > 0 THEN ? ELSE sdk END, phone_number = coalesce(?, phone_number), last_seen_at = ?, next_checkin_at = ?,
+		debug_build = ?, keeps_log = ?, signed_by = ?, web_engine = ?, sdk = CASE WHEN ? > 0 THEN ? ELSE sdk END, phone_number = coalesce(?, phone_number), last_seen_at = ?, next_checkin_at = ?,
 		package_name = ?, root = ?, other_agents_json = ?, update_problem_json = ? WHERE id = ?`,
-		st.ControlTier, st.Timezone, st.Battery, st.AgentVersion, st.OSVersion, st.Debug, st.SignedBy, st.WebEngine, st.SDK, st.SDK, st.PhoneNumber, ts(s.now()), next, st.PackageName, st.Root, string(others), problem, deviceID)
+		st.ControlTier, st.Timezone, st.Battery, st.AgentVersion, st.OSVersion, st.Debug, st.Logs || st.Debug, st.SignedBy, st.WebEngine, st.SDK, st.SDK, st.PhoneNumber, ts(s.now()), next, st.PackageName, st.Root, string(others), problem, deviceID)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -419,7 +420,8 @@ type Device struct {
 	OSVersion    string         `json:"osVersion"`
 	SDK          int            `json:"sdk"`
 	AgentVersion string         `json:"agentVersion"`
-	DebugBuild   bool           `json:"debugBuild" doc:"The app is a debug build, which keeps a log (GET /devices/{id}/logs)"`
+	DebugBuild   bool           `json:"debugBuild" doc:"The app is a debug build"`
+	KeepsLog     bool           `json:"keepsLog" doc:"The app keeps a log (GET /devices/{id}/logs); false for release builds from before they did"`
 	SignedBy     string         `json:"signedBy,omitempty" doc:"Certificate (hex SHA-256) the installed app is signed with. It accepts updates signed with the same one, or with one that it vouches for: compare with GET /signing-key"`
 	PackageName  string         `json:"packageName,omitempty" doc:"The app's id on Android. When GET /app-id doesn't list it, this server can't update the app: it comes from a store, or from before the server gave the app its own name"`
 	Root         bool           `json:"root,omitempty" doc:"The app has root access, through which it can install its updates"`
@@ -449,7 +451,7 @@ type Device struct {
 	InUse        *AccountInUse  `json:"inUse,omitempty" doc:"On a device with several user accounts that each run the app: the one on its screen, or that was last. Who uses it, the battery and what it can do are that account's"`
 }
 
-const deviceCols = `id, name, os, coalesce(parent_id, ''), model, manufacturer, os_version, sdk, agent_version, debug_build, signed_by, web_engine, control_tier, timezone, battery, phone_number, last_seen_at, next_checkin_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
+const deviceCols = `id, name, os, coalesce(parent_id, ''), model, manufacturer, os_version, sdk, agent_version, debug_build, keeps_log, signed_by, web_engine, control_tier, timezone, battery, phone_number, last_seen_at, next_checkin_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
 	device_location.lat, device_location.lon, device_location.accuracy_m, device_location.provider, device_location.located_at, coalesce(device_wake.kind, ''),
 	device_wake.sent_at, device_wake.answered, coalesce(device_wake.missed, 0), coalesce(device_wake.last_error, ''), coalesce(device_wake.app, ''), coalesce(device_wake.app_limited, 0),
 	package_name, root, other_agents_json, update_problem_json, released_at`
@@ -467,7 +469,7 @@ func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	var w Wakeups
 	var others string
 	var problem sql.NullString
-	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.ParentID, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AgentVersion, &d.DebugBuild, &d.SignedBy, &d.WebEngine, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.NextCheckin, &d.EnrolledAt,
+	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.ParentID, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AgentVersion, &d.DebugBuild, &d.KeepsLog, &d.SignedBy, &d.WebEngine, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.NextCheckin, &d.EnrolledAt,
 		&rulesAt, &rev, &uploadAt, &silent, &lat, &lon, &acc, &provider, &locAt, &d.Wake,
 		&w.SentAt, &w.Answered, &w.Missed, &w.Error, &w.App, &w.Limited,
 		&d.PackageName, &d.Root, &others, &problem, &d.ReleasedAt)

@@ -85,6 +85,8 @@ data class DeviceStatus(
     val phoneNumber: String? = null,
     val capabilities: List<Capability> = emptyList(),
     val debug: Boolean = false,
+    /** This app keeps a log that it can send. */
+    val logs: Boolean = false,
     /** Certificate (hex SHA-256) this app is signed with. */
     val signedBy: String? = null,
     /** Chrome version of the web view that runs games, 0 when unknown. */
@@ -337,7 +339,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     private data class SessionBody(val certificate: String, val nonce: String? = null, val signature: String? = null, val info: Info)
 
     @Serializable
-    data class Handshake(val server: String = "", val minAgent: String = "", val updateAgent: Boolean = false, val updateServer: Boolean = false, val bankedNow: Boolean = false, val usedNow: Boolean = false, val volumeNow: Boolean = false, val triggersNow: Boolean = false)
+    data class Handshake(val server: String = "", val minAgent: String = "", val updateAgent: Boolean = false, val updateServer: Boolean = false, val bankedNow: Boolean = false, val usedNow: Boolean = false, val volumeNow: Boolean = false, val triggersNow: Boolean = false, val appTimes: Boolean = false)
 
     /** The server knows [NowReport.bankedSeconds]. One from before it refuses the whole report. */
     @Volatile var takesBanked = false
@@ -348,6 +350,9 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     @Volatile var takesVolume = false
         private set
     @Volatile var takesTriggers = false
+        private set
+    /** The server knows events of the type [DeviceEvent.APP_TIME]. */
+    @Volatile var takesAppTimes = false
         private set
 
     @Serializable
@@ -398,6 +403,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         takesUsed = h.usedNow
         takesVolume = h.volumeNow
         takesTriggers = h.triggersNow
+        takesAppTimes = h.appTimes
         store.handshake = when { h.updateAgent -> "update_agent"; h.updateServer -> "update_server"; else -> null }
     }
 
@@ -583,7 +589,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     @Serializable
     private data class LogsAnswer(val keepSending: Boolean)
 
-    /** Debug builds only. False when nobody reads the log any more. */
+    /** False when nobody reads the log any more. */
     suspend fun sendLogs(restart: Boolean, lines: List<String>): Boolean = json.decodeFromString<LogsAnswer>(send("POST", "/logs", LogLines(restart, lines))).keepSending
     suspend fun stopLive() { socketUntil = 0; call("DELETE", "/live/frame") }
 

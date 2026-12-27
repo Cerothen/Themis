@@ -17,6 +17,7 @@ type Settings struct {
 	Mode          string `json:"mode" enum:"off,notify,auto" doc:"off: only when asked; notify: check and tell administrators; auto: also install"`
 	Previews      bool   `json:"previews" doc:"Also releases marked as a preview"`
 	IntervalHours int    `json:"intervalHours" minimum:"1" maximum:"720"`
+	Agents        bool   `json:"agents,omitempty" doc:"Also get the apps for devices from the release: by itself in the mode auto, and with an installation unless it says otherwise"`
 }
 
 // Defaults look once a day and tell. Every beta release is marked as a preview, so those count.
@@ -43,6 +44,14 @@ type Manager struct {
 	Found func(context.Context, Release)
 	// Before runs once a release may be installed; an error stops it.
 	Before func(context.Context) error
+	// Apps keeps the apps for devices.
+	Apps Apps
+	// AgentsFound is told once of a release whose apps are newer than those kept, where
+	// administrators want to know.
+	AgentsFound func(context.Context, string)
+	// Want remembers, also over the restart, that the apps are to follow an update; Wanted asks.
+	Want   func(context.Context, bool)
+	Wanted func(context.Context) bool
 	// Restart ends this program and starts the one now in place.
 	Restart func()
 
@@ -55,6 +64,10 @@ type Manager struct {
 	found   string
 	tried   string // by the schedule; one that fails is not tried again and again
 	started time.Time
+
+	fetching    bool // the apps for devices
+	agentError  string
+	triedAgents string
 }
 
 // New returns a manager for the program at exe.
@@ -116,11 +129,12 @@ func (m *Manager) Releases() []Release {
 	return m.rels
 }
 
-// Start begins to install a version in the background, "" for the newest.
-func (m *Manager) Start(ctx context.Context, v string) (string, error) {
+// Start begins to install a version in the background, "" for the newest. With agents, the
+// new server gets the apps for devices once it runs.
+func (m *Manager) Start(ctx context.Context, v string, agents bool) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.st.Installing != "" {
+	if m.st.Installing != "" || m.fetching {
 		return "", ErrBusy
 	}
 	if m.st.Install.How == ByHand {
@@ -143,8 +157,11 @@ func (m *Manager) Start(ctx context.Context, v string) (string, error) {
 	}
 	m.st.Installing, m.st.InstallError = rel.Version, ""
 	go func(rel Release) {
-		err := m.install(context.WithoutCancel(ctx), &rel)
+		ctx := context.WithoutCancel(ctx)
+		m.want(ctx, agents)
+		err := m.install(ctx, &rel)
 		if err != nil {
+			m.want(ctx, false)
 			slog.Error("update failed", "version", rel.Version, "err", err)
 		}
 		m.mu.Lock()
@@ -154,6 +171,12 @@ func (m *Manager) Start(ctx context.Context, v string) (string, error) {
 		}
 	}(*rel)
 	return rel.Version, nil
+}
+
+func (m *Manager) want(ctx context.Context, on bool) {
+	if m.Want != nil {
+		m.Want(ctx, on)
+	}
 }
 
 func (m *Manager) install(ctx context.Context, rel *Release) error {
@@ -214,20 +237,25 @@ func (m *Manager) Run(ctx context.Context) {
 // minutes after a start are left alone.
 func (m *Manager) Tick(ctx context.Context, now time.Time) {
 	s := m.Settings(ctx)
-	if s.Mode == "off" || !valid(version.Version) || now.Sub(m.started) < 2*time.Minute {
+	st := m.State()
+	if !valid(version.Version) || st.Installing != "" {
 		return
 	}
-	st := m.State()
+	wanted := m.Wanted != nil && m.Wanted(ctx)
+	if !wanted && (s.Mode == "off" || now.Sub(m.started) < 2*time.Minute) {
+		return
+	}
 	if st.CheckedAt == nil || now.Sub(*st.CheckedAt) >= time.Duration(s.IntervalHours)*time.Hour {
 		if st = m.Check(ctx); st.CheckError != "" {
 			slog.Debug("checking for updates", "err", st.CheckError)
 		}
 	}
 	if s.Mode != "auto" || !st.Available || st.Install.How == ByHand || m.tried == st.Latest.Version {
+		m.tickAgents(ctx, s, wanted)
 		return
 	}
 	m.tried = st.Latest.Version
-	if _, err := m.Start(ctx, ""); err != nil {
+	if _, err := m.Start(ctx, "", s.Agents || wanted); err != nil {
 		slog.Warn("automatic update", "err", err)
 	}
 }

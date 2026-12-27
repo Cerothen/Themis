@@ -204,7 +204,7 @@
     <string name="collected">collected</string>
     <string name="kept_forever">until a parent deletes it</string>
     <string name="kept_days">kept %1$d days</string>
-    <string name="data_usage">Apps used and for how long</string>
+    <string name="data_usage">Apps used, when and for how long</string>
     <string name="data_web">Web pages visited</string>
     <string name="data_dns">Web addresses looked up</string>
     <string name="data_calls">Phone calls</string>
@@ -282,6 +282,13 @@
     <string name="temp_bank">Can use banked time</string>
     <string name="start_now">Start now</string>
     <string name="status_title">Status and sync</string>
+    <string name="log_title">App log</string>
+    <string name="log_share">Share</string>
+    <string name="log_copy">Copy</string>
+    <string name="log_refresh">Refresh</string>
+    <string name="log_clear">Clear</string>
+    <string name="log_empty">Nothing logged yet.</string>
+    <string name="log_send">Send the log</string>
     <string name="last_sync">Last sync</string>
     <string name="live_link">Live connection</string>
     <string name="waiting_up">Waiting to be sent</string>

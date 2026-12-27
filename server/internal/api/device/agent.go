@@ -104,7 +104,7 @@ type RequestStatus struct {
 type SharedChild struct {
 	ChildID     string         `json:"childId"`
 	BankSeconds int64          `json:"bankSeconds" doc:"The whole bank, this device's entries up to ledgerSeq included"`
-	Ledger      []SharedLedger `json:"ledger" doc:"Last 3 days"`
+	Ledger      []SharedLedger `json:"ledger" doc:"Last 3 days: what the child's other devices and parents changed. What was used on another device while this one was used too is left out, so the sum counts it once"`
 	Usage       []SharedUsage  `json:"usage" doc:"Last 3 days"`
 	Chores      []ChoreStatus  `json:"chores" doc:"Last 8 days"`
 	Request     *RequestStatus `json:"request,omitempty"`
@@ -177,18 +177,19 @@ func sharedState(ctx context.Context, d *Deps, dev string) (*SharedState, error)
 		return nil, err
 	}
 	now := d.Now().UTC()
-	since, sinceDay := entity.Timestamp(now.AddDate(0, 0, -3)), now.AddDate(0, 0, -3).Format(time.DateOnly)
+	sinceDay := now.AddDate(0, 0, -3).Format(time.DateOnly)
 	for id := range kids {
 		c := SharedChild{ChildID: id}
 		if c.BankSeconds, err = v1.BankSeconds(ctx, d.DB, id); err != nil {
 			return nil, err
 		}
-		if c.Ledger, err = rows(ctx, d.DB, func(v *SharedLedger) []any { return []any{&v.Kind, &v.Ref, &v.Seconds, &v.At} },
-			// Totals per window. After time was granted they are per 10 minutes, for that ends when the device isn't used for a while.
-			`SELECT kind, window_ref, sum(seconds), max(occurred_at) FROM time_ledger WHERE child_id = ?1 AND window_ref IS NOT NULL AND device_id IS NOT ?2 AND occurred_at >= ?3
-			 GROUP BY window_ref, kind, CASE WHEN EXISTS (SELECT 1 FROM time_ledger WHERE child_id = ?1 AND kind = 'granted' AND occurred_at >= ?3)
-				THEN unixepoch(occurred_at) / 600 END ORDER BY window_ref, kind, 4`, id, dev, since); err != nil {
+		changes, err := v1.TimeChanges(ctx, d.DB, id, now.AddDate(0, 0, -3))
+		if err != nil {
 			return nil, err
+		}
+		c.Ledger = []SharedLedger{}
+		for _, u := range policy.Shared(changes, dev) {
+			c.Ledger = append(c.Ledger, SharedLedger{u.Kind, u.Ref, u.Seconds, entity.Timestamp(u.At)})
 		}
 		if c.Usage, err = rows(ctx, d.DB, func(v *SharedUsage) []any { return []any{&v.Day, &v.Package, &v.Seconds, &v.DeviceID, &v.System} },
 			`SELECT u.day, u.package_name, u.seconds, u.device_id, `+devices.PartOfSystem+` FROM usage_daily u LEFT JOIN app a ON a.package_name = u.package_name
@@ -200,7 +201,7 @@ func sharedState(ctx context.Context, d *Deps, dev string) (*SharedState, error)
 			return nil, err
 		}
 		var r RequestStatus
-		err := d.DB.QueryRowContext(ctx, `SELECT id, minutes, status, granted_minutes, created_at FROM time_request WHERE child_id = ? AND created_at >= ? ORDER BY created_at DESC LIMIT 1`,
+		err = d.DB.QueryRowContext(ctx, `SELECT id, minutes, status, granted_minutes, created_at FROM time_request WHERE child_id = ? AND created_at >= ? ORDER BY created_at DESC LIMIT 1`,
 			id, entity.Timestamp(now.AddDate(0, 0, -1))).Scan(&r.ID, &r.Minutes, &r.Status, &r.Granted, &r.CreatedAt)
 		if err == nil {
 			c.Request = &r

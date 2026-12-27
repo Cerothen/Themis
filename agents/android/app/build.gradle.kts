@@ -47,9 +47,9 @@ android {
         debug {
             // Development only: a fixed extra admin PIN in case the server is lost. Never in release.
             buildConfigField("String", "DEV_ADMIN_PIN", "\"123456\"")
-            // Unused code goes here too, or the file is three times the size. Names stay readable.
+            // Unused code goes here too, or the file is three times the size.
             isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro", "proguard-debug.pro")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         release {
             buildConfigField("String", "DEV_ADMIN_PIN", "\"\"")

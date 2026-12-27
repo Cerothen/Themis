@@ -142,6 +142,11 @@ texts:
     fr: { title: "La version {version} est disponible", body: "Ce serveur utilise {current}. La nouvelle version se trouve sous Paramètres, Mises à jour." }
     de: { title: "Version {version} ist verfügbar", body: "Dieser Server läuft mit {current}. Die neue Version steht unter Einstellungen, Updates." }
     it: { title: "È disponibile la versione {version}", body: "Questo server usa {current}. La nuova versione è in Impostazioni, Aggiornamenti." }
+  server.agents:
+    en: { title: "Newer agents are available", body: "Release {version} has newer apps for your devices than this server. Get them under Settings, Updates." }
+    fr: { title: "De nouveaux agents sont disponibles", body: "La version {version} contient des applications plus récentes pour vos appareils. Récupérez-les sous Paramètres, Mises à jour." }
+    de: { title: "Neuere Agents sind verfügbar", body: "Die Version {version} enthält neuere Apps für Ihre Geräte als dieser Server. Holen Sie sie unter Einstellungen, Updates." }
+    it: { title: "Sono disponibili agenti più recenti", body: "La versione {version} contiene app più recenti per i Suoi dispositivi. Le scarichi in Impostazioni, Aggiornamenti." }
 
 words:
   someone: { en: Someone, fr: "Quelqu'un", de: Jemand, it: Qualcuno }

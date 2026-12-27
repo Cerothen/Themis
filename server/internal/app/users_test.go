@@ -180,6 +180,7 @@ func TestDeviceUsers(t *testing.T) {
 	for _, x := range []*tablet{d, u} {
 		x.do("POST", "/api/device/v1/events", obj{"events": []obj{
 			{"type": "usage", "childId": ana, "day": day, "package": "org.school", "seconds": 60},
+			{"type": "app_time", "childId": ana, "at": time.Now().UTC().Format(time.RFC3339), "package": "org.school", "seconds": 60},
 			{"type": "web", "childId": ana, "seq": 1, "url": "https://example.org/", "at": time.Now().UTC().Format(time.RFC3339)},
 		}}, 200, nil)
 	}
@@ -208,6 +209,7 @@ func TestDeviceUsers(t *testing.T) {
 	for q, want := range map[string]int{
 		`SELECT sum(seconds) FROM usage_daily WHERE device_id = ? AND package_name = 'org.school'`: 120,
 		`SELECT count(*) FROM web_visit WHERE device_id = ?`:                                       2,
+		`SELECT count(*) FROM app_time WHERE device_id = ?`:                                        1,
 		`SELECT count(*) FROM audit_log WHERE action = 'device.user_removed' AND actor_id = ?`:     1,
 	} {
 		var n int

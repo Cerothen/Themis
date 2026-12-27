@@ -3,7 +3,7 @@ import { expect, test } from './app';
 test('usage of several children, with and without the system', async ({ app }) => {
   const { page } = app;
   await page.goto('/reports/usage');
-  const apps = page.locator('table').nth(1);
+  const apps = page.getByRole('group', { name: 'By app' }).locator('table');
   const total = apps.locator('tfoot');
   await expect(apps.getByText('org.example.video').first()).toBeVisible();
   await expect(apps.getByText('Home screen')).toHaveCount(0);
@@ -56,4 +56,51 @@ test('filters and pages of the report tables', async ({ app }) => {
   await expect(rows).toHaveCount(10);
   await page.reload();
   await expect(rows).toHaveCount(10);
+});
+
+test('the timeline says when apps were open', async ({ app }) => {
+  const { page } = app;
+  const day = new Date().toISOString().slice(0, 10);
+  const span = (pkg: string, label: string, start: string, end: string, counted: boolean, system = false) =>
+    ({ childId: 'x', deviceId: 'd', device: 'Kitchen tablet', package: pkg, label, system, start: `${day}T${start}Z`, end: `${day}T${end}Z`, counted });
+  await page.route('**/api/v1/reports/app-times*', (route) => route.fulfill({ json: { more: false, times: [
+    span('org.home', 'Home screen', '09:59:50', '10:00:00', false, true),
+    span('org.film', 'Films', '10:00:00', '10:20:05', true),
+    span('org.film', 'Films', '10:20:05', '10:30:00', false),
+    span('org.draw', 'Drawing', '18:00:00', '18:00:42', true),
+  ] } }));
+  await page.goto('/reports/usage');
+  // Every report starts with today.
+  await expect(page.getByLabel('From')).toHaveValue(await page.getByLabel('To').inputValue());
+  const box = page.getByRole('group', { name: 'Timeline' });
+  const rows = box.locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.last()).toContainText('Films');
+  await expect(rows.last()).toContainText('30m');
+  await expect(rows.last()).toContainText('20m 5s');
+
+  // A click goes close to one app, and the table follows.
+  await box.getByRole('button', { name: /Films/ }).click();
+  await expect(rows).toHaveCount(1);
+  await box.getByRole('button', { name: /Films/ }).hover();
+  await expect(page.getByText('Counted: 20m 5s')).toBeVisible();
+  await box.getByRole('button', { name: 'Show everything' }).click();
+  await expect(rows).toHaveCount(2);
+
+  // The wheel zooms with Ctrl only, and dragging moves.
+  const bar = (await box.getByRole('button', { name: /Drawing/ }).boundingBox())!;
+  await page.mouse.move(bar.x, bar.y + 10);
+  await page.mouse.wheel(0, -1);
+  await expect(rows).toHaveCount(2);
+  await page.keyboard.down('Control');
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -200);
+  await page.keyboard.up('Control');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Drawing');
+  const start = async () => (await box.getByRole('button', { name: /Drawing/ }).boundingBox())!.x;
+  const x = await start();
+  await page.mouse.down();
+  await page.mouse.move(bar.x + 60, bar.y + 10, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(start).toBeCloseTo(x + 60, 0);
 });

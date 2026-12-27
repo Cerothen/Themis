@@ -28,6 +28,8 @@ type state struct {
 	Labels    map[string]string  `json:"labels"`
 	Parts     map[string]bool    `json:"parts"` // apps in Usage that are parts of the system
 	Events    []api.Event        `json:"events"`
+	Times     []api.Event        `json:"times"`              // when programs were in front, until the server has it
+	Open      *api.Event         `json:"openTime,omitempty"` // the one in front now, so that a restart doesn't lose it
 	EventSeq  int64              `json:"eventSeq"`
 	Temp      []rules.TempWindow `json:"temp"`
 	Paused    time.Time          `json:"paused"` // every rule is off until then
