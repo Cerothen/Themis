@@ -38,7 +38,7 @@ On: time on the home screen, in the system settings and in other parts of the sy
 
 ### Turn the screen off when nobody touches it
 
-Games and some other apps keep the screen on by themselves. This turns it off anyway once nobody has touched it for the time chosen here, but never before 5 minutes. A video or another app that plays sound keeps it on; a game does not. It stays on during calls and while a game controller is connected, on Android also with a mouse or keyboard. Android needs the accessibility service for it. Time stops counting at the same moment.
+Games and some other apps keep the screen on by themselves. This turns it off anyway once nobody has touched it for the time chosen here, but never before 5 minutes. A video or another app that plays sound keeps it on; a game does not. It stays on during calls. Android needs the accessibility service for it and leaves the screen alone while a game controller, mouse or keyboard is connected. Time stops counting at the same moment.
 
 | Under | Choices | Default | Systems | Needs |
 | --- | --- | --- | --- | --- |

@@ -11,7 +11,7 @@
   - It waits as long as the device's own **screen timeout**, but at least 5 minutes, and 10 minutes when the screen is set to stay on for more than 30.
   - Three quarters of the wait are given back: with 10 minutes the child loses 2½. Time goes on with the next touch.
   - A video keeps counting, a game doesn't. Android goes by sound, Windows by programs that keep the screen on.
-  - It doesn't apply while a game controller is connected, on Android also with a mouse or keyboard. Android needs the *Accessibility* permission. iPhones and iPads can't tell.
+  - On Android it doesn't apply while a game controller, mouse or keyboard is connected, and it needs the *Accessibility* permission. iPhones and iPads can't tell.
   - The policy setting [Turn the screen off when nobody touches it](settings-reference.md#time-and-schedules) also turns the screen off then, or after a time you choose. **Screen timeout** in the policy's **Device** tab sets the device's own.
 - Time follows the device's time zone. Changing the clock doesn't help: the device measures with a clock that can't be set.
 
