@@ -46,6 +46,7 @@
         "device.volume_speaker_max": 100,
         "games.arcade": false,
         "games.read_aloud": "auto",
+        "hardware.bluetooth_power": "free",
         "hardware.unmatched": "allow",
         "home.closed_apps": "show",
         "home.handover_app": "",
@@ -72,6 +73,7 @@
         "web.safe_search": false,
         "web.unmatched": "allow",
         "web.youtube": "off",
+        "wifi.keep_on": false,
         "wifi.unmatched": "allow"
       },
       "software": [],
@@ -394,6 +396,7 @@
           "device.volume_speaker_max": 100,
           "games.arcade": false,
           "games.read_aloud": "auto",
+          "hardware.bluetooth_power": "free",
           "hardware.unmatched": "allow",
           "home.closed_apps": "show",
           "home.handover_app": "",
@@ -420,6 +423,7 @@
           "web.safe_search": false,
           "web.unmatched": "allow",
           "web.youtube": "off",
+          "wifi.keep_on": false,
           "wifi.unmatched": "allow"
         },
         "software": [

@@ -404,11 +404,27 @@ What happens to a hardware feature that no linked hardware group names.
 | --- | --- | --- | --- | --- |
 | Features in no group | Allow, Block | Allow | Android | Nothing special |
 
+### Bluetooth on or off
+
+Keep on: turned back on within seconds when somebody turns it off; Android blocks airplane mode as well. Keep off: Android locks the switch, Windows turns it back off within seconds. Bluetooth keyboards, mice and headphones stop working then, and triggers with Bluetooth no longer notice anything. On Android, a hardware group that blocks Bluetooth wins over Keep on.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Bluetooth on or off | Not managed, Keep on, Keep off | Not managed | Android, Windows | [Keep Bluetooth on or off](what-works-where.md) |
+
 ## Wi-Fi
 
 In the editor: **Device › Wi-Fi**.
 
 Wi-Fi groups are linked on this tab. See [Wi-Fi groups](groups.md#wi-fi-groups).
+
+### Keep Wi-Fi on
+
+Nobody can leave Wi-Fi off. Android 13 and newer lock the switch; older Android and Windows turn it back on within seconds. Android blocks airplane mode as well. Which network is used stays open: that is up to Wi-Fi groups and the hardware feature Wi-Fi configuration.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Wi-Fi on or off | On or off | Off | Android, Windows | [Keep Wi-Fi on](what-works-where.md) |
 
 ### Wi-Fi network in no group
 

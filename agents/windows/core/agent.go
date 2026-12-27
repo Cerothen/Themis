@@ -505,7 +505,7 @@ func (a *Agent) plan(p *rules.Policy, cover string) Plan {
 		return plan
 	}
 	plan.Playing = cover == "" && a.play != nil && !a.playing.free && p.Reason != "" && a.lockout() == ""
-	plan.Rules, plan.Volume = p.Rules, p.Rules.Volume()
+	plan.Rules, plan.Volume, plan.Radios = p.Rules, p.Rules.Volume(), p.Rules.Radios()
 	switch p.Rules.Text("web.network_mode", "off") {
 	case "dns_filter":
 		plan.Filter = true

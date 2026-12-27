@@ -525,6 +525,51 @@ class Run:
         sh("svc wifi enable; svc data enable")
         check("then the device is back", wait(lambda: self.status()["online"], 120, 2))
 
+    def radios(self):
+        """Wi-Fi and Bluetooth stay on, or Bluetooth off, whatever somebody does in between."""
+        sdk = int(sh("getprop ro.build.version.sdk"))
+
+        def wifi():
+            return sh("settings get global wifi_on") in ("1", "2")
+
+        def bluetooth():
+            return "enabled: true" in sh("dumpsys bluetooth_manager")  # the setting only says what comes back after the lock
+
+        def limits():
+            return set(re.findall(r"no_(?:change_wifi_state|airplane_mode|bluetooth)\b", sh("dumpsys user") + sh("dumpsys device_policy")))
+
+        has = "android.hardware.bluetooth" in sh("pm list features")
+        opened = app_log().count("socket open")
+        sh("svc wifi disable")
+        wait(lambda: not wifi(), 20, 1)
+        wait(lambda: app_log().count("socket open") > opened, 25, 1)  # over mobile data; rules sent meanwhile come with the next check-in
+        self.policy("Radios on", {"time.outside_windows": "unlimited", "wifi.keep_on": True, "hardware.bluetooth_power": "on"})
+        check("Wi-Fi comes on by the policy", wait(wifi, 90, 1))
+        time.sleep(3)
+        sh("svc wifi disable")
+        off = wait(lambda: not wifi(), 10, 0.2)
+        if sdk >= 33:
+            check("then it can't be turned off", not off)
+        else:
+            check("it was off for a moment", off)
+            check("and is back within seconds", wait(wifi, 15, 0.5))
+        check("the switches are locked where Android can", limits() == {"no_airplane_mode"} | ({"no_change_wifi_state"} if sdk >= 33 else set()), limits())
+        if has:
+            check("Bluetooth is on", wait(bluetooth, 60, 1))
+            sh("svc bluetooth disable; cmd bluetooth_manager disable")
+            check("it was off for a moment", wait(lambda: not bluetooth(), 20, 0.2))
+            check("and is back within seconds", wait(bluetooth, 40, 0.5))
+        self.policy("Bluetooth off", {"time.outside_windows": "unlimited", "hardware.bluetooth_power": "off"})
+        check("then only Bluetooth is locked", wait(lambda: limits() == {"no_bluetooth"}, 60, 2), limits())
+        if has:
+            check("and off", wait(lambda: not bluetooth(), 60, 1))
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+        check("without the policy nothing is locked", wait(lambda: not limits(), 60, 2), limits())
+        sh("svc wifi disable")
+        time.sleep(20)
+        check("and Wi-Fi can stay off", not wifi())
+        sh("svc wifi enable")
+
     def dns(self):
         # Another step may have used the filter before.
         on, off = app_log().count("DNS filter on"), app_log().count("DNS filter off")
@@ -1405,7 +1450,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "countdown", "volume", "extra_time", "lockdowns", "sign_in", "wifi_help", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "terminal", "launcher", "launcher_reboot", "sleep", "reboot", "debug_block", "new_key", "second_app", "move", "offboard", "fallback", "self_update"]
+STEPS = ["enroll", "blocking", "time_limit", "countdown", "volume", "extra_time", "lockdowns", "sign_in", "wifi_help", "radios", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "terminal", "launcher", "launcher_reboot", "sleep", "reboot", "debug_block", "new_key", "second_app", "move", "offboard", "fallback", "self_update"]
 
 
 def main():

@@ -608,6 +608,8 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         private val HARDWARE = mapOf(
             "hardware.camera" to (PackageManager.FEATURE_CAMERA_ANY to 26),
             "hardware.bluetooth" to (PackageManager.FEATURE_BLUETOOTH to 26),
+            "connectivity.bluetooth_power" to (PackageManager.FEATURE_BLUETOOTH to 26),
+            "connectivity.keep_wifi_on" to (PackageManager.FEATURE_WIFI to 26),
             "hardware.nfc" to (PackageManager.FEATURE_NFC to 35),
         )
     }

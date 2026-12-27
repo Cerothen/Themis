@@ -11,6 +11,7 @@ import android.net.wifi.WifiSsid
 import android.os.Build
 import android.os.UserManager
 import io.github.cerothen.themis.domain.ChildRules
+import io.github.cerothen.themis.domain.Radios
 import io.github.cerothen.themis.domain.WifiDecision
 
 /**
@@ -59,12 +60,15 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
         "airplane_mode" to Limit("no_airplane_mode", 28),
     )
 
+    /** Locks the Wi-Fi switch; before Android 13 only [RadioKeeper] keeps Wi-Fi on. */
+    private val wifiSwitch = Limit("no_change_wifi_state", 33)
+
     /** The rest is for the whole device: only the main user's rules set it. */
     private val forAccount = setOf(UserManager.DISALLOW_MODIFY_ACCOUNTS, UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES, UserManager.DISALLOW_DEBUGGING_FEATURES, UserManager.DISALLOW_INSTALL_APPS)
 
     private val wholeDevice get() = dpm.isDeviceOwnerApp(ctx.packageName)
     private val managed: Set<String> get() = if (wholeDevice) all else all intersect forAccount
-    private val all: Set<String> = (lockdowns.values.flatten() + hardware.values).filter { Build.VERSION.SDK_INT >= it.minSdk }.mapTo(mutableSetOf()) { it.key } +
+    private val all: Set<String> = (lockdowns.values.flatten() + hardware.values + wifiSwitch).filter { Build.VERSION.SDK_INT >= it.minSdk }.mapTo(mutableSetOf()) { it.key } +
         UserManager.DISALLOW_INSTALL_APPS
 
     /**
@@ -82,6 +86,10 @@ class DeviceRules(private val ctx: Context, private val store: Store) {
         val wanted = buildSet {
             for ((setting, limits) in lockdowns) if (rules.flag(setting) && (!paused || holdClock && setting == "android.auto_time")) limits.forEach { add(it.key) }
             for ((feature, limit) in hardware) if (blocked(feature) && !(feature == "microphone" && inCall)) add(limit.key)
+            val radios = if (paused) Radios.FREE else Radios.of(rules)
+            if (radios.wifiOn) add(wifiSwitch.key)
+            if (radios.noAirplane) add(hardware.getValue("airplane_mode").key)
+            if (radios.bluetooth == false) add(hardware.getValue("bluetooth").key)
             if (holdInstalls) add(UserManager.DISALLOW_INSTALL_APPS)
         } intersect managed
         debuggingBlocked = UserManager.DISALLOW_DEBUGGING_FEATURES in wanted

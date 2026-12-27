@@ -71,6 +71,8 @@ type Plan struct {
 	Last *Last
 	// Volume is how loud the computer may get; nil without a limit.
 	Volume *rules.Volume
+	// Radios says whether Wi-Fi and Bluetooth stay on or off.
+	Radios rules.Radios
 	// Filter: DNS goes through this agent.
 	Filter bool
 	// WireGuard is the tunnel's configuration, when the rules want one.

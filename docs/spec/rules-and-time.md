@@ -144,6 +144,15 @@ With `time.countdown` (on in the Default Device Policies; the apps have no defau
 - **It ends** with a pause and with stopping management. Ringing a lost device goes over it: on Android on the alarm stream, on Windows at full volume on speakers, but not on headphones.
 - **iOS:** no app may set the volume.
 
+## Wi-Fi and Bluetooth on or off
+
+`wifi.keep_on` keeps Wi-Fi on; `hardware.bluetooth_power` keeps Bluetooth `on` or `off`, or leaves it alone (`free`, the default). Both hold for the whole device and end with a pause, for accounts without rules, and with stopping management. A radio then stays as it is.
+
+- **Android** (Device Owner in the main user; `domain/Radios.kt`): `DeviceRules` sets the locks Android has: the Wi-Fi switch (Android 13+), Bluetooth off, and airplane mode (Android 9+) whenever something has to stay on. There is no lock for Bluetooth on, nor for Wi-Fi before Android 13, so `RadioKeeper` turns them on again one second after the system says they went off, also with the screen off. Android 8 refuses that during airplane mode. A hardware group that blocks Bluetooth wins over `on`, and `wifi.keep_on` over a group that allows airplane mode.
+- **Windows** (`rules/radios.go`, `win/radios_windows.go`): there is no lock at all, so the service looks every 3 seconds. It turns Wi-Fi on itself through the WLAN API. Bluetooth goes through `Windows.Devices.Radios` in the helper of the account in front, so nothing happens while nobody is signed in to Windows. A physical switch, and an adapter that an administrator disabled, stay as they are.
+- **iOS:** only supervised devices in a management system can do this.
+- A radio that is off notices no triggers.
+
 ## On the device
 
 - **Home** shows time left or why apps are locked, the bank, use per device, free-time games, chores and asking for time.

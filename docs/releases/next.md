@@ -1,6 +1,8 @@
 ### New
 
 - **Policies that apply only when triggered:** while a device is connected to the car's Bluetooth, sees a Bluetooth device, is on a certain Wi-Fi or has it in range, charges, or has no internet. Combine triggers with AND and OR in the policy's new **Triggers** tab. The policy keeps its place in the order, a bolt marks it there, and used time carries over. It works without internet, on Android and Windows; iPhones and iPads check only while the app is open. Update the server first, then the apps on the devices: older apps leave such policies out.
+- **Keep Wi-Fi on:** a policy setting for Android with full control and for Windows. Android 13 and newer lock the switch; older Android and Windows turn Wi-Fi back on within seconds. Android blocks airplane mode as well. It is in the policy's **Wi-Fi** tab.
+- **Bluetooth on or off:** the same for Bluetooth, which a policy can keep on or keep off. It is in the **Hardware** tab. Update the server first, then the apps on the devices.
 
 ### Improved
 

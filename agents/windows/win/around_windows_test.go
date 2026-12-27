@@ -25,6 +25,9 @@ func TestAround(t *testing.T) {
 	if size := unsafe.Sizeof(bss{}); size != 360 {
 		t.Errorf("WLAN_BSS_ENTRY has 360 bytes, not %d", size)
 	}
+	if said, err := wifiOn(); err != nil {
+		t.Errorf("Wi-Fi: %q, %v", said, err)
+	}
 	if hasBluetooth() {
 		return
 	}
@@ -36,6 +39,11 @@ func TestAround(t *testing.T) {
 	}
 	if answers(0x001122334455) {
 		t.Error("nobody can have answered")
+	}
+	for range 5 {
+		if said, err := bluetoothTo(true); said != "" {
+			t.Errorf("turned on without Bluetooth: %q, %v", said, err)
+		}
 	}
 	stop := h.advertised(func(rules.Nearby) {})
 	stop()

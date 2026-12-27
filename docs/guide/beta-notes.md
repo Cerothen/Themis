@@ -16,6 +16,7 @@ An emulated plain Android passes setup with the guide's commands, blocking, time
 - The picture of live view on a real screen, and protected apps in it.
 - The sound of live view with real games and video apps.
 - The volume limits with real headphones: with a cable, over USB and over Bluetooth, and unplugging them while something plays.
+- [Keep Wi-Fi on](settings-reference.md#keep-wi-fi-on) and [Bluetooth on or off](settings-reference.md#bluetooth-on-or-off) with real radios, on Android 9 and on 13 or newer: turn them off in the quick settings, and try airplane mode.
 - Taking control of a tablet that sleeps: how long it takes until the screen is on.
 - Reconnecting and certificate renewal on real keystores.
 - WireGuard; SafeSearch; domains per app.
@@ -39,6 +40,7 @@ The rules, time, games, web filter logic and pages are tested against a real ser
 10. The sound of live view: with speakers, with headphones plugged in meanwhile, and with nothing playing.
 11. Taking control while the display is off: it should turn on, stay on, and go off as usual afterwards.
 12. The volume limits: speakers, headphones in the audio jack (does Windows call them headphones?), USB and Bluetooth, and switching between them.
+13. Keep Wi-Fi on, and Bluetooth on or off: turn them off and on in the quick settings and with airplane mode; each should go back within a few seconds.
 
 If a computer gets stuck, start it in safe mode with an administrator account and remove the app under Installed apps.
 
