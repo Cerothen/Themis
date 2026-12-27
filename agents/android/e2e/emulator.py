@@ -441,7 +441,7 @@ class Run:
 
     def countdown(self):
         """The bar with the last minutes; uiautomator would stop the service that draws it."""
-        bar = lambda: next((w for w in re.split(r"\n  Window #", sh("dumpsys window windows")) if PKG in w and re.search(r"ty=(ACCESSIBILITY_OVERLAY|2032)", w)), None)
+        bar = lambda: next((w for w in re.split(r"\n  Window #", sh("dumpsys window windows")) if PKG in w and re.search(r"ty=(ACCESSIBILITY_OVERLAY|2032)", w) and "(1x1)" not in w), None)  # the small one notices touches
         on = {"time.outside_windows": "unlimited", "time.countdown_minutes": 10}
         self.policy("Bar", on)
         end = self.window("time_limited", 8)
