@@ -81,7 +81,7 @@ export function UpdateSettings() {
         <Select label={t('up.mode')} allowDeselect={false} value={s.mode} data={(['off', 'notify', 'auto'] as const).map((value) => ({ value, label: t(`up.modes.${value}`) }))} description={t(`up.modeHints.${s.mode}`)} onChange={(v) => v && save.mutate({ ...s, mode: v as Settings['mode'] })} />
         {s.mode !== 'off' && <NumberInput {...info('checkEvery', t('up.interval'))} min={1} max={720} allowDecimal={false} defaultValue={s.intervalHours} onBlur={(e) => { const n = Math.min(720, Math.max(1, Number(e.currentTarget.value) || 24)); if (n !== s.intervalHours) save.mutate({ ...s, intervalHours: n }); }} />}
         <Switch label={t('up.previews')} description={t('up.previewsHint')} checked={s.previews} onChange={(e) => save.mutate({ ...s, previews: e.currentTarget.checked })} />
-        <Checkbox label={t('up.agents')} description={`${t('up.agentsHint')} ${t(`up.agentsWhen.${s.mode}`)}`} checked={!!s.agents} onChange={(e) => save.mutate({ ...s, agents: e.currentTarget.checked })} />
+        <Checkbox wrapperProps={{ 'data-saved': true }} label={t('up.agents')} description={`${t('up.agentsHint')} ${t(`up.agentsWhen.${s.mode}`)}`} checked={!!s.agents} onChange={(e) => save.mutate({ ...s, agents: e.currentTarget.checked })} />
       </KtFieldset>
       {others.length > 0 && <KtFieldset legend={t('up.others')}>{others.map((r) => <Notes key={r.version} r={r} mine={r.version === u.current} />)}</KtFieldset>}
     </Stack>

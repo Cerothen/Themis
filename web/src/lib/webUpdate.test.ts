@@ -85,3 +85,12 @@ test('an open window and an upload are waited for; the button does it now', asyn
   offer.mock.calls[0]![0]();
   expect(reload).toHaveBeenCalledTimes(1);
 });
+
+test('a field that is saved at once keeps nothing back', async () => {
+  document.body.innerHTML += '<div data-saved><input id="saved"></div>';
+  const u = start();
+  press('#saved');
+  await u.seen('new');
+  vi.advanceTimersByTime(10 * 60_000);
+  expect(reload).toHaveBeenCalled();
+});

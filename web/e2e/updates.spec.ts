@@ -49,13 +49,13 @@ test('the choice when to update is kept, and a build of one’s own says so', as
   await expect(page.getByText('This is a development build.')).toBeVisible();
   await app.pick('New versions', 'Install by itself');
   await expect(page.getByText('Makes a backup, installs and restarts')).toBeVisible();
-  await page.getByLabel('Get the latest agents').check();
+  await page.getByLabel('Get the latest agents').click(); // ticked once the server has kept it
   await expect(page.getByLabel('Get the latest agents')).toBeChecked();
   await page.reload();
   await expect(page.getByLabel('Get the latest agents')).toBeChecked();
   await expect(page.getByText('Makes a backup, installs and restarts')).toBeVisible();
   await app.pick('New versions', 'Tell administrators');
   await expect(page.getByText('Shows it here and sends a notification.')).toBeVisible();
-  await page.getByLabel('Get the latest agents').uncheck();
+  await page.getByLabel('Get the latest agents').click();
   await expect(page.getByLabel('Get the latest agents')).not.toBeChecked();
 });

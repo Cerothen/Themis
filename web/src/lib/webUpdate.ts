@@ -13,6 +13,8 @@ const FETCH_MS = 60_000;
 /** A page that is still the old one afterwards, say from a cache on the way, isn't loaded again for this long. */
 const AGAIN_MS = 10 * 60_000;
 const KEY = 'web-update';
+/** Around fields whose change is saved, or used, at once: nothing typed there can get lost. */
+const SAVED = '[data-saved]';
 const FIELD = 'input, textarea, select, label, [contenteditable], [role=slider]';
 
 export const ownBuild = () => document.querySelector<HTMLMetaElement>('meta[name="web-build"]')?.content ?? '';
@@ -35,7 +37,7 @@ export function webUpdater({ busy, offer, reload = () => location.reload() }: Ho
 
   const touch = (e: Event) => {
     touched = Date.now();
-    if (e.target instanceof Element && e.target.closest(FIELD)) typed = true;
+    if (e.target instanceof Element && e.target.closest(FIELD) && !e.target.closest(SAVED)) typed = true;
   };
   window.addEventListener('pointerdown', touch, { capture: true, passive: true });
   window.addEventListener('keydown', touch, { capture: true, passive: true });

@@ -49,9 +49,8 @@ test('device window: every tab', async ({ app, page }) => {
   await page.goto('/devices');
   await page.locator('tbody tr').first().getByRole('button', { name: /Open|Edit/ }).first().click();
   const dialog = app.dialog();
-  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('tab', { name: 'Logs', exact: true })).toBeVisible();
   const names = await dialog.getByRole('tab').allInnerTexts();
-  expect(names).toContain('Logs');
   for (const name of names) {
     await dialog.getByRole('tab', { name, exact: true }).click();
     await page.waitForLoadState('networkidle');

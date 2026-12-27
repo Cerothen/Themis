@@ -61,7 +61,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             </div>
           )}
           {o?.choice && (
-            <Checkbox label={o.choice.label} description={o.choice.hint} checked={ticked} onChange={(e) => { setTicked(e.currentTarget.checked); o.choice?.set(e.currentTarget.checked); }} />
+            <Checkbox wrapperProps={{ 'data-saved': true }} label={o.choice.label} description={o.choice.hint} checked={ticked} onChange={(e) => { setTicked(e.currentTarget.checked); o.choice?.set(e.currentTarget.checked); }} />
           )}
           {o?.typed && (
             <TextInput

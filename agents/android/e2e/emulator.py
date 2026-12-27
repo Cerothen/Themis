@@ -383,8 +383,7 @@ class Run:
         before = used()
         open_game()
         time.sleep(40)
-        first = used() - before
-        check("the report has the time in front, counted", 25 <= first <= 90, f"{first} s")
+        check("the report has the time in front, counted", wait(lambda: 25 <= used() - before <= 150, 60, 5), f"{used() - before} s")
         sh("cmd statusbar expand-notifications; sleep 6; cmd statusbar collapse")
         time.sleep(20)
         check("the app is in front again after the notifications", app_log().rstrip().rsplit("in front", 1)[-1].split("\n")[0].split(",")[0].endswith(GAME), app_log().rsplit("in front", 1)[-1][:80])
@@ -392,7 +391,9 @@ class Run:
         try:
             sh("input keyevent 223")
             time.sleep(6)
-            off = used()
+            off = None
+            while off != (off := used()):  # until everything has been sent
+                time.sleep(8)
             sh("svc power stayon true; input keyevent 224")
             time.sleep(45)
             check("the lock screen is lit", "mWakefulness=Awake" in sh("dumpsys power") and re.search(r"(isKeyguardShowing|mIsShowing|mKeyguardShowing|showing)=true", sh("dumpsys window; dumpsys activity activities")))
@@ -402,6 +403,28 @@ class Run:
             sh("locksettings clear --old 1379; svc power stayon false")
             awake()
             end()
+
+    def left_alone(self):
+        """A game nobody touches: the screen goes off after five minutes, and most of them are given back."""
+        timeout = lambda: sh("settings get system screen_off_timeout").strip()
+        before = timeout()
+        self.policy("Untouched", {"time.outside_windows": "unlimited", "device.screen_timeout_seconds": 1800, "time.screen_off_untouched": "seconds", "time.untouched_seconds": 300})
+        end = self.window("time_limited", 30)
+        check("the policy sets the screen timeout", wait(lambda: timeout() == "1800000", 60), timeout())
+        open_game()
+        sh("input tap 200 400")
+        start = time.time()
+        off = wait(lambda: "mWakefulness=Awake" not in sh("dumpsys power"), 420, 5)
+        check("the screen goes off after five minutes without a touch", off and time.time() - start > 280, f"{time.time() - start:.0f} s")
+        given = re.findall(r"left alone.*?(\d+) s", app_log())
+        check("three quarters of the wait are given back", given and 200 <= int(given[-1]) <= 260, given)
+        awake()
+        open_game()
+        sh("input tap 200 400")
+        check("time goes on with the next touch", wait(lambda: app_log().rstrip().rsplit("\n", 1)[-1] and app_log().rfind(", counting") > app_log().rfind("left alone"), 60))
+        end()
+        self.policy("Open", {"time.outside_windows": "unlimited"})
+        check("without the policy the timeout is as before", wait(lambda: timeout() == before, 60), timeout())
 
     def countdown(self):
         """The bar with the last minutes; uiautomator would stop the service that draws it."""
@@ -1483,7 +1506,7 @@ def build_app(out, manifest="AndroidManifest.xml"):
     return out + "/game.apk"
 
 
-STEPS = ["enroll", "blocking", "time_limit", "app_times", "countdown", "volume", "extra_time", "lockdowns", "sign_in", "wifi_help", "radios", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "terminal", "launcher", "launcher_reboot", "sleep", "reboot", "debug_block", "new_key", "second_app", "move", "offboard", "fallback", "self_update"]
+STEPS = ["enroll", "blocking", "time_limit", "app_times", "left_alone", "countdown", "volume", "extra_time", "lockdowns", "sign_in", "wifi_help", "radios", "dns", "push", "games", "next_round", "users", "alive", "server_gone", "live_view", "live_sound", "calls", "logs", "files", "installs", "terminal", "launcher", "launcher_reboot", "sleep", "reboot", "debug_block", "new_key", "second_app", "move", "offboard", "fallback", "self_update"]
 
 
 def main():

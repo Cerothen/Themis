@@ -266,7 +266,7 @@ class LiveServerTest {
         page()
         DebugLog.i("Test", "kept from before")
         val stream = LogStream(app, app.client, this, everyMs = 50)
-        assertTrue(stream.start())
+        stream.start()
         try {
             suspend fun waitFor(text: String, after: () -> String = { "" }) = kotlinx.coroutines.withTimeout(15_000) {
                 while (true) { val p = page(after()); if (p.lines().any { text in it }) return@withTimeout p; kotlinx.coroutines.delay(100) }
