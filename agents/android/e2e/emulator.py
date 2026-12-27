@@ -423,7 +423,9 @@ class Run:
         end = self.window("time_limited", 30)
         check("the policy sets the screen timeout", wait(lambda: timeout() == "1800000", 60), timeout())
         play()
-        sh("input tap 200 400")
+        tap_game = lambda: (sh("input tap 200 400"), time.sleep(3), "not touched" not in (re.findall(r"AgentService: (child .*)", app_log()) or [""])[-1])[-1]
+        time.sleep(80)
+        check("a touch is noticed", wait(tap_game, 30))
         start = time.time()
         off = wait(lambda: "mWakefulness=Awake" not in sh("dumpsys power"), 420, 5)
         check("the screen goes off after five minutes without a touch", off and time.time() - start > 280, f"{time.time() - start:.0f} s")

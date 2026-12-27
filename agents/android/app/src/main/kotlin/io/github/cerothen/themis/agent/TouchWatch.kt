@@ -24,7 +24,7 @@ class TouchWatch(private val service: AccessibilityService) {
     private var darkenedFor = -1L
 
     /** Milliseconds without a touch on the clock that stands still in sleep, or null when touches can't be seen. */
-    val untouchedMs: Long? get() = if (view == null) null else SystemClock.uptimeMillis() - touchedAt
+    val untouchedMs: Long? get() = if (view?.isAttachedToWindow != true) null else SystemClock.uptimeMillis() - touchedAt
 
     /** How long without a touch means that the device was left alone. */
     val waitMs: Long get() = Away.waitMs(runCatching { Settings.System.getLong(service.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT) }.getOrNull(), chosenMs)
@@ -41,8 +41,9 @@ class TouchWatch(private val service: AccessibilityService) {
     /** Whether to turn the screen off now: once after each touch, so that somebody who turns it on again isn't interrupted. */
     fun mayDarken(): Boolean = (darkenedFor != touchedAt).also { darkenedFor = touchedAt }
 
+    /** Also when Android connects the running service again: that takes the windows of the time before away without a word. */
     fun start() {
-        if (view != null) return
+        stop()
         touchedAt = SystemClock.uptimeMillis()
         val v = object : View(service) {
             @SuppressLint("ClickableViewAccessibility")

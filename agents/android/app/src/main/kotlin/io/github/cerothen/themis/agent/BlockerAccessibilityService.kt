@@ -29,6 +29,7 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        countdown.show(null) // Android may connect a running service again, without the windows it had; the next look shows it
         touches.start()
         DebugLog.i(TAG, "accessibility service connected")
         AgentService.poke(this)
