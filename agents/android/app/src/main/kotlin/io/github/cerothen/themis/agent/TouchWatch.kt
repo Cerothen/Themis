@@ -38,8 +38,16 @@ class TouchWatch(private val service: AccessibilityService) {
         if (before != null && before >= Away.doubtMs(waitMs)) AgentService.poke(service)
     }
 
-    /** Whether to turn the screen off now: once after each touch, so that somebody who turns it on again isn't interrupted. */
-    fun mayDarken(): Boolean = (darkenedFor != touchedAt).also { darkenedFor = touchedAt }
+    /**
+     * Whether to turn the screen off now: once after each touch. It looks at the time again, because
+     * somebody may have turned the screen on since the caller did, and must not be interrupted.
+     */
+    fun mayDarken(): Boolean {
+        val at = touchedAt
+        if (at == darkenedFor || SystemClock.uptimeMillis() - at < waitMs) return false
+        darkenedFor = at
+        return true
+    }
 
     /** Also when Android connects the running service again: that takes the windows of the time before away without a word. */
     fun start() {

@@ -448,7 +448,7 @@ class Run:
         open_game()
         check("a bar counts the last ten minutes down", wait(bar, 120, 2))
         time.sleep(20)
-        check("and doesn't pass for the app in front", bar() and "in front: " + PKG not in app_log().rsplit("in front: " + GAME, 1)[-1])
+        check("and doesn't pass for the app in front", bar() and f"app {GAME}" in re.findall(r"AgentService: (child .*)", app_log())[-1])
         self.policy("No bar", {"time.outside_windows": "unlimited", "time.countdown": False})
         check("a policy switches it off", wait(lambda: not bar(), 90, 2))
         self.policy("Bar", on)
