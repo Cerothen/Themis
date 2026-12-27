@@ -287,6 +287,9 @@ func (p *phone) Search(wanted []rules.Trigger) []rules.Nearby {
 	return out
 }
 
+// Networks: iOS tells no app which Wi-Fi networks are around, only the one it is on.
+func (p *phone) Networks() []rules.Nearby { return nil }
+
 func (p *phone) Everything() ([]rules.Nearby, error) { return p.search([]string{}) }
 
 func (p *phone) search(names []string) (out []rules.Nearby, err error) {

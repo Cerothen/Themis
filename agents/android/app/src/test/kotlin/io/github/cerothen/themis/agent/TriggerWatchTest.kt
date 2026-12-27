@@ -137,6 +137,44 @@ class TriggerWatchTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
+    fun `a Wi-Fi in range is enough, and a refused search uses the last result`() {
+        app.grant(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(true)
+        val wifi = app.getSystemService(WifiManager::class.java)
+        fun found(vararg names: String) {
+            shadowOf(wifi).setScanResults(names.map { n -> android.net.wifi.ScanResult().apply { SSID = n; BSSID = "aa:bb:cc:dd:ee:ff" } })
+            app.sendBroadcast(Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION).putExtra(WifiManager.EXTRA_RESULTS_UPDATED, true))
+            pass(1)
+        }
+        shadowOf(wifi).setStartScanSucceeds(false)
+        use(Trigger(kind = Trigger.WIFI_SEEN, name = "Grandma"))
+        assertEquals(30, minutes)
+        found("Other", "Grandma")
+        look()
+        assertEquals("found by a search of the system", 45, minutes)
+        pass(200)
+        assertEquals("nothing newer is known", 45, minutes)
+        found("Other")
+        look()
+        pass(130)
+        assertEquals("gone", 30, minutes)
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun `the Wi-Fi it is on counts as seen`() {
+        app.grant(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        val wifi = app.getSystemService(WifiManager::class.java)
+        val info = wifi.connectionInfo
+        shadowOf(info).setSSID("Grandma")
+        shadowOf(info).setSupplicantState(android.net.wifi.SupplicantState.COMPLETED)
+        shadowOf(wifi).setConnectionInfo(info)
+        use(Trigger(kind = Trigger.WIFI_SEEN, name = "Grandma"))
+        assertEquals(45, minutes)
+    }
+
+    @Test
     fun `a connected car is noticed, and a device that is only called isn't one`() = kotlinx.coroutines.runBlocking {
         val a = app.getSystemService(BluetoothManager::class.java).adapter
         shadowOf(a).setEnabled(true)

@@ -72,6 +72,7 @@ func TestCheckTrigger(t *testing.T) {
 		"no kind":    {Trigger{}, []string{"required triggers.kind"}},
 		"no device":  {Trigger{Kind: "bluetooth_seen"}, []string{"required triggers.name"}},
 		"wifi name":  {Trigger{Kind: "wifi", Address: "00:11:22:33:44:55"}, []string{"required triggers.name"}},
+		"seen name":  {Trigger{Kind: "wifi_seen", Address: "00:11:22:33:44:55"}, []string{"required triggers.name"}},
 		"no address": {Trigger{Kind: "bluetooth_seen", Address: "00:11:22"}, []string{"mac triggers.address"}},
 		"deep":       {deep, []string{"trigger_deep triggers.items[0].items[0].items[0].items[0].items[0]"}},
 	} {

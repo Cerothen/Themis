@@ -6497,6 +6497,7 @@ components:
             - bluetooth_connected
             - bluetooth_seen
             - wifi
+            - wifi_seen
             - charging
             - no_internet
           type: string

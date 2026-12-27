@@ -146,6 +146,8 @@ type Senser interface {
 	Around(kinds []string) rules.Surroundings
 	// Search looks for the Bluetooth devices that wanted names, for a few seconds or until one is found.
 	Search(wanted []rules.Trigger) []rules.Nearby
+	// Networks looks for the Wi-Fi networks in range, one entry for each router, for a few seconds.
+	Networks() []rules.Nearby
 	// Everything lists all Bluetooth devices around, which takes a little longer.
 	Everything() ([]rules.Nearby, error)
 }

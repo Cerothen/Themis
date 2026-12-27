@@ -18,34 +18,36 @@ Each system has one default policy. It always applies last and has a value for e
 
 ## Triggers
 
-A policy can apply **only when triggered**: while a device is connected to the car's Bluetooth, on Grandma's Wi-Fi, charging, or without internet. Set it up in the policy's **Triggers** tab. Default policies always apply and have no such tab.
+A policy can apply **only when triggered**: while a device is connected to the car's Bluetooth, on or near Grandma's Wi-Fi, charging, or without internet. Set it up in the policy's **Triggers** tab. Default policies always apply and have no such tab.
 
 ![A policy that applies only in the car](images/policy-triggers.webp)
 
 | Trigger | Met while the device |
 | --- | --- |
 | Connected to Bluetooth | is connected to that device, such as a car, a speaker or headphones |
-| Can see Bluetooth | has it nearby, without being connected |
+| Can see Bluetooth | has it nearby, connected or not |
 | Connected to Wi-Fi | is on the network with that name, and with that router if you give its address |
+| Can see Wi-Fi | has that network in range, connected or not, also without knowing its password |
 | Charging | gets power from any source |
 | No internet connection | has had no working internet for 15 seconds, also on a Wi-Fi that has none |
 
 - **Combine them:** **AND: all** needs every trigger, **OR: any** needs one. **AND/OR block** puts some of them in brackets: *connected to "Car" OR (can see "Beacon" AND no internet)*. Drag triggers and blocks where they belong, also into another block, or use the arrows. The line **Applies while** reads it back to you.
-- **Find...** asks one of your devices what is around it, and fills in name and address. A car you can't find is often visible only in pairing mode: pair it once with the device, or type in the address from the car's own settings.
+- **Find...** asks one of your devices what is around it, and fills in name and address. For *Can see Wi-Fi* it fills in only the name, because a home can have several routers with the same one. A car you can't find is often visible only in pairing mode: pair it once with the device, or type in the address from the car's own settings.
 - **The place in the order stays the same.** While its triggers aren't met the policy is skipped, as if it weren't linked. While they are, it decides like any other policy at that place, so put it above the policies it should change. A bolt marks it in the lists of a child and a device, with *Active now* or *Waiting*.
 - **Limits go on counting.** With 30 minutes for an app normally and 45 in the car, a child who used 38 can go on in the car and is locked out again when the trip ends.
 - A child can have at most 4 policies with triggers, and a device 2.
 
-**When a device checks.** When the screen turns on, when a locked app is tapped, and every 3 minutes while the screen is on. After a miss it tries again twice after 30 seconds and four times after 15; when all 7 checks miss, the policy ends. One hit keeps it going. Connecting, disconnecting and plugging in are noticed at once. This works without internet. Only devices that have such a policy check anything, and they search for Bluetooth only where the answer depends on it, so the battery hardly notices.
+**When a device checks.** When the screen turns on, when a locked app is tapped, and every 3 minutes while the screen is on. After a miss it tries again twice after 30 seconds and four times after 15; when all 7 checks miss, the policy ends. One hit keeps it going. Connecting, disconnecting and plugging in are noticed at once. This works without internet. Only devices that have such a policy check anything, and they search for Bluetooth and Wi-Fi only where the answer depends on it, so the battery hardly notices.
 
 **Good to know**
 
 - *No internet connection* alone is easy to cause: turning Wi-Fi off is enough. Put it in an AND block with something else.
 - Names can be copied. An address is harder to imitate, so let **Find...** fill it in. Phones, watches and earbuds change their address when they aren't paired; cars, speakers and beacons keep theirs.
+- *Can see Wi-Fi* reaches a little further than the house, up to the street or the neighbours. A hidden network has no name to see, so it only counts while the device is connected to it.
 - Bluetooth or Wi-Fi that is turned off, also by another rule, can't be noticed.
-- **Android** needs the permission for nearby devices (Android 12 and newer) and location, for the names of Wi-Fi networks and for every Bluetooth search. A device with full control allows itself both, and turns location on when a policy needs it. On others, allow them in the app under **Admin › Permissions**.
-- **Windows** finds everything by itself. Windows 11 hides the name of the Wi-Fi while location is off; the name under which Windows lists the network is used then. *Connected to Bluetooth* works for cars, speakers, headphones and phones, not for all mice and keyboards.
-- **iPhone and iPad** check only while the app is open there, because iOS doesn't let it run in the background. Without a new check the policy ends after an hour. They ask once for Bluetooth and location when a policy needs them. They notice Bluetooth LE devices and the speaker or car that plays the sound, both by name only.
+- **Android** needs the permission for nearby devices (Android 12 and newer) and location, for the names of Wi-Fi networks and for every search. A device with full control allows itself both, and turns location on when a policy needs it. On others, allow them in the app under **Admin › Permissions**. Android limits how often an app may search for Wi-Fi. In between the last result counts, so a policy can go on for some minutes after the network is out of range.
+- **Windows** finds everything by itself. Windows 11 hides the name of the Wi-Fi while location is off; the name under which Windows lists the network is used then. *Can see Wi-Fi* needs location to be on there, except for the network the computer is on. *Connected to Bluetooth* works for cars, speakers, headphones and phones, not for all mice and keyboards.
+- **iPhone and iPad** check only while the app is open there, because iOS doesn't let it run in the background. Without a new check the policy ends after an hour. They ask once for Bluetooth and location when a policy needs them. They notice Bluetooth LE devices and the speaker or car that plays the sound, both by name only. iOS doesn't tell which networks are in range, so *Can see Wi-Fi* works there only while connected to it.
 
 ## The editor
 

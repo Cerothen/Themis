@@ -40,7 +40,7 @@ final class Surroundings: NSObject, CLLocationManagerDelegate, CBCentralManagerD
             let ports: [AVAudioSession.Port] = [.bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .carAudio]
             out.connected = AVAudioSession.sharedInstance().currentRoute.outputs.filter { ports.contains($0.portType) }.map { Nearby(name: $0.portName, paired: true, connected: true) }
         }
-        if kinds.contains("wifi") { out.wifi = network() }
+        if kinds.contains(where: { $0.hasPrefix("wifi") }) { out.wifi = network() }
         return json(out)
     }
 

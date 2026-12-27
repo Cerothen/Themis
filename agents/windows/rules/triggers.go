@@ -17,12 +17,13 @@ const (
 	BluetoothConnected = "bluetooth_connected"
 	BluetoothSeen      = "bluetooth_seen"
 	OnWifi             = "wifi"
+	WifiSeen           = "wifi_seen"
 	Charging           = "charging"
 	NoInternet         = "no_internet"
 )
 
 // Kinds are all of them.
-var Kinds = []string{BluetoothConnected, BluetoothSeen, OnWifi, Charging, NoInternet}
+var Kinds = []string{BluetoothConnected, BluetoothSeen, OnWifi, WifiSeen, Charging, NoInternet}
 
 // Trigger is a block (Op all or any of Items) or one thing to notice (Kind, and which by Name and
 // Address).
@@ -47,10 +48,11 @@ type Surroundings struct {
 	Connected []Nearby `json:"connected"`
 	Seen      []Nearby `json:"seen"`
 	Wifi      *Nearby  `json:"wifi"`
+	Networks  []Nearby `json:"networks"` // the Wi-Fi networks in range, one entry for each router
 	Charging  bool     `json:"charging"`
 	Offline   bool     `json:"offline"`
 
-	allSeen bool // stands for a search that would find everything
+	allSeen, allNetworks bool // stand for searches that would find everything
 }
 
 // Met reports whether what was noticed is enough. What isn't known isn't met.
@@ -68,7 +70,9 @@ func (t *Trigger) Met(s Surroundings) bool {
 	case BluetoothSeen:
 		return s.allSeen || slices.ContainsFunc(s.Seen, t.Fits) || slices.ContainsFunc(s.Connected, t.Fits)
 	case OnWifi:
-		return s.Wifi != nil && s.Wifi.Name == t.Name && (t.Address == "" || s.Wifi.Address == "" || strings.EqualFold(s.Wifi.Address, t.Address))
+		return s.Wifi != nil && t.isNetwork(*s.Wifi)
+	case WifiSeen:
+		return s.allNetworks || slices.ContainsFunc(s.Networks, t.isNetwork) || s.Wifi != nil && t.isNetwork(*s.Wifi)
 	case Charging:
 		return s.Charging
 	case NoInternet:
@@ -77,10 +81,16 @@ func (t *Trigger) Met(s Surroundings) bool {
 	return false
 }
 
-// NeedsSearch reports whether a Bluetooth search could change the answer.
-func (t *Trigger) NeedsSearch(s Surroundings) bool {
+// isNetwork reports whether it means this Wi-Fi. The name has to fit, and the router too where both
+// sides have one.
+func (t *Trigger) isNetwork(n Nearby) bool {
+	return n.Name == t.Name && (t.Address == "" || n.Address == "" || strings.EqualFold(n.Address, t.Address))
+}
+
+// NeedsSearch reports whether searches of these kinds (BluetoothSeen, WifiSeen) could change the answer.
+func (t *Trigger) NeedsSearch(s Surroundings, kinds ...string) bool {
 	all := s
-	all.allSeen = true
+	all.allSeen, all.allNetworks = slices.Contains(kinds, BluetoothSeen), slices.Contains(kinds, WifiSeen)
 	return !t.Met(s) && t.Met(all)
 }
 

@@ -16,6 +16,7 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.ScanResult as WifiScanResult
 import android.net.wifi.SupplicantState
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
@@ -54,7 +55,7 @@ class Surroundings(private val ctx: Context) {
             kind == Trigger.SEEN && !locatesAlways -> LOCATION
             else -> null
         }
-        Trigger.WIFI -> if (locatesAlways) null else LOCATION
+        Trigger.WIFI, Trigger.WIFI_SEEN -> if (locatesAlways) null else LOCATION
         else -> null
     }
 
@@ -122,6 +123,7 @@ class Surroundings(private val ctx: Context) {
         if (listener != null) return
         val r = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == WifiManager.SCAN_RESULTS_AVAILABLE_ACTION) return scanned(intent)
                 val d = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                 when (intent.action) {
                     BluetoothDevice.ACTION_ACL_CONNECTED -> if (d != null) {
@@ -143,6 +145,7 @@ class Surroundings(private val ctx: Context) {
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
         }, ContextCompat.RECEIVER_EXPORTED)
@@ -154,6 +157,7 @@ class Surroundings(private val ctx: Context) {
         listener?.let { runCatching { ctx.unregisterReceiver(it) } }
         listener = null
         linked.clear()
+        scannedAt = null
     }
 
     // --- Searching ----------------------------------------------------------------------------------
@@ -201,6 +205,52 @@ class Surroundings(private val ctx: Context) {
         }.onFailure { DebugLog.w(TAG, "Bluetooth search", it) }.getOrNull()
     }
 
+    /** When the last Wi-Fi search ended, by whichever app; null when that isn't known. */
+    @Volatile private var scannedAt: Long? = null
+    @Volatile private var scanDone: CompletableDeferred<Unit>? = null
+
+    private fun scanned(intent: Intent) {
+        if (intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false)) scannedAt = SystemClock.elapsedRealtime()
+        scanDone?.complete(Unit)
+    }
+
+    /**
+     * The Wi-Fi networks in range, strongest first, one entry for each router. Android lets an app
+     * search only 4 times in 2 minutes, or even less, but keeps what any search found, its own
+     * included. So a new result is used as it is, and an older one where Android refuses to search.
+     * Needs [listen], which hears when a search ends.
+     */
+    @Suppress("DEPRECATION") // there is no other way to ask for a search
+    suspend fun networks(): List<Nearby> {
+        val wifi = ctx.applicationContext.getSystemService(WifiManager::class.java) ?: return emptyList()
+        if (!located) return emptyList()
+        fun age() = scannedAt?.let { SystemClock.elapsedRealtime() - it } ?: Long.MAX_VALUE
+        if (age() > SCAN_FRESH_MS) {
+            val done = CompletableDeferred<Unit>().also { scanDone = it }
+            val started = runCatching { wifi.startScan() }.onFailure { DebugLog.w(TAG, "Wi-Fi search", it) }.getOrDefault(false)
+            if (started) withTimeoutOrNull(SCAN_MS) { done.await() } else DebugLog.d(TAG) { "Android refuses a Wi-Fi search now" }
+            scanDone = null
+        }
+        if (age() > SCAN_KEPT_MS) return emptyList()
+        return runCatching { wifi.scanResults.orEmpty() }.getOrElse { DebugLog.w(TAG, "Wi-Fi networks", it); emptyList() }
+            .sortedByDescending { it.level }.mapNotNull(::network)
+    }
+
+    /** Null for a hidden network, which has no name. */
+    @Suppress("DEPRECATION") // its replacement is only in Android 13 and later
+    private fun network(r: WifiScanResult): Nearby? =
+        r.SSID.orEmpty().takeIf { it.isNotEmpty() }?.let { Nearby(it, r.BSSID.orEmpty().uppercase()) }
+
+    /** [networks] for a parent who chooses a trigger, also while no policy needs them. */
+    suspend fun networksOnce(): List<Nearby> {
+        val r = object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) = scanned(intent) }
+        ContextCompat.registerReceiver(ctx, r, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION), ContextCompat.RECEIVER_EXPORTED)
+        return try { networks().take(60) } finally {
+            ctx.unregisterReceiver(r)
+            if (listener == null) scannedAt = null // nobody hears of newer ones
+        }
+    }
+
     /** Everything around, for a parent who chooses a trigger: paired devices, and what a longer search of both kinds finds. */
     suspend fun everything(): List<Nearby> {
         val a = adapter ?: throw IllegalStateException("This device doesn't have Bluetooth")
@@ -232,7 +282,7 @@ class Surroundings(private val ctx: Context) {
     /** What the app needs itself on a device it controls. Location stays on only while [need] says so. */
     fun allow(e: Enforcer, need: Set<String>) {
         if (e.ownsUser && Build.VERSION.SDK_INT >= 31) for (p in PERMISSIONS) runCatching { e.grantSelf(p) }.onFailure { DebugLog.w(TAG, "could not grant $p", it) }
-        if (!e.isDeviceOwner || Build.VERSION.SDK_INT < 30 || need.none { it == Trigger.SEEN || it == Trigger.WIFI }) return
+        if (!e.isDeviceOwner || Build.VERSION.SDK_INT < 30 || need.none { it == Trigger.SEEN || it == Trigger.WIFI || it == Trigger.WIFI_SEEN }) return
         if (LocationManagerCompat.isLocationEnabled(ctx.getSystemService(LocationManager::class.java))) return
         runCatching { e.locationOn() }.onSuccess { DebugLog.i(TAG, "location turned on for the triggers of a policy") }.onFailure { DebugLog.w(TAG, "location stays off", it) }
     }
@@ -243,6 +293,9 @@ class Surroundings(private val ctx: Context) {
         private const val SEARCH_MS = 6_000L // a call to a device that isn't there takes a good 5 seconds
         private const val SETTLE_MS = 10_000L
         private const val EVERYTHING_MS = 13_000L
+        private const val SCAN_MS = 8_000L
+        private const val SCAN_FRESH_MS = 30_000L // so an app that checks every 15 seconds stays within Android's 4 searches
+        private const val SCAN_KEPT_MS = 5 * 60_000L
         private const val HIDDEN_ADDRESS = "02:00:00:00:00:00"
         val PERMISSIONS = if (Build.VERSION.SDK_INT >= 31) listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT) else emptyList()
     }

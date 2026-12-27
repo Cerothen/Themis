@@ -20,15 +20,17 @@ data class Trigger(val op: String = "", val items: List<Trigger> = emptyList(), 
         else -> when (kind) {
             CONNECTED -> f.connected.any(::fits)
             SEEN -> f.allSeen || f.seen.any(::fits) || f.connected.any(::fits)
-            WIFI -> f.wifi != null && f.wifi.name == name && (address.isEmpty() || f.wifi.address.isEmpty() || f.wifi.address.equals(address, ignoreCase = true))
+            WIFI -> f.wifi != null && isNetwork(f.wifi)
+            WIFI_SEEN -> f.allNetworks || f.networks.any(::isNetwork) || f.wifi != null && isNetwork(f.wifi)
             CHARGING -> f.charging
             NO_INTERNET -> f.offline
             else -> false
         }
     }
 
-    /** Whether a Bluetooth search could change the answer. */
-    fun needsSearch(f: Facts): Boolean = !met(f) && met(f.copy(allSeen = true))
+    /** Whether searches of these [kinds] could change the answer. */
+    fun needsSearch(f: Facts, kinds: Set<String> = setOf(SEEN, WIFI_SEEN)): Boolean =
+        !met(f) && met(f.copy(allSeen = SEEN in kinds, allNetworks = WIFI_SEEN in kinds))
 
     /** Every single trigger in it. */
     fun leaves(): List<Trigger> = if (op.isEmpty()) listOf(this) else items.flatMap { it.leaves() }
@@ -38,10 +40,14 @@ data class Trigger(val op: String = "", val items: List<Trigger> = emptyList(), 
         if (address.isNotEmpty() && d.address.isNotEmpty()) address.equals(d.address, ignoreCase = true)
         else name.isNotBlank() && name.trim().equals(d.name.trim(), ignoreCase = true)
 
+    /** For Wi-Fi the name has to fit, and the router too where both sides have one. */
+    private fun isNetwork(n: Nearby): Boolean = n.name == name && (address.isEmpty() || n.address.isEmpty() || n.address.equals(address, ignoreCase = true))
+
     companion object {
         const val CONNECTED = "bluetooth_connected"
         const val SEEN = "bluetooth_seen"
         const val WIFI = "wifi"
+        const val WIFI_SEEN = "wifi_seen"
         const val CHARGING = "charging"
         const val NO_INTERNET = "no_internet"
     }
@@ -57,10 +63,13 @@ data class Facts(
     val connected: List<Nearby> = emptyList(),
     val seen: List<Nearby> = emptyList(),
     val wifi: Nearby? = null,
+    /** The Wi-Fi networks in range, one entry for each router. */
+    val networks: List<Nearby> = emptyList(),
     val charging: Boolean = false,
     val offline: Boolean = false,
     /** Stands for a search that would find everything; see [Trigger.needsSearch]. */
     val allSeen: Boolean = false,
+    val allNetworks: Boolean = false,
 )
 
 @Serializable

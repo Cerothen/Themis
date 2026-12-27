@@ -3,6 +3,7 @@ package win
 import (
 	"log/slog"
 	"testing"
+	"unsafe"
 
 	"github.com/Cerothen/themis/agents/windows/rules"
 )
@@ -16,6 +17,14 @@ func TestAround(t *testing.T) {
 		}
 	}
 	t.Logf("%+v", h.Around(rules.Kinds))
+	for _, n := range h.Networks() {
+		if _, ok := parseMAC(n.Address); !ok || n.Name == "" {
+			t.Errorf("a network without a name or address: %+v", n)
+		}
+	}
+	if size := unsafe.Sizeof(bss{}); size != 360 {
+		t.Errorf("WLAN_BSS_ENTRY has 360 bytes, not %d", size)
+	}
 	if hasBluetooth() {
 		return
 	}

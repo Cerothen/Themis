@@ -71,12 +71,14 @@ class TriggerWatch(private val app: AgentApp, private val around: Surroundings, 
         val kinds = wanted.values.flatMapTo(mutableSetOf()) { w -> w.leaves().map { it.kind } }
         around.allow(app.enforcer, kinds)
         var facts = around.facts()
-        val unsure = wanted.values.filter { it.needsSearch(facts) }
-        if (unsure.isNotEmpty()) facts = facts.copy(seen = around.search(unsure.flatMap { it.leaves() }.filter { it.kind == Trigger.SEEN }.distinct()))
+        fun unsure(kind: String, kinds: Set<String>) = wanted.values.filter { it.needsSearch(facts, kinds) }.flatMap { it.leaves() }.filter { it.kind == kind }.distinct()
+        // Wi-Fi first, which costs less: often the other search isn't needed after it.
+        if (unsure(Trigger.WIFI_SEEN, setOf(Trigger.WIFI_SEEN, Trigger.SEEN)).isNotEmpty()) facts = facts.copy(networks = around.networks())
+        unsure(Trigger.SEEN, setOf(Trigger.SEEN)).let { if (it.isNotEmpty()) facts = facts.copy(seen = around.search(it)) }
         val met = wanted.filterValues { it.met(facts) }.keys
         clock = clock.checked(SystemClock.elapsedRealtime(), wanted.keys, met)
         last = Look(System.currentTimeMillis(), met)
-        DebugLog.d(TAG) { "met ${met.size} of ${wanted.size}, in force ${clock.active.size}; on Wi-Fi \"${facts.wifi?.name ?: "?"}\", Bluetooth ${facts.connected.size}, power ${facts.charging}, offline ${facts.offline}" }
+        DebugLog.d(TAG) { "met ${met.size} of ${wanted.size}, in force ${clock.active.size}; on Wi-Fi \"${facts.wifi?.name ?: "?"}\", networks ${facts.networks.size}, Bluetooth ${facts.connected.size}, power ${facts.charging}, offline ${facts.offline}" }
         use(clock.active)
     }
 

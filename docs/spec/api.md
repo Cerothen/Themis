@@ -32,7 +32,7 @@ Outside the API and public: `/app`, `/app/{os}`, `/healthz`. `/api/replay-assets
 
 ### Commands
 
-`POST /devices/{id}/commands` with `kind` and `payload`. It is queued, sent at once to a connected device, or the device is woken. `GET …/commands/{command}` has the answer. `find_nearby` answers with `{bluetooth: [{name, address, paired, connected}], wifi: {name, address}}`, for choosing a trigger.
+`POST /devices/{id}/commands` with `kind` and `payload`. It is queued, sent at once to a connected device, or the device is woken. `GET …/commands/{command}` has the answer. `find_nearby` answers with `{bluetooth: [{name, address, paired, connected}], wifi: {name, address}, networks: [{name, address}]}` (`networks` are those in range), for choosing a trigger.
 
 | Permission | Kinds |
 | --- | --- |

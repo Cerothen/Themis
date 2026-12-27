@@ -50,6 +50,8 @@ type Computer struct {
 	around    rules.Surroundings
 	hidden    []rules.Nearby // found by a search only
 	searches  int
+	networks  []rules.Nearby // Wi-Fi found by a scan
+	scans     int
 }
 
 // Program makes an installed program.
@@ -208,6 +210,28 @@ func (c *Computer) Search([]rules.Trigger) []rules.Nearby {
 	defer c.mu.Unlock()
 	c.searches++
 	return c.hidden
+}
+
+// Networks implements core.Senser.
+func (c *Computer) Networks() []rules.Nearby {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.scans++
+	return c.networks
+}
+
+// InRange sets the Wi-Fi networks that a scan finds.
+func (c *Computer) InRange(networks ...rules.Nearby) {
+	c.mu.Lock()
+	c.networks = networks
+	c.mu.Unlock()
+}
+
+// Scans is how often Networks ran.
+func (c *Computer) Scans() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.scans
 }
 
 // Searches is how often Search ran.

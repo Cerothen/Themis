@@ -1,6 +1,6 @@
 import { DndContext, DragOverlay, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection } from '@dnd-kit/core';
 import { ActionIcon, Alert, Badge, Button, Group, Menu, Paper, SegmentedControl, Stack, Text, TextInput } from '@mantine/core';
-import { IconArrowDown, IconArrowUp, IconBluetooth, IconBluetoothConnected, IconBrackets, IconChevronDown, IconGripVertical, IconPlug, IconPlus, IconSearch, IconWifi, IconWifiOff, IconX } from '@tabler/icons-react';
+import { IconAccessPoint, IconArrowDown, IconArrowUp, IconBluetooth, IconBluetoothConnected, IconBrackets, IconChevronDown, IconGripVertical, IconPlug, IconPlus, IconSearch, IconWifi, IconWifiOff, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan, useCapabilities } from '../../api/hooks';
@@ -8,13 +8,13 @@ import { info, Info } from '../../help/help';
 import { KtFieldset } from '../../kit/KtFieldset';
 import { useProblem } from '../../kit/KtFormState';
 import { KtTextInput } from '../../kit/KtInput';
-import { asBlock, at, change, fits, insert, isBlock, itemsOf, KINDS, leaves, MAX_DEPTH, met, move, named, nameOf, remove, sentence, step, type Kind, type Op, type Path, type Trigger } from '../../lib/triggers';
+import { asBlock, at, change, fits, insert, isBlock, isWifi, itemsOf, KINDS, leaves, MAX_DEPTH, met, move, named, nameOf, remove, sentence, step, type Kind, type Op, type Path, type Trigger } from '../../lib/triggers';
 import { rules } from '../../lib/validate';
 import type { FormProps } from '../define';
 import { NearbyPicker } from './nearby';
 import classes from './triggers.module.css';
 
-const ICONS: Record<Kind, typeof IconWifi> = { bluetooth_connected: IconBluetoothConnected, bluetooth_seen: IconBluetooth, wifi: IconWifi, charging: IconPlug, no_internet: IconWifiOff };
+const ICONS: Record<Kind, typeof IconWifi> = { bluetooth_connected: IconBluetoothConnected, bluetooth_seen: IconBluetooth, wifi: IconWifi, wifi_seen: IconAccessPoint, charging: IconPlug, no_internet: IconWifiOff };
 
 /** Says when a policy with these triggers applies: Connected to Bluetooth "Car" AND charging. */
 export function useTriggerText() {
@@ -147,7 +147,7 @@ function Entry({ tree, p, x }: { tree: Tree; p: Path; x: Trigger }) {
   }
   const kind = x.kind!;
   const Icon = ICONS[kind];
-  const wifi = kind === 'wifi';
+  const wifi = isWifi(kind);
   return (
     <Paper ref={setNodeRef} withBorder p="xs" className={`${classes.row} ${isDragging ? classes.dragged : ''}`} style={{ borderColor: error ? 'var(--mantine-color-error)' : undefined }}>
       <Group gap="xs" wrap="nowrap">

@@ -34,7 +34,7 @@ func TestTriggersAsInEveryAgent(t *testing.T) {
 		t.Fatal(err, len(f.Match), len(f.Clock))
 	}
 	for _, c := range f.Match {
-		if met, search := c.When.Met(c.Facts), c.When.NeedsSearch(c.Facts); met != c.Met || search != c.Search {
+		if met, search := c.When.Met(c.Facts), c.When.NeedsSearch(c.Facts, BluetoothSeen, WifiSeen); met != c.Met || search != c.Search {
 			t.Errorf("%s: met %v, search %v", c.Name, met, search)
 		}
 	}

@@ -1,5 +1,5 @@
 {
-  "description": "Triggers of policies, for every agent. match: what the device noticed, whether that meets the triggers, and whether the answer depends on a Bluetooth search that has not been made. clock: checks in the order they happen (seconds), what was met, which policies apply after each, and when the next check is due.",
+  "description": "Triggers of policies, for every agent. match: what the device noticed, whether that meets the triggers, and whether the answer depends on a search (Bluetooth or Wi-Fi) that has not been made. clock: checks in the order they happen (seconds), what was met, which policies apply after each, and when the next check is due.",
   "match": [
     {"name": "connected by address, whatever its name", "when": {"kind": "bluetooth_connected", "name": "Car", "address": "00:11:22:AA:BB:CC"}, "facts": {"connected": [{"name": "Renamed", "address": "00:11:22:aa:bb:cc"}]}, "met": true, "search": false},
     {"name": "the same name with another address", "when": {"kind": "bluetooth_connected", "name": "Car", "address": "00:11:22:AA:BB:CC"}, "facts": {"connected": [{"name": "Car", "address": "00:11:22:AA:BB:DD"}]}, "met": false, "search": false},
@@ -15,6 +15,13 @@
     {"name": "the router isn't known", "when": {"kind": "wifi", "name": "Home", "address": "00:00:00:00:00:02"}, "facts": {"wifi": {"name": "Home"}}, "met": true, "search": false},
     {"name": "the router alone isn't enough", "when": {"kind": "wifi", "name": "Home", "address": "00:00:00:00:00:02"}, "facts": {"wifi": {"name": "Other", "address": "00:00:00:00:00:02"}}, "met": false, "search": false},
     {"name": "no Wi-Fi", "when": {"kind": "wifi", "name": "Home"}, "facts": {}, "met": false, "search": false},
+    {"name": "a Wi-Fi in range", "when": {"kind": "wifi_seen", "name": "Home"}, "facts": {"networks": [{"name": "Other"}, {"name": "Home", "address": "00:00:00:00:00:01"}]}, "met": true, "search": false},
+    {"name": "in range with several routers, one of them the right one", "when": {"kind": "wifi_seen", "name": "Home", "address": "00:00:00:00:00:0a"}, "facts": {"networks": [{"name": "Home", "address": "00:00:00:00:00:01"}, {"name": "Home", "address": "00:00:00:00:00:0A"}]}, "met": true, "search": false},
+    {"name": "in range is another router with the name", "when": {"kind": "wifi_seen", "name": "Home", "address": "00:00:00:00:00:02"}, "facts": {"networks": [{"name": "Home", "address": "00:00:00:00:00:01"}]}, "met": false, "search": true},
+    {"name": "the Wi-Fi it is on is also seen, without a search", "when": {"kind": "wifi_seen", "name": "Home"}, "facts": {"wifi": {"name": "Home"}}, "met": true, "search": false},
+    {"name": "a Wi-Fi in range isn't connected", "when": {"kind": "wifi", "name": "Home"}, "facts": {"networks": [{"name": "Home"}]}, "met": false, "search": false},
+    {"name": "no Wi-Fi in range", "when": {"kind": "wifi_seen", "name": "Home"}, "facts": {}, "met": false, "search": true},
+    {"name": "both searches are needed", "when": {"op": "all", "items": [{"kind": "wifi_seen", "name": "Home"}, {"kind": "bluetooth_seen", "name": "Car"}]}, "facts": {}, "met": false, "search": true},
     {"name": "all: no search when something else is missing", "when": {"op": "all", "items": [{"kind": "charging"}, {"kind": "bluetooth_seen", "name": "Car"}]}, "facts": {}, "met": false, "search": false},
     {"name": "all: search when only that is missing", "when": {"op": "all", "items": [{"kind": "charging"}, {"kind": "bluetooth_seen", "name": "Car"}]}, "facts": {"charging": true}, "met": false, "search": true},
     {"name": "any: no search when something else is enough", "when": {"op": "any", "items": [{"kind": "no_internet"}, {"kind": "bluetooth_seen", "name": "Car"}]}, "facts": {"offline": true}, "met": true, "search": false},

@@ -142,10 +142,12 @@ class Commands(private val ctx: Context, private val scope: CoroutineScope, priv
             "find_nearby" -> {
                 host.around.allow(app.enforcer, setOf(Trigger.SEEN, Trigger.WIFI))
                 val wifi = host.around.wifi()
+                val networks = host.around.networksOnce()
                 // Without Bluetooth the Wi-Fi is still an answer.
-                val devices = runCatching { host.around.everything() }.getOrElse { if (wifi == null) throw it else emptyList() }
+                val devices = runCatching { host.around.everything() }.getOrElse { if (wifi == null && networks.isEmpty()) throw it else emptyList() }
                 return buildJsonObject {
                     put("bluetooth", RulesBundle.json.encodeToJsonElement(ListSerializer(Nearby.serializer()), devices))
+                    put("networks", RulesBundle.json.encodeToJsonElement(ListSerializer(Nearby.serializer()), networks))
                     wifi?.let { put("wifi", RulesBundle.json.encodeToJsonElement(Nearby.serializer(), it)) }
                 }
             }

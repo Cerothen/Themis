@@ -12,6 +12,49 @@ import (
 	"github.com/Cerothen/themis/agents/windows/rules"
 )
 
+// The Wi-Fi scan comes first, and Bluetooth is searched only where that leaves the answer open.
+func TestWifiInRange(t *testing.T) {
+	home := rules.Trigger{Kind: rules.WifiSeen, Name: "Home"}
+	both := rules.Trigger{Op: "all", Items: []rules.Trigger{home, {Kind: rules.BluetoothSeen, Name: "Car"}}}
+	either := rules.Trigger{Op: "any", Items: both.Items}
+	near, car := []rules.Nearby{{Name: "Other"}, {Name: "Home", Address: "00:11:22:33:44:55"}}, []rules.Nearby{{Name: "Car"}}
+	for _, c := range []struct {
+		name            string
+		when            rules.Trigger
+		on              *rules.Nearby
+		networks        []rules.Nearby
+		hidden          []rules.Nearby
+		scans, searches int
+		active          bool
+	}{
+		{"in range", home, nil, near, nil, 1, 0, true},
+		{"not in range", home, nil, near[:1], nil, 1, 0, false},
+		{"connected needs no scan", home, &near[1], nil, nil, 0, 0, true},
+		{"both", both, nil, near, car, 1, 1, true},
+		{"both, without the Wi-Fi", both, nil, nil, car, 1, 0, false},
+		{"either, with the Wi-Fi", either, nil, near, car, 1, 0, true},
+		{"either, without the Wi-Fi", either, nil, nil, car, 1, 1, true},
+	} {
+		b := rules.Bundle{Revision: 1, GeneratedAt: time.Now().Format(time.RFC3339), Device: rules.Device{LoginMode: "default_child", DefaultChildID: "c"},
+			Children: []rules.Child{{ID: "c", Variants: []rules.Variant{{Active: []string{"p"}}}}},
+			Triggers: []rules.PolicyTrigger{{PolicyID: "p", When: c.when}}}
+		dir := t.TempDir()
+		raw, _ := json.Marshal(b)
+		if err := os.WriteFile(filepath.Join(dir, "rules.json"), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		pc := fake.New()
+		pc.Surround(rules.Surroundings{Wifi: c.on}, c.hidden...)
+		pc.InRange(c.networks...)
+		a := core.New(dir, pc, core.NewLog(os.Stderr))
+		a.Tick()
+		a.LookAround(pc, true)
+		if got := len(a.Active()) == 1; got != c.active || pc.Scans() != c.scans || pc.Searches() != c.searches {
+			t.Errorf("%s: active %v, %d scans, %d searches", c.name, got, pc.Scans(), pc.Searches())
+		}
+	}
+}
+
 // A policy that applies near the car, from what the computer notices to the plan in force.
 func TestPolicyWithTrigger(t *testing.T) {
 	set := func(settings map[string]any) map[string]json.RawMessage {

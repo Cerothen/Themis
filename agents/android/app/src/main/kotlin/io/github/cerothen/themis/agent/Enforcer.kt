@@ -127,6 +127,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             around.missing(Trigger.CONNECTED).let { cap("trigger.bluetooth_connected", it == null, it.orEmpty()) },
             around.missing(Trigger.SEEN).let { cap("trigger.bluetooth_seen", it == null, it.orEmpty()) },
             around.missing(Trigger.WIFI).let { cap("trigger.wifi", it == null, it.orEmpty()) },
+            around.missing(Trigger.WIFI_SEEN).let { cap("trigger.wifi_seen", it == null, it.orEmpty()) },
             cap("trigger.charging", true, ""),
             cap("trigger.no_internet", true, ""),
             cap("connectivity.safe_search", ownsUser || !NetworkControl.needsConsent(ctx), "needs the VPN permission"),

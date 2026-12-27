@@ -108,19 +108,27 @@ func (a *Agent) lookAround(s Senser, asked bool) {
 	if !due {
 		return
 	}
-	known, search := []string{}, []rules.Trigger{}
-	for id, w := range wanted {
-		known = append(known, id)
-		if w.NeedsSearch(around) {
-			search = append(search, w.Leaves(rules.BluetoothSeen)...)
-		}
-	}
+	// The quicker search first: often the other isn't needed after it.
 	found := around
+	unsure := func(kind string, kinds ...string) (out []rules.Trigger) {
+		for _, w := range wanted {
+			if w.NeedsSearch(found, kinds...) {
+				out = append(out, w.Leaves(kind)...)
+			}
+		}
+		return out
+	}
+	networks := unsure(rules.WifiSeen, rules.WifiSeen, rules.BluetoothSeen)
+	if len(networks) > 0 {
+		found.Networks = s.Networks()
+	}
+	search := unsure(rules.BluetoothSeen, rules.BluetoothSeen)
 	if len(search) > 0 {
 		found.Seen = s.Search(search)
 	}
-	met := []string{}
+	known, met := []string{}, []string{}
 	for id, w := range wanted {
+		known = append(known, id)
 		if w.Met(found) {
 			met = append(met, id)
 		}
@@ -129,7 +137,7 @@ func (a *Agent) lookAround(s Senser, asked bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	t.clock, t.wanted, t.around, t.at, t.uptime = t.clock.Looked(now, known, met), wanted, around, a.Now(), now
-	a.log.Debug("looked for triggers", "met", len(met), "of", len(known), "searched", len(search), "seen", len(found.Seen), "active", len(t.clock.Active))
+	a.log.Debug("looked for triggers", "met", len(met), "of", len(known), "searched", len(networks)+len(search), "seen", len(found.Seen), "networks", len(found.Networks), "active", len(t.clock.Active))
 	a.follow()
 }
 
@@ -169,14 +177,18 @@ func (a *Agent) findNearby() (map[string]any, error) {
 		return nil, errors.New("nothing can be found from this device")
 	}
 	wifi := s.Around([]string{rules.OnWifi}).Wifi
+	networks := s.Networks()
 	list, err := s.Everything()
-	if err != nil && wifi == nil {
+	if err != nil && wifi == nil && len(networks) == 0 {
 		return nil, err
 	}
 	if list == nil {
 		list = []rules.Nearby{}
 	}
 	out := map[string]any{"bluetooth": list}
+	if networks != nil {
+		out["networks"] = networks[:min(len(networks), 60)]
+	}
 	if wifi != nil {
 		out["wifi"] = wifi
 	}

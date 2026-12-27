@@ -19,9 +19,10 @@ import (
 // Around implements core.Senser.
 func (h *host) Around(kinds []string) (s rules.Surroundings) {
 	wants := func(kind string) bool { return slices.Contains(kinds, kind) }
-	if wants(rules.OnWifi) || wants(rules.NoInternet) {
+	onWifi := wants(rules.OnWifi) || wants(rules.WifiSeen)
+	if onWifi || wants(rules.NoInternet) {
 		inCOM(func() {
-			if wants(rules.OnWifi) {
+			if onWifi {
 				var id windows.GUID
 				if s.Wifi, id = wifiNow(); s.Wifi == nil && id != (windows.GUID{}) {
 					s.Wifi = wifiByNetwork(id)
@@ -256,27 +257,9 @@ var wlanAPI = windows.NewLazySystemDLL("wlanapi.dll")
 // wifiNow is the network this computer is on. Windows 11 tells no name while location is off; then
 // only the adapter is known.
 func wifiNow() (*rules.Nearby, windows.GUID) {
-	var version uint32
-	var client windows.Handle
-	if wlanAPI.Load() != nil || call(wlanAPI.NewProc("WlanOpenHandle"), 2, 0, uintptr(unsafe.Pointer(&version)), uintptr(unsafe.Pointer(&client))) != 0 {
-		return nil, windows.GUID{}
-	}
-	defer call(wlanAPI.NewProc("WlanCloseHandle"), uintptr(client), 0)
-	type adapter struct {
-		id    windows.GUID
-		about [256]uint16
-		state uint32
-	}
-	var list *struct {
-		count, index uint32
-		first        [64]adapter
-	}
-	if call(wlanAPI.NewProc("WlanEnumInterfaces"), uintptr(client), 0, uintptr(unsafe.Pointer(&list))) != 0 || list == nil {
-		return nil, windows.GUID{}
-	}
-	defer call(wlanAPI.NewProc("WlanFreeMemory"), uintptr(unsafe.Pointer(list)))
-	for i := range min(list.count, 64) {
-		at := &list.first[i]
+	client, adapters := wifiAdapters()
+	defer closeWifi(client)
+	for _, at := range adapters {
 		if at.state != 1 { // connected
 			continue
 		}
@@ -296,11 +279,134 @@ func wifiNow() (*rules.Nearby, windows.GUID) {
 		if call(wlanAPI.NewProc("WlanQueryInterface"), uintptr(client), uintptr(unsafe.Pointer(&id)), currentConnection, 0, uintptr(unsafe.Pointer(&size)), uintptr(unsafe.Pointer(&now)), 0) != 0 || now == nil {
 			return nil, id
 		}
-		n := rules.Nearby{Name: string(now.ssid.b[:min(now.ssid.n, 32)]), Address: fmt.Sprintf("%02X:%02X:%02X:%02X:%02X:%02X", now.address[0], now.address[1], now.address[2], now.address[3], now.address[4], now.address[5]), Connected: true}
+		n := rules.Nearby{Name: string(now.ssid.b[:min(now.ssid.n, 32)]), Address: wifiAddress(now.address), Connected: true}
 		call(wlanAPI.NewProc("WlanFreeMemory"), uintptr(unsafe.Pointer(now)))
 		return &n, id
 	}
 	return nil, windows.GUID{}
+}
+
+type wifiAdapter struct {
+	id    windows.GUID
+	about [256]uint16
+	state uint32
+}
+
+// wifiAdapters opens Windows' Wi-Fi service, for closeWifi to close, and lists the adapters.
+func wifiAdapters() (client windows.Handle, out []wifiAdapter) {
+	var version uint32
+	if wlanAPI.Load() != nil || call(wlanAPI.NewProc("WlanOpenHandle"), 2, 0, uintptr(unsafe.Pointer(&version)), uintptr(unsafe.Pointer(&client))) != 0 {
+		return 0, nil
+	}
+	var list *struct {
+		count, index uint32
+		first        [64]wifiAdapter
+	}
+	if call(wlanAPI.NewProc("WlanEnumInterfaces"), uintptr(client), 0, uintptr(unsafe.Pointer(&list))) != 0 || list == nil {
+		return client, nil
+	}
+	defer call(wlanAPI.NewProc("WlanFreeMemory"), uintptr(unsafe.Pointer(list)))
+	for i := range min(list.count, 64) {
+		out = append(out, list.first[i])
+	}
+	return client, out
+}
+
+func closeWifi(client windows.Handle) {
+	if client != 0 {
+		call(wlanAPI.NewProc("WlanCloseHandle"), uintptr(client), 0)
+	}
+}
+
+func wifiAddress(b [6]byte) string {
+	return fmt.Sprintf("%02X:%02X:%02X:%02X:%02X:%02X", b[0], b[1], b[2], b[3], b[4], b[5])
+}
+
+// scanFor is how long Windows wants a Wi-Fi adapter to take for a scan at most.
+const scanFor = 4 * time.Second
+
+// Networks implements core.Senser.
+func (h *host) Networks() []rules.Nearby {
+	client, adapters := wifiAdapters()
+	defer closeWifi(client)
+	scans := false
+	for _, a := range adapters {
+		id := a.id
+		if code := call(wlanAPI.NewProc("WlanScan"), uintptr(client), uintptr(unsafe.Pointer(&id)), 0, 0, 0); code != 0 {
+			h.log.Debug("no Wi-Fi scan", "code", code)
+			continue
+		}
+		scans = true
+	}
+	if scans {
+		time.Sleep(scanFor)
+	}
+	var out []rules.Nearby
+	for _, a := range adapters {
+		found, code := inRange(client, a.id)
+		if code != 0 {
+			h.log.Debug("the Wi-Fi networks in range aren't told", "code", code)
+		}
+		out = append(out, found...)
+	}
+	return out
+}
+
+// bss is WLAN_BSS_ENTRY.
+type bss struct {
+	ssid struct {
+		n uint32
+		b [32]byte
+	}
+	phy              uint32
+	address          [6]byte
+	kind, phyKind    uint32
+	strength         int32
+	quality          uint32
+	inDomain         byte
+	period           uint16
+	beacon, received uint64
+	can              uint16
+	frequency        uint32
+	rates            struct {
+		n uint32
+		r [126]uint16
+	}
+	moreAt, more uint32
+}
+
+// inRange lists what an adapter found when it last scanned, strongest first, and Windows' error
+// code. Hidden networks have no name and are left out.
+func inRange(client windows.Handle, adapter windows.GUID) ([]rules.Nearby, uintptr) {
+	const anyKind = 3
+	var list *struct {
+		size, count uint32
+		first       bss
+	}
+	if code := call(wlanAPI.NewProc("WlanGetNetworkBssList"), uintptr(client), uintptr(unsafe.Pointer(&adapter)), 0, anyKind, 0, 0, uintptr(unsafe.Pointer(&list))); code != 0 || list == nil {
+		return nil, code
+	}
+	defer call(wlanAPI.NewProc("WlanFreeMemory"), uintptr(unsafe.Pointer(list)))
+	all := slices.Clone(unsafe.Slice(&list.first, list.count))
+	slices.SortFunc(all, func(a, b bss) int { return int(b.strength) - int(a.strength) })
+	var out []rules.Nearby
+	for _, x := range all {
+		if name := strings.TrimRight(string(x.ssid.b[:min(x.ssid.n, 32)]), "\x00"); name != "" {
+			out = append(out, rules.Nearby{Name: name, Address: wifiAddress(x.address)})
+		}
+	}
+	return out, 0
+}
+
+// networksHidden reports whether Windows refuses to tell the networks around, as Windows 11 does
+// while location is off.
+func networksHidden() bool {
+	client, adapters := wifiAdapters()
+	defer closeWifi(client)
+	return slices.ContainsFunc(adapters, func(a wifiAdapter) bool {
+		_, code := inRange(client, a.id)
+		return code == uintptr(windows.ERROR_ACCESS_DENIED)
+	})
 }
 
 // networks is INetworkListManager.
@@ -371,6 +477,11 @@ func triggerFacts(cannot func(ok bool, feature, reason string)) {
 		cannot(radio, "trigger."+kind, "This computer has no Bluetooth, or it is off")
 	}
 	cannot(wlanAPI.Load() == nil, "trigger."+rules.OnWifi, "This computer has no Wi-Fi")
+	if wlanAPI.Load() != nil {
+		cannot(false, "trigger."+rules.WifiSeen, "This computer has no Wi-Fi")
+	} else {
+		cannot(!networksHidden(), "trigger."+rules.WifiSeen, "Windows tells the networks around only while location is on (Settings, Privacy & security, Location)")
+	}
 	cannot(true, "trigger."+rules.Charging, "")
 	cannot(true, "trigger."+rules.NoInternet, "")
 }

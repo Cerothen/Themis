@@ -6931,7 +6931,7 @@ export interface components {
              * @description One thing the device notices
              * @enum {string}
              */
-            kind?: "bluetooth_connected" | "bluetooth_seen" | "wifi" | "charging" | "no_internet";
+            kind?: "bluetooth_connected" | "bluetooth_seen" | "wifi" | "wifi_seen" | "charging" | "no_internet";
             /** @description Name of the Bluetooth device or Wi-Fi network */
             name?: string;
             /**

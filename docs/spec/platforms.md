@@ -51,7 +51,7 @@ One service serves every account of the computer, unlike Android. It reports the
 
 ### Triggers
 
-The agent looks for what [policies with triggers](rules-and-time.md#triggers) need (`core/triggers.go`); a platform that can notice something implements `core.Senser`. On Windows the service does it all (`win/around_windows.go`). Every 5 seconds it asks what costs nothing (power, Wi-Fi, connected devices, internet), so a change makes a check at once. The search is a Bluetooth LE scan, and for a device whose address is known a service lookup without cache, which a car or speaker answers without being paired or in pairing mode. Windows 11 refuses to tell the Wi-Fi's name while location is off; the name of the network from the Network List Manager stands in, without the router's address. Never tried with real Bluetooth.
+The agent looks for what [policies with triggers](rules-and-time.md#triggers) need (`core/triggers.go`); a platform that can notice something implements `core.Senser`. On Windows the service does it all (`win/around_windows.go`). Every 5 seconds it asks what costs nothing (power, Wi-Fi, connected devices, internet), so a change makes a check at once. The Wi-Fi search is `WlanScan`, read after the 4 seconds Windows gives it; Windows 11 answers "access denied" while location is off, which the agent reports as a missing capability. The Bluetooth search is a Bluetooth LE scan, and for a device whose address is known a service lookup without cache, which a car or speaker answers without being paired or in pairing mode. Windows 11 refuses to tell the Wi-Fi's name while location is off; the name of the network from the Network List Manager stands in, without the router's address. Never tried with real Bluetooth or Wi-Fi.
 
 ### Web
 
@@ -121,7 +121,7 @@ What follows from that:
 - Not possible: names of the apps used, browsing history, screenshots, live view, remote lock, install or uninstall, calls, location while closed.
 - Supervised devices with an MDM of their own could do more (single app mode, installing apps). Not planned.
 
-**Triggers:** the Swift side (`App/Surroundings.swift`) tells the charger, the internet, the Wi-Fi (needs the entitlement *Access Wi-Fi Information* and the location permission), the name of the car or speaker that plays the sound, and Bluetooth LE devices by name. Only while the app is in front, see [Triggers](rules-and-time.md#triggers).
+**Triggers:** the Swift side (`App/Surroundings.swift`) tells the charger, the internet, the Wi-Fi (needs the entitlement *Access Wi-Fi Information* and the location permission), the name of the car or speaker that plays the sound, and Bluetooth LE devices by name. It can't list the networks in range, so `wifi_seen` is met only by the one it is on. Only while the app is in front, see [Triggers](rules-and-time.md#triggers).
 
 ## Next
 

@@ -13,6 +13,7 @@ test('a policy gets triggers in brackets, which survive saving, and is marked in
       const b = dialog().getByRole('button', { name: 'Trigger', exact: true });
       await (last ? b.last() : b.first()).click();
       await page.getByRole('menuitem', { name: what }).click();
+      await expect(page.getByRole('menuitem')).toHaveCount(0); // the menu fades out
     };
     await add('Connected to Bluetooth');
     await expect(applies()).toContainText('Connected to Bluetooth (not chosen)');
@@ -64,6 +65,20 @@ test('a policy gets triggers in brackets, which survive saving, and is marked in
   await page.getByRole('button', { name: 'Look now' }).click();
   await page.getByRole('button', { name: /^Van/ }).click();
   await expect(dialog().getByLabel('Bluetooth address')).toHaveValue('00:11:22:AA:BB:EE');
+
+  // Networks in range go in by name only, each once.
+  await page.route('**/api/v1/devices/*/commands', (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 201, json: { id: 'c2', kind: 'find_nearby', status: 'sent' } }) : r.fallback()));
+  await page.route('**/api/v1/devices/*/commands/c2', (r) => r.fulfill({ json: { id: 'c2', kind: 'find_nearby', status: 'done', result: { bluetooth: [], wifi: { name: 'Home', address: '00:00:00:00:00:01' }, networks: [{ name: 'Grandma', address: '00:00:00:00:00:02' }, { name: 'Home', address: '00:00:00:00:00:01' }, { name: 'Grandma', address: '00:00:00:00:00:03' }] } } }));
+  await dialog().getByRole('button', { name: 'Trigger', exact: true }).first().click();
+  await page.getByRole('menuitem', { name: 'Can see Wi-Fi' }).click();
+  await dialog().getByRole('button', { name: 'Find...' }).last().click();
+  await page.getByRole('button', { name: 'Look now' }).click();
+  await expect(page.getByRole('button', { name: 'Grandma' })).toHaveCount(1);
+  await page.screenshot({ path: 'test-results/triggers-networks.png' });
+  await page.getByRole('button', { name: 'Grandma' }).click();
+  await expect(applies()).toContainText('Can see Wi-Fi “Grandma”');
+  await expect(dialog().getByLabel('Router address')).toHaveValue('');
+  await dialog().getByRole('listitem').filter({ hasText: 'Can see Wi-Fi' }).last().getByRole('button', { name: 'Remove' }).click();
   await app.save();
 
   // In the order of a child it stands where it was put, with its mark.

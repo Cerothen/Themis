@@ -13,7 +13,7 @@ import (
 type Trigger struct {
 	Op      string    `json:"op,omitempty" enum:"all,any" doc:"A block: all or any of items"`
 	Items   []Trigger `json:"items,omitempty" maxItems:"20"`
-	Kind    string    `json:"kind,omitempty" enum:"bluetooth_connected,bluetooth_seen,wifi,charging,no_internet" doc:"One thing the device notices"`
+	Kind    string    `json:"kind,omitempty" enum:"bluetooth_connected,bluetooth_seen,wifi,wifi_seen,charging,no_internet" doc:"One thing the device notices"`
 	Name    string    `json:"name,omitempty" maxLength:"64" doc:"Name of the Bluetooth device or Wi-Fi network"`
 	Address string    `json:"address,omitempty" maxLength:"17" doc:"Bluetooth address, or that of the Wi-Fi network's router, as 00:11:22:AA:BB:CC. It decides wherever the system tells it"`
 }
@@ -57,7 +57,7 @@ func CheckTrigger(t *Trigger, path string, problem func(code, path string)) {
 		switch t.Kind {
 		case "charging", "no_internet":
 			t.Name, t.Address = "", ""
-		case "wifi":
+		case "wifi", "wifi_seen":
 			if t.Name == "" {
 				problem("required", path+".name")
 			}

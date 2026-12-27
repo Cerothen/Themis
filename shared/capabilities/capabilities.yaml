@@ -1737,6 +1737,24 @@ features:
     macos:
       support: none
     verify: true
+  - id: trigger.wifi_seen
+    category: triggers
+    name: "Policy trigger: can see Wi-Fi"
+    android:
+      mechanisms:
+        - tier: notify
+          minSdk: 26
+          api: "WifiManager scan results, and a scan when they are older than 30 seconds"
+          notes: "Needs location to be on and allowed. Android limits how often an app may search, so between searches the last result counts"
+    ios:
+      support: partial
+      notes: "Only while connected to the network: iOS doesn't tell apps which others are around. Checked only while the app runs: when it is opened, and in the moments iOS gives it."
+    windows:
+      support: full
+      notes: "WlanScan and WlanGetNetworkBssList. Windows 11 hides the networks around while location is off"
+    macos:
+      support: none
+    verify: true
   - id: trigger.charging
     category: triggers
     name: "Policy trigger: charging"

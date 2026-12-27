@@ -9,9 +9,10 @@ export type Op = NonNullable<Trigger['op']>;
 /** Where an entry is: its number in each list from the outermost block in. */
 export type Path = number[];
 
-export const KINDS: Kind[] = ['bluetooth_connected', 'bluetooth_seen', 'wifi', 'charging', 'no_internet'];
+export const KINDS: Kind[] = ['bluetooth_connected', 'bluetooth_seen', 'wifi', 'wifi_seen', 'charging', 'no_internet'];
 /** The kinds that are about one device or network; the others need nothing more. */
-export const named = (k?: string) => k === 'bluetooth_connected' || k === 'bluetooth_seen' || k === 'wifi';
+export const named = (k?: string) => k === 'bluetooth_connected' || k === 'bluetooth_seen' || isWifi(k);
+export const isWifi = (k?: string) => k === 'wifi' || k === 'wifi_seen';
 /** As on the server (internal/policy/trigger.go). */
 export const MAX_DEPTH = 5;
 
@@ -96,8 +97,8 @@ export function triggerProblems(t: Trigger | null | undefined): Problem[] {
     if (!named(x.kind)) return;
     const name = (x.name ?? '').trim();
     const address = (x.address ?? '').trim();
-    if (!name && (x.kind === 'wifi' || !address)) add('required', '.name');
-    else if (x.kind === 'wifi') add(rules.ssid(name), '.name');
+    if (!name && (isWifi(x.kind) || !address)) add('required', '.name');
+    else if (isWifi(x.kind)) add(rules.ssid(name), '.name');
     add(rules.mac(address), '.address');
   };
   if (t) walk(t, []);

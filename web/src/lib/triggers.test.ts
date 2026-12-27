@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fits, leaves, met, move, sentence, step, triggerProblems, type Trigger } from './triggers';
+import { fits, isWifi, leaves, met, move, sentence, step, triggerProblems, type Trigger } from './triggers';
 
 const a: Trigger = { kind: 'bluetooth_connected', name: 'a' };
 const b: Trigger = { kind: 'bluetooth_seen', name: 'b' };
@@ -10,6 +10,10 @@ const any = (...items: Trigger[]): Trigger => ({ op: 'any', items });
 const short = (t: Trigger) => sentence(t, (x) => x.name ?? x.kind!.slice(0, 2), { all: '&', any: '|' });
 
 describe('triggers', () => {
+  it('asks for the name of a Wi-Fi in range as for one it is on', () => {
+    expect(isWifi('wifi_seen')).toBe(true);
+    expect(triggerProblems(any({ kind: 'wifi_seen', address: '00:11:22:aa:bb:cc' }))).toEqual([{ path: 'triggers.items[0].name', code: 'required' }]);
+  });
   it('reads as a sentence', () => {
     expect(short(any(a, all(b, any(c, d))))).toBe('a | (b & (ch | no))');
     expect(short(any(all(b, c)))).toBe('b & ch');
