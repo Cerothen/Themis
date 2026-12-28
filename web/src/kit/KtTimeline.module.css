@@ -9,10 +9,14 @@
 .app { position: absolute; inset-block: 0; border: 0; padding: 0; border-radius: 2px; overflow: hidden; cursor: zoom-in; text-align: start; font: 600 11px/34px var(--mantine-font-family); }
 .app:hover { filter: brightness(1.12); }
 .app span { display: block; padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.counted { position: relative; height: 6px; margin-top: 3px; border-radius: 3px; overflow: hidden; }
-.counted > div { position: absolute; inset-block: 0; }
+.thin { position: relative; height: 6px; margin-top: 3px; border-radius: 3px; overflow: hidden; }
+.thin > div { position: absolute; inset-block: 0; }
+.bar { position: relative; height: 16px; margin-top: 3px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--mantine-color-dimmed) 12%, transparent); }
+.bar > div { position: absolute; inset-block: 0; border-radius: 2px; overflow: hidden; font: 600 10px/16px var(--mantine-font-family); }
+.bar span { display: block; padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen > div, .legend .screenKey { background: #15a3b8; }
 .counted > div, .legend .countedKey { background: var(--mantine-color-text); }
 .axis { position: relative; height: 18px; font-size: 11px; color: var(--mantine-color-dimmed); font-variant-numeric: tabular-nums; }
 .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .legend i { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
-.legend .countedKey { height: 6px; }
+.legend .countedKey, .legend .screenKey { height: 6px; }

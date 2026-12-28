@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"maps"
 	"net/http"
 	"slices"
@@ -344,8 +345,14 @@ func registerAgent(api huma.API, d *Deps, tags []string) {
 			} else if _, ok := kids[in.Body.ChildID]; !ok {
 				in.Body.ChildID = "" // a device speaks for its own children only
 			}
-			if err := d.Devices.SetNow(ctx, dev, in.Body); err != nil {
+			changed, err := d.Devices.SetNow(ctx, dev, in.Body)
+			if err != nil {
 				return nil, err
+			}
+			if changed { // the report's timeline tells when
+				if err := d.NoteRules(ctx, dev); err != nil {
+					slog.Warn("noting the rules in force", "device", dev, "err", err)
+				}
 			}
 			if d.Hub != nil {
 				d.Hub.EventFor("device.now", map[string]any{"deviceId": dev, "now": in.Body}, func(p *auth.Principal) bool {

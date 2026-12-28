@@ -19,10 +19,11 @@ import { KtDataTable } from '../kit/KtDataTable';
 import { KtFieldset } from '../kit/KtFieldset';
 import { KtPercent } from '../kit/KtPercent';
 import { KtShares } from '../kit/KtShares';
+import { useTriggerText } from '../entities/forms/triggers';
 import { KtTimeline } from '../kit/KtTimeline';
 import { useFormat } from '../lib/format';
 import { linkParam } from '../lib/link';
-import { daysView, overlap, sessions, type View } from '../lib/timeline';
+import { aroundActivity, daysView, HUES, overlap, screenTimes, sessions, windowColors, type View } from '../lib/timeline';
 import { ReplayModal, reported, useGamePackages } from './GamePlay';
 
 /** A date as YYYY-MM-DD in a time zone. */
@@ -119,28 +120,55 @@ function Usage({ query }: { query: Days & { childId: string[] } }) {
   );
 }
 
+/** The bars of policies that apply always, and of those with a trigger. */
+const POLICY = ['#66788f', '#7048e8'];
+
 /** Which app was open when, and which of that used the child's time. */
 function AppTimes({ query, system }: { query: Days & { childId: string[] }; system: boolean }) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const kids = useOptions('/children');
   const range = useMemo(() => daysView(query.from, query.to, query.tz), [query]);
-  const [view, setView] = useState<View>(range);
+  const [chosen, setView] = useState<View | null>(null);
+  const trigger = useTriggerText();
   const q = useQuery({ queryKey: ['report-app-times', query], queryFn: () => unwrap(api.GET('/api/v1/reports/app-times', { params: { query } })) });
-  const { spans, lanes, labels, devices } = useMemo(() => {
-    const times = (q.data?.times ?? []).filter((x) => system || !x.system);
+  const { spans, lanes, legend, labels, devices, start } = useMemo(() => {
+    const all = q.data?.times ?? [];
+    const times = all.filter((x) => system || !x.system);
     const labels = new Map(times.map((x) => [x.package, x.label || x.package]));
     const devices = new Map(times.map((x) => [x.deviceId, x.device]));
     // What began before the first day or goes on after the last one is cut there.
-    const spans = times.map((x) => ({ ...x, start: Math.max(range[0], Date.parse(x.start)), end: Math.min(range[1], Date.parse(x.end)) })).filter((x) => x.end > x.start);
+    const cut = <T extends { start: string; end: string }>(list: T[]) => list.map((x) => ({ ...x, start: Math.max(range[0], Date.parse(x.start)), end: Math.min(range[1], Date.parse(x.end)) })).filter((x) => x.end > x.start);
+    const spans = cut(times);
     const kid = (id: string) => kids.find((k) => k.value === id)?.label ?? '';
     const by = new Map<string, typeof spans>();
     for (const s of spans) { const key = `${s.childId}|${s.deviceId}`; const list = by.get(key); if (list) list.push(s); else by.set(key, [s]); }
+    // What the rules were, the screen also in parts of the system.
+    const on = cut(all), windows = cut(q.data?.windows ?? []), policies = cut(q.data?.policies ?? []);
+    const color = windowColors(windows);
+    const of = <T extends { childId: string; deviceId: string }>(key: string, list: T[]) => list.filter((x) => `${x.childId}|${x.deviceId}` === key);
+    const windowName = (w: (typeof windows)[number]) => (w.ref.startsWith('outside/') ? t('rep.outsideWindows') : w.ref.startsWith('temp/') ? t('rep.tempWindow') : w.name || t('rep.schedule'));
+    const bars = (key: string) => {
+      const mine = of(key, policies);
+      const ids = [...new Map([...mine].sort((a, b) => a.position - b.position).map((p) => [p.policyId, 0])).keys()];
+      return [
+        { key: 'windows', pieces: of(key, windows).map((w) => ({ start: w.start, end: w.end, name: windowName(w), color: color(w), lines: [t(`kid.mode.${w.mode}`)] })) },
+        ...ids.map((id) => ({ key: id, pieces: mine.filter((p) => p.policyId === id).map((p) => ({
+          start: p.start, end: p.end, name: p.name, color: POLICY[p.triggered ? 1 : 0],
+          lines: [!p.triggered ? t('rep.policyAlways') : p.triggers?.length ? t('rep.policyBecause', { what: p.triggers.map(trigger).join(', ') }) : t('rep.policyUnknown')],
+        })) })),
+      ].filter((b) => b.pieces.length);
+    };
     const lanes = [...by].map(([key, list]) => ({
-      key, spans: list, name: query.childId.length > 1 ? `${kid(list[0].childId)} · ${list[0].device}` : list[0].device,
+      key, spans: list, screen: screenTimes(of(key, on)), bars: bars(key), name: query.childId.length > 1 ? `${kid(list[0].childId)} · ${list[0].device}` : list[0].device,
     })).sort((a, b) => a.name.localeCompare(b.name));
-    return { spans, lanes, labels, devices };
-  }, [q.data, system, range, kids, query]);
+    const legend = [
+      ...(['no_access', 'time_limited', 'unlimited', 'pause'] as const).filter((m) => windows.some((w) => w.mode === m)).map((m) => ({ name: t(`kid.mode.${m}`), color: HUES[m][0] })),
+      ...[t('rep.policy'), t('rep.policyTriggered')].map((name, i) => ({ name, color: POLICY[i] })).filter((_, i) => policies.some((p) => p.triggered === !!i)),
+    ];
+    return { spans, lanes, legend, labels, devices, start: aroundActivity(spans, range) };
+  }, [q.data, system, range, kids, query, t]);
+  const view = chosen ?? start;
   const rows = useMemo(() => sessions(spans).filter((s) => overlap([s.start, s.end], view)).map((s) => ({ ...s, name: labels.get(s.package) ?? s.package, seconds: Math.round((s.end - s.start) / 1000), counted: Math.round(s.countedMs / 1000) })), [spans, view, labels]);
   const one = query.from === query.to;
   const when = (n: number) => (one ? fmt.timeExact : fmt.dateTimeExact)(new Date(n));
@@ -151,7 +179,7 @@ function AppTimes({ query, system }: { query: Days & { childId: string[] }; syst
       {!q.isLoading && lanes.length === 0 ? <Text size="sm" c="dimmed">{t('rep.noTimes')}</Text> : (
         <Stack>
           {q.data?.more && <Text size="sm" c="orange">{t('rep.moreTimes')}</Text>}
-          {lanes.length > 0 && <KtTimeline lanes={lanes} range={range} view={view} onView={setView} label={(p) => labels.get(p) ?? p} tz={query.tz} />}
+          {lanes.length > 0 && <KtTimeline lanes={lanes} legend={legend} range={range} view={view} onView={setView} label={(p) => labels.get(p) ?? p} tz={query.tz} />}
           <KtDataTable report csvName="app-times" loading={q.isLoading} rows={rows} id={(r) => `${r.childId}|${r.deviceId}|${r.start}|${r.package}`} startSort={{ key: 'start', direction: 'desc' }} columns={[
             { key: 'app', title: t('rep.app'), card: 'title', filter: 'text', search: (r) => `${r.name}\n${r.package}`, value: (r) => r.name, render: (r) => <AppName id={r.package} label={r.name} />, total: () => t('rep.total') },
             { key: 'start', title: t('rep.opened'), card: 'kv', value: (r) => new Date(r.start).toISOString(), render: (r) => when(r.start) },

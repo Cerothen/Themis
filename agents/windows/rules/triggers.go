@@ -105,6 +105,17 @@ func (t *Trigger) Leaves(kind string) (out []Trigger) {
 	return out
 }
 
+// MetLeaves are the single triggers in it that are met.
+func (t *Trigger) MetLeaves(s Surroundings) (out []Trigger) {
+	if t.Op == "" && t.Met(s) {
+		return []Trigger{*t}
+	}
+	for i := range t.Items {
+		out = append(out, t.Items[i].MetLeaves(s)...)
+	}
+	return out
+}
+
 // Fits reports whether it means this device. The address decides where both sides have one,
 // because a name can be copied.
 func (t *Trigger) Fits(d Nearby) bool {

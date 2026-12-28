@@ -10,7 +10,10 @@ import { useFormat } from '../lib/format';
 import { countedTimes, overlap, sessions, ticks, type Session, type Span, type View } from '../lib/timeline';
 import classes from './KtTimeline.module.css';
 
-export interface Lane { key: string; name: string; spans: Span[] }
+/** A stretch of a bar; the tooltip has the lines below its name. */
+export interface Piece { start: number; end: number; name: string; color: string; lines?: string[] }
+/** spans are the apps; screen is when the screen was on; every one of bars is a row of its own. */
+export interface Lane { key: string; name: string; spans: Span[]; screen: View[]; bars: { key: string; pieces: Piece[] }[] }
 
 /** Colours that stay apart for colour-blind people too, in a fixed order. More apps share the grey. */
 const COLORS = {
@@ -22,8 +25,8 @@ const OTHER = { light: '#8a8a8a', dark: '#7d7d7d' };
 /** The closest look: half a minute across the whole width. */
 const CLOSEST = 30_000;
 
-/** Which app was in front when: one bar for each lane, and under it the time that was counted. */
-export function KtTimeline({ lanes, range, view, onView, label, tz }: { lanes: Lane[]; range: View; view: View; onView: (v: View) => void; label: (pkg: string) => string; tz: string }) {
+/** Which app was in front when: one bar for each lane, and under it the time that was counted, when the screen was on, and more bars. */
+export function KtTimeline({ lanes, legend, range, view, onView, label, tz }: { lanes: Lane[]; legend: { name: string; color: string }[]; range: View; view: View; onView: (v: View) => void; label: (pkg: string) => string; tz: string }) {
   const { t, i18n } = useTranslation();
   const fmt = useFormat();
   const { ref, width } = useElementSize();
@@ -117,6 +120,28 @@ export function KtTimeline({ lanes, range, view, onView, label, tz }: { lanes: L
     );
   };
 
+  const times = (a: number, b: number) => `${clock.second.format(a)} – ${clock.second.format(b)}`;
+  const line = (name: string, className: string, list: View[]) => (
+    <div className={`${classes.thin} ${className}`}>
+      {list.filter((c) => overlap(c, view)).map((c) => (
+        <Tooltip.Floating key={c[0]} multiline label={<><Text size="sm" fw={700}>{name}</Text><Text size="xs">{fmt.exact((c[1] - c[0]) / 1000)}</Text><Text size="xs">{times(c[0], c[1])}</Text></>}>
+          <div style={box(c[0], c[1])} />
+        </Tooltip.Floating>
+      ))}
+    </div>
+  );
+  const piece = (p: Piece) => {
+    const pos = box(p.start, p.end);
+    const text = [times(p.start, p.end), ...(p.lines ?? [])];
+    return (
+      <Tooltip.Floating key={p.start} multiline maw={340} label={<><Text size="sm" fw={700}>{p.name}</Text>{text.map((l) => <Text key={l} size="xs">{l}</Text>)}</>}>
+        <div role="img" aria-label={[p.name, ...text].join(', ')} style={{ ...pos, width: pos.width > 4 ? pos.width - 1 : pos.width, background: p.color, color: textOn(p.color) }}>
+          {pos.width > 36 && <span>{p.name}</span>}
+        </div>
+      </Tooltip.Floating>
+    );
+  };
+
   return (
     <Stack gap="xs">
       <Group justify="space-between" gap="xs">
@@ -150,9 +175,10 @@ export function KtTimeline({ lanes, range, view, onView, label, tz }: { lanes: L
                     return true;
                   }).map((s) => app(s, l))}
                 </div>
-                <div className={classes.counted}>
-                  {l.counted.filter((c) => overlap(c, view)).map((c) => <div key={c[0]} style={box(c[0], c[1])} />)}
-                </div>
+                {line(t('rep.countedTime'), classes.counted, l.counted)}
+                {line(t('rep.screenOn'), classes.screen, l.screen)}
+                {l.bars.map((b) => ({ ...b, pieces: b.pieces.filter((p) => overlap([p.start, p.end], view)) })).filter((b) => b.pieces.length)
+                  .map((b) => <div key={b.key} className={classes.bar}>{b.pieces.map(piece)}</div>)}
               </div>
             );
           })}
@@ -165,6 +191,8 @@ export function KtTimeline({ lanes, range, view, onView, label, tz }: { lanes: L
         {[...colors].map(([p, c]) => <Group key={p} gap={6} wrap="nowrap"><i style={{ background: c }} /><Text size="xs">{label(p)}</Text></Group>)}
         {others && <Group gap={6} wrap="nowrap"><i style={{ background: OTHER[scheme] }} /><Text size="xs">{t('rep.otherApps')}</Text></Group>}
         <Group gap={6} wrap="nowrap"><i className={classes.countedKey} /><Text size="xs">{t('rep.countedTime')}</Text></Group>
+        <Group gap={6} wrap="nowrap"><i className={classes.screenKey} /><Text size="xs">{t('rep.screenOn')}</Text></Group>
+        {legend.map((l) => <Group key={l.name} gap={6} wrap="nowrap"><i style={{ background: l.color }} /><Text size="xs">{l.name}</Text></Group>)}
       </Group>
       <Text size="xs" c="dimmed">{t('rep.zoomHint')}</Text>
     </Stack>

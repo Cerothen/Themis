@@ -16,7 +16,18 @@ One bar for each device shows which app was open when. Point at a part of the ba
 - Turn the mouse wheel with Ctrl held, or pinch with two fingers.
 - Drag the bar to move earlier or later.
 
-The thin line under the bar is when the child's time was running. It is missing while nothing limits the time, during a pause, and in apps that are always allowed.
+It opens around what happened: from half an hour before the first app to half an hour after the last. **Show everything** shows the whole days.
+
+Under the bar, from top to bottom (point at any of them for the exact times):
+
+| Bar | Shows |
+| --- | --- |
+| Thin line in the colour of the text | The child's time was running. It is missing while no limit covers the time, during a pause, and in apps that are always allowed |
+| Thin blue line | The screen was on and unlocked |
+| Time windows | Which window decided, all day long: red is *No access*, orange *Time limited*, green *No limit*. Different windows have different shades. One that another interrupts goes on in the same colour |
+| One bar for each policy | When it applied on that device. Purple ones apply only when [triggered](policies.md#triggers); point at one to see by what |
+
+Time windows and policies are kept from the day the server was updated, as long as the times of the apps. What triggered a policy needs an up-to-date app on the device when the policy has more than one trigger.
 
 The table below the bar lists every time an app in view was opened and closed, with its length and the **Counted time**.
 

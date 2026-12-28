@@ -19,9 +19,10 @@ type triggers struct {
 	clock   rules.TriggerClock
 	wanted  map[string]rules.Trigger
 	around  rules.Surroundings
-	offline time.Duration // since when, by the clock that never jumps; 0 with internet
-	at      time.Time     // of the last look
-	uptime  time.Duration // the same
+	offline time.Duration              // since when, by the clock that never jumps; 0 with internet
+	by      map[string][]rules.Trigger // which triggers made each policy apply
+	at      time.Time                  // of the last look
+	uptime  time.Duration              // the same
 }
 
 // watchTriggers finds out which policies with triggers apply. It only does anything while whoever
@@ -126,17 +127,24 @@ func (a *Agent) lookAround(s Senser, asked bool) {
 	if len(search) > 0 {
 		found.Seen = s.Search(search)
 	}
-	known, met := []string{}, []string{}
+	known, met, by := []string{}, []string{}, map[string][]rules.Trigger{}
 	for id, w := range wanted {
 		known = append(known, id)
 		if w.Met(found) {
 			met = append(met, id)
+			by[id] = w.MetLeaves(found)
 		}
 	}
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	t.clock, t.wanted, t.around, t.at, t.uptime = t.clock.Looked(now, known, met), wanted, around, a.Now(), now
+	for _, id := range t.clock.Active { // one that is missed for now still applies because of what was met before
+		if _, ok := by[id]; !ok {
+			by[id] = t.by[id]
+		}
+	}
+	t.by = by
 	a.log.Debug("looked for triggers", "met", len(met), "of", len(known), "searched", len(networks)+len(search), "seen", len(found.Seen), "networks", len(found.Networks), "active", len(t.clock.Active))
 	a.follow()
 }

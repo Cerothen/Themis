@@ -276,6 +276,7 @@ func (a *App) Serve(ctx context.Context) error {
 	go a.housekeeping(ctx)
 	go a.watchSilent(ctx)
 	go a.settleBanks(ctx)
+	go a.noteRules(ctx)
 	go a.refreshLists(ctx)
 	if a.Deps.Updates != nil {
 		go a.Deps.Updates.Run(ctx)
@@ -393,6 +394,24 @@ func (a *App) settleBanks(ctx context.Context) {
 	for {
 		if err := a.Deps.SettleBanks(ctx); err != nil && ctx.Err() == nil {
 			slog.Warn("returning banked time", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// noteRules writes down which policies and windows apply where, within a minute of a change.
+func (a *App) noteRules(ctx context.Context) {
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	var seen string
+	for {
+		var err error
+		if seen, err = a.Deps.NoteAllRules(ctx, seen); err != nil && ctx.Err() == nil {
+			slog.Warn("noting the rules in force", "err", err)
 		}
 		select {
 		case <-ctx.Done():

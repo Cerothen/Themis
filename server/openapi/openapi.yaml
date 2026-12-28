@@ -299,6 +299,13 @@ components:
         more:
           description: The range has more entries than fit; the newest are left out
           type: boolean
+        policies:
+          description: Which policies applied when. Known since the server keeps them
+          items:
+            $ref: "#/components/schemas/PolicyTime"
+          type:
+            - array
+            - "null"
         times:
           description: Oldest first
           items:
@@ -306,9 +313,18 @@ components:
           type:
             - array
             - "null"
+        windows:
+          description: Which windows were in force when. Those ahead are as planned now
+          items:
+            $ref: "#/components/schemas/WindowTime"
+          type:
+            - array
+            - "null"
       required:
         - times
         - more
+        - policies
+        - windows
       type: object
     AppfilesFile:
       additionalProperties: false
@@ -2460,7 +2476,7 @@ components:
           description: Another user account of the device is on its screen
           type: boolean
         bankedSeconds:
-          description: How much of the time left is set aside from the bank, and still part of the bank's balance
+          description: How much of the time left the child took from the bank; the balance no longer holds it
           format: int64
           type: integer
         childId:
@@ -2575,6 +2591,28 @@ components:
         - lon
         - at
       type: object
+    DevicesMetTrigger:
+      additionalProperties: false
+      properties:
+        kind:
+          enum:
+            - bluetooth_connected
+            - bluetooth_seen
+            - wifi
+            - wifi_seen
+            - charging
+            - no_internet
+          type: string
+        name:
+          description: Name of the Bluetooth device or Wi-Fi network
+          maxLength: 64
+          type: string
+        policyId:
+          maxLength: 64
+          type: string
+      required:
+        - kind
+      type: object
     DevicesNowReport:
       additionalProperties: false
       properties:
@@ -2597,7 +2635,7 @@ components:
           description: Another user account of the device is on its screen
           type: boolean
         bankedSeconds:
-          description: How much of it is set aside from the bank, and still part of the bank's balance
+          description: How much of it the child took from the bank; the balance no longer holds it
           format: int64
           minimum: 0
           type: integer
@@ -2607,6 +2645,14 @@ components:
         headphones:
           description: That output is headphones
           type: boolean
+        metTriggers:
+          description: Which triggers of those policies were met when the device last looked
+          items:
+            $ref: "#/components/schemas/DevicesMetTrigger"
+          maxItems: 200
+          type:
+            - array
+            - "null"
         package:
           description: App in front
           maxLength: 255
@@ -4462,6 +4508,8 @@ components:
             - taken
             - revoked
             - revoked_window
+            - withdrawn
+            - returned
           type: string
         ref:
           description: The window the time belongs to
@@ -6528,11 +6576,19 @@ components:
         start:
           format: date-time
           type: string
+        windowEnd:
+          format: date-time
+          type: string
         windowRef:
+          type: string
+        windowStart:
+          format: date-time
           type: string
       required:
         - start
         - end
+        - windowStart
+        - windowEnd
         - mode
         - windowRef
       type: object
@@ -6550,6 +6606,48 @@ components:
       required:
         - policyId
         - policyName
+      type: object
+    PolicyTime:
+      additionalProperties: false
+      properties:
+        childId:
+          type: string
+        deviceId:
+          type: string
+        end:
+          description: Now, when it still applies
+          format: date-time
+          type: string
+        name:
+          type: string
+        policyId:
+          type: string
+        position:
+          description: Its place among the linked policies; the lowest decides first
+          format: int64
+          type: integer
+        start:
+          format: date-time
+          type: string
+        triggered:
+          description: It applies only while its triggers are met
+          type: boolean
+        triggers:
+          description: Those that were met; missing when the device's app is too old to tell
+          items:
+            $ref: "#/components/schemas/DevicesMetTrigger"
+          type:
+            - array
+            - "null"
+      required:
+        - childId
+        - deviceId
+        - policyId
+        - name
+        - position
+        - triggered
+        - start
+        - end
       type: object
     PolicyTrigger:
       additionalProperties: false
@@ -7488,10 +7586,18 @@ components:
           type:
             - array
             - "null"
+        windows:
+          description: The windows the entries of the last 3 days name, and the temporary windows of that time
+          items:
+            $ref: "#/components/schemas/SharedWindow"
+          type:
+            - array
+            - "null"
       required:
         - childId
         - bankSeconds
         - ledger
+        - windows
         - usage
         - chores
       type: object
@@ -7565,6 +7671,36 @@ components:
         - seconds
         - deviceId
         - system
+      type: object
+    SharedWindow:
+      additionalProperties: false
+      properties:
+        end:
+          format: date-time
+          type: string
+        limitMinutes:
+          format: int64
+          type: integer
+        mode:
+          enum:
+            - unlimited
+            - time_limited
+            - no_access
+            - pause
+          type: string
+        ref:
+          type: string
+        start:
+          format: date-time
+          type: string
+        stopped:
+          description: A temporary window that ended early, with the time granted in it
+          type: boolean
+      required:
+        - ref
+        - start
+        - end
+        - mode
       type: object
     SignInSettings:
       additionalProperties: false
@@ -8568,6 +8704,9 @@ components:
           type: string
         server:
           type: string
+        triggersMet:
+          description: This server takes metTriggers in that report
+          type: boolean
         triggersNow:
           description: This server takes activePolicies in that report
           type: boolean
@@ -8589,6 +8728,7 @@ components:
         - bankedNow
         - usedNow
         - triggersNow
+        - triggersMet
         - volumeNow
         - appTimes
       type: object
@@ -8847,6 +8987,40 @@ components:
         - earningAllowed
         - allowBank
         - lockStatusBar
+      type: object
+    WindowTime:
+      additionalProperties: false
+      properties:
+        childId:
+          type: string
+        deviceId:
+          type: string
+        end:
+          format: date-time
+          type: string
+        mode:
+          enum:
+            - unlimited
+            - time_limited
+            - no_access
+            - pause
+          type: string
+        name:
+          description: The schedule's name
+          type: string
+        ref:
+          description: "The same for all parts of a window that others interrupt: <schedule>/<number>/<date>, temp/<id>, or outside/<date> outside every window"
+          type: string
+        start:
+          format: date-time
+          type: string
+      required:
+        - childId
+        - deviceId
+        - ref
+        - mode
+        - start
+        - end
       type: object
     WireGuard:
       additionalProperties: false
@@ -16953,7 +17127,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/V2ErrorModel"
           description: Error
-      summary: When apps were in front, and whether the child's time was running
+      summary: When apps were in front, whether the child's time was running, and which policies and windows applied
       tags:
         - Reports
   /api/v1/reports/learning:

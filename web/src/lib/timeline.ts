@@ -62,16 +62,54 @@ export function sessions(spans: Span[]): Session[] {
   return out;
 }
 
-/** When time was counted, whatever app was in front. */
-export function countedTimes(spans: Span[]): View[] {
+/** Stretches of time, oldest first, with those that touch made one. */
+function joined(spans: { start: number; end: number }[], gap: number): View[] {
   const out: View[] = [];
   for (const s of spans) {
-    if (!s.counted) continue;
     const before = out[out.length - 1];
-    if (before && s.start - before[1] <= TOUCH) before[1] = Math.max(before[1], s.end);
+    if (before && s.start - before[1] <= gap) before[1] = Math.max(before[1], s.end);
     else out.push([s.start, s.end]);
   }
   return out;
+}
+
+/** When time was counted, whatever app was in front. */
+export const countedTimes = (spans: Span[]) => joined(spans.filter((s) => s.counted), TOUCH);
+
+/** When the screen was on and unlocked: some app, or the home screen, is in front then. Between two of them can be a few seconds. */
+export const screenTimes = (spans: { start: number; end: number }[]) => joined(spans, 5 * S);
+
+/** From half an hour before the first thing that happened to half an hour after the last, within the range. */
+export function aroundActivity(spans: { start: number; end: number }[], [from, to]: View): View {
+  if (!spans.length) return [from, to];
+  return [Math.max(from, Math.min(...spans.map((s) => s.start)) - 30 * M), Math.min(to, Math.max(...spans.map((s) => s.end)) + 30 * M)];
+}
+
+type Mode = 'unlimited' | 'time_limited' | 'no_access' | 'pause';
+
+/** Red, orange and green, each in steps that are easy to tell apart. */
+export const HUES: Record<Mode, string[]> = {
+  no_access: ['#d6293a', '#ff9a8f', '#8c1230', '#ff5c8a', '#b5482f'],
+  time_limited: ['#f28c0f', '#ffd24a', '#b4500a', '#ffb98a', '#8a6400'],
+  unlimited: ['#2b9e49', '#a4dc3c', '#0b6b50', '#5fd3a4', '#5d7d12'],
+  pause: ['#868e96'],
+};
+
+/** The window itself, on whatever day it is. */
+export const windowKey = (ref: string) => (ref.startsWith('temp/') ? ref : ref.slice(0, ref.lastIndexOf('/')));
+
+/** A colour for every window, by the order in which they first appear. All parts of one window, on every day, have the same. */
+export function windowColors(windows: { ref: string; mode: Mode; start: number }[]): (w: { ref: string; mode: Mode }) => string {
+  const by = new Map<string, string>();
+  const used: Partial<Record<Mode, number>> = {};
+  const key = (w: { ref: string; mode: Mode }) => `${w.mode}|${windowKey(w.ref)}`;
+  for (const w of [...windows].sort((a, b) => a.start - b.start)) {
+    if (by.has(key(w))) continue;
+    const n = used[w.mode] ?? 0;
+    used[w.mode] = n + 1;
+    by.set(key(w), HUES[w.mode][n % HUES[w.mode].length]);
+  }
+  return (w) => by.get(key(w)) ?? HUES[w.mode][0];
 }
 
 /** How long two stretches overlap. */

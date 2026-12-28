@@ -96,6 +96,21 @@ func demoCmd() *cobra.Command {
 						exec(`INSERT INTO app_time (device_id, child_id, package_name, started_at, ended_at, counted) VALUES (?, ?, ?, ?, ?, ?)`, device, child, s.app, entity.Timestamp(from), entity.Timestamp(to), s.counted)
 						from = to.Add(time.Duration(s.pause) * time.Second)
 					}
+					// The rules of that time: a window over another one, and a policy that a trigger brought.
+					begin := at.Add(-3 * time.Hour).Truncate(time.Minute)
+					rule := func(kind, ref, name string, place int, triggers any, mode string, from, to time.Duration) {
+						exec(`INSERT INTO rule_time (device_id, child_id, kind, ref, name, position, triggers_json, mode, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+							device, child, kind, ref, name, place, triggers, mode, entity.Timestamp(begin.Add(from)), entity.Timestamp(begin.Add(to)))
+					}
+					const m = time.Minute
+					rule("policy", "demo-kids", "Kids", 1, nil, "", -4*time.Hour, 5*time.Hour)
+					rule("policy", "demo-car", "In the car", 0, `[{"kind":"bluetooth_connected","name":"Car"}]`, "", 95*m, 140*m)
+					rule("window", "outside/"+day, "", 0, nil, "no_access", -4*time.Hour, -40*m)
+					rule("window", "demo-week/0/"+day, "Weekdays", 0, nil, "time_limited", -40*m, 30*m)
+					rule("window", "demo-homework/0/"+day, "Homework", 0, nil, "time_limited", 30*m, 60*m)
+					rule("window", "demo-week/0/"+day, "Weekdays", 0, nil, "time_limited", 60*m, 95*m)
+					rule("window", "demo-trips/0/"+day, "Trips", 0, nil, "unlimited", 95*m, 140*m)
+					rule("window", "demo-week/0/"+day, "Weekdays", 0, nil, "time_limited", 140*m, 170*m)
 					exec(`INSERT INTO dns_daily (device_id, child_id, day, domain, queries, blocked) VALUES (?, ?, ?, 'example.org', ?, 0)`, device, child, day, 20+back)
 					for q := range 6 {
 						outcome, credit := "correct", 60

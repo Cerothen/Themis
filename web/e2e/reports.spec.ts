@@ -63,11 +63,21 @@ test('the timeline says when apps were open', async ({ app }) => {
   const day = new Date().toISOString().slice(0, 10);
   const span = (pkg: string, label: string, start: string, end: string, counted: boolean, system = false) =>
     ({ childId: 'x', deviceId: 'd', device: 'Kitchen tablet', package: pkg, label, system, start: `${day}T${start}Z`, end: `${day}T${end}Z`, counted });
+  const at = (time: string) => `${day}T${time}Z`;
+  const lane = { childId: 'x', deviceId: 'd' };
   await page.route('**/api/v1/reports/app-times*', (route) => route.fulfill({ json: { more: false, times: [
     span('org.home', 'Home screen', '09:59:50', '10:00:00', false, true),
     span('org.film', 'Films', '10:00:00', '10:20:05', true),
     span('org.film', 'Films', '10:20:05', '10:30:00', false),
     span('org.draw', 'Drawing', '18:00:00', '18:00:42', true),
+  ], policies: [
+    { ...lane, policyId: 'k', name: 'Kids', position: 1, triggered: false, start: at('00:00:00'), end: at('20:00:00') },
+    { ...lane, policyId: 'c', name: 'In the car', position: 0, triggered: true, triggers: [{ kind: 'bluetooth_seen', name: 'Car' }], start: at('10:10:00'), end: at('10:40:00') },
+  ], windows: [
+    { ...lane, ref: 'week/0/x', name: 'Weekdays', mode: 'time_limited', start: at('09:00:00'), end: at('10:15:00') },
+    { ...lane, ref: 'car/0/x', name: 'Trips', mode: 'unlimited', start: at('10:15:00'), end: at('10:40:00') },
+    { ...lane, ref: 'week/0/x', name: 'Weekdays', mode: 'time_limited', start: at('10:40:00'), end: at('20:00:00') },
+    { ...lane, ref: 'outside/x', mode: 'no_access', start: at('20:00:00'), end: at('23:59:00') },
   ] } }));
   await page.goto('/reports/usage');
   // Every report starts with today.
@@ -79,6 +89,16 @@ test('the timeline says when apps were open', async ({ app }) => {
   await expect(rows.last()).toContainText('30m');
   await expect(rows.last()).toContainText('20m 5s');
 
+  // It opens around what happened, so the evening's window isn't in view until everything is.
+  await expect(box.getByRole('img', { name: /Outside every window/ })).toHaveCount(0);
+  const parts = box.getByRole('img', { name: /^Weekdays.*Time limited/ });
+  await expect(parts).toHaveCount(2);
+  const color = (n: number) => parts.nth(n).evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(await color(0)).toBe(await color(1));
+  await box.getByRole('img', { name: /In the car/ }).hover();
+  await expect(page.getByText('Applied because of: Can see Bluetooth “Car”')).toBeVisible();
+  await expect(box.getByRole('img', { name: /Kids.*Applies always/ })).toBeVisible();
+
   // A click goes close to one app, and the table follows.
   await box.getByRole('button', { name: /Films/ }).click();
   await expect(rows).toHaveCount(1);
@@ -86,6 +106,7 @@ test('the timeline says when apps were open', async ({ app }) => {
   await expect(page.getByText('Counted: 20m 5s')).toBeVisible();
   await box.getByRole('button', { name: 'Show everything' }).click();
   await expect(rows).toHaveCount(2);
+  await expect(box.getByRole('img', { name: /Outside every window/ })).toBeVisible();
 
   // The wheel zooms with Ctrl only, and dragging moves.
   const bar = (await box.getByRole('button', { name: /Drawing/ }).boundingBox())!;

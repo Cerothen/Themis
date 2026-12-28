@@ -66,17 +66,17 @@ test('home, asking, chores, the bank and what parents see', async ({ page, pc })
   // It is part of the time left at once, though it is drawn only when the window's own time is used up.
   await expect(page.getByRole('heading', { name: /^1 h 3[45] min/ })).toBeVisible();
   await expect(page.getByText('5 min from your bank')).toBeVisible();
-  await expect(page.getByText('Added to this session5 min')).toBeVisible();
+  await expect(page.getByText('Added to your time5 min')).toBeVisible();
   await shot(page, 'home-banked');
   await page.getByRole('button', { name: 'Put time back' }).click();
   await shot(page, 'bank');
   await page.getByRole('slider').last().fill('3');
   await page.getByRole('button', { name: 'Put it back' }).click();
-  await expect(page.getByText('Added to this session2 min')).toBeVisible();
+  await expect(page.getByText('Added to your time2 min')).toBeVisible();
   await page.getByRole('button', { name: 'Put time back' }).click();
   await page.getByRole('button', { name: 'Put it back' }).click(); // all that is left of it
   await expect(page.getByRole('heading', { name: /^1 h (29|30) min$/ })).toBeVisible();
-  await expect(page.getByText('Added to this session')).toBeHidden();
+  await expect(page.getByText('Added to your time')).toBeHidden();
   await page.getByRole('button', { name: 'What parents can see' }).click();
   await expect(page.getByText('Apps used, when and for how long')).toBeVisible();
   await page.keyboard.press('Escape');

@@ -3262,7 +3262,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** When apps were in front, and whether the child's time was running */
+        /** When apps were in front, whether the child's time was running, and which policies and windows applied */
         get: operations["report-app-times"];
         put?: never;
         post?: never;
@@ -4183,8 +4183,12 @@ export interface components {
             readonly $schema?: string;
             /** @description The range has more entries than fit; the newest are left out */
             more: boolean;
+            /** @description Which policies applied when. Known since the server keeps them */
+            policies: components["schemas"]["PolicyTime"][] | null;
             /** @description Oldest first */
             times: components["schemas"]["AppTime"][] | null;
+            /** @description Which windows were in force when. Those ahead are as planned now */
+            windows: components["schemas"]["WindowTime"][] | null;
         };
         AppfilesFile: {
             /**
@@ -5238,7 +5242,7 @@ export interface components {
             away?: boolean;
             /**
              * Format: int64
-             * @description How much of the time left is set aside from the bank, and still part of the bank's balance
+             * @description How much of the time left the child took from the bank; the balance no longer holds it
              */
             bankedSeconds?: number;
             childId?: string;
@@ -5304,6 +5308,13 @@ export interface components {
             /** @description gps, network, fused or passive */
             provider?: string;
         };
+        DevicesMetTrigger: {
+            /** @enum {string} */
+            kind: "bluetooth_connected" | "bluetooth_seen" | "wifi" | "wifi_seen" | "charging" | "no_internet";
+            /** @description Name of the Bluetooth device or Wi-Fi network */
+            name?: string;
+            policyId?: string;
+        };
         DevicesNowReport: {
             /**
              * Format: uri
@@ -5317,13 +5328,15 @@ export interface components {
             away?: boolean;
             /**
              * Format: int64
-             * @description How much of it is set aside from the bank, and still part of the bank's balance
+             * @description How much of it the child took from the bank; the balance no longer holds it
              */
             bankedSeconds?: number;
             /** @description Who is using the tablet; empty when no one is */
             childId?: string;
             /** @description That output is headphones */
             headphones?: boolean;
+            /** @description Which triggers of those policies were met when the device last looked */
+            metTriggers?: components["schemas"]["DevicesMetTrigger"][] | null;
             /** @description App in front */
             package?: string;
             /**
@@ -6162,7 +6175,7 @@ export interface components {
             at: string;
             childId: string;
             /** @enum {string} */
-            kind: "used" | "earned" | "banked" | "bank_spent" | "granted" | "expired" | "taken" | "revoked" | "revoked_window";
+            kind: "used" | "earned" | "banked" | "bank_spent" | "granted" | "expired" | "taken" | "revoked" | "revoked_window" | "withdrawn" | "returned";
             /** @description The window the time belongs to */
             ref?: string;
             /** Format: int64 */
@@ -6985,13 +6998,39 @@ export interface components {
             source?: components["schemas"]["PolicySource"];
             /** Format: date-time */
             start: string;
+            /** Format: date-time */
+            windowEnd: string;
             windowRef: string;
+            /** Format: date-time */
+            windowStart: string;
         };
         PolicySource: {
             blockId?: string;
             blockName?: string;
             policyId: string;
             policyName: string;
+        };
+        PolicyTime: {
+            childId: string;
+            deviceId: string;
+            /**
+             * Format: date-time
+             * @description Now, when it still applies
+             */
+            end: string;
+            name: string;
+            policyId: string;
+            /**
+             * Format: int64
+             * @description Its place among the linked policies; the lowest decides first
+             */
+            position: number;
+            /** Format: date-time */
+            start: string;
+            /** @description It applies only while its triggers are met */
+            triggered: boolean;
+            /** @description Those that were met; missing when the device's app is too old to tell */
+            triggers?: components["schemas"]["DevicesMetTrigger"][] | null;
         };
         PolicyTrigger: {
             /** @description Bluetooth address, or that of the Wi-Fi network's router, as 00:11:22:AA:BB:CC. It decides wherever the system tells it */
@@ -7425,6 +7464,8 @@ export interface components {
             request?: components["schemas"]["RequestStatus"];
             /** @description Last 3 days */
             usage: components["schemas"]["SharedUsage"][] | null;
+            /** @description The windows the entries of the last 3 days name, and the temporary windows of that time */
+            windows: components["schemas"]["SharedWindow"][] | null;
         };
         SharedLedger: {
             /** @description The newest entry summed */
@@ -7460,6 +7501,19 @@ export interface components {
             seconds: number;
             /** @description Part of the system, such as the launcher or the settings: shown to the child only where time.count_system_apps is on */
             system: boolean;
+        };
+        SharedWindow: {
+            /** Format: date-time */
+            end: string;
+            /** Format: int64 */
+            limitMinutes?: number;
+            /** @enum {string} */
+            mode: "unlimited" | "time_limited" | "no_access" | "pause";
+            ref: string;
+            /** Format: date-time */
+            start: string;
+            /** @description A temporary window that ended early, with the time granted in it */
+            stopped?: boolean;
         };
         SignInSettings: {
             /**
@@ -7960,6 +8014,8 @@ export interface components {
             bankedNow: boolean;
             minAgent: string;
             server: string;
+            /** @description This server takes metTriggers in that report */
+            triggersMet: boolean;
             /** @description This server takes activePolicies in that report */
             triggersNow: boolean;
             updateAgent: boolean;
@@ -8078,6 +8134,20 @@ export interface components {
             readonly position: number;
             /** @description Apps allowed during no_access */
             softwareGroupId?: string;
+            start: string;
+        };
+        WindowTime: {
+            childId: string;
+            deviceId: string;
+            /** Format: date-time */
+            end: string;
+            /** @enum {string} */
+            mode: "unlimited" | "time_limited" | "no_access" | "pause";
+            /** @description The schedule's name */
+            name?: string;
+            /** @description The same for all parts of a window that others interrupt: <schedule>/<number>/<date>, temp/<id>, or outside/<date> outside every window */
+            ref: string;
+            /** Format: date-time */
             start: string;
         };
         WireGuard: {

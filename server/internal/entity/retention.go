@@ -13,6 +13,7 @@ type DataKind struct {
 	DateOnly    bool   // TimeColumn holds YYYY-MM-DD
 	Filter      string // extra condition: only rows that are finished
 	DefaultDays int    // 0 = keep forever
+	With        string // a table with an ended_at whose rows are kept as long
 }
 
 // DataKinds lists everything Settings > Retention controls. Files on disk
@@ -22,7 +23,7 @@ var DataKinds = []DataKind{
 	{ID: "web_history", Table: "web_visit", TimeColumn: "visited_at", DefaultDays: 30},
 	{ID: "dns_lookups", Table: "dns_daily", TimeColumn: "day", DateOnly: true, DefaultDays: 30},
 	{ID: "usage", Table: "usage_daily", TimeColumn: "day", DateOnly: true, DefaultDays: 30},
-	{ID: "app_times", Table: "app_time", TimeColumn: "started_at", DefaultDays: 30},
+	{ID: "app_times", Table: "app_time", TimeColumn: "started_at", DefaultDays: 30, With: "rule_time"},
 	{ID: "calls", Table: "call_log", TimeColumn: "started_at", DefaultDays: 30},
 	{ID: "game_sessions", Table: "custom_game_session", TimeColumn: "played_at", DefaultDays: 30},
 	{ID: "locations", Table: "location_point", TimeColumn: "at", DefaultDays: 30},
@@ -88,6 +89,11 @@ func Prune(ctx context.Context, q Querier, now time.Time) (map[string]int64, err
 			return out, err
 		}
 		out[k.ID], _ = res.RowsAffected()
+		if k.With != "" {
+			if _, err := q.ExecContext(ctx, "DELETE FROM "+k.With+" WHERE ended_at < ?", arg); err != nil {
+				return out, err
+			}
+		}
 	}
 	return out, nil
 }

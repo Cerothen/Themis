@@ -126,7 +126,13 @@ data class NowReport(
     val headphones: Boolean? = null,
     /** Policies whose triggers are met. */
     val activePolicies: List<String>? = null,
+    /** The triggers that make them apply. */
+    val metTriggers: List<MetTrigger>? = null,
 )
+
+/** One thing the device noticed that makes a policy apply. */
+@Serializable
+data class MetTrigger(val policyId: String, val kind: String, val name: String? = null)
 
 @Serializable
 data class Command(val id: String, val kind: String, val payload: JsonElement? = null)
@@ -339,7 +345,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     private data class SessionBody(val certificate: String, val nonce: String? = null, val signature: String? = null, val info: Info)
 
     @Serializable
-    data class Handshake(val server: String = "", val minAgent: String = "", val updateAgent: Boolean = false, val updateServer: Boolean = false, val bankedNow: Boolean = false, val usedNow: Boolean = false, val volumeNow: Boolean = false, val triggersNow: Boolean = false, val appTimes: Boolean = false)
+    data class Handshake(val server: String = "", val minAgent: String = "", val updateAgent: Boolean = false, val updateServer: Boolean = false, val bankedNow: Boolean = false, val usedNow: Boolean = false, val volumeNow: Boolean = false, val triggersNow: Boolean = false, val triggersMet: Boolean = false, val appTimes: Boolean = false)
 
     /** The server knows [NowReport.bankedSeconds]. One from before it refuses the whole report. */
     @Volatile var takesBanked = false
@@ -350,6 +356,8 @@ class ServerClient(private val store: Store, private val appVersion: String) {
     @Volatile var takesVolume = false
         private set
     @Volatile var takesTriggers = false
+        private set
+    @Volatile var takesMet = false
         private set
     /** The server knows events of the type [DeviceEvent.APP_TIME]. */
     @Volatile var takesAppTimes = false
@@ -403,6 +411,7 @@ class ServerClient(private val store: Store, private val appVersion: String) {
         takesUsed = h.usedNow
         takesVolume = h.volumeNow
         takesTriggers = h.triggersNow
+        takesMet = h.triggersMet
         takesAppTimes = h.appTimes
         store.handshake = when { h.updateAgent -> "update_agent"; h.updateServer -> "update_server"; else -> null }
     }

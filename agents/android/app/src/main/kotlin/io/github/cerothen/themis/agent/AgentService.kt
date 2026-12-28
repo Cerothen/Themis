@@ -512,7 +512,8 @@ class AgentService : Service(), Commands.Host {
         val now = NowReport(child, state, remaining, fg?.takeIf { it != packageName }, true.takeIf { !DeviceUsers.inFront(this) },
             policy?.plannedBank?.takeIf { remaining != null && it > 0 && app.client.takesBanked },
             policy?.usedOfRemaining?.takeIf { remaining != null && app.client.takesUsed }, loud?.first, loud?.second,
-            app.store.active.sorted().takeIf { app.client.takesTriggers && it.isNotEmpty() })
+            app.store.active.sorted().takeIf { app.client.takesTriggers && it.isNotEmpty() },
+            app.store.active.sorted().flatMap { id -> triggers.by[id].orEmpty().map { MetTrigger(id, it.kind, it.name.ifEmpty { null }) } }.takeIf { app.client.takesMet && it.isNotEmpty() })
         val last = lastNow
         val elapsed = SystemClock.elapsedRealtime() - lastNowAt
         val changed = last == null || last.copy(remainingSeconds = null, bankedSeconds = null, usedSeconds = null) != now.copy(remainingSeconds = null, bankedSeconds = null, usedSeconds = null)

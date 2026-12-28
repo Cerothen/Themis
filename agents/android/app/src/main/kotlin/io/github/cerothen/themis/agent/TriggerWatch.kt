@@ -37,6 +37,7 @@ class TriggerWatch(private val app: AgentApp, private val around: Surroundings, 
                 if (wanted.isEmpty()) {
                     clock = TriggerClock()
                     checkedFor = null
+                    by = emptyMap()
                     use(emptySet())
                     continue
                 }
@@ -77,6 +78,9 @@ class TriggerWatch(private val app: AgentApp, private val around: Surroundings, 
         unsure(Trigger.SEEN, setOf(Trigger.SEEN)).let { if (it.isNotEmpty()) facts = facts.copy(seen = around.search(it)) }
         val met = wanted.filterValues { it.met(facts) }.keys
         clock = clock.checked(SystemClock.elapsedRealtime(), wanted.keys, met)
+        // One that is missed for now still applies because of what was met before.
+        val before = by
+        by = clock.active.associateWith { id -> wanted[id]?.takeIf { id in met }?.metLeaves(facts) ?: before[id].orEmpty() }
         last = Look(System.currentTimeMillis(), met)
         DebugLog.d(TAG) { "met ${met.size} of ${wanted.size}, in force ${clock.active.size}; on Wi-Fi \"${facts.wifi?.name ?: "?"}\", networks ${facts.networks.size}, Bluetooth ${facts.connected.size}, power ${facts.charging}, offline ${facts.offline}" }
         use(clock.active)
@@ -106,6 +110,10 @@ class TriggerWatch(private val app: AgentApp, private val around: Surroundings, 
     }
 
     @Volatile private var lastCheckAt = -TAPPED_MS
+
+    /** Which triggers made each policy apply. */
+    @Volatile var by: Map<String, List<Trigger>> = emptyMap()
+        private set
 
     /** For the status page. */
     class Look(val at: Long, val met: Set<String>)

@@ -835,9 +835,16 @@ func (a *Agent) report(p *rules.Policy, front string) *api.Now {
 	}
 	if a.Client.Handshake().TriggersNow && a.seat.Active() {
 		n.Active = a.triggers.clock.Active
+		if a.Client.Handshake().TriggersMet {
+			for _, id := range n.Active {
+				for _, t := range a.triggers.by[id] {
+					n.Met = append(n.Met, api.MetTrigger{PolicyID: id, Kind: t.Kind, Name: t.Name})
+				}
+			}
+		}
 	}
 	since := time.Since(a.nowAt)
-	same := slices.Equal(n.Active, a.now.Active) && n.State == a.now.State && n.ChildID == a.now.ChildID && n.Package == a.now.Package && n.Headphones == a.now.Headphones &&
+	same := slices.Equal(n.Active, a.now.Active) && slices.Equal(n.Met, a.now.Met) && n.State == a.now.State && n.ChildID == a.now.ChildID && n.Package == a.now.Package && n.Headphones == a.now.Headphones &&
 		(n.VolumeMax == nil || a.now.VolumeMax != nil && *n.VolumeMax == *a.now.VolumeMax)
 	minute := n.Remaining != nil && a.now.Remaining != nil && *n.Remaining/60 != *a.now.Remaining/60 && since > 55*time.Second
 	if same && !minute && since < 10*time.Minute {

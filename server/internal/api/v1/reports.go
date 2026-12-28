@@ -57,8 +57,10 @@ type AppTime struct {
 
 // AppTimes is the timeline of Reports > Usage.
 type AppTimes struct {
-	Times []AppTime `json:"times" doc:"Oldest first"`
-	More  bool      `json:"more" doc:"The range has more entries than fit; the newest are left out"`
+	Times    []AppTime    `json:"times" doc:"Oldest first"`
+	More     bool         `json:"more" doc:"The range has more entries than fit; the newest are left out"`
+	Policies []PolicyTime `json:"policies" doc:"Which policies applied when. Known since the server keeps them"`
+	Windows  []WindowTime `json:"windows" doc:"Which windows were in force when. Those ahead are as planned now"`
 }
 
 // maxAppTimes is some weeks of a child who switches between apps all day.
@@ -282,7 +284,7 @@ func registerReports(api huma.API, d *Deps) {
 			return &struct{ Body UsageReport }{r}, nil
 		})
 
-	huma.Register(api, huma.Operation{OperationID: "report-app-times", Method: http.MethodGet, Path: Prefix + "/reports/app-times", Tags: tags, Summary: "When apps were in front, and whether the child's time was running"},
+	huma.Register(api, huma.Operation{OperationID: "report-app-times", Method: http.MethodGet, Path: Prefix + "/reports/app-times", Tags: tags, Summary: "When apps were in front, whether the child's time was running, and which policies and windows applied"},
 		func(ctx context.Context, in *struct {
 			ChildIDs []string `query:"childId,explode" required:"true" minItems:"1" maxItems:"100" doc:"Repeat it for several children"`
 			ReportDays
@@ -310,7 +312,11 @@ func registerReports(api huma.API, d *Deps) {
 				return nil, err
 			}
 			more := len(list) > maxAppTimes
-			return &struct{ Body AppTimes }{AppTimes{list[:min(len(list), maxAppTimes)], more}}, nil
+			policies, windows, err := d.ruleTimes(ctx, string(ids), span.Since, span.Before)
+			if err != nil {
+				return nil, err
+			}
+			return &struct{ Body AppTimes }{AppTimes{list[:min(len(list), maxAppTimes)], more, policies, windows}}, nil
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "report-activity", Method: http.MethodGet, Path: Prefix + "/reports/activity", Tags: tags, Summary: "A child's domains, web pages and calls"},

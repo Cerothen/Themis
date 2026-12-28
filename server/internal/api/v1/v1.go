@@ -76,6 +76,8 @@ type Deps struct {
 	env      *crud.Env
 	// requiring keeps two rounds of InstallRequired from asking for the same app twice.
 	requiring sync.Mutex
+	// noting keeps two rounds of NoteRules from writing the same thing twice.
+	noting sync.Mutex
 }
 
 // Register adds every /api/v1 route.

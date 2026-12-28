@@ -35,6 +35,9 @@ data class Trigger(val op: String = "", val items: List<Trigger> = emptyList(), 
     /** Every single trigger in it. */
     fun leaves(): List<Trigger> = if (op.isEmpty()) listOf(this) else items.flatMap { it.leaves() }
 
+    /** Every single trigger in it that is met. */
+    fun metLeaves(f: Facts): List<Trigger> = leaves().filter { it.met(f) }
+
     /** The address decides where both sides have one, because a name can be copied. */
     fun fits(d: Nearby): Boolean =
         if (address.isNotEmpty() && d.address.isNotEmpty()) address.equals(d.address, ignoreCase = true)

@@ -18,6 +18,18 @@ type Trigger struct {
 	Address string    `json:"address,omitempty" maxLength:"17" doc:"Bluetooth address, or that of the Wi-Fi network's router, as 00:11:22:AA:BB:CC. It decides wherever the system tells it"`
 }
 
+// Leaves are the single triggers in it.
+func (t *Trigger) Leaves() []Trigger {
+	if t.Op == "" {
+		return []Trigger{*t}
+	}
+	var out []Trigger
+	for i := range t.Items {
+		out = append(out, t.Items[i].Leaves()...)
+	}
+	return out
+}
+
 // Limits of what a person can build. Every policy with triggers doubles the rule sets a device is
 // sent, so a chain holds only a few.
 const (

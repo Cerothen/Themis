@@ -33,6 +33,7 @@ Learning: `game` (built-in and custom; `arcade` is the kind of the active versio
 
 | Kind | Table |
 | --- | --- |
+| Rules in force | `rule_time`: which policies (with the triggers that were met) and windows applied to a child on a device and when. Written when the rules change; windows as far ahead as they are known, policies with an open end. Kept as long as `app_time` |
 | App time | `usage_daily` (totals, also `arcade:<key>`), `app_time` (from when to when each app was in front, and whether time was counted) |
 | Web pages, domains | `web_visit`, `dns_daily`, `dns_hidden` |
 | Calls | `call_log` |

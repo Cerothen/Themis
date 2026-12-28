@@ -57,6 +57,7 @@ type Handshake struct {
 	UsedNow      bool   `json:"usedNow"`     // it knows Now.Used
 	VolumeNow    bool   `json:"volumeNow"`   // it knows Now.VolumeMax
 	TriggersNow  bool   `json:"triggersNow"` // it knows Now.Active
+	TriggersMet  bool   `json:"triggersMet"` // it knows Now.Met
 	AppTimes     bool   `json:"appTimes"`    // it knows events of the type app_time
 }
 
@@ -82,6 +83,15 @@ type Now struct {
 	Headphones bool `json:"headphones,omitempty"`
 	// Active are the policies whose triggers are met.
 	Active []string `json:"activePolicies,omitempty"`
+	// Met are the triggers that make them apply.
+	Met []MetTrigger `json:"metTriggers,omitempty"`
+}
+
+// MetTrigger is one thing the device noticed that makes a policy apply.
+type MetTrigger struct {
+	PolicyID string `json:"policyId"`
+	Kind     string `json:"kind"`
+	Name     string `json:"name,omitempty"`
 }
 
 // Event is something that happened on the computer. Which fields matter depends on Type.
