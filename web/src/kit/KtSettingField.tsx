@@ -1,11 +1,14 @@
-import { Box, Group, NumberInput, SegmentedControl, Select, Slider, Stack, Switch, Text } from '@mantine/core';
+import { ActionIcon, Box, Button, Group, NumberInput, SegmentedControl, Select, Slider, Stack, Switch, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconDeviceMobileStar, IconUserStar } from '@tabler/icons-react';
+import { IconDeviceMobileStar, IconPlus, IconUserStar, IconX } from '@tabler/icons-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Schemas } from '../api/client';
 import { Info } from '../help/help';
 import { useRegistryText } from '../lib/registryText';
 import { AppField, nameOf, useKnownApps } from './AppField';
+import { problemText } from '../lib/problems';
+import { appRule } from '../lib/validate';
 import { KtTip } from './KtTip';
 import { KtSupportBadge } from './KtSupportBadge';
 
@@ -88,6 +91,7 @@ export function KtSettingField({
         <Select aria-label={reg(setting.name)} value={String(shown ?? '')} data={(setting.options ?? []).map((o) => ({ value: o.value, label: reg(o.name) }))} disabled={lock} allowDeselect={false} onChange={(v) => v && onChange(v)} />
       )}
       {setting.type === 'app' && <AppSetting setting={setting} value={String(shown ?? '')} disabled={lock} onChange={onChange} />}
+      {setting.type === 'apps' && <AppsSetting setting={setting} value={Array.isArray(shown) ? shown.map(String) : []} disabled={lock} onChange={onChange} />}
       {error && <Text size="xs" c="red">{error}</Text>}
       {unset && (
         <Text size="xs" c="dimmed">
@@ -104,6 +108,48 @@ function AppSetting({ setting, value, disabled, onChange }: { setting: Setting; 
   const known = useKnownApps('android').filter((a) => setting.role !== 'home' || a.home);
   const app = known.find((a) => a.package === value);
   return <AppField aria-label={reg(setting.name)} known={known} value={value} placeholder={setting.none && reg(setting.none)} description={app && nameOf(app)} inputWrapperOrder={['input', 'description']} clearable disabled={disabled} onChange={(v) => onChange(v.trim())} />;
+}
+
+/** A list of apps, written the way software groups have them. */
+function AppsSetting({ setting, value, disabled, onChange }: { setting: Setting; value: string[]; disabled: boolean; onChange: (v: string[]) => void }) {
+  const { t } = useTranslation();
+  const reg = useRegistryText();
+  const os = setting.os?.[0] ?? 'windows';
+  const known = useKnownApps(os);
+  const taken = new Set(value.map((v) => v.toLowerCase()));
+  const [text, setText] = useState('');
+  const [wrong, setWrong] = useState<string>();
+  const add = () => {
+    const q = text.trim().toLowerCase();
+    if (!q) return;
+    const id = (known.find((a) => a.package.toLowerCase() === q) ?? known.find((a) => a.label.toLowerCase() === q))?.package ?? text.trim();
+    const bad = appRule(os)(id);
+    setWrong(bad && problemText(bad));
+    if (bad) return;
+    setText('');
+    if (!taken.has(id.toLowerCase())) onChange([...value, id]);
+  };
+  const rows = value.map((id) => ({ id, app: known.find((a) => a.package.toLowerCase() === id.toLowerCase()) })).sort((a, b) => (a.app ? nameOf(a.app) : a.id).localeCompare(b.app ? nameOf(b.app) : b.id));
+  return (
+    <Stack gap="xs">
+      {!disabled && (
+        <Group gap="xs" align="flex-start" wrap="nowrap">
+          <AppField aria-label={reg(setting.name)} known={known} taken={taken} value={text} error={wrong} style={{ flex: 1 }} onChange={(v) => { setWrong(undefined); setText(v); }} />
+          <Button variant="light" leftSection={<IconPlus size={14} />} disabled={!text.trim()} onClick={add}>{t('f.addApp')}</Button>
+        </Group>
+      )}
+      {!rows.length && <Text size="sm" c="dimmed">{reg(setting.none ?? '')}</Text>}
+      {rows.map(({ id, app }) => (
+        <Group key={id} justify="space-between" wrap="nowrap" gap="xs">
+          <div style={{ minWidth: 0 }}>
+            <Text size="sm">{app ? nameOf(app) : id}</Text>
+            {app && <Text size="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>{id}</Text>}
+          </div>
+          {!disabled && <ActionIcon variant="subtle" color="red" aria-label={`${t('links.remove')}: ${app ? nameOf(app) : id}`} onClick={() => onChange(value.filter((v) => v !== id))}><IconX size={16} /></ActionIcon>}
+        </Group>
+      ))}
+    </Stack>
+  );
 }
 
 /** Marks a setting that the other kind of policy doesn't have. */
@@ -123,6 +169,7 @@ export function valueText(s: Setting | undefined, v: unknown, t: (k: string) => 
   if (typeof v === 'boolean') return t(v ? 'settings.on' : 'settings.off');
   const option = s?.options?.find((o) => o.value === v);
   if (option) return reg(option.name);
+  if (Array.isArray(v)) return v.length ? v.join(', ') : reg(s?.none ?? '');
   if (s?.type === 'app' && !v) return reg(s.none ?? '');
   return typeof v === 'number' && s?.unit ? `${v} ${reg(s.unit)}` : String(v ?? '');
 }
@@ -130,7 +177,7 @@ export function valueText(s: Setting | undefined, v: unknown, t: (k: string) => 
 /** The registry default; some settings have one per operating system. */
 function defaultFor(s: Setting, os?: string): unknown {
   const d = s.default;
-  if (!d || typeof d !== 'object') return d;
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return d;
   const per = d as Record<string, unknown>;
   return per[os ?? 'android'] ?? Object.values(per)[0];
 }

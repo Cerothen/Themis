@@ -30,7 +30,8 @@ type web struct {
 
 	mu     sync.Mutex
 	plan   *core.Plan
-	filter error // why the filter can't be used now
+	cut    []string // programs that lose the network, as account|file
+	filter error    // why the filter can't be used now
 	dns    []string
 	poke   chan struct{}
 
@@ -43,6 +44,7 @@ type changes struct {
 	DNS      map[string]adapterDNS  `json:"dns"`      // by the adapter's GUID
 	Policies map[string][]policy    `json:"policies"` // by account
 	Firewall []string               `json:"firewall"` // accounts
+	Cut      []string               `json:"cut"`      // programs without network, as account|file
 	Tunnel   string                 `json:"tunnel"`   // its configuration
 	Screen   map[string]screenTimes `json:"screen"`   // by power plan
 	Last     []string               `json:"last"`     // DNS servers that were in use
@@ -140,6 +142,10 @@ func (w *web) settle(p *core.Plan) {
 	if gone {
 		return
 	}
+	w.mu.Lock()
+	cut := w.cut
+	w.mu.Unlock()
+	warn("the firewall", w.block(cut))
 	// At the sign-in screen things stay as they are; the next account may be the same one.
 	if p.Filter && ready {
 		warn("the DNS servers", w.point())
@@ -164,11 +170,11 @@ func (w *web) settle(p *core.Plan) {
 // lift undoes everything.
 func (w *web) lift() error {
 	w.mu.Lock()
-	w.plan = nil
+	w.plan, w.cut = nil, nil
 	w.mu.Unlock()
 	w.doing.Lock()
 	defer w.doing.Unlock()
-	errs := []error{w.unpoint(), w.tunnel(""), w.screen(0)}
+	errs := []error{w.unpoint(), w.tunnel(""), w.screen(0), w.block(nil)}
 	for _, sid := range slices.Clone(w.s.Firewall) {
 		errs = append(errs, w.firewall(sid, false))
 	}
@@ -178,12 +184,15 @@ func (w *web) lift() error {
 	return errors.Join(errs...)
 }
 
-// release gives the DNS servers back while the service doesn't run.
+// release gives the DNS servers and the network back while the service doesn't run.
 func (w *web) release() {
 	w.doing.Lock()
 	defer w.doing.Unlock()
 	if err := w.unpoint(); err != nil {
 		w.log.Error("could not give the DNS servers back", "err", err)
+	}
+	if err := w.block(nil); err != nil {
+		w.log.Error("could not give programs the network back", "err", err)
 	}
 }
 

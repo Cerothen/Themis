@@ -103,12 +103,14 @@ type helper struct {
 
 	mu    sync.Mutex
 	cover bool
-	stop  *time.Timer // of the ringing
+	still map[uint32]bool // suspended programs: calls into them don't return
+	stop  *time.Timer     // of the ringing
 }
 
 const (
 	wmDestroy, wmSize, wmClose, wmPaint     = 0x2, 0x5, 0x10, 0xf
 	wmDisplayChange, wmTimer, wmActivate    = 0x7e, 0x113, 0x6
+	wmQueryEndSession                       = 0x11
 	wmJob, wmTray, wmDPIChanged, wmSetFocus = 0x8001, 0x8002, 0x2e0, 0x7
 	styleWindow, stylePopup                 = 0xcf0000 | 0x2000000, 0x80000000 | 0x2000000 // with WS_CLIPCHILDREN
 	topmost, swpShow, swpFrame, swpNoMove   = ^uintptr(0), 0x40, 0x20, 0x3
@@ -205,6 +207,23 @@ func (h *helper) handle(kind string, data json.RawMessage) (any, error) {
 			}
 		}
 		return n, nil
+	case "windows": // the programs that somebody can see or switch to
+		return shownPIDs(), nil
+	case "still":
+		var pids []uint32
+		if err := read(&pids); err != nil {
+			return nil, err
+		}
+		still := map[uint32]bool{}
+		for _, p := range pids {
+			still[p] = true
+		}
+		// On the windows' thread, so that nothing is in the middle of a call into one of them.
+		h.do(func() {
+			h.mu.Lock()
+			h.still = still
+			h.mu.Unlock()
+		})
 	case "shot":
 		if onSecure() {
 			return nil, errSecure
@@ -333,6 +352,7 @@ func (h *helper) windows() error {
 		return errors.New("no window")
 	}
 	h.tray(0, nil)
+	call(kernel32.NewProc("SetProcessShutdownParameters"), 0x3ff, 0) // is told of the end before all others
 	u32("SetTimer", h.window, 1, 400, 0)
 	u32("PostMessageW", h.window, wmJob, 0, 0) // for what the service asked before there was a window
 	pump()
@@ -403,6 +423,11 @@ func (h *helper) proc(w, m, wp, lp uintptr) uintptr {
 			go func() { _ = h.wire.tell("home", nil) }()
 		}
 		return 0
+	case wmQueryEndSession:
+		if w == h.window { // suspended programs couldn't answer this, and Windows would end them
+			_ = h.wire.ask("leaving", nil, nil, 3*time.Second)
+		}
+		return 1
 	case wmDestroy:
 		if w == h.window {
 			h.tray(2, nil)
@@ -583,6 +608,13 @@ func (h *helper) front() {
 	other := uintptr(windows.GetForegroundWindow())
 	mine := call(kernel32.NewProc("GetCurrentThreadId"))
 	theirs := u32("GetWindowThreadProcessId", other, 0)
+	if h.isStill(other) {
+		// Joining the queue of a suspended program would stop this one too. Windows also lets a
+		// program come to the front after the Alt key.
+		theirs = 0
+		u32("keybd_event", 0x12, 0, 0, 0)
+		u32("keybd_event", 0x12, 0, 2, 0)
+	}
 	if theirs != 0 && theirs != mine {
 		u32("AttachThreadInput", mine, theirs, 1)
 		defer u32("AttachThreadInput", mine, theirs, 0)
@@ -594,6 +626,13 @@ func (h *helper) front() {
 	u32("SetWindowPos", h.window, place, 0, 0, 0, 0, swpNoMove|swpShow)
 	u32("BringWindowToTop", h.window)
 	u32("SetForegroundWindow", h.window)
+}
+
+// isStill reports whether a window belongs to a suspended program.
+func (h *helper) isStill(w uintptr) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.still) > 0 && (h.still[windowPID(w)] || h.still[appPID(w)])
 }
 
 func (h *helper) uncover() {
@@ -749,6 +788,38 @@ func windowPID(w uintptr) uint32 {
 	return pid
 }
 
+// appPID is the program a window shows: a Store app lives inside a frame of Windows'.
+func appPID(w uintptr) uint32 {
+	pid := windowPID(w)
+	if windowClass(w) == "ApplicationFrameWindow" {
+		for _, c := range partsOf(w) {
+			if p := windowPID(c); p != pid && windowClass(c) == "Windows.UI.Core.CoreWindow" {
+				return p
+			}
+		}
+	}
+	return pid
+}
+
+// shownPIDs are the programs with a window of the kind that stands in the taskbar.
+func shownPIDs() []uint32 {
+	const style, owner, toolWindow, appWindow, noActivate = ^uintptr(19), 4, 0x80, 0x40000, 0x8000000
+	out := []uint32{}
+	for _, w := range topWindows() {
+		if u32("IsWindowVisible", w) == 0 {
+			continue
+		}
+		ex := u32("GetWindowLongPtrW", w, style)
+		if ex&appWindow == 0 && (ex&(toolWindow|noActivate) != 0 || u32("GetWindow", w, owner) != 0) {
+			continue
+		}
+		if p := appPID(w); p != 0 && !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 func windowClass(w uintptr) string {
 	buf := make([]uint16, 128)
 	u32("GetClassNameW", w, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
@@ -781,14 +852,7 @@ func (h *helper) watch() {
 	at := time.Time{}
 	for ; ; time.Sleep(250 * time.Millisecond) {
 		w := uintptr(windows.GetForegroundWindow())
-		r := report{Lang: lang, PID: windowPID(w)}
-		if windowClass(w) == "ApplicationFrameWindow" { // a Store app lives inside a frame of Windows'
-			for _, c := range partsOf(w) {
-				if p := windowPID(c); p != r.PID && windowClass(c) == "Windows.UI.Core.CoreWindow" {
-					r.PID = p
-				}
-			}
-		}
+		r := report{Lang: lang, PID: appPID(w)}
 		h.mu.Lock()
 		r.Covered = h.cover
 		h.mu.Unlock()
@@ -814,7 +878,7 @@ func (h *helper) watch() {
 				}
 				names[r.PID] = name
 			}
-			if browsers[name] != "" {
+			if browsers[name] != "" && !h.isStill(w) {
 				r.URL = bar.read(w, name)
 			}
 		}

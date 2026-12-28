@@ -77,7 +77,7 @@ Windows 10 or 11 on a 64-bit PC, Home included. The page needs Microsoft's WebVi
 What a child sees:
 
 - An icon beside the clock and an entry in the Start menu open the pages: time left, the bank, games, asking for time, chores, and what parents can see.
-- When time is up a page covers the whole screen. Programs stay open behind it, so nothing is lost. **Lock** and **Sign out** always work.
+- When time is up a page covers the whole screen. Programs stay open behind it, so nothing is lost, and are [suspended](windows.md#suspended-programs) after a minute. **Lock** and **Sign out** always work.
 - A program that isn't allowed closes when it starts, and the page says why.
 
 More about it: [Windows computers](windows.md). Good to know:

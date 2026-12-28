@@ -587,6 +587,16 @@ func checkSettingValue(s policyspec.Setting, v any) string {
 		if str, ok := v.(string); !ok || len(str) > 255 || strings.ContainsFunc(str, unicode.IsSpace) {
 			return "app_id"
 		}
+	case "apps":
+		list, ok := v.([]any)
+		if !ok || len(list) > 200 {
+			return "app_id"
+		}
+		for _, x := range list {
+			if str, ok := x.(string); !ok || strings.TrimSpace(str) == "" || len(str) > 255 || strings.ContainsFunc(str, unicode.IsControl) {
+				return "app_id"
+			}
+		}
 	}
 	return ""
 }

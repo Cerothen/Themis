@@ -27,6 +27,7 @@ type host struct {
 	log      *slog.Logger
 	programs *programs
 	web      *web
+	still    *suspender
 	// Set once the agent exists.
 	url       func(session uint32, page string) string
 	blocked   func(core.App)
@@ -58,7 +59,7 @@ var (
 type account struct{ sid, name string }
 
 func newHost(dir, self string, log *slog.Logger) *host {
-	return &host{dir: dir, self: self, log: log, programs: newPrograms(self), web: newWeb(dir, log), helpers: map[uint32]*attached{}, users: map[uint32]account{}}
+	return &host{dir: dir, self: self, log: log, programs: newPrograms(self), web: newWeb(dir, log), still: newSuspender(dir, log), helpers: map[uint32]*attached{}, users: map[uint32]account{}}
 }
 
 // --- The session in front ------------------------------------------------------------------------
@@ -182,6 +183,7 @@ type attached struct {
 	dark  bool          // it was told to turn the screen off, and nobody came since
 	left  *core.Last    // what its bar with the last minutes was told to show
 	quiet *rules.Volume // how loud it was told the computer may get
+	still []uint32      // the suspended programs it was told about
 	noWeb bool
 }
 
@@ -283,6 +285,8 @@ func (h *host) heard(session uint32, at *attached, kind string, data json.RawMes
 		at.mu.Lock()
 		at.last, at.at = r, time.Now()
 		at.mu.Unlock()
+	case "leaving": // Windows signs the account out, or shuts down
+		h.still.leave(at.account.sid)
 	case "home":
 		return h.Open(core.Seat{Session: session}, "home")
 	case "noruntime":
@@ -377,6 +381,7 @@ func (h *host) Apply(p core.Plan) error {
 	h.plan = &p
 	h.mu.Unlock()
 	h.web.want(p)
+	h.still.allow(&p) // before the page goes away
 	return h.screen(p)
 }
 
@@ -513,6 +518,7 @@ func (h *host) Lift() error {
 		covered = append(covered, at)
 	}
 	h.mu.Unlock()
+	h.still.wakeAll("")
 	h.loudness(0, nil)
 	for _, at := range covered {
 		at.mu.Lock()
@@ -574,6 +580,7 @@ func (h *host) Lock(s core.Seat) error {
 }
 
 func (h *host) SignOut(s core.Seat) error {
+	h.still.leave(s.Account)
 	if call(wtsapi32.NewProc("WTSLogoffSession"), 0, uintptr(s.Session), 0) == 0 {
 		return errors.New("Windows didn't sign out")
 	}
@@ -657,7 +664,7 @@ type running struct {
 	since  time.Time // when it was asked to end
 }
 
-// watch closes programs that must not run. New ones end at once; one that was open already is
+// watch closes programs that must not run, and suspends those whose time is up. New ones end at once; one that was open already is
 // asked first, and has ten seconds to save.
 func (h *host) watch(stop <-chan struct{}) {
 	seen := map[uint32]*running{}
@@ -737,6 +744,7 @@ func (h *host) sweep(p *core.Plan, seen map[uint32]*running, told map[string]tim
 			kill(pid)
 		}
 	}
+	h.suspend(p, seen)
 }
 
 // toolBlocked reports whether this is a command window or one like it, opened by the child. Many

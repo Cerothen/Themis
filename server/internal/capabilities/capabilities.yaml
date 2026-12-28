@@ -271,6 +271,20 @@ features:
       support: full
       notes: Floating panel from the per-user agent
 
+  - id: blocking.suspend_covered
+    category: blocking
+    name: Suspend programs behind the full-screen page
+    android:
+      mechanisms: [] # with full control the system suspends them itself
+    ios:
+      support: none
+      notes: 'Shielded apps are in the background, where the system suspends them itself.'
+    windows:
+      support: partial
+      notes: "A program that refuses, such as a game with an anti-cheat driver, loses its internet access instead. Parts of Windows aren't suspended"
+    macos:
+      support: none
+
   - id: blocking.always_allowed
     category: blocking
     name: Always-allowed apps

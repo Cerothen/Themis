@@ -317,6 +317,7 @@ func Remove() error {
 	dir, state := installDir(), StateDir()
 	logs := openLog(state)
 	log := slog.New(logs)
+	newSuspender(state, log).recover()
 	if err := newWeb(state, log).lift(); err != nil {
 		log.Error("could not undo everything", "err", err)
 		errs = append(errs, err)

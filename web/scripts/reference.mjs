@@ -30,9 +30,9 @@ const LINKED = {
 function settings() {
   const { tabs, settings: all } = read('shared/policy/settings.yaml');
   const features = new Map(read('shared/capabilities/capabilities.yaml').features.map((f) => [f.id, f.name]));
-  const word = (s, v) => (typeof v === 'boolean' ? (v ? 'On' : 'Off') : s.type === 'app' && !v ? s.none : (s.options?.find((o) => o.value === v)?.name ?? `${v}${s.unit ? ` ${s.unit}` : ''}`));
-  const first = (s) => (s.default && typeof s.default === 'object' ? Object.entries(s.default).map(([o, v]) => `${word(s, v)} (${OS[o]})`).join(', ') : word(s, s.default));
-  const values = (s) => (s.type === 'bool' ? 'On or off' : s.type === 'enum' ? s.options.map((o) => o.name).join(', ') : s.type === 'app' ? `${s.none}, or an app` : `${s.min} to ${s.max}${s.unit ? ` ${s.unit}` : ''}`);
+  const word = (s, v) => (typeof v === 'boolean' ? (v ? 'On' : 'Off') : (s.type === 'app' && !v) || s.type === 'apps' ? s.none : (s.options?.find((o) => o.value === v)?.name ?? `${v}${s.unit ? ` ${s.unit}` : ''}`));
+  const first = (s) => (s.default && typeof s.default === 'object' && !Array.isArray(s.default) ? Object.entries(s.default).map(([o, v]) => `${word(s, v)} (${OS[o]})`).join(', ') : word(s, s.default));
+  const values = (s) => (s.type === 'bool' ? 'On or off' : s.type === 'enum' ? s.options.map((o) => o.name).join(', ') : s.type === 'app' ? `${s.none}, or an app` : s.type === 'apps' ? 'A list of apps' : `${s.min} to ${s.max}${s.unit ? ` ${s.unit}` : ''}`);
   const parts = tabs.map((t) => {
     const mine = all.filter((s) => s.tab === t.id);
     const bySection = [...new Set(mine.map((s) => s.section))];

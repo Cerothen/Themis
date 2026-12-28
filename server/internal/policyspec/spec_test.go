@@ -113,6 +113,10 @@ func checkValue(t *testing.T, s Setting, v any) {
 		if v != "" || s.None == "" {
 			t.Errorf("%s: an app setting starts empty and says what that means", s.Key)
 		}
+	case "apps":
+		if l, ok := v.([]any); !ok || len(l) > 0 || s.None == "" {
+			t.Errorf("%s: a list of apps starts empty and says what that means", s.Key)
+		}
 	default:
 		t.Errorf("%s: unknown type %q", s.Key, s.Type)
 	}

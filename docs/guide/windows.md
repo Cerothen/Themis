@@ -19,7 +19,7 @@ Give each child an account of the type **Standard user**. An administrator can r
 | | |
 | --- | --- |
 | Time | Counts while the account is in front and unlocked. It stops when nobody has been there for as long as the screen timeout (at least 5 minutes), and most of that wait is given back ([more](time-and-bank.md)) |
-| Time is up | A page covers every screen. Programs stay open behind it, so nothing is lost, and their sound is off. **Lock** and **Sign out** always work |
+| Time is up | A page covers every screen. Programs stay open behind it, so nothing is lost, and their sound is off. After a minute they are [suspended](#suspended-programs). **Lock** and **Sign out** always work |
 | Programs | One that isn't allowed closes when it starts, first politely, then by force. The page says why and lets the child ask |
 | Websites | With the DNS filter the app answers the computer's name lookups. Encrypted DNS in Chrome, Edge, Firefox, Brave and Vivaldi is turned off for the child |
 | Web history | Read from the address bar of the browser in front; no titles |
@@ -29,6 +29,18 @@ Give each child an account of the type **Standard user**. An administrator can r
 | Updates | Installed without asking. A version that doesn't run is replaced by the one before |
 
 Programs are named by file name, folder or publisher in a [software group](groups.md#software-groups). The **Apps** tab of the device shows what is installed.
+
+## Suspended programs
+
+A minute after time is up, the programs behind the page are suspended: they stand still with everything in them, use no processor time and send nothing. When they are allowed again, they go on where they stopped.
+
+- **Online games** lose their connection, because their server stops hearing from them. How soon depends on the game.
+- **Launchers** such as Steam stand still too, and their downloads with them.
+- Programs that are still allowed, such as music in an always allowed app, go on.
+- A game that can't be suspended, usually because of its protection against cheating, loses its internet access instead until it is allowed again.
+- A suspended program keeps its memory. In rare cases one crashes when it goes on.
+
+The [settings](settings-reference.md#windows) are in a policy's **Windows** tab: turn it off, change the minute, or name programs that are never suspended.
 
 ## Install software
 

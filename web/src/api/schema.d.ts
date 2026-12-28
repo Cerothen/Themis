@@ -7127,7 +7127,7 @@ export interface components {
             /** Format: int64 */
             min?: number;
             name: string;
-            /** @description Type app: what an empty value means */
+            /** @description Types app and apps: what an empty value means */
             none?: string;
             options?: components["schemas"]["PolicyspecOption"][] | null;
             os: string[] | null;

@@ -95,8 +95,10 @@ type Agent struct {
 	remaining     *int64 // at the last tick, in the window lastRef
 	lastRef       string
 	cover         string
-	filesUntil    time.Time // a parent looks through files
-	grace         time.Time // an allowed app was just opened: the full-screen page stays away
+	filesUntil    time.Time     // a parent looks through files
+	shut          time.Duration // since when, by uptime, the rules keep programs closed for the account shutFor
+	shutFor       string        // empty while they don't
+	grace         time.Time     // an allowed app was just opened: the full-screen page stays away
 	front         string
 	url           string
 	now           api.Now
@@ -343,6 +345,30 @@ func (a *Agent) blocks(p *rules.Policy, x rules.App) string {
 	return ""
 }
 
+// suspends works out Plan.Shut and Plan.Suspend: programs are suspended some time after the rules
+// began to keep them closed, also while another one that is still allowed is in front.
+func (a *Agent) suspends(p *rules.Policy) (shut func(rules.App) bool, now bool) {
+	if p == nil || p.Paused || p.Reason == "" || a.lockout() != "" || !p.Rules.Flag("windows.suspend_covered", false) {
+		a.shutFor = ""
+		return nil, false
+	}
+	never := p.Rules.List("windows.suspend_never")
+	shut = func(x rules.App) bool {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		return a.blocks(p, x) == "" && x.ID() != Self && !slices.ContainsFunc(never, x.Matches) && p.Verdict(x).Reason != ""
+	}
+	// Locking the screen signs a child out who signed in on the page, which is no reason to stop what
+	// they left running.
+	if a.shutFor == "" || a.shutFor != a.seat.Account {
+		if a.seat.Account == "" || p.Child == nil && !a.seat.Active() {
+			return shut, false
+		}
+		a.shut, a.shutFor = a.os.Uptime(), a.seat.Account
+	}
+	return shut, a.os.Uptime()-a.shut >= time.Duration(p.Rules.Int("windows.suspend_after_seconds", 60))*time.Second
+}
+
 // coverFor is why the full-screen page has to be up, or "".
 func (a *Agent) coverFor(p *rules.Policy) string {
 	if !a.seat.Active() {
@@ -539,6 +565,7 @@ func (a *Agent) plan(p *rules.Policy, cover string) Plan {
 		}
 	}
 	plan.Installing = a.adding
+	plan.Shut, plan.Suspend = a.suspends(p)
 	if p.Paused {
 		return plan
 	}

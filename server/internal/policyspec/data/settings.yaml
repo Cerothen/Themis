@@ -12,9 +12,10 @@
 #   tab       Editor tab (see `tabs`).
 #   section   Titled Fieldset inside the tab.
 #   type      bool | int | enum | app (the id of an installed app, or
-#             empty; `role` narrows down which ones the editor offers)
+#             empty; `role` narrows down which ones the editor offers) |
+#             apps (a list of ids, written as in software groups)
 #   role      For type app. home = apps that can be the home screen.
-#   none      For type app: what an empty value means, in words.
+#   none      For types app and apps: what an empty value means, in words.
 #   os        Platforms the setting applies to. Child policies show every
 #             setting; device policies only those of their OS. During
 #             resolution a setting is ignored on other platforms.
@@ -752,6 +753,40 @@ settings:
     os: [windows]
     default: true
     feature: integrity.settings_guard
+
+  - key: windows.suspend_covered
+    tab: windows
+    section: Programs behind the full-screen page
+    name: Suspend programs when their time is up
+    help: "A program that keeps running behind the page can stay connected, such as an online game. Suspended, it stands still with everything in it and goes on when it is allowed again. An online game loses its connection. Programs that are still allowed go on."
+    type: bool
+    os: [windows]
+    default: true
+    feature: blocking.suspend_covered
+
+  - key: windows.suspend_after_seconds
+    tab: windows
+    section: Programs behind the full-screen page
+    name: Wait this long before suspending
+    help: "Gives programs time to save, and the child a moment to get more time without losing the connection."
+    type: int
+    min: 0
+    max: 600
+    unit: seconds
+    os: [windows]
+    default: 60
+    feature: blocking.suspend_covered
+
+  - key: windows.suspend_never
+    tab: windows
+    section: Programs behind the full-screen page
+    name: Never suspend these programs
+    help: For a game that doesn’t take it well, or a program that has to finish something. They stay behind the page and keep running. File names such as minecraft.exe, or a folder with everything in it, such as C:\Games\*.
+    type: apps
+    none: None
+    os: [windows]
+    default: []
+    feature: blocking.suspend_covered
 
   - key: windows.block_private_browsing
     tab: windows

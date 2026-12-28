@@ -159,6 +159,17 @@ func (c *Child) Text(key, def string) string {
 	return def
 }
 
+// List is a setting that holds several texts.
+func (c *Child) List(key string) (out []string) {
+	v, _ := c.Settings[key].([]any)
+	for _, x := range v {
+		if s, ok := x.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // Lockout is what the device does when it cannot reach its server for long.
 type Lockout struct {
 	ExpireDays   int    `json:"expireDays"` // 0 = never

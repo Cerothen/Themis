@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "$defs": {
     "os": { "enum": ["android", "ios", "windows", "macos"] },
-    "scalar": { "type": ["boolean", "integer", "string"] },
+    "scalar": { "type": ["boolean", "integer", "string", "array"], "items": { "type": "string" } },
     "option": {
       "type": "object",
       "required": ["value", "name"],
@@ -37,7 +37,7 @@
           "section": { "type": "string" },
           "name": { "type": "string" },
           "help": { "type": "string" },
-          "type": { "enum": ["bool", "int", "enum", "app"] },
+          "type": { "enum": ["bool", "int", "enum", "app", "apps"] },
           "role": { "enum": ["home"] },
           "none": { "type": "string" },
           "options": { "type": "array", "items": { "$ref": "#/$defs/option" }, "minItems": 2 },

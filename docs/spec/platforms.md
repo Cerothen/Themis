@@ -42,12 +42,22 @@ One service serves every account of the computer, unlike Android. It reports the
 ### Time and apps
 
 - Time counts while the account is in front, unlocked and somebody uses it: without a key, the mouse or a program that keeps the screen on, it stops after the power plan's screen timeout (5 minutes at least), and three quarters of that wait are given back, as on Android ([Counting](rules-and-time.md)). A computer that sleeps doesn't count.
-- When time is up, a **full-screen page** covers every monitor, on top of everything. It says why, offers earning, asking and the bank, lists the programs that are still allowed, and always has **Lock** and **Sign out**. Programs aren't closed, so nothing unsaved is lost; their sound is silenced. A game that earns time stays on that page, with sound.
+- When time is up, a **full-screen page** covers every monitor, on top of everything. It says why, offers earning, asking and the bank, lists the programs that are still allowed, and always has **Lock** and **Sign out**. Programs aren't closed, so nothing unsaved is lost; their sound is silenced, and after a while they are [suspended](#suspended-programs). A game that earns time stays on that page, with sound.
 - A program that a parent turned off, that used up its own limit, or that isn't on the account's app list, is closed when it starts: first politely, then by force after a few seconds. The page says what was closed and lets the child ask for it.
 - Programs are named by file name or the name in their version details (renaming doesn't help), Store apps by their package family name. The agent reports the Start menu programs, the Store apps, and every program under Installed apps as its folder (`C:\Program Files\Paint\*`), because it often has more program files than the one its icon opens. A software group may also hold a folder (`C:\Games\*`) or `publisher:Name`. Windows itself, sign-in, accessibility tools and Themis always run.
 - Command windows and tools like the Registry Editor are closed when the child opens them. One that a game starts in passing stays.
 - When the page can't come up for 20 seconds, the computer goes to its lock screen instead. Without the WebView2 runtime the page is a plain text.
 - AppLocker isn't used: it needs a service that Home editions only have since version 2004, and a mistake in its rules can lock everyone out.
+
+### Suspended programs
+
+With `windows.suspend_covered` (on in the Default Device Policy) programs stand still `windows.suspend_after_seconds` (60) after the rules began to keep them closed, so that a game doesn't stay connected behind the page. The core decides (`Plan.Shut`, `Plan.Suspend`), `win/suspend_windows.go` does it with every sweep over the running programs.
+
+- **Which:** programs of the account with a window of the kind that stands in the taskbar, and what they started (`toSuspend`). Not parts of Windows, what is still allowed, and what `windows.suspend_never` names. A web view goes with the program that shows it. It also happens while an allowed program is in front, but not before the page is seen when the page is wanted.
+- **How:** on Windows 11 a process state change object (`NtCreateProcessStateChange`), which Windows undoes when the service ends in any way. Elsewhere `NtSuspendProcess`; what was suspended is written to `suspended.json` first, and the next start or the uninstaller resumes it. A program that uses processor time all the same is suspended again, up to five times.
+- **Refused:** a program that can't be opened or keeps running, such as a game with an anti-cheat driver, loses the network through a firewall rule for its file and account (`cut` in `changes.json`) until it may run again.
+- **Waking** comes before the page goes away. Everything wakes when the service stops, at an update and when the rules are lifted. Another account's programs wait until it is in front again. Before Windows signs an account out, its helper, which is asked first, has them woken so that they can save.
+- **The helper** hears which programs are suspended before they are: joining the input queue of one, or reading its address bar, would stop the helper too.
 
 ### Triggers
 
@@ -72,7 +82,7 @@ The agent looks for what [policies with triggers](rules-and-time.md#triggers) ne
 
 - `agents/windows/build.sh <version> <file.exe> [debug]` builds it on any system. The version goes into the program as `themis-agent-version:<version>;`, where the server finds it. An upload may be the program or a `.zip` with it; the server doesn't check the version's letter, so that a new one needs no new server.
 - `make test-windows` runs the engine, the agent against a real server on a computer that is only pretended, and the pages in a browser.
-- A build with the tag `wine` replaces the named pipes, which Wine can't do, by local connections. With it the service, the full-screen page (as text), closing programs, policies, screenshots, updates and removal run in Wine. DNS, the firewall, WebView2, Store apps and accounts need a real Windows.
+- A build with the tag `wine` replaces the named pipes, which Wine can't do, by local connections. With it the service, the full-screen page (as text), closing programs, policies, screenshots, updates and removal run in Wine. DNS, the firewall, WebView2, Store apps and accounts need a real Windows, and so does suspending by a state change.
 
 - Functions that pass pointers on to Windows as numbers carry `//go:uintptrescapes`, and the pointer is written as `uintptr(unsafe.Pointer(…))` in the call itself. Otherwise Go may move or free the memory during the call, and answers get lost. `win/native_windows_test.go` proves it, in Wine too: `GOOS=windows go test -c -tags wine ./win`.
 - What the service and the helpers print when they break is kept: in `%ProgramData%\Themis\agent.log`, and in `%LocalAppData%\Themis\helper.log`, with the one before as `helper.log.1`.

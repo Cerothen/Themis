@@ -46,6 +46,7 @@ func (service) Execute(_ []string, requests <-chan svc.ChangeRequest, status cha
 	if h.settleUpdate() {
 		return true, 1
 	}
+	h.still.recover()
 	ctx, cancel := context.WithCancel(context.Background())
 	a := core.New(dir, h, log)
 	h.url, h.blocked, h.filterErr = a.URL, a.Blocked, a.FilterError
@@ -106,6 +107,7 @@ loop:
 	case <-finished:
 	case <-time.After(15 * time.Second):
 	}
+	h.still.close()
 	if result == 0 && !off { // after an error it is back in a second
 		h.web.release()
 	}

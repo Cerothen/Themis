@@ -63,6 +63,12 @@ type Plan struct {
 	Rules *rules.Child
 	// Block reports whether a program must not run at all now.
 	Block func(rules.App) bool
+	// Shut reports whether a program's time is up or hasn't come, so that it may be suspended; nil when
+	// that goes for none. One that must not run at all is Block's.
+	Shut func(rules.App) bool
+	// Suspend: what is Shut has had its time to save and is suspended now. What was suspended stays so
+	// for as long as it is Shut.
+	Suspend bool
 	// Cover is why the full-screen page is up; empty when it isn't.
 	Cover string
 	// Note is what a parent is doing on the device now, told for as long as it lasts.

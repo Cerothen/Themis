@@ -249,6 +249,13 @@ func TestLive(t *testing.T) {
 	if pc.Plan().Block(fake.Program("minecraft.exe", "").App) {
 		t.Error("running out of time ends programs")
 	}
+	// It is suspended after its time to save, and wakes with more time. Nothing else is.
+	mine, word := fake.Program("minecraft.exe", "").App, fake.Program("winword.exe", "").App
+	if pl := pc.Plan(); pl.Suspend || pl.Shut == nil || !pl.Shut(mine) || pl.Shut(rules.App{Keys: []string{core.Self}}) {
+		t.Errorf("when time is up: suspend %v", pl.Suspend)
+	}
+	pc.Pass(61 * time.Second)
+	wait("the game is suspended", func() bool { pl := pc.Plan(); return pl.Suspend && pl.Shut(mine) && pl.Shut(word) })
 	if _, err := s.Command(dev, "sync", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -283,6 +290,9 @@ func TestLive(t *testing.T) {
 	})
 	must(s.Call("POST", "/requests/time/"+request, obj{"approve": true, "minutes": 10}, nil))
 	wait("ten more minutes", func() bool { return pc.Plan().Cover == "" })
+	if pl := pc.Plan(); pl.Suspend || pl.Shut != nil && pl.Shut(mine) {
+		t.Error("the game stays suspended with time left")
+	}
 	must(end())
 
 	// Clicking through a game: the time for it goes, and earning ends for the window.

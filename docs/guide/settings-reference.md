@@ -564,6 +564,30 @@ Command Prompt, PowerShell, Windows Terminal, script hosts and the Registry Edit
 | --- | --- | --- | --- | --- |
 | Tamper protection | On or off | On | Windows | [Keep the child out of settings that switch Themis off](what-works-where.md) |
 
+### Suspend programs when their time is up
+
+A program that keeps running behind the page can stay connected, such as an online game. Suspended, it stands still with everything in it and goes on when it is allowed again. An online game loses its connection. Programs that are still allowed go on.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Programs behind the full-screen page | On or off | On | Windows | [Suspend programs behind the full-screen page](what-works-where.md) |
+
+### Wait this long before suspending
+
+Gives programs time to save, and the child a moment to get more time without losing the connection.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Programs behind the full-screen page | 0 to 600 seconds | 60 seconds | Windows | [Suspend programs behind the full-screen page](what-works-where.md) |
+
+### Never suspend these programs
+
+For a game that doesn’t take it well, or a program that has to finish something. They stay behind the page and keep running. File names such as minecraft.exe, or a folder with everything in it, such as C:\Games\*.
+
+| Under | Choices | Default | Systems | Needs |
+| --- | --- | --- | --- | --- |
+| Programs behind the full-screen page | A list of apps | None | Windows | [Suspend programs behind the full-screen page](what-works-where.md) |
+
 ### Block private windows in browsers
 
 Chrome, Edge, Firefox, Brave and Vivaldi. Private windows would leave no web history.

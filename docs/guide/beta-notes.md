@@ -41,6 +41,7 @@ The rules, time, games, web filter logic and pages are tested against a real ser
 11. Taking control while the display is off: it should turn on, stay on, and go off as usual afterwards.
 12. The volume limits: speakers, headphones in the audio jack (does Windows call them headphones?), USB and Bluetooth, and switching between them.
 13. Keep Wi-Fi on, and Bluetooth on or off: turn them off and on in the quick settings and with airplane mode; each should go back within a few seconds.
+14. [Suspended programs](windows.md#suspended-programs): an offline game, an online game, one with protection against cheating, a launcher during a download, and a document with unsaved text. Each should go on with more time. Then sign out, shut down and update the app while programs are suspended.
 
 If a computer gets stuck, start it in safe mode with an administrator account and remove the app under Installed apps.
 
